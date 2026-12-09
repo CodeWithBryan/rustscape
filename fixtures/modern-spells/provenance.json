@@ -1,10 +1,10 @@
 {
-  "caseCount": 927,
+  "caseCount": 986,
   "constants": {
     "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
     "version": "1.4.28"
   },
-  "fixtureSha256": "e95070f097eece87a3b4329d04354860d3d56ce3bfec0f94c1037af1b1e68d18",
+  "fixtureSha256": "7d0ce6e364c3451e79c83f941f478fad8eedcb1a2b8c47165ecbd0ebba0ce252",
   "format": 1,
   "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
   "jvmFlags": [
@@ -31,7 +31,7 @@
       "home": 11,
       "house": 4,
       "listeners": 1,
-      "lunar": 317,
+      "lunar": 376,
       "orb": 41,
       "other": 1,
       "plugins": 1,
@@ -46,10 +46,10 @@
       "unregistered": 8,
       "varrock": 6
     },
-    "designed": 927
+    "designed": 986
   },
   "kotlinCompiler": "1.8.20",
-  "scope": "Unchanged ModernListeners, ModernData, Modern, SpellListener, SpellListeners, SpellUtils, HomeTeleportHelper, TeleportMethod, Runes, CombinationRune, MagicStaff, ZoneRestriction, Bones, Bar and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28. The Skills constants and PlagueCityListeners' ARDOUGNE_TELE_ATTRIBUTE are pinned text spliced into adapters. Everything else is a recording adapter answering from the case: the player (attributes, levels and experience, messages, the inventory as 28 declared slots with getAmount/remove/add/hasSpaceFor/toArray, equipment, zones, the saved bones-to-peaches unlock, weak scripts, the pulse manager, the walking queue, the teleporter's send answer, the diary manager's finishTask and level, the house manager, the packet dispatch, timers, locks, the teleport location, the viewed tab, visualize, lock, dispatch of SpellCastEvent/TeleportEvent/ItemAlchemizationEvent/ResourceProducedEvent), GameWorld.ticks, ServerConstants.HOME_LOCATION, item definitions (name, tradeable, alchemizable, alchemy values: plain reads), the ContentAPI functions the bodies call (each one recorded call: getAttribute, sendMessage, sendDialogue, hasRequirement, inInventory, amountInInventory, addItem, playAudio, playGlobalAudio, queueScript, delayScript, stopExecuting, setCurrentScriptState, hasLineOfSight; face and visualize keep their pinned bodies), sendSkillDialogue (records the items and keeps the callbacks), MovementPulse (the base update records one walk step), the node's centre and face locations, and SmeltingPulse (its construction recorded). The driver calls SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, MagicTabInterface and PacketProcessor (read for provenance), and no injected failures. LunarListeners runs unchanged through the same SpellListeners.run (lunar- cases: its fifteen teleports with sendTeleport's LUNAR type and sendGroupTeleport over the case's local players, each another recording player answering from the case's players entry, and the home teleport at Lunar Isle). The lunar MagicSpell classes (MagicImbueSpell, VengeanceSpell, HealSpell, StatBoostSpell, StatRestoreSpell) run unchanged through MagicSpell.castSpell (lunar- cases): the caster's and other players' hitpoints, settings and activity, the local players and the Consumables lookup and potion effects are recording stand-ins answering from the case. LunarListeners' inventory spells (lunar- cases: Bake Pie and String Jewellery with their pulses, Humidify, Superglass Make with its draws, Plank Make, Hunter Kit) run over the unchanged CookableItems and LunarData with freeSlots, removeItem, animation durations and the draws answered from the case.",
+  "scope": "Unchanged ModernListeners, ModernData, Modern, SpellListener, SpellListeners, SpellUtils, HomeTeleportHelper, TeleportMethod, Runes, CombinationRune, MagicStaff, ZoneRestriction, Bones, Bar and Quests, compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28. The Skills constants and PlagueCityListeners' ARDOUGNE_TELE_ATTRIBUTE are pinned text spliced into adapters. Everything else is a recording adapter answering from the case: the player (attributes, levels and experience, messages, the inventory as 28 declared slots with getAmount/remove/add/hasSpaceFor/toArray, equipment, zones, the saved bones-to-peaches unlock, weak scripts, the pulse manager, the walking queue, the teleporter's send answer, the diary manager's finishTask and level, the house manager, the packet dispatch, timers, locks, the teleport location, the viewed tab, visualize, lock, dispatch of SpellCastEvent/TeleportEvent/ItemAlchemizationEvent/ResourceProducedEvent), GameWorld.ticks, ServerConstants.HOME_LOCATION, item definitions (name, tradeable, alchemizable, alchemy values: plain reads), the ContentAPI functions the bodies call (each one recorded call: getAttribute, sendMessage, sendDialogue, hasRequirement, inInventory, amountInInventory, addItem, playAudio, playGlobalAudio, queueScript, delayScript, stopExecuting, setCurrentScriptState, hasLineOfSight; face and visualize keep their pinned bodies), sendSkillDialogue (records the items and keeps the callbacks), MovementPulse (the base update records one walk step), the node's centre and face locations, and SmeltingPulse (its construction recorded). The driver calls SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, MagicTabInterface and PacketProcessor (read for provenance), and no injected failures. LunarListeners runs unchanged through the same SpellListeners.run (lunar- cases: its fifteen teleports with sendTeleport's LUNAR type and sendGroupTeleport over the case's local players, each another recording player answering from the case's players entry, and the home teleport at Lunar Isle). The lunar MagicSpell classes (MagicImbueSpell, VengeanceSpell, HealSpell, StatBoostSpell, StatRestoreSpell) run unchanged through MagicSpell.castSpell (lunar- cases): the caster's and other players' hitpoints, settings and activity, the local players and the Consumables lookup and potion effects are recording stand-ins answering from the case. LunarListeners' inventory spells (lunar- cases: Bake Pie and String Jewellery with their pulses, Humidify, Superglass Make with its draws, Plank Make, Hunter Kit) run over the unchanged CookableItems and LunarData with freeSlots, removeItem, animation durations and the draws answered from the case. LunarListeners' remaining spells (lunar- cases: Cure Other, Cure Me, Cure Group, Energy Transfer, Stat Spy, Monster Examine, NPC Contact, Dream with its queued script, Spellbook Swap, Cure Plant, Fertile Soil) run with the other players' poison, energies and skills, the NPC's definitions, the interfaces, the timers and the farming patch and compost bin answered from the case.",
   "sourceHashAlgorithm": "sha256, CR removed",
   "sources": {
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
@@ -133,7 +133,7 @@
     "oracle/modern-spells/adapters/core/tools/RandomFunction.java": "0d288d2e70d006433c2f5deed2a9f5b9458ad62052871da8f3bf0357dbb62329",
     "oracle/modern-spells/adapters/oracle/Oracle.java": "3eab92f6d40e2ac2439ff2d63d30f078d3bfba4bb854068b0321dd20f393dc97",
     "oracle/modern-spells/adapters/oracle/W.java": "070630d0adcd408723f83ae46c6042cf09b154a782046fb40ae2766837f7ec00",
-    "oracle/modern-spells/cases.py": "edbf707408fdb4eabd0397a1f9cfc064adf7d67370ddfc9a3b596226feac04d2",
+    "oracle/modern-spells/cases.py": "22f427da64fbde2bcc2981a37b4001c85f59fc20f0ebe700f1d6d2742dabe9b9",
     "oracle/modern-spells/generate.py": "40f1e087642bde2645119034766271afaa36b2ab6115cec51b580669c7e8e8bf",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/data/consumables/Consumables.java": "ad06981de2f0ba2532d7557be27520b86b21eeba5ccf91e2fa4b2396fc25263a",

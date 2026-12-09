@@ -139,14 +139,37 @@ impl l::Host for ModernHost<'_> {
         let p = self.who(who)?;
         self.live.inner.text(&p, text, iface, child).map_err(bind)
     }
-    fn open_single_tab(&mut self, _: i32) -> Result<()> {
-        refuse("InterfaceManager.openSingleTab (Monster Examine, Stat Spy)")
+    fn open_single_tab(&mut self, id: i32) -> Result<()> {
+        // `player.interfaceManager.openSingleTab(Component(id))`.
+        let p = self.p.clone();
+        let inner = &mut self.live.inner;
+        let manager = inner.canonical(&p).player.manager();
+        let component = inner.registry.component(id);
+        let opened = crate::world::interfaces::open_single_tab(inner, &manager, &component)
+            .map(|_| ())
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        opened
     }
-    fn poisoned(&mut self, _: Who<'_, Node>) -> Result<bool> {
-        refuse("isPoisoned from the lunar book")
+    fn poisoned(&mut self, who: Who<'_, Node>) -> Result<bool> {
+        // ContentAPI isPoisoned: a Poison timer is running.
+        let p = self.who(who)?;
+        self.live
+            .with_timers(&p, |_, manager| {
+                crate::timers::content::is_poisoned(manager)
+            })
+            .map_err(bind)
     }
-    fn cure_poison(&mut self, _: Who<'_, Node>) -> Result<()> {
-        refuse("curePoison from the lunar book")
+    fn cure_poison(&mut self, who: Who<'_, Node>) -> Result<()> {
+        let p = self.who(who)?;
+        let cured = self
+            .live
+            .with_timers(&p, |natives, manager| {
+                crate::timers::content::cure_poison(natives, manager)
+            })
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        cured
     }
     fn api_message_of(&mut self, who: Who<'_, Node>, text: &str) -> Result<()> {
         self.on(who, |h| m::Host::api_message(h, text))
@@ -187,8 +210,12 @@ impl l::Host for ModernHost<'_> {
         self.live.inner.drain(&p);
         healed
     }
-    fn impact(&mut self, _: i32) -> Result<()> {
-        refuse("ContentAPI impact from the lunar book")
+    fn impact(&mut self, amount: i32) -> Result<()> {
+        // ContentAPI impact(player, amount, NORMAL): the manual hit, then
+        // playHurtAudio.
+        self.manual_hit(amount, Some("NORMAL"))?;
+        let p = self.p.clone();
+        cp::Host::play_hurt_audio(self.live, &p).map_err(bind)
     }
     fn manual_hit(&mut self, amount: i32, kind: Option<&str>) -> Result<()> {
         // `player.getImpactHandler().manualHit(player, amount, kind)`.
@@ -204,17 +231,36 @@ impl l::Host for ModernHost<'_> {
         self.live.inner.drain(&p);
         hit
     }
-    fn run_energy(&mut self, _: Who<'_, Node>) -> Result<f64> {
-        refuse("Settings.runEnergy from the lunar book")
+    fn run_energy(&mut self, who: Who<'_, Node>) -> Result<f64> {
+        let p = self.who(who)?;
+        let settings = self.live.inner.canonical(&p).player.settings();
+        let energy = settings.fields.read().run_energy;
+        Ok(energy)
     }
-    fn set_run_energy(&mut self, _: Who<'_, Node>, _: f64) -> Result<()> {
-        refuse("Settings.runEnergy from the lunar book")
+    fn set_run_energy(&mut self, who: Who<'_, Node>, value: f64) -> Result<()> {
+        // Settings.setRunEnergy: the field alone, no packet.
+        let p = self.who(who)?;
+        let settings = self.live.inner.canonical(&p).player.settings();
+        settings.fields.write().run_energy = value;
+        Ok(())
     }
-    fn special_energy(&mut self, _: Who<'_, Node>) -> Result<i32> {
-        refuse("Settings.specialEnergy from the lunar book")
+    fn special_energy(&mut self, who: Who<'_, Node>) -> Result<i32> {
+        let p = self.who(who)?;
+        let settings = self.live.inner.canonical(&p).player.settings();
+        let energy = settings.fields.read().special_energy;
+        Ok(energy)
     }
-    fn set_special_energy(&mut self, _: Who<'_, Node>, _: i32) -> Result<()> {
-        refuse("Settings.specialEnergy from the lunar book")
+    fn set_special_energy(&mut self, who: Who<'_, Node>, value: i32) -> Result<()> {
+        // Settings.setSpecialEnergy: the field, then varp 300.
+        let p = self.who(who)?;
+        let settings = self.live.inner.canonical(&p).player.settings();
+        let mut ctx = super::inner::SettingsContext {
+            inner: &mut self.live.inner,
+            p: p.clone(),
+        };
+        let set = settings.set_special_energy(&mut ctx, value).map_err(bind);
+        self.live.inner.drain(&p);
+        set
     }
     fn free_slots(&mut self) -> Result<i32> {
         self.api(|h, n| api::items::free_slots(h, n))
@@ -244,17 +290,37 @@ impl l::Host for ModernHost<'_> {
             .set_delay(delay);
         m::Host::lock(self, ticks)
     }
-    fn send_graphics(&mut self, _: i32, _: [i32; 3]) -> Result<()> {
-        refuse("Graphics.send from the lunar book")
+    fn send_graphics(&mut self, id: i32, at: [i32; 3]) -> Result<()> {
+        // ContentAPI sendGraphics(id, location): Graphics(id) at height 0,
+        // no delay.
+        self.live.send_graphics_at([id, 0, 0], at).map_err(bind)
     }
     fn reset_animator(&mut self) -> Result<()> {
-        refuse("resetAnimator from the lunar book")
+        self.api(|h, n| api::visuals::reset_animator(h, n))
     }
-    fn get_or_start_timer(&mut self, _: &str) -> Result<()> {
-        refuse("getOrStartTimer from the lunar book")
+    fn get_or_start_timer(&mut self, identifier: &str) -> Result<()> {
+        use crate::timers::content::{self as t, Kind};
+        let kind = match identifier {
+            "skillrestore" => Kind::SkillRestore,
+            other => return refuse(&format!("getOrStartTimer<{other}> from the lunar book")),
+        };
+        let p = self.p.clone();
+        let started = self
+            .live
+            .with_timers(&p, |natives, manager| {
+                t::get_or_start(natives, manager, kind, &[]).map(|_| ())
+            })
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        started
     }
     fn heal_amount(&mut self) -> Result<i32> {
-        refuse("SkillRestore.getHealAmount from the lunar book")
+        let p = self.p.clone();
+        self.live
+            .with_timers(&p, |natives, _| {
+                crate::timers::content::skill_restore_heal_amount(natives)
+            })
+            .map_err(bind)
     }
     fn teleport_as(&mut self, at: [i32; 3], kind: &str) -> Result<bool> {
         use crate::world::teleport::{self as tp, TeleportType};

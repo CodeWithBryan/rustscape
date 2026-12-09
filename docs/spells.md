@@ -130,7 +130,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   there), Superglass Make's weed walk in slot order with its 0.3 draw per
   glass, Humidify's runes before `delayEntity`, and Plank Make's coins read
   before their removal. Run the live_world `lunarteleports`,
-  `lunarplugins` and `lunarinventory` scenarios after changing any of
+  `lunarplugins`, `lunarinventory` and `lunarplayers` scenarios after changing any of
   these.
 
 ## Overview
@@ -431,6 +431,17 @@ full inventory and the runes; String Jewellery's pulses (with and without
 the ticks passing its own magic delay); Plank Make for each log at, below
 and above its price and on another item; Hunter Kit over its free slots.
 
+The player spells' `lunar-` cases run Cure Other over each refusal (an
+NPC, an inactive, locked or non-accepting player, one not poisoned, out of
+range, short of runes), Cure Me and Cure Group poisoned and not (Cure Group
+over the local players' filter and alone), Energy Transfer over each
+refusal and the caster's hitpoints with the energies capped either way,
+Stat Spy (and its runes), Monster Examine over the distance, the
+definitions and the poison immunity, NPC Contact's interface and its
+caller, Dream at full hitpoints and its queued script over the heals and
+the hard reset, Spellbook Swap at and below its level, and Cure Plant and
+Fertile Soil over a compost bin, a non-patch and each patch state.
+
 The `lunar-` cases of the modern-spells corpus run LunarListeners
 unchanged through `SpellListeners.run`: each teleport accepted, teleblocked
 and refused by the teleporter (and repeated within the magic delay), below
@@ -458,9 +469,15 @@ ContentAPI `freeSlots` and `removeItem` (world/live/ported/content_api.rs),
 `randomDouble` on the world's generator, `delayEntity` (the script
 processor's delay, then the lock) and the running plugin pulse's delay
 (`MagicWorld::current_plugin_pulse`); their pulses run as the other
-plugin pulses do. Every other lunar service answers "not ported in the
-live world", and `modern_spells::other_registration` refuses those
-listeners by name before `requires` takes the runes.
+plugin pulses do. The player spells add another player's poison
+(`isPoisoned`, `curePoison` over the content timers), run and special
+energy (`Settings`, special energy through its varp), `openSingleTab`,
+ContentAPI `impact`, `sendGraphics` at a location, `resetAnimator`, the
+SkillRestore timer (`getOrStartTimer<SkillRestore>` and its heal amount)
+and the spell listeners' movement pulse to another player (its face
+location is the player's tile). Every other lunar service answers "not
+ported in the live world", and `modern_spells::other_registration`
+refuses those listeners by name before `requires` takes the runes.
 
 The live_world `lunarteleports` scenario logs in a save on the lunar book
 without Lunar Diplomacy's requirements (set back to the standard book with
@@ -488,6 +505,18 @@ coins, a plank, 90 experience), Humidify (two vials and a jug filled),
 Superglass Make (molten glass), Hunter Kit (the kit), String Jewellery
 (its pulse strings a gold amulet, 4 crafting experience) and Bake Pie (its
 pulse bakes two redberry pies, 78 cooking experience each).
+
+The `lunarplayers` scenario logs in a lunar caster and a pal who accepts
+aid, both poisoned (a saved poison timer): Cure Me cures the caster (69
+experience) and is refused once cured, Cure Other (the spell-on-player
+packet, walking to the pal) cures the pal (65 experience, the pal's
+message), Stat Spy opens the stats tab with the pal's name (76
+experience), Energy Transfer costs a tenth of the caster's hitpoints (100
+experience, its nature rune). After a fresh login (the SkillRestore timer
+restarts, so its own hitpoint restore is 100 ticks away) Dream takes its
+runes and 82 experience and its queued script heals one hitpoint 50 ticks
+after the start animation. Cure Group runs the same bindings and is
+covered by the corpus only.
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -633,12 +662,11 @@ order, not `Container.remove` itself, which the inventory port covers.
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
 ported); the lunar book's listeners in the live world other than its
-teleports and inventory spells (each is refused by name until its services
-are bound); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
+teleports, inventory spells, cures, Energy Transfer, Stat Spy and Dream
+(each is refused by name until its services are bound); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
-movement pulse to a node other than scenery (only the lunar book
-registers one: Cure Plant, Monster Examine, Cure Other, Stat Spy, Fertile
-Soil and Energy Transfer); the Mage Training Arena's parts of the plugins
+movement pulse to a node other than scenery or a player (only the lunar
+book registers one: Monster Examine's to an NPC); the Mage Training Arena's parts of the plugins
 (Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
 and Ahab's dialogue in the live world (refused by name);
 `BountyHunterActivity` (no player carries its extension, so the locate

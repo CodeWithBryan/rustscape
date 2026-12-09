@@ -29,7 +29,10 @@ SCOPE = (
     "effects are recording stand-ins answering from the case. LunarListeners' inventory spells (lunar- cases: Bake Pie and "
     "String Jewellery with their pulses, Humidify, Superglass Make with its draws, Plank Make, Hunter Kit) run over "
     "the unchanged CookableItems and LunarData with freeSlots, removeItem, animation durations and the draws answered "
-    "from the case."
+    "from the case. LunarListeners' remaining spells (lunar- cases: Cure Other, Cure Me, Cure Group, Energy Transfer, "
+    "Stat Spy, Monster Examine, NPC Contact, Dream with its queued script, Spellbook Swap, Cure Plant, Fertile Soil) "
+    "run with the other players' poison, energies and skills, the NPC's definitions, the interfaces, the timers and "
+    "the farming patch and compost bin answered from the case."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -751,10 +754,105 @@ def lunar_inventory_cases():
     return cases
 
 
+PLAYER_KIND = -4
+NEAR = dict(center=[3223, 3218, 0], face=[3223, 3218, 0])
+
+
+def player_state(**changes):
+    """A lunar caster beside other players: energies, hitpoints and levels."""
+    base = dict(run=80.0, spec=100, poisoned=False, players={}, target=NEAR, levels={"6": 99, "3": 99},
+                static={"3": 99})
+    base.update(changes)
+    return plugin_state(**base)
+
+
+def person(id, **changes):
+    base = dict(run=30.0, spec=40, poisoned=True, levels={str(k): k + 10 for k in range(25)},
+                static={str(k): k + 20 for k in range(25)})
+    base.update(changes)
+    return friend(id, **base)
+
+
+def at_player(button, id):
+    return [lrun(button, PLAYER_KIND, player(id)), UPDATE]
+
+
+def lunar_player_cases():
+    cases = []
+    runes = LUNAR_RUNES
+    people = {"1": person(1), "2": person(2, active=False), "3": person(3, interactionLocked=True),
+              "4": person(4, acceptAid=False), "5": person(5, poisoned=False), "6": person(6, run=95.5, spec=90),
+              "7": person(7, run=100.0, spec=100)}
+    # Cure Other.
+    for target in range(1, 6):
+        cases.append(dict(id=f"lunar-cure-other-{target}", state=player_state(players=people), ops=at_player(1, target)))
+    cases.append(dict(id="lunar-cure-other-npc", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                             poisonImmune=False)),
+                      ops=[lrun(1, NPC, dict(kind="npc", id=1))]))
+    cases.append(dict(id="lunar-cure-other-runes", state=player_state(players=people, inv=inv((ASTRAL, 1), (LAW, 1), (EARTH, 9))),
+                      ops=at_player(1, 1)))
+    cases.append(dict(id="lunar-cure-other-far", state=player_state(players=people, target=dict(center=[3240, 3218, 0], face=[3240, 3218, 0])),
+                      ops=at_player(1, 1)))
+    # Cure Me and Cure Group.
+    for poisoned in [False, True]:
+        cases.append(dict(id=f"lunar-cure-me-{poisoned}", state=player_state(poisoned=poisoned), ops=[lrun(23)]))
+        cases.append(dict(id=f"lunar-cure-group-{poisoned}", state=player_state(poisoned=poisoned, players=people, local=[1, 0, 2, 3, 4, 5]),
+                          ops=[lrun(3)]))
+    cases.append(dict(id="lunar-cure-me-runes", state=player_state(poisoned=True, inv=inv((ASTRAL, 2), (LAW, 1), (COSMIC, 1))), ops=[lrun(23)]))
+    cases.append(dict(id="lunar-cure-group-alone", state=player_state(local=[0]), ops=[lrun(3)]))
+    # Energy Transfer: each refusal, the hitpoints, the energies capped either way.
+    for target in [1, 2, 3, 4, 6, 7]:
+        cases.append(dict(id=f"lunar-energy-{target}", state=player_state(players=people, lifepoints=73), ops=at_player(5, target)))
+    for lifepoints, run, spec in [(10, 80.0, 100), (11, 80.0, 100), (99, 5.0, 30), (99, 100.0, 0), (55, 61.25, 75)]:
+        cases.append(dict(id=f"lunar-energy-hp-{lifepoints}-{run}-{spec}", state=player_state(players=people, lifepoints=lifepoints, run=run, spec=spec),
+                          ops=at_player(5, 1)))
+    cases.append(dict(id="lunar-energy-npc", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                         poisonImmune=False)),
+                      ops=[lrun(5, NPC, dict(kind="npc", id=1))]))
+    # Stat Spy.
+    cases.append(dict(id="lunar-spy", state=player_state(players=people), ops=at_player(9, 1)))
+    cases.append(dict(id="lunar-spy-zezima", state=player_state(players={"1": person(1, username="Zezima")}), ops=at_player(9, 1)))
+    cases.append(dict(id="lunar-spy-runes", state=player_state(players=people, inv=inv((COSMIC, 2), (ASTRAL, 2), (BODY, 4))), ops=at_player(9, 1)))
+    # Monster Examine: the distance, the definitions, the poison immunity.
+    for name, npc in [("man", dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1, poisonImmune=False)),
+                      ("dragon", dict(at=[3225, 3220, 0], name="Green dragon", level=79, lifepoints=None, maxHit=8, poisonImmune=True)),
+                      ("far", dict(at=[3240, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1, poisonImmune=False))]:
+        cases.append(dict(id=f"lunar-examine-{name}", state=player_state(npc=npc), ops=[lrun(6, NPC, dict(kind="npc", id=1)), UPDATE]))
+    cases.append(dict(id="lunar-examine-runes", state=player_state(npc=dict(at=[3223, 3218, 0], name="Man", level=2, lifepoints=7, maxHit=1,
+                                                                             poisonImmune=False), inv=inv((ASTRAL, 1), (MIND, 1))),
+                      ops=[lrun(6, NPC, dict(kind="npc", id=1)), UPDATE]))
+    # NPC Contact: the interface, then the contact's lambda.
+    cases.append(dict(id="lunar-contact", state=player_state(), ops=[lrun(4), dict(op="contact"), setop(ticks=110), dict(op="contact")]))
+    cases.append(dict(id="lunar-contact-runes", state=player_state(inv=inv((ASTRAL, 1), (COSMIC, 1), (AIR, 1))), ops=[lrun(4)]))
+    # Dream: full hitpoints, then the script's stages over the heal and the hard reset.
+    cases.append(dict(id="lunar-dream-full", state=player_state(lifepoints=99), ops=[lrun(10)]))
+    dream = [lrun(10), script(0)]
+    for t in [109, 114, 154, 155, 160, 199, 200, 204, 205, 210, 255, 260]:
+        dream += [setop(ticks=t), script(1)]
+    cases.append(dict(id="lunar-dream", state=player_state(lifepoints=50, healAmount=1, durations={"6295": 4}), ops=dream))
+    cases.append(dict(id="lunar-dream-heal-full", state=player_state(lifepoints=98, healAmount=1, durations={"6295": 4}),
+                      ops=[lrun(10), script(0), setop(ticks=154, lifepoints=99), script(1), script(1)]))
+    cases.append(dict(id="lunar-dream-runes", state=player_state(lifepoints=50, inv=inv((ASTRAL, 2), (BODY, 4), (COSMIC, 1))), ops=[lrun(10)]))
+    # Spellbook Swap.
+    cases.append(dict(id="lunar-swap", state=player_state(), ops=[lrun(12)]))
+    cases.append(dict(id="lunar-swap-level", state=player_state(levels={"6": 95}), ops=[lrun(12)]))
+    # Cure Plant and Fertile Soil over the farming stand-ins.
+    patch_at = dict(center=[2809, 3463, 0], face=[2809, 3463, 0])
+    for name, extra in [("bin", dict(compostBin=True)), ("none", dict(farmingPatch=False)), ("weedy", dict(patch=["isWeedy"])),
+                        ("empty", dict(patch=["isEmptyAndWeeded"])), ("grown", dict(patch=["isGrown"])), ("dead", dict(patch=["isDead"])),
+                        ("healthy", dict(patch=[])), ("diseased", dict(patch=["isDiseased"])), ("fertilized", dict(patch=["isFertilized"]))]:
+        st = dict(compostBin=False, farmingPatch=True, patch=[], target=patch_at, loc=[2810, 3463, 0])
+        st.update(extra)
+        for button in [32, 2]:
+            cases.append(dict(id=f"lunar-farm-{button}-{name}", state=player_state(**st),
+                              ops=[lrun(button, OBJECT, scenery(8151, (2809, 3463, 0))), UPDATE]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
-            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases())
+            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases())
 
 
 def census(out):

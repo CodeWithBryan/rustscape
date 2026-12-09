@@ -116,15 +116,26 @@ impl m::Host for ModernHost<'_> {
         // player.pulseManager.run(MovementPulse(player, node,
         // Pathfinder.SMART)): its approach's option names it to the walk
         // services.
-        let Target::Node(Node::Scenery(object), _) = &pulse.node else {
-            return refuse("SpellListeners.run's MovementPulse to a node other than scenery");
+        let target = match &pulse.node {
+            Target::Node(Node::Scenery(object), _) => self
+                .live
+                .inner
+                .state
+                .scenery_target(object.clone())
+                .map_err(bind)?,
+            // The lunar book's spells on another player.
+            Target::Node(Node::Player(other), _) => self
+                .live
+                .inner
+                .state
+                .retain_node(P(other.clone()).node())
+                .map_err(bind)?,
+            _ => {
+                return refuse(
+                    "SpellListeners.run's MovementPulse to a node other than scenery or a player",
+                );
+            }
         };
-        let target = self
-            .live
-            .inner
-            .state
-            .scenery_target(object.clone())
-            .map_err(bind)?;
         let option = Shared::new(OptionData::new(None, -1));
         let approach = Approach {
             player: self.p.node(),
@@ -164,12 +175,24 @@ impl m::Host for ModernHost<'_> {
         from: [i32; 3],
     ) -> Result<Option<[i32; 3]>> {
         // node.getFaceLocation(player.location).
-        let Target::Node(Node::Scenery(object), _) = node else {
-            return refuse("Node.getFaceLocation of a node other than scenery");
-        };
-        let (location, size) = {
-            let object = object.read();
-            (object.location.clone(), object.node_size)
+        let (location, size) = match node {
+            Target::Node(Node::Scenery(object), _) => {
+                let object = object.read();
+                (object.location.clone(), object.node_size)
+            }
+            // A player: its location, size 1.
+            Target::Node(Node::Player(other), _) => {
+                let other = P(other.clone());
+                let location = self
+                    .live
+                    .inner
+                    .state
+                    .node_location(other.node())
+                    .map_err(bind)?
+                    .ok_or(Error::Null)?;
+                (location, 1)
+            }
+            _ => return refuse("Node.getFaceLocation of a node other than scenery or a player"),
         };
         let [x, y, z] = from;
         Ok(Some(
@@ -866,8 +889,21 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
                 | L::SuperglassMake
                 | L::StringJewellery
                 | L::PlankMake
-                | L::HunterKit => None,
-                _ => Some("this LunarListeners spell (its services are not bound yet)"),
+                | L::HunterKit
+                | L::CureOther
+                | L::CureMe
+                | L::CureGroup
+                | L::StatSpy
+                | L::Dream
+                | L::EnergyTransfer => None,
+                L::MonsterExamine => {
+                    Some("Monster Examine (NPC definitions and the swing handler's calculateHit)")
+                }
+                L::NpcContact => Some("NPC Contact (interface 429 and its contacts)"),
+                L::SpellbookSwap => Some("Spellbook Swap (its dialogue and SpellbookSwap timer)"),
+                L::CurePlant | L::FertileSoil => {
+                    Some("Cure Plant and Fertile Soil (FarmingPatch and CompostBins services)")
+                }
             }
         }
         _ => None,

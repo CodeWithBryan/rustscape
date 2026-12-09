@@ -49,7 +49,7 @@ fn restart<H: Host>(ctx: &Natives<'_, H>, timer: &Handle, slot: usize) -> Result
 }
 
 /// `getHealAmount(entity)`.
-fn heal_amount<H: Host>(ctx: &mut Natives<'_, H>) -> Result<i32> {
+pub(super) fn heal_amount<H: Host>(ctx: &mut Natives<'_, H>) -> Result<i32> {
     if !ctx.is_player() {
         return Ok(1);
     }

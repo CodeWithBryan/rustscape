@@ -1990,6 +1990,7 @@ async fn drive(
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
                 "lunarplugins" => lunar_plugins_scenario(address, saves).await,
                 "lunarinventory" => lunar_inventory_scenario(address, saves).await,
+                "lunarplayers" => lunar_players_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2127,6 +2128,7 @@ async fn drive(
     lunar_teleports_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
+    lunar_players_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3699,6 +3701,129 @@ async fn lunar_inventory_scenario(address: std::net::SocketAddr, saves: &std::pa
     })
     .await;
     assert_eq!(inventory_amount(&one, 9075), 0, "every astral rune used");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's player spells through `world::spells::lunar` (the magic
+/// tab and the spell-on-player packet). `lcurer` (magic 91, 50 of 60
+/// hitpoints) and `lcurepal` (accepting aid) log in poisoned (a saved
+/// poison timer). Cure Me cures the caster (69 experience), Cure Other the
+/// pal (65 experience, "You have been cured of poison." for the pal), Stat
+/// Spy opens the stats tab with the pal's name (76 experience), Energy
+/// Transfer costs the caster a tenth of its hitpoints (100 experience), and
+/// Dream's queued script heals a hitpoint fifty ticks after its start
+/// animation (the SkillRestore timer's heal amount).
+async fn lunar_players_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let poisoned = |save: &mut Value| {
+        save["core_data"]["timers"] = serde_json::json!({
+            "poison": {"ticksLeft": "300", "source-uid": -1, "severity": "10"}
+        });
+    };
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 91);
+    levels.push((3, 60));
+    write_spell_save(
+        &players,
+        "lcurer",
+        [3222, 3218, 0],
+        &[
+            (0, 9075, 10),
+            (1, 564, 5),
+            (2, 563, 4),
+            (3, 559, 10),
+            (4, 557, 10),
+            (5, 561, 1),
+        ],
+        &levels,
+        |save| {
+            lunar_book(save);
+            poisoned(save);
+            save["skills"][3]["lifepoints"] = Value::String("50".into());
+        },
+    );
+    write_spell_save(
+        &players,
+        "lcurepal",
+        [3223, 3218, 0],
+        &[],
+        &[(3, 50)],
+        |save| {
+            poisoned(save);
+            save["settings"]["acceptAid"] = Value::Bool(true);
+            save["settings"]["specialEnergy"] = Value::String("0".into());
+        },
+    );
+    let mut pal = enter_welcomed(address, "lcurepal", 0).await;
+    let mut one = enter_welcomed(address, "lcurer", 6).await;
+    let index = pal.index;
+    one.until(Duration::from_secs(10), "lcurepal in view", |c| {
+        c.players.players[index as usize].is_some()
+    })
+    .await;
+    let magic = |c: &Client| c.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let start = magic(&one);
+    let from = one.messages.len();
+    one.send(button(430, 23)).await;
+    one.until(Duration::from_secs(5), "Cure Me", |c| {
+        said(c, from, "You have been cured of poison.") && magic(c) == start + 69
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let from = one.messages.len();
+    one.send(button(430, 23)).await;
+    one.until(Duration::from_secs(5), "Cure Me without poison", |c| {
+        said(c, from, "You are not poisoned.")
+    })
+    .await;
+    let start = magic(&one);
+    let from = pal.messages.len();
+    one.send(spell_on_player(430, 1, index as i32)).await;
+    pal.until(Duration::from_secs(10), "Cure Other", |c| {
+        said(c, from, "You have been cured of poison.")
+    })
+    .await;
+    one.until(Duration::from_secs(5), "Cure Other's experience", |c| {
+        magic(c) == start + 65
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let start = magic(&one);
+    let texts = one.texts.len();
+    one.send(spell_on_player(430, 9, index as i32)).await;
+    one.until(Duration::from_secs(10), "Stat Spy", |c| {
+        magic(c) == start + 76 && c.texts[texts..].iter().any(|(_, _, t)| t == "lcurepal")
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let start = magic(&one);
+    one.send(spell_on_player(430, 5, index as i32)).await;
+    one.until(Duration::from_secs(10), "Energy Transfer", |c| {
+        magic(c) == start + 100
+            && c.skills.get(&3).is_some_and(|s| s.0 == 45)
+            && inventory_amount(c, 561) == 0
+    })
+    .await;
+    // Dream from a fresh login: the SkillRestore timer (not persisted)
+    // restarts there, so its own hitpoint restore is 100 ticks away while
+    // Dream's heal comes 50 ticks after its start animation.
+    pal.writer.close(1000, "logout").await.unwrap();
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut one = enter_welcomed(address, "lcurer", 3).await;
+    let start = magic(&one);
+    one.send(button(430, 10)).await;
+    one.until(Duration::from_secs(5), "Dream's cast", |c| {
+        magic(c) == start + 82 && inventory_amount(c, 9075) == 0
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(45), "Dream's heal", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 46)
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
