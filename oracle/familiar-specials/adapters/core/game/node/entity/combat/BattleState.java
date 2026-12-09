@@ -22,4 +22,10 @@ public class BattleState {
     public Weapon getWeapon() { return weapon; }
     public Entity getVictim() { return victim; }
     public void setEstimatedHit(int hit) { W.emit("set_estimated_hit", hit); }
+    public void setMaximumHit(int max) { W.emit("set_maximum_hit", max); }
+    public void setStyle(CombatStyle style) { W.emit("set_style", style == null ? null : style.name()); }
+    public void setTargets(BattleState[] targets) { W.emit("set_targets", targets.length, targets[0] == swing); }
+    /** The state the driver passes to a handler's swing (unrecorded). */
+    public static BattleState swing;
+    public static BattleState swingState() { swing = new BattleState(); return swing; }
 }

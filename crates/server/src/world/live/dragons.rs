@@ -105,6 +105,9 @@ impl Live {
             o.is_attackable = Some(super::slayer::banshee_is_attackable);
             return Some(o);
         }
+        if let Some(o) = super::familiars::handlers::overrides(self, handler) {
+            return Some(o);
+        }
         if self.content.dragons.monk == Some(*handler) {
             let mut o = Overrides::none();
             o.swing = Some(super::subclasses::monk_swing);

@@ -38,4 +38,5 @@ public abstract class Entity extends Node {
         }
     }
     public void lock(int ticks) { W.emit("lock", key, ticks); }
+    public boolean inCombat() { W.emit("in_combat", key); return W.flag("inCombat"); }
 }

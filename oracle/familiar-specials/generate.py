@@ -30,6 +30,9 @@ spec.loader.exec_module(corpus)
 FAMILIAR = "content/global/skill/summoning/familiar/"
 UNMODIFIED = [
     FAMILIAR + "SpiritWolfNPC.java",
+    FAMILIAR + "DreadfowlNPC.java",
+    FAMILIAR + "IronTitanNPC.java",
+    FAMILIAR + "SteelTitanNPC.java",
     FAMILIAR + "ThornySnailNPC.java",
     FAMILIAR + "ArcticBearNPC.java",
     FAMILIAR + "SpiritJellyNPC.java",
@@ -191,7 +194,13 @@ SCOPE = (
     "compiled unchanged; the animation definition's getDurationTicks, the zone monitor's isInZone, Entity.moveStep and "
     "faceLocation, GroundItemManager's create (a ground item whose isActive answers from the case) and destroy, "
     "FireMakingPulse.getAsh (the ashes), SceneryBuilder.add, the diary's finishTask are recording adapters; "
-    "Location.getRegionId and Scenery.getFaceLocation (a 1x1 node) are the original's formulas."
+    "Location.getRegionId and Scenery.getFaceLocation (a 1x1 node) are the original's formulas. "
+    "DreadfowlNPC, IronTitanNPC and SteelTitanNPC are compiled unchanged and driven the same way, plus the familiar's own "
+    "combat handler (Familiar.setCombatHandler keeps it): canSwing and swing(familiar, the case's target, a swing state); "
+    "MeleeSwingHandler's canSwing and swing, the magic handler's canSwing (the case's InteractionType), MultiSwingHandler's "
+    "swing, isAccurateImpact, calculateHit and getCurrent().getStyle(), SwitchAttack, the combat pulse's isAttacking and "
+    "getNextAttack, Entity.inCombat and BattleState's setMaximumHit, setStyle and setTargets are recording adapters "
+    "(world/dragonfire's MultiSwingHandler and the melee and magic handlers have their own corpora)."
 )
 
 

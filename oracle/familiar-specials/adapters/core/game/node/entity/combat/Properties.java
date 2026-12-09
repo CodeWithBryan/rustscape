@@ -21,5 +21,7 @@ public class Properties {
     public final class Pulse {
         public void setNextAttack(int ticks) { W.emit("next_attack", entity.key, ticks); }
         public void attack(Entity target) { W.emit("combat_attack", entity.key, W.key(target)); }
+        public boolean isAttacking() { W.emit("is_attacking", entity.key); return W.flag("attacking"); }
+        public int getNextAttack() { W.emit("next_attack_tick", entity.key); return W.number("nextAttack", 0); }
     }
 }

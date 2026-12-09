@@ -38,6 +38,9 @@ public final class Oracle {
         VoidFamiliarNPC voids = new VoidFamiliarNPC();
         switch (name) {
             case "SpiritWolfNPC": return new SpiritWolfNPC();
+            case "DreadfowlNPC": return new DreadfowlNPC();
+            case "IronTitanNPC": return new IronTitanNPC();
+            case "SteelTitanNPC": return new SteelTitanNPC();
             case "ThornySnailNPC": return new ThornySnailNPC();
             case "ArcticBearNPC": return new ArcticBearNPC();
             case "SpiritJellyNPC": return new SpiritJellyNPC();
@@ -268,6 +271,14 @@ public final class Oracle {
                         break;
                     case "attack":
                         familiar.onAttack((core.game.node.entity.Entity) target);
+                        break;
+                    case "canswing":
+                        // The familiar's own combat handler on the target.
+                        value = familiar.getCombatHandler().canSwing(familiar, (core.game.node.entity.Entity) target).name();
+                        break;
+                    case "swing":
+                        value = familiar.getCombatHandler().swing(familiar, (core.game.node.entity.Entity) target,
+                            core.game.node.entity.combat.BattleState.swingState());
                         break;
                     default:
                         throw new IllegalArgumentException(String.valueOf(op.get("op")));

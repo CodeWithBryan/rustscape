@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests() + item_requests() + kotlin_requests() + use_requests() + option_requests() + firemake_requests() + handler_requests()
 
 
 SKILLING = [
@@ -548,6 +548,47 @@ def firemake_requests():
             out.append(skilling(name, ident, state, ops))
         state, ops = firemake({}, ["configure", dict(use_with(1519, 1, 2), player="q"), "pulse"])
         out.append(skilling(name, ident, state, ops))
+    return out
+
+
+
+def handler_requests():
+    """DreadfowlNPC, IronTitanNPC and SteelTitanNPC: the special move and the familiar's own combat handler's canSwing
+    and swing."""
+    out = []
+    fowl = "DreadfowlNPC"
+    out.append(skilling(fowl, 6825, base(), []))
+    out.append(skilling(fowl, 6826, base(), []))
+    fight = dict(attacking=True)
+    for kind in ["npc", "player", "other", None]:
+        for state in [dict(canAttack=False), {}, fight, dict(inCombat=True), dict(fight, nextAttack=5, ticks=4),
+                      dict(fight, nextAttack=5, ticks=5), dict(fight, magicCanSwing="NO_INTERACT"),
+                      dict(fight, magicCanSwing="MOVE_INTERACT")]:
+            # The handler is never asked about a null victim (the combat pulse's victim): no canSwing or swing then.
+            ops = ["special", "pulse"] + (["canswing", "swing", "canswing", "pulse"] if kind else [])
+            out.append(skilling(fowl, 6825, base(target=kind, **state), ops))
+    for accurate in [True, False]:
+        for draws in [[0], [3], [2, 0]]:
+            for tile in TILES:
+                out.append(skilling(fowl, 6825, at(tile, accurate=accurate, draws=draws, **fight), ["special", "pulse"]))
+    for draws in [[0, 1], [1, 0], [10, 3], [5]]:
+        for state in [{}, fight, dict(fight, nextAttack=3)]:
+            out.append(skilling(fowl, 6825, base(draws=draws, superSwing=4, superCanSwing="NO_INTERACT", **state),
+                                ["canswing", "swing", "canswing", "swing", "pulse", "swing"]))
+    out.append(skilling(fowl, 6825, base(), [dict(op="itemspecial", item=[1511, 1, 0])]))
+    for name, ident in [("IronTitanNPC", 7375), ("SteelTitanNPC", 7343)]:
+        out.append(skilling(name, ident, base(), []))
+        out.append(skilling(name, ident + 1, base(), []))
+        out.append(skilling(name, ident, base(), ["swing", "special", "special", "swing", "swing", "special"]))
+        out.append(skilling(name, ident, base(), [dict(op="itemspecial", item=[1511, 1, 0]), "special"]))
+        for accurate in [True, False]:
+            for style in ["MELEE", "RANGE", "MAGIC", None]:
+                for max_hit, draws in [(5, [3, 0, 5, 1]), (0, [0, 0, 0]), (24, [24, 12, 7])]:
+                    state = base(accurate=accurate, maxHit=max_hit, draws=draws, superSwing=5)
+                    if style:
+                        state["currentStyle"] = style
+                    out.append(skilling(name, ident, state, ["special", "swing", "swing"]))
+        out.append(skilling(name, ident, base(target=None), ["special"]))
     return out
 
 

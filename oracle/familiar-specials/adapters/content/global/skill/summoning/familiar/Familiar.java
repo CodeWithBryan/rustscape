@@ -61,7 +61,10 @@ public abstract class Familiar extends NPC implements Plugin<Object> {
     }
     public void sendFamiliarHit(Entity target, int maxHit) { sendFamiliarHit(target, maxHit, null); }
     public void projectile(Entity target, int projectileId) { W.emit("familiar_projectile", W.key(target), projectileId); }
-    public Plugin<Object> newInstance(Object arg) throws Throwable { return this; }
+    private core.game.node.entity.combat.CombatSwingHandler combatHandler;
+    public void setCombatHandler(core.game.node.entity.combat.CombatSwingHandler handler) { combatHandler = handler; }
+    public core.game.node.entity.combat.CombatSwingHandler getCombatHandler() { return combatHandler; }
+        public Plugin<Object> newInstance(Object arg) throws Throwable { return this; }
     public core.game.world.update.flag.context.Animation getViewAnimation() { return null; }
     public Object fireEvent(String identifier, Object... args) { return null; }
 }

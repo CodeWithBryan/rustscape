@@ -19,6 +19,7 @@
 
 pub mod combat;
 pub mod drops;
+pub mod handlers;
 pub mod items;
 pub mod kotlin;
 pub mod other;
@@ -172,6 +173,9 @@ pub enum SpecialPulse<N> {
         ground: usize,
         log: Option<i32>,
     },
+    /// `DreadfowlNPC`'s `Pulse(ticks, this, target)`: a magic hit of up to
+    /// 3 from the owner.
+    Dreadfowl { familiar: N, target: N, owner: N },
     /// `FruitBatNPC`'s `Pulse(4, this)`: the fruit around the owner.
     FruitBat {
         familiar: N,
@@ -306,6 +310,10 @@ pub enum Class {
     // ---- the classes of `kotlin` (see there)
     AbyssalTitan,
     SpiritGraahk,
+    // ---- the classes of `handlers` (see there)
+    Dreadfowl,
+    IronTitan,
+    SteelTitan,
 }
 
 /// The three `ElementalTitanNPC` classes.
@@ -369,7 +377,7 @@ impl Class {
     /// Every class, in the class scan's order of the pinned build
     /// (`MinotaurFamiliarNPC` and `CockatriceFamiliarNPC` define theirs in
     /// their `newInstance` order).
-    pub const ALL: [Class; 71] = [
+    pub const ALL: [Class; 74] = [
         Class::AbyssalLurker,
         Class::AbyssalParasite,
         Class::AbyssalTitan,
@@ -387,6 +395,7 @@ impl Class {
         Class::Cockatrice(Gaze::Vulatrice),
         Class::Cockatrice(Gaze::Saratrice),
         Class::DesertWyrm,
+        Class::Dreadfowl,
         Class::EvilTurnip,
         Class::ElementalTitan(Element::Fire),
         Class::ForgeRegent,
@@ -399,6 +408,7 @@ impl Class {
         Class::HoneyBadger,
         Class::Ibis,
         Class::ElementalTitan(Element::Ice),
+        Class::IronTitan,
         Class::KaramthulhuOverlord,
         Class::LavaTitan,
         Class::Macaw,
@@ -429,6 +439,7 @@ impl Class {
         Class::SpiritTerrorbird,
         Class::SpiritTzKih,
         Class::SpiritWolf,
+        Class::SteelTitan,
         Class::StrangerPlant,
         Class::SwampTitan,
         Class::TalonBeast,
@@ -523,6 +534,7 @@ impl Class {
                 items::name(self)
             }
             Class::AbyssalTitan | Class::SpiritGraahk => kotlin::name(self),
+            Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::name(self),
             Class::Cockatrice(gaze) => match gaze {
                 Gaze::Cockatrice => {
                     "content.global.skill.summoning.familiar.CockatriceFamiliarNPC$SpiritCockatrice"
@@ -698,6 +710,7 @@ impl Class {
                 items::construction(self)
             }
             Class::AbyssalTitan | Class::SpiritGraahk => kotlin::construction(self),
+            Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => handlers::construction(self),
             other => other::construction(other),
         }
     }
@@ -1008,6 +1021,45 @@ pub trait Host {
     fn finish_diary(&mut self, player: &Self::Node, kind: i32, level: i32, task: i32)
     -> Result<()>;
 
+    /// `entity.getProperties().getCombatPulse().isAttacking()`.
+    fn is_attacking(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `entity.inCombat()`.
+    fn in_combat(&mut self, entity: &Self::Node) -> Result<bool>;
+    /// `entity.getProperties().getCombatPulse().getNextAttack()`.
+    fn next_attack_tick(&mut self, entity: &Self::Node) -> Result<i32>;
+    /// `CombatStyle.MAGIC.getSwingHandler().canSwing(entity, victim)`.
+    fn magic_can_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: Option<&Self::Node>,
+    ) -> Result<crate::world::combat_swing::InteractionType>;
+    /// The running swing handler's base class `canSwing` (`super`).
+    fn super_can_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: &Self::Node,
+    ) -> Result<crate::world::combat_swing::InteractionType>;
+    /// The running swing handler's base class `swing` (`super`).
+    fn super_swing(
+        &mut self,
+        entity: &Self::Node,
+        victim: Option<&Self::Node>,
+        state: &mut Self::State,
+    ) -> Result<i32>;
+    /// The running swing handler's `isAccurateImpact(entity, victim)`.
+    fn handler_accurate_impact(&mut self, entity: &Self::Node, victim: &Self::Node)
+    -> Result<bool>;
+    /// The running swing handler's `calculateHit(entity, victim, 1.0)`.
+    fn handler_calculate_hit(&mut self, entity: &Self::Node, victim: &Self::Node) -> Result<i32>;
+    /// The running `MultiSwingHandler`'s `getCurrent().getStyle()`.
+    fn handler_current_style(&mut self) -> Result<Option<Style>>;
+    /// `state.setMaximumHit(max)`.
+    fn set_maximum_hit(&mut self, state: &mut Self::State, max: i32) -> Result<()>;
+    /// `state.setStyle(style)`.
+    fn set_style(&mut self, state: &mut Self::State, style: Option<Style>) -> Result<()>;
+    /// `s.setTargets(states)` with `s` first.
+    fn set_targets(&mut self, state: &mut Self::State, extra: Vec<Self::State>) -> Result<()>;
+
     /// `GameWorld.getPulser().submit(pulse)`.
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<Self::Node>) -> Result<()>;
 }
@@ -1209,6 +1261,9 @@ pub fn special_move<H: Host>(h: &mut H, class: Class, node: Option<&H::Node>) ->
             items::special_move(h, class, items::Node::Entity(node))
         }
         Class::AbyssalTitan | Class::SpiritGraahk => kotlin::special_move(h, class, node, false),
+        Class::Dreadfowl | Class::IronTitan | Class::SteelTitan => {
+            handlers::special_move(h, class, node, false)
+        }
         other => other::special_move(h, other, node),
     }
 }
@@ -1372,6 +1427,11 @@ pub fn pulse<H: Host>(h: &mut H, pulse: &SpecialPulse<H::Node>) -> Result<bool> 
             reward,
             counter,
         } => plugins::burrow_pulse(h, player, familiar, *reward, counter),
+        SpecialPulse::Dreadfowl {
+            familiar,
+            target,
+            owner,
+        } => handlers::dreadfowl_pulse(h, familiar, target, owner),
         SpecialPulse::Firemake {
             player,
             familiar,
@@ -1564,6 +1624,9 @@ pub fn special_move_on_item<H: Host>(
 ) -> Option<Result<bool>> {
     if kotlin::is_kotlin_class(class) {
         return Some(kotlin::special_move(h, class, None, true));
+    }
+    if handlers::is_handler_class(class) {
+        return Some(handlers::special_move(h, class, None, true));
     }
     items::is_item_class(class).then(|| items::special_move(h, class, items::Node::Item(item)))
 }

@@ -46,6 +46,7 @@
 //! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
 //! creation are `world::summoning`, super::items::summoning; pet feeding and
 //! `FamiliarItemOptionPlugin` are [`pets`]).
+pub mod handlers;
 pub mod pets;
 pub mod pouches;
 pub mod specials;
@@ -481,8 +482,13 @@ fn construct_class(
         live: host,
         familiar: Some(familiar.clone()),
         removed: None,
+        handler: None,
     };
     sp::constructed(&mut special, content).map_err(specials::to_framework)?;
+    // The constructor's setCombatHandler (the dreadfowl's and the titans').
+    if let Some(handler) = handlers::combat_handler(host, content)? {
+        familiar.set_combat_handler(Some(handler));
+    }
     Ok(familiar)
 }
 
@@ -686,6 +692,7 @@ impl Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::on_attack(&mut host, class).map_err(specials::to_framework)
     }
@@ -988,6 +995,7 @@ impl Live {
                 live: self,
                 familiar: Some(familiar.clone()),
                 removed: None,
+                handler: None,
             };
             let ticked = sp::ticked(&mut host, class);
             self.drain_all();
@@ -2171,6 +2179,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         // An inventory item as the node (the 662 packet on an item) comes
         // with no entity node and the item (with its slot).
@@ -2251,6 +2260,7 @@ impl fm::Host for Live {
                     live: self,
                     familiar: Some(familiar.clone()),
                     removed: None,
+                    handler: None,
                 };
                 sp::text(&mut host, class).map_err(specials::to_framework)
             }
@@ -2267,6 +2277,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::familiar_tick(&mut host, class).map_err(specials::to_framework)
     }
@@ -2292,6 +2303,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::adjust_player_battle(&mut host, class, &battle).map_err(specials::to_framework)
     }
@@ -2309,6 +2321,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::produced(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2325,6 +2338,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::allowed(&mut host, class, *item).map_err(specials::to_framework)
     }
@@ -2336,6 +2350,7 @@ impl fm::Host for Live {
             live: self,
             familiar: Some(familiar.clone()),
             removed: None,
+            handler: None,
         };
         sp::visualize_override(&mut host, class).map_err(specials::to_framework)
     }

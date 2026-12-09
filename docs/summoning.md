@@ -283,6 +283,30 @@
   `faceLocation` of the fire seen from the familiar's tile, the fire
   added for the log's life with its ashes, and the Seers' Village diary
   task (1, 9) when the player stands in region 10806.
+  Then the 147 cases of `specials/handlers.rs` (2,719 in all; live_world
+  `familiarhandlers`): `DreadfowlNPC`, `IronTitanNPC` and `SteelTitanNPC`
+  with their own swing handlers (the driver's "canswing" and "swing" ops
+  call the handler `setCombatHandler` kept). Keep the dreadfowl's Farming
+  +1 and STYLE_CAST; its special's `(Entity)` cast, `canAttack`, the
+  owner's `isAttacking` and `inCombat` ("Your familiar can only attack
+  when you're in combat."), then `specialMove = true` and
+  `combatPulse.attack(target)` when its next attack is after the ticks or
+  the magic handler's `canSwing` answers NO_INTERACT, else the visualize
+  5387 (HIGH)/1523, `Projectile.magic(1318, 40, 36, 51, 10)`,
+  `setNextAttack(4)` and `Pulse(2 + floor(distance * 0.5))`: a magic
+  accuracy roll and `randomize(3)`, the owner as the hit's source. Its
+  handler (one object for every dreadfowl) answers the magic handler's
+  `canSwing` while the flag is set, and its `swing` runs the special's
+  body on the victim (no scroll) and answers -1 then, otherwise draws
+  `randomize(10) == 0` into the flag before the melee swing. The titans'
+  special: "Your familiar is already charging its attack." (false) while
+  charged, else the flag and the visualize 8183 with 1450 (iron) or 1449
+  (steel); each titan's own `MultiSwingHandler` swing, then while charged
+  2 (iron) or 3 (steel) more states on the victim, each its own
+  `isAccurateImpact` (the handler's type), `calculateHit(1.0)` as the
+  maximum, `random(max)` (the iron titan sets the estimate twice) and the
+  current attack's style, as the swing state's targets after itself, and
+  the flag cleared.
   Keep: each class's super call (a beast's container size, a forager's
   items; `AbyssalParasiteNPC` and `StrangerPlantNPC` take the default
   STYLE_DEFENSIVE); the boosts (lava titan Mining and Firemaking +10,
@@ -854,6 +878,37 @@ says "You are not poisoned."; the wyrm's Burrow leaves tin ore on the
 ground; the smoke devil's Flames does nothing (no "Nothing interesting
 happens.").
 
+## Three classes with their own swing handler
+
+`world/summoning/specials/handlers.rs` ports `DreadfowlNPC` (Dreadfowl
+Strike) and `IronTitanNPC` and `SteelTitanNPC` (Iron Within, Steel of
+Legends: the next swing hits 3 or 4 times), each setting its own combat
+handler. The live world makes the handler where the class is constructed
+(`live/familiars/handlers.rs`): the dreadfowl's one `MeleeSwingHandler`
+subclass slot (made with the first dreadfowl) with its `canSwing` and
+`swing` as overriding members, and each titan's `MultiSwingHandler`
+(`world::dragonfire::multi::new` over the class's attacks: the iron
+titan's melee 8183, the steel titan's ranged and magic 8190 with
+`Projectile.create(null, null, 1445, 60, 36, 41, 46)` and melee 8183)
+with the titan's `swing` in place of the base one; `Familiar.swing_handler`
+answers it. The overriding members run on a `SpecialHost` of the
+attacking familiar whose `handler` is the slot (the `super` calls:
+`combat_pulse::handler::base_can_swing`, the base instance's swing,
+`multi::swing`, the handler's `isAccurateImpact`, `calculateHit` and
+current attack's style). The new `specials::Host` services are
+`is_attacking`, `in_combat` (the owner's "combat-time"),
+`next_attack_tick`, `magic_can_swing`, `super_can_swing`, `super_swing`,
+`handler_accurate_impact`, `handler_calculate_hit`,
+`handler_current_style`, `set_maximum_hit`, `set_style` and
+`set_targets` (the swing state's targets, itself first); the strike's
+pulse is `SpecialPulse::Dreadfowl`. The live_world `familiarhandlers`
+scenario (Al Kharid's palace, multiway, against the warriors): Iron
+Within takes a scroll, a second press while charged is refused with the
+original's message and keeps it, and once the titan has swung at the
+owner's warrior the charge is spent and Iron Within takes a scroll
+again; Dreadfowl Strike out of combat is refused ("Your familiar can only
+attack when you're in combat.", no scroll) and in combat takes a scroll.
+
 ## Not ported
 
 Here: the pets'
@@ -861,11 +916,10 @@ dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
 `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
 not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the seventy-one of `specials` (summoning
+listener, and every familiar class but the seventy-four of `specials` (summoning
 one of their pouches answers `Invalid familiar`): `BeaverNPC`,
-`CompostMoundNPC`, `DreadfowlNPC`, `HydraNPC`,
-`IronTitanNPC` and `SteelTitanNPC`; the
-`GiantEntNPC.modifyFarmingReward`. Of the seventy-one, the familiar dialogues
+`CompostMoundNPC` and `HydraNPC`; the
+`GiantEntNPC.modifyFarmingReward`. Of the seventy-four, the familiar dialogues
 ("Interact") are still refused by name. Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the

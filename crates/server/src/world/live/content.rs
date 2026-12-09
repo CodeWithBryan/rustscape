@@ -28,6 +28,8 @@ pub struct ContentWorld {
     pub dragons: super::dragons::Dragons,
     /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
     pub banshee_handler: Option<usize>,
+    /// The dreadfowl's and the titans' own swing handlers.
+    pub familiar_handlers: super::familiars::handlers::FamiliarHandlers,
 }
 
 impl ContentWorld {
@@ -38,6 +40,7 @@ impl ContentWorld {
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
             banshee_handler: None,
+            familiar_handlers: Default::default(),
         }
     }
 }

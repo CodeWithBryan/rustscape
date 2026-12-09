@@ -1990,6 +1990,7 @@ async fn drive(
                 "familiarkotlin" => familiar_kotlin_scenario(address, saves).await,
                 "familiaruse" => familiar_use_scenario(address, saves).await,
                 "familiaroptions" => familiar_options_scenario(address, saves).await,
+                "familiarhandlers" => familiar_handlers_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
@@ -2119,6 +2120,7 @@ async fn drive(
     familiar_kotlin_scenario(address, saves).await;
     familiar_use_scenario(address, saves).await;
     familiar_options_scenario(address, saves).await;
+    familiar_handlers_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
@@ -18302,6 +18304,182 @@ async fn familiar_use_scenario(address: std::net::SocketAddr, saves: &std::path:
     );
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The familiars that set their own swing handler
+/// (world::summoning::specials::handlers, live/familiars/handlers.rs), in
+/// Al Kharid's palace (multiway, so a combat familiar assists its owner)
+/// against the Al-Kharid warriors (18): the iron titan's Iron Within
+/// charges (a scroll), a second press while charged is refused ("Your
+/// familiar is already charging its attack.", no scroll), and once the
+/// titan has swung at the owner's warrior with its own MultiSwingHandler
+/// the charge is spent, so the special takes a scroll again. The
+/// dreadfowl's Dreadfowl Strike out of combat is refused ("Your familiar
+/// can only attack when you're in combat.", no scroll) and in combat takes
+/// a scroll; the dreadfowl then fights with its own handler.
+async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "famhands",
+        [3293, 3168, 0],
+        &[(0, 12822, 1), (1, 12828, 5), (2, 12043, 1), (3, 12445, 5)],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            for skill in [0, 1, 2, 3, 23] {
+                save["skills"][skill]["static"] = Value::String("99".into());
+                save["skills"][skill]["dynamic"] = Value::String("99".into());
+                save["skills"][skill]["experience"] = Value::String("13034431.0".into());
+            }
+        },
+    );
+    let mut one = enter(address, "famhands").await;
+    let held = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let warriors = |c: &Client| -> Vec<usize> {
+        let here = c.position();
+        let base = c.base.unwrap();
+        let mut found: Vec<(usize, i32)> = c
+            .npcs
+            .actors
+            .iter()
+            .filter(|(_, n)| n.type_id == 18)
+            .map(|(i, n)| {
+                let at = [base[0] + n.tile[0], base[1] + n.tile[1]];
+                (*i, (at[0] - here[0]).abs() + (at[1] - here[1]).abs())
+            })
+            .collect();
+        found.sort_by_key(|(_, d)| *d);
+        found.into_iter().map(|(i, _)| i).collect()
+    };
+
+    // The iron titan.
+    let slot = one.slot_of(93, 12822).expect("the iron titan pouch");
+    one.send(item_option4(12822, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the iron titan summoned", |c| {
+        c.slot_of(93, 12822).is_none() && !nearest_npcs(c, &[7375]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Iron Within charged", |c| {
+        held(c, 12828) == 4
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let from = one.messages.len();
+    one.send(if_button(155, 662, 65, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "Iron Within while charged", |c| {
+        said(c, from, "Your familiar is already charging its attack.")
+    })
+    .await;
+    assert_eq!(held(&one, 12828), 4, "no scroll used while charged");
+    eprintln!("famhands: Iron Within charged; a second press refused");
+
+    // Attack a warrior; the titan assists and its charged swing clears
+    // the charge, so a press takes a scroll again.
+    let mut spent = false;
+    'fight: for index in warriors(&one).into_iter().take(3) {
+        eprintln!("famhands attacks warrior {index}");
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let end = Instant::now() + Duration::from_secs(30);
+        let mut ping = Instant::now();
+        while Instant::now() < end {
+            one.pump_pinging(&mut ping, Duration::from_millis(2400))
+                .await;
+            one.send(if_button(155, 662, 65, -1)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(600))
+                .await;
+            if held(&one, 12828) == 3 {
+                spent = true;
+                break 'fight;
+            }
+        }
+    }
+    assert!(
+        spent,
+        "the titan's charged swing spent the charge (Iron Within took a scroll again: 4 to 3)"
+    );
+    eprintln!("famhands: the iron titan swung with its charge; Iron Within charged again");
+    one.send(frame(93, &[])).await;
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the iron titan dismissed", |c| {
+        nearest_npcs(c, &[7375]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(8)).await;
+
+    // The dreadfowl.
+    let slot = one.slot_of(93, 12043).expect("the dreadfowl pouch");
+    one.send(item_option4(12043, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the dreadfowl summoned", |c| {
+        c.slot_of(93, 12043).is_none() && !nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let index = warriors(&one)[0];
+    let from = one.messages.len();
+    one.send(spell_on_npc(662, 65, index)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "Dreadfowl Strike out of combat",
+        |c| {
+            said(
+                c,
+                from,
+                "Your familiar can only attack when you're in combat.",
+            )
+        },
+    )
+    .await;
+    assert_eq!(held(&one, 12445), 5, "no scroll used out of combat");
+    let mut struck = false;
+    for index in warriors(&one).into_iter().take(4) {
+        eprintln!("famhands attacks warrior {index} for Dreadfowl Strike");
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        one.pump(Duration::from_millis(1800)).await;
+        one.send(spell_on_npc(662, 65, index)).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        let mut ping = Instant::now();
+        while Instant::now() < end && held(&one, 12445) == 5 {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if held(&one, 12445) == 4 {
+            struck = true;
+            break;
+        }
+    }
+    assert!(struck, "Dreadfowl Strike in combat took a scroll (5 to 4)");
+    // The dreadfowl fights on with its own handler.
+    one.pump(Duration::from_secs(8)).await;
+    assert!(
+        !nearest_npcs(&one, &[6825]).is_empty(),
+        "the dreadfowl is still out"
+    );
+    eprintln!("famhands: Dreadfowl Strike refused out of combat, used in combat");
+    one.send(frame(93, &[])).await;
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the dreadfowl dismissed", |c| {
+        nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
 }
 
 /// The familiar classes' configureFamiliar option handlers

@@ -2,6 +2,7 @@
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
 use rs09_game_core::random::JavaRandom;
+use rs09_server::world::combat_swing::InteractionType;
 use rs09_server::world::summoning::specials::{
     self, Anim, Class, Element, Error, Gaze, Gfx, Host, Item, Loc, Metal, NodeKind, Priority,
     Projectile, ProjectileKind, Result, SpecialPulse, Style, Void,
@@ -26,6 +27,9 @@ pub struct World {
 fn class(name: &str) -> Class {
     match name {
         "SpiritWolfNPC" => Class::SpiritWolf,
+        "DreadfowlNPC" => Class::Dreadfowl,
+        "IronTitanNPC" => Class::IronTitan,
+        "SteelTitanNPC" => Class::SteelTitan,
         "ThornySnailNPC" => Class::ThornySnail,
         "ArcticBearNPC" => Class::ArcticBear,
         "SpiritJellyNPC" => Class::SpiritJelly,
@@ -138,6 +142,15 @@ impl World {
             .get(name)
             .and_then(Value::as_i64)
             .unwrap_or(fallback) as i32
+    }
+    /// The case's declared `InteractionType` name (STILL_INTERACT when
+    /// undeclared).
+    fn interaction(&self, name: &str) -> InteractionType {
+        match self.state.get(name).and_then(Value::as_str) {
+            Some("NO_INTERACT") => InteractionType::NoInteract,
+            Some("MOVE_INTERACT") => InteractionType::MoveInteract,
+            _ => InteractionType::StillInteract,
+        }
     }
     /// The case's `"amounts"` of a container kind (0 when undeclared).
     fn amount(&self, kind: &str, id: i32) -> i32 {
@@ -840,10 +853,82 @@ impl Host for World {
         self.emit(json!(["finish_diary", player, kind, level, task]));
         Ok(())
     }
+    fn is_attacking(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["is_attacking", entity]));
+        Ok(self.flag("attacking"))
+    }
+    fn in_combat(&mut self, entity: &String) -> Result<bool> {
+        self.emit(json!(["in_combat", entity]));
+        Ok(self.flag("inCombat"))
+    }
+    fn next_attack_tick(&mut self, entity: &String) -> Result<i32> {
+        self.emit(json!(["next_attack_tick", entity]));
+        Ok(self.number("nextAttack", 0))
+    }
+    fn magic_can_swing(
+        &mut self,
+        entity: &String,
+        victim: Option<&String>,
+    ) -> Result<InteractionType> {
+        self.emit(json!(["magic_can_swing", entity, victim]));
+        Ok(self.interaction("magicCanSwing"))
+    }
+    fn super_can_swing(&mut self, entity: &String, victim: &String) -> Result<InteractionType> {
+        self.emit(json!(["super_can_swing", entity, victim]));
+        Ok(self.interaction("superCanSwing"))
+    }
+    fn super_swing(
+        &mut self,
+        entity: &String,
+        victim: Option<&String>,
+        _state: &mut (),
+    ) -> Result<i32> {
+        self.emit(json!(["super_swing", entity, victim]));
+        Ok(self.number("superSwing", 1))
+    }
+    fn handler_accurate_impact(&mut self, entity: &String, victim: &String) -> Result<bool> {
+        self.emit(json!(["handler_accurate_impact", entity, victim]));
+        Ok(self.flag("accurate"))
+    }
+    fn handler_calculate_hit(&mut self, entity: &String, victim: &String) -> Result<i32> {
+        self.emit(json!(["handler_calculate_hit", entity, victim, bits(1.0)]));
+        Ok(self.number("maxHit", 5))
+    }
+    fn handler_current_style(&mut self) -> Result<Option<Style>> {
+        self.emit(json!(["handler_current_style"]));
+        Ok(
+            match self.state.get("currentStyle").and_then(Value::as_str) {
+                Some("MELEE") => Some(Style::Melee),
+                Some("RANGE") => Some(Style::Range),
+                Some("MAGIC") => Some(Style::Magic),
+                _ => None,
+            },
+        )
+    }
+    fn set_maximum_hit(&mut self, _state: &mut (), max: i32) -> Result<()> {
+        self.emit(json!(["set_maximum_hit", max]));
+        Ok(())
+    }
+    fn set_style(&mut self, _state: &mut (), s: Option<Style>) -> Result<()> {
+        self.emit(json!(["set_style", s.map(style)]));
+        Ok(())
+    }
+    fn set_targets(&mut self, _state: &mut (), extra: Vec<()>) -> Result<()> {
+        self.emit(json!(["set_targets", extra.len() + 1, true]));
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
         Ok(())
+    }
+}
+
+fn interaction_name(i: InteractionType) -> &'static str {
+    match i {
+        InteractionType::StillInteract => "STILL_INTERACT",
+        InteractionType::MoveInteract => "MOVE_INTERACT",
+        InteractionType::NoInteract => "NO_INTERACT",
     }
 }
 
@@ -1048,6 +1133,35 @@ pub fn replay(case: &Value) -> Value {
             }
             "tick" => specials::familiar_tick(&mut w, class).map(|()| Value::Null),
             "attack" => specials::on_attack(&mut w, class).map(|()| Value::Null),
+            // `(Entity) target` of a plain node.
+            "canswing" | "swing" if w.state["target"].as_str() == Some("other") => Err(Error::Cast),
+            // The familiar's own combat handler: canSwing and swing on the target.
+            "canswing" => match class {
+                Class::Dreadfowl => match target.as_ref() {
+                    None => Err(Error::Null),
+                    Some(t) => specials::handlers::dreadfowl_can_swing(&mut w, &"f".to_owned(), t)
+                        .map(|i| json!(interaction_name(i))),
+                },
+                // The titans' MultiSwingHandler.canSwing is world::dragonfire's.
+                other => panic!("{other:?} canswing"),
+            },
+            "swing" => match class {
+                Class::Dreadfowl => specials::handlers::dreadfowl_swing(
+                    &mut w,
+                    &"f".to_owned(),
+                    target.as_ref(),
+                    &mut (),
+                )
+                .map(Value::from),
+                Class::IronTitan | Class::SteelTitan => match target.as_ref() {
+                    None => Err(Error::Null),
+                    Some(t) => {
+                        specials::handlers::titan_swing(&mut w, class, &"f".to_owned(), t, &mut ())
+                            .map(Value::from)
+                    }
+                },
+                other => panic!("{other:?} swing"),
+            },
             other => panic!("{other}"),
         };
         let (value, error) = match result {

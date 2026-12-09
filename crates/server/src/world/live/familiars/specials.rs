@@ -34,6 +34,7 @@ impl Live {
             live: self,
             familiar: Some(familiar),
             removed: None,
+            handler: None,
         };
         sp::plugins::option(&mut host, class, player)
     }
@@ -68,6 +69,7 @@ impl Live {
             live: self,
             familiar: Some(familiar),
             removed: None,
+            handler: None,
         };
         let result = sp::plugins::use_with(&mut host, class, player, used);
         self.inner.drain(player);
@@ -123,6 +125,10 @@ pub struct SpecialHost<'a> {
     /// regent's `getInventory().add(remove)`), so `inventory_add` of it
     /// keeps its charge. (id, amount, charge).
     pub removed: Option<(i32, i32, i32)>,
+    /// The swing handler instance whose overriding member is running (the
+    /// dreadfowl's and the titans' own handlers, super::handlers): the
+    /// `super` and `this` of its calls.
+    pub handler: Option<usize>,
 }
 
 impl SpecialHost<'_> {
@@ -1023,6 +1029,102 @@ impl sp::Host for SpecialHost<'_> {
         self.live.inner.drain(player);
         finished.map_err(bind)
     }
+    fn is_attacking(&mut self, entity: &P) -> Result<bool> {
+        cp::pulse::is_attacking(self.live, entity).map_err(bind)
+    }
+    fn in_combat(&mut self, entity: &P) -> Result<bool> {
+        // Entity.inCombat: the "combat-time" attribute against the clock
+        // (the owner, a player).
+        if self.live.ckind(entity) != Kind::Player {
+            return Err(Error::Binding(
+                "Entity.inCombat of an NPC (only the owner's is read)".into(),
+            ));
+        }
+        crate::world::repository::Host::in_combat(self.live, entity).map_err(bind)
+    }
+    fn next_attack_tick(&mut self, entity: &P) -> Result<i32> {
+        Ok(cp::Host::combat_pulse(self.live, entity).next_attack)
+    }
+    fn magic_can_swing(&mut self, entity: &P, victim: Option<&P>) -> Result<cs::InteractionType> {
+        let magic = super::super::combat::style_handler(CombatStyle::Magic);
+        cp::handler::can_swing(self.live, &magic, entity, Self::target(victim)?).map_err(bind)
+    }
+    fn super_can_swing(&mut self, entity: &P, victim: &P) -> Result<cs::InteractionType> {
+        let r = self.handler.ok_or(Error::Null)?;
+        cp::handler::base_can_swing(self.live, &r, entity, victim).map_err(bind)
+    }
+    fn super_swing(
+        &mut self,
+        entity: &P,
+        victim: Option<&P>,
+        state: &mut BattleState<Live>,
+    ) -> Result<i32> {
+        let r = self.handler.ok_or(Error::Null)?;
+        if self.live.content.familiar_handlers.titans.contains_key(&r) {
+            return crate::world::dragonfire::multi::swing(
+                self.live,
+                &r,
+                Some(entity),
+                victim,
+                state,
+            )
+            .map_err(bind);
+        }
+        // MeleeSwingHandler.swing on the instance's own fields.
+        let mut instance = cp::Host::handler(self.live, &r).clone();
+        let delay = instance.swing(self.live, Some(entity), victim, state);
+        *cp::Host::handler(self.live, &r) = instance;
+        delay.map_err(bind)
+    }
+    fn handler_accurate_impact(&mut self, entity: &P, victim: &P) -> Result<bool> {
+        // isAccurateImpact(entity, victim): the instance's own type.
+        let r = self.handler.ok_or(Error::Null)?;
+        let typed = cp::Host::handler(self.live, &r).style;
+        cp::handler::is_accurate_impact(self.live, &r, Some(entity), Some(victim), typed, 1.0, 1.0)
+            .map_err(bind)
+    }
+    fn handler_calculate_hit(&mut self, entity: &P, victim: &P) -> Result<i32> {
+        let r = self.handler.ok_or(Error::Null)?;
+        cp::handler::calculate_hit(self.live, &r, Some(entity), Some(victim), 1.0).map_err(bind)
+    }
+    fn handler_current_style(&mut self) -> Result<Option<Style>> {
+        let r = self.handler.ok_or(Error::Null)?;
+        let attack = match self.live.content.dragons.subclasses.get(&r) {
+            Some(crate::world::dragonfire::Subclass::Multi(m)) => {
+                m.attacks.get(m.current).cloned().ok_or(Error::Index)?
+            }
+            _ => return Err(Error::Binding("not a MultiSwingHandler".into())),
+        };
+        // SwitchAttack.getStyle(): its handler's type.
+        let typed = crate::world::dragonfire::attack_style(self.live, &attack).map_err(bind)?;
+        Ok(typed.map(|s| match s {
+            CombatStyle::Melee => Style::Melee,
+            CombatStyle::Range => Style::Range,
+            CombatStyle::Magic => Style::Magic,
+        }))
+    }
+    fn set_maximum_hit(&mut self, state: &mut BattleState<Live>, max: i32) -> Result<()> {
+        state.maximum_hit = max;
+        Ok(())
+    }
+    fn set_style(&mut self, state: &mut BattleState<Live>, s: Option<Style>) -> Result<()> {
+        state.style = s.map(style);
+        Ok(())
+    }
+    fn set_targets(
+        &mut self,
+        state: &mut BattleState<Live>,
+        extra: Vec<BattleState<Live>>,
+    ) -> Result<()> {
+        let mut targets = vec![Some(cs::Target::This)];
+        targets.extend(
+            extra
+                .into_iter()
+                .map(|s| Some(cs::Target::State(Box::new(s)))),
+        );
+        state.targets = Some(targets);
+        Ok(())
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             // Pulse(ticks, player, familiar).
@@ -1054,6 +1156,10 @@ impl sp::Host for SpecialHost<'_> {
             SpecialPulse::Chinchompa { familiar, .. } => {
                 vec![Some(sp::Host::owner(self)?.node()), Some(familiar.node())]
             }
+            // Pulse(ticks, this, target).
+            SpecialPulse::Dreadfowl {
+                familiar, target, ..
+            } => vec![Some(familiar.node()), Some(target.node())],
             // Pulse(1, owner).
             SpecialPulse::CallToArms { owner, .. } => vec![Some(owner.node())],
             // Pulse(5, owner).
@@ -1088,6 +1194,7 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
                 live,
                 familiar,
                 removed: None,
+                handler: None,
             };
             sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
         }
