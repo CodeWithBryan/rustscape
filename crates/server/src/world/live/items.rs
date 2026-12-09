@@ -45,6 +45,7 @@ pub mod agility;
 pub mod altar;
 pub mod barbarian;
 pub mod bones;
+pub mod brewing;
 pub mod chests;
 mod component_use;
 pub mod cooking;
@@ -1885,6 +1886,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // BrewingListener's "turn", "Drain" and "Level" (super::brewing).
+        if let Some(lambda) = f.value::<brewing::Lambda>() {
+            return self.0.brewing_handle(lambda.0, p, None, n).map_err(lerr);
         }
         // IncubatorHandler's "inspect" and "take-egg" (super::incubator).
         if f.value::<incubator::Inspect>().is_some() {

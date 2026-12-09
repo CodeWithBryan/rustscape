@@ -2002,6 +2002,7 @@ async fn drive(
                 "familiarvoid" => familiar_void_scenario(address, saves).await,
                 "familiardrops" => familiar_drops_scenario(address, saves).await,
                 "incubator" => incubator_scenario(address, saves).await,
+                "brewing" => brewing_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
@@ -2131,6 +2132,7 @@ async fn drive(
     familiar_void_scenario(address, saves).await;
     familiar_drops_scenario(address, saves).await;
     incubator_scenario(address, saves).await;
+    brewing_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
@@ -18333,6 +18335,215 @@ async fn incubator_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     );
     eprintln!("incubator: the parsed egg hatched and the baby penguin was taken out");
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Brewing (docs/cooking-recipes.md, "Brewing") at Port Phasmatys' brewery
+/// (region 14747: the vat 7495 at 3679, 9961 over varbit 737, the barrel
+/// 7432 at 3679, 9960 over varbit 739, the valve 7443 at 3680, 9960, the
+/// apple barrel 7403 at 3676, 9958):
+/// - water, barley malt, four Hammerstone hops and ale yeast in the vat,
+///   each through its queued script (varbit 1, 2, 4, 5); the valve refuses
+///   while it ferments; the logout save holds BrewGrowth's vat row;
+/// - a save whose vat is done: the parse shows it (varbit 7), the valve
+///   fills the barrel with 8 pints (varbit 15, Cooking xp), a beer glass
+///   on the barrel pours Dwarven Stout, "Level" with a calquat keg fills it;
+/// - four cooking apples on the apple barrel: the mushing script ends with
+///   a bucket of apple mush.
+async fn brewing_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const VAT: i32 = 7495;
+    const VAT_AT: [i32; 2] = [3679, 9961];
+    const BARREL: i32 = 7432;
+    const BARREL_AT: [i32; 2] = [3679, 9960];
+    const VALVE: i32 = 7443;
+    const VALVE_AT: [i32; 2] = [3680, 9960];
+    let players = saves.join("players");
+    let vat = cache_varbit(737);
+    let barrel = cache_varbit(739);
+    let held = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .map(|slots| slots.values().filter(|(item, _)| *item == id).count())
+            .unwrap_or(0)
+    };
+    let said =
+        |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
+    let cook = |save: &mut Value| {
+        save["skills"][7]["static"] = Value::String("99".into());
+        save["skills"][7]["dynamic"] = Value::String("99".into());
+    };
+    let start = [3678, 9960, 0];
+
+    write_save_with(
+        &players,
+        "traceone",
+        "brewone",
+        start,
+        &[
+            (0, 1929, 1),
+            (1, 1929, 1),
+            (2, 6008, 1),
+            (3, 6008, 1),
+            (4, 5994, 1),
+            (5, 5994, 1),
+            (6, 5994, 1),
+            (7, 5994, 1),
+            (8, 5767, 1),
+        ],
+        cook,
+    );
+    let mut one = enter(address, "brewone").await;
+    let from = one.messages.len();
+    one.send(use_with_scenery(1929, 0, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the water in the vat", |c| {
+        client_varbit(c, vat) == Some(1)
+            && held(c, 1929) == 0
+            && held(c, 1925) == 2
+            && said(c, from, "You add some water to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(6008, 2, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the malt in the vat", |c| {
+        client_varbit(c, vat) == Some(2)
+            && held(c, 6008) == 0
+            && said(c, from, "You add some barley malt to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(5994, 4, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "the hops in the vat", |c| {
+        client_varbit(c, vat) == Some(4)
+            && held(c, 5994) == 0
+            && said(c, from, "You add some Hammerstone hops to the vat.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(use_with_scenery(5767, 8, VAT, VAT_AT[0], VAT_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the yeast in the vat", |c| {
+        client_varbit(c, vat) == Some(5)
+            && held(c, 1931) == 1
+            && said(c, from, "The contents of the vat have begun to ferment.")
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(scenery_option(1, VALVE, VALVE_AT[0], VALVE_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the valve refused", |c| {
+        said(
+            c,
+            from,
+            "The contents of the vat haven't finished fermenting yet.",
+        )
+    })
+    .await;
+    let before = save_stamp(&players, "brewone");
+    one.writer.close(1000, "logout").await.unwrap();
+    let save = logout_save(&players, "brewone", before, "the brewing vat", None, |s| {
+        s["core_data"]["timers"]["cooking:brewing"]["brewing"].is_array()
+    })
+    .await;
+    let row = &save["core_data"]["timers"]["cooking:brewing"]["brewing"][0];
+    assert_eq!(row["brew-ordinal"], 1, "Port Phasmatys' vat: {row}");
+    assert_eq!(row["brewing-stage"], 4, "BREWING1: {row}");
+    assert_eq!(row["brewing-item"], 0, "Dwarven Stout: {row}");
+    eprintln!("brewing: water, malt, hops and yeast in the vat, the valve refused, saved {row}");
+
+    let far = 4_000_000_000_000i64;
+    write_save_with(
+        &players,
+        "traceone",
+        "brewtwo",
+        start,
+        &[(0, 1919, 1), (1, 5769, 1)],
+        |save| {
+            cook(save);
+            save["core_data"]["timers"] = serde_json::json!({"cooking:brewing": {"brewing": [{
+                "brew-ordinal": 1, "brew-stuff": false, "brewing-nextBrew": far,
+                "brewing-stage": 6, "brewing-item": 0}]}});
+        },
+    );
+    let mut two = enter(address, "brewtwo").await;
+    two.until_pinging(Duration::from_secs(10), "the parsed vat", |c| {
+        client_varbit(c, vat) == Some(7)
+    })
+    .await;
+    let xp = |c: &Client| c.skills.get(&7).map_or(-1, |s| s.1);
+    let xp0 = xp(&two);
+    let from = two.messages.len();
+    two.send(scenery_option(1, VALVE, VALVE_AT[0], VALVE_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the barrel filled", |c| {
+        client_varbit(c, barrel) == Some(15)
+            && client_varbit(c, vat) == Some(0)
+            && said(c, from, "The barrel now contains 8 pints of Dwarven Stout.")
+    })
+    .await;
+    assert!(
+        xp(&two) > xp0,
+        "Cooking xp for the brew: {xp0} -> {}",
+        xp(&two)
+    );
+    two.pump(Duration::from_secs(4)).await;
+    two.send(use_with_scenery(
+        1919,
+        0,
+        BARREL,
+        BARREL_AT[0],
+        BARREL_AT[1],
+    ))
+    .await;
+    two.until_pinging(Duration::from_secs(20), "a glass poured", |c| {
+        held(c, 1913) == 1
+            && client_varbit(c, barrel) == Some(14)
+            && said(c, from, "You pour a glass of Dwarven Stout.")
+    })
+    .await;
+    two.pump(Duration::from_secs(4)).await;
+    two.send(scenery_option(1, BARREL, BARREL_AT[0], BARREL_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the keg filled", |c| {
+        held(c, 5777) == 1 && client_varbit(c, barrel) == Some(10)
+    })
+    .await;
+    eprintln!(
+        "brewing: the done vat parsed, the valve filled the barrel, a glass and a keg levelled it"
+    );
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(
+        &players,
+        "traceone",
+        "brewthree",
+        start,
+        &[
+            (0, 1955, 1),
+            (1, 1955, 1),
+            (2, 1955, 1),
+            (3, 1955, 1),
+            (4, 1925, 1),
+        ],
+        cook,
+    );
+    let mut three = enter(address, "brewthree").await;
+    let from = three.messages.len();
+    three
+        .send(use_with_scenery(1955, 0, 7403, 3676, 9958))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(40), "the apple mush", |c| {
+            held(c, 5992) == 1
+                && held(c, 1955) == 0
+                && said(c, from, "You fill a bucket with apple mush.")
+        })
+        .await;
+    eprintln!("brewing: four cooking apples mushed into a bucket of apple mush");
+    three.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

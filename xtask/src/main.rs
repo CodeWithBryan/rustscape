@@ -248,6 +248,7 @@ fn main() -> Result<()> {
         Some("thieving-chests-oracle") => profile_oracle::generate(root, &args, "thieving-chests")?,
         Some("thieving-stalls-oracle") => profile_oracle::generate(root, &args, "thieving-stalls")?,
         Some("prayer-altar-oracle") => profile_oracle::generate(root, &args, "prayer-altar")?,
+        Some("brewing-oracle") => profile_oracle::generate(root, &args, "brewing")?,
         Some("farming-oracle") => profile_oracle::generate(root, &args, "farming")?,
         Some("hunter-oracle") => profile_oracle::generate(root, &args, "hunter")?,
         Some("slayer-oracle") => profile_oracle::generate(root, &args, "slayer")?,

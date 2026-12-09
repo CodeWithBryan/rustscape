@@ -49,6 +49,9 @@ pub mod books;
 #[path = "../bots.rs"]
 pub mod bots;
 
+#[path = "../brewing.rs"]
+pub mod brewing;
+
 #[path = "../canonical_player.rs"]
 pub mod canonical_player;
 

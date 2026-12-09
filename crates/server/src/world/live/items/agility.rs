@@ -3348,3 +3348,48 @@ impl Live {
         done.map_err(|e| format!("{e:?}"))
     }
 }
+
+impl Live {
+    /// ContentAPI `forceMove(player, start, dest, startArrive, destArrive,
+    /// anim = anim)` with no direction or callback, for other bindings
+    /// (super::brewing).
+    pub(in crate::world::live) fn content_force_move(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        dest: fm::Location,
+        start_arrive: i32,
+        dest_arrive: i32,
+        anim: i32,
+    ) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        gr::Host::force_move(
+            &mut host,
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            None,
+            anim,
+        )
+    }
+    /// ContentAPI `forceWalk(player, dest, "smart" or "dumb")`.
+    pub(in crate::world::live) fn content_force_walk(
+        &mut self,
+        p: &P,
+        dest: fm::Location,
+        kind: &str,
+    ) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        gr::Host::api_force_walk(&mut host, dest, kind)
+    }
+    /// ContentAPI `face(player, location)`: `faceLocation`.
+    pub(in crate::world::live) fn content_face_location(
+        &mut self,
+        p: &P,
+        at: fm::Location,
+    ) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        host.face_location(at)
+    }
+}
