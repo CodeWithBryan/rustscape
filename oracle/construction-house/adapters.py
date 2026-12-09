@@ -802,5 +802,250 @@ OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/Dia
     ' public core.game.component.Component sendItemMessage(int id,String... messages){oracle.Support.emit("itemMessage",owner.getName(),id,java.util.Arrays.asList(messages));return null;}\n public static int getDialogueKey(String name){')
 assert 'itemMessage' in OWN['core/game/dialogue/DialogueInterpreter.java']
 
+# ------------------------------------------------------------------ the kitchen
+# The unchanged AbstractContainer, LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction (with
+# DialUtils, DialogueTopic and DialogueConst) over these: ContentAPI addItem (the inventory only), freeSlots,
+# sendDialogue (splitLines, then the interpreter's sendDialogue, recorded "dialogue") and openDialogue of a
+# DialogueFile; secondsToTicks; DialogueFile (player, interpreter, stage, end(), options(); showTopics inserted from
+# the original); the DialogueInterpreter's DialogueFile part as the original: open(file) (recorded "openFile", the
+# file loaded at START_DIALOGUE, then handle(0, 0)), handle(componentId, buttonId) (END_DIALOGUE closes, recorded
+# "closeChatbox"; an active topic sets the stage and, skipping the player, handles again; else the file's
+# handle(buttonId - 1)) and close() (recorded "fileClose"); InteractionListener's SCENERY and onUseWith of one item.
+OWN['core/api/ContentAPI.kt'] += (
+    '@JvmOverloads fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean = player.inventory.add(core.game.node.item.Item(id, amount))\n'
+    'fun freeSlots(player: Player): Int = player.inventory.freeSlots()\n'
+    'fun sendDialogue(player: Player, message: String) { player.dialogueInterpreter.sendDialogue(*splitLines(message)) }\n'
+    'fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {\n'
+    '    player.dialogueInterpreter.close()\n'
+    '    player.dialogueInterpreter.open(dialogue as core.game.dialogue.DialogueFile, *args)\n'
+    '}\n')
+OWN['core/tools/TickUtils.kt'] += 'fun secondsToTicks(seconds: Int): Int = seconds * 1000 / 600\n'
+OWN['core/game/dialogue/DialogueFile.kt'] = '''package core.game.dialogue
+import core.game.node.entity.player.Player
+import core.tools.START_DIALOGUE
+abstract class DialogueFile {
+    var player: Player? = null
+    var interpreter: DialogueInterpreter? = null
+    open var stage = START_DIALOGUE
+    abstract fun handle(componentID: Int, buttonID: Int)
+    fun load(player: Player, interpreter: DialogueInterpreter): DialogueFile {
+        this.player = player
+        this.interpreter = interpreter
+        interpreter.activeTopics.clear()
+        return this
+    }
+    open fun player(vararg messages: String?): core.game.component.Component? = throw UnsupportedOperationException()
+    open fun end() { if (interpreter != null) interpreter!!.close() }
+    open fun options(vararg options: String?, title: String = "Select an Option") { interpreter!!.sendOptions(title, *options) }
+    open fun getCurrentStage(): Int = stage
+    /* ORIGINAL_SHOW_TOPICS */
+}
+'''
+_INTERP = ' public static int getDialogueKey(String name){'
+assert _INTERP in OWN['core/game/dialogue/DialogueInterpreter.java']
+OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/DialogueInterpreter.java'].replace(_INTERP, ''' public java.util.ArrayList<Topic<?>> activeTopics=new java.util.ArrayList<>();
+ public DialogueFile file;
+ public void open(DialogueFile f,Object... args){oracle.Support.emit("openFile",owner.getName(),f.getClass().getName());file=f.load(owner,this);f.setStage(core.tools.DialogueConstKt.START_DIALOGUE);handle(0,0);}
+ public void handle(int componentId,int buttonId){
+  if(file==null)return;
+  if(file.getCurrentStage()==core.tools.DialogueConstKt.END_DIALOGUE){oracle.Support.emit("closeChatbox",owner.getName());close();return;}
+  if(!activeTopics.isEmpty()&&buttonId>=2){
+   Topic<?> topic=activeTopics.get(buttonId-2);
+   if(!topic.getSkipPlayer())throw new UnsupportedOperationException();
+   if(topic.getToStage() instanceof Integer)file.setStage((Integer)topic.getToStage());
+   activeTopics.clear();
+   if(topic.getSkipPlayer())handle(componentId,buttonId);
+   return;
+  }
+  file.handle(componentId,buttonId-1);
+ }
+ public boolean close(){if(file!=null){file=null;oracle.Support.emit("fileClose",owner.getName());}activeTopics.clear();return true;}
+ /** The EmptyPlugin of a DialogueFile topic's loadFile: no case's topic leads to a file. */
+ public static class FilePlugin{public void loadFile(DialogueFile f){throw new UnsupportedOperationException();}}
+ public FilePlugin getDialogue(){return new FilePlugin();}
+''' + _INTERP)
+OWN['core/game/interaction/InteractionListener.kt'] = OWN['core/game/interaction/InteractionListener.kt'].replace(
+    '    fun defineListeners()', '''    val SCENERY: IntType get() = IntType.SCENERY
+    fun onUseWith(type: IntType, used: Int, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
+        onUseWith(type, intArrayOf(used), *with, handler = handler)
+    }
+    fun defineListeners()''', 1)
+assert 'val SCENERY' in OWN['core/game/interaction/InteractionListener.kt']
+
+# ------------------------------------------------------------------ the costume room and the bookcases
+# The unchanged StorageOptionPlugin, StorageInterface, Storable, StorableFamily, StorageContainer and StorageState
+# over these: ContentAPI storeBookInHouse, setInterfaceText, setComponentVisibility, sendDialogueOptions and
+# addDialogueAction inserted from the original; getItemName is "item <id>" without a record (Storable's set names are
+# read once, at its class initialisation); packetDispatch.sendInterfaceConfig records "interfaceConfig"; the player
+# keeps a StorageState (getPOHStorageState); Quests gains the books' quests and isQuestComplete answers
+# "quest<NAME>" (else "desertTreasure", as before); a Long attribute value is written {long=<value>}.
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(
+    'import core.tools.Log\n', 'import core.tools.Log\nimport core.game.node.Node\nimport org.rs09.consts.Items\n'
+    'import content.global.skill.construction.decoration.pohstorage.StorageInterface\n'
+    'import content.global.skill.construction.decoration.pohstorage.StorableFamily\n', 1).replace(
+    'oracle.Support.answer("desertTreasure", false)',
+    'oracle.Support.answer("quest" + quest.name, oracle.Support.answer("desertTreasure", false))') + (
+    '/* ORIGINAL_STORE_BOOK */\n/* ORIGINAL_STORE_BOOK_NODE */\n/* ORIGINAL_SET_INTERFACE_TEXT */\n'
+    '/* ORIGINAL_SET_COMPONENT_VISIBILITY */\n/* ORIGINAL_SEND_DIALOGUE_OPTIONS */\n/* ORIGINAL_ADD_DIALOGUE_ACTION */\n'
+    'fun getItemName(id: Int): String = "item " + id\n')
+assert 'quest" + quest.name' in OWN['core/api/ContentAPI.kt']
+_SEND_MESSAGE = '  public void sendMessage(String m){oracle.Support.emit("message",owner.getName(),m);}'
+assert _SEND_MESSAGE in OWN['core/game/node/entity/player/Player.java']
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    _SEND_MESSAGE, _SEND_MESSAGE + '\n  public void sendInterfaceConfig(int iface,int child,boolean hide){oracle.Support.emit("interfaceConfig",owner.getName(),iface,child,hide);}').replace(
+    ' public oracle.Bank getBank(){return bankModel;}', ''' private content.global.skill.construction.decoration.pohstorage.StorageState pohStorage;
+ public content.global.skill.construction.decoration.pohstorage.StorageState getPOHStorageState(){if(pohStorage==null)pohStorage=new content.global.skill.construction.decoration.pohstorage.StorageState(this);return pohStorage;}
+ public oracle.Bank getBank(){return bankModel;}''', 1)
+assert 'getPOHStorageState' in OWN['core/game/node/entity/player/Player.java']
+# Storable's companion (hasStorable and the like, which nothing in the corpus calls) reads the containers' toArray().
+_TO_ARRAY = ' public core.game.node.item.Item[] toArray(){throw new UnsupportedOperationException();}\n'
+OWN['core/game/node/entity/player/Player.java'] = OWN['core/game/node/entity/player/Player.java'].replace(
+    ' public static class Holder{', ' public static class Holder{' + _TO_ARRAY, 1)
+OWN['oracle/Bank.java'] = OWN['oracle/Bank.java'].replace(' public Bank(core.game.node.entity.player.Player p){owner=p;}', ' public Bank(core.game.node.entity.player.Player p){owner=p;}\n' + _TO_ARRAY, 1)
+OWN['oracle/Inventory.java'] = OWN['oracle/Inventory.java'].replace(' public int freeSlots(){', _TO_ARRAY + ' public int freeSlots(){', 1)
+for _k in ['core/game/node/entity/player/Player.java', 'oracle/Bank.java', 'oracle/Inventory.java']:
+    assert 'toArray' in OWN[_k], _k
+OWN['content/data/Quests.java'] = OWN['content/data/Quests.java'].replace('DESERT_TREASURE}', 'DESERT_TREASURE,BETWEEN_A_ROCK,CABIN_FEVER,COLD_WAR,DEALING_WITH_SCABARAS,DWARF_CANNON,EAGLES_PEAK,ELEMENTAL_WORKSHOP_I,ELEMENTAL_WORKSHOP_II,HORROR_FROM_THE_DEEP,ICTHLARINS_LITTLE_HELPER,IN_AID_OF_THE_MYREQUE,LEGENDS_QUEST,LUNAR_DIPLOMACY,MAKING_HISTORY,MEETING_HISTORY,MOURNINGS_END_PART_I,MOURNINGS_END_PART_II,MY_ARMS_BIG_ADVENTURE,OBSERVATORY_QUEST,RATCATCHERS,REGICIDE,ROVING_ELVES,ROYAL_TROUBLE,SHADES_OF_MORTTON,SHADOW_OF_THE_STORM,SWAN_SONG,THE_DIG_SITE,THE_EYES_OF_GLOUPHRIE,THE_GOLEM,THE_GREAT_BRAIN_ROBBERY,THE_PATH_OF_GLOUPHRIE,THRONE_OF_MISCELLANIA,TOKTZ_KET_DILL,UNDERGROUND_PASS,WATERFALL_QUEST,WHAT_LIES_BELOW,WITCHS_HOUSE}')
+
+# ------------------------------------------------------------------ the quest and skill halls
+# The unchanged MountedGlory and MountedCockatriceHead over these: ZoneMonitor.teleport records "zoneTeleport" (type,
+# item, the answer) and answers the case's "teleport" (true); ContentAPI visualize records "visualize" (animation,
+# graphics id, height, delay), playGlobalAudio records "globalAudio" (location, id, delay, loops, radius), teleport is
+# the original's INSTANT branch (the teleport location set); Graphics gains the three-argument constructor;
+# EnchantedJewellery holds the amulet of glory's options and locations (the original values) and its use records
+# "jewelleryUse"; EnchantedJewelleryDialogueFile is a stand-in with the original's handle (the options, then end() and
+# use(player, item, buttonID - 1, isEquipped)), its construction recorded "jewelleryFile"; DialogueFile gains
+# npc(id, expression, ...) (the player's interpreter's sendDialogues of an id, recorded "npcDialogue"),
+# player(expression, ...) (recorded "dialogues"), npcl(id, expression, msg) and playerl(expression, msg) over
+# splitLines; Repository.players is the case's players in name order.
+OWN['core/game/world/map/zone/ZoneMonitor.java'] = BASE['core/game/world/map/zone/ZoneMonitor.java'].replace(
+    ' public ZoneMonitor(core.game.node.entity.Entity e){owner=e;}',
+    ' public ZoneMonitor(core.game.node.entity.Entity e){owner=e;}\n'
+    ' public boolean teleport(int type,core.game.node.Node node){Boolean ok=oracle.Support.answer("teleport",true);oracle.Support.emit("zoneTeleport",owner.getName(),type,node instanceof core.game.node.item.Item?((core.game.node.item.Item)node).getId():null,ok);return ok;}', 1)
+assert 'zoneTeleport' in OWN['core/game/world/map/zone/ZoneMonitor.java']
+OWN['core/game/interaction/InteractionListener.kt'] = OWN['core/game/interaction/InteractionListener.kt'].replace(
+    '    fun defineListeners()',
+    '    fun on(id: Int, type: IntType, vararg option: String, handler: (player: Player, node: Node) -> Boolean) =\n'
+    '        on(intArrayOf(id), type, *option, handler = handler)\n'
+    '    fun defineListeners()', 1)
+assert 'intArrayOf(id)' in OWN['core/game/interaction/InteractionListener.kt']
+OWN['core/game/world/repository/Repository.java'] = BASE['core/game/world/repository/Repository.java'].replace(
+    'public class Repository{', 'public class Repository{public static final java.util.List<core.game.node.entity.player.Player> players=oracle.Support.PLAYER_LIST;', 1)
+assert 'PLAYER_LIST' in OWN['core/game/world/repository/Repository.java']
+OWN['core/api/ContentAPI.kt'] += (
+    'fun <A, G> visualize(entity: Entity, anim: A, gfx: G) {\n'
+    '    val a = anim as core.game.world.update.flag.context.Animation\n'
+    '    val g = gfx as core.game.world.update.flag.context.Graphics\n'
+    '    oracle.Support.emit("visualize", entity.name, a.id, g.id, g.height, g.delay)\n'
+    '}\n'
+    '@JvmOverloads fun playGlobalAudio(location: Location, id: Int, delay: Int = 0, loops: Int = 1, radius: Int = 8) =\n'
+    '    oracle.Support.emit("globalAudio", oracle.Support.coords(location), id, delay, loops, radius)\n'
+    'fun teleport(entity: Entity, loc: Location): Boolean { entity.properties.teleportLocation = loc; return true }\n')
+OWN['core/game/world/update/flag/context/Graphics.java'] = OWN['core/game/world/update/flag/context/Graphics.java'].replace(
+    'public Graphics(int id){graphicsId=id;}',
+    'public Graphics(int id){graphicsId=id;}public int height,delay;public Graphics(int id,int height,int delay){graphicsId=id;this.height=height;this.delay=delay;}public int getHeight(){return height;}public int getDelay(){return delay;}', 1)
+assert 'getHeight' in OWN['core/game/world/update/flag/context/Graphics.java']
+OWN['content/data/EnchantedJewellery.kt'] = """package content.data
+import core.game.node.entity.player.Player
+import core.game.node.item.Item
+import core.game.world.map.Location
+enum class EnchantedJewellery(val options: Array<String>, val locations: Array<Location>) {
+    AMULET_OF_GLORY(
+        arrayOf("Edgeville", "Karamja", "Draynor Village", "Al Kharid", "Nowhere"),
+        arrayOf(Location.create(3087, 3495, 0), Location.create(2919, 3175, 0), Location.create(3104, 3249, 0), Location.create(3292, 3175, 0)));
+    fun use(player: Player, item: Item, buttonID: Int, isEquipped: Boolean) {
+        oracle.Support.emit("jewelleryUse", player.name, name, item.id, buttonID, isEquipped)
+    }
+}
+"""
+OWN['content/global/handlers/item/EnchantedJewelleryListener.kt'] = """package content.global.handlers.item
+import content.data.EnchantedJewellery
+import core.game.dialogue.DialogueFile
+import core.game.node.item.Item
+import core.tools.START_DIALOGUE
+class EnchantedJewelleryListener {
+    class EnchantedJewelleryDialogueFile(val jewellery: EnchantedJewellery, val item: Item, val replace: Boolean, val isEquipped: Boolean) : DialogueFile() {
+        init { oracle.Support.emit("jewelleryFile", jewellery.name, item.id, replace, isEquipped) }
+        override fun handle(componentID: Int, buttonID: Int) {
+            when (stage) {
+                START_DIALOGUE -> {
+                    interpreter!!.sendOptions("Where would you like to teleport to?", *jewellery.options)
+                    stage++
+                }
+                1 -> end().also { jewellery.use(player!!, item, buttonID - 1, isEquipped) }
+            }
+        }
+    }
+}
+"""
+_FILE_END = '    open fun end() { if (interpreter != null) interpreter!!.close() }\n'
+assert _FILE_END in OWN['core/game/dialogue/DialogueFile.kt']
+OWN['core/game/dialogue/DialogueFile.kt'] = OWN['core/game/dialogue/DialogueFile.kt'].replace(_FILE_END, _FILE_END + (
+    '    open fun npc(id: Int, expression: FacialExpression?, vararg messages: String?): core.game.component.Component? {\n'
+    '        player!!.dialogueInterpreter.sendDialogues(id, expression, *messages)\n'
+    '        return null\n'
+    '    }\n'
+    '    open fun player(expression: FacialExpression?, vararg messages: String?): core.game.component.Component? = interpreter!!.sendDialogues(player, expression, *messages)\n'
+    '    open fun npcl(id: Int, expr: FacialExpression?, msg: String?): core.game.component.Component? = npc(id, expr, *core.api.splitLines(msg!!))\n'
+    '    open fun playerl(expr: FacialExpression?, msg: String?): core.game.component.Component? = player(expr, *core.api.splitLines(msg!!))\n'), 1)
+
+# ------------------------------------------------------------------ the workshop's benches
+# The unchanged ToolsPlugin, ClockmakersBenchPlugin, ArmourStand (with RepairItem and BarrowsEquipment) and EaselListener
+# (with HeraldicProduct) over these: NodeUsageEvent gains getUsed (the used item); SirReniteeDialogueFile is its companion's ATTRIBUTE_CREST alone; ContentAPI gains
+# hasLevelDyn, Int.asItem and openDialogue of a dialogue key (the interpreter's close, then open(key, args)); Skills
+# gains CRAFTING and SMITHING; Item.getCharge is a new item's 1000 (the model keeps no charge).
+OWN['content/region/asgarnia/falador/dialogue/SirReniteeDialogueFile.kt'] = (
+    'package content.region.asgarnia.falador.dialogue\n'
+    'class SirReniteeDialogueFile {\n'
+    '    companion object {\n'
+    '        const val ATTRIBUTE_CREST = "/save:sir-renitee-assigned-crest"\n'
+    '    }\n'
+    '}\n')
+_USED = 'public Item getUsedItem(){return used;}'
+assert _USED in OWN['core/game/interaction/NodeUsageEvent.java']
+OWN['core/game/interaction/NodeUsageEvent.java'] = OWN['core/game/interaction/NodeUsageEvent.java'].replace(
+    _USED, _USED + 'public Item getUsed(){return used;}', 1)
+_OPEN = '    player.dialogueInterpreter.open(dialogue as core.game.dialogue.DialogueFile, *args)\n'
+assert _OPEN in OWN['core/api/ContentAPI.kt']
+OWN['core/api/ContentAPI.kt'] = OWN['core/api/ContentAPI.kt'].replace(_OPEN, (
+    '    if (dialogue is Int) { player.dialogueInterpreter.open(dialogue, *args); return }\n' + _OPEN), 1) + (
+    'fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean = player.skills.getLevel(skill) >= level\n'
+    'fun Int.asItem(): core.game.node.item.Item = core.game.node.item.Item(this)\n')
+assert 'CONSTRUCTION=22;' in OWN['core/game/node/entity/skill/Skills.java']
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    'CONSTRUCTION=22;', 'CONSTRUCTION=22,CRAFTING=12,SMITHING=13;', 1)
+_NAME = ' public String getName(){return "item "+itemId;}'
+assert _NAME in OWN['core/game/node/item/Item.java']
+OWN['core/game/node/item/Item.java'] = OWN['core/game/node/item/Item.java'].replace(
+    _NAME, _NAME + '\n public int getCharge(){return 1000;}', 1)
+
+# ------------------------------------------------------------------ the town portals
+# The unchanged PortalOptionPlugin (with its PortalDialogue) over these: ContentAPI sendInputDialogue records "input"
+# (the player, numeric, the prompt) and keeps the handler for the case's "input" op; Repository.getPlayerByName is the
+# case's player of the lower-cased name, spaces to underscores.
+OWN['core/api/ContentAPI.kt'] += (
+    'fun sendInputDialogue(player: Player, numeric: Boolean, prompt: String, handler: (value: Any) -> Unit) {\n'
+    '    oracle.Support.emit("input", player.name, numeric, prompt)\n'
+    '    oracle.Support.inputHandler = handler\n'
+    '}\n')
+_REPOSITORY = 'public class Repository{'
+assert _REPOSITORY in OWN['core/game/world/repository/Repository.java']
+OWN['core/game/world/repository/Repository.java'] = OWN['core/game/world/repository/Repository.java'].replace(
+    _REPOSITORY, _REPOSITORY + 'public static core.game.node.entity.player.Player getPlayerByName(String name)'
+    '{return name==null?null:oracle.Support.playerNamed(name.toLowerCase().replace(" ","_"));}', 1)
+
+# ------------------------------------------------------------------ the guide book
+# The unchanged ConstructionGuideBook over these: GameSettings gains isBeta (false unless the case sets it).
+_SETTINGS = 'class GameSettings(var name: String, var isDevMode: Boolean)'
+assert 'core/game/world/GameWorld.kt' not in OWN and _SETTINGS in BASE['core/game/world/GameWorld.kt']
+OWN['core/game/world/GameWorld.kt'] = BASE['core/game/world/GameWorld.kt'].replace(
+    _SETTINGS, _SETTINGS + ' { var isBeta: Boolean = false }', 1)
+
+_ADD = ' public boolean add(Item i){'
+assert 'oracle/Inventory.java' in OWN and _ADD in OWN['oracle/Inventory.java']
+# Container.add(item, player): the model's add (the beta resources are never added: no case is a dev-mode beta world).
+OWN['oracle/Inventory.java'] = OWN['oracle/Inventory.java'].replace(
+    _ADD, ' public boolean add(Item i,core.game.node.entity.player.Player p){return add(i);}\n' + _ADD, 1)
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)
