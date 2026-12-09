@@ -1,0 +1,29 @@
+# Ellis (2824, EllisDialogue in world/content/alkharid, docs/tanner-dialogues.md),
+# the Al Kharid tanner: Talk-to with a cowhide, the hide check, his offer and
+# "Yes please.", whose Continue ends the dialogue and opens the tanning
+# interface (TanningProduct.open; tanning itself is live_world's `tanning`).
+npc = 2824
+at = [3273, 3193, 0]
+inventory = [[0, 1739, 1]]
+items = 1
+
+[[step]]
+press = "talk"
+expect = "Greetings friend. I am a manufacturer of leather."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I see you have brought me some hides."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes please."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes please."
+expect = "Yes please."
+chatbox = 64

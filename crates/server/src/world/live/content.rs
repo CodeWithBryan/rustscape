@@ -28,6 +28,12 @@ pub struct ContentWorld {
     pub dragons: super::dragons::Dragons,
     /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
     pub banshee_handler: Option<usize>,
+    /// The NPCs content made that only their makers hold
+    /// ([`Live::npc_new_transient`]: TheDoorDialogues' uninitialised Master
+    /// Crafter, FarmingPatchZone's Githan), each with the number of its
+    /// handles the actor itself keeps (counted when it was made); reclaimed
+    /// once only those are left ([`Live::reclaim_transient_npcs`]).
+    pub transient_npcs: BTreeMap<Node, usize>,
 }
 
 impl ContentWorld {
@@ -38,6 +44,7 @@ impl ContentWorld {
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
             banshee_handler: None,
+            transient_npcs: Default::default(),
         }
     }
 }
@@ -78,9 +85,12 @@ impl hint_icons::Host for Live {
 
 impl Live {
     /// `GameWorld.tickListeners` that are installed, in the class scan's
-    /// order (`listeners.tick` of `startup/scan_order.txt`): SpotManager,
+    /// order (`listeners.tick` of `startup/scan_order.txt`):
+    /// FarmingPatchZone, SpotManager, ImplingController, the fires,
     /// GraveController.
     pub fn content_tick_listeners(&mut self) -> Result<(), String> {
+        // FarmingPatchZone (super::items::patch_zone).
+        self.patch_zone_tick()?;
         // SpotManager (super::items::barbarian).
         self.barbarian_tick();
         // ImplingController (super::items::implings).

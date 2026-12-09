@@ -25,11 +25,13 @@ spec = importlib.util.spec_from_file_location("cases", HERE / "cases.py")
 corpus = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(corpus)
 
+DIGSITE = "content/region/misthalin/digsite/quest/thedigsite/TheDigSiteListeners.kt"
 UNMODIFIED = [
     "content/global/skill/thieving/Pickpockets.kt",
     "content/global/skill/thieving/ThievingListeners.kt",
     "core/api/utils/WeightedItem.kt",
     "core/game/interaction/IntType.kt",
+    "content/data/Quests.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -43,6 +45,8 @@ OBSERVED = [
     "core/tools/RandomFunction.java",
     "content/global/skill/skillcapeperks/SkillcapePerks.kt",
     "content/global/activity/ttrail/TreasureTrailManager.java",
+    DIGSITE,
+    "core/game/interaction/Script.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -56,7 +60,12 @@ SCOPE = (
     "(getLevel, addExperience), the animator, the equipment and inventory, ImpactHandler.manualHit, NPC (face, the attack "
     "animation), SkillcapePerks.isActive, TreasureTrailManager.hasClue, animate, playAudio, playHurtAudio and stun are "
     "recording adapters whose results come from declared case state; they are service inputs, not ports. The driver "
-    "calls the one registered lambda with an NPC of the id a case names, not through InteractionListeners. No live "
+    "calls the one registered lambda with an NPC of the id a case names, not through InteractionListeners. "
+    "TheDigSiteListeners' two workman tables and its \"steal-from\" listener are pinned text spliced word for word into "
+    "an adapter shell of the class (the rest of the class is not compiled), with Quests unchanged; getStatLevel, "
+    "getQuestStage, sendMessage, queueScript (the script kept for the driver, which runs it at the stage a case names, "
+    "not the script queue), stopExecuting, addItemOrDrop, sendItemDialogue, sendChat, the NPC's animator and "
+    "Animation.getDuration are recording adapters with declared answers. No live "
     "world, combat, stun, audio, inventory, experience or treasure trail behaviour is established by this corpus."
 )
 
@@ -91,7 +100,25 @@ def splices():
         "/* RANDOM_MAX */": c.method(random, "public static final int random(int maxValue)"),
         "/* SKILL_SUCCESS_CHANCE */": c.method(random, "public static double getSkillSuccessChance(double low, double high, int level)"),
         "/* CLUE_SLOTS */": "\n".join(slots),
+        "/* WORKMAN_TABLES */": digsite_tables(),
+        "/* STEAL_FROM */": digsite_steal_from(),
     }
+
+
+def digsite_tables():
+    """The companion's two workman tables, word for word."""
+    text = read(SERVER / DIGSITE)
+    start = text.index("        val workmanPickpocketingTable = ")
+    end = text.index("        val panningTable = ")
+    return text[start:end].rstrip() + "\n"
+
+
+def digsite_steal_from():
+    """The "steal-from" listener, word for word: from its comment to the student's."""
+    text = read(SERVER / DIGSITE)
+    start = text.index("        // 3 Green: Pickpocket Animal Skull from Digsite Workman")
+    end = text.index("        // 3 Purple: Pickpocket student.")
+    return text[start:end].rstrip() + "\n"
 
 
 def generate(check):

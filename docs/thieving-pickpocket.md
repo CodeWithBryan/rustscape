@@ -10,6 +10,8 @@ Scope: the pinned `content/global/skill/thieving/Pickpockets.kt` and the
 | `Pickpockets.forID` | `for_id` |
 | `ThievingListeners.pickpocketRoll` | `pickpocket_roll` |
 | the listener's lambda | `pickpocket` |
+| `TheDigSiteListeners`' `workmanPickpocketingTable`, `workmanPostQuestPickpocketingTable` | `thieving_digsite::WORKMAN_TABLE`, `POST_QUEST_TABLE` (named `WORKMAN`, `POST_QUEST` after the 18 constants) |
+| its `on(DIGSITE_WORKMAN_613, 4564, 4565, NPC, "steal-from")` lambda (both `pickpocketRoll` calls) and its two queued scripts | `thieving_digsite::steal_from`, `thieving_digsite::script` |
 
 The bodies are functions over `thieving_pickpocket::Host`; every call the
 original makes outside these two classes is a required method with no
@@ -19,12 +21,13 @@ through `Host::can_roll`, `Host::exclude_clues` and `Host::roll`.
 Stalls (`ThievingOptionPlugin`, `Stall`, `StallThiefPulse`) are
 docs/thieving-stalls.md and chests (`ThievableChestPlugin`) are
 docs/thieving-chests.md; doors (`PickableDoorHandler`) are
-docs/thieving-doors.md. Not ported: `Pickpockets.getSuccessChance` (nothing calls it) and the Dig Site's two
-calls of `pickpocketRoll`.
+docs/thieving-doors.md. Not ported: `Pickpockets.getSuccessChance` (nothing calls it) and every
+other listener of `TheDigSiteListeners` (the quest's digging, panning,
+winches, certificates, searches and its other tables).
 
 ## Evidence, and what it does not show
 
-- `fixtures/thieving/oracle.jsonl` (1,018 cases, about 11,400 operations) is
+- `fixtures/thieving/oracle.jsonl` (1,098 cases, about 11,900 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/thieving/generate.py`, `cargo xtask
   thieving-oracle`), and `cargo test -p rs09-server --test all suite::thieving::` replays
@@ -45,7 +48,23 @@ calls of `pickpocketRoll`.
   case names; InteractionListeners is not run. The generator is not in
   `oracle/ci.toml`: CI replays the committed fixture but does not
   regenerate it.
-- `cargo test -p rs09-server --lib thieving_pickpocket`: one table check.
+- The Dig Site's "steal-from" (80 cases, appended after the first 1,018,
+  which are unchanged): the registration and both tables' entries; each
+  workman id and another; the static level at 1, 24, 25, 26 and 99 with and
+  without space; quest stages 0 to 4, 100 and -1 on success and failure
+  (stage 3 alone rolls the workman's table and makes the workman say the
+  line, every other stage the post-quest table and the player says it);
+  the chance against the threshold with both bonuses at four levels; every
+  loot shape through the queued script at stages 0, 1 and 5 (the first
+  item only, one of it; the skull's item dialogue); the animation duration
+  as the delay; and the script asked after a failure (null). The class is
+  not compiled whole: its two tables and the listener are pinned text
+  spliced word for word into an adapter shell; `queueScript` keeps the
+  script for the driver, which runs it at the stage a case names (not the
+  script queue); the NPC's animator, `getDuration`, `sendChat`,
+  `addItemOrDrop` and `sendItemDialogue` are recording adapters.
+- `cargo test -p rs09-server --lib thieving_pickpocket` and
+  `thieving_digsite`: table checks.
 - The live world's `gather` scenario (`pickman`) uses a Lumbridge man's
   "Pickpocket" option until an attempt succeeds, and then holds three coins
   and 8 Thieving experience. A failed attempt is waited out by its "You
@@ -92,3 +111,17 @@ not ported. `SkillcapePerks` is not ported either: the binding reads the
 composed in the binding (walking reset, pulses cleared, movement lock, the
 STUN clock, graphics 80, sound 2727, animation 424 and the message). The
 binding has no JVM corpus.
+
+`world/live/items/digsite_pickpocket.rs` registers TheDigSiteListeners'
+"steal-from" on the three workmen at boot when the class is in the scan
+(none of the class's other listeners). It runs over the same host as the
+pickpocket option, with the static level, the save's Dig Site stage (quest
+framework), `PICKPOCKET_ANIM`'s cache duration as the NORMAL script's
+delay, `addItemOrDrop`, the item dialogue and either side's ForceChat. The
+two workman tables are made from the shared generator at the first
+"steal-from"; the original makes them, with the class's other tables, at
+the class scan (a difference in when the shared generator is drawn). The
+live_world `digsite` scenario is refused at Thieving 1 and, at 99 outside
+stage 3, steals until a success gives one item and "You steal something."
+No live check covers stage 3, the skull's dialogue or the player's chat
+line on a failure.

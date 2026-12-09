@@ -289,6 +289,12 @@ impl ListenerHost for Model {
             .ok_or(rs09_server::world::dialogue::Error::Null)?;
         interpreter.open(self, key, args)
     }
+    fn handle_autowalk_door(&mut self, _: &NodeHandle, door: &usize) -> Result<bool> {
+        // The listener stand-in ContentAPIDoors.kt: recorded with the
+        // player's and the scenery's oids, answering true.
+        self.emit("handleAutowalkDoor", vec![json!(0), json!(door)])?;
+        Ok(true)
+    }
     fn open_interface(&mut self, _: &NodeHandle, id: i32) -> Result<()> {
         // player.interfaceManager (recorded "manager"), Component(id) (not
         // recorded), then open (recorded "openInterface" with its ref).
@@ -413,6 +419,18 @@ fn dest(model: &mut Model, a: &J) -> Result<J> {
     Ok(json!((handler.run)(model, &player, &target)?))
 }
 
+/// `at`: the player's location (`player.rawLocation`, the kit Player's
+/// field) set to [x, y, z], or null; `dsl::Host::location` answers it.
+fn at(model: &mut Model, a: &J) -> Result<J> {
+    if a["at"].is_null() {
+        model.source["noLocation"] = json!(true);
+    } else {
+        model.source["at"] = a["at"].clone();
+        model.source["noLocation"] = json!(false);
+    }
+    Ok(J::Null)
+}
+
 /// Replays one case.
 pub fn evaluate(row: &J) -> J {
     REGISTERED.with(|r| *r.borrow_mut() = Registered::default());
@@ -422,6 +440,7 @@ pub fn evaluate(row: &J) -> J {
         "use" => Some(use_with(model, action)),
         "equip" => Some(equip(model, action)),
         "dest" => Some(dest(model, action)),
+        "at" => Some(at(model, action)),
         _ => None,
     })
 }

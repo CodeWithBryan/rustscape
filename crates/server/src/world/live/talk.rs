@@ -570,8 +570,17 @@ impl dsl::Host for Live {
         }
         refuse("faceLocation of a player from a dialogue")
     }
-    fn new_npc(&mut self, _: i32) -> d::Result<P> {
-        refuse("new NPC(id) from dialogue content")
+    fn new_npc(&mut self, id: i32) -> d::Result<P> {
+        // `new NPC(id)`: `NPC(id, null)`, no location, facing south, never
+        // initialised (not in a region, not ticked): what a dialogue
+        // reads of it is its id and definition (TheDoorDialogues' Master
+        // Crafter). Only the dialogue's handles keep it: once the dialogue
+        // drops it `reclaim_transient_npcs` removes the node and its rows
+        // (the JVM's garbage collection of the unreferenced NPC).
+        let npc = self
+            .npc_new_transient(id, None, Some(rs09_game_core::direction::Direction::South))
+            .map_err(bind)?;
+        Ok(P(npc))
     }
     fn new_item_amount(&mut self, id: i32, amount: i32) -> d::Result<ItemHandle> {
         Ok(Shared::new(Item::new(id, amount, 1000, &self.inner.items)))

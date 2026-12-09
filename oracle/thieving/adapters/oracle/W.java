@@ -15,7 +15,7 @@ import org.json.simple.JSONObject;
  */
 public final class W {
     public static final class Registration {
-        public String type; public String[] options; public Function2<Player, Node, Boolean> handler;
+        public String type; public String[] options; public int[] ids; public Function2<Player, Node, Boolean> handler;
     }
     /** RandomFunction.RANDOM: each draw is the case's next declared one. */
     public static final class Draws extends java.util.Random {
@@ -28,6 +28,10 @@ public final class W {
     }
 
     public static final List<Registration> registrations = new ArrayList<>();
+    /** The registrations by id (TheDigSiteListeners' "steal-from"). */
+    public static final List<Registration> idRegistrations = new ArrayList<>();
+    /** The last queued script (queueScript), for the driver. */
+    public static kotlin.jvm.functions.Function1<Integer, Boolean> script;
     public static JSONObject state;
     public static JSONArray trace;
 
@@ -50,6 +54,11 @@ public final class W {
         Registration r = new Registration();
         r.type = type; r.options = options; r.handler = handler;
         registrations.add(r);
+    }
+    public static void registerIds(int[] ids, String type, String[] options, Function2<Player, Node, Boolean> handler) {
+        Registration r = new Registration();
+        r.ids = ids; r.type = type; r.options = options; r.handler = handler;
+        idRegistrations.add(r);
     }
     public static String bits(double value) { return String.format("d:%016x", Double.doubleToRawLongBits(value)); }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }

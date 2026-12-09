@@ -8,6 +8,7 @@
 //! are logged with the constant's name and answered from the case, as the
 //! JVM adapter does. The table each constant is given is compared entry by
 //! entry (`tables`).
+use rs09_server::world::thieving_digsite::{self as digsite, POST_QUEST, WORKMAN};
 use rs09_server::world::thieving_pickpocket::{self as pick, Error, PICKPOCKETS, Result};
 use serde_json::{Map, Value, json};
 
@@ -20,6 +21,17 @@ pub struct World {
     trace: Vec<Value>,
     /// The NPC of the operation.
     npc: i32,
+    /// The loot of the script the last `stealFrom` queued.
+    script: Option<Vec<(i32, i32)>>,
+}
+
+/// A table's owner as the oracle names it.
+fn table_name(n: usize) -> &'static str {
+    match n {
+        WORKMAN => "workman",
+        POST_QUEST => "workmanPostQuest",
+        n => PICKPOCKETS[n].name,
+    }
 }
 impl World {
     fn flag(&self, key: &str) -> bool {
@@ -48,7 +60,7 @@ impl pick::Host for World {
         Ok(self.number("level"))
     }
     fn can_roll(&mut self, n: usize) -> Result<bool> {
-        self.emit(json!(["canRoll", PICKPOCKETS[n].name]));
+        self.emit(json!(["canRoll", table_name(n)]));
         Ok(self.flag("canRoll"))
     }
     fn animate_player(&mut self) -> Result<()> {
@@ -80,7 +92,7 @@ impl pick::Host for World {
         Ok(self.state["chance"].as_f64().unwrap())
     }
     fn roll(&mut self, n: usize, excluded: bool) -> Result<Vec<(i32, i32)>> {
-        self.emit(json!(["roll", PICKPOCKETS[n].name, excluded]));
+        self.emit(json!(["roll", table_name(n), excluded]));
         let loot = self.state["loot"].as_array().unwrap();
         Ok(loot
             .iter()
@@ -151,6 +163,69 @@ impl pick::Host for World {
     }
 }
 
+impl digsite::Host for World {
+    fn static_level(&mut self) -> Result<i32> {
+        self.emit(json!(["statLevel", digsite::THIEVING]));
+        Ok(self.number("staticLevel"))
+    }
+    fn quest_stage(&mut self) -> Result<i32> {
+        self.emit(json!(["questStage", "THE_DIG_SITE"]));
+        Ok(self.number("questStage"))
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["sendMessage", message]));
+        Ok(())
+    }
+    fn pickpocket_duration(&mut self) -> Result<i32> {
+        self.emit(json!(["duration", pick::PICKPOCKET_ANIM]));
+        Ok(self.number("duration"))
+    }
+    fn queue_script(&mut self, delay: i32, loot: Vec<(i32, i32)>) -> Result<()> {
+        self.emit(json!(["queueScript", delay, "NORMAL", false]));
+        self.script = Some(loot);
+        Ok(())
+    }
+    fn npc_animator(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animator", id, "MID"]));
+        Ok(())
+    }
+    fn send_chat(&mut self, npc: bool, message: &str) -> Result<()> {
+        self.emit(json!([
+            "sendChat",
+            if npc { "npc" } else { "player" },
+            message,
+            -1
+        ]));
+        Ok(())
+    }
+}
+
+impl digsite::ScriptHost for World {
+    fn add_item_or_drop(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, 1]));
+        Ok(())
+    }
+    fn item_dialogue(&mut self, id: i32, message: &str) -> Result<()> {
+        self.emit(json!(["sendItemDialogue", id, message]));
+        Ok(())
+    }
+    fn send_message(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["sendMessage", message]));
+        Ok(())
+    }
+    fn stop_executing(&mut self) -> Result<bool> {
+        self.emit(json!(["stopExecuting"]));
+        Ok(true)
+    }
+}
+
+fn entries(table: &[rs09_server::world::drop_tables::WeightedItem]) -> Value {
+    table
+        .iter()
+        .map(|e| json!([e.id, e.min_amt, e.max_amt, bits(e.weight), e.guaranteed]))
+        .collect()
+}
+
 fn tables() -> Value {
     PICKPOCKETS
         .iter()
@@ -192,6 +267,24 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             world.npc = npc();
             pick::pickpocket(world, npc()).map(|b| json!(b))
         }
+        "digsiteRegistrations" => Ok(json!([["NPC", digsite::WORKMEN, [digsite::OPTION]]])),
+        "digsiteTables" => Ok(json!([
+            entries(&digsite::WORKMAN_TABLE),
+            entries(&digsite::POST_QUEST_TABLE)
+        ])),
+        "stealFrom" => {
+            world.npc = npc();
+            world.script = None;
+            digsite::steal_from(world).map(|b| json!(b))
+        }
+        "script" => {
+            let stage = op["stage"].as_i64().unwrap() as i32;
+            // The script the last stealFrom queued; none is the original's NPE.
+            let Some(loot) = world.script.clone() else {
+                return Err(Error::Binding("Null".into()));
+            };
+            digsite::script(world, &loot, stage).map(|b| json!(b))
+        }
         other => panic!("unknown operation {other}"),
     }
 }
@@ -202,6 +295,7 @@ pub fn replay(case: &Value) -> Value {
         state: case["state"].as_object().unwrap().clone(),
         trace: Vec::new(),
         npc: 0,
+        script: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {
@@ -211,6 +305,7 @@ pub fn replay(case: &Value) -> Value {
             Ok(value) => result.insert("result".into(), value),
             Err(Error::Index) => result.insert("throws".into(), json!("Index")),
             Err(Error::Cast) => result.insert("throws".into(), json!("Cast")),
+            Err(Error::Binding(e)) if e == "Null" => result.insert("throws".into(), json!("Null")),
             Err(other) => panic!("binding failure: {other:?}"),
         };
         result.insert("trace".into(), Value::Array(world.trace.clone()));

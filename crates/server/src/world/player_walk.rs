@@ -652,6 +652,23 @@ impl State {
         self.actor(node)?;
         Ok(self.owned_children.get(&node).cloned())
     }
+    /// How many handles of `node` are alive (0 when none is).
+    pub fn handle_count(&self, node: Node) -> usize {
+        self.leases
+            .get(&node)
+            .and_then(WeakShared::upgrade)
+            .map_or(0, |lease| lease.strong_count() - 1)
+    }
+    /// Drops an actor that nothing can reach any more (the caller has
+    /// established that no handle outside the actor's own holds it), with
+    /// its walking state.
+    pub fn remove_actor(&mut self, node: Node) {
+        self.actors.remove(&node);
+        self.order.retain(|n| *n != node);
+        self.leases.remove(&node);
+        self.attribute_motions.remove(&node);
+        self.owned_children.remove(&node);
+    }
     pub fn retain_node(&mut self, node: Node) -> Result<NodeHandle> {
         if !self.actors.contains_key(&node)
             && !self.locations.contains_key(&node)

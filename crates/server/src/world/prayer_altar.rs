@@ -1,13 +1,13 @@
 //! `content.global.skill.prayer.PrayerAltarListener`: the altars' "pray"
 //! and "pray-at" options.
 //!
-//! Ported from the pinned source without a JVM corpus: the unit tests below
-//! check the order of the calls against the Kotlin by reading, not against a
-//! recorded run. Every outside call is a [`Host`] method.
+//! Checked against the JVM corpus fixtures/prayer-altar (oracle/prayer-altar,
+//! the unchanged listener over recording adapters; the replay is
+//! suite::prayer_altar). Every outside call is a [`Host`] method.
 //!
-//! Covered: the first `on` lambda ([`pray_at`]) with the private `pray` and
-//! the chaos altar's queued script ([`trap`]). Not covered: the second
-//! registration, the chaos altar 61's "check" option (Merlin's Crystal's
+//! Covered: both registrations: the first `on` lambda ([`pray_at`]) with
+//! the private `pray` and the chaos altar's queued script ([`trap`]), and
+//! the second, the chaos altar 61's "check" ([`check`], Merlin's Crystal's
 //! quest stage).
 
 /// `Skills.HITPOINTS` and `Skills.PRAYER`.
@@ -34,6 +34,16 @@ pub const QUEUED_LAMBDA: &str =
     "content.global.skill.prayer.PrayerAltarListener$defineListeners$1$1";
 /// The registration's options.
 pub const OPTIONS: [&str; 2] = ["pray", "pray-at"];
+/// `Scenery.CHAOS_ALTAR_61`, the second registration's altar.
+pub const CHAOS_ALTAR_CHECK: i32 = 61;
+/// The second registration's option.
+pub const CHECK_OPTION: &str = "check";
+/// The `on(Scenery.CHAOS_ALTAR_61, IntType.SCENERY, "check")` lambda.
+pub const CHECK_LAMBDA: &str = "content.global.skill.prayer.PrayerAltarListener$defineListeners$2";
+/// `Quests.MERLINS_CRYSTAL`'s name.
+pub const MERLINS_CRYSTAL: &str = "Merlin's Crystal";
+/// The inscription the check reads at Merlin's Crystal stage 70.
+pub const INSCRIPTION: &str = "You find a small inscription at the bottom of the altar. It reads: 'Snarthon Candtrick Termanto'.";
 
 /// The companion's `altars`, in order.
 pub const ALTARS: [i32; 87] = [
@@ -84,6 +94,12 @@ pub trait Host {
     fn teleport(&mut self, to: [i32; 3]) -> Result<()>;
     /// `stopExecuting(player)`.
     fn stop_executing(&mut self) -> Result<bool>;
+    /// ContentAPI `getQuestStage(player, quest)`.
+    fn quest_stage(&mut self, quest: &str) -> Result<i32>;
+    /// ContentAPI `setQuestStage(player, quest, stage)`.
+    fn set_quest_stage(&mut self, quest: &str, stage: i32) -> Result<()>;
+    /// ContentAPI `sendDialogue(player, message)`.
+    fn send_dialogue(&mut self, message: &str) -> Result<()>;
 }
 
 /// The private `pray(player, node)`.
@@ -133,6 +149,19 @@ pub fn trap<H: Host>(host: &mut H) -> Result<bool> {
     host.message("It's a trap!")?;
     host.teleport(TRAP_DESTINATION)?;
     host.stop_executing()
+}
+
+/// The `on(Scenery.CHAOS_ALTAR_61, IntType.SCENERY, "check")` lambda:
+/// at Merlin's Crystal stage 70 the inscription and stage 80, otherwise the
+/// altar's description.
+pub fn check<H: Host>(host: &mut H) -> Result<bool> {
+    if host.quest_stage(MERLINS_CRYSTAL)? == 70 {
+        host.send_dialogue(INSCRIPTION)?;
+        host.set_quest_stage(MERLINS_CRYSTAL, 80)?;
+    } else {
+        host.message("An altar of the evil god Zamorak.")?;
+    }
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -203,6 +232,18 @@ mod tests {
         fn stop_executing(&mut self) -> Result<bool> {
             self.calls.push("stopExecuting".into());
             Ok(true)
+        }
+        fn quest_stage(&mut self, quest: &str) -> Result<i32> {
+            self.calls.push(format!("getQuestStage {quest}"));
+            Ok(70)
+        }
+        fn set_quest_stage(&mut self, quest: &str, stage: i32) -> Result<()> {
+            self.calls.push(format!("setQuestStage {quest} {stage}"));
+            Ok(())
+        }
+        fn send_dialogue(&mut self, message: &str) -> Result<()> {
+            self.calls.push(format!("dialogue {message}"));
+            Ok(())
         }
     }
 

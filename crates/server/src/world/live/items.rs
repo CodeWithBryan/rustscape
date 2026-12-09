@@ -60,6 +60,7 @@ pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod dig;
+pub mod digsite_pickpocket;
 pub mod doors;
 pub mod everyday;
 pub mod falconry;
@@ -70,6 +71,7 @@ pub mod fishing;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
+pub mod fletching_zogre;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
@@ -79,6 +81,7 @@ pub mod leprechaun;
 pub mod milking;
 pub mod mining;
 pub mod otto;
+pub mod patch_zone;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
@@ -1757,6 +1760,11 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // ZogreFletchingListeners' comp ogre bow gate
+        // (super::fletching_zogre).
+        if f.value::<fletching_zogre::ZogreEquip>().is_some() {
+            return self.0.zogre_equip(p).map_err(lerr);
+        }
         // ConsumableListener's "eat" and "drink" (super::eating).
         if f.value::<super::eating::ConsumableListener>().is_some() {
             let player = self.player_of(p).map_err(lerr)?;
@@ -1877,6 +1885,9 @@ impl listeners::Context for Ctx<'_> {
             return self.0.ruin_equip(p).map_err(lerr);
         }
         // PrayerAltarListener's "pray" and "pray-at" (super::altar).
+        if f.value::<altar::Check>().is_some() {
+            return self.0.altar_check(p, n).map_err(lerr);
+        }
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
         }
@@ -1903,6 +1914,10 @@ impl listeners::Context for Ctx<'_> {
         // OttoGodblessedDialogue's "talk-to" (super::otto).
         if f.value::<otto::OttoTalk>().is_some() {
             return self.0.otto_talk(p, n).map_err(lerr);
+        }
+        // TheDigSiteListeners' "steal-from" (super::digsite_pickpocket).
+        if f.value::<digsite_pickpocket::StealFrom>().is_some() {
+            return self.0.digsite_steal_option(p, n).map_err(lerr);
         }
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {

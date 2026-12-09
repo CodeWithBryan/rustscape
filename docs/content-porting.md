@@ -468,8 +468,9 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
   `listen.addOptions`, `listen.addUse`, `listen.addUses`, `listen.addUseAny`, `listen.addEquip`, `listen.addUnequip`,
   `listen.dest`, `listen.destOptions`, `listen.destIds`, with its arguments and the handler's label, and the handler
   kept under the original's key); a `Scenery` node (`sceneryId`, `sceneryLocation` recorded); a `Node` with the
-  original's casts; `Location.create`; the ContentAPI members listener content calls that the dialogue kit lacks
-  (`replaceScenery`); `SpadeDigListener`. Each replaces a dialogue-dsl or kit stand-in of the same path in listener
+  original's casts; `Location.create` and the original's equality; the ContentAPI members listener content calls that the dialogue kit
+  lacks (`replaceScenery`; `hasLevelStat` and `anyInEquipment` as original text and a recording `handleAutowalkDoor`,
+  in `ContentAPIDoors.kt`); `SpadeDigListener`. Each replaces a dialogue-dsl or kit stand-in of the same path in listener
   builds only: no dialogue port's provenance changes;
 - two patches applied in listener builds only: Item is a Node, and `InterfaceManager.open(component)` (recorded
   "openInterface");
@@ -484,6 +485,7 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
   - `use` (type, usedId, withId, used, with): the use-with handler (for ITEM, the flipped lookup next, the nodes
     swapped, as `InteractionListeners.run` does);
   - `equip` (id, node, equip) and `dest` (type, id, option, node: the override's [x, y, z]).
+  - `at` ([x, y, z] or null): the player's location (`player.rawLocation`).
 
   A node is `["npc", i]` (the case's NPC), `["scenery", i]` (the case world's `scenery` entry `[id, x, y, z]`),
   `["item", i]` or `["player"]`. Every dialogue kit and dialogue-dsl action and world key stays available.
@@ -511,7 +513,7 @@ taking a number too); the recording host labels them as the JVM does.
 `l::on_equip`, `l::set_dest`, `l::set_dest_options`, `l::set_dest_ids`), the handler types (`On`, `Use`, `Dest`), the
 node a handler receives (`Node::{Npc, Scenery, Item, Player}` with the original's casts) and `ListenerHost`:
 `content::Host` (the shared services and the dialogue host) and `banker::BankHost` (ContentAPI `sendMessage`), plus
-`listen` (one registration), the scenery reads, `replace_scenery`, `open_interface` and `open_dialogue`
+`listen` (one registration), the scenery reads, `replace_scenery`, `handle_autowalk_door`, `open_interface` and `open_dialogue`
 (`dialogueInterpreter.open(key, args...)`; a node passed on as an Object is `Node::arg`, with no cast). Live,
 `open_dialogue` of a key with no ported dialogue plugin is a dead end (below): refused by name, never the silent false
 the empty registry would answer. A call no member answers is a

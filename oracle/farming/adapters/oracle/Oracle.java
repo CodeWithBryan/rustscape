@@ -39,6 +39,17 @@ public final class Oracle {
         out.flush();
     }
 
+    private static content.global.skill.farming.FarmingPatchZone zone() {
+        if (W.zone == null) W.zone = new content.global.skill.farming.FarmingPatchZone();
+        return W.zone;
+    }
+
+    /** The case's zone player by index, or an NPC for "npc". */
+    private static core.game.node.entity.Entity zoneEntity(JSONObject op) {
+        if (op.get("npc") != null) return new core.game.node.entity.npc.NPC(num(op, "npc"));
+        return W.zonePlayers.get(num(op, "player"));
+    }
+
     private static Object copy(Object o, JSONParser parser) throws Exception {
         return parser.parse(((org.json.simple.JSONAware) o).toJSONString());
     }
@@ -54,6 +65,10 @@ public final class Oracle {
         W.plugin = null;
         W.onHandlers.clear();
         W.registered.clear();
+        W.zonePlayers.clear();
+        W.zone = null;
+        if (W.state.get("zone") != null)
+            for (Object ignored : (JSONArray) W.state.get("zone")) W.zonePlayers.add(new Player());
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -439,6 +454,40 @@ public final class Oracle {
                 return W.file.getStage();
             }
             case "script": return W.scripts.get(num(op, "index")).invoke(num(op, "stage"));
+            case "zoneBorders": {
+                JSONArray all = new JSONArray();
+                for (core.game.world.map.zone.ZoneBorders b : zone().defineAreaBorders()) {
+                    JSONArray row = new JSONArray();
+                    row.add(b.getSouthWestX()); row.add(b.getSouthWestY()); row.add(b.getNorthEastX()); row.add(b.getNorthEastY()); row.add(b.getPlane());
+                    all.add(row);
+                }
+                return all;
+            }
+            case "zoneEnter": zone().areaEnter(zoneEntity(op)); return null;
+            case "zoneLeave": zone().areaLeave(zoneEntity(op), Boolean.TRUE.equals(op.get("logout"))); return null;
+            case "zoneTick": {
+                for (int i = num(op, "times"); i > 0; i--) zone().tick();
+                return null;
+            }
+            case "zoneMap": {
+                java.lang.reflect.Field f = content.global.skill.farming.FarmingPatchZone.class.getDeclaredField("playersInZone");
+                f.setAccessible(true);
+                JSONArray all = new JSONArray();
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) f.get(zone())).entrySet()) {
+                    JSONArray row = new JSONArray();
+                    row.add(W.zoneIndex(e.getKey())); row.add(e.getValue());
+                    all.add(row);
+                }
+                return all;
+            }
+            case "spiritFile": {
+                content.global.skill.farming.FarmingPatchZone.SpiritDialogue f =
+                        new content.global.skill.farming.FarmingPatchZone.SpiritDialogue(Boolean.TRUE.equals(op.get("first")));
+                f.setPlayer(PLAYER);
+                if (op.get("npc") != null) f.setNpc(new core.game.node.entity.npc.NPC(num(op, "npc")));
+                W.file = f;
+                return null;
+            }
             default: throw new RuntimeException("unknown op " + kind);
         }
     }

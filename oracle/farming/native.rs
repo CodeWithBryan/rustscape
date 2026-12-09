@@ -17,6 +17,7 @@ use rs09_server::{
         dig::{DigTalk, DigUp},
         farmers::{self, Expression, PayDialogue, Talk, Topic},
         leprechaun::{self, Held, Input, InputKind, Noting, Pending, Store},
+        patch_zone::{self as zone, PatchZone, SpiritHost},
         sacks::{self, Sacks},
         seedlings::{self, Garden, Nursery, Seedlings, Stumps},
     },
@@ -111,6 +112,11 @@ pub struct World<'d> {
     file: Option<PayDialogue>,
     file_npc: Option<i32>,
     file_stage: i32,
+    /// A SpiritDialogue opened (or made by the driver) in place of the
+    /// pay dialogue: its `firstDialogue`.
+    spirit: Option<bool>,
+    /// The case's FarmingPatchZone, made on first use.
+    zone: Option<PatchZone<usize>>,
     /// The DigUpPatchDialogue the driver opened.
     dig: Option<DigUp>,
     /// The `on` options registered (FarmerPayOptionHandler).
@@ -806,6 +812,7 @@ fn pay_step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value
             }
         }
         "payFile" => {
+            w.spirit = None;
             let fp = farming_patch(op["patch"].as_str().unwrap());
             let c = crops(slot, w)?;
             c.get_patch(fp, true);
@@ -827,6 +834,118 @@ fn pay_step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value
         }
         other => panic!("unknown op {other}"),
     })
+}
+
+impl zone::Host for World<'_> {
+    type Player = usize;
+    type Npc = i32;
+    fn static_level(&mut self, player: &usize) -> Result<i32> {
+        self.emit(json!(["statLevel", zone::FARMING, *player]));
+        Ok(self.state["zone"][*player]["level"].as_i64().unwrap() as i32)
+    }
+    fn is_artificial(&mut self, player: &usize) -> Result<bool> {
+        Ok(self.state["zone"][*player]["artificial"] == Value::Bool(true))
+    }
+    fn npc_new(&mut self, id: i32) -> Result<i32> {
+        Ok(id)
+    }
+    fn set_npc_location_to(&mut self, npc: &i32, player: &usize) -> Result<()> {
+        self.emit(json!(["location", *player]));
+        self.emit(json!(["npcLocation", *npc]));
+        Ok(())
+    }
+    fn npc_init(&mut self, npc: &i32) -> Result<()> {
+        self.emit(json!(["npcInit", *npc]));
+        Ok(())
+    }
+    fn npc_move_step(&mut self, npc: &i32) -> Result<()> {
+        self.emit(json!(["npcMoveStep", *npc]));
+        Ok(())
+    }
+    fn npc_face(&mut self, npc: &i32, player: &usize) -> Result<()> {
+        self.emit(json!(["npcFace", *npc, *player]));
+        Ok(())
+    }
+    fn open_spirit_dialogue(&mut self, _: &usize, first: bool, npc: &i32) -> Result<()> {
+        self.emit(json!(["openDialogue", "SpiritDialogue", *npc]));
+        self.spirit = Some(first);
+        self.file = None;
+        self.file_npc = Some(*npc);
+        self.file_stage = 0;
+        Ok(())
+    }
+}
+
+impl SpiritHost for World<'_> {
+    fn stage(&mut self) -> Result<i32> {
+        Ok(self.file_stage)
+    }
+    fn set_stage(&mut self, stage: i32) -> Result<()> {
+        self.file_stage = stage;
+        Ok(())
+    }
+    fn npcl(&mut self, expression: Expression, message: &str) -> Result<()> {
+        let id = self.file_npc.unwrap_or(0);
+        self.emit(json!(["npcl", id, expression.animation_id(), message]));
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        zone::spirit_end(self)
+    }
+    fn base_end(&mut self) -> Result<()> {
+        self.emit(json!(["end"]));
+        Ok(())
+    }
+    fn has_npc(&mut self) -> Result<bool> {
+        Ok(self.file_npc.is_some())
+    }
+    fn poof_clear(&mut self) -> Result<()> {
+        let id = self.file_npc.ok_or(Error::Null)?;
+        self.emit(json!(["poofClear", id]));
+        Ok(())
+    }
+}
+
+/// FarmingPatchZone's ops (`zoneEnter`, `zoneTick`, ...) and `spiritFile`.
+fn zone_step(op: &Value, w: &mut World) -> Result<Value> {
+    let num = |k: &str| op[k].as_i64().unwrap() as i32;
+    // An entity of the op: a zone player by index, or None for an NPC.
+    let who = if op["npc"].is_i64() {
+        None
+    } else {
+        op["player"].as_u64().map(|n| n as usize)
+    };
+    let mut z = w.zone.take().unwrap_or_default();
+    let result = match op["op"].as_str().unwrap() {
+        "zoneBorders" => Ok(json!(zone::borders())),
+        "zoneEnter" => z.area_enter(w, who.as_ref()).map(|()| Value::Null),
+        "zoneLeave" => {
+            z.area_leave(who.as_ref());
+            Ok(Value::Null)
+        }
+        "zoneTick" => (|| {
+            for _ in 0..num("times") {
+                z.tick(w)?;
+            }
+            Ok(Value::Null)
+        })(),
+        "zoneMap" => Ok(json!(
+            z.players
+                .iter()
+                .map(|(p, t)| json!([p, t]))
+                .collect::<Vec<_>>()
+        )),
+        "spiritFile" => {
+            w.spirit = Some(op["first"] == Value::Bool(true));
+            w.file = None;
+            w.file_npc = op["npc"].as_i64().map(|n| n as i32);
+            w.file_stage = 0;
+            Ok(Value::Null)
+        }
+        other => panic!("unknown op {other}"),
+    };
+    w.zone = Some(z);
+    result
 }
 
 /// The tool leprechaun ops (`leprechaunListen`, `storeButton`, `note`, ...).
@@ -1316,6 +1435,15 @@ fn step(op: &Value, w: &mut World, slot: &mut Option<Crops>) -> Result<Value> {
             Ok(json!(actions::script(w, c, &script, num("stage") as i32)?))
         }
         other if other.starts_with("bin") => bin_step(op, w),
+        "fileHandle" if w.spirit.is_some() => {
+            if op["stage"].is_i64() {
+                w.file_stage = num("stage") as i32;
+            }
+            let first = w.spirit.unwrap();
+            zone::spirit_handle(w, first)?;
+            Ok(json!(w.file_stage))
+        }
+        other if other.starts_with("zone") || other == "spiritFile" => zone_step(op, w),
         "payListen" | "pay" | "payFile" | "fileHandle" => pay_step(op, w, slot),
         "digOpen" | "digHandle" => dig_step(op, w, slot),
         "sackListen" | "sack" | "sackFor" => sack_step(op, w),
@@ -1366,6 +1494,8 @@ pub fn replay(case: &Value, defs: &Defs) -> Vec<(Value, Value)> {
         file: None,
         file_npc: None,
         file_stage: 0,
+        spirit: None,
+        zone: None,
         pay_listened: false,
         dig: None,
         seed_listened: false,

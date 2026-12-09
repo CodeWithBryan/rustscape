@@ -24,7 +24,7 @@ Flesh Eaters fletching listeners.
 
 ## Evidence, and what it does not show
 
-- `fixtures/fletching/oracle.jsonl` (2,593 cases, about 15,200 operations) is
+- `fixtures/fletching/oracle.jsonl` (2,916 cases, about 17,900 operations) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/fletching/generate.py`, `cargo xtask
   fletching-oracle`), and `cargo test -p rs09-server --test all suite::fletching::`

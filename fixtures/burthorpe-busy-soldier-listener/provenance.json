@@ -82,7 +82,7 @@
     "oracle/content-kit/listener-ops/interact.java": "a339658577a819c3a9f692c21a7c3ae74e5cb0355b6e8ee3b84ae47418834a28",
     "oracle/content-kit/listener-stand-ins/core/game/interaction/InteractionListeners.kt": "bd3073650f8f8e2d8128827511e000f9b36e1dd0610b5a068934a54bf8b6dea3",
     "oracle/content-kit/listener-stand-ins/core/game/node/Node.java": "3bf59e28b23191114fe42011d1f7e72a53b4c0768eb5e0887966d1a088ea0117",
-    "oracle/content-kit/listener-stand-ins/core/game/world/map/Location.java": "bc8dd0201164fed607ba6535f3348d2a6a1c28a52c9313d3ab6e85072527a03f",
+    "oracle/content-kit/listener-stand-ins/core/game/world/map/Location.java": "19dd7ab30c7cf4fc5a9afa0725226ba62c620c4825cb598bc53f152d2c6597e4",
     "oracle/content-kit/listener.py": "2b6e835262af73aa0b6ee8ab56c3f85d538318474111b399eb85062c534eb2db",
     "oracle/content-kit/stand-ins/core/ServerConstants.kt": "6135d59d14aeb4c996d2508576c9424fa324d37b5cb447b8ac7478458c6afba7",
     "oracle/content-kit/stand-ins/core/game/container/Container.java": "911de5a5654623fb702221bbe717907b46f79d445227b8d7d1bd7e06b288f737",

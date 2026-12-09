@@ -1107,6 +1107,7 @@ impl super::super::host::Live {
             (false, false, false);
         let mut otto = false;
         let mut pickpocket = false;
+        let mut digsite_steal = false;
         let mut firemaking = false;
         let mut bones = false;
         let mut house_tablet = false;
@@ -1127,6 +1128,7 @@ impl super::super::host::Live {
         let mut log_fletching = false;
         let (mut stringing, mut arrows) = (false, false);
         let mut ammo = Vec::new();
+        let mut zogre_fletching = false;
         use crate::world::gathering::barbarian;
         for name in crate::startup::scan::section("scan.contentInterfaces") {
             if name == crate::world::cooking::CLASS {
@@ -1170,6 +1172,9 @@ impl super::super::host::Live {
                 if let Some(class) = classes.into_iter().find(|class| *class == name) {
                     ammo.push(class);
                 }
+            }
+            if name == crate::world::fletching_zogre::CLASS {
+                zogre_fletching = true;
             }
             if name == crate::world::crafting_tools::SILVER_CLASS {
                 silver_stringing = true;
@@ -1232,6 +1237,9 @@ impl super::super::host::Live {
             }
             if name == crate::world::thieving_pickpocket::CLASS {
                 pickpocket = true;
+            }
+            if name == crate::world::thieving_digsite::CLASS {
+                digsite_steal = true;
             }
             if name == barbarian::LISTENERS_CLASS {
                 barbarian_listeners = true;
@@ -1427,6 +1435,11 @@ impl super::super::host::Live {
             // (super::fletching_ammo).
             self.define_fletching_ammo_listeners(class)?;
         }
+        if zogre_fletching {
+            // ZogreFletchingListeners.defineListeners
+            // (super::fletching_zogre).
+            self.define_zogre_fletching_listeners()?;
+        }
         // BattlestaffListener, GlassCraftingListener and GlassMakeListener
         // (super::crafting_wares): scanned in this order, before
         // SilverStringingListener.
@@ -1507,6 +1520,11 @@ impl super::super::host::Live {
         if pickpocket {
             // ThievingListeners.defineListeners (super::pickpocket).
             self.define_pickpocket_listener()?;
+        }
+        if digsite_steal {
+            // TheDigSiteListeners.defineListeners' "steal-from" only
+            // (super::digsite_pickpocket).
+            self.define_digsite_steal_listener()?;
         }
         if otto {
             // OttoGodblessedDialogue.defineListeners (super::otto).
@@ -1629,6 +1647,9 @@ impl super::super::host::Live {
                 self.fletching_ammo_use(*ammo, player, used, with)
                     .map_err(bind),
             );
+        }
+        if f.value::<super::fletching_zogre::ZogreUse>().is_some() {
+            return Some(self.zogre_use(player, used, with).map_err(bind));
         }
         if let Some(assembly) = f.value::<super::fletching_assembly::Assembly>() {
             return Some(

@@ -79,9 +79,47 @@ def requests():
             for animation in [190, -1]:
                 cases.append(dict(state=state(chance=99.99, level=required, draws=draws, attackAnimation=animation),
                                   ops=[pick(npc), pick(last)]))
+    cases += digsite_cases()
     for number, case in enumerate(cases):
         case["id"] = number
     return cases
+
+
+def digsite_cases():
+    """TheDigSiteListeners' "steal-from": the checks, both tables by quest stage, the roll, the failure and the script."""
+    base = dict(staticLevel=25, questStage=0, duration=4)
+    steal = lambda npc=613: dict(op="stealFrom", npc=npc)
+    script = lambda stage: dict(op="script", stage=stage)
+    out = [dict(state=state(**base), ops=[dict(op="digsiteRegistrations"), dict(op="digsiteTables")])]
+    for npc in [613, 4564, 4565, 612]:
+        out.append(dict(state=state(**base), ops=[steal(npc), script(0)]))
+    # The level and space checks, in order.
+    for static in [1, 24, 25, 26, 99]:
+        for can in [True, False]:
+            out.append(dict(state=state(**dict(base, staticLevel=static), canRoll=can), ops=[steal(), script(0)]))
+    # Each stage's table and who says the line, on success and on failure.
+    for stage in [0, 1, 2, 3, 4, 100, -1]:
+        for chance, level in [(1.0, 99), (99.99, 1), (50.0, 25), (50.0, 99)]:
+            out.append(dict(state=state(**dict(base, questStage=stage), chance=chance, level=level),
+                            ops=[steal(), script(0)]))
+    # The chance against the threshold with both bonuses.
+    for level in [1, 25, 50, 99]:
+        for smooth in [False, True]:
+            for gloves in [False, True]:
+                ops = []
+                for chance in CHANCES:
+                    ops += [change(chance=chance), steal()]
+                out.append(dict(state=state(**base, level=level, smoothHands=smooth, gloves=gloves), ops=ops))
+    # What the script hands over: the first item only, one of it, at each stage, and run twice.
+    for loot in LOOTS + [[[671, 1]], [[995, 10]], [[671, 1], [995, 10]], [[670, 1]]]:
+        for stage in [3, 0]:
+            out.append(dict(state=state(**dict(base, questStage=stage), loot=loot),
+                            ops=[steal(), script(0), script(1), script(0), script(5)]))
+    # The animation's duration as the script's delay; a failure queues nothing (the script is null).
+    for duration in [0, 1, 4, 7]:
+        out.append(dict(state=state(**dict(base, duration=duration)), ops=[steal(), script(0)]))
+    out.append(dict(state=state(**base, chance=99.99, level=1), ops=[steal(), script(0)]))
+    return out
 
 
 def census(out):

@@ -1,0 +1,22 @@
+# Sbott (1041, SbottDialogue in world/content/canifis, docs/tanner-dialogues.md),
+# the Canifis tanner: Talk-to without hides, his greeting and prices, the hide
+# check, and the player's "No thanks, I haven't any hides." to the end.
+npc = 1041
+at = [3489, 3500, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello stranger. Would you like to me to tan any hides"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Soft leather - 1 gp per hide"
+lines = ["Soft leather - 1 gp per hide", "Hard leather - 3 gp per hide", "Snakeskins - 20 gp per hide", "Dragon leather - 20 gp per hide."]
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "No thanks, I haven't any hides."
+chatbox = 64

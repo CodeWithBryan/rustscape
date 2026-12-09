@@ -12,7 +12,10 @@ what must be preserved.
   change to `world/live/farming.rs`, `world/live/items/farming.rs`,
   `world/live/items/seedlings.rs`, the farmed-tree arms of
   `world/live/items/woodcutting.rs`, the CropGrowth arms of the command host or the timers' `Farmed` wrapper (which also answers the summoning incubator's IncubatorTimer: run the live_world `incubator` scenario too, docs/summoning.md).
-  Preserve the 6,369 cases. The leprechaun dialogues are content-kit ports
+  Run the `patchzone` scenario (about five minutes: Githan comes after 500
+  ticks) after a change to `world/farming/patch_zone.rs` or
+  `world/live/items/patch_zone.rs`.
+  Preserve the 6,379 cases. The leprechaun dialogues are content-kit ports
   (`world/content/global/tool_leprechaun*_dialogue.rs`): after a change
   there run `cargo xtask tool-leprechaun-dialogue-oracle --check`,
   `tool-leprechaun-goth-dialogue-oracle` and
@@ -119,6 +122,7 @@ dialogue).
 | `Farmers` (25 constants, `forId`) | `farmers::FARMERS`, `farmers::farmer_patches` |
 | `FarmerPayOptionHandler` (both `on(IntType.NPC, ...)`, `attemptPay`) | `farmers::PAY_OPTIONS`, `farmers::pay_target`, `farmers::attempt_pay` |
 | `FarmerPayOptionDialogue` (every stage, quick pay and the full offer, the spirit tree's three items, the calquat's quest check, the tree removal) | `farmers::PayDialogue` over `farmers::Talk` |
+| `FarmingPatchZone` (`defineAreaBorders`, `areaEnter`, `areaLeave`, `tick`, `spawnGithan`) and its `SpiritDialogue` (`handle`, `end`) | `patch_zone::borders`, `PatchZone::{area_enter, area_leave, tick}`, `spawn_githan`, `spirit_handle`, `spirit_end` |
 
 The bodies are functions over `farming::Host` (the player's varbits, the
 clock, `LocalTime.now().minute`, `RandomFunction.random`, `log`, the
@@ -127,7 +131,7 @@ call outside these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/farming/oracle.jsonl` (6,369 cases) is
+- `fixtures/farming/oracle.jsonl` (6,379 cases) is
   recorded from the unmodified Kotlin sources compiled with Kotlin
   1.8.20/JDK 11 (`oracle/farming/generate.py`, `cargo xtask farming-oracle`),
   and `cargo test -p rs09-server --test all suite::farming::` replays every
@@ -203,7 +207,19 @@ call outside these classes is a required method with no default.
   of each tree patch (and a fruit tree, an unknown varbit) at the stump
   state and either side across its TTL, `addStump` at wrapping tick
   counts, a stump on a patch the map does not hold yet, and the stumps'
-  save and parse.
+  save and parse. FarmingPatchZone (10 cases, appended last): its borders;
+  who enters the players map (the level bound at 15 and 16, a second
+  entry, a leave and a re-entry, an NPC, a stranger's leave, a level that
+  drops while inside), the ticks to both of Githan's visits and past them
+  with one player and with three (two reaching 500 on the same tick, in
+  the map's order), an artificial player who never counts, and
+  SpiritDialogue on its own with both lines, with and without its NPC, at
+  each stage. The driver calls the MapArea members itself (the MapZone and
+  its registration are not covered) and records the NPC's location, init,
+  moveStep and face, openDialogue and poofClear: spawning, the step's
+  direction, the dialogue interface and the poof pulse are the live
+  binding's, with no corpus. The players map's order is the pinned
+  identity hash's (`-XX:hashCode=2`), which is insertion order.
 - The three leprechaun dialogues have their own content-kit corpora
   (`fixtures/tool-leprechaun-dialogue`, 560 cases;
   `fixtures/tool-leprechaun-goth-dialogue`, 560;
@@ -378,10 +394,30 @@ call outside these classes is a required method with no default.
   names it; InteractPlugin's item option runs it (`handler_handle`), with
   the patch handlers' host (the canonical inventory, messages).
 
+- `items/patch_zone.rs`: FarmingPatchZone's MapZone (`FarmingPatchZoneMapArea`,
+  the three borders registered and configured at boot when
+  `scan.contentInterfaces` names the class) calls `areaEnter` and
+  `areaLeave` from the zone monitor; its `tick` runs first among the
+  installed tick listeners (the scan's order). Githan is a new NPC 7122 at
+  the player's tile, `init()`, one `moveStep()` (west, south, east, north:
+  the first step a dumb path reaches), facing the player, and
+  SpiritDialogue is a native DialogueFile opened with the NPC; its `end`
+  poofs the NPC through the implings' poof pulse. Githan is made with
+  `Live::npc_new_transient` (no start-up root): once the poof's `clear()`
+  has dropped the repository's handle and the dialogue has let it go,
+  `Live::reclaim_transient_npcs` removes the node, its rows and AI.
+  `isArtificial` is false
+  (every player here is a session's). The live_world `patchzone` scenario
+  logs in a Farming level 1 player on the Falador allotment (region
+  12083), waits the 500 ticks for Githan (the NPC is shown and the first
+  line opens), continues, and sees the NPC gone. No live check covers the
+  second visit at 1000 ticks, the level bound, the other two borders or
+  leaving the zone; the corpus covers the zone's own members.
+
 ## Not ported
 
 Everything of `content/global/skill/farming` outside the table above:
-`FarmingPatchZone` (Githan), the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
+the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
 which opens the full payment offer). A patch's "Guide" option does what the live world
 does for an option without a handler. The Vinesweeper teleport (the
 leprechauns' "teleport" option and their "Can you take me to Winkin's
