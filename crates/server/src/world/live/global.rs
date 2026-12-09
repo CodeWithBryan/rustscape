@@ -2197,6 +2197,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ChairBenchPlugin.handle and FireplacePlugin.handle.
+                super::scenery::SceneryPlugin::HouseSeats => match call.target.as_ref() {
+                    Some(object) => self
+                        .seats_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // StaircasePlugin.handle.
                 super::scenery::SceneryPlugin::HouseStairs => match call.target.as_ref() {
                     Some(object) => self

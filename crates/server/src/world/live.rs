@@ -82,6 +82,7 @@ pub mod round;
 pub mod runtime_npcs;
 pub mod scenery;
 pub mod scripts;
+pub mod seats;
 pub mod servants;
 pub mod server;
 pub mod shopping;

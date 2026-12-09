@@ -24255,6 +24255,105 @@ async fn house_stairs_part(
         })
     })
     .await;
+    house_seats_part(address, saves, name, exit).await;
+}
+
+/// ChairBenchPlugin and FireplacePlugin: with a parlour east of the garden
+/// (a crude chair at its first chair space, a clay fireplace) and logs and
+/// a tinderbox, the character enters in building mode and sits on the
+/// chair (the ForceMovement takes it onto the chair's tile and the seated
+/// pulse runs); a walk stops the pulse (its stop() lifts the interaction
+/// lock), and "Light" on the fireplace takes the logs, gives 80 Firemaking
+/// experience and shows the lit fireplace (13610).
+async fn house_seats_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let items = [(0, 1511, 1), (1, 590, 1)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let spot = |index: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": "0"});
+        let parlour = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "0",
+            "rotation": "0", "hotspots": [spot("33"), spot("34")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["x"] == "5" && r["y"] == "3"));
+        rooms.push(parlour);
+        save["skills"][11]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The parlour is the region's chunk (5, 3): the crude chair at (2, 4),
+    // the fireplace at (3, 7).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    let chair = [bx + 42, by + 28, 0];
+    one.send(scenery_option(1, 13581, chair[0], chair[1])).await;
+    one.until_pinging(Duration::from_secs(20), "seated on the chair", |c| {
+        c.position() == chair
+    })
+    .await;
+    eprintln!("{name}: sat on the crude chair");
+    one.pump(Duration::from_millis(2400)).await;
+    one.send(actions::worldspace_walk(chair[0] + 1, chair[1], false))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "stood up", |c| {
+        c.position() == [chair[0] + 1, chair[1], 0]
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    let locs = one.locs.len();
+    one.send(scenery_option(1, 13609, bx + 43, by + 31)).await;
+    one.until_pinging(Duration::from_secs(20), "the lit fireplace", |c| {
+        c.messages
+            .iter()
+            .any(|(_, m)| m == "You light the fireplace.")
+            && c.locs[locs..]
+                .iter()
+                .any(|(_, added, _, _, id)| *added && *id == 13610)
+    })
+    .await;
+    eprintln!("{name}: lit the fireplace");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the fireplace's experience",
+        None,
+        |s| {
+            s["skills"][11]["experience"] == "80.0"
+                && s["core_data"]["inventory"]
+                    .as_array()
+                    .is_some_and(|i| !i.iter().any(|i| i["id"] == "1511"))
+        },
+    )
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

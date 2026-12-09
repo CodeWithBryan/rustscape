@@ -20,6 +20,7 @@ use rs09_server::{
             furnish::{self, BuildPulse, Furnish, Spot},
             portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
+            seats::{self, SeatPulse, Seats},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
             stairs::{self, Nfroom, Stairs},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
@@ -193,6 +194,11 @@ enum Pending {
     /// ClimbPohLadder's Pulse(1) on the world pulser: the climb's plane
     /// difference and the ladder.
     Climb(String, i32, doors::Handle),
+    /// ChairBenchPlugin$1 on the player's pulse manager, with the ticks
+    /// passed.
+    Seat(String, SeatPulse, i32),
+    /// FireplacePlugin$1 on the world pulser, with the ticks passed.
+    Fire(String, doors::Handle, i32),
 }
 
 /// A servant NPC (the Servant object of a house's manager).
@@ -279,6 +285,8 @@ pub struct Model {
     /// StaircasePlugin (with its dialogues) registered; the interpreters'
     /// actions (player, position, plane).
     stairs: bool,
+    /// ChairBenchPlugin and FireplacePlugin registered.
+    seats: bool,
     actions: Vec<(String, [i32; 2], i32)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
@@ -578,6 +586,26 @@ impl Model {
                                 Ok(false) => self.queue.push(Pending::Tablets(name, pulse)),
                                 Err(_) => self.rest.events.push(json!(["stackTrace"])),
                             },
+                            Pending::Seat(name, pulse, passed) => {
+                                if passed + 1 < 2 {
+                                    self.queue.push(Pending::Seat(name, pulse, passed + 1));
+                                    continue;
+                                }
+                                match pulse.pulse(self, &name) {
+                                    Ok(false) => self.queue.push(Pending::Seat(name, pulse, 0)),
+                                    Ok(true) => {}
+                                    Err(_) => self.rest.events.push(json!(["stackTrace"])),
+                                }
+                            }
+                            Pending::Fire(name, object, passed) => {
+                                if passed + 1 < 2 {
+                                    self.queue.push(Pending::Fire(name, object, passed + 1));
+                                    continue;
+                                }
+                                if seats::fire_pulse(self, &name, &object).is_err() {
+                                    self.rest.events.push(json!(["stackTrace"]));
+                                }
+                            }
                             Pending::Climb(name, dz, object) => {
                                 if stairs::climb(self, &name, dz, &object).is_err() {
                                     self.rest.events.push(json!(["stackTrace"]));
@@ -896,6 +924,13 @@ impl Model {
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
                 }
+                if self.seats && seats::registrations().contains(&(id, option)) {
+                    return Ok(json!(if option == "light" {
+                        seats::light(self, &p, &object)?
+                    } else {
+                        seats::sit(self, &p, &object)?
+                    }));
+                }
                 if self.stairs && stairs::registered(id, option) {
                     return Ok(json!(stairs::handle(self, &p, &object, option)?));
                 }
@@ -935,6 +970,22 @@ impl Model {
                 let (_, pos, z) = self.actions.remove(at);
                 stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
                 json!(true)
+            }
+            "stopPulses" => {
+                // PulseManager.clear: the named pulse class stopped.
+                let mut stopped = 0;
+                for pending in std::mem::take(&mut self.queue) {
+                    match pending {
+                        Pending::Seat(name, pulse, _)
+                            if a["class"] == json!(seats::SEAT_PULSE_CLASS) =>
+                        {
+                            stopped += 1;
+                            pulse.stop(self, &name)?;
+                        }
+                        other => self.queue.push(other),
+                    }
+                }
+                json!(stopped)
             }
             "face" => {
                 self.player(&p).direction = num(&a["direction"]);
@@ -2296,6 +2347,7 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         desert_treasure: input["answers"]["desertTreasure"] == json!(true),
         workshop: input["workshop"] == json!(true),
         stairs: input["stairs"] == json!(true),
+        seats: input["seats"] == json!(true),
         actions: Vec::new(),
         answers: input["answers"].clone(),
         scripts: vec![],
@@ -3048,5 +3100,93 @@ impl Workshop for Model {
     }
     fn animation_finished(&mut self, _: &String) -> Result<bool> {
         Ok(self.answers["animationFinished"] != json!(false))
+    }
+}
+
+impl Seats for Model {
+    fn force_movement(
+        &mut self,
+        player: &String,
+        start: Location,
+        destination: Location,
+        animation: i32,
+        direction: rs09_server::world::force_movement::Direction,
+    ) -> Result<()> {
+        self.emit(
+            "forceMovement",
+            vec![
+                json!(player),
+                coords(Some(&start)),
+                coords(Some(&destination)),
+                json!(seats::WALK_ANIMATION),
+                json!(animation),
+                json!(direction.name()),
+                json!(seats::WALKING_SPEED),
+                json!(seats::WALKING_SPEED),
+            ],
+        );
+        Ok(())
+    }
+    fn lock_interactions(&mut self, player: &String, ticks: i32) -> Result<()> {
+        self.emit("lockInteractions", vec![json!(player), json!(ticks)]);
+        Ok(())
+    }
+    fn unlock_interaction(&mut self, player: &String) -> Result<()> {
+        self.emit("unlockInteraction", vec![json!(player)]);
+        Ok(())
+    }
+    fn run_seat_pulse(&mut self, player: &String, pulse: SeatPulse) -> Result<()> {
+        self.emit(
+            "runPulse",
+            vec![json!(player), json!(seats::SEAT_PULSE_CLASS), json!(2)],
+        );
+        self.queue.push(Pending::Seat(player.clone(), pulse, 0));
+        Ok(())
+    }
+    fn submit_fire_pulse(&mut self, player: &String, fireplace: &doors::Handle) -> Result<()> {
+        self.emit("submit", vec![json!(seats::FIRE_PULSE_CLASS), json!(2)]);
+        self.queue
+            .push(Pending::Fire(player.clone(), fireplace.clone(), 0));
+        Ok(())
+    }
+    fn replace_lit(&mut self, fireplace: &doors::Handle, ticks: i32) -> Result<()> {
+        use rs09_server::world::scenery::{self, ReplaceMode};
+        let (location, id, rotation) = {
+            let o = fireplace.read();
+            (o.location.clone(), o.id, o.rotation)
+        };
+        let mut world = world!(self);
+        // new Scenery(id, location): type 10, rotation 0.
+        let remove = scenery::Context::construct(&mut world, id, location.clone(), 10, 0)
+            .map_err(dynamic_error)?;
+        let construct =
+            scenery::Context::construct(&mut world, id + 1, location.clone(), 10, rotation)
+                .map_err(dynamic_error)?;
+        let done = scenery::replace(
+            &mut world,
+            Some(&remove),
+            Some(&construct),
+            ReplaceMode::Temporary {
+                clip: true,
+                ticks: -1,
+            },
+        )
+        .map_err(dynamic_error)?;
+        if !done {
+            return Ok(());
+        }
+        let constructed = world
+            .object(location, id + 1, 10)
+            .map_err(dynamic_error)?
+            .ok_or(Error::Null)?;
+        self.emit(
+            "submit",
+            vec![
+                json!("core.game.node.scenery.SceneryBuilder$2"),
+                json!(ticks),
+            ],
+        );
+        self.queue.push(Pending::Restore(constructed, 0, ticks));
+        Ok(())
     }
 }

@@ -235,6 +235,10 @@ impl Live {
             if self.house_build_stopped(pulse) {
                 return Ok(());
             }
+            // ChairBenchPlugin's seat: its stop() (unlock, stand).
+            if let Some(result) = self.seat_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // TeleTabInterface's making pulse: Pulse.stop().
             if self.study_stopped(pulse) {
                 return Ok(());

@@ -27,7 +27,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The workshop.
                  'forceMove', 'registerTimer', 'removeTimerOf', 'findLocalNPCs', 'queueScript', 'addItemOrDrop', 'removeAttribute',
                  # The staircases.
-                 'addAction', 'plainMessage']
+                 'addAction', 'plainMessage',
+                 # The seats and the fireplaces.
+                 'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -184,6 +186,7 @@ def cases():
     out += study()
     out += portal()
     out += staircases()
+    out += seats()
     out += workshop()
     return out
 
@@ -934,6 +937,57 @@ def staircases():
         {'op': 'roomAt', 'location': ['DBASE', 5 * 8 + 3, 3 * 8 + 3]},
         obj(entrance, 13409, 'enter'),
     ], master(80)))
+    return out
+
+
+# ------------------------------------------------------------------ the seats and the fireplaces (ChairBenchPlugin, FireplacePlugin)
+def seat_case(name, ops, player=None):
+    return {'name': name, 'players': [player or master(50)], 'ops': ops, 'seats': True}
+
+
+def seats():
+    out = []
+    obj = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    tick = {'op': 'tick', 'count': 1}
+    stop = {'op': 'stopPulses', 'class': 'content.global.skill.construction.decoration.ChairBenchPlugin$1'}
+    LOGS, TINDERBOX = 1511, 590
+    # A parlour (turned 0 and 3): a crude chair, a mahogany armchair and an oak chair sat on (the sitting pulse
+    # animates every two ticks until stopped); the clay fireplace refused without logs, then lit (the lit form for
+    # 1000 ticks, 80 Firemaking experience after two ticks); lit twice before the pulse runs (the second pulse finds
+    # the fireplace gone); the lit fireplace has no handler.
+    turn = {0: lambda x, y: (x, y), 3: lambda x, y: (7 - y, x)}
+    for rotation in [0, 3]:
+        t = lambda x, y: at(5, 3, *turn[rotation](x, y))
+        fire = at(5, 3, 3, 7) if rotation == 0 else at(5, 3, 0, 3)
+        out.append(seat_case(f'parlour seats and fireplace turned {rotation}', STARTER + [
+            room(0, 5, 3, PARLOUR, rotation, [(33, 0), (35, 6), (36, 3), (34, 0)]),
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'place', 'location': t(3, 4)},
+            {'op': 'objectAt', 'location': t(2, 4)},
+            obj(t(2, 4), 13581, 'sit-on'), tick, tick, tick, stop,
+            obj(t(4, 3), 13587, 'sit-on'), tick, tick, stop,
+            obj(t(5, 4), 13584, 'sit-on'), stop,
+            obj(fire, 13609, 'light'), {'op': 'give', 'id': LOGS}, obj(fire, 13609, 'light'),
+            {'op': 'give', 'id': TINDERBOX}, obj(fire, 13609, 'light'), tick,
+            {'op': 'objectAt', 'location': fire, 'id': 13609}, tick, {'op': 'objectAt', 'location': fire, 'id': 13609},
+            {'op': 'objectAt', 'location': fire, 'id': 13610},
+            obj(fire, 13610, 'light'),
+        ], master(50, [(LOGS, 1)])))
+    # A dining room's benches and marble fireplace, and a throne room's thrones: a gilded and a teak bench sat on,
+    # the fireplace lit twice before the first pulse runs (the second pulse finds it replaced: one log taken), an
+    # oak and a demonic throne sat on.
+    out.append(seat_case('dining benches, a marble fireplace and thrones', STARTER + [
+        room(0, 5, 3, DINING, 0, [(19, 6), (16, 3), (0, 2)]),
+        room(0, 4, 3, THRONE, 0, [(8, 0), (9, 6)]),
+        {'op': 'enter', 'build': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 3, 3)},
+        {'op': 'objectAt', 'location': at(5, 3, 2, 2)}, {'op': 'objectAt', 'location': at(5, 3, 3, 5)},
+        obj(at(5, 3, 2, 2), 13306, 'sit-on'), tick, tick, stop,
+        obj(at(5, 3, 3, 5), 13303, 'sit-on'), stop,
+        obj(at(5, 3, 3, 7), 13613, 'light'), obj(at(5, 3, 3, 7), 13613, 'light'), tick, tick,
+        {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13613}, {'op': 'objectAt', 'location': at(5, 3, 3, 7), 'id': 13614},
+        {'op': 'place', 'location': at(4, 3, 3, 5)},
+        {'op': 'objectAt', 'location': at(4, 3, 3, 6)}, {'op': 'objectAt', 'location': at(4, 3, 4, 6)},
+        obj(at(4, 3, 3, 6), 13665, 'sit-on'), stop, obj(at(4, 3, 4, 6), 13671, 'sit-on'), tick, tick, stop,
+    ], master(80, [(1511, 1), (1511, 1), (590, 1)])))
     return out
 
 

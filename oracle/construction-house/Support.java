@@ -490,6 +490,14 @@ public class Support {
                 Object handler = core.cache.def.impl.SceneryDefinition.forId(o.getId()).getHandlers().get("option:" + option);
                 return handler == null ? null : ((core.game.interaction.OptionHandler) handler).handle(p, o, option);
             }
+            case "stopPulses": {
+                // PulseManager.clear: the player's running pulses (here: those of the named class) stopped.
+                int stopped = 0;
+                for (Pulse q : new ArrayList<>(queue)) {
+                    if (q.getClass().getName().equals(a.get("class"))) { queue.remove(q); q.stop(); stopped++; }
+                }
+                return stopped;
+            }
             case "bank": p.getBank().items.put(n(a.get("id")), n(a.get("amount"))); return null;
             case "dialogue": {
                 core.game.dialogue.DialoguePlugin d = dialogue;
@@ -615,6 +623,12 @@ public class Support {
         if (b(c, "stairs")) {
             try { new content.global.skill.construction.decoration.StaircasePlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
             if (!b(c, "rooms")) plugins.add(new RemovalDialogue());
+        }
+        if (b(c, "seats")) {
+            try {
+                new content.global.skill.construction.decoration.ChairBenchPlugin().newInstance(null);
+                new content.global.skill.construction.decoration.FireplacePlugin().newInstance(null);
+            } catch (Throwable t) { throw new RuntimeException(t); }
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

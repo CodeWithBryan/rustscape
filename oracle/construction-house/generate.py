@@ -4,7 +4,7 @@ Compiled unchanged: HouseManager, Room, RoomProperties, Hotspot, BuildHotspot, B
 HousingStyle, HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin, NailType, ConstructionInterface,
 BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, IronmanMode,
 BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, TelescopePlugin, MagicStaff,
-PortalChamberPlugin, PortalChamberDialogue, RegionSpecification and the regionspec contracts,
+PortalChamberPlugin, PortalChamberDialogue, StaircasePlugin, ChairBenchPlugin, FireplacePlugin, RegionSpecification and the regionspec contracts,
 Container, MapZone, Zone, ZoneRestriction, ZoneType, RegionZone, FacialExpression, EventHook/Event and the whole
 dynamic-regions set (DynamicRegion, Region, RegionChunk, RegionManager, ChunkFlags, the parsers, Scenery,
 Constructed, SceneryBuilder, SceneryDefinition, the scene packets with their contexts...). Original text inserted
@@ -88,6 +88,8 @@ ORIGINAL = [
     CONSTRUCTION + 'decoration/StaySeated.kt',
     CONSTRUCTION + 'FlatpackListener.kt',
     CONSTRUCTION + 'decoration/StaircasePlugin.java',
+    CONSTRUCTION + 'decoration/ChairBenchPlugin.java',
+    CONSTRUCTION + 'decoration/FireplacePlugin.java',
     'core/game/node/entity/combat/spell/MagicStaff.java',
     'content/global/skill/prayer/Bones.kt',
     'core/game/interaction/IntType.kt',
@@ -108,7 +110,7 @@ SCOPE = (
     'HouseLocation, CrestType, ServantType, HouseZone, BuildingUtils, BuildOptionPlugin (with its RemoveDialogue), NailType, '
     'ConstructionInterface, BuildRoomDialogue, RemovalDialogue, Servant, HouseServantDialogue, HouseServantPlugin, PulseType, '
     'IronmanMode, BoneOfferPlugin, BurnerListener, ShieldBlessingPlugin, Bones, IntType, ConstructionDoorPlugin, LecternPlugin, '
-    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), RegionSpecification with its contracts and Container on JDK 11 with '
+    'TelescopePlugin, MagicStaff, PortalChamberPlugin (with DirectPortalDialogue), PortalChamberDialogue, WorkbenchListeners, StaySeated, FlatpackListener, StaircasePlugin (with ClimbPohLadder and BuildDialogue), ChairBenchPlugin, FireplacePlugin, RegionSpecification with its contracts and Container on JDK 11 with '
     'Kotlin 1.8.20, over the unchanged MapZone, RegionZone, ZoneType, DynamicRegion, Region, RegionChunk, RegionManager, '
     'ChunkFlags, LandscapeParser, MapscapeParser, Scenery, Constructed, SceneryBuilder and SceneryDefinition with the real '
     'pinned cache regions, scenery definitions and XTEA keys of every region reached. Original text inserted: the '
@@ -123,7 +125,7 @@ SCOPE = (
     'TeleTabsListener.TeleTabs (item ids), PlagueCityListeners (the attribute), DiaryType, ShootingStarPlugin.getStar (scripted ticks), Rune (item ids), Quests.DESERT_TREASURE (scripted completion), closeSingleTab, NPC (init, clear, walk radius, invisibility, movement locks), a bank model, '
     'UseWithHandler, Animation, ItemDefinition names ("item <id>"), '
     'RandomFunction.getRandom (scripted), DialoguePlugin/DialogueInterpreter, OptionHandler, ClassScanner, InterfaceListener, '
-    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), GameWorld (a fixed-order pulser), the session '
+    'the workshop\'s scripts, forceMove and timers (a tick model; animation durations, the animator\'s animation, animationFinished and a hostile NPC answered by the case), InteractionListener.onUseWith, InterfaceListener.onClose, DialogueInterpreter.addAction (the PacketProcessor\'s first action run by the case\'s "action" op), ForceMovement.run and the interaction locks (recorded), a pulse\'s stop() as PulseManager.clear runs it (the case\'s "stopPulses" op), GameWorld (a fixed-order pulser), the session '
     'and the zone monitor. Players are placed into chunk player lists directly (RegionManager.move is not run).'
 )
 

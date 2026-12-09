@@ -207,6 +207,12 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             objects.insert(13409);
             objects.extend(13328..=13330);
             objects.extend(13675..=13680);
+            // The seats (ChairBenchPlugin: chairs, benches, thrones) and the
+            // fireplaces with their lit forms (FireplacePlugin).
+            objects.extend(13581..=13587);
+            objects.extend(13300..=13306);
+            objects.extend(13665..=13671);
+            objects.extend(13609..=13614);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

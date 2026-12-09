@@ -991,6 +991,12 @@ the oubliette's ladders and the trapdoors when the class scan names it;
 ClimbPohLadder and BuildDialogue are dialogue plugins, the "Remove which
 room?" choice a dialogue action, the climb's Pulse(1) a world pulse and the
 open trapdoor's restore SceneryBuilder's temporary replace pulse.
+The seats and fireplaces (world/live/seats.rs): ChairBenchPlugin and
+FireplacePlugin are the definition handlers of "sit-on" and "light" when
+the class scan names them; the seat's ForceMovement is agility's
+`force_movement_run`, its Pulse(2) a standard pulse whose stop() runs from
+the pulse manager's stop chain, the fireplace's Pulse(2, player) a world
+pulse and its lit form SceneryBuilder's temporary replace.
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

@@ -189,6 +189,19 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/stairs.rs`): StaircasePlugin is the definition handler of those options when the class scan
   names it (`SceneryPlugin::HouseStairs`, no destination override), ClimbPohLadder and BuildDialogue dialogue
   plugins, the "Remove which room?" choice a DialogueAction run by the continue option, the climb a world pulse.
+- The seats and fireplaces (`world/construction/seats.rs`): ChairBenchPlugin ("sit-on" on the 24 chairs, benches
+  and thrones of its table: ForceMovement.run from the player's tile onto the seat facing the opposite of
+  `Direction.get(rotation)`, the walk animation then the table's sitting animation, `lockInteractions(600000)` and
+  a Pulse(2) on the pulse manager that plays the seated loop (one more for a type-11 object) until stopped, whose
+  `stop()` unlocks interactions and plays the sitting animation + 2) and FireplacePlugin ("light" on 13609, 13611
+  and 13613: logs and a tinderbox, else "You need some logs and a tinderbox in order to light the fireplace."; a
+  lock of 2, animation 3658 and a world Pulse(2, player) that, if the fireplace is still active, takes one log,
+  gives 80 Firemaking experience (no player modifier), replaces `new Scenery(id, location)` (type 10, rotation 0)
+  by the lit form `id + 1` for 1000 ticks and says "You light the fireplace.").
+- Live (`world/live/seats.rs`): each plugin is the definition handler of its option when the class scan names it
+  (`SceneryPlugin::HouseSeats`, no destination override); the ForceMovement is agility's
+  (`Live::force_movement_run`), the seat's pulse a standard pulse (its `stop()` from the pulse manager's stop
+  chain, as a walk stops it), the fireplace's a world pulse with the player as its check.
 - The house teleport (ModernListeners.attemptHouseTeleport, `world/spells/modern.rs`, checked by
   modern-spells-oracle): live, `ModernHost`'s `house_exit`, `house_pre_enter`, `house_enter_location` and
   `house_post_enter` are the player's own house through `visit` (world/live/modern_spells.rs), the save view
@@ -267,7 +280,13 @@ skill and a quest hall upstairs, the dungeon stairs below, No, the dungeon's rem
 rooms above and below through "Remove which room?" with Cancel); the throne room's trapdoor opened, closed, gone down
 (an oubliette built under it) and the oubliette's ladder climbed; an oubliette's ladder with no room above in and out
 of building mode; and the garden's dungeon entrance (entered, the garden's stairs not found climbing back, the
-dungeon stairs removed and a quest hall built below) After each action the snapshot holds the houses, every dynamic region with hashes
+dungeon stairs removed and a quest hall built below); with ChairBenchPlugin and FireplacePlugin compiled unchanged
+too (cases flagged `seats`; ForceMovement.run and the interaction locks recorded, a pulse's `stop()` run by the
+case's "stopPulses" op as PulseManager.clear runs it; the export adds 13581-13587, 13300-13306, 13665-13671 and
+13609-13614), three cases: a parlour turned 0 and 3 (a crude chair, a mahogany armchair and an oak chair sat on and
+stood up from, the clay fireplace refused without logs and without a tinderbox, lit, its lit form found, the lit
+form with no handler) and a dining room with a throne room (a gilded and a teak bench, the marble fireplace lit
+twice before the first pulse runs: the second finds it replaced, one log taken; an oak and a demonic throne). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -309,7 +328,10 @@ picks the chairs (396 opens) and builds the crude chair: the planks become its f
 space (15410) builds the crude chair (13581) for no experience and the save holds the decoration. Last, with a skill hall there instead (an oak staircase, 13497) and nothing above it,
 it enters in building mode and uses "Climb-up": BuildDialogue offers a room at the top ("Yes", "Skill Hall"),
 "Building room SKILL_HALL_2." and the house rebuilt; "Climb-up" again takes it to plane 1 and the save holds the upper
-hall with its staircase down. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+hall with its staircase down. Last, with a parlour there instead (a crude chair and a clay fireplace) and logs and a
+tinderbox, it sits on the chair (the ForceMovement takes it onto the chair's tile), walks off it (the pulse's stop
+lifts the interaction lock), lights the fireplace (the lit form 13610 shown) and the save holds 80 Firemaking
+experience without the logs. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -323,7 +345,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 95 cases and 2020 actions.
+  scenario. Preserve the 98 cases and 2105 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -383,6 +405,11 @@ cases.
   room is created); the dungeon's remove-room opens RemovalDialogue on the ground plane; `getStairs` counts a
   garden's centrepiece only with decoration 4 (the small obelisk), so the dungeon entrance's garden has no stairs to
   climb back to; the climb from ClimbPohLadder runs from a world pulse a tick later.
+- The seat corpus pins (cases flagged `seats`): the direction is the opposite of the seat object's rotation (a
+  parlour chair at rotation 0 faces north, the dining room's far bench south), the seated loop plays every second
+  tick until stopped and never ends on its own; the fireplace's pulse removes by a type-10, rotation-0 scenery at
+  the fireplace's location and does nothing (no log taken) if the fireplace was already replaced. No case sits on
+  a type-11 seat (the loop's +1): the table's seats in these rooms are all type 10.
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -406,7 +433,7 @@ Everything of the skill outside the data, the estate agent, the house region, th
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
 StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber and the staircases (decoration/*: fireplaces,
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study, the portal chamber, the staircases, the seats and the fireplaces (decoration/*:
 the bedroom, the combat room, the kitchen, the costume room, the quest and skill
 halls, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me

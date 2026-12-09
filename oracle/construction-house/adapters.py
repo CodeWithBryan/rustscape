@@ -766,5 +766,31 @@ OWN['core/game/dialogue/DialogueInterpreter.java'] = OWN['core/game/dialogue/Dia
     ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}',
     ' private final Player owner;public DialogueInterpreter(Player p){owner=p;}\n public final java.util.List<DialogueAction> actions=new java.util.ArrayList<>();\n public void addAction(DialogueAction a){oracle.Support.emit("addAction",owner.getName());actions.add(a);}')
 
+# ------------------------------------------------------------------ the seats and the fireplaces
+# The unchanged ChairBenchPlugin and FireplacePlugin over these: ForceMovement.run records "forceMovement" (the
+# movement itself is agility's, checked by its own corpus); the locks record lockInteractions and
+# unlockInteraction; the seat's Pulse(2) is the pulse manager's (ticked by the fixed-order pulser, its stop() run by
+# the case's "stopPulses" op, as PulseManager.clear stops the current pulse); the fireplace's Pulse(2, player) is the
+# world pulser's.
+OWN['core/game/node/entity/impl/ForceMovement.java'] = '''package core.game.node.entity.impl;
+import core.game.node.entity.Entity;import core.game.world.map.*;import core.game.world.update.flag.context.Animation;
+public class ForceMovement{
+ public static final int WALKING_SPEED=10;
+ public static final Animation WALK_ANIMATION=Animation.create(819);
+ public static ForceMovement run(Entity e,Location start,Location destination,Animation startAnim,Animation animation,Direction direction,int commenceSpeed,int pathSpeed){
+  oracle.Support.emit("forceMovement",e.getName(),oracle.Support.coords(start),oracle.Support.coords(destination),startAnim==null?null:startAnim.getId(),animation==null?null:animation.getId(),direction==null?null:direction.name(),commenceSpeed,pathSpeed);
+  return null;
+ }
+}'''
+OWN['core/game/node/entity/Entity.java'] = OWN['core/game/node/entity/Entity.java'].replace(
+    '  public void unlockMovement(){oracle.Support.emit("unlockMovement",owner.getName());}',
+    '''  public void unlockMovement(){oracle.Support.emit("unlockMovement",owner.getName());}
+  public void lockInteractions(int ticks){oracle.Support.emit("lockInteractions",owner.getName(),ticks);}
+  public void unlockInteraction(){oracle.Support.emit("unlockInteraction",owner.getName());}''')
+assert 'lockInteractions' in OWN['core/game/node/entity/Entity.java']
+OWN['core/game/node/entity/skill/Skills.java'] = OWN['core/game/node/entity/skill/Skills.java'].replace(
+    'public static final int PRAYER=5,', 'public static final int PRAYER=5,FIREMAKING=11,')
+assert 'FIREMAKING' in OWN['core/game/node/entity/skill/Skills.java']
+
 ADAPTERS = {k: v for k, v in BASE.items() if k not in DROPPED}
 ADAPTERS.update(OWN)

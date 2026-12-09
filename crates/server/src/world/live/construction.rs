@@ -49,6 +49,9 @@ pub struct HouseWorld {
     /// StaySeated's timers, as world pulses (super::workshop).
     pub seated: Vec<(crate::pulses::Handle, super::P)>,
     /// ClimbPohLadder's 1-tick climbs, as world pulses (super::stairs).
+    /// ChairBenchPlugin's and FireplacePlugin's running pulses
+    /// (super::seats).
+    pub seats: Vec<(crate::pulses::Handle, super::P, super::seats::SeatTask)>,
     pub climbs: Vec<(
         crate::pulses::Handle,
         super::P,

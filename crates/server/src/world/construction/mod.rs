@@ -13,6 +13,7 @@ pub mod furnish;
 pub mod house;
 pub mod portal;
 pub mod rooms;
+pub mod seats;
 pub mod servant;
 pub mod stairs;
 pub mod study;
