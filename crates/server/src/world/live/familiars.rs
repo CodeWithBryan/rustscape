@@ -951,6 +951,7 @@ impl Live {
             let mut host = specials::SpecialHost {
                 live: self,
                 familiar: Some(familiar.clone()),
+                removed: None,
             };
             let ticked = sp::ticked(&mut host, class);
             self.drain_all();
