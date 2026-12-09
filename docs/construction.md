@@ -236,7 +236,13 @@ eleven portal cases: a teak frame directed to Varrock in building mode (runes pa
 refused without the teleport, an unbuilt frame, missing runes, a mahogany frame directed to Kharyrll after Desert
 Treasure; the greater focus with a marble frame directed to Camelot and Yanille, Ardougne with the runes short, an
 answer outside the page and a closed dialogue answered; and nine directed portals entered outside building mode
-(with "direct-portal" refused and the pool scried). After each action the snapshot holds the houses, every dynamic region with hashes
+(with "direct-portal" refused and the pool scried); with WorkbenchListeners, StaySeated and FlatpackListener
+compiled unchanged too (cases flagged `workshop`; the oracle runs queued scripts, force moves and timers each
+tick after the pulses; `removeItemsIfPlayerHasEnough` and `replaceScenery` are the originals; the export adds
+13704-13720 and 13581-13588), six workshop cases: flatpacks made at an oak workbench (the stool's seat, the
+categories, the bench level, the level, items and tools, the closes), an admin at a steel framed workbench,
+the workbenches upgraded, flatpacks used on hotspots (the wrong hotspot, the tools, the chair built for no
+experience), and a seated player attacked or animating (StaySeated's run unseats). After each action the snapshot holds the houses, every dynamic region with hashes
 of its chunks' objects and clipping, the reserved areas, the pending pulses, the players and the recorded
 events and frames. `cargo test -p rs09-server --test all suite::construction_house::` replays them over the
 native library (`oracle/construction-house/native.rs`, which reuses the dynamic-regions replay's cache and
@@ -271,7 +277,11 @@ the materials are taken, the tablet (8007) is made and the save holds 35 Magic e
 chamber there (a teleport focus, a teak frame on PORTAL1) and a Varrock portal's runes, it enters in building
 mode, directs the focus ("Portal 1", "Varrock Portal"): the runes are taken and the house reloads with the directed
 portal 13615; "Enter" on it takes the character to Varrock (3213, 3428) and the logout save holds the frame's new
-decoration (index 3). The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
+decoration (index 3). Then, with a workshop there (an oak workbench and its stool), two planks, a hammer and a
+saw, it enters in building mode, works at the bench (seated on the stool; the workbench interface 397 opens),
+picks the chairs (396 opens) and builds the crude chair: the planks become its flatpack (8496) and the save holds
+58 Construction experience. Last, with a parlour there instead, the flatpack used on the parlour's first chair
+space (15410) builds the crude chair (13581) for no experience and the save holds the decoration. The `house-servant-dialogue` explorer topic covers the guild's hiring branches; its "What can you do?" and
 "Tell me about your previous jobs." paths end as hangs with the chatbox open, the original's own empty TODO
 cases.
 
@@ -285,7 +295,7 @@ cases.
   suite::construction_house::` and `suite::dynamic_regions::`, `cargo xtask construction-house-oracle --check`
   (JDK 11; it exports regions from the pinned cache, which CI's pull-request oracle jobs do not fetch, so like
   `dynamic-regions-oracle` it is not in oracle/ci.toml and must be run locally) and the live_world `house`
-  scenario. Preserve the 83 cases and 1763 actions.
+  scenario. Preserve the 89 cases and 1861 actions.
 - The furnishing corpus pins: the build interface opens without checks and the button checks (level, then
   items, then tools; staff skip them); nails are removed one by one with a bent nail on `getRandom(n) == 0`
   and the build waits for the next pulse when one bends; the watering can is replaced in its slot; the object's
@@ -328,6 +338,16 @@ cases.
   local tile of the rebuilt region. The portal dialogues are not reachable by the dialogue explorer
   (it opens dialogues through NPCs only), so there is no `crates/headless/explore` topic for them: the corpus and
   the live_world part cover them.
+- The workshop corpus pins (cases flagged `workshop`): "work-at" seats the player on the bench's stool (a
+  force move, then StaySeated registered) and opens 397 from a weak queued script; the category button opens
+  396 in flatpack mode; the build button checks the bench's level before the decoration's level, items and
+  tools (staff skip both) and the flatpack takes the items and gives the experience; closing 397 keeps the
+  attributes in flatpack mode, closing 396 clears them; "upgrade" locks for the build animation and its
+  stage 1 replaces the bench, so the 3-tick build pulse finds its object inactive and never sets the
+  decoration (the replaced object is all that shows); `removeItemsIfPlayerHasEnough` checks only that each
+  item is held once; a flatpack used on the wrong hotspot gives "You can't build that here." and one used
+  with no hotspot under it throws; a built flatpack costs nothing and gives no experience; StaySeated's run
+  unseats a player whose animation finished or who is attacked (`findLocalNPCs` within 5).
 - No lock of a `House` is held across a `Visit` or `Builder` call: every call may reenter the live world.
 - `world/construction/tables.rs` is generated: change `tools/port_construction_tables.py` or the corpus, never
   the file by hand.
@@ -350,11 +370,10 @@ cases.
 Everything of the skill outside the data, the estate agent, the house region, the visits and furniture:
 BuildRoomDialogue's "You can't build this room inside your dungeon." and "There's no space to build this room."
 branches and building in the dungeon are ported but not in the corpus (no case enters the dungeon to build),
-WorkbenchListeners'
-flatpack mode (refused by name at the build button), StaySeated (a seated player's move is refused by name), a friend's house (the
-portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study and the portal chamber (decoration/*: chairs and StaySeated, fireplaces, staircases,
+StaySeated for benches and chairs (the original's TODOs: a seated player there stays seated), a friend's house (the
+portal dialogue's third option, refused by name: the name input prompt), the room content other than the chapel, the doors, the study and the portal chamber (decoration/*: fireplaces, staircases,
 the bedroom, the combat room, the kitchen, the costume room, the quest and skill
-halls, the workshop, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
+halls, the workshop's other benches, the games room and the dungeon's content) and the other construction NPCs. Servants: the bell-pull has no handler in the
 original (only its Decoration entries), so none is bound; HouseServantDialogue's "What can you do?" and "Tell me
 about your previous jobs." are empty TODOs in the original (the dialogue stays on that screen). Known
 differences of the live servant: a return pulse for a player who has left the world ends without opening

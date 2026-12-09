@@ -46,6 +46,8 @@ pub struct HouseWorld {
     /// LecternPlugin's, TeleTabInterface's and TelescopePlugin's running
     /// pulses (super::study).
     pub study: Vec<(crate::pulses::Handle, super::P, super::study::StudyTask)>,
+    /// StaySeated's timers, as world pulses (super::workshop).
+    pub seated: Vec<(crate::pulses::Handle, super::P)>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.

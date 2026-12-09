@@ -13,7 +13,7 @@ OUBLIETTE, CORRIDOR, JUNCTION, DUNGEON_STAIRS, PIT, TREASURE = range(16, 22)
 ROOF2, ROOF3, ROOF4, SKILL_HALL_2, QUEST_HALL_2 = range(22, 27)
 THRONE = 15
 
-NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'unseat',
+NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'musicUnlock', 'submit', 'message', 'resetAnimator',
                  'animate', 'logoutListener', 'removeLogoutListener', 'removeAll', 'log', 'lock', 'debug', 'closeInterface',
                  # The servants.
                  'npcInit', 'npcWalkRadius', 'npcClear', 'bankRemove', 'dialogues', 'openDialogueId', 'setInvisible',
@@ -23,7 +23,9 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The study.
                  'onOpen', 'diary',
                  # The portal chamber.
-                 'closeSingleTab', 'questComplete', 'options', 'openDialogueId', 'dialogueEnd', 'remove']
+                 'closeSingleTab', 'questComplete', 'options', 'openDialogueId', 'dialogueEnd', 'remove',
+                 # The workshop.
+                 'forceMove', 'registerTimer', 'removeTimerOf', 'findLocalNPCs', 'queueScript', 'addItemOrDrop', 'removeAttribute']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -179,6 +181,7 @@ def cases():
     out += doors()
     out += study()
     out += portal()
+    out += workshop()
     return out
 
 
@@ -764,6 +767,72 @@ def portal():
             {'op': 'objectAt', 'location': at(5, 3, 0, 3), 'id': oid},
             {'op': 'door', 'location': at(5, 3, 0, 3), 'id': oid, 'option': 'enter'}, {'op': 'arrive'},
         ] + ([focus(13639), focus(13639, 'scry')] if index == 0 else []), master(50)))
+    return out
+
+
+# ------------------------------------------------------------------ the workshop (WorkbenchListeners, FlatpackListener, StaySeated)
+def wcase(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'workshop': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def workshop():
+    out = []
+    PLANK, OAK_PLANK, STEEL_BAR, HAMMER, SAW = 960, 8778, 2353, 2347, 8794
+    tools = [(HAMMER, 1), (SAW, 1)]
+    bench = at(5, 3, 3, 4)
+    # The workbench (hotspot 0, its duplicate 12) and its linked stool (19).
+    def shop(index, build):
+        return [room(0, 5, 3, WORKSHOP, 0, [(0, index), (12, index), (19, index)]),
+                {'op': 'enter', 'build': build}, {'op': 'arrive'}, {"op": "place", "location": at(5, 3, 4, 3)}]
+    work = lambda oid: {'op': 'interact', 'location': bench, 'id': oid, 'option': 'work-at'}
+    upgrade = lambda oid: {'op': 'interact', 'location': bench, 'id': oid, 'option': 'upgrade'}
+    button = lambda iface, b, slot=0: {'op': 'button', 'interface': iface, 'button': b, 'slot': slot}
+    close = lambda iface: {'op': 'close', 'interface': iface}
+    tick = {'op': 'tick', 'count': 1}
+    durations = {'duration4109': 3, 'duration4110': 4, 'duration3676': 2}
+    # An oak workbench worked at: the player sits, the interface opens, chairs are chosen and a crude chair made;
+    # a mahogany armchair is beyond the bench, a rocking chair beyond the materials; the categories outside 111-126
+    # answer false; closing 396 clears the attributes, after which the build button has no hotspot. Upgrading
+    # outside building mode is refused.
+    out.append(wcase('flatpacks made at an oak workbench', STARTER + shop(1, False) + [
+        work(13705), tick, tick,
+        button(397, 111), close(397), button(396, 132, 0), tick,
+        button(397, 111), button(396, 132, 5), button(397, 111), button(396, 132, 4),
+        button(397, 110), button(397, 127), button(397, 126), button(396, 132, 13), close(396),
+        button(396, 132, 0), work(13705), close(397), upgrade(13705), tick,
+    ], master(99, [(PLANK, 5)] + tools + [(8782, 2)]), answers=durations))
+    # Admin and the steel framed bench (oak stool): a teak armchair made with no materials, a bench made beyond a
+    # wooden bench's level.
+    out.append(wcase('an admin at a steel framed workbench', STARTER + shop(2, False) + [
+        work(13706), tick, tick, button(397, 112), button(396, 132, 1), button(397, 116), button(396, 132, 6),
+    ], master(1, tools, admin=True), answers=durations))
+    # Upgrades in building mode: the level, the materials, the tools, then a steel framed bench upgraded with a vice
+    # (the build pulse and the replacement), then the vice upgraded to a lathe without a level.
+    out.append(wcase('workbenches upgraded', STARTER + shop(2, True) + [
+        upgrade(13706), {'op': 'level', 'level': 70}, upgrade(13706),
+        {'op': 'give', 'id': OAK_PLANK, 'amount': 4}, {'op': 'give', 'id': STEEL_BAR, 'amount': 2}, upgrade(13706),
+        {'op': 'give', 'id': HAMMER}, {'op': 'give', 'id': SAW}, upgrade(13706), tick, tick, tick, tick, tick,
+        {'op': 'objectAt', 'location': bench}, upgrade(13707),
+    ], master(50), answers=durations))
+    # Flatpacks on a parlour's hotspots in building mode: a bookcase on a chair space refused, the tools missing,
+    # then a crude chair built (no experience) and a second flatpack on the built chair (no hotspot: a
+    # NullPointerException).
+    parlour = [room(0, 5, 3, PARLOUR), {'op': 'enter', 'build': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 2, 3)}]
+    chair = at(5, 3, 2, 4)
+    use = lambda item, oid=15410: {'op': 'use', 'location': chair, 'id': oid, 'item': item}
+    out.append(wcase('flatpacks used on hotspots', STARTER + parlour + [
+        use(8510), use(8496), {'op': 'give', 'id': HAMMER}, {'op': 'give', 'id': SAW}, use(8496), tick, tick, tick,
+        {'op': 'objectAt', 'location': chair}, use(8498, 13581),
+    ], master(1, [(8510, 1), (8496, 1), (8498, 1)])))
+    # Seated players: one attacked stands up (the timer ends, the standing script and forceMove), one whose other
+    # animation is still running is left alone, one leaving the house is unseated at once.
+    out.append(wcase('a seated player attacked', STARTER + shop(0, False) + [work(13704), tick, tick, tick, tick, tick],
+                     master(50), answers={'hostile': True}))
+    out.append(wcase('a seated player animating', STARTER + shop(4, False) + [work(13708), tick, tick, tick, {'op': 'zoneMove', 'from': at(5, 3, 2, 4), 'to': at(5, 3, 2, 5)}, tick, tick, {'op': 'leave'}],
+                     master(50), answers={'animation': 1234, 'animationFinished': False}))
     return out
 
 

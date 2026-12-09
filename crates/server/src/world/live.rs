@@ -96,6 +96,7 @@ pub mod test_hooks;
 pub mod timers;
 pub mod trading;
 pub mod walk;
+pub mod workshop;
 
 use super::player_walk::NodeHandle;
 use std::hash::{Hash, Hasher};

@@ -23727,6 +23727,166 @@ async fn house_portal_chamber_part(
         })
     })
     .await;
+    house_workshop_part(address, saves, name, exit).await;
+}
+
+/// WorkbenchListeners, ConstructionInterface's flatpack branch, StaySeated
+/// and FlatpackListener: with a workshop east of the garden (an oak
+/// workbench and its stool), two planks, a hammer and a saw, the character
+/// enters in building mode and works at the bench (the workbench interface
+/// 397 opens), picks the chairs (111: the build interface 396 opens) and
+/// builds the crude chair: the planks become its flatpack (8496) and the
+/// save holds 58 Construction experience. Then, with a parlour in the
+/// workshop's place, the flatpack used on the parlour's chair space builds
+/// the crude chair (13581) for no experience, and the save holds the
+/// chair's decoration.
+async fn house_workshop_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    // The building-mode entry from Rimmington's portal; the base of the
+    // house region afterwards.
+    async fn building(
+        one: &mut Client,
+        pick: impl Fn(&Client, usize, &str) -> Option<i32>,
+    ) -> (i32, i32) {
+        let from = one.texts.len();
+        one.send(scenery_option(1, 15478, 2951, 3222)).await;
+        one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+            pick(c, from, "Go to your house (building mode)").is_some()
+        })
+        .await;
+        let at = pick(one, from, "Go to your house (building mode)").unwrap();
+        one.send(continue_option(at >> 16, at & 0xffff)).await;
+        one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+            let at = c.position();
+            c.scenes
+                .last()
+                .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+                .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+        })
+        .await;
+        one.pump(Duration::from_millis(1500)).await;
+        let at = one.position();
+        ((at[0] & !7) - 32, (at[1] & !7) - 24)
+    }
+    let items = [(0, 960, 2), (1, 2347, 1), (2, 8794, 1)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let spot = |index: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": "1"});
+        let workshop = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "4",
+            "rotation": "0", "hotspots": [spot("0"), spot("12"), spot("19")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(workshop);
+        save["skills"][22]["experience"] = Value::String("0.0".into());
+    });
+    let mut one = enter(address, name).await;
+    let (bx, by) = building(&mut one, pick).await;
+    // The workshop is the region's chunk (5, 3), its workbench at (3, 4).
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 13705, bx + 43, by + 28)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the workbench interface (397)",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 397),
+    )
+    .await;
+    eprintln!("{name}: works at the oak workbench");
+    one.pump(Duration::from_millis(600)).await;
+    let frames = one.frames.len();
+    one.send(button(397, 111)).await;
+    one.until_pinging(Duration::from_secs(10), "the chairs (396)", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 396)
+    })
+    .await;
+    let mut build = button(396, 132);
+    build.payload.truncate(4);
+    build.payload.extend(0i16.to_be_bytes());
+    one.send(build).await;
+    one.until_pinging(Duration::from_secs(20), "the crude chair's flatpack", |c| {
+        let inventory = c.containers.get(&93).cloned().unwrap_or_default();
+        inventory.values().any(|(id, _)| *id == 8496)
+            && !inventory.values().any(|(id, _)| *id == 960)
+    })
+    .await;
+    eprintln!("{name}: made a crude chair flatpack");
+    one.pump(Duration::from_millis(2400)).await;
+    let frames = one.frames.len();
+    one.send(button(261, 8)).await;
+    one.until_pinging(Duration::from_secs(10), "the house options", |c| {
+        c.opened.iter().any(|(n, id)| *n >= frames && *id == 398)
+    })
+    .await;
+    one.send(button(398, 13)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's exit", |c| {
+        c.position() == exit
+    })
+    .await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the flatpack's experience",
+        None,
+        |s| s["skills"][22]["experience"] == "58.0",
+    )
+    .await;
+    let items = [(0, 8496, 1), (1, 2347, 1), (2, 8794, 1)];
+    write_save_with(&players, name, name, exit, &items, |save| {
+        let parlour = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "0",
+            "rotation": "0", "hotspots": []});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(parlour);
+    });
+    let mut one = enter(address, name).await;
+    let (bx, by) = building(&mut one, pick).await;
+    // The parlour's first chair space (CHAIRS_1, hotspot 33) is at (2, 4).
+    let locs = one.locs.len();
+    one.send(use_with_scenery(8496, 0, 15410, bx + 42, by + 28))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the crude chair", |c| {
+        c.locs[locs..]
+            .iter()
+            .any(|(_, added, at, _, id)| *added && *at == [bx + 42, by + 28] && *id == 13581)
+    })
+    .await;
+    eprintln!("{name}: built the crude chair from its flatpack");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the chair built from the flatpack",
+        None,
+        |s| {
+            s["skills"][22]["experience"] == "58.0"
+                && s["houseData"]["rooms"].as_array().is_some_and(|rooms| {
+                    rooms.iter().any(|r| {
+                        r["properties"] == "0"
+                            && r["hotspots"].as_array().is_some_and(|h| {
+                                h.iter().any(|h| {
+                                    h["hotspotIndex"] == "33" && h["decorationIndex"] == "0"
+                                })
+                            })
+                    })
+                })
+        },
+    )
+    .await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

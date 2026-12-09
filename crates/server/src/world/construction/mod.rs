@@ -20,6 +20,7 @@ pub mod study;
 pub mod tables;
 pub mod types;
 pub mod visit;
+pub mod workshop;
 
 pub use house::{Hotspot, Manager, Room};
 use types::{BuildHotspot, Decoration, HousingStyle};

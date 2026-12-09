@@ -197,6 +197,10 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             objects.extend(13642..=13658);
             // The portal chamber's directed portals and frames (PortalChamberPlugin).
             objects.extend(13615..=13641);
+            // The workbenches, clockmaker's benches and stools (WorkbenchListeners,
+            // StaySeated) and the parlour's crude chair (FlatpackListener).
+            objects.extend(13704..=13720);
+            objects.extend(13581..=13588);
         }
         let mut exported = BTreeMap::new();
         for id in regions {

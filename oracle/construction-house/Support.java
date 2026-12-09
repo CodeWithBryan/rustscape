@@ -126,6 +126,64 @@ public class Support {
             "lastFetch", value(s.getAttributes().get("con:lastfetch")), "lastFetchType", value(s.getAttributes().get("con:lastfetchtype")));
     }
     public static void onInterface(int id, Object handler) { interfaces.put(id, handler); }
+    // ------------------------------------------------------------------ the workshop's tick model
+    static Map<Integer, Object> closeListeners;
+    public static void onClose(int id, Object handler) { closeListeners.put(id, handler); }
+    /** Queued scripts: {entity, script, stage, wait}; forceMoves: {player, dest, callback}; timers by entity name. */
+    static List<Object[]> scripts, moves;
+    public static Map<String, Object[]> timers;
+    static int delay;
+    static core.game.node.entity.Entity timerEntity;
+    public static void queueScript(core.game.node.entity.Entity e, int d, kotlin.jvm.functions.Function1 script) {
+        if (!b(input, "workshop")) return;
+        scripts.add(new Object[] { e, script, 0, Math.max(0, d - 1) });
+    }
+    public static void delayScript(int ticks) { delay = ticks; }
+    public static void forceMove(Player p, Location dest, kotlin.jvm.functions.Function0 callback) { moves.add(new Object[] { p, dest, callback }); }
+    public static void registerTimer(core.game.node.entity.Entity e, core.game.system.timer.RSTimer t) { timers.put(e.getName(), new Object[] { e, t }); }
+    public static void removeTimer(core.game.node.entity.Entity e, String identifier) {
+        emit("removeTimer", e.getName(), identifier);
+        Object[] t = timers.get(e.getName());
+        if (t != null && ((core.game.system.timer.RSTimer) t[1]).getIdentifier().equals(identifier)) { timers.remove(e.getName()); ((core.game.system.timer.RSTimer) t[1]).onRemoval(e); }
+    }
+    public static void removeTimerOf(core.game.node.entity.Entity e, Class<?> c) {
+        emit("removeTimerOf", e.getName(), c.getSimpleName());
+        Object[] t = timers.get(e.getName());
+        if (t != null && c.isInstance(t[1])) { timers.remove(e.getName()); ((core.game.system.timer.RSTimer) t[1]).onRemoval(e); }
+    }
+    public static List<core.game.node.entity.npc.NPC> localNpcs(Location l, int distance) {
+        emit("findLocalNPCs", coords(l), distance);
+        List<core.game.node.entity.npc.NPC> out = new ArrayList<>();
+        if (answer("hostile", false)) {
+            core.game.node.entity.npc.NPC n = new core.game.node.entity.npc.NPC("hostile", 0, l, null);
+            n.getProperties().victim = timerEntity;
+            out.add(n);
+        }
+        return out;
+    }
+    static void workshopTick() throws Exception {
+        int count = scripts.size();
+        for (int i = 0; i < count; i++) {
+            Object[] q = scripts.remove(0);
+            if ((Integer) q[3] > 0) { q[3] = (Integer) q[3] - 1; scripts.add(q); continue; }
+            delay = 0;
+            boolean done = (Boolean) ((kotlin.jvm.functions.Function1) q[1]).invoke(q[2]);
+            if (!done) { q[2] = (Integer) q[2] + 1; q[3] = Math.max(0, delay - 1); scripts.add(q); }
+        }
+        while (!moves.isEmpty()) {
+            Object[] m = moves.remove(0);
+            place((Player) m[0], (Location) m[1]);
+            if (m[2] != null) ((kotlin.jvm.functions.Function0) m[2]).invoke();
+        }
+        for (String name : new ArrayList<>(timers.keySet())) {
+            Object[] t = timers.get(name);
+            if (t == null) continue;
+            core.game.node.entity.Entity e = (core.game.node.entity.Entity) t[0];
+            core.game.system.timer.RSTimer timer = (core.game.system.timer.RSTimer) t[1];
+            timerEntity = e;
+            if (!timer.run(e) && timers.get(name) == t) { timers.remove(name); timer.onRemoval(e); }
+        }
+    }
     static Map<Integer, Object> openListeners;
     public static void onOpen(int id, Object handler) { openListeners.put(id, handler); }
     /** InterfaceManager.open: the component's onOpen listener, if one is registered. */
@@ -184,6 +242,7 @@ public class Support {
         if (v instanceof Location) return map("location", coords((Location) v));
         if (v instanceof Scenery) { Scenery o = (Scenery) v; return map("scenery", Arrays.asList(o.getId(), o.getLocation().getX(), o.getLocation().getY(), o.getLocation().getZ())); }
         if (v instanceof RoomProperties) return map("room", ((RoomProperties) v).name());
+        if (v instanceof BuildHotspot) return map("buildHotspot", ((BuildHotspot) v).name());
         if (v instanceof Hotspot) return map("hotspot", hotspotLabel((Hotspot) v));
         if (v instanceof core.game.node.item.Item) { core.game.node.item.Item i = (core.game.node.item.Item) v; return map("item", Arrays.asList(i.getId(), i.getAmount())); }
         if (v instanceof core.game.node.entity.npc.NPC) return map("npc", ((core.game.node.entity.npc.NPC) v).getName());
@@ -443,7 +502,20 @@ public class Support {
             case "level": p.getSkills().level = n(a.get("level")); return null;
             case "objectAt": { Scenery o = object(a); return o == null ? null : value(o); }
             case "decorationOf": { Decoration d = Decoration.getDecoration(p, object(a)); return d == null ? null : d.name(); }
-            case "tick": for (int i = 0; i < n(a.get("count")); i++) tick(); return queue.size();
+            case "tick": for (int i = 0; i < n(a.get("count")); i++) { tick(); if (b(input, "workshop")) workshopTick(); } return queue.size();
+            case "use": {
+                // InteractionListeners.run of an onUseWith(SCENERY) handler: the object's, if it allows the item.
+                Scenery o = object(a);
+                Object[] l = (Object[]) listeners.get("USE|SCENERY|" + o.getId());
+                if (l == null) return null;
+                int item = n(a.get("item"));
+                for (int allowed : (int[]) l[0]) if (allowed == item) return ((kotlin.jvm.functions.Function3) l[1]).invoke(p, new core.game.node.item.Item(item), o);
+                return null;
+            }
+            case "close": {
+                kotlin.jvm.functions.Function2 f = (kotlin.jvm.functions.Function2) closeListeners.get(n(a.get("interface")));
+                return f == null ? null : f.invoke(p, new core.game.component.Component(n(a.get("interface"))));
+            }
             default: throw new AssertionError(a);
         }
     }
@@ -462,6 +534,7 @@ public class Support {
         events = new ArrayList<>(); frames = new ArrayList<>(); queue = new ArrayList<>(); players = new TreeMap<>();
         plugins = new ArrayList<>(); interfaces = new HashMap<>(); dialogue = null; randoms = 0; buildOption = null;
         useHandler = null; npcs = new TreeMap<>(); openListeners = new HashMap<>(); objectHandlers = new ArrayList<>(); listeners = new TreeMap<>();
+        closeListeners = new HashMap<>(); scripts = new ArrayList<>(); moves = new ArrayList<>(); timers = new TreeMap<>(); timerEntity = null;
         labels = new IdentityHashMap<>(); answerCalls = new HashMap<>(); session = new core.net.IoSession(); copies = 0; step = 0;
         Map defs = (Map) cache.get("definitions");
         for (Object id : new TreeSet<Object>(defs.keySet())) {
@@ -524,6 +597,12 @@ public class Support {
         if (b(c, "portal")) {
             try { new content.global.skill.construction.decoration.portalchamber.PortalChamberPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }
             definePlugin(new content.global.skill.construction.decoration.portalchamber.PortalChamberDialogue(null));
+        }
+        if (b(c, "workshop")) {
+            content.global.skill.construction.decoration.workshop.WorkbenchListeners w = new content.global.skill.construction.decoration.workshop.WorkbenchListeners();
+            w.defineListeners();
+            w.defineInterfaceListeners();
+            new content.global.skill.construction.FlatpackListener().defineListeners();
         }
         if (b(c, "doors")) {
             try { new content.global.skill.construction.decoration.ConstructionDoorPlugin().newInstance(null); } catch (Throwable t) { throw new RuntimeException(t); }

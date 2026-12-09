@@ -1653,6 +1653,10 @@ impl super::super::host::Live {
         {
             return Some(self.silver_stringing_use(player, used, with).map_err(bind));
         }
+        // FlatpackListener (super::super::workshop).
+        if f.value::<super::super::workshop::FlatpackUse>().is_some() {
+            return Some(self.flatpack_use(player, used, with).map_err(bind));
+        }
         if let Some(result) = self.crafting_station_use(f, player, with) {
             return Some(result.map_err(bind));
         }

@@ -977,6 +977,15 @@ telescope is refused by name (the shooting star is not ported). The portal
 chamber (world/live/portal_chamber.rs): PortalChamberPlugin is the definition
 handler of "direct-portal", "scry" and "enter" on the foci and directed
 portals, DirectPortalDialogue and PortalChamberDialogue dialogue plugins.
+The workshop (world/live/workshop.rs): WorkbenchListeners' "work-at" and
+"upgrade" are InteractionListener `on` handlers and its 397 button and
+397/396 closes interface listeners; FlatpackListener's onUseWith is a
+scenery use listener over every hotspot object; the flatpack branch of the
+build button is ConstructionInterface's. Queued scripts run as
+`Queued::Workshop`, the stool's seat and stand are agility's ContentAPI
+forceMove with a callback, and StaySeated's PersistTimer is a world pulse of
+delay 1, not written to the save (HouseZone's enter and leave remove it
+first).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),
