@@ -1306,6 +1306,11 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original brewing: Vat, BrewGrowth, KeldaStoutGrowth, BrewingListener, AppleMushListener, CalquatDecant (brewing)"
+xtask = ["brewing-oracle", "--check"]
+always = "compiles the pinned fermenting sources under reference/, which the input check cannot track (upstream.lock.json)"
+
+[[check]]
 name = "Reproduce original Hunter trap framework, netting and impling jars (hunter)"
 xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"

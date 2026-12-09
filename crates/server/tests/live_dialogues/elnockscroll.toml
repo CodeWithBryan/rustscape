@@ -1,0 +1,32 @@
+# Elnock Inquisitor (6070, ElnockInquisitorDialogue in world/content/minigame,
+# docs/elnock-inquisitor-dialogue.md) in Puro-Puro: a character without the
+# impling collector's scroll is offered one, takes it ("Yes, please.") and
+# holds it after the item message (its long line wrapped to three, the
+# owner's line-wrap difference); the Continue after it closes the chatbox.
+npc = 6070
+at = [2590, 4313, 0]
+character = "elnockscroll"
+inventory = [[0, 995, 1]]
+items = 2
+holds = [[995, 1], [11273, 1]]
+
+[[step]]
+press = "talk"
+expect = "Ah, good day, it's you again. What can I do for you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah, I notice you don't own an impling collector's"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, please."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, please."
+expect = "Elnock gives you a scroll."
+chatbox = 243

@@ -15,6 +15,7 @@ pub mod bank_interface;
 pub mod bone_burying;
 pub mod books;
 pub mod bots;
+pub mod brewing;
 pub mod chunk;
 pub mod chunk_sync;
 pub mod clipping;

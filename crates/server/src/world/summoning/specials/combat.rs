@@ -40,6 +40,13 @@ impl Counter {
     pub fn increment(&self) -> i32 {
         self.0.fetch_add(1, Ordering::SeqCst).wrapping_add(1)
     }
+    /// The value (a flag kept in a counter reads 0 or 1).
+    pub fn get(&self) -> i32 {
+        self.0.load(Ordering::SeqCst)
+    }
+    pub fn set(&self, value: i32) {
+        self.0.store(value, Ordering::SeqCst);
+    }
 }
 impl PartialEq for Counter {
     fn eq(&self, other: &Self) -> bool {

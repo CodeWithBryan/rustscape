@@ -111,6 +111,8 @@ pub struct SkillBonus {
 pub enum NodeKind {
     Player,
     Npc,
+    /// A `Scenery` (a special used on an object).
+    Scenery,
     Other,
 }
 
@@ -533,6 +535,12 @@ pub trait Host: Sized {
     /// The class's `visualizeSpecialMove()` override: true when the class
     /// has one and it ran in place of `Familiar`'s body.
     fn visualize_override(&mut self, familiar: &Familiar<Self>) -> Result<bool>;
+    /// The class's `startFollowing()` override: true when it returned in
+    /// place of `Familiar`'s body (`BeaverNPC` while it multi-chops). No
+    /// class of this corpus has one.
+    fn start_following_override(&mut self, _familiar: &Familiar<Self>) -> Result<bool> {
+        Ok(false)
+    }
     /// The class's `isAllowed(owner, item)` override before it calls
     /// `BurdenBeast`'s (false refuses). No class of this corpus has one.
     fn allowed_override(

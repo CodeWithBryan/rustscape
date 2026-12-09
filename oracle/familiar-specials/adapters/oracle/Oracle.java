@@ -100,6 +100,9 @@ public final class Oracle {
             case "PyreLordNPC": return new PyreLordNPC();
             case "AbyssalTitanNPC": return new AbyssalTitanNPC();
             case "SpiritGraahkNPC": return new SpiritGraahkNPC();
+            case "BeaverNPC": return new BeaverNPC();
+            case "CompostMoundNPC": return new CompostMoundNPC();
+            case "HydraNPC": return new HydraNPC();
             case "VoidRavagerNPC": return voids.new VoidRavagerNPC();
             case "VoidShifterNPC": return voids.new VoidShifterNPC();
             case "VoidSpinnerNPC": return voids.new VoidSpinnerNPC();
@@ -122,6 +125,7 @@ public final class Oracle {
         switch ((String) kind) {
             case "npc": node = new NPC(((Number) state.get("targetId")).intValue(), W.location("t")); break;
             case "player": node = new Player(); break;
+            case "scenery": node = new core.game.node.scenery.Scenery(((Number) state.get("targetId")).intValue(), (String) state.get("sceneryName"), W.location("t")); break;
             default: node = new Node() {}; break;
         }
         node.key = "t";
@@ -163,6 +167,7 @@ public final class Oracle {
         Familiar familiar = null;
         Node target = null;
         Pulse last = null;
+        DialoguePlugin dialogue = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -268,6 +273,23 @@ public final class Oracle {
                         break;
                     case "tick":
                         familiar.familiarTick();
+                        break;
+                    case "follow":
+                        familiar.startFollowing();
+                        break;
+                    case "bucket": {
+                        CompostMoundNPC mound = (CompostMoundNPC) familiar;
+                        Node with = "t".equals(op.get("with")) ? target : familiar;
+                        core.game.node.item.Item bucket = new core.game.node.item.Item(1925, 1, ((Number) op.get("slot")).intValue());
+                        value = mound.new CompostBucketPlugin().handle(new core.game.interaction.NodeUsageEvent(owner, bucket, with));
+                        break;
+                    }
+                    case "dopen":
+                        dialogue = ((CompostMoundNPC) familiar).new CompostMoundDialogue(owner);
+                        value = W.list(dialogue.open(), dialogue.stage());
+                        break;
+                    case "dhandle":
+                        value = W.list(dialogue.handle(0, ((Number) op.get("button")).intValue()), dialogue.stage());
                         break;
                     case "attack":
                         familiar.onAttack((core.game.node.entity.Entity) target);

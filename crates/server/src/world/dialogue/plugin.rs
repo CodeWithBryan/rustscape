@@ -39,6 +39,11 @@ pub trait PluginBody<H: Host>: Send + Sync + 'static {
     fn close(&self, host: &mut H, this: &Plugin<H>) -> Result<bool> {
         this.base_close(host)
     }
+    /// `init()` (ElnockInquisitorDialogue overrides it: `super.init()`, then
+    /// a plugin of its own defined).
+    fn init(&self, host: &mut H, this: &Plugin<H>, registry: &Registry<H>) -> Result<()> {
+        this.base_init(host, registry)
+    }
     fn as_any(&self) -> &dyn Any;
 }
 
@@ -185,9 +190,13 @@ impl<H: Host> Plugin<H> {
         self.0.body.close(host, self)
     }
 
-    /// `init()`: registers this object under each of its ids, stopping at the
-    /// first id already in use.
+    /// `init()`: the body's (the base body unless the class overrides it).
     pub fn init(&self, host: &mut H, registry: &Registry<H>) -> Result<()> {
+        self.0.body.init(host, self, registry)
+    }
+    /// DialoguePlugin.init: the base body, which registers this object under
+    /// each of its ids, stopping at the first id already in use.
+    pub fn base_init(&self, host: &mut H, registry: &Registry<H>) -> Result<()> {
         for id in self.ids(host)? {
             registry.add(id, Some(self))?;
         }

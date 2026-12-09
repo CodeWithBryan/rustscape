@@ -1016,8 +1016,12 @@ impl<H: Host> Familiar<H> {
         self.lock().combat_style
     }
 
-    /// `startFollowing()`: the movement pulse, then `face(owner)`.
+    /// `startFollowing()`: the class's override (the beaver's), else the
+    /// movement pulse, then `face(owner)`.
     pub fn start_following(&self, host: &mut H) -> Result<()> {
+        if host.start_following_override(self)? {
+            return Ok(());
+        }
         let npc = self.npc();
         let owner = self.owner();
         host.pulse_run(&npc, Pulse::Follow, &npc, owner.as_ref())?;
