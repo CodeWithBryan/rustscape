@@ -16,6 +16,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HERE = pathlib.Path(__file__).resolve().parent
@@ -107,16 +108,23 @@ def markers():
 
 
 def libraries():
-    """Pinned jars: this run directory first, then any other oracle's run directory, each checked against its pin."""
+    """Pinned jars: this run directory first, then any other oracle's run directory, else downloaded from the pin's
+    URL; each checked against its pin (size and SHA-256)."""
     found = []
     for name, lock_path in [('json-simple-1.1.1.jar', 'oracle/auth/json.lock.json'), ('ConstLib-1.4.28.jar', 'oracle/bank/constants.lock.json')]:
-        pin = json.loads(c.read(ROOT / lock_path))['sha256']
+        lock = json.loads(c.read(ROOT / lock_path))
+        valid = lambda data: len(data) == lock['size'] and hashlib.sha256(data).hexdigest() == lock['sha256']
         candidates = [RUN / name] + sorted((ROOT / 'runs').glob(f'*-oracle/{name}'))
-        jar = next((p for p in candidates if p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == pin), None)
+        jar = next((p for p in candidates if p.is_file() and valid(p.read_bytes())), None)
+        RUN.mkdir(parents=True, exist_ok=True)
         if jar is None:
-            # Pinned by hash; this generator never downloads.
-            raise RuntimeError(f'{name} matching its pin was not found in runs/quests-oracle or another runs/*-oracle directory')
-        if jar != RUN / name:
+            # No other oracle of this checkout (or CI shard) has fetched it: download the pinned artifact.
+            with urllib.request.urlopen(lock['url'], timeout=60) as response:
+                data = response.read(lock['size'] + 1)
+            if not valid(data):
+                raise RuntimeError(f'{name} differs from its pin')
+            (RUN / name).write_bytes(data)
+        elif jar != RUN / name:
             shutil.copyfile(jar, RUN / name)
         found.append(RUN / name)
     return found
