@@ -402,7 +402,11 @@ call outside these classes is a required method with no default.
   the player's tile, `init()`, one `moveStep()` (west, south, east, north:
   the first step a dumb path reaches), facing the player, and
   SpiritDialogue is a native DialogueFile opened with the NPC; its `end`
-  poofs the NPC through the implings' poof pulse. `isArtificial` is false
+  poofs the NPC through the implings' poof pulse. Githan is made with
+  `Live::npc_new_transient` (no start-up root): once the poof's `clear()`
+  has dropped the repository's handle and the dialogue has let it go,
+  `Live::reclaim_transient_npcs` removes the node, its rows and AI.
+  `isArtificial` is false
   (every player here is a session's). The live_world `patchzone` scenario
   logs in a Farming level 1 player on the Falador allotment (region
   12083), waits the 500 ticks for Githan (the NPC is shown and the first

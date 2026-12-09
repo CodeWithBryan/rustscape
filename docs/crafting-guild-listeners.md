@@ -15,8 +15,8 @@ and checked against their JVM corpus (`oracle/crafting-guild-listeners`, `fixtur
   level), then `anyInEquipment(1757, 9780, 9781)` (stopping at the first worn), then the dialogue, and only for the
   welcome the walk (`handleAutowalkDoor` after `openDialogue`). The handler answers false when the door stays shut.
 - TheDoorDialogues builds `npc = NPC(805)` on every pass (`new NPC` live: an uninitialised NPC for its id and
-  definition, world/live/talk.rs). Only the dialogue's handles keep it: `dialogue_dsl::Host::new_npc` gives up the
-  start-up's root and `Live::reclaim_dialogue_npcs` (every tick) removes the node, its rows and AI once no handle
+  definition, world/live/talk.rs). Only the dialogue's handles keep it: `dialogue_dsl::Host::new_npc` makes it with
+  `Live::npc_new_transient` (the start-up's root given up) and `Live::reclaim_transient_npcs` (every tick) removes the node, its rows and AI once no handle
   outside its own actor holds it (the page's next NPC replaced it, another dialogue replaced the file, or the player
   logged out: `round_logout` drops the interpreter's dialogue, which a DialogueFile refers back to; a file's
   `dialoguePlugin` back edge is weak, docs/dialogue.md, so a dropped plugin frees its file). The actor's own

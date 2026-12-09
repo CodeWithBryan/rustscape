@@ -252,22 +252,49 @@ impl Live {
         Ok(())
     }
 
-    /// Removes the dialogues' NPCs ([`ContentWorld::dialogue_npcs`]) that no
-    /// handle outside their own actor holds any more: the actor and what
-    /// the start-up, the renderer and combat keep of it. Nothing can reach
-    /// them, so nothing observes the removal.
+    /// [`Live::npc_new`] for an NPC that only the handles content keeps
+    /// hold (`new NPC(id)` in a dialogue or a zone): the start-up's root is
+    /// given up and the NPC is tracked in
+    /// [`ContentWorld::transient_npcs`] for [`Live::reclaim_transient_npcs`].
     ///
-    /// [`ContentWorld::dialogue_npcs`]: super::content::ContentWorld::dialogue_npcs
-    pub fn reclaim_dialogue_npcs(&mut self) {
+    /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
+    pub fn npc_new_transient(
+        &mut self,
+        id: i32,
+        location: Option<Location>,
+        direction: Option<Direction>,
+    ) -> npc_init::Result<NodeHandle> {
+        let npc = self.npc_new(id, location, direction)?;
+        self.inner.npcs.release_root(npc.node);
+        // Every handle but the one returned is the actor's own.
+        let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
+        self.content.transient_npcs.insert(npc.node, own);
+        Ok(npc)
+    }
+
+    /// Removes the transient NPCs ([`ContentWorld::transient_npcs`]) that no
+    /// handle outside their own actor holds any more: the actor and what
+    /// the start-up, the renderer and combat keep of it. An initialised one
+    /// is in the repository (which holds a handle) until `clear()`. Nothing
+    /// can reach them, so nothing observes the removal.
+    ///
+    /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
+    pub fn reclaim_transient_npcs(&mut self) {
         let gone: Vec<Node> = self
             .content
-            .dialogue_npcs
+            .transient_npcs
             .iter()
-            .filter(|(node, own)| self.inner.state.handle_count(**node) <= **own)
+            .filter(|(node, own)| {
+                // An initialised NPC's zone monitor (`Entity.zoneMonitor`,
+                // made by its first region move) holds it too.
+                let monitor = usize::from(self.regions.monitors.contains_key(node));
+                self.inner.state.handle_count(**node) <= **own + monitor
+            })
             .map(|(node, _)| *node)
             .collect();
         for node in gone {
-            self.content.dialogue_npcs.remove(&node);
+            self.content.transient_npcs.remove(&node);
+            self.regions.monitors.remove(&node);
             self.inner.npcs.forget(node);
             self.inner.state.remove_actor(node);
             self.inner.entity_hooks.remove(&node);
