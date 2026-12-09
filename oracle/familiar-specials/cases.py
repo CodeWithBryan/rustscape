@@ -62,7 +62,7 @@ def requests():
                 out.append(case(name, ident, at(tile, canAttack=False), pulses=1))
         # A pulse with nothing submitted: the driver's list is empty.
         out.append(case(name, ident, base(canCombatSpecial=False, canAttack=False), pulses=1))
-    return out + skilling_requests() + other_requests() + support_requests()
+    return out + skilling_requests() + other_requests() + support_requests() + combat_requests() + drop_requests()
 
 
 SKILLING = [
@@ -220,6 +220,124 @@ def support_requests():
                             state["combatable"] = combatable
                         out.append(skilling(name, ident, state, ["special"]))
             out.append(skilling(name, ident, base(local=["a", "b"], canCombatSpecial=False, ownerAttackable=True), ["special"]))
+    return out
+
+
+COMBAT = [("RavenousLocustNPC", [7372, 7373]), ("SpiritScorpionNPC", [6837, 6838]), ("GiantChinchompaNPC", [7353, 7354]),
+          ("ForgeRegentNPC", [7335, 7336]), ("VoidRavagerNPC", [7370, 7371]), ("VoidShifterNPC", [7367, 7368]),
+          ("VoidSpinnerNPC", [7333, 7334]), ("VoidTorcherNPC", [7351, 7352])]
+LOCUST_INVENTORIES = [([], []), ([None, [379, 1]], [379]), ([[995, 1000], [379, 1]], [379]), ([[379, 1], [385, 2]], [379, 385]),
+                      ([None, None], []), ([[385, 2], [379, 1]], [385])]
+SCORPION_BATTLES = [
+    dict(style="RANGE", weapon=[841, "Shortbow"], victim="t"), dict(style="MELEE", weapon=[841, "Shortbow"], victim="t"),
+    dict(style=None, weapon=None, victim="t"), dict(style="RANGE", weapon=None, victim="t"),
+    dict(style="RANGE", weapon=[806, "Bronze dart"], victim="t"), dict(style="RANGE", weapon=[806, "Bronze dart"], victim=None),
+    dict(style="RANGE", weapon=[806, "nu"], victim="t"), dict(style="MAGIC", weapon=[806, "Bronze dart"], victim="t"),
+]
+SCORPION_NAMES = [{"812": "Bronze dart(p)"}, {"812": "Iron dart(p)"}, {}, {"847": "Shortbow (p)", "812": "Bronze dart"}]
+FORGE_EQUIPMENT = [{}, {"3": [1291, 1]}, {"5": [1171, 1]}, {"3": [1291, 1], "5": [1171, 1]}]
+FORGE_DRAWS = [[1], [0], [0, 0, 1], [1, 1, 0], [2, 0]]
+SHIFTER = [(99, 9), (99, 8), (10, 0), (10, 1), (1, 0), (0, -1), (2147483647, 5)]
+
+
+def combat_requests():
+    out = []
+    for name, ids in COMBAT:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize", "charged"]))
+        for kind in ["npc", "player", "other", None]:
+            for combat in [True, False]:
+                out.append(skilling(name, ident, base(target=kind, canCombatSpecial=combat, ownerAttackable=True, local=["a"],
+                                                      attackAnim=7260), ["special", "pulse", "again", "again", "again"]))
+        if name == "RavenousLocustNPC":
+            for inventory, consumables in LOCUST_INVENTORIES:
+                for fails in [False, True]:
+                    out.append(skilling(name, ident, base(target="player", inventories={"t": inventory}, consumables=consumables,
+                                                          removeFails=fails, attackAnim=7260), ["special"]))
+        if name == "SpiritScorpionNPC":
+            for charged in [False, True]:
+                out.append(skilling(name, ident, base(charged=charged), ["special", "special", "charged"]))
+                for battle in SCORPION_BATTLES:
+                    for names in SCORPION_NAMES:
+                        out.append(skilling(name, ident, base(charged=charged, battle=battle, names=names), ["adjust", "adjust"]))
+            out.append(skilling(name, ident, base(battle=SCORPION_BATTLES[4], names=SCORPION_NAMES[0]), ["special", "adjust", "adjust"]))
+        if name == "GiantChinchompaNPC":
+            for local in LOCALS:
+                for combatable in COMBATABLE:
+                    for attackable in [True, False]:
+                        state = base(local=local, ownerAttackable=attackable, draws=[1, 13, 0, 6, 2, 3])
+                        if combatable is not None:
+                            state["combatable"] = combatable
+                        out.append(skilling(name, ident, state, ["special", "pulse"]))
+            for draws in [[10], [3], [20], [0], []]:
+                for execute in [True, False]:
+                    out.append(skilling(name, ident, base(draws=draws, execute=execute), ["attack"]))
+                    out.append(skilling(name, ident, base(target=None, draws=draws, execute=execute), ["attack"]))
+        if name == "ForgeRegentNPC":
+            for equipment in FORGE_EQUIPMENT:
+                for draws in FORGE_DRAWS:
+                    for slots in [0, 1, 28]:
+                        out.append(skilling(name, ident, base(target="player", equipment={"t": equipment}, draws=list(draws),
+                                                              freeSlots=slots), ["special"]))
+            for fails in ["removeFails", "addFails"]:
+                out.append(skilling(name, ident, base(target="player", equipment={"t": FORGE_EQUIPMENT[3]}, draws=[1],
+                                                      **{fails: True}), ["special"]))
+        if name.startswith("Void"):
+            out.append(skilling(name, ident, base(), ["special", "special", "pulse", "pulse", "again", "again", "again", "again"]))
+            out.append(skilling(name, ident, base(), ["again"]))
+        if name == "VoidRavagerNPC":
+            out.append(skilling(name, ident, base(), ["random"]))
+            for produce in [True, False]:
+                for draws in [[0], [4], [5], [-1]]:
+                    out.append(skilling(name, ident, base(produce=produce, draws=draws), ["produce", "passive"]))
+        if name == "VoidShifterNPC":
+            for level, hp in SHIFTER:
+                out.append(skilling(name, ident, base(level=level, hp=hp, battle=dict(style="MELEE")), ["adjust"]))
+        if name == "VoidSpinnerNPC":
+            for ticks in [0, 1, 5, 100, -1]:
+                out.append(skilling(name, ident, base(ticks=ticks), ["tick", "tick", "tick"]))
+    return out
+
+
+DROPS = [("SpiritSpiderNPC", [6841, 6842]), ("MacawNPC", [6851, 6852]), ("FruitBatNPC", [6817])]
+# The egg tile draws: (x sign, x, y sign, y) per egg.
+SPIDER_EGGS = [[3], [0], [2, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1], [1, 0, 1, 0, 0, 0, 0, 0], [2, 0, 1, 0, 1, 0, 1, 0, 0],
+               [8] + [0, 1, 1, 1] * 8, [4, 1, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 1]]
+FRUIT_DRAWS = [[0, 50, 5, 2, 0, 0, 0], [9, 50, 0, 0], [8, 2, 7, 3, 1, 4, 1, 16, 1, 9, 1, 12, 1, 14, 1, 1, 1, 6, 1],
+               [8, 3, 1, 1, 0, 1], [8, 3, 4, 3, 0, 1, 17, 1, 8, 1], [8, 0, 7, 3, 1, 4, 1, 16, 1, 9, 1, 12, 1, 14, 1, 1, 1],
+               [8, 1, 7, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], [], [8]]
+
+
+def drop_requests():
+    out = []
+    for name, ids in DROPS:
+        ident = ids[0]
+        for other in ids:
+            out.append(skilling(name, other, base(ticks=7), []))
+        out.append(skilling(name, ident, base(), ["text", "visualize", "random"]))
+        if name == "SpiritSpiderNPC":
+            for draws in SPIDER_EGGS:
+                for objects, blocked in [([], []), ([[3201, 3201, 0]], [[3200, 3199, 0]]), ([[3202, 3200, 0]], [[3202, 3201, 0]])]:
+                    out.append(skilling(name, ident, base(draws=list(draws), objects=objects, blocked=blocked), ["special"]))
+            for ticks in [0, 499, 500, 501, 2000]:
+                for chance in [[5], [4], [25]]:
+                    out.append(skilling(name, ident, base(ticks=ticks, draws=chance + [1, 0, 1, 0, 1] + chance + [0]),
+                                        ["tick", "tick"]))
+        if name == "MacawNPC":
+            for ticks in [0, 1, 100]:
+                for draws in [[0], [14], [7], [15], [-1], []]:
+                    out.append(skilling(name, ident, base(ticks=ticks, draws=list(draws)), ["special", "pulse", "special"]))
+            out.append(skilling(name, ident, base(draws=[3]), ["produce", "passive"]))
+        if name == "FruitBatNPC":
+            for draws in FRUIT_DRAWS:
+                for seed in [0, 1, 12345]:
+                    for attribute in [None, 0, 5, 6]:
+                        state = base(draws=list(draws), shuffleSeed=seed, ticks=5)
+                        if attribute is not None:
+                            state["fruitBat"] = attribute
+                        out.append(skilling(name, ident, state, ["special", "pulse", "special"]))
     return out
 
 

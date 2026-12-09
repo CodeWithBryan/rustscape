@@ -14,6 +14,12 @@ public class Projectile {
     public static Projectile ranged(Entity source, Entity victim, int id, int start, int end, int delay, int angle) {
         return new Projectile("ranged", source, victim, id, start, end, delay, angle);
     }
+    // create(source, victim, id, startHeight, endHeight, startDelay, speed): the original's angle 5.
+    public static Projectile create(Entity source, Entity victim, int id, int start, int end, int delay, int speed) {
+        Projectile p = new Projectile("create", source, victim, id, start, end, delay, 5);
+        p.speed = speed;
+        return p;
+    }
     public void setSpeed(int speed) { this.speed = speed; }
     public void send() { W.emit("projectile", kind, W.key(source), W.key(victim), id, start, end, delay, angle, speed); }
 }

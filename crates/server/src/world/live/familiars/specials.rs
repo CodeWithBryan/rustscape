@@ -50,6 +50,12 @@ pub fn to_framework(e: Error) -> fm::Error {
 pub enum FamiliarPulse {
     Special(SpecialPulse<P>),
     Hit(fm::familiar::HitPulse<Live>),
+    /// `Entity.animate(animation, delay)`'s `Pulse(delay, this)`: the
+    /// animation once the delay has passed.
+    Animate {
+        entity: P,
+        animation: Animation,
+    },
 }
 
 /// The live world running one familiar's special move.
@@ -57,6 +63,11 @@ pub struct SpecialHost<'a> {
     pub live: &'a mut Live,
     /// The familiar object (`this`); none while a submitted pulse runs.
     pub familiar: Option<Familiar<Live>>,
+    /// The charge of the equipment item `equipment_remove` took off: the
+    /// original moves that same Item object into the inventory (the forge
+    /// regent's `getInventory().add(remove)`), so `inventory_add` of it
+    /// keeps its charge. (id, amount, charge).
+    pub removed: Option<(i32, i32, i32)>,
 }
 
 impl SpecialHost<'_> {
@@ -72,6 +83,7 @@ fn style(s: Style) -> CombatStyle {
     match s {
         Style::Melee => CombatStyle::Melee,
         Style::Magic => CombatStyle::Magic,
+        Style::Range => CombatStyle::Range,
     }
 }
 
@@ -238,6 +250,20 @@ impl sp::Host for SpecialHost<'_> {
         let factor = match p.kind {
             ProjectileKind::Magic => 10.0,
             ProjectileKind::Ranged => 5.0,
+            ProjectileKind::Create => {
+                // Projectile.create(..., startDelay, speed): angle 5.
+                let projectile = self.live.projectile_create(
+                    source,
+                    Some(Self::target(target)?),
+                    p.id,
+                    p.start_height,
+                    p.end_height,
+                    p.delay,
+                    p.speed.unwrap_or(0),
+                    p.angle,
+                );
+                return self.live.projectile_send(projectile).map_err(bind);
+            }
         };
         let mut projectile = self
             .live
@@ -503,6 +529,187 @@ impl sp::Host for SpecialHost<'_> {
             .can_combat_special(self.live, Self::target(target)?, false)
             .map_err(framework)
     }
+    fn send_chat(&mut self, entity: &P, text: &str) -> Result<()> {
+        fm::Host::send_chat(self.live, entity, text).map_err(framework)
+    }
+    fn execute_special_move(&mut self, node: Option<&P>) -> Result<bool> {
+        let familiar = self.familiar()?;
+        familiar
+            .execute_special_move(self.live, &fm::FamiliarSpecial::new(node.cloned()))
+            .map_err(framework)
+    }
+    fn dismiss(&mut self) -> Result<()> {
+        let familiar = self.familiar()?;
+        familiar.dismiss(self.live).map_err(framework)
+    }
+    fn set_charged(&mut self, charged: bool) -> Result<()> {
+        self.familiar()?.set_charged(charged);
+        Ok(())
+    }
+    fn lock_indefinitely(&mut self, entity: &P) -> Result<()> {
+        // Entity.lock(): locks.lock() (Integer.MAX_VALUE - ticks).
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&entity.0).map_err(bind)?;
+        locks
+            .lock_forever(state, &mut crate::world::action_locks::Clock)
+            .map_err(bind)
+    }
+    fn unlock(&mut self, entity: &P) -> Result<()> {
+        let state = &mut self.live.inner.state;
+        state.locks(&entity.0).map_err(bind)?.unlock();
+        Ok(())
+    }
+    fn set_teleport_location(&mut self, entity: &P, location: Loc) -> Result<()> {
+        fm::Host::set_teleport_location(self.live, entity, location).map_err(framework)
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn field(&mut self, name: &'static str) -> Result<i32> {
+        Ok(self.familiar()?.class_field(name))
+    }
+    fn set_field(&mut self, name: &'static str, value: i32) -> Result<()> {
+        self.familiar()?.set_class_field(name, value);
+        Ok(())
+    }
+    fn inventory(&mut self, player: &P) -> Result<Vec<Option<Item>>> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::to_array(self.live, &store).map_err(framework)
+    }
+    fn inventory_remove(&mut self, player: &P, item: Item) -> Result<bool> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::remove(self.live, &store, &item, None).map_err(framework)
+    }
+    fn inventory_add(&mut self, player: &P, item: Item) -> Result<bool> {
+        // The equipment item the special just took off goes in as that same
+        // object, its charge kept (a dragonfire shield's).
+        let charge = match self.removed.take() {
+            Some((id, amount, charge)) if id == item.id && amount == item.amount => charge,
+            _ => {
+                let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+                return fm::Host::add(self.live, &store, &item, None).map_err(framework);
+            }
+        };
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            charge,
+            &self.live.inner.items,
+        ));
+        self.live
+            .on_inventory(player, |c, defs, ctx| {
+                c.add_two(Some(&handle), true, defs, ctx)
+            })
+            .map_err(framework)
+    }
+    fn free_slots(&mut self, player: &P) -> Result<i32> {
+        let store = fm::Host::inventory(self.live, player).map_err(framework)?;
+        fm::Host::free_slots(self.live, &store).map_err(framework)
+    }
+    fn equipment(&mut self, player: &P, slot: i32) -> Result<Option<Item>> {
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Cast);
+        }
+        let c = self.live.inner.canonical(player).player.equipment();
+        Ok(c.get(slot).map(|h| {
+            let h = h.read();
+            Item::new(h.id(), h.amount())
+        }))
+    }
+    fn equipment_remove(&mut self, player: &P, item: Item) -> Result<bool> {
+        // Container.remove(item): the slot is getSlot(item). The item is the
+        // equipped object itself (`getEquipment().get(slot)`), so its charge
+        // is the equipped one's.
+        let charge = if self.live.inner.is_player_node(player.node()) {
+            let c = self.live.inner.canonical(player).player.equipment();
+            (0..c.capacity())
+                .filter_map(|slot| c.get(slot))
+                .map(|h| {
+                    let h = h.read();
+                    (h.id(), h.charge())
+                })
+                .find(|(id, _)| *id == item.id)
+                .map_or(1000, |(_, charge)| charge)
+        } else {
+            1000
+        };
+        let handle = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            item.id,
+            item.amount,
+            charge,
+            &self.live.inner.items,
+        ));
+        let removed = self
+            .live
+            .on_equipment(player, |c, defs, ctx| {
+                c.remove(Some(&handle), None, true, defs, ctx)
+            })
+            .map_err(framework)?;
+        self.removed = removed.then_some((item.id, item.amount, charge));
+        Ok(removed)
+    }
+    fn consumable(&mut self, id: i32) -> Result<bool> {
+        Ok(self.live.round.eat.table.lookup(id).is_some())
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        fm::Host::item_definition_name(self.live, id).map_err(framework)
+    }
+    fn positioned_graphic(
+        &mut self,
+        player: &P,
+        id: i32,
+        height: i32,
+        delay: i32,
+        location: Loc,
+    ) -> Result<()> {
+        // PacketDispatch.sendPositionedGraphic: nothing is sent to a player
+        // without a scene.
+        if !self.live.inner.is_player_node(player.node()) {
+            return Err(Error::Null);
+        }
+        self.live
+            .send_positioned_graphic(player, [id, height, delay], location);
+        Ok(())
+    }
+    fn teleport_permitted(&mut self, location: Loc) -> Result<bool> {
+        let [x, y, z] = location;
+        let live = &mut *self.live;
+        live.walk
+            .scene
+            .context(&mut live.walk.maps)
+            .teleport_permitted(Some(&crate::world::doors::Location::new(x, y, z)))
+            .map_err(|e| bind(e.0))
+    }
+    fn animate_delayed(&mut self, entity: &P, anim: Anim, delay: i32) -> Result<()> {
+        let priority = match anim.priority {
+            Priority::Mid => AnimPriority::Mid,
+            Priority::High => AnimPriority::High,
+        };
+        // Entity.animate(animation, delay): a world pulse of that delay on
+        // the entity animates it, the animation's own delay stays 0.
+        let animation = Animation::with(anim.id, 0, Some(priority));
+        self.live
+            .submit_combat(
+                delay,
+                vec![Some(entity.node())],
+                "core.game.node.entity.Entity$animate",
+                Submitted::Familiar(FamiliarPulse::Animate {
+                    entity: entity.clone(),
+                    animation,
+                }),
+            )
+            .map_err(bind)
+    }
+    fn attribute_int(&mut self, player: &P, key: &str, default: i32) -> Result<i32> {
+        fm::Host::attribute_int(self.live, player, key, default).map_err(framework)
+    }
+    fn set_attribute_int(&mut self, player: &P, key: &str, value: i32) -> Result<()> {
+        fm::Host::set_attribute_int(self.live, player, key, value).map_err(framework)
+    }
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
+        // Collections.shuffle's own java.util.Random: the world's draws.
+        fm::Host::random(self.live, bound).map_err(framework)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<P>) -> Result<()> {
         let checks = match &pulse {
             SpecialPulse::Howl { wolf, npc } => vec![Some(wolf.node()), Some(npc.node())],
@@ -522,6 +729,16 @@ impl sp::Host for SpecialHost<'_> {
                 Some(familiar.node()),
                 target.as_ref().map(|t| t.node()),
             ],
+            // Pulse(3, owner, this).
+            SpecialPulse::Chinchompa { familiar, .. } => {
+                vec![Some(sp::Host::owner(self)?.node()), Some(familiar.node())]
+            }
+            // Pulse(1, owner).
+            SpecialPulse::CallToArms { owner, .. } => vec![Some(owner.node())],
+            // Pulse(5, owner).
+            SpecialPulse::Macaw { owner, .. } => vec![Some(owner.node())],
+            // Pulse(4, this).
+            SpecialPulse::FruitBat { familiar, .. } => vec![Some(familiar.node())],
         };
         self.live
             .submit_combat(
@@ -541,12 +758,23 @@ pub fn run(live: &mut Live, pulse: &FamiliarPulse) -> std::result::Result<bool, 
             // A pulse that calls the familiar's own members (the gaze's
             // sendFamiliarHit) runs on its familiar object.
             let familiar = match pulse {
-                SpecialPulse::Gaze { familiar, .. } => live.familiar_of_npc(familiar.node()),
+                SpecialPulse::Gaze { familiar, .. } | SpecialPulse::Chinchompa { familiar, .. } => {
+                    live.familiar_of_npc(familiar.node())
+                }
                 _ => None,
             };
-            let mut host = SpecialHost { live, familiar };
+            let mut host = SpecialHost {
+                live,
+                familiar,
+                removed: None,
+            };
             sp::pulse(&mut host, pulse).map_err(|e| format!("{e:?}"))
         }
         FamiliarPulse::Hit(hit) => hit.pulse(live).map_err(|e| format!("{e:?}")),
+        FamiliarPulse::Animate { entity, animation } => {
+            cp::Host::animate(live, entity, Some(animation))
+                .map(|_| true)
+                .map_err(|e| format!("{e:?}"))
+        }
     }
 }
