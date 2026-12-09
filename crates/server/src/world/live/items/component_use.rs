@@ -1,8 +1,10 @@
 //! `processComponentUseWith` (`world::packet_handlers::component`) over the
 //! live world: a spell from the spell book on an NPC, a player, an item or a
 //! ground item (`SpellListeners.run`, then `MagicSpell.castSpell`, both in
-//! super::super::magic). Spells on scenery (the charge-orb listeners) and
-//! familiar specials on a ground item or scenery are refused by name.
+//! super::super::magic). Spells on scenery (the charge-orb listeners) are
+//! refused by name. A familiar special (`executeSpecialMove`) goes to an
+//! NPC, a player, an inventory item, a scene object or a ground item (the
+//! last two as their canonical nodes).
 use super::super::{P, host::Live, magic};
 use super::{Ctx, Node, err, refused};
 use crate::world::{
@@ -129,30 +131,57 @@ impl component::Context for Ctx<'_> {
         let p = self.player_of(player)?;
         // An inventory item is the node and the item: the framework's
         // special carries it as the item (with its slot) and no entity node.
-        let (entity, item) = match (target, item) {
-            (Node::Item(handle), Some(_)) => {
-                let handle = handle.read();
-                let item = crate::world::familiars::Item {
-                    id: handle.id(),
-                    amount: handle.amount(),
-                    slot: handle.index,
-                };
-                (None, Some(item))
+        // A scene object or a ground item is its canonical node (its kind is
+        // Scenery or Other); a ground item is the special's item too.
+        let as_item = |handle: &crate::definitions::item::Shared<crate::inventory::item::Item>| {
+            let handle = handle.read();
+            crate::world::familiars::Item {
+                id: handle.id(),
+                amount: handle.amount(),
+                slot: handle.index,
             }
-            _ => {
-                let Some(entity) = Self::entity(target) else {
-                    return refused(
-                        "Familiar.executeSpecialMove on a ground item or scenery (no ported familiar class takes one)",
-                    );
-                };
+        };
+        let (entity, item) = match (target, item) {
+            (Node::Item(handle), Some(_)) => (None, Some(as_item(handle))),
+            (Node::Item(_), None) => {
+                return refused(
+                    "Familiar.executeSpecialMove on an inventory item without its item",
+                );
+            }
+            (Node::Player(h) | Node::Npc(h), item) => {
                 if item.is_some() {
                     return refused("Familiar.executeSpecialMove with an item");
                 }
-                (Some(entity), None)
+                (Some(P(h.clone())), None)
+            }
+            (Node::Scenery(object), _) => {
+                let node = self
+                    .0
+                    .inner
+                    .state
+                    .scenery_target(object.clone())
+                    .map_err(|e| {
+                        crate::world::packet_handlers::Error::Binding(Some(e.to_string()))
+                    })?;
+                (Some(P(node)), None)
+            }
+            (Node::Ground(g), _) => {
+                let item = as_item(&crate::world::ground_item::as_item(g));
+                let live = &mut *self.0;
+                let node = live
+                    .inner
+                    .state
+                    .ground_target(g.clone(), &live.walk.ground.spawns)
+                    .map_err(|e| {
+                        crate::world::packet_handlers::Error::Binding(Some(e.to_string()))
+                    })?;
+                (Some(P(node)), Some(item))
             }
         };
-        let binding = |e: crate::world::familiars::Error| {
-            crate::world::packet_handlers::Error::Binding(Some(format!("{e:?}")))
+        let binding = |e: crate::world::familiars::Error| match e {
+            crate::world::familiars::Error::Null => crate::world::packet_handlers::Error::Null,
+            crate::world::familiars::Error::Cast => crate::world::packet_handlers::Error::Cast,
+            e => crate::world::packet_handlers::Error::Binding(Some(format!("{e:?}"))),
         };
         let familiar = self
             .0

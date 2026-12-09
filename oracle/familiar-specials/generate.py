@@ -92,6 +92,9 @@ UNMODIFIED = [
     FAMILIAR + "SpiritGraahkNPC.kt",
     "content/global/skill/gather/mining/MiningNode.java",
     "content/global/skill/firemaking/Log.java",
+    FAMILIAR + "BeaverNPC.java",
+    FAMILIAR + "CompostMoundNPC.java",
+    FAMILIAR + "HydraNPC.java",
     "core/game/node/item/WeightedChanceItem.java",
     FAMILIAR + "FamiliarSpecial.java",
     "core/game/node/entity/skill/SkillBonus.java",
@@ -131,6 +134,14 @@ OBSERVED = [
     "core/game/consumable/Consumable.java",
     "core/game/node/entity/player/info/PlayerMonitor.kt",
     "core/game/dialogue/DialogueInterpreter.java",
+    "content/global/skill/farming/FarmingPatch.kt",
+    "content/global/skill/farming/Patch.kt",
+    "content/global/skill/farming/CompostBins.kt",
+    "content/global/skill/farming/CompostBin.kt",
+    "content/global/skill/summoning/familiar/FamiliarManager.java",
+    "core/game/dialogue/DialoguePlugin.java",
+    "core/game/node/entity/impl/PulseManager.java",
+    "core/game/world/map/path/Pathfinder.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "--add-opens", "java.base/java.util=ALL-UNNAMED", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -201,6 +212,15 @@ SCOPE = (
     "swing, isAccurateImpact, calculateHit and getCurrent().getStyle(), SwitchAttack, the combat pulse's isAttacking and "
     "getNextAttack, Entity.inCombat and BattleState's setMaximumHit, setStyle and setTargets are recording adapters "
     "(world/dragonfire's MultiSwingHandler and the melee and magic handlers have their own corpora)."
+    " BeaverNPC (Multichop with its two pulses and its startFollowing override), CompostMoundNPC (Generate Compost, its "
+    "configureFamiliar with CompostBucketPlugin's newInstance and handle, driven through the configured handler and "
+    "directly, and CompostMoundDialogue's open and handle) and HydraNPC (Regrowth) are driven the same "
+    "way, every earlier class's special is also run on a scenery target, and the driver's follow operation calls "
+    "startFollowing; Scenery (the case's id and name), FarmingPatch.forObject and getPatchFor, Patch.regrowIfTreeStump, "
+    "CompostBins.forObject and getBinForPlayer, CompostBin's getters (the case's bin), addItem and close, "
+    "Pathfinder.find(start, destination), the pulse manager's clear, Container.add(item, player), "
+    "DialogueInterpreter.contains, FamiliarManager.getFamiliar, BurdenBeast.openInterface and the DialoguePlugin wrappers "
+    "npc, player, options and end are recording adapters."
 )
 
 

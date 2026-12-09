@@ -50,13 +50,13 @@ impl<H: Host> FamiliarSpecial<H> {
             item,
         }
     }
-    /// `getTarget()`: `(Entity) node`; a node that is not an entity fails
-    /// the cast, null passes.
+    /// `getTarget()`: `(Entity) node`; a node that is not an entity (a
+    /// scenery included) fails the cast, null passes.
     pub fn target(&self, host: &mut H) -> Result<Option<H::Node>> {
         match &self.node {
             None => Ok(None),
             Some(node) => match host.kind(node)? {
-                NodeKind::Other => Err(Error::Cast),
+                NodeKind::Scenery | NodeKind::Other => Err(Error::Cast),
                 _ => Ok(Some(node.clone())),
             },
         }

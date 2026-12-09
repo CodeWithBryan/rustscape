@@ -16,10 +16,12 @@
 //! inventory with its listeners, the synth sound), the skills, the face
 //! mask, the persisted Seers' Village diary and the quest requirement.
 //!
-//! Answered by name: `familiarManager.familiar is GiantEntNPC` and `is
-//! WolpertingerNPC` are false (the live world summons neither:
-//! super::super::familiars ports the spirit wolf, the thorny snail and
-//! pets). `SkillingTool.getHatchet` is the gathering library's over the
+//! `familiarManager.familiar is GiantEntNPC` and `is WolpertingerNPC` read
+//! the player's current familiar's class (super::super::familiars), so
+//! `GiantEntNPC.modifyFarmingReward` runs on a harvest with a giant ent.
+//! [`Live::familiar_patch`], [`Live::familiar_regrow`],
+//! [`Live::familiar_bin`] and [`Live::familiar_bin_fill`] are the farming
+//! reads of the hydra's and the compost mound's specials. `SkillingTool.getHatchet` is the gathering library's over the
 //! gathering host (super::woodcutting). DigUpPatchDialogue (the spade on a
 //! living patch) is super::dig's.
 use super::{
@@ -141,6 +143,13 @@ impl Farm<'_, '_> {
     fn drain(&mut self) {
         let p = self.farm.p.clone();
         self.farm.live.inner.drain(&p);
+    }
+    /// `player.familiarManager.familiar is <class>`.
+    fn familiar_is(&self, class: crate::world::summoning::specials::Class) -> bool {
+        self.farm
+            .live
+            .familiar_of_player(self.farm.p.node())
+            .is_some_and(|f| f.class() == super::super::familiars::Class::Content(class))
     }
     fn script(&mut self, call: ScriptCall) -> Result<bool> {
         let p = self.farm.p.clone();
@@ -334,12 +343,10 @@ impl Actions for Farm<'_, '_> {
         finished.map_err(fail)
     }
     fn giant_ent(&mut self) -> Result<bool> {
-        // No Giant entity can be summoned in this world (see the module).
-        Ok(false)
+        Ok(self.familiar_is(crate::world::summoning::specials::Class::GiantEnt))
     }
     fn wolpertinger(&mut self) -> Result<bool> {
-        // No wolpertinger can be summoned in this world either.
-        Ok(false)
+        Ok(self.familiar_is(crate::world::summoning::specials::Class::Wolpertinger))
     }
     fn hatchet_animation(&mut self) -> Result<Option<i32>> {
         // SkillingTool.getHatchet over the gathering host.
@@ -499,6 +506,57 @@ impl Live {
         let result = self.with_compost(p, |slot, farm| f(&mut Farm { farm, at: None }, slot));
         self.inner.drain(p);
         result
+    }
+
+    /// `FarmingPatch.forObject(scenery)` for the hydra's Regrowth.
+    pub(crate) fn familiar_patch(
+        &mut self,
+        owner: &P,
+        object: i32,
+    ) -> Result<Option<FarmingPatch>> {
+        self.with_bins(owner, |h, _| actions::for_object(h, object))
+    }
+
+    /// `fp.getPatchFor(owner, true).regrowIfTreeStump()`.
+    pub(crate) fn familiar_regrow(&mut self, owner: &P, fp: FarmingPatch) -> Result<()> {
+        self.with_farm(owner, None, |h, crops| {
+            let i = crops.get_patch(fp, true).expect("an added patch");
+            crops.patches[i].1.regrow_if_tree_stump(h)
+        })
+    }
+
+    /// `CompostBins.forObject(scenery)?.getBinForPlayer(owner)`: its
+    /// isFinished, isFull and isClosed.
+    pub(crate) fn familiar_bin(
+        &mut self,
+        owner: &P,
+        object: i32,
+    ) -> Result<Option<(bool, bool, bool)>> {
+        self.with_bins(owner, |h, slot| {
+            let Some(bin) = compost::CompostBins::for_object(h, object)? else {
+                return Ok(None);
+            };
+            let handle = compost::bin_for_player(h, slot, bin)?;
+            let bin = compost::lock(&handle);
+            Ok(Some((bin.is_finished, bin.is_full(), bin.is_closed)))
+        })
+    }
+
+    /// The compost mound's `bin.addItem(item)`, then `bin.close()`.
+    pub(crate) fn familiar_bin_fill(
+        &mut self,
+        owner: &P,
+        object: i32,
+        id: i32,
+        amount: i32,
+    ) -> Result<()> {
+        self.with_bins(owner, |h, slot| {
+            let bin = compost::CompostBins::for_object(h, object)?.ok_or(Error::Null)?;
+            let handle = compost::bin_for_player(h, slot, bin)?;
+            let mut bin = compost::lock(&handle);
+            bin.add_item(h, id, amount)?;
+            bin.close(h)
+        })
     }
 
     /// UseWithBinHandler's lambda: `used` an inventory item, `with` the bin.
