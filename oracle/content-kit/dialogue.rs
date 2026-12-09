@@ -2,8 +2,8 @@
 //! the dialogue-dsl recording host (oracle/dialogue-dsl/native.rs): the kit's
 //! actions `register` (the ported plugin's prototype, then `init`), `openId`
 //! (`DialogueInterpreter.open(id, npc)`), `openArgs`
-//! (`DialogueInterpreter.open(id, args...)`), `registerOption` and `option`
-//! (oracle/content-kit/ops) on top of the corpus's own.
+//! (`DialogueInterpreter.open(id, args...)`), `registerOption`, `option`,
+//! `defineComponent` and `component` (oracle/content-kit/ops) on top of the corpus's own.
 //! A content test includes both files as sibling modules:
 //!
 //! ```ignore
@@ -27,6 +27,8 @@ pub fn evaluate(row: &J, prototype: Prototype) -> J {
         "openArgs" => Some(open_args(model, action)),
         "registerOption" => Some(register_option(model, action)),
         "option" => Some(option(model, action)),
+        "defineComponent" => Some(define_component(model, action)),
+        "component" => Some(component(model, action)),
         _ => None,
     })
 }
@@ -65,6 +67,33 @@ fn option(model: &mut Model, a: &J) -> Result<J> {
     let handler = rs09_server::world::content::npc_option_handler::<Model>(&class).unwrap();
     let player = model.node.clone();
     Ok(json!((handler.handle)(model, &player, &npc, name)?))
+}
+
+/// A ComponentPlugin class's `newInstance(null)` (ops/defineComponent.java).
+fn define_component(model: &mut Model, a: &J) -> Result<J> {
+    let class = a["class"].as_str().unwrap();
+    let plugin = rs09_server::world::content::component_plugin::<Model>(class)
+        .unwrap_or_else(|| panic!("no native port of {class}"));
+    (plugin.new_instance)(model)?;
+    Ok(J::Null)
+}
+
+/// The ComponentPlugin set on the component's definition (an unrecorded
+/// harness lookup, as ops/component.java's), then its `handle(player, new
+/// Component(iface), opcode, button, slot, item)`; "none" when none is set.
+fn component(model: &mut Model, a: &J) -> Result<J> {
+    let n = |k: &str| a[k].as_i64().unwrap() as i32;
+    let iface = n("iface");
+    let Some(class) = model.kit.get(&format!("componentPlugin:{iface}")) else {
+        return Ok(json!("none"));
+    };
+    let class = class.as_str().unwrap().to_owned();
+    let plugin = rs09_server::world::content::component_plugin::<Model>(&class).unwrap();
+    let player = model.node.clone();
+    // `new Component(iface)` (unrecorded, but it takes the next ref).
+    model.new_component(iface);
+    let args = [iface, n("opcode"), n("button"), n("slot"), n("item")];
+    Ok(json!((plugin.handle)(model, &player, args)?))
 }
 
 /// `player.getDialogueInterpreter().open(id, npc)`, or `open(id)`.

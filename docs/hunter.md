@@ -418,11 +418,15 @@ Deviations, by name:
   `RegionManager.getLocalPlayers(location, 2)` is the players within two
   tiles in node order; Kotlin's `Array.random()` and `randomDouble` draw the
   world thread's ThreadLocalRandom, `ZoneBorders.getRandomLoc` the
-  start-up generators' unseeded constructions. Refused by name:
-  ElnockInquisitorDialogue's `openShop` (Elnock's "trade"). Not run:
-  CropCircleController's login listener stays the login's named skip
-  (`GameWorld.loginListeners`), since world_login pins the original's
-  stand-in packet for it; the live scenario covers the zone's `enter`
+  start-up generators' unseeded constructions. PuroOptionHandler's
+  Elnock branch runs ElnockInquisitorDialogue's `openShop`
+  (docs/elnock-inquisitor-dialogue.md), though Shops' generic "trade"
+  listener takes Elnock's "Trade" first, as in the original.
+  CropCircleController's login listener runs as one of
+  `GameWorld.loginListeners` (its message names the live world's own
+  circle: live_world's login comparison checks it up to the name;
+  world_login still pins the original's stand-in packet for it); the live
+  scenario covers the zone's `enter`
   (the wheat spawned), the jar generator's "Butterfly-jar" and
   "Impling-jar", the impling scroll's "Toggle-view" (overlay 169) and the
   wheat's "Push-through" (the message and the forced move past it), not
@@ -527,10 +531,9 @@ tick before the kernel, onRespawn right after the walking call), and the
 
 ## Not ported
 
-`CommonKebbitWest` (an empty class in the original) and Puro Puro's
-ElnockInquisitorDialogue (the dialogue and its exchange interface, so
-Elnock's "trade" is refused by name) and CropCircleController's login
-message (see "Live world"). Rabbit snares catch nothing in the original
+`CommonKebbitWest` (an empty class in the original). Puro Puro's
+ElnockInquisitorDialogue is a content port of its own
+(docs/elnock-inquisitor-dialogue.md). Rabbit snares catch nothing in the original
 (`Traps.RABBIT_SNARE` lists no NPC node). A successful bait or smoke (`TrapWrapper.bait`,
 `smoke`) is not reachable through HuntingItemUseWithHandler in the
 original (the owner is refused, anyone else fails), so only the corpus

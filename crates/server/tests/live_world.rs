@@ -638,7 +638,9 @@ const COUNTER_OPCODES: [u8; 16] = [
 ];
 
 const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
-    ("CropCircleController.login", 1),
+    // CropCircleController.login is native (super::items::puro of the live
+    // world): its message is compared up to the circle's name, which each
+    // world draws at random (`possibleLocations.random()`).
     ("FriendsListInterface.open", 2),
     // FamiliarManager.login is native (super::familiars of the live world):
     // its three varbits are compared with the rest.
@@ -1612,7 +1614,23 @@ async fn drive(
     let mut content_varps: Vec<String> = Vec::new();
     // The login reply is the transport's (checked above by code and index).
     let mut kept: Vec<(String, Option<Vec<String>>)> = Vec::new();
+    let crop_message = hex(b"A crop circle is active near ");
     for (entry, stack) in original.iter().skip(1) {
+        let crop = stack.as_ref().is_some_and(|frames| {
+            frames
+                .iter()
+                .any(|f| f.contains("CropCircleController.login"))
+        });
+        if crop {
+            // The native message, where the original's is, naming its own circle.
+            let native = mine.get(kept.len()).cloned().unwrap_or_default();
+            assert!(
+                entry.contains(&crop_message) && native.contains(&crop_message),
+                "CropCircleController.login's message: native {native}, original {entry}"
+            );
+            kept.push((native, stack.clone()));
+            continue;
+        }
         match marker_of(stack) {
             Some((m, _)) if *m == "QuestRepository.syncronizeTab" => {
                 // Native when it is the next native entry, byte for byte.
@@ -2020,6 +2038,7 @@ async fn drive(
                 "patchzone" => patch_zone_scenario(address, saves).await,
                 "hunter" => hunter_scenario(address, saves).await,
                 "puro" => puro_scenario(address, saves).await,
+                "elnock" => elnock_scenario(address, saves).await,
                 "impbox" => imp_box_scenario(address, saves).await,
                 "slayer" => slayer_scenario(address, saves).await,
                 "slayercombat" => slayer_combat_scenario(address, saves).await,
@@ -2149,6 +2168,7 @@ async fn drive(
     patch_zone_scenario(address, saves).await;
     hunter_scenario(address, saves).await;
     puro_scenario(address, saves).await;
+    elnock_scenario(address, saves).await;
     imp_box_scenario(address, saves).await;
     slayer_scenario(address, saves).await;
     slayer_combat_scenario(address, saves).await;
@@ -10854,6 +10874,88 @@ async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     puro_part(address, &players).await;
 }
 
+/// Elnock's impling exchange (ElnockInquisitorDialogue's `openShop` and
+/// its ElnockExchangeInterfaceHandler on 540,
+/// docs/elnock-inquisitor-dialogue.md): `elnockman` logs in by Elnock
+/// (6070 at 2589,4313) with the scroll, the jars IMP_REPELLANT asks for
+/// (three baby, two young, a gourmet) and an earth impling jar. "Trade"
+/// (Elnock's third option) is taken by Shops' generic NPC "trade" listener,
+/// which has no shop for him: nothing opens, as in the original (where
+/// PuroOptionHandler's "option:trade" is never reached). The dialogue's
+/// "Can I trade some jarred implings please?" ends and opens 540; the
+/// repellent's button (23) sets varp 1018 to 444928 and the confirm (34)
+/// takes the six jars and gives the imp repellent (11262); through the
+/// dialogue again, the impling jar's button (32) and the confirm trade the
+/// earth impling jar for three impling jars (11260).
+async fn elnock_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let name = "elnockman";
+    let items: Vec<(i32, i32, i32)> = [11273, 11238, 11238, 11238, 11240, 11240, 11242, 11244]
+        .iter()
+        .enumerate()
+        .map(|(slot, id)| (slot as i32, *id, 1))
+        .collect();
+    let mut c = hunter_login(address, &players, name, [2590, 4313, 0], &items).await;
+    c.until_pinging(Duration::from_secs(20), "Elnock", |c| {
+        !nearest_npcs(c, &[6070]).is_empty()
+    })
+    .await;
+    let elnock = nearest_npcs(&c, &[6070])[0].0 as i32;
+    let opened = c.opened.len();
+    c.send(npc_option(3, elnock)).await;
+    c.pump(Duration::from_secs(6)).await;
+    assert!(
+        !c.opened[opened..].iter().any(|(_, id)| *id == 540),
+        "{name}: Trade opened the exchange"
+    );
+    eprintln!("{name}'s Trade on Elnock is Shops' listener's: nothing opens");
+    elnock_trade_talk(&mut c).await;
+    eprintln!("{name}'s trade through Elnock's dialogue opened the exchange (540)");
+    let from = c.frames.len();
+    c.send(button(540, 23)).await;
+    c.until_pinging(Duration::from_secs(5), "the repellent selected", |c| {
+        varps(c)
+            .iter()
+            .any(|(n, id, v)| *n >= from && *id == 1018 && *v == 444928)
+    })
+    .await;
+    c.send(button(540, 34)).await;
+    c.until_pinging(Duration::from_secs(5), "the repellent traded", |c| {
+        hunter_amount(c, 11262) == 1
+            && hunter_amount(c, 11238) == 0
+            && hunter_amount(c, 11240) == 0
+            && hunter_amount(c, 11242) == 0
+    })
+    .await;
+    eprintln!("{name} traded six jars for the imp repellent");
+    elnock_trade_talk(&mut c).await;
+    c.send(button(540, 32)).await;
+    c.pump(Duration::from_secs(1)).await;
+    c.send(button(540, 34)).await;
+    c.until_pinging(Duration::from_secs(5), "the impling jars", |c| {
+        hunter_amount(c, 11260) == 3 && hunter_amount(c, 11244) == 0
+    })
+    .await;
+    eprintln!("{name} traded an earth impling jar for three impling jars");
+    c.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Elnock's dialogue to its trade: the menu's second option, then the
+/// Continue that ends it and opens the exchange (540).
+async fn elnock_trade_talk(c: &mut Client) {
+    let ask = "Can I trade some jarred implings please?";
+    talk_to_any(c, &[6070], "Ah, good day, it's you again.", 241).await;
+    converse(c, 6070, Press::Next, ask, 230).await;
+    converse(c, 6070, Press::Pick(ask), ask, 64).await;
+    let opened = c.opened.len();
+    c.send(continue_option(64, 5)).await;
+    c.until_pinging(Duration::from_secs(10), "the exchange", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 540)
+    })
+    .await;
+}
+
 /// Puro Puro (PuroPuroPlugin, docs/hunter.md): `puroman` (Hunter 99, a jar
 /// generator at its full charge) logs in beside the maze's first wheat set
 /// (2606,4329 and 2606,4328), with the impling scroll. The "puro puro"
@@ -10864,7 +10966,8 @@ async fn puro_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
 /// wheat's "Push-through" (its fifth option in the cache) is taken by the
 /// zone's `interact` (pushThrough): a push message and the forced move past
 /// it, or the object in the way. The scroll's "Toggle-view" opens its
-/// overlay (169).
+/// overlay (169). CropCircleController's login listener has told it where
+/// the crop circle is.
 async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
     let name = "puroman";
     let mut puro = hunter_login(
@@ -10875,6 +10978,17 @@ async fn puro_part(address: std::net::SocketAddr, players: &std::path::Path) {
         &[(0, 11258, 1), (1, 11273, 1)],
     )
     .await;
+    // CropCircleController's login listener: where the circle is.
+    let circle = puro
+        .messages
+        .iter()
+        .find(|(_, m)| m.starts_with("A crop circle is active near "))
+        .map(|(_, m)| m.clone());
+    eprintln!("{name}'s login message: {circle:?}");
+    assert!(
+        circle.is_some_and(|m| m.len() > "A crop circle is active near .".len()),
+        "{name}: CropCircleController.login's message"
+    );
     puro.until_pinging(Duration::from_secs(10), "the wheat spawned", |c| {
         hunter_added(c, 0, [2606, 4329, 0], 25021) && hunter_added(c, 0, [2606, 4328, 0], 25021)
     })

@@ -14,9 +14,9 @@
 //! pulses and the defenders' TryReleasePulse run on the content tick (at
 //! CropCircleController's place among the tick listeners), not on the world
 //! pulser and the NPC's pulse manager; `RegionManager.getLocalPlayers` is
-//! the players within the distance in node order. Refused by name:
-//! ElnockInquisitorDialogue's `openShop` (Elnock's "trade"), and
-//! CropCircleController's login listener stays the login's named skip.
+//! the players within the distance in node order. Elnock's "trade" runs
+//! ElnockInquisitorDialogue's `openShop` (world::content's port);
+//! CropCircleController's login listener sends its message at the login.
 use super::super::{P, combat::Attr, host::Live};
 use super::agility::PlayerCall;
 use crate::{
@@ -395,11 +395,11 @@ impl puro::Host for Pur<'_> {
         self.live.inner.drain(&p);
         sent.map_err(fail)
     }
-    fn open_elnock_shop(&mut self, _: &usize) -> Result<()> {
-        Err(Error::Binding(
-            "not ported in the live world: ElnockInquisitorDialogue.openShop (Elnock's impling exchange)"
-                .into(),
-        ))
+    fn open_elnock_shop(&mut self, p: &usize) -> Result<()> {
+        // ElnockInquisitorDialogue.openShop (world::content's port).
+        let p = self.p(*p)?;
+        crate::world::content::minigame::elnock_inquisitor_dialogue::open_shop(self.live, &p.0)
+            .map_err(fail)
     }
     fn item_charge(&mut self, item: &ItemHandle) -> Result<i32> {
         Ok(item.read().charge())
@@ -700,6 +700,15 @@ impl Live {
         let ticked = crop.tick(&mut Pur { live: self });
         self.walk.hunter.puro.crop = crop;
         ticked.map_err(|e| format!("{}.tick: {e:?}", puro::CROP_CLASS))
+    }
+
+    /// CropCircleController.login as a login listener (the class is one of
+    /// GameWorld.loginListeners when the class scan names it).
+    pub fn crop_login(&mut self, p: &P) -> Result<()> {
+        let crop = std::mem::take(&mut self.walk.hunter.puro.crop);
+        let result = crop.login(&mut Pur { live: self }, &p.node());
+        self.walk.hunter.puro.crop = crop;
+        result
     }
 
     /// ImpDefenderBehavior.tick of an imp defender (true: the kernel goes on).

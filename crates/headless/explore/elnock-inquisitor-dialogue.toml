@@ -1,0 +1,17 @@
+# Elnock Inquisitor in Puro-Puro (ElnockInquisitorDialogue,
+# docs/elnock-inquisitor-dialogue.md): without the scroll he offers one;
+# with it, the lecture, the trade (the exchange interface after the end)
+# and the free equipment (a fresh save has not had it).
+[[target]]
+npc = 6070
+at = [2590, 4313, 0]
+label = "no scroll"
+gains = [[11273, 1]]
+
+[[target]]
+npc = 6070
+at = [2590, 4313, 0]
+label = "scroll"
+inventory = [[0, 11273, 1]]
+gains = [[10010, 1], [11262, 1], [11260, 6]]
+reach = ["on you, setting the implings free.", "of the maze and get catching!"]

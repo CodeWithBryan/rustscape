@@ -1271,13 +1271,15 @@ the client-side player and NPC update decoders):
 
 - `traceone` (new) logs in: reply 2, index 1, the rebuild (162) and player
   updates. Its login tick is compared with the world-trace new-character
-  login tick: of the original's 394 entries after the reply, 47 come from
+  login tick: of the original's 394 entries after the reply, 46 come from
   calls answered as not ported (pinned by marker and count:
-  CropCircleController 1, FriendsListInterface 2, QuestRepository 44: the
+  FriendsListInterface 2, QuestRepository 44: the
   content classes' `getConfig` and `updateVarps` overrides; its other 60
   entries, the points varp and 59 configs, are native and kept when equal,
   byte for byte, to the next native entry; `FamiliarManager.login`'s three
-  varbits are native and compared); the
+  varbits are native and compared; CropCircleController.login's message
+  is native, compared up to the circle's name, which each world draws at
+  random); the
   231 entries before `reinitVarps` are equal in order, 185 byte for byte
   (LoginValidationPlugin's "Your debug mode is toggled to true." and
   MusicPlayer.play's track name with the " (62)" debug mode adds are now
@@ -1890,8 +1892,11 @@ reach with `dev = false`.
   spawner and impling behaviours' hooks dispatched on the NPC's id,
   ImplingClipper as `dispatch::IMPLING_CLIPPER`; docs/hunter.md) are live;
   Puro Puro's classes (`items/puro.rs`: PuroPuroPlugin's zone, wheat and
-  pushThrough, its PuroOptionHandler, CropCircleController and
-  ImpDefenderBehavior; docs/hunter.md "Live world" lists the deviations)
+  pushThrough, its PuroOptionHandler, CropCircleController with its login
+  message, and ImpDefenderBehavior; docs/hunter.md "Live world" lists the
+  deviations; ElnockInquisitorDialogue and its exchange interface 540 are a
+  content port, docs/elnock-inquisitor-dialogue.md, live_world `elnock` and
+  `elnockscroll`)
   and ImpBoxListener (`items/imp_box.rs`: the imp-in-a-box's banking, its
   release interface 478 and ImpBoxDialogueFile over the dialogue_dsl
   labeller) are live; an NPC's `faceLocation`

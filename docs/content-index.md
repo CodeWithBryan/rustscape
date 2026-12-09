@@ -52,6 +52,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | The Crafting Guild door and tanner trade (`CraftingGuildListeners` with `TheDoorDialogues`, a listener) | `world/content/asgarnia/crafting_guild_listeners.rs` | [crafting-guild-listeners.md](crafting-guild-listeners.md) | `crafting-guild-listeners` | 435 | `suite::content_listeners::asgarnia::crafting_guild_listeners` |
 | Fairy Aeryka (`FairyAerykaDialogue`, Puro-Puro) | `world/content/minigame/fairy_aeryka_dialogue.rs` | [fairy-aeryka-dialogue.md](fairy-aeryka-dialogue.md) | `fairy-aeryka-dialogue` | 304 | `suite::content_dialogues::minigame::fairy_aeryka_dialogue` |
 | Wandering impling (`WanderingImplingDialogue`, Puro-Puro) | `world/content/minigame/wandering_impling_dialogue.rs` | [wandering-impling-dialogue.md](wandering-impling-dialogue.md) | `wandering-impling-dialogue` | 429 | `suite::content_dialogues::minigame::wandering_impling_dialogue` |
+| Elnock Inquisitor (`ElnockInquisitorDialogue` with its exchange interface, Puro-Puro) | `world/content/minigame/elnock_inquisitor_dialogue.rs`, `world/live/ported/elnock_inquisitor_dialogue.rs` | [elnock-inquisitor-dialogue.md](elnock-inquisitor-dialogue.md) | `elnock-inquisitor-dialogue` | 1546 | `suite::content_dialogues::minigame::elnock_inquisitor_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

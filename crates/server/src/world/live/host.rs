@@ -1141,6 +1141,12 @@ impl login::Host<P> for Live {
                 e => login::Error::Exception(format!("HunterManager.login: {e:?}")),
             });
         }
+        if class == crate::world::hunter::puro::CROP_CLASS && self.walk.hunter.puro.installed {
+            // CropCircleController.login (super::items::puro).
+            return self.crop_login(p).map_err(|e| {
+                login::Error::Exception(format!("CropCircleController.login: {e:?}"))
+            });
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);

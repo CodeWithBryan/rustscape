@@ -304,6 +304,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .agility_ticket_button(&Self::p(p), b.button)
                 .map_err(ui);
         }
+        // ElnockExchangeInterfaceHandler on 540 (super::ported).
+        if plugin
+            .value::<super::ported::ElnockExchangePlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .elnock_exchange_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         let Some(plugin) = plugin.value::<registry::ComponentPlugin>().map(|p| *p) else {
             return Err(interfaces::Error::Binding(
                 "a component plugin this world did not register".into(),
