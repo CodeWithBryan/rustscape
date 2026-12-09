@@ -72,6 +72,9 @@ pub struct MagicWorld {
         P,
         crate::world::spells::plugins::Pulse<crate::world::ground_item::Handle>,
     )>,
+    /// The plugin pulse whose body is running (a lunar pulse's
+    /// `setDelay`).
+    pub current_plugin_pulse: Option<pulses::Handle>,
 }
 
 impl Default for MagicWorld {
@@ -84,6 +87,7 @@ impl Default for MagicWorld {
             teleporters: HashMap::new(),
             teleports: Vec::new(),
             plugin_pulses: Vec::new(),
+            current_plugin_pulse: None,
         }
     }
 }

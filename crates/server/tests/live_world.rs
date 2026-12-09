@@ -1989,6 +1989,7 @@ async fn drive(
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
                 "lunarplugins" => lunar_plugins_scenario(address, saves).await,
+                "lunarinventory" => lunar_inventory_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
@@ -2120,6 +2121,7 @@ async fn drive(
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
+    lunar_inventory_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
@@ -3595,6 +3597,99 @@ async fn lunar_plugins_scenario(address: std::net::SocketAddr, saves: &std::path
         .await;
     healer.writer.close(1000, "logout").await.unwrap();
     pal.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The lunar book's inventory spells through `world::spells::lunar` (the
+/// magic tab and the spell-on-item packet). `linvent` (magic 86, cooking
+/// 10) casts Plank Make on logs (the 70 coins, a plank, 90 experience),
+/// Humidify (both vials and the jug filled), Superglass Make (the sand and
+/// seaweed become molten glass), Hunter Kit (the kit), String Jewellery (the
+/// pulse strings the gold amulet, 4 crafting experience) and Bake Pie (the
+/// pulse bakes both redberry pies, 78 cooking experience each).
+async fn lunar_inventory_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let mut levels = LUNAR_DIPLOMACY_LEVELS.to_vec();
+    levels[1] = (6, 86);
+    levels.push((7, 10));
+    write_spell_save(
+        &players,
+        "linvent",
+        [3222, 3218, 0],
+        &[
+            (0, 9075, 11),
+            (1, 561, 1),
+            (2, 557, 27),
+            (3, 555, 16),
+            (4, 554, 17),
+            (5, 556, 10),
+            (6, 1511, 1),
+            (7, 995, 70),
+            (8, 229, 1),
+            (9, 229, 1),
+            (10, 1935, 1),
+            (11, 2321, 1),
+            (12, 2321, 1),
+            (13, 1673, 1),
+            (14, 1783, 1),
+            (15, 401, 1),
+        ],
+        &levels,
+        lunar_book,
+    );
+    let mut one = enter_welcomed(address, "linvent", 16).await;
+    let skill = |c: &Client, id: i32| c.skills.get(&id).map(|s| s.1).unwrap_or(0);
+    let magic = skill(&one, 6);
+    one.send(spell_on_item(430, 11, 6, 1511)).await;
+    one.until(Duration::from_secs(5), "Plank Make", |c| {
+        inventory_amount(c, 960) == 1
+            && inventory_amount(c, 1511) == 0
+            && inventory_amount(c, 995) == 0
+            && skill(c, 6) == magic + 90
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    one.send(button(430, 7)).await;
+    one.until(Duration::from_secs(5), "Humidify", |c| {
+        inventory_amount(c, 227) == 2
+            && inventory_amount(c, 1937) == 1
+            && inventory_amount(c, 229) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(button(430, 25)).await;
+    one.until(Duration::from_secs(5), "Superglass Make", |c| {
+        inventory_amount(c, 1775) >= 1
+            && inventory_amount(c, 1783) == 0
+            && inventory_amount(c, 401) == 0
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    one.send(button(430, 8)).await;
+    one.until(Duration::from_secs(5), "Hunter Kit", |c| {
+        inventory_amount(c, 11159) == 1
+    })
+    .await;
+    one.pump(Duration::from_secs(3)).await;
+    let crafting = skill(&one, 12);
+    one.send(button(430, 22)).await;
+    one.until(Duration::from_secs(10), "String Jewellery", |c| {
+        inventory_amount(c, 1692) == 1
+            && inventory_amount(c, 1673) == 0
+            && skill(c, 12) == crafting + 4
+    })
+    .await;
+    one.pump(Duration::from_secs(4)).await;
+    let cooking = skill(&one, 7);
+    one.send(button(430, 15)).await;
+    one.until(Duration::from_secs(15), "Bake Pie", |c| {
+        inventory_amount(c, 2325) == 2
+            && inventory_amount(c, 2321) == 0
+            && skill(c, 7) == cooking + 2 * 78
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 9075), 0, "every astral rune used");
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

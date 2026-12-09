@@ -12,7 +12,7 @@ use crate::world::spells::{
     modern::{self as m, Animation, Attr, Error, Graphics, Result},
     plugins as p,
 };
-use crate::world::{combat_pulse as cp, combat_swing as cs};
+use crate::world::{combat_pulse as cp, combat_swing as cs, content_api as api};
 
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -24,6 +24,20 @@ fn refuse<T>(what: &str) -> Result<T> {
 }
 
 impl ModernHost<'_> {
+    /// A ContentAPI call on the caster.
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::ported::content_api::LiveApi<'_>,
+            &super::ported::content_api::Node,
+        ) -> api::Result<T>,
+    ) -> Result<T> {
+        let node = self.live.content_api_player(&self.p.0).map_err(bind)?;
+        let result = self.live.with_content_api(|h| f(h, &node)).map_err(bind);
+        let p = self.p.clone();
+        self.live.inner.drain(&p);
+        result
+    }
     /// The player a service acts on.
     fn who(&self, who: Who<'_, Node>) -> Result<P> {
         match who {
@@ -203,19 +217,32 @@ impl l::Host for ModernHost<'_> {
         refuse("Settings.specialEnergy from the lunar book")
     }
     fn free_slots(&mut self) -> Result<i32> {
-        refuse("freeSlots from the lunar book")
+        self.api(|h, n| api::items::free_slots(h, n))
     }
-    fn remove_item(&mut self, _: i32, _: i32) -> Result<bool> {
-        refuse("removeItem from the lunar book")
+    fn remove_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI removeItem(player, Item(id, amount), INVENTORY).
+        self.api(|h, n| {
+            let item = api::new_item(h, id, amount, 1000)?;
+            api::items::remove_item(h, n, &api::Value::Node(item), api::Container::Inventory)
+        })
     }
-    fn random_double(&mut self, _: f64) -> Result<f64> {
-        refuse("RandomFunction.randomDouble from the lunar book")
+    fn random_double(&mut self, max: f64) -> Result<f64> {
+        crate::world::drop_tables::random::random_double(&mut self.live.inner.generators, max)
+            .map_err(bind)
     }
     fn animation_duration(&mut self, id: i32) -> Result<i32> {
         Ok(crate::world::animation::Animation::new(id).duration(&mut self.live.walk.animations))
     }
-    fn delay_entity(&mut self, _: i32) -> Result<()> {
-        refuse("delayEntity from the lunar book")
+    fn delay_entity(&mut self, ticks: i32) -> Result<()> {
+        // ContentAPI delayEntity: the script processor's delay, then lock.
+        let delay = self.live.inner.ticks.wrapping_add(ticks);
+        self.live
+            .inner
+            .canonical(&self.p)
+            .player
+            .scripts()
+            .set_delay(delay);
+        m::Host::lock(self, ticks)
     }
     fn send_graphics(&mut self, _: i32, _: [i32; 3]) -> Result<()> {
         refuse("Graphics.send from the lunar book")
@@ -248,8 +275,13 @@ impl l::Host for ModernHost<'_> {
         self.live.inner.drain(&p);
         sent
     }
-    fn pulse_delay(&mut self, _: i32) -> Result<()> {
-        refuse("a lunar pulse's delay")
+    fn pulse_delay(&mut self, ticks: i32) -> Result<()> {
+        // `delay = ...` inside the running pulse.
+        let Some(handle) = self.live.round.magic.current_plugin_pulse.clone() else {
+            return refuse("a pulse's delay outside its pulse");
+        };
+        handle.write().delay = ticks;
+        Ok(())
     }
     fn compost_bin(&mut self, _: &Node) -> Result<bool> {
         refuse("CompostBins.forObject from the lunar book")

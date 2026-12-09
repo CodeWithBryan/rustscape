@@ -859,7 +859,14 @@ pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option
         "lunar" => {
             use crate::world::spells::lunar::{self as l, Listener as L};
             match l::registered(button, kind)? {
-                L::Home | L::Teleport(_) => None,
+                L::Home
+                | L::Teleport(_)
+                | L::BakePie
+                | L::Humidify
+                | L::SuperglassMake
+                | L::StringJewellery
+                | L::PlankMake
+                | L::HunterKit => None,
                 _ => Some("this LunarListeners spell (its services are not bound yet)"),
             }
         }

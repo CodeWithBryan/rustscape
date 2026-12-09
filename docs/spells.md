@@ -44,7 +44,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 885 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 927 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -124,8 +124,14 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   cast on itself, Heal's eleven percent read before the target, the share
   spells' two `Consumables` lookups, their requirements checked without
   removal before the players and with removal after, and the dose index
-  `(ids - doses) + shared`. Run the live_world `lunarteleports` and
-  `lunarplugins` scenarios after changing any of these.
+  `(ids - doses) + shared`. For the inventory spells keep Bake Pie's
+  counter that never moves (the delay set at every pulse), String
+  Jewellery's `requires` inside each pulse (its own magic delay can throw
+  there), Superglass Make's weed walk in slot order with its 0.3 draw per
+  glass, Humidify's runes before `delayEntity`, and Plank Make's coins read
+  before their removal. Run the live_world `lunarteleports`,
+  `lunarplugins` and `lunarinventory` scenarios after changing any of
+  these.
 
 ## Overview
 
@@ -418,6 +424,13 @@ Pot Share for every dose of two potions each, the dose limit, nobody
 accepting aid, no local players, food, a vial, an untradeable potion, the
 other's potions and the runes.
 
+The inventory spells' `lunar-` cases run Bake Pie over the cooking levels
+and pies, with its pulses and runes running out; Humidify over every empty
+kind and none; Superglass Make over its draws, each missing ingredient, a
+full inventory and the runes; String Jewellery's pulses (with and without
+the ticks passing its own magic delay); Plank Make for each log at, below
+and above its price and on another item; Hunter Kit over its free slots.
+
 The `lunar-` cases of the modern-spells corpus run LunarListeners
 unchanged through `SpellListeners.run`: each teleport accepted, teleblocked
 and refused by the teleporter (and repeated within the magic delay), below
@@ -440,7 +453,12 @@ healing (`combat_pulse::Host::heal`), the caster's manual hit
 teleport opens is the ported `TeleotherInterface`. The plugins are cast by
 `spells::plugins` from the magic tab and the spell-on-player and
 spell-on-item packets; runecrafting's combination runes read the
-`spell:imbue` attribute Magic Imbue sets. Every other lunar service answers "not ported in the
+`spell:imbue` attribute Magic Imbue sets. The inventory spells add the
+ContentAPI `freeSlots` and `removeItem` (world/live/ported/content_api.rs),
+`randomDouble` on the world's generator, `delayEntity` (the script
+processor's delay, then the lock) and the running plugin pulse's delay
+(`MagicWorld::current_plugin_pulse`); their pulses run as the other
+plugin pulses do. Every other lunar service answers "not ported in the
 live world", and `modern_spells::other_registration` refuses those
 listeners by name before `requires` takes the runes.
 
@@ -464,6 +482,12 @@ within the delay is refused. Heal Other (the spell-on-player packet) moves
 three quarters of the caster's 50 hitpoints to a neighbour on 10 who
 accepts aid. Heal Group and the two potion share spells run the same
 bindings and are covered by the corpus only.
+
+The `lunarinventory` scenario casts, from one save, Plank Make on logs (70
+coins, a plank, 90 experience), Humidify (two vials and a jug filled),
+Superglass Make (molten glass), Hunter Kit (the kit), String Jewellery
+(its pulse strings a gold amulet, 4 crafting experience) and Bake Pie (its
+pulse bakes two redberry pies, 78 cooking experience each).
 
 ## Non-combat `MagicSpell` plugins (`spells::plugins`)
 
@@ -609,7 +633,8 @@ order, not `Container.remove` itself, which the inventory port covers.
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
 ported); the lunar book's listeners in the live world other than its
-teleports (each is refused by name until its services are bound); the house teleport's player-owned house
+teleports and inventory spells (each is refused by name until its services
+are bound); `HunterKitInteraction` (LunarData's "open" option on the kit); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery (only the lunar book
 registers one: Cure Plant, Monster Examine, Cure Other, Stat Spy, Fertile

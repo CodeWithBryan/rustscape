@@ -26,7 +26,10 @@ SCOPE = (
     "players entry, and the home teleport at Lunar Isle). The lunar MagicSpell classes (MagicImbueSpell, VengeanceSpell, "
     "HealSpell, StatBoostSpell, StatRestoreSpell) run unchanged through MagicSpell.castSpell (lunar- cases): the caster's "
     "and other players' hitpoints, settings and activity, the local players and the Consumables lookup and potion "
-    "effects are recording stand-ins answering from the case."
+    "effects are recording stand-ins answering from the case. LunarListeners' inventory spells (lunar- cases: Bake Pie and "
+    "String Jewellery with their pulses, Humidify, Superglass Make with its draws, Plank Make, Hunter Kit) run over "
+    "the unchanged CookableItems and LunarData with freeSlots, removeItem, animation durations and the draws answered "
+    "from the case."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -671,10 +674,87 @@ def lunar_plugin_cases():
     return cases
 
 
+PIES = {2321: "Uncooked berry pie", 2319: "Uncooked meat pie", 7168: "Raw mud pie", 2317: "Uncooked apple pie",
+        7186: "Raw fish pie", 7216: "Raw summer pie", 2325: "Redberry pie"}
+INVENTORY_NAMES = dict(LUNAR_NAMES, **{str(k): v for k, v in PIES.items()}, **{
+    "2327": "Meat pie", "7170": "Mud pie", "2323": "Apple pie", "7188": "Fish pie", "7218": "Summer pie",
+    "385": "Shark", "229": "Vial", "227": "Vial of water", "1925": "Bucket", "1929": "Bucket of water", "1935": "Jug",
+    "1937": "Jug of water", "1831": "Waterskin(0)", "1823": "Waterskin(4)", "1980": "Empty cup", "4458": "Cup of water",
+    "5331": "Watering can", "5340": "Watering can(8)", "1783": "Bucket of sand", "1781": "Soda ash", "401": "Seaweed",
+    "10978": "Swamp weed", "1775": "Molten glass", "1673": "Gold amulet", "1692": "Gold amulet", "1675": "Sapphire amulet",
+    "1694": "Sapphire amulet", "4082": "Salve shard", "4081": "Salve amulet", "1714": "Unstrung symbol",
+    "1716": "Unblessed symbol", "1511": "Logs", "960": "Plank", "1521": "Oak logs", "8778": "Oak plank",
+    "6333": "Teak logs", "8780": "Teak plank", "6332": "Mahogany logs", "8782": "Mahogany plank", "995": "Coins",
+    "11159": "Hunter kit"})
+
+
+def istate(**changes):
+    base = dict(names=INVENTORY_NAMES, levels={"6": 99, "7": 30, "12": 99}, freeSlots=10)
+    base.update(changes)
+    return plugin_state(**base)
+
+
+def lunar_inventory_cases():
+    cases = []
+    runes = LUNAR_RUNES
+    # Bake Pie: the pies the cooking level allows, a pulse per pie, the runes at each.
+    pies = inv((2321, 1), (SHARK, 1), (2319, 1), (7216, 1), (2317, 1), *runes)
+    cases.append(dict(id="lunar-pie", state=istate(inv=pies, durations={"4413": 3}),
+                      ops=[lrun(15), PULSE, PULSE, PULSE, PULSE, PULSE]))
+    cases.append(dict(id="lunar-pie-one", state=istate(inv=inv((7168, 1), *runes)), ops=[lrun(15), PULSE, PULSE]))
+    cases.append(dict(id="lunar-pie-none", state=istate(inv=inv((SHARK, 1), (2325, 1), *runes)), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-level", state=istate(inv=inv((7186, 1), *runes), levels={"6": 99, "7": 46}), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-magic", state=istate(inv=inv((2321, 1), *runes), levels={"6": 64, "7": 30}), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-runes", state=istate(inv=inv((2321, 1), (ASTRAL, 1), (FIRE, 5), (WATER, 3))), ops=[lrun(15)]))
+    cases.append(dict(id="lunar-pie-runes-out", state=istate(inv=inv((2321, 1), (2319, 1), (ASTRAL, 1), (FIRE, 5), (WATER, 4))),
+                      ops=[lrun(15), PULSE, PULSE, PULSE]))
+    # Humidify: every empty in the inventory, then none.
+    empties = inv((229, 1), (1925, 1), (SHARK, 1), (1935, 1), (1831, 1), (1980, 1), (5331, 1), (229, 1), *runes)
+    cases.append(dict(id="lunar-humidify", state=istate(inv=empties, durations={"6294": 4}), ops=[lrun(7), lrun(7)]))
+    cases.append(dict(id="lunar-humidify-none", state=istate(inv=inv((SHARK, 1), (227, 1), *runes)), ops=[lrun(7)]))
+    cases.append(dict(id="lunar-humidify-runes", state=istate(inv=inv((229, 1), (ASTRAL, 1), (WATER, 2), (FIRE, 1))), ops=[lrun(7)]))
+    # Superglass Make: the weeds and sand, the 30% draws, missing ingredients.
+    glass = inv((1783, 1), (1781, 1), (1783, 1), (401, 1), (1783, 1), (10978, 1), (1783, 1), *runes)
+    cases.append(dict(id="lunar-glass", state=istate(inv=glass, doubles=[0.1, 0.3, 0.29999]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-weed", state=istate(inv=inv((1781, 1), (1781, 1), (1783, 1), *runes), doubles=[0.9]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-nosand", state=istate(inv=inv((1781, 1), *runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-noweed", state=istate(inv=inv((1783, 1), *runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-nothing", state=istate(inv=inv(*runes)), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-full", state=istate(inv=inv((1783, 1), (401, 1), *runes), space=False, doubles=[0.5]), ops=[lrun(25)]))
+    cases.append(dict(id="lunar-glass-runes", state=istate(inv=inv((1783, 1), (401, 1), (ASTRAL, 2), (FIRE, 6), (AIR, 9))), ops=[lrun(25)]))
+    # String Jewellery: a pulse per amulet, the requirements again in each.
+    amulets = inv((1673, 1), (SHARK, 1), (1675, 1), (4082, 1), (1714, 1), *runes)
+    cases.append(dict(id="lunar-string", state=istate(inv=amulets, durations={"4412": 2}),
+                      ops=[lrun(22), PULSE, PULSE, PULSE, PULSE, PULSE]))
+    cases.append(dict(id="lunar-string-none", state=istate(inv=inv((SHARK, 1), *runes)), ops=[lrun(22), PULSE]))
+    cases.append(dict(id="lunar-string-runes-out", state=istate(inv=inv((1673, 1), (1675, 1), (ASTRAL, 2), (EARTH, 10), (WATER, 5))),
+                      ops=[lrun(22), PULSE, PULSE]))
+    cases.append(dict(id="lunar-string-level", state=istate(inv=inv((1673, 1), *runes), levels={"6": 79}), ops=[lrun(22)]))
+    # The pulse's requires meets the magic delay its own cast set until the ticks pass it.
+    cases.append(dict(id="lunar-string-ticks", state=istate(inv=amulets, durations={"4412": 2}),
+                      ops=[lrun(22), PULSE, setop(ticks=104), PULSE, PULSE, setop(ticks=108), PULSE, setop(ticks=112), PULSE,
+                           setop(ticks=116), PULSE]))
+    # Plank Make: each log, the price, the coins, a log of no plank.
+    for log, price in [(1511, 70), (1521, 175), (6333, 350), (6332, 1050)]:
+        for coins in [price - 1, price, 2000]:
+            cases.append(dict(id=f"lunar-plank-{log}-{coins}", state=istate(inv=inv((log, 1), (995, coins), *runes)),
+                              ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-shark", state=istate(inv=inv((SHARK, 1), (995, 2000), *runes)), ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-runes", state=istate(inv=inv((1511, 1), (995, 2000), (ASTRAL, 2), (NATURE, 1), (EARTH, 14))),
+                      ops=[lrun(11, ITEM, item(0))]))
+    cases.append(dict(id="lunar-plank-none", state=istate(inv=inv((1511, 1), (995, 2000), *runes)), ops=[lrun(11)]))
+    # Hunter Kit: the free slots, the kit added or not.
+    for free in [0, 1, 5]:
+        cases.append(dict(id=f"lunar-kit-{free}", state=istate(inv=inv(*runes), freeSlots=free), ops=[lrun(8)]))
+    cases.append(dict(id="lunar-kit-nospace", state=istate(inv=inv(*runes), space=False), ops=[lrun(8)]))
+    cases.append(dict(id="lunar-kit-runes", state=istate(inv=inv((ASTRAL, 2), (EARTH, 1))), ops=[lrun(8)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
-            + lunar_teleport_cases() + lunar_plugin_cases())
+            + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases())
 
 
 def census(out):

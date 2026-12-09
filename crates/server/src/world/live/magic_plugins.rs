@@ -563,7 +563,9 @@ impl Live {
             live: self,
             p: player.clone(),
         };
+        h.live.round.magic.current_plugin_pulse = Some(handle.clone());
         let result = p::pulse(&mut h, &mut task);
+        self.round.magic.current_plugin_pulse = None;
         self.drain_all();
         if matches!(result, Ok(false)) {
             self.round.magic.plugin_pulses.push((handle, player, task));
