@@ -43,6 +43,9 @@ pub struct HouseWorld {
         super::P,
         crate::world::construction::chapel::Offering,
     )>,
+    /// LecternPlugin's, TeleTabInterface's and TelescopePlugin's running
+    /// pulses (super::study).
+    pub study: Vec<(crate::pulses::Handle, super::P, super::study::StudyTask)>,
 }
 
 /// The parse's host inside a load: the regions are kept for the world.

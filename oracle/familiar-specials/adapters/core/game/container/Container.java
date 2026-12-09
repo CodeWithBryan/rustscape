@@ -1,7 +1,36 @@
 package core.game.container;
 import core.game.node.item.Item;
-// Compiled for the configureFamiliar handlers only (never run by the driver).
+import oracle.W;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+// A player's inventory or equipment: each member records one event named after the native specials::Host method and
+// answers from the case ("inventories" and "equipment" by owner key, "freeSlots", "removeFails", "addFails").
 public class Container {
-    public boolean remove(Item item) { throw new UnsupportedOperationException(); }
-    public boolean add(Item item) { throw new UnsupportedOperationException(); }
+    private final String owner, kind;
+    public Container(String owner, String kind) { this.owner = owner; this.kind = kind; }
+    private static Item item(Object v) {
+        if (v == null) return null;
+        JSONArray a = (JSONArray) v;
+        return new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+    }
+    public Item[] toArray() {
+        W.emit(kind, owner);
+        JSONObject all = (JSONObject) W.state.get("inventories");
+        JSONArray items = all == null ? null : (JSONArray) all.get(owner);
+        Item[] out = new Item[items == null ? 0 : items.size()];
+        for (int i = 0; i < out.length; i++) out[i] = item(items.get(i));
+        return out;
+    }
+    public Item get(int slot) {
+        W.emit(kind + "_get", owner, slot);
+        JSONObject all = (JSONObject) W.state.get("equipment");
+        JSONObject slots = all == null ? null : (JSONObject) all.get(owner);
+        return slots == null ? null : item(slots.get(String.valueOf(slot)));
+    }
+    public int freeSlots() { W.emit("free_slots", owner); return W.number("freeSlots", 28); }
+    public boolean remove(Item item) { W.emit(kind + "_remove", owner, item.getId(), item.getAmount()); return !W.flag("removeFails"); }
+    public boolean add(Item... items) {
+        for (Item item : items) W.emit(kind + "_add", owner, item.getId(), item.getAmount());
+        return !W.flag("addFails");
+    }
 }

@@ -1,11 +1,13 @@
 //! Native replay of the combat familiar special corpus: the case's declared
 //! state answers every query as the oracle's recording world does, and every
 //! recorded call is logged in the same form.
+use rs09_game_core::random::JavaRandom;
 use rs09_server::world::summoning::specials::{
     self, Anim, Class, Element, Error, Gaze, Gfx, Host, Item, Loc, Metal, NodeKind, Priority,
-    Projectile, ProjectileKind, Result, SpecialPulse, Style,
+    Projectile, ProjectileKind, Result, SpecialPulse, Style, Void,
 };
 use serde_json::{Map, Value, json};
+use std::collections::HashMap;
 
 pub struct World {
     state: Map<String, Value>,
@@ -13,6 +15,12 @@ pub struct World {
     pulses: Vec<SpecialPulse<String>>,
     draws: Vec<i64>,
     charged: bool,
+    fields: HashMap<&'static str, i32>,
+    last: Option<SpecialPulse<String>>,
+    /// The owner's int attributes (`"fruitBat"` seeds "fruit-bat").
+    attributes: HashMap<String, i32>,
+    /// `Collections.shuffle`'s generator, seeded with `"shuffleSeed"`.
+    shuffle: JavaRandom,
 }
 
 fn class(name: &str) -> Class {
@@ -71,6 +79,17 @@ fn class(name: &str) -> Class {
         "UnicornStallionNPC" => Class::UnicornStallion,
         "SpiritTzKihNPC" => Class::SpiritTzKih,
         "SmokeDevilNPC" => Class::SmokeDevil,
+        "RavenousLocustNPC" => Class::RavenousLocust,
+        "SpiritScorpionNPC" => Class::SpiritScorpion,
+        "GiantChinchompaNPC" => Class::GiantChinchompa,
+        "ForgeRegentNPC" => Class::ForgeRegent,
+        "VoidRavagerNPC" => Class::Void(Void::Ravager),
+        "VoidShifterNPC" => Class::Void(Void::Shifter),
+        "VoidSpinnerNPC" => Class::Void(Void::Spinner),
+        "VoidTorcherNPC" => Class::Void(Void::Torcher),
+        "SpiritSpiderNPC" => Class::SpiritSpider,
+        "MacawNPC" => Class::Macaw,
+        "FruitBatNPC" => Class::FruitBat,
         other => panic!("{other}"),
     }
 }
@@ -94,6 +113,7 @@ fn style(s: Style) -> &'static str {
     match s {
         Style::Melee => "MELEE",
         Style::Magic => "MAGIC",
+        Style::Range => "RANGE",
     }
 }
 
@@ -240,6 +260,7 @@ impl Host for World {
         let kind = match p.kind {
             ProjectileKind::Magic => "magic",
             ProjectileKind::Ranged => "ranged",
+            ProjectileKind::Create => "create",
         };
         self.emit(json!([
             "projectile",
@@ -474,10 +495,173 @@ impl Host for World {
         }
         Ok(self.flag("canCombatSpecial"))
     }
+    fn send_chat(&mut self, entity: &String, text: &str) -> Result<()> {
+        self.emit(json!(["send_chat", entity, text]));
+        Ok(())
+    }
+    fn execute_special_move(&mut self, node: Option<&String>) -> Result<bool> {
+        self.emit(json!(["execute_special_move", node]));
+        Ok(self.flag("execute"))
+    }
+    fn dismiss(&mut self) -> Result<()> {
+        self.emit(json!(["dismiss"]));
+        Ok(())
+    }
+    fn set_charged(&mut self, charged: bool) -> Result<()> {
+        self.emit(json!(["set_charged", charged]));
+        self.charged = charged;
+        Ok(())
+    }
+    fn lock_indefinitely(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["lock_indefinitely", entity]));
+        Ok(())
+    }
+    fn unlock(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["unlock", entity]));
+        Ok(())
+    }
+    fn set_teleport_location(&mut self, entity: &String, l: Loc) -> Result<()> {
+        self.emit(json!(["set_teleport_location", entity, l[0], l[1], l[2]]));
+        Ok(())
+    }
+    fn ticks(&mut self) -> Result<i32> {
+        self.emit(json!(["ticks"]));
+        Ok(self.number("ticks", 0))
+    }
+    fn field(&mut self, name: &'static str) -> Result<i32> {
+        Ok(self.fields.get(name).copied().unwrap_or(0))
+    }
+    fn set_field(&mut self, name: &'static str, value: i32) -> Result<()> {
+        self.fields.insert(name, value);
+        Ok(())
+    }
+    fn inventory(&mut self, player: &String) -> Result<Vec<Option<Item>>> {
+        self.emit(json!(["inventory", player]));
+        Ok(self
+            .state
+            .get("inventories")
+            .and_then(|v| v.get(player.as_str()))
+            .and_then(Value::as_array)
+            .map(|items| items.iter().map(item_of).collect())
+            .unwrap_or_default())
+    }
+    fn inventory_remove(&mut self, player: &String, item: Item) -> Result<bool> {
+        self.emit(json!(["inventory_remove", player, item.id, item.amount]));
+        Ok(!self.flag("removeFails"))
+    }
+    fn inventory_add(&mut self, player: &String, item: Item) -> Result<bool> {
+        self.emit(json!(["inventory_add", player, item.id, item.amount]));
+        Ok(!self.flag("addFails"))
+    }
+    fn free_slots(&mut self, player: &String) -> Result<i32> {
+        self.emit(json!(["free_slots", player]));
+        Ok(self.number("freeSlots", 28))
+    }
+    fn equipment(&mut self, player: &String, slot: i32) -> Result<Option<Item>> {
+        self.emit(json!(["equipment_get", player, slot]));
+        Ok(self
+            .state
+            .get("equipment")
+            .and_then(|v| v.get(player.as_str()))
+            .and_then(|v| v.get(slot.to_string()))
+            .and_then(item_of))
+    }
+    fn equipment_remove(&mut self, player: &String, item: Item) -> Result<bool> {
+        self.emit(json!(["equipment_remove", player, item.id, item.amount]));
+        Ok(!self.flag("removeFails"))
+    }
+    fn consumable(&mut self, id: i32) -> Result<bool> {
+        self.emit(json!(["consumable", id]));
+        Ok(self
+            .state
+            .get("consumables")
+            .and_then(Value::as_array)
+            .is_some_and(|ids| ids.contains(&json!(id))))
+    }
+    fn item_name(&mut self, id: i32) -> Result<String> {
+        self.emit(json!(["item_name", id]));
+        Ok(self
+            .state
+            .get("names")
+            .and_then(|v| v.get(id.to_string()))
+            .and_then(Value::as_str)
+            .unwrap_or("null")
+            .to_owned())
+    }
+    fn positioned_graphic(
+        &mut self,
+        _player: &String,
+        id: i32,
+        height: i32,
+        delay: i32,
+        l: Loc,
+    ) -> Result<()> {
+        self.emit(json!([
+            "positioned_graphic",
+            id,
+            height,
+            delay,
+            l[0],
+            l[1],
+            l[2]
+        ]));
+        Ok(())
+    }
+    fn teleport_permitted(&mut self, l: Loc) -> Result<bool> {
+        self.emit(json!(["teleport_permitted", l[0], l[1], l[2]]));
+        Ok(!self
+            .state
+            .get("blocked")
+            .and_then(Value::as_array)
+            .is_some_and(|tiles| tiles.contains(&json!([l[0], l[1], l[2]]))))
+    }
+    fn animate_delayed(&mut self, entity: &String, a: Anim, delay: i32) -> Result<()> {
+        self.emit(json!(["animate_delayed", entity, anim(a), delay]));
+        Ok(())
+    }
+    fn attribute_int(&mut self, _player: &String, key: &str, default: i32) -> Result<i32> {
+        Ok(self.attributes.get(key).copied().unwrap_or(default))
+    }
+    fn set_attribute_int(&mut self, player: &String, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["set_attribute", player, key, value]));
+        self.attributes.insert(key.to_owned(), value);
+        Ok(())
+    }
+    fn shuffle_draw(&mut self, bound: i32) -> Result<i32> {
+        self.shuffle.next_bound(bound).ok_or(Error::Index)
+    }
     fn submit(&mut self, delay: i32, pulse: SpecialPulse<String>) -> Result<()> {
         self.emit(json!(["submit", delay]));
         self.pulses.push(pulse);
         Ok(())
+    }
+}
+
+/// A declared `[id, amount]` (null: no item).
+fn item_of(v: &Value) -> Option<Item> {
+    let a = v.as_array()?;
+    Some(Item::new(
+        a[0].as_i64().unwrap() as i32,
+        a[1].as_i64().unwrap() as i32,
+    ))
+}
+
+/// The case's declared battle state for `adjustPlayerBattle`.
+fn battle(state: &Map<String, Value>) -> specials::Battle<String> {
+    let b = &state["battle"];
+    specials::Battle {
+        style: b.get("style").and_then(Value::as_str).map(|s| match s {
+            "MELEE" => Style::Melee,
+            "MAGIC" => Style::Magic,
+            _ => Style::Range,
+        }),
+        weapon: b.get("weapon").and_then(Value::as_array).map(|w| {
+            (
+                w[0].as_i64().unwrap() as i32,
+                w[1].as_str().unwrap().to_owned(),
+            )
+        }),
+        victim: b.get("victim").and_then(Value::as_str).map(str::to_owned),
     }
 }
 
@@ -496,7 +680,16 @@ pub fn replay(case: &Value) -> Value {
         pulses: Vec::new(),
         draws,
         charged: false,
+        fields: HashMap::new(),
+        last: None,
+        attributes: HashMap::new(),
+        shuffle: JavaRandom::new(0),
     };
+    w.shuffle = JavaRandom::new(i64::from(w.number("shuffleSeed", 0)));
+    if w.state.get("fruitBat").is_some() {
+        let value = w.number("fruitBat", 0);
+        w.attributes.insert("fruit-bat".to_owned(), value);
+    }
     w.charged = w.flag("charged");
     let class = class(case["class"].as_str().unwrap());
     let id = case["id"].as_i64().unwrap();
@@ -505,7 +698,12 @@ pub fn replay(case: &Value) -> Value {
     for op in case["ops"].as_array().unwrap() {
         w.trace.clear();
         let result: Result<Value> = match op["op"].as_str().unwrap() {
-            "construct" => {
+            "construct" => 'construct: {
+                // The prototype's field initializers (its super call
+                // records nothing without an owner).
+                if let Err(e) = specials::constructed(&mut w, class) {
+                    break 'construct Err(e);
+                }
                 let c = class.construction();
                 w.emit(json!([
                     "familiar",
@@ -521,6 +719,9 @@ pub fn replay(case: &Value) -> Value {
                 if let Some(items) = &c.forager {
                     w.emit(json!(["forager", items]));
                 }
+                if let Err(e) = specials::constructed(&mut w, class) {
+                    break 'construct Err(e);
+                }
                 let boosts: Vec<Value> =
                     c.boosts.iter().map(|(s, b)| json!([s, bits(*b)])).collect();
                 Ok(json!([
@@ -534,6 +735,8 @@ pub fn replay(case: &Value) -> Value {
             "special" => specials::special_move(&mut w, class, target.as_ref()).map(Value::from),
             "passive" => specials::passive_action(&mut w, class).map(|()| Value::Null),
             "produce" => specials::produce_random(&mut w, class).map(Value::from),
+            // ((Forager) familiar).getRandom(): a cast for any other class.
+            "random" if !class.is_forager() => Err(Error::Cast),
             "random" => Ok(json!(class.forager_random())),
             "text" => Ok(json!(specials::text(class))),
             "charged" => specials::is_charged(&mut w, class).map(Value::from),
@@ -559,9 +762,20 @@ pub fn replay(case: &Value) -> Value {
                     Err(Error::Binding("index".into()))
                 } else {
                     let p = w.pulses.remove(0);
+                    w.last = Some(p.clone());
                     specials::pulse(&mut w, &p).map(Value::from)
                 }
             }
+            "again" => match w.last.clone() {
+                None => Err(Error::Null),
+                Some(p) => specials::pulse(&mut w, &p).map(Value::from),
+            },
+            "adjust" => {
+                let b = battle(&w.state);
+                specials::adjust_player_battle(&mut w, class, &b).map(|()| Value::Null)
+            }
+            "tick" => specials::familiar_tick(&mut w, class).map(|()| Value::Null),
+            "attack" => specials::on_attack(&mut w, class).map(|()| Value::Null),
             other => panic!("{other}"),
         };
         let (value, error) = match result {

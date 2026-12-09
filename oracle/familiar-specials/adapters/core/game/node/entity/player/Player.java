@@ -5,9 +5,15 @@ import oracle.W;
 public class Player extends Entity {
     public final java.util.Map<String, Object> attributes = new java.util.HashMap<>();
     @SuppressWarnings("unchecked")
+    public void setAttribute(String name, Object value) { W.emit("set_attribute", key, name, value); attributes.put(name, value); }
     public <T> T getAttribute(String name, T fail) { Object v = attributes.get(name); return v == null ? fail : (T) v; }
-    public core.game.container.Container getInventory() { throw new UnsupportedOperationException(); }
+    public core.game.container.Container getInventory() { return new core.game.container.Container(key, "inventory"); }
+    public core.game.container.Container getEquipment() { return new core.game.container.Container(key, "equipment"); }
     public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { throw new UnsupportedOperationException(); }
+    public AchievementDiaryManager getAchievementDiaryManager() { throw new UnsupportedOperationException(); }
+    public static final class AchievementDiaryManager {
+        public void finishTask(Player player, core.game.node.entity.player.link.diary.DiaryType type, int level, int task) { throw new UnsupportedOperationException(); }
+    }
     public void sendMessage(String text) { W.emit("message", key, text); }
     public Settings getSettings() { return new Settings(this); }
     public static final class Settings {
@@ -21,5 +27,8 @@ public class Player extends Entity {
         private final Player p;
         Dispatch(Player p) { this.p = p; }
         public void sendMessage(String text) { W.emit("message", p.key, text); }
+        public void sendPositionedGraphic(int id, int height, int delay, core.game.world.map.Location l) {
+            W.emit("positioned_graphic", id, height, delay, l.getX(), l.getY(), l.getZ());
+        }
     }
 }

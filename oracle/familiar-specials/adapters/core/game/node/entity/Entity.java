@@ -11,6 +11,7 @@ public abstract class Entity extends Node {
     public boolean faceTemporary(Entity entity, Entity reset, int ticks) { W.emit("face_temporary", key, W.key(entity), W.key(reset), ticks); return true; }
     public boolean visualize(Animation animation, Graphics graphics) { W.emit("visualize", key, W.anim(animation), W.gfx(graphics)); return true; }
     public boolean animate(Animation animation) { W.emit("animate", key, W.anim(animation)); return true; }
+    public boolean animate(Animation animation, int delay) { W.emit("animate_delayed", key, W.anim(animation), delay); return true; }
     public boolean graphics(Graphics graphics) { W.emit("graphics", key, W.gfx(graphics), 0); return true; }
     public boolean graphics(Graphics graphics, int delay) { W.emit("graphics", key, W.gfx(graphics), delay); return true; }
     public final Skills skills = new Skills(this);
@@ -19,5 +20,13 @@ public abstract class Entity extends Node {
     public core.game.node.entity.combat.Properties getProperties() { return new core.game.node.entity.combat.Properties(this); }
     public void faceLocation(core.game.world.map.Location l) { W.emit("face_location", key, l.getX(), l.getY(), l.getZ()); }
     public boolean isPoisonImmune() { return false; }
+    public void lock() { W.emit("lock_indefinitely", key); }
+    public void unlock() { W.emit("unlock", key); }
+    public boolean sendChat(String text) { W.emit("send_chat", key, text); return true; }
+    public void onAttack(Entity target) { }
+    public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
+    public void moveStep() { throw new UnsupportedOperationException(); }
+    public ZoneMonitor getZoneMonitor() { throw new UnsupportedOperationException(); }
+    public static final class ZoneMonitor { public boolean isInZone(String name) { throw new UnsupportedOperationException(); } }
     public void lock(int ticks) { W.emit("lock", key, ticks); }
 }
