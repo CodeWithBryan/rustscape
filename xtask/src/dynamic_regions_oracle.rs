@@ -195,6 +195,28 @@ pub fn export_and_run(root: &Path, args: &[String], name: &str) -> Result<()> {
             objects.extend(13344..=13355);
             // The study's lecterns and telescopes (LecternPlugin, TelescopePlugin).
             objects.extend(13642..=13658);
+            // The portal chamber's directed portals and frames (PortalChamberPlugin).
+            objects.extend(13615..=13641);
+            // The workbenches, clockmaker's benches and stools (WorkbenchListeners,
+            // StaySeated) and the parlour's crude chair (FlatpackListener).
+            objects.extend(13704..=13720);
+            objects.extend(13581..=13588);
+            // The staircases, the dungeon entrance, the oubliette's ladders and
+            // the trapdoors with their open forms (StaircasePlugin).
+            objects.extend(13497..=13506);
+            objects.insert(13409);
+            objects.extend(13328..=13330);
+            objects.extend(13675..=13680);
+            // The seats (ChairBenchPlugin: chairs, benches, thrones) and the
+            // fireplaces with their lit forms (FireplacePlugin).
+            objects.extend(13581..=13587);
+            objects.extend(13300..=13306);
+            objects.extend(13665..=13671);
+            objects.extend(13609..=13614);
+            // The bedroom's clocks, dressers and wardrobes (ClockPlugin,
+            // ShavingStandHandler, WardrobeHandler) and the combat rings.
+            objects.extend(13155..=13171);
+            objects.extend(13129..=13137);
         }
         let mut exported = BTreeMap::new();
         for id in regions {
