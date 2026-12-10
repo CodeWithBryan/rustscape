@@ -24,13 +24,18 @@
 //!   shadow lowers Attack and smoke poisons. Multi-target ancient spells
 //!   take their targets from `findMultihitTargets`.
 //!
-//! What is refused by name (see docs/live-world.md): NPC casters'
-//! `DefaultCombatSpell` and the listeners' house teleport
+//! NPCs cast too: an NPC's `properties.spell` and `autocastSpell` are
+//! [`NpcSpell`]s on its row (set by `configure()` and the NPC classes); a
+//! `DefaultCombatSpell` object is built into the registry when first read
+//! ([`Live::npc_spell_key`]).
+//!
+//! What is refused by name (see docs/live-world.md): the listeners' house teleport
 //! (super::modern_spells); the non-combat `MagicSpell` plugins (every
 //! book's) are cast through super::magic_plugins. The events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
 //! super::events. An NPC's prayer points are not kept in its
 //! row, so Saradomin Strike's drain of an NPC is a named skip.
 use super::{P, host::Live, inner::Inner};
+use crate::startup::npcs::NpcSpell;
 use crate::{
     definitions::item::Shared,
     inventory::item::{Handle as ItemHandle, Item},
@@ -64,6 +69,8 @@ pub struct MagicWorld {
     pub teleporters: HashMap<usize, Manager<P>>,
     /// The teleport pulses submitted to the world runner.
     pub teleports: Vec<TeleportPulse<P>>,
+    /// Each NPC's current `DefaultCombatSpell` object (its registry key).
+    pub npc_defaults: HashMap<usize, SpellKey>,
     /// The non-combat plugins' pulses (super::magic_plugins), by their
     /// pulse object, with the caster.
     pub plugin_pulses: Vec<(
@@ -86,6 +93,7 @@ impl Default for MagicWorld {
                 .into_iter()
                 .map(|(book, button, spell)| ((book, button), spell))
                 .collect(),
+            npc_defaults: HashMap::new(),
             teleporters: HashMap::new(),
             teleports: Vec::new(),
             plugin_pulses: Vec::new(),
@@ -212,6 +220,10 @@ impl Live {
 
     /// The registered spell at a persisted (book ordinal, id) pair.
     pub(crate) fn spell_key(&self, book: i32, id: i32) -> Option<SpellKey> {
+        if id < 0 {
+            // The NPCs' DefaultCombatSpell objects (no book registers them).
+            return None;
+        }
         let book = *SpellBook::ALL.get(usize::try_from(book).ok()?)?;
         self.round
             .magic
@@ -220,8 +232,59 @@ impl Live {
             .then_some((book, id))
     }
 
-    /// `properties.getSpell()` of a player.
+    /// The registry key of an NPC's spell object ([`NpcSpell`]). A
+    /// `DefaultCombatSpell` is built from the NPC's magic animation and
+    /// combat graphics the first time it is read, under a key of its own
+    /// (a negative button, which no book registers); the NPC's previous
+    /// default spell object is dropped then (`configure()` replaced it).
+    pub(crate) fn npc_spell_key(&mut self, npc: &P, spell: NpcSpell) -> cs::Result<SpellKey> {
+        match spell {
+            NpcSpell::Book(book, button) => Ok((book, button)),
+            NpcSpell::Default(serial) => {
+                let key = (
+                    SpellBook::Modern,
+                    i32::try_from(serial).map_or(i32::MIN, |n| n.wrapping_neg()),
+                );
+                if self.round.magic.registry.contains_key(&key) {
+                    return Ok(key);
+                }
+                let made = self
+                    .with_spells(|h| sp::default_combat_spell(h, npc))
+                    .map_err(|e| cs::Error::Binding(format!("new DefaultCombatSpell: {e:?}")))?;
+                if let Some(old) = self.round.magic.npc_defaults.insert(npc.node(), key) {
+                    self.round.magic.registry.remove(&old);
+                }
+                self.round.magic.registry.insert(key, made);
+                Ok(key)
+            }
+        }
+    }
+
+    /// Drops an NPC's `DefaultCombatSpell` object (the NPC was cleared).
+    pub(crate) fn forget_npc_spells(&mut self, node: usize) {
+        if let Some(old) = self.round.magic.npc_defaults.remove(&node) {
+            self.round.magic.registry.remove(&old);
+        }
+    }
+
+    /// An NPC's `properties.spell` or `properties.autocastSpell`.
+    fn npc_spell(&mut self, p: &P, autocast: bool) -> cs::Result<Option<SpellKey>> {
+        let Some(row) = self.inner.npcs.rows.get(&p.node()) else {
+            return Ok(None);
+        };
+        let spell = if autocast {
+            row.properties.autocast
+        } else {
+            row.properties.spell
+        };
+        spell.map(|s| self.npc_spell_key(p, s)).transpose()
+    }
+
+    /// `properties.getSpell()` of a player or an NPC.
     pub(crate) fn selected_spell(&mut self, p: &P) -> cs::Result<Option<SpellKey>> {
+        if self.inner.is_npc_node(p.node()) {
+            return self.npc_spell(p, false);
+        }
         if !self.inner.is_player_node(p.node()) {
             return Ok(None);
         }
@@ -238,8 +301,12 @@ impl Live {
         }
     }
 
-    /// `properties.getAutocastSpell()` of a player (the persisted autocast).
+    /// `properties.getAutocastSpell()` of a player (the persisted autocast)
+    /// or an NPC.
     pub(crate) fn autocast_key(&mut self, p: &P) -> cs::Result<Option<SpellKey>> {
+        if self.inner.is_npc_node(p.node()) {
+            return self.npc_spell(p, true);
+        }
         if !self.inner.is_player_node(p.node()) {
             return Ok(None);
         }
@@ -482,6 +549,10 @@ impl sp::Host for SpellHost<'_> {
             .expect("a registered spell")
     }
     fn registered(&self, book: SpellBook, button: i32) -> Option<SpellKey> {
+        if button < 0 {
+            // The NPCs' DefaultCombatSpell objects are not registered.
+            return None;
+        }
         self.live
             .round
             .magic
@@ -704,16 +775,42 @@ impl sp::Host for SpellHost<'_> {
     }
     fn projectile_magic(
         &mut self,
-        _: &P,
-        _: Option<&P>,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: i32,
+        source: &P,
+        victim: Option<&P>,
+        id: i32,
+        start_height: i32,
+        end_height: i32,
+        start_delay: i32,
+        angle: i32,
     ) -> sp::Result<Projectile> {
-        // Only DefaultCombatSpell (an NPC's own spell) builds one.
-        srefuse("Projectile.magic of DefaultCombatSpell (NPC autocast spells)")
+        // Projectile.magic(source, victim, ...): speed (int) (46 + the
+        // distance from the source's centre to the victim * 10), distance
+        // `source.size() << 5`. Only DefaultCombatSpell.visualize makes
+        // one, stored as the NPC's spell's projectile (labelled by NPC).
+        let victim = victim.ok_or(sp::Error::Null)?;
+        let made = self
+            .live
+            .projectile_speed_based(
+                source,
+                victim,
+                id,
+                start_height,
+                end_height,
+                start_delay,
+                angle,
+                10.0,
+            )
+            .map_err(from_cs)?;
+        Ok(Projectile {
+            label: format!("DefaultCombatSpell@{}", source.node()),
+            projectile_id: made.id,
+            start_height: made.start_height,
+            end_height: made.end_height,
+            start_delay: made.start_delay,
+            speed: made.speed,
+            angle: made.angle,
+            distance: made.distance,
+        })
     }
     fn send_projectile(
         &mut self,

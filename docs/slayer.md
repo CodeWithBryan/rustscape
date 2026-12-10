@@ -280,7 +280,6 @@ manager itself is the caller's argument).
   "Trade" is the shop system's (`shops.json` rows by NPC id,
   docs/shops.md), not checked here.
 - The other slayer NPC classes and behaviours:
-  `InfernalMageNPC`, `NechryaelBehavior` (with `DeathspawnBehavior`),
   `KillerwattBehavior`, `SlayerTowerZone` and the
   slayer dungeons other than SmokeDungeon (docs/smoke-dungeon.md): their
   NPCs are plain NPCs (with the task's Slayer level) in the live world.
@@ -289,7 +288,9 @@ manager itself is the caller's argument).
   `@Initializable`; only MudSkipperPointListeners' fishing explosive, not
   ported, makes one). `BrutalDragonNPC`, `MithrilDragonNPC`,
   `SkeletalWyvernBehavior` and `WaterfiendBehavior` are in the dragonfire
-  library (docs/dragonfire.md). `SlayerTowerPlugin` and `SlayerPlugin` are ported
+  library (docs/dragonfire.md), `InfernalMageNPC` in the NPC classes
+  (docs/npc-classes.md, its spell: docs/spells.md) and `NechryaelBehavior`
+  with `DeathspawnBehavior` in docs/nechryael.md. `SlayerTowerPlugin` and `SlayerPlugin` are ported
   in docs/slayer-entrances.md.
 - `BugSwarmNPC`'s constructor passes `autowalk = true` and DustDevilNPC's
   id constructor sets its handler on the combat pulse: the live NPCs keep

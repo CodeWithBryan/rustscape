@@ -169,7 +169,24 @@ packets and from the combat pulse, with each class's `fireEffect`
 AncientTeleportPlugin and TeleotherSpells included);
 the lunar book's teleports (`spells::lunar`); the
 lunar spells whose services are not bound are
-refused there by name (docs/live-world.md). Nothing in the controlled
+refused there by name (docs/live-world.md).
+
+NPC casters: an NPC's `properties.spell` and `autocastSpell` are
+`startup::npcs::NpcSpell` values on its row. `NPC.configure` gives a magic
+NPC a new `DefaultCombatSpell` (`NpcSpell::Default`, numbered per
+`configure` so a transform makes a new object) and, with a `spell_id`
+configuration, that modern spell as both; DarkWizardNPC and InfernalMageNPC
+set their modern spell in `init` (docs/npc-classes.md). The live world's
+MagicSwingHandler reads them through the combat host (`spell`,
+`autocast_spell`, `clear_spell` on the row); a `DefaultCombatSpell` object
+is built with `cast::default_combat_spell` the first time it is read and
+kept in the spell registry under a negative button no book registers
+(`Live::npc_spell_key`, dropped when the NPC is cleared or configured
+again), and its `Projectile.magic` is answered (speed `46 + distance * 10`,
+distance `size << 5`, labelled by NPC). live_world `npcmagic`: a Wizard (13)
+casts its definition's projectile 2729 and an Infernal Mage casts Fire
+Strike (100). `NPC.configure` itself has no JVM corpus (the start-up's
+service); InfernalMageNPC.init is in the npc-classes corpus. Nothing in the controlled
 sessions calls it.
 
 The sources are the pinned `MagicSpell.java`, `CombatSpell.java`,

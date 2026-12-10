@@ -108,6 +108,7 @@ pub mod map_chunk_render;
 pub mod mapscape;
 pub mod movement;
 pub mod navigation;
+pub mod nechryael;
 pub mod npc;
 pub mod npc_behaviour;
 pub mod npc_classes;

@@ -1,5 +1,5 @@
 //! The members the generic AbstractNPC classes override, dispatched by the
-//! NPC's class: `init` (ShopNPC, BankerNPC, DarkWizardNPC), `tick` (CowNPC,
+//! NPC's class: `init` (ShopNPC, BankerNPC, DarkWizardNPC, InfernalMageNPC), `tick` (CowNPC,
 //! DuckNPC), `handleTickActions` (IdleAbstractNPC), `finalizeDeath`
 //! (RatNPC, HighwayManNPC, IceGiantNPC), `onAttack` (HighwayManNPC),
 //! `onImpact` (DarkWizardNPC), `getSwingHandler` (MonkNPC and its
@@ -14,6 +14,9 @@ pub const WITCHS_POTION: &str = "WITCHS_POTION";
 /// `DarkWizardNPC.SPELLS`, by the position of the NPC's id in `ID`.
 pub const DARK_WIZARD_SPELLS: [[i32; 2]; 2] = [[6, 7], [4, 2]];
 
+/// InfernalMageNPC's autocast spell: `SpellBook.MODERN.getSpell(8)`.
+pub const INFERNAL_MAGE_SPELL: i32 = 8;
+
 /// `init()`.
 pub fn init<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
     match h.class(npc) {
@@ -26,6 +29,12 @@ pub fn init<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
             h.base_init(npc)?;
             h.set_combat_style(npc, CombatStyle::Magic)?;
             dark_wizard_default(h, npc)
+        }
+        Some(Class::InfernalMage) => {
+            h.base_init(npc)?;
+            // getProperties().setAutocastSpell((CombatSpell) SpellBook.MODERN.getSpell(8)).
+            let spell = combat_spell(h.modern_spell(INFERNAL_MAGE_SPELL)?)?;
+            h.set_autocast_spell(npc, spell)
         }
         _ => h.base_init(npc),
     }

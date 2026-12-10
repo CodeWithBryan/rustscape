@@ -400,6 +400,23 @@ impl Live {
             )
             .map_err(|e| npc::Error::Binding(format!("RockSlug.tick: {e:?}")))?;
         }
+        // DeathspawnBehavior.tick (super::nechryael): true, so the kernel's
+        // behaviour query goes on as RockSlug's does; when it cleared the
+        // spawn, the rest of the cleared NPC's tick moves nothing.
+        if reaches_entity_tick
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&node)
+                .is_some_and(|row| row.id == crate::world::nechryael::DEATH_SPAWN)
+        {
+            self.deathspawn_tick(p)
+                .map_err(|e| npc::Error::Binding(format!("DeathspawnBehavior.tick: {e:?}")))?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // BarbFishingSpot.handleTickActions (super::items::barbarian).
         if reaches_entity_tick && self.walk.barbarian_spots.contains(&node) {
             self.barbarian_spot_tick(p)?;

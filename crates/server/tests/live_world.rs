@@ -36,6 +36,12 @@ use std::{
 };
 use tokio::time::timeout;
 
+#[path = "live_world/familiar_dialogues.rs"]
+mod familiar_dialogues;
+#[path = "live_world/nechryael.rs"]
+mod nechryael;
+#[path = "live_world/npc_magic.rs"]
+mod npc_magic;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
 
@@ -2013,6 +2019,14 @@ async fn drive(
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
+                "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
+                "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "familiardialogues" => {
+                    familiar_dialogues::familiar_dialogues_scenario(address, saves).await
+                }
+                "carvedturnip" => familiar_dialogues::carved_turnip_scenario(address, saves).await,
+                "kittentalk" => familiar_dialogues::kitten_talk_scenario(address, saves).await,
+                "macawview" => familiar_dialogues::macaw_view_scenario(address, saves).await,
                 "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -2171,6 +2185,12 @@ async fn drive(
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     skill_items::skill_items_scenario(address, saves).await;
+    npc_magic::npc_magic_scenario(address, saves).await;
+    nechryael::nechryael_scenario(address, saves).await;
+    familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
+    familiar_dialogues::carved_turnip_scenario(address, saves).await;
+    familiar_dialogues::kitten_talk_scenario(address, saves).await;
+    familiar_dialogues::macaw_view_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     autocast_scenario(address, saves).await;

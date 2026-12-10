@@ -42,6 +42,9 @@ pub struct ContentWorld {
     /// subclass fields (world::equipment_registers), made when a player
     /// first swings with one ([`Live::equipment_handler`]).
     pub equipment_handlers: BTreeMap<usize, crate::world::equipment_registers::Subclass>,
+    /// Each nechryael's `deathSpawns` attribute (an `ArrayList<NPC>`),
+    /// by node ([`super::nechryael`]).
+    pub death_spawns: BTreeMap<Node, Vec<P>>,
 }
 
 impl ContentWorld {
@@ -55,6 +58,7 @@ impl ContentWorld {
             familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
             equipment_handlers: BTreeMap::new(),
+            death_spawns: BTreeMap::new(),
         }
     }
 }
