@@ -1422,3 +1422,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/ingredients/**",
 ]
+
+[[check]]
+name = "Reproduce original ItemDefinition.canEnterEntrana and isAllowedOnEntrana (entrana)"
+xtask = ["entrana-oracle", "--check"]
+inputs = [
+  "oracle/entrana/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/entrana/**",
+]

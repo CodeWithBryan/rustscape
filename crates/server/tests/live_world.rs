@@ -1973,6 +1973,7 @@ async fn drive(
                 "guilddoors" => guild_doors_scenario(address, saves).await,
                 "ingredients" => ingredients_scenario(address, saves).await,
                 "groundfire" => ground_fire_scenario(address, saves).await,
+                "ourania" => ourania_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -28037,6 +28038,93 @@ async fn ground_fire_scenario(address: std::net::SocketAddr, saves: &std::path::
     fire.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// RunecraftingPlugin's "climb" on the Ourania ladders and the law ruins'
+/// `ItemDefinition.canEnterEntrana` (docs/runecrafting.md): `ourania`
+/// climbs down 26849 to the cave and up 26850 again; `lawsword` (a bronze
+/// sword held) is turned away from the law ruins, `lawclean` (a law
+/// talisman and rune essence) is taken to the altar.
+async fn ourania_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let players = players.as_path();
+    let rune_mysteries = |save: &mut Value| {
+        save["quests"]["questStages"] = serde_json::json!([{"questId": "27", "questStage": "100"}]);
+    };
+    let mut climber = ingredient_attempt(
+        address,
+        players,
+        "ourania",
+        [2453, 3231, 0],
+        &[],
+        |_: &mut Value| {},
+        &[],
+        &[],
+    )
+    .await;
+    climber.send(scenery_option(1, 26849, 2452, 3231)).await;
+    climber
+        .until_pinging(Duration::from_secs(20), "the cave below", |c| {
+            c.position() == [3271, 4861, 0]
+        })
+        .await;
+    climber.pump(Duration::from_secs(2)).await;
+    let ladder = OURANIA_UP;
+    climber
+        .send(scenery_option(1, 26850, ladder[0], ladder[1]))
+        .await;
+    climber
+        .until_pinging(Duration::from_secs(20), "the surface", |c| {
+            c.position() == [2452, 3230, 0]
+        })
+        .await;
+    eprintln!("ourania climbed down the Ourania ladder and up again");
+    climber.writer.close(1000, "logout").await.unwrap();
+    let ruin = LAW_RUIN;
+    let near = [ruin[0], ruin[1] - 2, 0];
+    let mut sword = ingredient_attempt(
+        address,
+        players,
+        "lawsword",
+        near,
+        &[(0, 1458, 1), (1, 1277, 1)],
+        rune_mysteries,
+        &[(
+            use_with_scenery(1458, 0, 2459, ruin[0], ruin[1]),
+            Some("The power of Saradomin prevents you from taking armour or weaponry to Entrana."),
+        )],
+        &[(1458, 1), (1277, 1)],
+    )
+    .await;
+    sword.pump(Duration::from_secs(2)).await;
+    assert!(sword.position()[1] < 4000, "lawsword stayed on Entrana");
+    sword.writer.close(1000, "logout").await.unwrap();
+    let mut clean = ingredient_attempt(
+        address,
+        players,
+        "lawclean",
+        near,
+        &[(0, 1458, 1), (1, 1436, 1)],
+        rune_mysteries,
+        &[(
+            use_with_scenery(1458, 0, 2459, ruin[0], ruin[1]),
+            Some("You feel a powerful force take hold of you."),
+        )],
+        &[(1458, 1)],
+    )
+    .await;
+    clean
+        .until_pinging(Duration::from_secs(20), "the law altar", |c| {
+            c.position() == [2464, 4819, 0]
+        })
+        .await;
+    eprintln!("lawsword was turned away from the law ruins, lawclean entered");
+    clean.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The Ourania cave's ladder up (26850).
+const OURANIA_UP: [i32; 2] = [3271, 4862];
+/// The law ruins on Entrana (2459, whose child for the player is 7117).
+const LAW_RUIN: [i32; 2] = [2857, 3380];
 
 /// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of
 /// charos) opens the Canifis trapdoor and is turned away by the werewolf

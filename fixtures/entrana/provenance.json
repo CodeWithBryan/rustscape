@@ -1,0 +1,66 @@
+{
+  "caseCount": 108,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "585062d6a0468d6d018bcb9a56d5cd048eacf033b32849ca848059f415af5efd",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "allowed": 86,
+    "enter": 25
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged EquipmentSlot, and ItemDefinition's canEnterEntrana, entranaAllowedItems, entranaBannedItems, isAllowedOnEntrana and hasAction plus ContentAPI's itemDefinition and equipSlot and ItemConfigParser's EQUIP_SLOT and BONUS inserted verbatim from the pinned source into adapters of the same name, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. The definition's configuration (equipment slot, bonuses) and options, the player's inventory and equipment toArray, FamiliarManager's hasFamiliar and hasPet and the skillcape perks setting are recording adapters whose answers come from declared case state; they are service inputs, not ports. The driver calls canEnterEntrana with the case's player and isAllowedOnEntrana with an id. No ruins, altar, teleport, cache definition loading or familiar framework is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/entrana/adapters/core/api/ContentAPI.kt": "66a22d202aa93735719f29b5c626aff61cc7a287adef3946df0efcf06c847e7d",
+    "oracle/entrana/adapters/core/cache/def/impl/ItemDefinition.java": "3658463b93afe21facc93e5cca49a5190dfa55c231ac12aa067d91c27f323ebd",
+    "oracle/entrana/adapters/core/game/container/Container.java": "afb56eff94d8fa48f067126a525e94e8865d90608d3ab6d5b4c4c83506006ce7",
+    "oracle/entrana/adapters/core/game/node/entity/player/Player.java": "78a689d55f4591dd7980aed459e96e4fb533275ac59a1bf88f9900bacdce9172",
+    "oracle/entrana/adapters/core/game/node/item/Item.java": "6fd05be3ae80c8f5ca37726caa4474ae4ca3c1926042622f2ac79d670bd5341b",
+    "oracle/entrana/adapters/core/game/system/config/ItemConfigParser.java": "5773444861919feb31d6c235f7e0d5bc5e32887335456e9676b9b5d810d31aaf",
+    "oracle/entrana/adapters/core/game/world/GameWorld.java": "d40e93cdc64c95e92bdaa5e73713f462a125e1221cc034ffd0f164199cd9b92b",
+    "oracle/entrana/adapters/oracle/Oracle.java": "e623cd39f8ae563a461c6f5c93927699ab2c1367e2053974d81fd95e8d8b7e2c",
+    "oracle/entrana/adapters/oracle/W.java": "8f0879841d5dbb2af4a57d86a91b73f58af9fc00132ea7a285bf3fcee286cc44",
+    "oracle/entrana/cases.py": "4217443f4d0e501670a0fdf6a1d000bed54ce6276d0fb66656a528b7dd11f33f",
+    "oracle/entrana/generate.py": "8cde88deeae19f1aef2da08d7de4f437406296a6ef44b21eb89bc99b8eee370b",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "reference/server/Server/src/main/content/global/skill/summoning/familiar/FamiliarManager.java": "5023420f845200434769a175675a25bbb8d7ed4d00cdd2855baac950b841e329",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/api/EquipmentSlot.kt": "942901bdf21c4822d6afeeb61173f350cc16499d3a866f379bf76a8bd9c0ac0f",
+    "reference/server/Server/src/main/core/cache/def/impl/ItemDefinition.java": "18011f8dc7b7daec0479c5531b56834ebc51890f516e1fbb28d8bff6fb549b36",
+    "reference/server/Server/src/main/core/game/container/Container.java": "8b167878e7dd251d2b61c341837cb735c965c4f29ab7dfaebde073998bb96153",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/system/config/ItemConfigParser.kt": "5b4bf5b5e95a5094fe66a1d3e1cf933653faa6f01b9fa3aa15a8262f47208e33",
+    "reference/server/Server/src/main/core/game/world/GameWorld.kt": "53fff09bf6ed15145006688545c8ba01f0b5eea27cb64ec73e6c296f15ddba5f",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

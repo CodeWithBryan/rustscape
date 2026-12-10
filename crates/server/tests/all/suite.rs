@@ -190,6 +190,9 @@ pub mod entity_events;
 #[path = "../entity_regions.rs"]
 pub mod entity_regions;
 
+#[path = "../entrana.rs"]
+pub mod entrana;
+
 #[path = "../equipment.rs"]
 pub mod equipment;
 
