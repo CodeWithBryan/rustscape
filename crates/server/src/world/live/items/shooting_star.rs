@@ -107,6 +107,10 @@ pub struct StarWorld {
     /// `ServerConstants.SHOOTING_STAR_RING`.
     pub ring_enabled: bool,
     talking: Option<Talking>,
+    /// The ring's DialogueFile `ring` asked to open (the player and the
+    /// warning flag): opened once the companion is back, since the file's
+    /// first handler reads the star.
+    pending_ring: Option<(P, bool)>,
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -174,7 +178,25 @@ impl Live {
             .ok_or_else(|| Error::Binding("ShootingStarPlugin's companion is in use".into()))?;
         let result = f(&mut stars, self);
         self.round.stars.stars = Some(stars);
-        result
+        // `openDialogue(player, file)` runs the file's first handler
+        // synchronously, and that handler reads the companion: open it now
+        // that the companion is back (`ring` opens it as its last step).
+        let pending = self.round.stars.pending_ring.take();
+        let value = result?;
+        if let Some((p, should_warn)) = pending {
+            self.open_ring_file(&p, should_warn)?;
+        }
+        Ok(value)
+    }
+    fn open_ring_file(&mut self, p: &P, should_warn: bool) -> Result<()> {
+        let file = File::new(RingFile { should_warn });
+        let interpreter = self.interpreter_of(p);
+        let opened = interpreter
+            .open_file(self, Some(&file), &[])
+            .map(|_| ())
+            .map_err(fail);
+        self.inner.drain(p);
+        opened
     }
     fn quest_ordinal(quest: &str) -> Result<i32> {
         crate::world::live::quests::ordinal(quest).map_err(fail)
@@ -557,16 +579,9 @@ impl ss::Host for Live {
         result
     }
     fn open_ring_dialogue(&mut self, p: &P, file: RingDialogue) -> Result<()> {
-        let file = File::new(RingFile {
-            should_warn: file.should_warn,
-        });
-        let interpreter = self.interpreter_of(p);
-        let opened = interpreter
-            .open_file(self, Some(&file), &[])
-            .map(|_| ())
-            .map_err(fail);
-        self.inner.drain(p);
-        opened
+        // Opened by with_stars once the companion is put back.
+        self.round.stars.pending_ring = Some((p.clone(), file.should_warn));
+        Ok(())
     }
     fn set_star_sprite_delay(&mut self, p: &P, value: i64) -> Result<()> {
         self.inner

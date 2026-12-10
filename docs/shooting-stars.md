@@ -49,6 +49,12 @@ Answered differently, by name:
 - The star sprite: the original's one `NPC(8091)` is moved and
   re-initialised for every star; here each spawn makes a new runtime NPC at
   the star's location and each clear removes it.
+- The ring's `openDialogue(player, RingDialogue(star))` runs the file's
+  first handler at once, and that handler reads the star. The live world
+  lends the companion out for one call (`with_stars`), so `ring` only notes
+  the file to open and it is opened as soon as the companion is back (the
+  open was the lambda's last step). Opening it inside the call failed on
+  "ShootingStarPlugin's companion is in use".
 - ShootingStarBot (bots are not ported): `ShootingStarBot.new()` is a named
   skip, and a star's three bots are placeholders that are never idle and
   never mining, so nothing activates or sleeps them.
@@ -65,7 +71,8 @@ then, as a test hook, uses the original's admin commands `::submit` and
 prospects it, mines every layer (one stardust each in dev mode, the
 discovery bonus of 75 x 99), sees the star removed and the sprite appear,
 and takes the sprite's reward (the stardust for cosmic and astral runes,
-gold ore and coins). The live_world drive's login-tick comparison takes
+gold ore and coins); then it rubs the ring of the star sprite ("The star
+sprite has already been freed.", the teleport question, No). The live_world drive's login-tick comparison takes
 the star's login message out of the native entries: the trace's new
 character logs in before the world's first tick. The explorer targets are
 crates/headless/explore/star-sprite.toml (the sprite has no spawn: a run

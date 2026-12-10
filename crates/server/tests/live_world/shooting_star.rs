@@ -10,6 +10,7 @@ const STARS: [i32; 9] = [
 const STAR_DUST: i32 = 13727;
 const STAR_SPRITE: i32 = 8091;
 const RUNE_PICKAXE: i32 = 1275;
+const RING: i32 = 14652;
 
 /// The last star object the client was sent from frame `from` on: its
 /// level (1-9) and its tile.
@@ -36,7 +37,9 @@ fn in_wilderness([x, y]: [i32; 2]) -> bool {
 /// rune pickaxe through every layer (one stardust each, the discovery's
 /// bonus experience), the last layer frees the star sprite (8091), and
 /// Talk-to gives the stardust's reward: the runes, the gold ore and the
-/// coins, and the StarBonus line.
+/// coins, and the StarBonus line. Then the ring of the star sprite's "rub"
+/// opens RingDialogue, whose first page reads the star ("already been
+/// freed"), and its teleport question is declined.
 pub(super) async fn shooting_star_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_save_with(
@@ -44,7 +47,7 @@ pub(super) async fn shooting_star_scenario(address: std::net::SocketAddr, saves:
         "traceone",
         "starone",
         [3222, 3218, 0],
-        &[(0, RUNE_PICKAXE, 1)],
+        &[(0, RUNE_PICKAXE, 1), (1, RING, 1)],
         |save| {
             save["skills"][14]["static"] = Value::String("99".into());
             save["skills"][14]["dynamic"] = Value::String("99".into());
@@ -195,8 +198,48 @@ pub(super) async fn shooting_star_scenario(address: std::net::SocketAddr, saves:
         "starone mined a level {level} star at {at:?} (mining experience {before} -> {after}) and took the sprite's reward: {:?}",
         &one.messages[from..]
     );
+    ring_part(&mut one).await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The ring's "rub" (its fourth inventory option): the file's first handler
+/// runs as it opens and reads the star, then asks about the teleport.
+async fn ring_part(one: &mut Client) {
+    let from = one.texts.len();
+    one.send(item_option4(RING, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the ring's first page", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t.contains("The star sprite has already been freed."))
+    })
+    .await;
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let from = one.texts.len();
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the ring's teleport question",
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Teleport to the star?"))
+        },
+    )
+    .await;
+    let here = one.position();
+    let at = one
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t == "No")
+        .map(|(_, p, _)| *p)
+        .expect("the ring's No option");
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.pump(Duration::from_secs(2)).await;
+    assert_eq!(one.position(), here, "No keeps starone where it was");
+    assert_eq!(stack(one, RING), 1, "the ring is kept");
+    eprintln!("starone rubbed the ring: freed sprite page, teleport declined");
 }
 
 /// The amount of `id` held in the inventory (stacks summed).
