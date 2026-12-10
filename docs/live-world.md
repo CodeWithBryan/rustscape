@@ -1288,8 +1288,10 @@ so the ancient effects are exercised in process only
 (`live_spell_effects`), never from a client. Teleblock on a player is
 covered by the recording-host test only.
 
-Spells and teleports refused by name (`magic.rs`): NPC casters'
-`DefaultCombatSpell` (`Projectile.magic`); the
+NPC casters cast their `DefaultCombatSpell` or modern autocast spell
+(docs/spells.md, "NPC casters"; live_world `npcmagic`).
+
+Spells and teleports refused by name (`magic.rs`): the
 (every non-combat `MagicSpell` plugin is bound: AncientTeleportPlugin,
 live_world `ancientteleports`, and TeleotherSpells, live_world
 `teleother`); in `magic_plugins.rs`,

@@ -249,6 +249,7 @@ impl Live {
         // The cleared NPC object, and its hook map with it, is gone (node
         // identities are never reused: player_walk::State::allocate_node).
         self.inner.entity_hooks.remove(&node);
+        self.forget_npc_spells(node);
         Ok(())
     }
 

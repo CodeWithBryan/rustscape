@@ -20,7 +20,7 @@
 //! `world::player_managers::diary` (`isComplete`, `updateTask` with its
 //! messages and the diary tab's status lines). Everything that would run
 //! other content (banker and talk listeners, random event and holiday NPCs,
-//! barcrawl, gnome cooking, dark wizard spells, idle NPCs) refuses by name.
+//! barcrawl, gnome cooking, idle NPCs) refuses by name.
 use super::{P, combat::Attr, host::Live};
 use crate::{
     inventory::item::Item,
@@ -459,8 +459,23 @@ impl nc::Host for Classes<'_, '_> {
             now.wrapping_add(ticks);
         Ok(())
     }
-    fn set_combat_style(&mut self, _: &P, _: CombatStyle) -> nc::Result<()> {
-        refuse("combatPulse.setStyle from DarkWizardNPC (not registered)")
+    fn set_combat_style(&mut self, npc: &P, style: CombatStyle) -> nc::Result<()> {
+        // combatPulse.setStyle(style): the NPC's combat style.
+        use crate::definitions::property::{CombatStyle as S, Property};
+        let style = match style {
+            CombatStyle::Melee => S::Melee,
+            CombatStyle::Range => S::Range,
+            CombatStyle::Magic => S::Magic,
+        };
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?
+            .properties
+            .combat_style = Some(Property::CombatStyle(style));
+        Ok(())
     }
     fn set_combat_flags(&mut self, _: &P, _: &P) -> nc::Result<()> {
         refuse("combatPulse.setCombatFlags from an NPC class body (idle content)")
@@ -468,11 +483,33 @@ impl nc::Host for Classes<'_, '_> {
     fn combat_attack(&mut self, _: &P, _: Option<&P>) -> nc::Result<()> {
         refuse("combatPulse.attack from an NPC class body (idle content)")
     }
-    fn modern_spell(&mut self, _: i32) -> nc::Result<Option<Spell>> {
-        refuse("SpellBook.MODERN (spells are DarkWizardNPC's, not registered)")
+    fn modern_spell(&mut self, button: i32) -> nc::Result<Option<Spell>> {
+        // SpellBook.MODERN.getSpell(button): a combat spell, another
+        // registered spell, or null.
+        use crate::world::player_tabs::weapon::Lookup;
+        let book = crate::world::spells::SpellBook::Modern;
+        Ok(
+            match super::magic::autocast_lookup(book, button).map_err(bind)? {
+                Lookup::Combat(_) => Some(Spell::Combat(button)),
+                Lookup::Other => Some(Spell::Other),
+                Lookup::None => None,
+            },
+        )
     }
-    fn set_autocast_spell(&mut self, _: &P, _: Option<i32>) -> nc::Result<()> {
-        refuse("properties.setAutocastSpell (DarkWizardNPC, not registered)")
+    fn set_autocast_spell(&mut self, npc: &P, spell: Option<i32>) -> nc::Result<()> {
+        // properties.setAutocastSpell(spell).
+        let spell = spell.map(|button| {
+            crate::startup::npcs::NpcSpell::Book(crate::world::spells::SpellBook::Modern, button)
+        });
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?
+            .properties
+            .autocast = spell;
+        Ok(())
     }
     fn lifepoints(&mut self, entity: &P) -> nc::Result<i32> {
         crate::world::combat_swing::Host::lifepoints(self.live, entity).map_err(bind)

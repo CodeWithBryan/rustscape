@@ -813,7 +813,7 @@
    "startup-loaders-oracle",
    "cargo xtask npc-classes-oracle",
    "09",
-   "815",
+   "831",
    "11",
    "15",
    "world/npc_classes",
