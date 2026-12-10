@@ -21,9 +21,10 @@ const DEFENDERS: [i32; 7] = [8844, 8845, 8846, 8847, 8848, 8849, 8850];
 const SHIELD: i32 = 8856;
 /// CatapultRoom.TARGET.
 const TARGET: [i32; 3] = [2842, 3545, 1];
-/// The keg pile (BarrelRoom's "pick-up") and its tile.
-const KEG_PILE: i32 = 15668;
-const KEG_AT: [i32; 2] = [2872, 3537];
+/// Two keg piles on the guild's first floor: the map's wrappers (15669,
+/// 15670), each showing BarrelRoom's "pick-up" pile 15668 until a pick-up
+/// hides it for the player (`setChildIndex(player, 1)`).
+const KEG_PILES: [(i32, [i32; 2]); 2] = [(15669, [2867, 3536]), (15670, [2871, 3536])];
 /// The kegs on the head, one to five.
 const KEGS: [i32; 5] = [8860, 8861, 8862, 8863, 8864];
 /// Shanomi, in the animator's room, whose definition holds "Claim-Tokens"
@@ -376,6 +377,7 @@ pub(super) async fn warriors_guild_scenario(
     );
 
     catapult_part(&mut one).await;
+    barrel_part(&mut one).await;
 
     // The tokens the activities earned since the first claim (the dummy's
     // 2, the shot put's, the catapult's and the kegs'), claimed again.
@@ -474,40 +476,66 @@ async fn catapult_part(one: &mut Client) {
 
 /// BarrelRoom: two kegs picked up and balanced on the head (the hat slot,
 /// the equipment lock's refusal), then out of the room the kegs are gone.
-#[allow(dead_code)] // not run yet: the keg pick-up does not answer live
+/// The room's pulse drops the kegs on a roll (run energy against the kegs):
+/// a drop starts the balancing over.
 async fn barrel_part(one: &mut Client) {
-    tele(one, [KEG_AT[0], KEG_AT[1] + 1, 0]).await;
-    for (n, keg) in KEGS.iter().take(2).enumerate() {
-        let messages = one.messages.len();
-        one.send(scenery_option1(KEG_PILE, KEG_AT[0], KEG_AT[1]))
+    const DROPPED: &str = "Some of the barrels hit you on their way to the floor.";
+    let mut attempt = 0;
+    let messages = 'balanced: loop {
+        attempt += 1;
+        assert!(attempt <= 4, "the kegs fell on every attempt");
+        tele(one, [2869, 3537, 1]).await;
+        let mut dropped = false;
+        for (n, (keg, (pile, at))) in KEGS.iter().zip(KEG_PILES).enumerate() {
+            let messages = one.messages.len();
+            one.send(scenery_option1(pile, at[0], at[1])).await;
+            one.until_pinging(Duration::from_secs(20), "a keg on the head", |c| {
+                said(c, messages, DROPPED)
+                    || said(
+                        c,
+                        messages,
+                        "You pick up the keg and balance it on your head carefully.",
+                    ) && c
+                        .containers
+                        .get(&94)
+                        .and_then(|e| e.get(&0))
+                        .is_some_and(|(id, _)| id == keg)
+            })
             .await;
-        one.until_pinging(Duration::from_secs(20), "a keg on the head", |c| {
-            said(
-                c,
-                messages,
-                "You pick up the keg and balance it on your head carefully.",
-            ) && c
-                .containers
-                .get(&94)
-                .and_then(|e| e.get(&0))
-                .is_some_and(|(id, _)| id == keg)
+            if said(one, messages, DROPPED) {
+                dropped = true;
+                break;
+            }
+            eprintln!("wgone: keg {} on the head", n + 1);
+            // The pick-up's lock(5).
+            one.pump(Duration::from_secs(2)).await;
+        }
+        if dropped {
+            eprintln!("wgone: the kegs fell, balancing again");
+            one.pump(Duration::from_secs(2)).await;
+            continue;
+        }
+        // Remove (the worn items 387:28, the hat slot): the equipment lock.
+        let messages = one.messages.len();
+        one.send(frame(
+            81,
+            &[&sa16(0), &be16(KEGS[1]), &be16(28), &be16(387)],
+        ))
+        .await;
+        one.until_pinging(Duration::from_secs(10), "the equipment lock", |c| {
+            said(c, messages, "You're too busy balancing barrels to do that!")
+                || said(c, messages, DROPPED)
         })
         .await;
-        eprintln!("wgone: keg {} on the head", n + 1);
-        // The pick-up's lock(5).
-        one.pump(Duration::from_secs(4)).await;
-    }
-    // Remove (the worn items 387:28, the hat slot): the equipment lock.
-    let messages = one.messages.len();
-    one.send(frame(
-        81,
-        &[&sa16(0), &be16(KEGS[1]), &be16(28), &be16(387)],
-    ))
-    .await;
-    one.until_pinging(Duration::from_secs(10), "the equipment lock", |c| {
-        said(c, messages, "You're too busy balancing barrels to do that!")
-    })
-    .await;
+        if said(
+            one,
+            messages,
+            "You're too busy balancing barrels to do that!",
+        ) {
+            break 'balanced messages;
+        }
+        eprintln!("wgone: the kegs fell, balancing again");
+    };
     // Balanced for a few of the room's pulses, then out of the room.
     let mut ping = Instant::now();
     for _ in 0..40 {

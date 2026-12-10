@@ -135,9 +135,14 @@ crush dummy with an unarmed hit, throws the 18lb shot, enters the cyclopes
 room through Kamfreena's dialogue (ten tokens taken) and kills a cyclops
 (the player must not die). Then on the catapult's target it wields the
 defensive shield, picks the spiky ball's defence and waits for a launch
-(defended or not), steps off (the shield back in the inventory), and
-claims the tokens earned since the first claim. The barrel room is not
-played yet (its keg pick-up does not answer in the live world). The defender drop is a 1-in-50 roll the
+(defended or not), steps off (the shield back in the inventory), balances
+two kegs from two first-floor piles (the map holds the wrappers
+15669-15673, whose child 15668 carries "pick-up"; a pick-up hides that
+pile for the player), sees the equipment lock's message on Remove of the
+hat slot, leaves the barrel room (the kegs gone), and claims the tokens
+earned since the first claim. A keg drop (the room's pulse rolls run
+energy against the kegs; the scenario cannot force it) starts the
+balancing over, at most four times. The defender drop is a 1-in-50 roll the
 scenario cannot force (the live world has no draw hook): it is logged, not
 required; the corpus covers the roll. The explorer target
 crates/headless/explore/warriors-guild.toml walks ClaimTokenDialogue's
