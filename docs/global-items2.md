@@ -35,9 +35,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   service with no default; quests, slayer, POH storage, random reachable
   locations and the dig callbacks are named content services. The global
   books are world/books (docs/books.md); `--world` installs only the water,
-  sand, hay sack, hat stand and chest key use-with listeners and
-  EnchantedGemListener (world/live/items/everyday.rs; the full binding is described in
-  docs/global-items2.md).
+  sand, hay sack, hat stand and chest key use-with listeners,
+  EnchantedGemListener and BirdNestScript (world/live/items/everyday.rs; the
+  full binding is described in docs/global-items2.md), and the woodcutting
+  pulse's `BirdNest.drop` runs `everyday::drop_nest` (live_world
+  `skillitems` searches the nests).
 
 ## Overview
 
@@ -272,10 +274,18 @@ the same order in tables of 16 and 32, so no reachable state tells them apart.
   StrongholdNotes) and BookInterface are `world/books` (docs/books.md).
 - The content services named above (quest tables, slayer, POH storage,
   random reachable locations, the content's dig callbacks).
-- `rs09-server --world` installs six classes only: WaterSourceListener,
-  SandSourceListener, SackOnHay, HatStand, ChestKeyListener and
-  EnchantedGemListener (`registry::define` for each,
+- `rs09-server --world` installs seven classes only: WaterSourceListener,
+  SandSourceListener, SackOnHay, HatStand, ChestKeyListener,
+  EnchantedGemListener and BirdNestScript (`registry::define` for each,
   `world/live/items/everyday.rs`; docs/live-world.md lists the services
   bound and refused; the gem's dialogue file and the slayer answers are
-  docs/slayer.md's). Every other item option, plugin, dialogue and login
-  listener of the library is not installed there.
+  docs/slayer.md's). BirdNestScript's search runs over the live
+  Everyday host's inventory (`freeSlots`, `add`, `replace`), the player's
+  lock and the message; the woodcutting pulse's `BirdNest.drop` calls
+  `everyday::drop_nest` with the same host (the synth sound, the nest on
+  the ground for the player, the message). A drop is a 1 in 282 roll per
+  log, so live_world `skillitems` only searches saved nests; the drop is
+  checked by this corpus (`nestDrop`). BirdNestPlugin is not
+  `@Initializable` and stays unregistered, as in the original. Every other
+  item option, plugin, dialogue and login listener of the library is not
+  installed there.

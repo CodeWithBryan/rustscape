@@ -362,6 +362,10 @@ pub enum Decision {
     /// `getId()`): `pushThrough` runs with the whole world
     /// (super::items::puro), right after the caller.
     Puro,
+    /// PhasmatysZone takes the Ectofuntus 5282 (every option): `worship`
+    /// runs with the whole world (super::items::skill_items), right after
+    /// the caller, and the zone answers true.
+    Worship,
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -446,6 +450,14 @@ pub fn decide_for(
         }
         // PuroPuroPlugin is ported (super::items::puro): a player's option
         // on the wheat pushes through it and answers true.
+        // PhasmatysZone's `case 5282: worship(player)` is ported
+        // (world::skill_items::ecto).
+        if scenery
+            && row.interact == crate::world::skill_items::ecto::ZONE_CLASS
+            && target.id == crate::world::skill_items::ecto::ECTOFUNTUS
+        {
+            return Decision::Worship;
+        }
         if scenery
             && row.interact == crate::world::hunter::puro::PLUGIN_CLASS
             && crate::world::hunter::puro::PUSH_IDS.contains(&target.id)
@@ -645,6 +657,16 @@ pub fn scenery_interact(
                     .into(),
             ),
         },
+        Decision::Worship => match arena {
+            Some((deferred, player)) => {
+                deferred.push(super::walk::Deferred::EctoWorship(player));
+                Ok(true)
+            }
+            None => Err(
+                "not ported in the live world: PhasmatysZone.interact (worship) from an InteractionListeners arrival"
+                    .into(),
+            ),
+        },
         Decision::Arena => match arena {
             Some((deferred, player)) => {
                 deferred.push(super::walk::Deferred::BrimInteract(player, object.clone()));
@@ -708,6 +730,9 @@ pub fn entity_interact(
         )),
         Decision::Puro => Err(format!(
             "unexpected PuroPuroPlugin take of a {kind:?} target"
+        )),
+        Decision::Worship => Err(format!(
+            "unexpected PhasmatysZone worship of a {kind:?} target"
         )),
     }
 }

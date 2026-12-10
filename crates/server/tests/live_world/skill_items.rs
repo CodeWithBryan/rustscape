@@ -1,0 +1,590 @@
+//! The skill-side item content (`skillitems`): each part plays one ported
+//! handler as a player would, from a saved character.
+use super::*;
+
+/// Every part, in order (`RS09_LIVE_SCENARIOS=skillitems`).
+pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    bird_nest_part(address, saves).await;
+    pickaxe_granite_part(address, saves).await;
+    anvil_dialogues_part(address, saves).await;
+    ammo_mould_part(address, saves).await;
+    barb_spear_part(address, saves).await;
+    ectofuntus_part(address, saves).await;
+}
+
+/// The items held in the inventory, by id.
+pub(super) fn count(c: &Client, id: i32) -> usize {
+    c.containers
+        .get(&93)
+        .map(|slots| slots.values().filter(|(item, _)| *item == id).count())
+        .unwrap_or(0)
+}
+
+/// The game messages since `from`.
+pub(super) fn said(c: &Client, from: usize, line: &str) -> bool {
+    c.messages[from..].iter().any(|(_, m)| m == line)
+}
+
+/// BirdNestScript's "search" (world::global_items2::everyday::search, the
+/// live Everyday host): the red egg nest gives its red egg, the seed nest
+/// one of its seeds, each nest becomes an empty one in its slot; with no
+/// free slot the nest is kept.
+async fn bird_nest_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "nestone",
+        [3222, 3218, 0],
+        &[(0, 5070, 1), (1, 5073, 1)],
+    );
+    let mut one = enter(address, "nestone").await;
+    let from = one.messages.len();
+    one.send(item_option1(5070, 0)).await;
+    one.until_pinging(Duration::from_secs(15), "the red egg", |c| {
+        count(c, 5076) == 1 && c.slot_of(93, 5075) == Some(0)
+    })
+    .await;
+    assert!(
+        said(&one, from, "You take a bird's egg out of the bird's nest."),
+        "nestone: {:?}",
+        &one.messages[from..]
+    );
+    // The search locks the player for a tick.
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let seeds = [
+        5312, 5283, 5313, 5284, 5285, 5286, 5314, 5287, 5288, 5315, 5289, 5290, 5317, 5316,
+    ];
+    let from = one.messages.len();
+    one.send(item_option1(5073, 1)).await;
+    one.until_pinging(Duration::from_secs(15), "a seed", |c| {
+        count(c, 5075) == 2 && seeds.iter().any(|&s| count(c, s) == 1)
+    })
+    .await;
+    assert!(
+        one.messages[from..]
+            .iter()
+            .any(|(_, m)| m.starts_with("You take ") && m.ends_with(" out of the bird's nest.")),
+        "nestone: {:?}",
+        &one.messages[from..]
+    );
+    eprintln!(
+        "nestone searched a red egg nest and a seed nest: {:?}",
+        &one.messages[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // A full inventory: the nest stays.
+    let mut full = vec![(0, 5072, 1)];
+    full.extend((1..28).map(|slot| (slot, 1511, 1)));
+    write_save(&players, "traceone", "nesttwo", [3222, 3218, 0], &full);
+    let mut two = enter(address, "nesttwo").await;
+    let from = two.messages.len();
+    two.send(item_option1(5072, 0)).await;
+    two.until_pinging(Duration::from_secs(15), "the refusal", |c| {
+        said(c, from, "You don't have enough inventory space.")
+    })
+    .await;
+    assert_eq!(count(&two, 5072), 1, "nesttwo keeps the blue egg nest");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// PickaxeRepairPlugin (a bronze pickaxe head used on a pickaxe handle) and
+/// GraniteSplittingPlugin (a chisel used on 5kg, then on 2kg granite),
+/// through `UseWithHandler.run`'s item-on-item pulse
+/// (world::skill_items over the live world).
+async fn pickaxe_granite_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "pickfix",
+        [3222, 3218, 0],
+        &[(0, 466, 1), (1, 480, 1), (2, 1755, 1), (3, 6983, 1)],
+    );
+    let mut one = enter(address, "pickfix").await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(480, 1, 466, 0)).await;
+    one.until_pinging(Duration::from_secs(15), "the bronze pickaxe", |c| {
+        count(c, 1265) == 1 && count(c, 466) == 0 && count(c, 480) == 0
+    })
+    .await;
+    assert!(
+        said(&one, from, "You carefully reattach the head to the handle."),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    let from = one.messages.len();
+    one.send(use_item_on_item(1755, 2, 6983, 3)).await;
+    one.until_pinging(Duration::from_secs(15), "the 5kg granite split", |c| {
+        count(c, 6983) == 0 && count(c, 6981) == 2 && count(c, 6979) == 2
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You chisel the 5kg granite into four smaller pieces."
+        ),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    let slot = one.slot_of(93, 6981).unwrap();
+    let from = one.messages.len();
+    one.send(use_item_on_item(6981, slot, 1755, 2)).await;
+    one.until_pinging(Duration::from_secs(15), "the 2kg granite split", |c| {
+        count(c, 6981) == 1 && count(c, 6979) == 6
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You chisel the 2kg granite into four smaller pieces."
+        ),
+        "pickfix: {:?}",
+        &one.messages[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Three free slots: the granite is kept.
+    let mut full = vec![(0, 1755, 1), (1, 6981, 1)];
+    full.extend((2..25).map(|slot| (slot, 1511, 1)));
+    write_save(&players, "traceone", "granitefull", [3222, 3218, 0], &full);
+    let mut two = enter(address, "granitefull").await;
+    let from = two.messages.len();
+    two.send(use_item_on_item(1755, 0, 6981, 1)).await;
+    two.until_pinging(Duration::from_secs(15), "the refusal", |c| {
+        said(c, from, "You need four inventory slots to split this.")
+    })
+    .await;
+    assert_eq!(count(&two, 6981), 1, "granitefull keeps the granite");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Continue on the chatbox that last showed `line`.
+pub(super) fn continue_after(c: &Client, line: &str) -> Frame {
+    let at = c
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t.contains(line))
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("{}: no {line:?} shown", c.name));
+    continue_option(at >> 16, 5)
+}
+
+/// A save with the Smithing level set by hand (experience kept low:
+/// traceone's tutorial cap).
+fn smith_save(players: &std::path::Path, name: &str, level: i32, items: &[(i32, i32, i32)]) {
+    write_save_with(players, "traceone", name, [3186, 3424, 0], items, |save| {
+        save["skills"][13]["static"] = Value::String(level.to_string());
+        save["skills"][13]["dynamic"] = Value::String(level.to_string());
+    });
+}
+
+/// SmithingPlugin opening DragonShieldDialogue and GodswordDialogue at the
+/// Varrock anvil 2783 (world::skill_items::anvil as dialogue plugins of the
+/// native interpreter): the dragon square shield's halves joined, two
+/// godsword shards joined, then the joined shard and the third made into
+/// the blade; a Continue on the blade's last line runs stage 0 again and
+/// ends with the original's message.
+async fn anvil_dialogues_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    smith_save(
+        &players,
+        "shieldsmith",
+        60,
+        &[(0, 2347, 1), (1, 2366, 1), (2, 2368, 1)],
+    );
+    let mut one = enter(address, "shieldsmith").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2366, 1, 2783, 3188, 3424)).await;
+    let opening = "You set to work trying to fix the ancient shield.";
+    one.until_pinging(Duration::from_secs(20), opening, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Even for an experienced armourer",
+        212,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the dragon square shield", |c| {
+        count(c, 1187) == 1 && count(c, 2366) == 0 && count(c, 2368) == 0
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    smith_save(
+        &players,
+        "swordsmith",
+        80,
+        &[(0, 2347, 1), (1, 11710, 1), (2, 11712, 1), (3, 11714, 1)],
+    );
+    let mut two = enter(address, "swordsmith").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(11710, 1, 2783, 3188, 3424)).await;
+    let opening = "You set to work, trying to fix the ancient sword.";
+    two.until_pinging(Duration::from_secs(20), opening, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut two,
+        0,
+        Press::Next,
+        "Even for an experienced smith",
+        211,
+    )
+    .await;
+    two.until_pinging(Duration::from_secs(10), "the shard 11686", |c| {
+        count(c, 11686) == 1 && count(c, 11710) == 0 && count(c, 11712) == 0
+    })
+    .await;
+    // Stage 1: end(), once `player.lock(5)` is over (a locked player's
+    // use-with is dropped).
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    two.send(continue_after(&two, "it is done.")).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let slot = two.slot_of(93, 11686).unwrap();
+    let from = two.texts.len();
+    two.send(use_with_scenery(11686, slot, 2783, 3188, 3424))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the second opening", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut two,
+        0,
+        Press::Next,
+        "Even for an experienced smith",
+        211,
+    )
+    .await;
+    two.until_pinging(Duration::from_secs(10), "the blade", |c| {
+        count(c, 11690) == 1 && count(c, 11686) == 0 && count(c, 11714) == 0
+    })
+    .await;
+    // The blade's branch returns without a stage: Continue runs stage 0
+    // again, which finds no pieces.
+    let from = two.messages.len();
+    two.send(continue_after(&two, "it is done.")).await;
+    two.until_pinging(Duration::from_secs(10), "the missing items", |c| {
+        said(c, from, "You didn't have all the required items.")
+    })
+    .await;
+    eprintln!("anvil dialogues: dragon square shield and godsword blade smithed");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The amount held in the inventory, by id.
+fn amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(item, _)| *item == id)
+                .map(|(_, n)| *n)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// AmmoMouldOnFurnace (world::skill_items::ammo) at the Al Kharid furnace
+/// 11666: refused before Dwarf Cannon (quest index 49) is complete; with it
+/// complete, Smithing 35 and an ammo mould, the one-option dialogue's
+/// "Make 1" runs the pulse once: four cannonballs for one steel bar.
+async fn ammo_mould_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3274, 3187, 0];
+    let items = [(0, 4, 1), (1, 2353, 1), (2, 2353, 1)];
+    write_save_with(&players, "traceone", "cannonno", start, &items, |save| {
+        save["skills"][13]["static"] = Value::String("35".into());
+        save["skills"][13]["dynamic"] = Value::String("35".into());
+    });
+    let mut one = enter(address, "cannonno").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2353, 1, 11666, 3272, 3185)).await;
+    // ContentAPI sendDialogue splits the line.
+    let refusal = "You need to complete the Dwarf Cannon quest";
+    one.until_pinging(Duration::from_secs(20), "the quest refusal", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(refusal))
+    })
+    .await;
+    assert_eq!(amount(&one, 2353), 2, "cannonno keeps the bars");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(&players, "traceone", "cannonyes", start, &items, |save| {
+        save["skills"][13]["static"] = Value::String("35".into());
+        save["skills"][13]["dynamic"] = Value::String("35".into());
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "49", "questStage": "100"}));
+    });
+    let mut two = enter(address, "cannonyes").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(2353, 1, 11666, 3272, 3185)).await;
+    two.until_pinging(Duration::from_secs(20), "the cannonball dialogue", |c| {
+        c.texts[from..].iter().any(|(_, p, _)| *p >> 16 == 309)
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(continue_option(309, 6)).await;
+    two.until_pinging(Duration::from_secs(30), "four cannonballs", |c| {
+        amount(c, 2) == 4 && amount(c, 2353) == 1
+    })
+    .await;
+    for line in [
+        "You heat the steel bar into a liquid state.",
+        "You pour the molten metal into your cannonball mould.",
+        "The molten metal cools slowly to form 4 cannonballs.",
+    ] {
+        assert!(
+            said(&two, from, line),
+            "cannonyes: {:?}",
+            &two.messages[from..]
+        );
+    }
+    // Make 1: the pulse ends at tick 10, the second bar is kept.
+    two.pump(Duration::from_secs(8)).await;
+    assert_eq!(
+        (amount(&two, 2), amount(&two, 2353)),
+        (4, 1),
+        "one bar made"
+    );
+    eprintln!("ammo mould: refused without Dwarf Cannon, four cannonballs with it");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A save for BarbSpearListener at the Barbarian Village anvil 25349
+/// (3082, 3411): Smithing 5, a hammer, two bronze bars and two logs, and
+/// Otto's spear stage when given.
+fn spear_save(players: &std::path::Path, name: &str, stage: Option<i32>) {
+    let items = [
+        (0, 2347, 1),
+        (1, 2349, 1),
+        (2, 2349, 1),
+        (3, 1511, 1),
+        (4, 1511, 1),
+    ];
+    write_save_with(players, "traceone", name, [3080, 3411, 0], &items, |save| {
+        save["skills"][13]["static"] = Value::String("5".into());
+        save["skills"][13]["dynamic"] = Value::String("5".into());
+        if let Some(stage) = stage {
+            // traceone's save has no attribute list of its own.
+            if !save["attributes"].is_array() {
+                save["attributes"] = serde_json::json!([]);
+            }
+            save["attributes"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!(
+                    {"key": "barbtraining:spear", "type": "int", "value": stage.to_string()}
+                ));
+        }
+    });
+}
+
+/// BarbSpearListener and BarbSpearPulse (world::skill_items::barb_spear):
+/// refused before Otto's spear training begins; with its stage 1 the
+/// one-option dialogue names "a Bronze Spear", "Make 1" makes one bronze
+/// spear from a bar and a log, and the stage moves to 2 with the
+/// original's dialogue.
+async fn barb_spear_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    spear_save(&players, "spearnone", None);
+    let mut one = enter(address, "spearnone").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2349, 1, 25349, 3082, 3411)).await;
+    let refusal = "You must begin the relevant section";
+    one.until_pinging(Duration::from_secs(20), "the training refusal", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(refusal))
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    spear_save(&players, "spearsmith", Some(1));
+    let mut two = enter(address, "spearsmith").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(2349, 1, 25349, 3082, 3411)).await;
+    two.until_pinging(Duration::from_secs(20), "the spear dialogue", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, p, t)| *p == (309 << 16 | 6) && t.contains("a Bronze Spear"))
+    })
+    .await;
+    let from = two.messages.len();
+    let texts = two.texts.len();
+    two.send(continue_option(309, 6)).await;
+    two.until_pinging(Duration::from_secs(30), "the bronze spear", |c| {
+        count(c, 1237) == 1 && count(c, 2349) == 1 && count(c, 1511) == 1
+    })
+    .await;
+    assert!(
+        said(&two, from, "You make a Bronze spear."),
+        "spearsmith: {:?}",
+        &two.messages[from..]
+    );
+    let learned = "You feel you have learned more";
+    two.until_pinging(Duration::from_secs(10), "Otto's next stage", |c| {
+        c.texts[texts..].iter().any(|(_, _, t)| t.contains(learned))
+    })
+    .await;
+    eprintln!("barb spear: refused before Otto's training, a bronze spear made at stage 1");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Ectofuntus (world::skill_items::ecto): BoneGrinderListener's "fill"
+/// on the loader with bones and a pot held runs the whole cycle (the
+/// hopper filled, the handle wound, the bin emptied into the pot) and the
+/// grinder's "status" then finds the machine empty; EctoplasmFillPlugin
+/// fills two buckets at the basement slime; PhasmatysZone's worship takes
+/// a pot of bonemeal and a bucket of ectoplasm for 4x the bones' Prayer
+/// experience, and refuses without ectoplasm.
+async fn ectofuntus_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "ectogrind",
+        [3659, 3524, 1],
+        &[(0, 526, 1), (1, 1931, 1)],
+    );
+    let mut one = enter(address, "ectogrind").await;
+    let from = one.messages.len();
+    one.send(scenery_option1(LOADER, LOADER_AT[0], LOADER_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(40), "the bonemeal", |c| {
+        count(c, 4255) == 1 && count(c, 526) == 0 && count(c, 1931) == 0
+    })
+    .await;
+    for line in [
+        "You fill the hopper with bones.",
+        "You wind the handle.",
+        "The bonemeal falls into the bin.",
+    ] {
+        assert!(
+            said(&one, from, line),
+            "ectogrind: {:?}",
+            &one.messages[from..]
+        );
+    }
+    one.until_pinging(Duration::from_secs(15), "the refill", |c| {
+        said(c, from, "You have no bones to grind.")
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let from = one.messages.len();
+    one.send(scenery_option2(GRINDER, GRINDER_AT[0], GRINDER_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(15), "the status", |c| {
+        said(c, from, "There is nothing loaded into the machine.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "ectoslime",
+        SLIME_STAND,
+        &[(0, 1925, 1), (1, 1925, 1)],
+    );
+    let mut two = enter(address, "ectoslime").await;
+    let from = two.messages.len();
+    two.send(use_with_scenery(1925, 0, SLIME, SLIME_AT[0], SLIME_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(30), "two buckets of ectoplasm", |c| {
+        count(c, 4286) == 2 && count(c, 1925) == 0
+    })
+    .await;
+    assert!(
+        said(&two, from, "You fill the bucket with ectoplasm."),
+        "ectoslime: {:?}",
+        &two.messages[from..]
+    );
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "ectoworship",
+        WORSHIP_STAND,
+        &[(0, 4255, 1), (1, 4255, 1), (2, 4286, 1)],
+    );
+    let mut three = enter(address, "ectoworship").await;
+    let from = three.messages.len();
+    three
+        .send(scenery_option1(
+            ECTOFUNTUS,
+            ECTOFUNTUS_AT[0],
+            ECTOFUNTUS_AT[1],
+        ))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(20), "the worship", |c| {
+            count(c, 1925) == 1 && count(c, 1931) == 1 && count(c, 4255) == 1
+        })
+        .await;
+    assert!(
+        said(
+            &three,
+            from,
+            "You put some ectoplasm and bonemeal into the Ectofuntus, and worship it."
+        ),
+        "ectoworship: {:?}",
+        &three.messages[from..]
+    );
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let texts = three.texts.len();
+    three
+        .send(scenery_option1(
+            ECTOFUNTUS,
+            ECTOFUNTUS_AT[0],
+            ECTOFUNTUS_AT[1],
+        ))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(20), "the refusal", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("You need ectoplasm to put into the Ectofuntus."))
+        })
+        .await;
+    assert_eq!(count(&three, 4255), 1, "ectoworship keeps the bonemeal");
+    eprintln!(
+        "ectofuntus: bones ground, two buckets filled, one worship, refused without ectoplasm"
+    );
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+const LOADER: i32 = 11162;
+const GRINDER: i32 = 11163;
+const SLIME: i32 = 17116;
+const ECTOFUNTUS: i32 = 5282;
+const LOADER_AT: [i32; 2] = [3660, 3525];
+const GRINDER_AT: [i32; 2] = [3659, 3525];
+const SLIME_AT: [i32; 2] = [3676, 9885];
+const SLIME_STAND: [i32; 3] = [3675, 9885, 0];
+const ECTOFUNTUS_AT: [i32; 2] = [3658, 3518];
+const WORSHIP_STAND: [i32; 3] = [3659, 3517, 0];

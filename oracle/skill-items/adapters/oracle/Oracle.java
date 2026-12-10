@@ -1,0 +1,241 @@
+package oracle;
+
+import content.global.handlers.item.withitem.GraniteSplittingPlugin;
+import content.global.handlers.item.withobject.AmmoMouldOnFurnace;
+import core.game.node.scenery.Scenery;
+import core.game.world.map.Location;
+import content.global.skill.smithing.DragonShieldDialogue;
+import content.region.asgarnia.trollheim.handlers.gwd.GodswordDialogue;
+import core.game.dialogue.DialoguePlugin;
+import content.global.skill.gather.PickaxeRepairPlugin;
+import core.game.interaction.NodeUsageEvent;
+import core.game.interaction.UseWithHandler;
+import core.game.node.entity.player.Player;
+import core.game.node.item.Item;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+
+/** Drives the unmodified skill-side item handlers over the recording world, one JSON case per line. */
+public final class Oracle {
+    private static final Player PLAYER = new Player();
+    private static final java.util.Map<String, UseWithHandler> PLUGINS = new java.util.LinkedHashMap<>();
+    private static final JSONArray REGISTERED = new JSONArray();
+    private static final java.util.Map<String, DialoguePlugin> DIALOGUES = new java.util.LinkedHashMap<>();
+    /** The dialogue the case opened last. */
+    private static DialoguePlugin dialogue;
+
+    @SuppressWarnings("unchecked")
+    public static void main(String[] args) throws Throwable {
+        JSONParser parser = new JSONParser();
+        PLUGINS.put("pickaxe", new PickaxeRepairPlugin());
+        PLUGINS.put("granite", new GraniteSplittingPlugin());
+        for (java.util.Map.Entry<String, UseWithHandler> e : PLUGINS.entrySet()) {
+            W.trace = new JSONArray();
+            Object instance = e.getValue().newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add(e.getKey());
+            row.add(instance == e.getValue());
+            row.add(ints(e.getValue().allowedNodes));
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        DIALOGUES.put("shield", new DragonShieldDialogue());
+        DIALOGUES.put("godsword", new GodswordDialogue());
+        for (java.util.Map.Entry<String, DialoguePlugin> e : DIALOGUES.entrySet()) {
+            JSONArray row = new JSONArray();
+            row.add(e.getKey());
+            row.add(ints(e.getValue().getIds()));
+            REGISTERED.add(row);
+        }
+        new AmmoMouldOnFurnace().defineListeners();
+        new content.global.skill.smithing.BarbSpearListener().defineListeners();
+        new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
+        for (W.OnRegistration r : W.ons) {
+            JSONArray row = new JSONArray();
+            row.add("on");
+            row.add(r.type);
+            row.add(r.id);
+            JSONArray options = new JSONArray();
+            for (String o : r.options) options.add(o);
+            row.add(options);
+            REGISTERED.add(row);
+        }
+        {
+            W.trace = new JSONArray();
+            content.region.morytania.phas.handlers.EctoplasmFillPlugin fill = new content.region.morytania.phas.handlers.EctoplasmFillPlugin();
+            PLUGINS.put("ectoplasm", fill);
+            Object instance = fill.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("ectoplasm");
+            row.add(instance == fill);
+            row.add(ints(fill.allowedNodes));
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        for (W.Registration r : W.registrations) {
+            JSONArray row = new JSONArray();
+            row.add("onUseWith");
+            row.add(r.type);
+            row.add(ints(r.used));
+            row.add(ints(r.with));
+            REGISTERED.add(row);
+        }
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        for (String line; (line = in.readLine()) != null; ) {
+            if (line.isEmpty()) continue;
+            JSONObject c = (JSONObject) parser.parse(line);
+            c.put("expected", run(c));
+            out.println(c.toJSONString());
+        }
+        out.flush();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray run(JSONObject c) throws Exception {
+        W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
+        dialogue = null;
+        W.handler = null;
+        W.pulse = null;
+        W.pulses.clear();
+        JSONArray results = new JSONArray();
+        for (Object o : (JSONArray) c.get("ops")) {
+            JSONObject op = (JSONObject) o;
+            W.trace = new JSONArray();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("result", step(op));
+            } catch (RuntimeException e) {
+                result.put("throws", failure(e));
+            }
+            result.put("trace", W.trace);
+            results.add(result);
+        }
+        return results;
+    }
+
+    private static String failure(RuntimeException e) {
+        if (e instanceof NullPointerException) return "Null";
+        if (e instanceof ClassCastException) return "Cast";
+        return e.getClass().getName();
+    }
+
+    private static int number(JSONObject op, String key) { return ((Number) op.get(key)).intValue(); }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray ints(int[] values) {
+        JSONArray row = new JSONArray();
+        for (int v : values) row.add(v);
+        return row;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object step(JSONObject op) throws Exception {
+        String kind = (String) op.get("op");
+        switch (kind) {
+            case "registrations":
+                return REGISTERED;
+            case "handle": {
+                // UseWithHandler.handle of the named plugin with an event of two items, not UseWithHandler.run.
+                UseWithHandler plugin = PLUGINS.get((String) op.get("plugin"));
+                Item used = new Item(number(op, "used"), op.containsKey("amount") ? number(op, "amount") : 1);
+                return plugin.handle(new NodeUsageEvent(PLAYER, 0, used, new Item(number(op, "with"))));
+            }
+            case "open": {
+                // DialogueInterpreter.open(key, args): newInstance(player), then open(args...) (each argument an Integer).
+                dialogue = DIALOGUES.get((String) op.get("dialogue")).newInstance(PLAYER);
+                JSONArray given = (JSONArray) op.get("args");
+                Object[] args = new Object[given.size()];
+                for (int i = 0; i < args.length; i++) args[i] = given.get(i) == null ? null : ((Number) given.get(i)).intValue();
+                boolean opened = dialogue.open(args);
+                JSONArray row = new JSONArray();
+                row.add(opened);
+                row.add(dialogue.getStage());
+                return row;
+            }
+            case "use": {
+                // InteractionListeners' use-with lookup with a scenery: the used id among a registration's used ids and the
+                // scenery's among its with ids; the handler invoked with the player, the item and the scenery.
+                int used = number(op, "used");
+                JSONArray at = (JSONArray) op.get("scenery");
+                int id = ((Number) at.get(0)).intValue();
+                Scenery with = new Scenery(id, new Location(((Number) at.get(1)).intValue(), ((Number) at.get(2)).intValue(), ((Number) at.get(3)).intValue()));
+                for (W.Registration r : W.registrations) {
+                    boolean u = false, w = false;
+                    for (int i : r.used) u |= i == used;
+                    for (int i : r.with) w |= i == id;
+                    if (u && w) return r.use.invoke(PLAYER, new Item(used), with);
+                }
+                return "unhandled";
+            }
+            case "create":
+                if (W.handler == null) return "no handler";
+                W.handler.create(number(op, "amount"), number(op, "index"));
+                return null;
+            case "getAll":
+                if (W.handler == null) return "no handler";
+                return W.handler.getAll(number(op, "index"));
+            case "pulse": {
+                // One tick of the submitted pulse (or of the case's `index`th pulse run or submitted): its pulse()
+                // answer, running flag and delay.
+                core.game.system.task.Pulse p = W.pulse;
+                if (op.containsKey("index")) {
+                    int i = number(op, "index");
+                    p = i < W.pulses.size() ? W.pulses.get(i) : null;
+                }
+                if (p == null) return "no pulse";
+                boolean done = p.pulse();
+                JSONArray row = new JSONArray();
+                row.add(done);
+                row.add(p.isRunning());
+                if (op.containsKey("index")) row.add(p.getDelay());
+                return row;
+            }
+            case "on": {
+                // InteractionListeners' option lookup: the registration of the scenery id with the option, its lambda.
+                int id = number(op, "id");
+                String option = (String) op.get("option");
+                for (W.OnRegistration r : W.ons) {
+                    if (r.id != id) continue;
+                    for (String o : r.options) {
+                        if (o.equals(option)) return r.handler.invoke(PLAYER, new Scenery(id, new Location(0, 0, 0)));
+                    }
+                }
+                return "unhandled";
+            }
+            case "worship":
+                new Worship().run(PLAYER);
+                return null;
+            case "stop": {
+                // The pulse manager's stop of the submitted pulse: its running flag after.
+                if (W.pulse == null) return "no pulse";
+                W.pulse.stop();
+                return W.pulse.isRunning();
+            }
+            case "name": {
+                // The skill dialogue's getName of an item.
+                if (W.handler == null) return "no handler";
+                return W.handler.name(new Item(number(op, "item")));
+            }
+            case "set":
+                W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
+                return null;
+            case "next": {
+                // The Continue packet: handle(interfaceId, buttonId) of the open dialogue.
+                if (dialogue == null) return "no dialogue";
+                boolean handled = dialogue.handle(number(op, "iface"), number(op, "button"));
+                JSONArray row = new JSONArray();
+                row.add(handled);
+                row.add(dialogue.getStage());
+                return row;
+            }
+            default:
+                throw new IllegalArgumentException(kind);
+        }
+    }
+}

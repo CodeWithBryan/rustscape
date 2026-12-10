@@ -94,6 +94,7 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod skill_items;
 pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
@@ -1992,6 +1993,11 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
+        }
+        // BoneGrinderListener's "fill", "wind", "status" and "empty"
+        // (super::skill_items).
+        if let Some(on) = f.value::<skill_items::GrinderOn>() {
+            return self.0.grinder_on(on.0, p).map_err(lerr);
         }
         // BoneBuryListener's "bury" (super::bones).
         if f.value::<bones::Bury>().is_some() {

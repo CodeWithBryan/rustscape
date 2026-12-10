@@ -227,6 +227,7 @@ fn main() -> Result<()> {
         Some("ingredients-oracle") => profile_oracle::generate(root, &args, "ingredients")?,
         Some("herblore-oracle") => profile_oracle::generate(root, &args, "herblore")?,
         Some("crafting-tools-oracle") => profile_oracle::generate(root, &args, "crafting-tools")?,
+        Some("skill-items-oracle") => profile_oracle::generate(root, &args, "skill-items")?,
         Some("crafting-jewellery-oracle") => {
             profile_oracle::generate(root, &args, "crafting-jewellery")?
         }

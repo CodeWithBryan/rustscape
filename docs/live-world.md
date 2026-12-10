@@ -1166,7 +1166,8 @@ item and NPC option handlers and listeners (`InteractionListeners`
 functions other than DropListener, EquipHandler, AttackListener,
 GraveController's, ConsumableListener, NPCTalkListener's, BankerNPC's,
 Shops', the global handlers' RequestOption listeners and the content
-use-with listeners and EnchantedGemListener of `items/everyday.rs`;
+use-with listeners, EnchantedGemListener and BirdNestScript of
+`items/everyday.rs`, and the skill item handlers of `items/skill_items.rs`;
 wildcard use-with predicates; every `global_items2::Host` service the
 installed lambdas do not reach ("everyday item handler service NAME": the
 quest and POH tables, the dig registries, interfaces, teleports, impacts, skills,
@@ -1222,7 +1223,6 @@ teleport, diary tasks, queued scripts other than the dose message; scenery:
 the hardcoded constructed scenery of `processSceneryAction`, scenery option handlers that are not global handlers or DoorManagingPlugin (other
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
-the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
 every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
@@ -1821,7 +1821,8 @@ reach with `dev = false`.
   enchanted-tablet and ectophial use-withs of `world::global_items`, and
   everything not ported at all: the cooking package's tutorial branches
   (docs/cooking.md, docs/cooking-recipes.md),
-  the other furnace use (AmmoMouldOnFurnace), the shield and godsword dialogues of the anvils, the rest of `withobject`
+  the rest of `withobject` (AmmoMouldOnFurnace is installed:
+  docs/skill-items.md)
   (CauldronOfThunder, DragonPlatebody,
   SpiritShieldBless; the God Wars hole
   the rope listener's varbit belongs to is not ported either), the rest of
@@ -2153,15 +2154,17 @@ reach with `dev = false`.
   spear topic takes its Tai Bwo Wannai Trio rejection unless the save
   holds the quest complete, the
   other trainings' stage 2 is set by content that is not ported (barehand
-  fishing's is, barbarian mixes, spear smithing, bow firemaking and pyre
-  ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
+  fishing's, spear smithing's (BarbSpearPulse, docs/skill-items.md) and
+  barbarian mixes' are, bow firemaking and pyre ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
   books) are not ported. In these bodies the familiar boost
   is the familiar manager's (no installed class adds one) and skillcape perks are inactive; the shooting star's bonus timer is read from the player's
   timers, which nothing here starts (shooting stars are not ported), and
   the Varrock armour's extra ore needs a diary no content here completes.
-  `MiningSkillPulse` and `PickaxeRepairPlugin` are not installed. In both
-  woodcutting bodies bird nests and the inferno adze's projectile are
-  skipped and a farmed tree finds no patch; the undercover tree 10041's
+  `MiningSkillPulse` is not installed (dead code in the original);
+  `PickaxeRepairPlugin` is docs/skill-items.md's. In both woodcutting
+  bodies a bird nest falls through `BirdNest.drop`
+  (`global_items2::everyday::drop_nest` over the live Everyday host), the
+  inferno adze's projectile is skipped and a farmed tree finds no patch; the undercover tree 10041's
   dialogue (the pulse) and Kjallak's dialogue on Miscellania and Etceteria
   (the listener) are refusals, which end the listener's script with the
   processor's error line. The live bindings of the listeners have no

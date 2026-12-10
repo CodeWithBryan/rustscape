@@ -993,9 +993,18 @@ impl<S: Services> World<'_, S> {
             .map_err(Error::Pulse)
     }
     pub fn clear_standard(&mut self, node: Node, manager: pulses::Manager) -> Result<()> {
+        self.clear_kind(node, manager, pulses::Kind::Standard)
+    }
+    /// `PulseManager.clear(kind)` of one slot.
+    pub fn clear_kind(
+        &mut self,
+        node: Node,
+        manager: pulses::Manager,
+        kind: pulses::Kind,
+    ) -> Result<()> {
         manager
             .clear_kind(
-                Some(pulses::Kind::Standard),
+                Some(kind),
                 self.state,
                 &mut PulseBridge {
                     services: self.services,
