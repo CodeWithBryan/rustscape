@@ -741,7 +741,8 @@ pub fn entity_interact(
             "unexpected PhasmatysZone worship of a {kind:?} target"
         )),
         // The callers that can open the ghost's dialogue ask `decide_for`
-        // first (super::items); here it stays refused.
+        // first (super::items, super::ground_items' legacy NPC path); here
+        // it stays refused.
         Decision::Ghost(what) => Err(what),
     }
 }

@@ -336,4 +336,7 @@ refused by name while a keg is held (its HashMap order is not ported;
 docs/cooking-recipes.md) and answers empty lists otherwise, as the
 original does. live_world `skillitems` part `decant_part` combines two
 attack potion(2)s by hand and has Bob Barter (6524) decant three attack
-potion(1)s; barbarian decanting and the kegs are the corpus's only.
+potion(1)s, and `decantkeg` pours an Asgarnian ale keg into a beer glass
+and combines two kegs (the brewing host's `replaceSlot` and `playAudio`,
+docs/live-world.md's brewing row); barbarian decanting is the corpus's
+only.

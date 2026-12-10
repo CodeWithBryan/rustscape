@@ -67,7 +67,7 @@ impl std::fmt::Debug for TabNode {
 
 /// replaceSlot's container body (the removal of the current item, then the
 /// replacement), over either container's listener context.
-fn replace_slot_body(
+pub(super) fn replace_slot_body(
     c: &mut crate::inventory::container::Container,
     defs: &crate::definitions::item::Registry,
     ctx: &mut impl crate::inventory::container::Context,
