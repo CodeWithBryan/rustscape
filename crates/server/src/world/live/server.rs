@@ -749,6 +749,7 @@ fn tick(live: &mut Live) {
     live.inserted = 0;
     live.queue_quest_scripts();
     live.barcrawl_pulses();
+    live.familiar_dialogue_pulses();
     let driver = live.driver.clone();
     if let Err(error) = driver.tick(live, false) {
         eprintln!("[live] tick failed: {error:?}");

@@ -2235,6 +2235,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // SpiritKyattOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::KyattOption => match call.target.as_ref() {
+                    Some(object) => self
+                        .kyatt_scenery_option(&p, object)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // WeaveOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Loom => self
                     .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))

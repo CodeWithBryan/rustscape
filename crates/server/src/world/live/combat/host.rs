@@ -325,6 +325,10 @@ impl cs::Host for Live {
         self.selected_spell(entity)
     }
     fn clear_spell(&mut self, entity: &P) -> Result<()> {
+        if let Some(row) = self.inner.npcs.rows.get_mut(&entity.node()) {
+            row.properties.spell = None;
+            return Ok(());
+        }
         if self.inner.is_player_node(entity.node()) {
             self.inner
                 .with_profile(entity, |p| p.properties.spell = None)
@@ -333,8 +337,8 @@ impl cs::Host for Live {
         Ok(())
     }
     fn autocast_spell(&mut self, entity: &P) -> Result<Option<Self::Spell>> {
-        // NPC autocast spells (DefaultCombatSpell) are not ported: the
-        // start-up counts them as a gap and sets none.
+        // A player's saved autocast, or an NPC's (configure's
+        // DefaultCombatSpell, spell_id, a class's init).
         self.autocast_key(entity)
     }
     fn level(&mut self, entity: &P, slot: i32) -> Result<i32> {

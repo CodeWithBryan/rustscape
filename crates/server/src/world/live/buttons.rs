@@ -147,6 +147,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // BoltPouchInterface's on(433) (super::items::skill_items).
+        if let Some(result) = self.live.bolt_pouch_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // ImpBoxListener's on(478) (super::items::imp_box).
         if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
             return result.map_err(ui);
@@ -333,6 +337,16 @@ impl interface_packets::Context for Buttons<'_> {
             return self
                 .live
                 .agility_ticket_button(&Self::p(p), b.button)
+                .map_err(ui);
+        }
+        // FurClothingInterface on 477 (super::items::skill_items).
+        if plugin
+            .value::<super::items::skill_items::FurPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .fur_clothing_button(&Self::p(p), b.opcode, b.slot)
                 .map_err(ui);
         }
         // ElnockExchangeInterfaceHandler on 540 (super::ported).
