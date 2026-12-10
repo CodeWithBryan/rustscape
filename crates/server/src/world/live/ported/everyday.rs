@@ -104,7 +104,7 @@ impl Live {
     /// Runs `f` on one of a player's containers, through the canonical
     /// player's inventory services (its listeners send the update), then
     /// sends what the change queued.
-    pub(super) fn content_container<T>(
+    pub(crate) fn content_container<T>(
         &mut self,
         player: &NodeHandle,
         container: Container,

@@ -91,7 +91,8 @@ has no JVM corpus.
   Shrink-me-quick, magic essence and the eight Guthix balance steps are
   refused with the original's message unless the save meets the quest's
   requirements.
-- Nothing in this world sets the skillcape perk's attribute.
+- Only `SkillcapePerks.activate` sets the skillcape perk's attribute, with
+  `skillcape_perks` on (docs/skillcapes.md).
 - `replaceSlot`'s second attempt (the herb gone from its slot: the dupe
   alert and the removal from the equipment) is refused by name.
 

@@ -131,7 +131,7 @@ impl Live {
     pub fn install_slayer_entrances(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
         for class in Class::ALL {
-            if !scanned.contains(&class.class()) {
+            if !scanned.contains(&class.scanned()) {
                 continue;
             }
             let plugin = option_handler::Handler::new(class.class(), SlayerEntrancePlugin(class));

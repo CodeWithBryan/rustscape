@@ -17,8 +17,9 @@
 //! Not ported: QuestRequirements. `hasRequirement` answers false by name
 //! (no quest is registered in this world), so the potions that ask it
 //! (Serum 207, the fishing explosive, Shrink-me-quick, magic essence and
-//! Guthix balance) are always refused with the original's message. Nothing
-//! in this world sets the skillcape perk's attribute. `replaceSlot`'s
+//! Guthix balance) are always refused with the original's message. Only
+//! SkillcapePerks.activate sets the skillcape perk's attribute, with
+//! `skillcape_perks` on (super::super::skillcapes). `replaceSlot`'s
 //! second attempt (the herb gone from its slot: the dupe alert and the
 //! removal from the equipment) is refused by name.
 use super::{

@@ -16,8 +16,8 @@
 //! (super::super::familiars). A forager steps ahead of the player and its
 //! `handlePassiveAction` runs (`world::summoning::specials`; the gathering
 //! host in super::woodcutting answers the four services).
-//! Not ported, and answered by name (docs/live-world.md): SkillcapePerks
-//! (inactive) and the Fist of Guthix gloves' charges (skipped). The
+//! SkillcapePerks is the perk attribute (super::super::skillcapes). Not
+//! ported, and answered by name (docs/live-world.md): the Fist of Guthix gloves' charges (skipped). The
 //! ResourceProducedEvent is dispatched (super::super::events). Barehand
 //! fishing's Fremennik diary task is a
 //! refusal; nothing here sets the barbarian training attribute it needs.

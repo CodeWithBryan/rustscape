@@ -118,6 +118,17 @@ impl Live {
                         .map_err(bind),
                 )
             }
+            // BuglanternPlugin.LightLanternPlugin.handle (super::super::slayer):
+            // `event.getUsedItem().getSlot()`.
+            super::super::slayer::LANTERN_LIGHT_HANDLER => {
+                let Node::Item(item) = &event.used else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: event.getUsedItem()".into(),
+                    )));
+                };
+                let slot = item.read().index;
+                Some(self.lantern_light(player, slot).map_err(bind))
+            }
             // SlayerHelmCraftPlugin.handle (super::super::slayer).
             super::super::slayer::HELM_CRAFT_HANDLER => {
                 Some(self.slayer_helm_craft(player).map_err(bind))

@@ -24,7 +24,8 @@
 //!
 //! The familiar, its boost and hasFamiliar are the player's familiar
 //! manager's (super::super::familiars). Not ported, and answered by name
-//! (docs/live-world.md): SkillcapePerks (inactive), the bird nest drop,
+//! (docs/live-world.md): the bird nest drop (SkillcapePerks is the perk
+//! attribute, super::super::skillcapes),
 //! and the inferno adze's projectile (skipped; `PlayerDispatch`, the
 //! ResourceProducedEvent, is dispatched through super::super::events).
 //! A farmed tree's fall is farming's (`world::farming`): FarmingPatch's
@@ -553,11 +554,19 @@ impl Context for Gather<'_> {
             }
             S::LowercaseDefault => Ok(lowercase_root(text(args.first())?).into()),
             S::SkillcapePerksIsActive => {
-                self.live
+                // SkillcapePerks.isActive(perk) (super::super::skillcapes).
+                let name = text(args.first())?;
+                let perk = crate::world::skillcapes::Perk::ALL
+                    .into_iter()
+                    .find(|p| p.name() == name)
+                    .ok_or(Error::Reply)?;
+                let p = self.p.clone();
+                let active = self
+                    .live
                     .inner
-                    .not_ported
-                    .default_answer("SkillcapePerks.isActive (perks not ported: false)");
-                Ok(false.into())
+                    .perk_active(&p, perk)
+                    .map_err(|_| Error::ClassCast)?;
+                Ok(active.into())
             }
             S::BirdNestDrop => {
                 // `BirdNest.drop(player)` (global_items2::everyday::drop_nest).

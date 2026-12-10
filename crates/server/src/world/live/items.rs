@@ -100,6 +100,7 @@ pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
 pub mod smithing;
+pub mod smoke_dungeon;
 pub mod stalls;
 pub mod summoning;
 pub mod tracking;
@@ -1252,6 +1253,14 @@ impl item_option::Context for Ctx<'_> {
                 .godsword_dismantle(&p, item)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_lantern_extinguish(&h) {
+            // BuglanternPlugin's anonymous "extinguish" (super::slayer).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .lantern_extinguish(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_slayer_helm_disassemble(&h) {
             // SlayerHelmCraftPlugin's anonymous "disassemble" (super::slayer):
             // `node.asItem()`.
@@ -2102,6 +2111,13 @@ impl listeners::Context for Ctx<'_> {
             return self.0.burner_light(p, n).map_err(lerr);
         }
         // HouseTeleTabOptionListener's "break" (super::house_tablet).
+        if let Some(option) = f.value::<super::house_tablet::JewelleryOption>() {
+            let equipped = option.0;
+            return self.0.jewellery_option(p, n, equipped).map_err(lerr);
+        }
+        if f.value::<super::house_tablet::TeleTabBreak>().is_some() {
+            return self.0.teletab_break(p, n).map_err(lerr);
+        }
         if f.value::<super::house_tablet::Break>().is_some() {
             return self.0.house_tablet_break(p, n).map_err(lerr);
         }

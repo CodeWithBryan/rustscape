@@ -1,0 +1,33 @@
+# The Mining Guild's dwarf (3295, MiningSkillCapeDwarfDialogue in world/content/dwarfmine,
+# docs/mining-skill-cape-dwarf-dialogue.md): the greeting, the menu and the skillcape below 99 Mining (the menu
+# again). The purchase at 99 is the explorer's target (crates/headless/explore).
+npc = 3295
+at = [3020, 3339, 0]
+items = 0
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Welcome to the Mining Guild."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can you tell me about your skillcape?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Can you tell me about your skillcape?"
+expect = "Can you tell me about your skillcape?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sure, this is a Skillcape of Mining."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What have you got in the Guild?"
+chatbox = 232

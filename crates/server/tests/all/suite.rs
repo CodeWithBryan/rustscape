@@ -505,6 +505,9 @@ pub mod shops;
 #[path = "../skill_items.rs"]
 pub mod skill_items;
 
+#[path = "../skillcapes.rs"]
+pub mod skillcapes;
+
 #[path = "../skills.rs"]
 pub mod skills;
 
@@ -519,6 +522,9 @@ pub mod smelting;
 
 #[path = "../smithing.rs"]
 pub mod smithing;
+
+#[path = "../smoke_dungeon.rs"]
+pub mod smoke_dungeon;
 
 #[path = "../social.rs"]
 pub mod social;

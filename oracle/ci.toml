@@ -1311,6 +1311,11 @@ xtask = ["brewing-oracle", "--check"]
 always = "compiles the pinned fermenting sources under reference/, which the input check cannot track (upstream.lock.json)"
 
 [[check]]
+name = "Reproduce original skillcapes: Skillcape, SkillcapePerks, SkillcapeEquipmentPlugin, SkillcapeOperatePlugin (skillcapes)"
+xtask = ["skillcapes-oracle", "--check"]
+always = "compiles the pinned skillcape sources under reference/, which the input check cannot track (upstream.lock.json)"
+
+[[check]]
 name = "Reproduce original Hunter trap framework, netting and impling jars (hunter)"
 xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
@@ -1462,6 +1467,18 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/brimhaven-dialogues/**",
+]
+
+[[check]]
+name = "Reproduce original SmokeDungeon (smoke-dungeon)"
+xtask = ["smoke-dungeon-oracle", "--check"]
+inputs = [
+  "oracle/smoke-dungeon/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/smoke-dungeon/**",
 ]
 
 [[check]]
