@@ -5696,13 +5696,18 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
 /// Attacks the nearest NPC of `ids` (option 2, Attack) until one takes a
 /// hit, trying up to four; answers its index.
 async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
+    attack_nearest_except(one, ids, &[], what).await
+}
+
+/// `attack_nearest`, passing over the NPC indices in `skip`.
+async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], what: &str) -> usize {
     let base = one.base.unwrap();
     let here = one.position();
     let mut found: Vec<(usize, [i32; 3])> = one
         .npcs
         .actors
         .iter()
-        .filter(|(_, n)| ids.contains(&n.type_id))
+        .filter(|(i, n)| ids.contains(&n.type_id) && !skip.contains(i))
         .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
         .collect();
     found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
@@ -30260,9 +30265,9 @@ async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::p
 /// or the player next to the other with graphic 409 (`random(8) <= 2` a
 /// swing). `demonone` attacks an abyssal demon (1615) on the Slayer Tower's
 /// top floor and waits for the graphic on either. `demonkill` wields an
-/// abyssal whip (4151) and fights one until it dies (the NPC update drops
-/// it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook (such as
-/// DezertLizardNPC's two-lifepoint floor) keeps it alive.
+/// abyssal whip (4151) and fights another demon until it dies (the NPC
+/// update drops it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook
+/// (such as DezertLizardNPC's two-lifepoint floor) keeps it alive.
 async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
@@ -30287,6 +30292,7 @@ async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path
     let before = self_spot(&one);
     let started = Instant::now();
     let index = attack_nearest(&mut one, &[1615], "abyssal demon").await;
+    let fought = index;
     one.until_pinging(Duration::from_secs(120), "graphic 409", |c| {
         (!before && self_spot(c))
             || c.npc_masks[masks_from..]
@@ -30322,12 +30328,31 @@ async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path
         .await;
     let hits_from = killer.npc_hits.len();
     let started = Instant::now();
-    let index = attack_nearest(&mut killer, &[1615], "abyssal demon").await;
-    killer
-        .until_pinging(Duration::from_secs(240), "the abyssal demon's death", |c| {
-            !c.npcs.actors.contains_key(&index)
-        })
-        .await;
+    // Not demonone's demon: a player who logs out in combat stays in the
+    // world for a while, so that demon is still his ("Someone else is
+    // already fighting this.").
+    let index = attack_nearest_except(&mut killer, &[1615], &[fought], "abyssal demon").await;
+    // Dead once it stays out of the NPC update for 5 s (its own teleports
+    // drop it from the update for a moment only).
+    let end = Instant::now() + Duration::from_secs(240);
+    let mut ping = Instant::now();
+    let mut gone_since: Option<Instant> = None;
+    loop {
+        if killer.npcs.actors.contains_key(&index) {
+            gone_since = None;
+        } else if gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(5)) {
+            break;
+        } else if gone_since.is_none() {
+            gone_since = Some(Instant::now());
+        }
+        assert!(
+            Instant::now() < end && !killer.closed,
+            "demonkill: the abyssal demon {index} did not die in 240 s"
+        );
+        killer
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
     let dealt: i32 = killer.npc_hits[hits_from..]
         .iter()
         .filter(|(i, _, _)| *i == index)
