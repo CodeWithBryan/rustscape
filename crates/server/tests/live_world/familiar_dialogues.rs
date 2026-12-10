@@ -118,6 +118,10 @@ pub(super) async fn familiar_dialogues_scenario(
     })
     .await;
     eprintln!("famtalk: the graahk's teleport reached 2786, 3002");
+    // The NORMAL teleport's pulse ends a tick after the move and its stop()
+    // locks the owner for 4 more ticks: an item option sent before is
+    // dropped (the pouch would not be summoned).
+    one.pump(Duration::from_secs(4)).await;
     one.send(if_button(196, 662, 53, -1)).await;
     one.until_pinging(Duration::from_secs(10), "the graahk dismissed", |c| {
         nearest_npcs(c, &[7363]).is_empty()
