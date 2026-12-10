@@ -11,6 +11,12 @@
 //! | `TurothBehavior.beforeDamageReceived` | [`turoth_before_damage`] |
 //! | `RockSlug`: `beforeDamageReceived`, `tick`, `handleSaltUsage` | [`rockslug_before_damage`], [`rockslug_tick`], [`salt`] |
 //! | `DesertLizardPlugin`: `DezertLizardNPC.checkImpact`, `IcecoolerPlugin.handle` | [`lizard_check_impact`], [`ice_cooler`] |
+//! | `AberrantSpectreNPC`: the handler's `impact` (before the magic body), `checkImpact` | [`aberrant_impact`], [`aberrant_check_impact`] |
+//! | `MirrorShieldHandler` (`BasiliskNPC`, `CockatriceNPC`): `impact` (before the melee body), `checkImpact` | [`mirror_impact`], [`mirror_check_impact`] |
+//! | `BugSwarmNPC.checkImpact` | [`bug_swarm_check_impact`] |
+//! | `CaveHorrorNPC`: the handler's `impact` (before the melee body) | [`cave_horror_impact`] |
+//! | `DustDevilNPC`: the handler's `impact` (before the melee body), `checkImpact` | [`dust_devil_impact`], [`dust_devil_check_impact`] |
+//! | `BuglanternPlugin`: `LightLanternPlugin.handle`, the extinguish handler | [`lantern_light`], [`lantern_extinguish`] |
 //!
 //! Every call the original makes outside these bodies is a [`Host`] method
 //! with no default, called in the original's order. The super calls
@@ -53,6 +59,27 @@ pub const DESERT_LIZARDS: [i32; 6] = [2803, 2804, 2805, 2806, 2807, 2808];
 pub const BANSHEE_SKILLS: [i32; 7] = [0, 2, 1, 4, 6, 5, 16];
 /// `Skills.SLAYER`.
 pub const SLAYER: i32 = 18;
+/// `Skills.FIREMAKING`, `Skills.PRAYER`.
+pub const FIREMAKING: i32 = 11;
+pub const PRAYER: i32 = 5;
+/// `AberrantSpectreNPC.SKILLS` (`BansheeNPC`'s seven).
+pub const ABERRANT_SKILLS: [i32; 7] = BANSHEE_SKILLS;
+/// `MirrorShieldHandler.SKILLS`: attack, strength, defence, range.
+pub const MIRROR_SKILLS: [i32; 4] = [0, 2, 1, 4];
+/// `DustDevilNPC.SKILLS`: attack, strength, range, magic.
+pub const DUST_DEVIL_SKILLS: [i32; 4] = [0, 2, 4, 6];
+/// `BasiliskNPC.getIds()`, `CockatriceNPC.getIds()`.
+pub const BASILISKS: [i32; 2] = [1616, 1617];
+pub const COCKATRICES: [i32; 2] = [1620, 1621];
+/// `BugSwarmNPC.getIds()`.
+pub const BUG_SWARM: i32 = 3153;
+/// `CaveHorrorNPC.getIds()`.
+pub const CAVE_HORRORS: [i32; 5] = [4354, 4355, 4353, 4356, 4357];
+/// `BuglanternPlugin.UNLIT_LANTERN`, `LIT_LANTERN` and the tinderbox its
+/// `LightLanternPlugin` allows.
+pub const UNLIT_LANTERN: i32 = 7051;
+pub const LIT_LANTERN: i32 = 7053;
+pub const TINDERBOX: i32 = 590;
 
 /// `EquipmentSlot.HEAD`, `NECK` and `SHIELD` ordinals.
 pub const HEAD: i32 = 0;
@@ -159,6 +186,14 @@ pub trait Host {
     fn send_message(&mut self, player: &Self::Node, text: &str) -> Result<()>;
     /// `victim.impactHandler.manualHit(source, amount, HitsplatType.NORMAL)`.
     fn manual_hit(&mut self, source: &Self::Node, victim: &Self::Node, amount: i32) -> Result<()>;
+    /// `player.getEquipment().containsItem(new Item(id))`.
+    fn equipment_contains(&mut self, player: &Self::Node, id: i32) -> Result<bool>;
+    /// `skills.decrementPrayerPoints(amount)`.
+    fn decrement_prayer_points(&mut self, player: &Self::Node, amount: f64) -> Result<()>;
+    /// `player.getInventory().replace(new Item(id), slot)`.
+    fn inventory_replace(&mut self, player: &Self::Node, id: i32, slot: i32) -> Result<()>;
+    /// `player.getInventory().add(new Item(id))`.
+    fn inventory_add(&mut self, player: &Self::Node, id: i32) -> Result<bool>;
 }
 
 /// `SlayerEquipmentFlags.isSlayerEq(item)`.
@@ -455,6 +490,177 @@ pub fn ice_cooler<H: Host + ?Sized>(h: &mut H, player: &H::Node, npc: &H::Node) 
             player,
             "The lizard shudders and collapses from the freezing water.",
         )?;
+    }
+    Ok(true)
+}
+
+/// `AberrantSpectreNPC.COMBAT_HANDLER.impact(entity, victim, state)` up to
+/// `super.impact`: the stench drains a player without a nose peg.
+pub fn aberrant_impact<H: Host + ?Sized>(h: &mut H, victim: Option<&H::Node>) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if !has_flag(h, player, Protection::NosePeg)? {
+        for skill in ABERRANT_SKILLS {
+            let drain = (h.static_level(player, skill)? as f64 * 0.5) as i32;
+            h.update_level(player, skill, -drain, 0)?;
+        }
+    }
+    Ok(())
+}
+
+/// `checkImpact(state)` after `super.checkImpact` of the classes that
+/// neutralise a player's hits without a protection: AberrantSpectreNPC
+/// (the nose peg) and DustDevilNPC (the face mask).
+fn neutralize_without<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+    which: Protection,
+) -> Result<()> {
+    if let Some(player) = attacker.filter(|a| h.is_player(a))
+        && !has_flag(h, player, which)?
+    {
+        hits.neutralize();
+    }
+    Ok(())
+}
+
+/// `AberrantSpectreNPC.checkImpact(state)` after `super.checkImpact`.
+pub fn aberrant_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    neutralize_without(h, attacker, hits, Protection::NosePeg)
+}
+
+/// `MirrorShieldHandler.impact(entity, victim, state)` up to `super.impact`:
+/// the gaze hits a player without a mirror shield for 11 and drains.
+pub fn mirror_impact<H: Host + ?Sized>(
+    h: &mut H,
+    victim: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if !has_flag(h, player, Protection::MirrorShield)? {
+        hits.estimated = 11;
+        for skill in MIRROR_SKILLS {
+            let drain = (h.static_level(player, skill)? as f64 * 0.25) as i32;
+            let maximum = h.static_level(player, skill)?.wrapping_sub(drain);
+            h.update_level(player, skill, -drain, maximum)?;
+        }
+    }
+    Ok(())
+}
+
+/// `MirrorShieldHandler.checkImpact(state)` (BasiliskNPC's and
+/// CockatriceNPC's `checkImpact` after `super.checkImpact`).
+pub fn mirror_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    if let Some(player) = attacker.filter(|a| h.is_player(a))
+        && !has_flag(h, player, Protection::MirrorShield)?
+    {
+        hits.estimated = 0;
+        if hits.secondary > 0 {
+            hits.secondary = 0;
+        }
+    }
+    Ok(())
+}
+
+/// `BugSwarmNPC.checkImpact(state)` after `super.checkImpact`: only a
+/// player wearing a lit bug lantern hurts the swarm.
+pub fn bug_swarm_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    if let Some(player) = attacker.filter(|a| h.is_player(a))
+        && !h.equipment_contains(player, LIT_LANTERN)?
+    {
+        if hits.estimated > -1 {
+            hits.estimated = 0;
+        }
+        if hits.secondary > -1 {
+            hits.secondary = 0;
+        }
+    }
+    Ok(())
+}
+
+/// `CaveHorrorNPC.COMBAT_HANDLER.impact(entity, victim, state)` up to
+/// `super.impact`: without a witchwood icon, half the time a tenth of the
+/// player's lifepoints.
+pub fn cave_horror_impact<H: Host + ?Sized>(
+    h: &mut H,
+    victim: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if !has_flag(h, player, Protection::WitchwoodIcon)? && h.random(10)? < 5 {
+        hits.estimated = h.lifepoints(player)? / 10;
+    }
+    Ok(())
+}
+
+/// `DustDevilNPC.COMBAT_HANDLER.impact(entity, victim, state)` up to
+/// `super.impact`: without a face mask the dust drains four skills to 0,
+/// half the prayer points and hits for 14.
+pub fn dust_devil_impact<H: Host + ?Sized>(
+    h: &mut H,
+    victim: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if !has_flag(h, player, Protection::FaceMask)? {
+        for skill in DUST_DEVIL_SKILLS {
+            let level = h.static_level(player, skill)?;
+            h.update_level(player, skill, level.wrapping_neg(), 0)?;
+        }
+        let prayer = h.static_level(player, PRAYER)? as f64 / 2.0;
+        h.decrement_prayer_points(player, prayer)?;
+        hits.estimated = 14;
+    }
+    Ok(())
+}
+
+/// `DustDevilNPC.checkImpact(state)` after `super.checkImpact`.
+pub fn dust_devil_check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    attacker: Option<&H::Node>,
+    hits: &mut Hits,
+) -> Result<()> {
+    neutralize_without(h, attacker, hits, Protection::FaceMask)
+}
+
+/// `BuglanternPlugin.LightLanternPlugin.handle(event)`: `slot` is the used
+/// item's (`event.getUsedItem().getSlot()`).
+pub fn lantern_light<H: Host + ?Sized>(h: &mut H, player: &H::Node, slot: i32) -> Result<bool> {
+    if h.level(player, FIREMAKING)? < 33 {
+        h.send_message(
+            player,
+            "You need a Firemaking level of at least 33 in order to do this.",
+        )?;
+        return Ok(true);
+    }
+    h.inventory_replace(player, LIT_LANTERN, slot)?;
+    Ok(true)
+}
+
+/// The lit lantern's "extinguish" handler (`BuglanternPlugin$1.handle`).
+pub fn lantern_extinguish<H: Host + ?Sized>(h: &mut H, player: &H::Node) -> Result<bool> {
+    if h.inventory_remove(player, LIT_LANTERN)? {
+        h.inventory_add(player, UNLIT_LANTERN)?;
     }
     Ok(true)
 }

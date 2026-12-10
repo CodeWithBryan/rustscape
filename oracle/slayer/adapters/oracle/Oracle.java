@@ -1,6 +1,13 @@
 package oracle;
 
+import content.global.skill.slayer.AberrantSpectreNPC;
 import content.global.skill.slayer.BansheeNPC;
+import content.global.skill.slayer.BasiliskNPC;
+import content.global.skill.slayer.BugSwarmNPC;
+import content.global.skill.slayer.BuglanternPlugin;
+import content.global.skill.slayer.CaveHorrorNPC;
+import content.global.skill.slayer.CockatriceNPC;
+import content.global.skill.slayer.DustDevilNPC;
 import content.global.skill.slayer.DesertLizardPlugin;
 import content.global.skill.slayer.GargoyleNPC;
 import content.global.skill.slayer.KuraskNPC;
@@ -284,8 +291,56 @@ public final class Oracle {
                 return null;
             case "ice":
                 return new DesertLizardPlugin.IcecoolerPlugin().handle(new NodeUsageEvent(PLAYER, new Item(6696), npc(op)));
+            case "monsterImpact": {
+                // A class's swing handler's impact on the declared victim.
+                BattleState s = battle(op);
+                AbstractNPC n = monster((String) op.get("class"));
+                n.getSwingHandler(true).impact(npc(op), "npc".equals(op.get("victim")) ? npc(op) : PLAYER, s);
+                return hits(s);
+            }
+            case "monsterAttackable":
+                return monster((String) op.get("class")).getSwingHandler(true).isAttackable(npc(op), PLAYER).name();
+            case "monsterCheckImpact": {
+                BattleState s = battle(op);
+                monster((String) op.get("class")).checkImpact(s);
+                return hits(s);
+            }
+            case "sameHandler":
+                return new BasiliskNPC().getSwingHandler(true) == new CockatriceNPC().getSwingHandler(false);
+            case "dustDevilConstruct":
+                new DustDevilNPC(1624, null);
+                return null;
+            case "ids":
+                return ints(monster((String) op.get("class")).getIds());
+            case "lanternDefine":
+                plugin(new BuglanternPlugin());
+                return null;
+            case "lanternLight": {
+                Item used = new Item(7051);
+                used.slot = num(op, "slot");
+                return new BuglanternPlugin().new LightLanternPlugin().handle(new NodeUsageEvent(PLAYER, used, new Item(590)));
+            }
+            case "lanternExtinguish": {
+                OptionHandler h = (OptionHandler) W.handlers.get("item:7053:option:extinguish");
+                return h.handle(PLAYER, new Item(7053), "extinguish");
+            }
+            case "lanternWalk":
+                return ((OptionHandler) W.handlers.get("item:7053:option:extinguish")).isWalk();
             default:
                 throw new IllegalArgumentException(kind);
+        }
+    }
+
+    /** The class's object through its no-argument constructor (DustDevilNPC's id constructor sets the pulse's handler). */
+    private static AbstractNPC monster(String c) {
+        switch (c) {
+            case "aberrant": return new AberrantSpectreNPC();
+            case "basilisk": return new BasiliskNPC();
+            case "cockatrice": return new CockatriceNPC();
+            case "bugswarm": return new BugSwarmNPC();
+            case "cavehorror": return new CaveHorrorNPC();
+            case "dustdevil": return new DustDevilNPC();
+            default: throw new IllegalArgumentException(c);
         }
     }
 

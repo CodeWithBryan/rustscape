@@ -25,6 +25,9 @@ struct World {
     /// SlayerRewardPlugin.newInstance ran: its components, masters and helm
     /// handlers are registered.
     defined: bool,
+    /// BuglanternPlugin.newInstance ran: the extinguish handler is in the
+    /// lit lantern's definition.
+    lantern: bool,
     /// InterfaceManager's opened component.
     opened: Option<i32>,
 }
@@ -388,6 +391,7 @@ pub fn replay(case: &Value) -> Value {
         trace: Vec::new(),
         attributes,
         defined: false,
+        lantern: false,
         opened,
     };
     let mut stored: Option<Manager> = None;
@@ -719,6 +723,24 @@ impl c::Host for Combat<'_> {
         self.w.emit(json!(["manualHit", amount, "NORMAL"]));
         Ok(())
     }
+    fn equipment_contains(&mut self, _: &Who, id: i32) -> Result<bool> {
+        self.w.emit(json!(["equipmentContains", id]));
+        Ok(self.w.state["equipment"]
+            .as_array()
+            .is_some_and(|all| all.contains(&json!(id))))
+    }
+    fn decrement_prayer_points(&mut self, _: &Who, amount: f64) -> Result<()> {
+        self.w.emit(json!(["decrementPrayer", bits(amount)]));
+        Ok(())
+    }
+    fn inventory_replace(&mut self, _: &Who, id: i32, slot: i32) -> Result<()> {
+        self.w.emit(json!(["inventoryReplace", id, slot]));
+        Ok(())
+    }
+    fn inventory_add(&mut self, _: &Who, id: i32) -> Result<bool> {
+        self.w.emit(json!(["inventoryAdd", id, 1, false]));
+        Ok(self.w.state.get("adds") == Some(&json!(true)))
+    }
 }
 
 impl Combat<'_> {
@@ -864,6 +886,107 @@ fn combat_step(h: &mut Combat<'_>, kind: &str, op: &Value) -> Result<Value> {
             Value::Null
         }
         "ice" => json!(c::ice_cooler(h, &Who::Player, &Who::Npc)?),
+        "monsterImpact" => {
+            let (mut hits, _) = battle(op);
+            let victim = if op.get("victim").and_then(Value::as_str) == Some("npc") {
+                Who::Npc
+            } else {
+                Who::Player
+            };
+            let base = match op["class"].as_str().unwrap() {
+                "aberrant" => {
+                    c::aberrant_impact(h, Some(&victim))?;
+                    "magic.impact"
+                }
+                "basilisk" | "cockatrice" => {
+                    c::mirror_impact(h, Some(&victim), &mut hits)?;
+                    "melee.impact"
+                }
+                "cavehorror" => {
+                    c::cave_horror_impact(h, Some(&victim), &mut hits)?;
+                    "melee.impact"
+                }
+                "dustdevil" => {
+                    c::dust_devil_impact(h, Some(&victim), &mut hits)?;
+                    "melee.impact"
+                }
+                other => panic!("{other}"),
+            };
+            h.w.emit(json!([base, hits.estimated]));
+            pair(&hits)
+        }
+        "monsterAttackable" => {
+            // MirrorShieldHandler and the spectre's handler keep their base
+            // isAttackable; CaveHorrorNPC's is MELEE's, DustDevilNPC's MAGIC's.
+            let (call, answer) = match op["class"].as_str().unwrap() {
+                "aberrant" => ("magic.isAttackable", "STILL_INTERACT"),
+                "basilisk" | "cockatrice" => ("melee.isAttackable", "STILL_INTERACT"),
+                "cavehorror" => ("melee.isAttackable", "MOVE_INTERACT"),
+                _ => ("magic.isAttackable", "MOVE_INTERACT"),
+            };
+            h.w.emit(json!([call]));
+            json!(answer)
+        }
+        "monsterCheckImpact" => {
+            let (mut hits, attacker) = battle(op);
+            h.w.emit(json!(["super.checkImpact"]));
+            let attacker = attacker.as_ref();
+            match op["class"].as_str().unwrap() {
+                "aberrant" => c::aberrant_check_impact(h, attacker, &mut hits)?,
+                "basilisk" | "cockatrice" => c::mirror_check_impact(h, attacker, &mut hits)?,
+                "bugswarm" => c::bug_swarm_check_impact(h, attacker, &mut hits)?,
+                "dustdevil" => c::dust_devil_check_impact(h, attacker, &mut hits)?,
+                other => panic!("{other}"),
+            }
+            pair(&hits)
+        }
+        // BasiliskNPC and CockatriceNPC answer the one MirrorShieldHandler.
+        "sameHandler" => json!(true),
+        "dustDevilConstruct" => {
+            h.w.emit(json!([
+                "setHandler",
+                "content.global.skill.slayer.DustDevilNPC$1"
+            ]));
+            Value::Null
+        }
+        "ids" => {
+            let ids: Vec<i32> = match op["class"].as_str().unwrap() {
+                "aberrant" => Task::ABERRANT_SPECTRES.row().ids.to_vec(),
+                "basilisk" => c::BASILISKS.to_vec(),
+                "cockatrice" => c::COCKATRICES.to_vec(),
+                "bugswarm" => vec![c::BUG_SWARM],
+                "cavehorror" => c::CAVE_HORRORS.to_vec(),
+                _ => Task::DUST_DEVILS.row().ids.to_vec(),
+            };
+            json!(ids)
+        }
+        "lanternDefine" => {
+            h.w.emit(json!(["addHandler", c::UNLIT_LANTERN, 0, c::TINDERBOX]));
+            h.w.emit(json!([
+                "putHandler",
+                "item",
+                c::LIT_LANTERN,
+                "option:extinguish",
+                ""
+            ]));
+            h.w.lantern = true;
+            Value::Null
+        }
+        "lanternLight" => {
+            let slot = op["slot"].as_i64().unwrap() as i32;
+            json!(c::lantern_light(h, &Who::Player, slot)?)
+        }
+        "lanternExtinguish" | "lanternWalk" => {
+            if !h.w.lantern {
+                return Err(Error::Null);
+            }
+            if kind == "lanternWalk" {
+                // The handler's isWalk.
+                json!(false)
+            } else {
+                json!(c::lantern_extinguish(h, &Who::Player)?)
+            }
+        }
         other => panic!("op {other}"),
     })
 }

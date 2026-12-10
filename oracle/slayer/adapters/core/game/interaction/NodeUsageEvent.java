@@ -7,5 +7,6 @@ public final class NodeUsageEvent {
     public NodeUsageEvent(Player player, Node used, Node with) { this.player = player; this.used = used; this.with = with; }
     public Player getPlayer() { return player; }
     public Node getUsed() { return used; }
+    public core.game.node.item.Item getUsedItem() { return (core.game.node.item.Item) used; }
     public Node getUsedWith() { return with; }
 }

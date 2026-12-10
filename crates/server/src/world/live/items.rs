@@ -1184,6 +1184,14 @@ impl item_option::Context for Ctx<'_> {
                 .activate_enchanted_gem(&p)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_lantern_extinguish(&h) {
+            // BuglanternPlugin's anonymous "extinguish" (super::slayer).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .lantern_extinguish(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_slayer_helm_disassemble(&h) {
             // SlayerHelmCraftPlugin's anonymous "disassemble" (super::slayer):
             // `node.asItem()`.

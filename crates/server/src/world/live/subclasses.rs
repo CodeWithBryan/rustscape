@@ -199,11 +199,13 @@ pub fn swing_handler(
         .get(&npc.node())
         .and_then(|row| row.class);
     match class {
-        None if live.slayer_class(npc) == Some(super::slayer::SlayerClass::Banshee) => {
-            // BansheeNPC.getSwingHandler: COMBAT_HANDLER.
-            Ok(live.banshee_handler())
-        }
-        None => nb::combat::npc_swing_handler(live, npc),
+        None => match live.slayer_class(npc).and_then(|c| c.handler()) {
+            // BansheeNPC's, AberrantSpectreNPC's, BasiliskNPC's,
+            // CockatriceNPC's, CaveHorrorNPC's and DustDevilNPC's
+            // getSwingHandler (super::slayer).
+            Some(kind) => Ok(live.slayer_handler(kind)),
+            None => nb::combat::npc_swing_handler(live, npc),
+        },
         Some(crate::world::creatures::classes::WorldClass::Dragon(dragon)) => {
             super::dragons::combat_action(live, npc, dragon)
         }

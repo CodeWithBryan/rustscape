@@ -1977,6 +1977,7 @@ async fn drive(
                 "slayerentrances" => slayer_entrances_scenario(address, saves).await,
                 "brimdialogues" => brim_dialogues_scenario(address, saves).await,
                 "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
+                "slayermonsters" => slayer_monsters_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -29797,6 +29798,141 @@ async fn smoke_dungeon_scenario(address: std::net::SocketAddr, saves: &std::path
 }
 /// The Pollnivneach well into the Smoke Dungeon (36002).
 const SMOKE_WELL: [i32; 3] = [3310, 2962, 0];
+
+/// A save for the slayer monster scenario: `levels` (skill, level) with
+/// their experience, the tutorial complete (ImpactHandler misses every hit
+/// on a player who has not finished it) and full hitpoints.
+fn write_slayer_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, level) in levels {
+            save["skills"][*skill]["static"] = Value::String(level.to_string());
+            save["skills"][*skill]["dynamic"] = Value::String(level.to_string());
+            save["skills"][*skill]["experience"] =
+                Value::String(format!("{:.1}", experience_at(*level)));
+            if *skill == 3 {
+                save["skills"][3]["lifepoints"] = Value::String(level.to_string());
+            }
+        }
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+    });
+}
+
+/// The slayer monster mechanics (docs/slayer.md, `world::slayer::combat`).
+/// `lanternlow` (Firemaking 1) uses the tinderbox on the unlit bug lantern
+/// (BuglanternPlugin's LightLanternPlugin): the level message, nothing
+/// lit. `lanternlit` (Firemaking 33) lights it (7051 becomes 7053 in its
+/// slot), then extinguishes it (the lit lantern's "extinguish" handler: 7051
+/// back). In the Smoke Dungeon, `devilbare` (no face mask, Slayer 70)
+/// attacks a dust devil (1624): DustDevilNPC.checkImpact neutralises every
+/// hit (only zero hit marks on the devil) and its handler's impact drains
+/// Attack to 0. `devilmask` wears a face mask and attacks one: a hit mark
+/// above zero and Attack untouched.
+async fn slayer_monsters_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    let lantern = [(0, 590, 1), (1, 7051, 1)];
+    write_slayer_save(&players, "lanternlow", lumbridge, &lantern, &[(11, 1)]);
+    write_slayer_save(&players, "lanternlit", lumbridge, &lantern, &[(11, 33)]);
+    let mut low = enter_welcomed(address, "lanternlow", 2).await;
+    let messages = low.messages.len();
+    low.send(use_item_on_item(7051, 1, 590, 0)).await;
+    low.until_pinging(Duration::from_secs(10), "the firemaking message", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "You need a Firemaking level of at least 33 in order to do this.")
+    })
+    .await;
+    assert_eq!(low.slot_of(93, 7051), Some(1), "the lantern stays unlit");
+    eprintln!("lanternlow: too low to light the bug lantern");
+    low.writer.close(1000, "logout").await.unwrap();
+    let mut lit = enter_welcomed(address, "lanternlit", 2).await;
+    lit.send(use_item_on_item(7051, 1, 590, 0)).await;
+    lit.until_pinging(Duration::from_secs(10), "the lit lantern in slot 1", |c| {
+        c.slot_of(93, 7053) == Some(1) && c.slot_of(93, 7051).is_none()
+    })
+    .await;
+    eprintln!("lanternlit: lit the bug lantern");
+    lit.send(item_option3(7053, 1)).await;
+    lit.until_pinging(Duration::from_secs(10), "the unlit lantern back", |c| {
+        c.slot_of(93, 7051).is_some() && c.slot_of(93, 7053).is_none()
+    })
+    .await;
+    eprintln!("lanternlit: extinguished it");
+    lit.writer.close(1000, "logout").await.unwrap();
+
+    // Dust devils in the Smoke Dungeon.
+    let at = [3206, 9379, 0];
+    let levels = [(0, 70), (1, 70), (2, 70), (3, 99), (18, 70)];
+    write_slayer_save(&players, "devilbare", at, &[], &levels);
+    write_slayer_save(&players, "devilmask", at, &[(0, 4164, 1)], &levels);
+    let mut bare = enter_welcomed(address, "devilbare", 0).await;
+    let mut ping = Instant::now();
+    bare.until_pinging(Duration::from_secs(10), "a dust devil in view", |c| {
+        !nearest_npcs(c, &[1624]).is_empty()
+    })
+    .await;
+    let from = bare.npc_hits.len();
+    let devil = attack_nearest(&mut bare, &[1624], "dust devil").await;
+    bare.until_pinging(Duration::from_secs(60), "attack drained to 0", |c| {
+        c.skills.get(&0).is_some_and(|s| s.0 == 0)
+    })
+    .await;
+    for _ in 0..10 {
+        bare.pump_pinging(&mut ping, Duration::from_millis(500))
+            .await;
+    }
+    let marks: Vec<i32> = bare.npc_hits[from..]
+        .iter()
+        .filter(|(i, _, _)| *i == devil)
+        .map(|(_, d, _)| *d)
+        .collect();
+    eprintln!("devilbare: attack drained to 0; hit marks on the devil {marks:?}");
+    assert!(
+        !marks.is_empty() && marks.iter().all(|d| *d == 0),
+        "{marks:?}"
+    );
+    bare.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut mask = enter_welcomed(address, "devilmask", 1).await;
+    mask.send(item_option2(4164, 0)).await;
+    mask.until_pinging(Duration::from_secs(10), "the face mask worn", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&0)) == Some(&(4164, 1))
+    })
+    .await;
+    mask.until_pinging(Duration::from_secs(10), "a dust devil in view", |c| {
+        !nearest_npcs(c, &[1624]).is_empty()
+    })
+    .await;
+    let from = mask.npc_hits.len();
+    let devil = attack_nearest(&mut mask, &[1624], "dust devil").await;
+    mask.until_pinging(Duration::from_secs(60), "a hit on the devil", |c| {
+        c.npc_hits[from..]
+            .iter()
+            .any(|(i, d, _)| *i == devil && *d > 0)
+    })
+    .await;
+    assert_eq!(
+        mask.skills.get(&0).map(|s| s.0),
+        Some(70),
+        "the masked player's attack"
+    );
+    eprintln!("devilmask: hit the dust devil, attack still 70");
+    mask.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
 
 /// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),
 /// opened by BrimhavenListeners. `izzyladder` climbs the arena's entrance

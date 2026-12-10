@@ -519,6 +519,44 @@ impl combat::Host for LiveCombat<'_> {
         .map(|_| ())
         .map_err(host)
     }
+    fn equipment_contains(&mut self, player: &P, id: i32) -> Result<bool> {
+        // Container.containsItem(new Item(id)): an amount of at least one,
+        // ContentAPI inEquipment(player, id, 1).
+        self.api(player, |h, n| api::items::in_equipment(h, n, id, 1))
+    }
+    fn decrement_prayer_points(&mut self, player: &P, amount: f64) -> Result<()> {
+        cp::Host::decrement_prayer_points(self.live, player, amount).map_err(host)
+    }
+    fn inventory_replace(&mut self, player: &P, id: i32, slot: i32) -> Result<()> {
+        // Container.replace(new Item(id), slot): the slot's item swapped
+        // and the container refreshed.
+        let mut target = self.live.inner.canonical(player).player.inventory();
+        if !(0..target.capacity()).contains(&slot) {
+            return Err(Error::Index);
+        }
+        let item = crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+            id,
+            1,
+            1000,
+            &self.live.inner.items,
+        ));
+        let canonical = self.live.inner.canonical(player).player.clone();
+        let inner = &mut self.live.inner;
+        let replaced = canonical.apply(
+            &mut inner.state,
+            &mut inner.frames,
+            super::now_millis,
+            |_, defs, ctx| target.replace(Some(&item), slot, true, defs, ctx),
+        );
+        inner.drain(player);
+        replaced.map(|_| ()).map_err(host)
+    }
+    fn inventory_add(&mut self, player: &P, id: i32) -> Result<bool> {
+        // Container.add(new Item(id)): ContentAPI addItem of one.
+        self.api(player, |h, n| {
+            api::items::add_item(h, n, id, 1, api::Container::Inventory)
+        })
+    }
 }
 
 /// The slayer NPC class of an NPC id, where the live world binds one.
@@ -528,6 +566,12 @@ pub enum SlayerClass {
     Gargoyle,
     Kurask,
     DesertLizard,
+    AberrantSpectre,
+    Basilisk,
+    Cockatrice,
+    BugSwarm,
+    CaveHorror,
+    DustDevil,
 }
 
 impl SlayerClass {
@@ -541,9 +585,101 @@ impl SlayerClass {
             Some(Self::Kurask)
         } else if combat::DESERT_LIZARDS.contains(&id) {
             Some(Self::DesertLizard)
+        } else if slayer::Task::ABERRANT_SPECTRES.row().ids.contains(&id) {
+            Some(Self::AberrantSpectre)
+        } else if combat::BASILISKS.contains(&id) {
+            Some(Self::Basilisk)
+        } else if combat::COCKATRICES.contains(&id) {
+            Some(Self::Cockatrice)
+        } else if id == combat::BUG_SWARM {
+            Some(Self::BugSwarm)
+        } else if combat::CAVE_HORRORS.contains(&id) {
+            Some(Self::CaveHorror)
+        } else if slayer::Task::DUST_DEVILS.row().ids.contains(&id) {
+            Some(Self::DustDevil)
         } else {
             None
         }
+    }
+
+    /// The handler object the class's `getSwingHandler` answers, where it
+    /// overrides it.
+    pub fn handler(self) -> Option<SlayerHandler> {
+        Some(match self {
+            Self::Banshee => SlayerHandler::Banshee,
+            Self::AberrantSpectre => SlayerHandler::AberrantSpectre,
+            Self::Basilisk | Self::Cockatrice => SlayerHandler::MirrorShield,
+            Self::CaveHorror => SlayerHandler::CaveHorror,
+            Self::DustDevil => SlayerHandler::DustDevil,
+            _ => return None,
+        })
+    }
+}
+
+/// The slayer classes' swing handler objects: one each, shared by every
+/// NPC of the class (static fields; `MirrorShieldHandler.SINGLETON` is
+/// shared by the basilisks and the cockatrices).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SlayerHandler {
+    /// `BansheeNPC.COMBAT_HANDLER`, a MeleeSwingHandler.
+    Banshee,
+    /// `AberrantSpectreNPC.COMBAT_HANDLER`, a MagicSwingHandler.
+    AberrantSpectre,
+    /// `MirrorShieldHandler.SINGLETON`, a MeleeSwingHandler.
+    MirrorShield,
+    /// `CaveHorrorNPC.COMBAT_HANDLER`, a MeleeSwingHandler.
+    CaveHorror,
+    /// `DustDevilNPC.COMBAT_HANDLER`, a MeleeSwingHandler.
+    DustDevil,
+}
+
+impl SlayerHandler {
+    /// The subclass's name and its base handler.
+    fn class(self) -> (&'static str, cs::HandlerKind) {
+        match self {
+            Self::Banshee => (
+                "content.global.skill.slayer.BansheeNPC$1",
+                cs::HandlerKind::Melee,
+            ),
+            Self::AberrantSpectre => (
+                "content.global.skill.slayer.AberrantSpectreNPC$1",
+                cs::HandlerKind::Magic,
+            ),
+            Self::MirrorShield => (
+                "content.global.skill.slayer.MirrorShieldHandler",
+                cs::HandlerKind::Melee,
+            ),
+            Self::CaveHorror => (
+                "content.global.skill.slayer.CaveHorrorNPC$1",
+                cs::HandlerKind::Melee,
+            ),
+            Self::DustDevil => (
+                "content.global.skill.slayer.DustDevilNPC$1",
+                cs::HandlerKind::Melee,
+            ),
+        }
+    }
+
+    /// The members the subclass overrides.
+    pub fn overrides(self) -> cp::Overrides<Live> {
+        let mut o = cp::Overrides::none();
+        match self {
+            Self::Banshee => {
+                o.impact = Some(banshee_impact);
+                o.is_attackable = Some(magic_is_attackable);
+            }
+            Self::AberrantSpectre => o.impact = Some(aberrant_impact),
+            Self::MirrorShield => o.impact = Some(mirror_impact),
+            Self::CaveHorror => {
+                o.impact = Some(cave_horror_impact);
+                o.is_attackable = Some(melee_is_attackable);
+            }
+            Self::DustDevil => {
+                o.impact = Some(dust_devil_impact);
+                o.is_attackable = Some(magic_is_attackable);
+            }
+        }
+        o
     }
 }
 
@@ -600,19 +736,24 @@ impl Live {
         state: &mut cs::BattleState<Live>,
     ) -> cs::Result<()> {
         let class = match self.slayer_class(npc) {
-            Some(c @ (SlayerClass::Gargoyle | SlayerClass::Kurask | SlayerClass::DesertLizard)) => {
-                c
-            }
-            _ => return Ok(()),
+            Some(SlayerClass::Banshee | SlayerClass::CaveHorror) | None => return Ok(()),
+            Some(c) => c,
         };
         let mut hits = hits_of(self, state);
         let attacker = state.entity.clone();
+        let attacker = attacker.as_ref();
         let mut h = LiveCombat { live: self };
         match class {
             SlayerClass::Gargoyle => combat::gargoyle_check_impact(&mut h, npc, &mut hits),
-            SlayerClass::Kurask => {
-                combat::kurask_check_impact(&mut h, attacker.as_ref(), &mut hits)
+            SlayerClass::Kurask => combat::kurask_check_impact(&mut h, attacker, &mut hits),
+            SlayerClass::AberrantSpectre => {
+                combat::aberrant_check_impact(&mut h, attacker, &mut hits)
             }
+            SlayerClass::Basilisk | SlayerClass::Cockatrice => {
+                combat::mirror_check_impact(&mut h, attacker, &mut hits)
+            }
+            SlayerClass::BugSwarm => combat::bug_swarm_check_impact(&mut h, attacker, &mut hits),
+            SlayerClass::DustDevil => combat::dust_devil_check_impact(&mut h, attacker, &mut hits),
             _ => combat::lizard_check_impact(&mut h, npc, &mut hits),
         }
         .map_err(combat_error)?;
@@ -641,20 +782,26 @@ impl Live {
         Ok(())
     }
 
-    /// `BansheeNPC.COMBAT_HANDLER`: one MeleeSwingHandler subclass object
-    /// for every banshee.
-    pub fn banshee_handler(&mut self) -> usize {
-        if let Some(handler) = self.content.banshee_handler {
-            return handler;
+    /// A slayer class's handler object: made the first time an NPC of the
+    /// class is asked for it (making it draws nothing), then the same slot.
+    pub fn slayer_handler(&mut self, kind: SlayerHandler) -> usize {
+        if let Some((handler, _)) = self
+            .content
+            .slayer_handlers
+            .iter()
+            .find(|(_, k)| **k == kind)
+        {
+            return *handler;
         }
+        let (class, base) = kind.class();
         self.inner.combat.handlers.push(super::combat::HandlerSlot {
-            handler: cs::Handler::new(cs::HandlerKind::Melee, &[]),
+            handler: cs::Handler::new(base, &[]),
             specials: cp::Specials::default(),
-            class: "content.global.skill.slayer.BansheeNPC$1",
+            class,
             special: None,
         });
         let handler = self.inner.combat.handlers.len() - 1;
-        self.content.banshee_handler = Some(handler);
+        self.content.slayer_handlers.insert(handler, kind);
         handler
     }
 }
@@ -674,14 +821,95 @@ pub fn banshee_impact(
     cp::handler::impact_super(live, r, entity, victim, state)
 }
 
-/// `BansheeNPC.COMBAT_HANDLER.isAttackable`: the magic handler's.
-pub fn banshee_is_attackable(
+/// `isAttackable` of BansheeNPC's and DustDevilNPC's handlers:
+/// `CombatStyle.MAGIC.getSwingHandler().isAttackable(entity, victim)`.
+pub fn magic_is_attackable(
     live: &mut Live,
     _: &usize,
     entity: &P,
     victim: &P,
 ) -> cs::Result<cs::InteractionType> {
     cp::handler::is_attackable(live, &super::combat::MAGIC, entity, victim)
+}
+
+/// CaveHorrorNPC's handler's `isAttackable`: MELEE's.
+pub fn melee_is_attackable(
+    live: &mut Live,
+    _: &usize,
+    entity: &P,
+    victim: &P,
+) -> cs::Result<cs::InteractionType> {
+    cp::handler::is_attackable(live, &super::combat::MELEE, entity, victim)
+}
+
+/// The `impact` of a slayer handler: `body` on the battle state, then the
+/// base handler's impact (`super.impact`).
+fn impact_then_super(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+    body: impl FnOnce(&mut LiveCombat<'_>, Option<&P>, &mut Hits) -> Result<()>,
+) -> cs::Result<()> {
+    let mut hits = hits_of(live, state);
+    body(&mut LiveCombat { live }, victim, &mut hits).map_err(combat_error)?;
+    state.estimated_hit = hits.estimated;
+    state.secondary_hit = hits.secondary;
+    cp::handler::impact_super(live, r, entity, victim, state)
+}
+
+/// `AberrantSpectreNPC.COMBAT_HANDLER.impact`: the stench, then the magic
+/// body.
+pub fn aberrant_impact(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<()> {
+    impact_then_super(live, r, entity, victim, state, |h, v, _| {
+        combat::aberrant_impact(h, v)
+    })
+}
+
+/// `MirrorShieldHandler.impact`: the gaze, then the melee body.
+pub fn mirror_impact(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<()> {
+    impact_then_super(live, r, entity, victim, state, |h, v, s| {
+        combat::mirror_impact(h, v, s)
+    })
+}
+
+/// `CaveHorrorNPC.COMBAT_HANDLER.impact`: the howl, then the melee body.
+pub fn cave_horror_impact(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<()> {
+    impact_then_super(live, r, entity, victim, state, |h, v, s| {
+        combat::cave_horror_impact(h, v, s)
+    })
+}
+
+/// `DustDevilNPC.COMBAT_HANDLER.impact`: the dust, then the melee body.
+pub fn dust_devil_impact(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<()> {
+    impact_then_super(live, r, entity, victim, state, |h, v, s| {
+        combat::dust_devil_impact(h, v, s)
+    })
 }
 
 /// `TurothBehavior` and `RockSlug` (their `beforeDamageReceived`; the
@@ -759,6 +987,14 @@ pub fn combat_task(task: slayer::Task) -> cs::SlayerTask {
 pub const ROCK_HAMMER_HANDLER: usize = 23;
 /// `DesertLizardPlugin.IcecoolerPlugin`.
 pub const ICE_COOLER_HANDLER: usize = 24;
+/// `BuglanternPlugin.LightLanternPlugin`.
+pub const LANTERN_LIGHT_HANDLER: usize = 37;
+/// BuglanternPlugin and its anonymous extinguish handler.
+pub const LANTERN_CLASS: &str = "content.global.skill.slayer.BuglanternPlugin";
+pub const EXTINGUISH_CLASS: &str = "content.global.skill.slayer.BuglanternPlugin$1";
+/// The extinguish handler object.
+pub struct LanternExtinguish;
+impl crate::definitions::option_handler::NativeOptionHandler for LanternExtinguish {}
 /// The scanned classes.
 pub const GARGOYLE_CLASS: &str = "content.global.skill.slayer.GargoyleNPC";
 pub const LIZARD_CLASS: &str = "content.global.skill.slayer.DesertLizardPlugin";
@@ -810,7 +1046,52 @@ impl Live {
                     .add_handler(npc, NPC_TYPE, &handler);
             }
         }
+        if scanned.contains(&LANTERN_CLASS) {
+            // BuglanternPlugin.newInstance: LightLanternPlugin (the
+            // tinderbox on the unlit lantern), then the lit lantern's
+            // "extinguish" handler.
+            let handler = crate::definitions::item::Shared::new(HandlerData {
+                name: "LightLanternPlugin".into(),
+                allowed_nodes: Some(vec![combat::TINDERBOX]),
+                dynamic: false,
+                handler: LANTERN_LIGHT_HANDLER,
+            });
+            self.item_actions.use_handlers.add_handler(
+                combat::UNLIT_LANTERN,
+                crate::world::packet_handlers::use_with::ITEM_TYPE,
+                &handler,
+            );
+            let extinguish = crate::definitions::option_handler::Handler::new(
+                EXTINGUISH_CLASS,
+                LanternExtinguish,
+            );
+            self.inner
+                .items
+                .for_id(combat::LIT_LANTERN)
+                .write()
+                .handlers
+                .insert(
+                    "option:extinguish".into(),
+                    crate::definitions::property::Property::OptionHandler(extinguish),
+                );
+        }
         Ok(())
+    }
+
+    /// The lit bug lantern's "extinguish" handler object.
+    pub fn is_lantern_extinguish(handle: &crate::definitions::option_handler::Handle) -> bool {
+        handle.read().value::<LanternExtinguish>().is_some()
+    }
+
+    /// `BuglanternPlugin$1.handle(player, node, option)`.
+    pub fn lantern_extinguish(&mut self, player: &P) -> Result<bool> {
+        combat::lantern_extinguish(&mut LiveCombat { live: self }, player)
+    }
+
+    /// `LightLanternPlugin.handle(event)`: `slot` is
+    /// `event.getUsedItem().getSlot()`.
+    pub fn lantern_light(&mut self, player: &P, slot: i32) -> Result<bool> {
+        combat::lantern_light(&mut LiveCombat { live: self }, player, slot)
     }
 
     /// `RockSlug.defineListeners`: the bag of salt on a rockslug.

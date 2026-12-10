@@ -290,7 +290,63 @@ def requests():
                 add(f"ice-{lp}-{slayer_level}-{removes}", [op("ice")],
                     **dict(combat, lp=lp, removes=removes, levels={SLAYER: slayer_level}))
     rewards(add)
+    monsters(add, combat)
     return cases
+
+
+def monsters(add, combat):
+    """AberrantSpectreNPC, MirrorShieldHandler with BasiliskNPC and CockatriceNPC, BugSwarmNPC, CaveHorrorNPC,
+    DustDevilNPC and BuglanternPlugin."""
+    add("monster-ids", [op("ids", **{"class": c}) for c in
+                        ["aberrant", "basilisk", "cockatrice", "bugswarm", "cavehorror", "dustdevil"]])
+    add("mirror-same-handler", [op("sameHandler")])
+    add("dust-devil-construct", [op("dustDevilConstruct")])
+    hit_pairs = [(5, -1), (0, 0), (-1, 3), (0, -1), (7, 2), (-1, -1), (3, 0)]
+    # Each head/shield/neck and what it protects from.
+    gear = {"none": {}, "peg": {"0": 4168}, "mask": {"0": 4164}, "helmet": {"0": 13263}, "mirror": {"5": 4156},
+            "icon": {"2": 8923}, "earmuffs": {"0": 4166}}
+    for name, slots in gear.items():
+        for c in ["aberrant", "basilisk", "cockatrice", "dustdevil", "bugswarm"]:
+            add(f"check-{c}-{name}", [LOGIN, op("equip")] + [op("monsterCheckImpact", **{"class": c}, attacker=a,
+                                                                hit=h, secondary=sec)
+                                                             for a in ["player", "npc", None] for h, sec in hit_pairs],
+                slots=slots, **combat)
+        for c in ["aberrant", "basilisk", "cavehorror", "dustdevil"]:
+            for draw in [0, 4, 5, 9]:
+                if c != "cavehorror" and draw:
+                    continue
+                for lp in [99, 9, 40]:
+                    if c != "cavehorror" and lp != 40:
+                        continue
+                    add(f"impact-{c}-{name}-{draw}-{lp}",
+                        [LOGIN, op("equip"), op("monsterImpact", **{"class": c}, hit=3, secondary=-1),
+                         op("monsterImpact", **{"class": c}, hit=0, secondary=2)],
+                        slots=slots, **dict(combat, lp=lp, draws=[draw, draw + 3]))
+    for c in ["aberrant", "basilisk", "cockatrice", "cavehorror", "dustdevil"]:
+        add(f"impact-{c}-npc-victim", [op("monsterImpact", **{"class": c}, victim="npc", hit=4)],
+            **dict(combat, draws=[1]))
+        add(f"impact-{c}-without-login", [op("monsterImpact", **{"class": c}, hit=4)], **dict(combat, draws=[1]))
+        add(f"impact-{c}-zero-levels", [op("monsterImpact", **{"class": c}, hit=1)],
+            **dict(combat, levels={}, draws=[2]))
+        add(f"attackable-{c}", [op("monsterAttackable", **{"class": c})])
+    add("check-without-login", [op("monsterCheckImpact", **{"class": c}, attacker="player", hit=4, secondary=4)
+                                for c in ["aberrant", "basilisk", "dustdevil", "bugswarm"]], **combat)
+    # The lit bug lantern in the equipment (BugSwarmNPC reads the container, not the flags).
+    for equipment in [[], [7053], [7051], [7053, 4168]]:
+        add(f"bugswarm-lantern-{'-'.join(map(str, equipment)) or 'none'}",
+            [op("monsterCheckImpact", **{"class": "bugswarm"}, attacker=a, hit=h, secondary=sec)
+             for a in ["player", "npc"] for h, sec in hit_pairs], **dict(combat, equipment=equipment))
+    # BuglanternPlugin.
+    lantern = dict(removes=True, adds=True)
+    add("lantern-define", [op("lanternDefine")])
+    for level in [1, 32, 33, 99]:
+        for slot in [0, 5, 27]:
+            add(f"lantern-light-{level}-{slot}", [op("lanternLight", slot=slot)], levels={"11": level})
+    for removes in [True, False]:
+        for adds in [True, False]:
+            add(f"lantern-extinguish-{removes}-{adds}", [op("lanternDefine"), op("lanternExtinguish"),
+                                                         op("lanternWalk")], **dict(lantern, removes=removes,
+                                                                                     adds=adds))
 
 
 def rewards(add):
