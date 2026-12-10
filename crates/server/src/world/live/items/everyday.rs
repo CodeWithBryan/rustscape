@@ -1169,6 +1169,8 @@ impl super::super::host::Live {
         let mut recipes: Vec<&str> = Vec::new();
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
+        let mut ammo_mould = false;
+        let mut barb_spear = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut leprechaun_interface = false;
         let mut silver_crafting = false;
@@ -1226,6 +1228,12 @@ impl super::super::host::Live {
             }
             if name == crate::world::crafting_tools::SILVER_CLASS {
                 silver_stringing = true;
+            }
+            if name == crate::world::skill_items::ammo::CLASS {
+                ammo_mould = true;
+            }
+            if name == crate::world::skill_items::barb_spear::CLASS {
+                barb_spear = true;
             }
             if name == crate::world::crafting_wares::BATTLESTAFF_CLASS {
                 battlestaff = true;
@@ -1538,6 +1546,14 @@ impl super::super::host::Live {
             // listeners.
             self.define_silver_stringing_listener()?;
         }
+        if ammo_mould {
+            // AmmoMouldOnFurnace.defineListeners (super::skill_items).
+            self.define_ammo_mould_listener()?;
+        }
+        if barb_spear {
+            // BarbSpearListener.defineListeners (super::skill_items).
+            self.define_barb_spear_listener()?;
+        }
         if barbarian_mix {
             // BarbarianMixListener.defineListeners (super::herblore_tools):
             // scanned before the two other herblore listeners.
@@ -1746,6 +1762,12 @@ impl super::super::host::Live {
                 self.potion_mixing_use(*mixing, player, used, with)
                     .map_err(bind),
             );
+        }
+        if f.value::<super::skill_items::SpearUse>().is_some() {
+            return Some(self.spear_use(player, used).map_err(bind));
+        }
+        if f.value::<super::skill_items::CannonballUse>().is_some() {
+            return Some(self.cannonball_use(player, used, with).map_err(bind));
         }
         if f.value::<super::crafting_tools::SilverStringing>()
             .is_some()

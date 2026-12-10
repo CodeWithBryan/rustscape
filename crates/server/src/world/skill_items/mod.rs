@@ -1,13 +1,20 @@
 //! The skill-side item handlers that are not part of a skill's own library:
-//! `content.global.skill.gather.PickaxeRepairPlugin` ([`pickaxe`]) and
+//! `content.global.skill.gather.PickaxeRepairPlugin` ([`pickaxe`]),
 //! `content.global.handlers.item.withitem.GraniteSplittingPlugin`
-//! ([`granite`]).
+//! ([`granite`]) and the anvil dialogues `DragonShieldDialogue` and
+//! `GodswordDialogue` ([`anvil`]) and
+//! `content.global.handlers.item.withobject.AmmoMouldOnFurnace` ([`ammo`])
+//! and `content.global.skill.smithing.BarbSpearListener` with its
+//! `BarbSpearPulse` ([`barb_spear`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
 //! oracle's declared state. Every outside call is a [`Host`] method. The
 //! live binding is `world/live/items/skill_items.rs` (docs/skill-items.md).
 
+pub mod ammo;
+pub mod anvil;
+pub mod barb_spear;
 pub mod granite;
 pub mod pickaxe;
 
@@ -18,6 +25,8 @@ pub enum Error {
     Null,
     /// A ClassCastException.
     Cast,
+    /// An ArrayIndexOutOfBoundsException.
+    Index,
     /// A failure of the binding, not of the original.
     Binding(String),
 }
@@ -38,7 +47,88 @@ pub trait Host {
     fn send_message(&mut self, text: &str) -> Result<()>;
     /// ContentAPI `playAudio(player, id)`.
     fn play_audio(&mut self, id: i32) -> Result<()>;
+    /// `player.inventory.contains(id, amount)`.
+    fn contains(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `player.inventory.containItems(ids...)`.
+    fn contain_items(&mut self, ids: &[i32]) -> Result<bool>;
+    /// ContentAPI `inInventory(player, id, amount)`.
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `removeItem(player, id, Container.INVENTORY)`.
+    fn remove_item(&mut self, id: i32) -> Result<bool>;
+    /// ContentAPI `addItem(player, id, amount, Container.INVENTORY)`.
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `rewardXP(player, skill, amount)`.
+    fn reward_xp(&mut self, skill: i32, amount: f64) -> Result<()>;
+    /// ContentAPI `lock(player, ticks)`.
+    fn lock(&mut self, ticks: i32) -> Result<()>;
+    /// ContentAPI `animate(player, id, forced)`.
+    fn animate(&mut self, id: i32, forced: bool) -> Result<()>;
+    /// `player.lock(ticks)`.
+    fn player_lock(&mut self, ticks: i32) -> Result<()>;
+    /// `player.animate(Animation(id))`.
+    fn player_animate(&mut self, id: i32) -> Result<()>;
+    /// `player.skills.addExperience(skill, xp, playerMod)`, or the
+    /// two-argument overload when `player_mod` is `None`.
+    fn add_experience(&mut self, skill: i32, xp: f64, player_mod: Option<bool>) -> Result<()>;
+    /// `SkillcapePerks.isActive(perk, player)`, by the perk's name.
+    fn perk_active(&mut self, perk: &str) -> Result<bool>;
+    /// `interpreter.sendDialogue(lines...)`.
+    fn send_dialogue(&mut self, lines: &[&str]) -> Result<()>;
+    /// The dialogue plugin's `end()`.
+    fn end(&mut self) -> Result<()>;
+    /// ContentAPI `face(player, location)` (`duration` -1).
+    fn face(&mut self, at: [i32; 3]) -> Result<()>;
+    /// ContentAPI `isQuestComplete(player, quest)`, by the constant's name.
+    fn quest_complete(&mut self, quest: &str) -> Result<bool>;
+    /// ContentAPI `sendDialogue(player, message)` (split into lines).
+    fn api_dialogue(&mut self, message: &str) -> Result<()>;
+    /// ContentAPI `sendMessage(player, message)` (split at 86).
+    fn api_message(&mut self, message: &str) -> Result<()>;
+    /// ContentAPI `getDynLevel(player, skill)`.
+    fn dyn_level(&mut self, skill: i32) -> Result<i32>;
+    /// ContentAPI `amountInInventory(player, id)`.
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `removeItem(player, item)` of the event's item (its id and
+    /// amount) from the inventory.
+    fn remove_item_amount(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `openDialogue(player, handler)` of AmmoMouldOnFurnace's
+    /// `SkillDialogueHandler(player, ONE_OPTION, item)`: its `open()`.
+    fn open_cannonball_dialogue(&mut self, used: ammo::Used) -> Result<()>;
+    /// `submitIndividualPulse(player, pulse)`.
+    fn submit_cannonball(&mut self, pulse: ammo::CannonballPulse) -> Result<()>;
+    /// ContentAPI `getAttribute(player, key, default)` of an Int.
+    fn attribute(&mut self, key: &str, default: i32) -> Result<i32>;
+    /// ContentAPI `setAttribute(player, key, value)` of an Int.
+    fn set_attribute(&mut self, key: &str, value: i32) -> Result<()>;
+    /// `Item(id).name` / `ItemDefinition.forId(id).name`.
+    fn item_name(&mut self, id: i32) -> Result<Option<String>>;
+    /// BarbSpearListener's anonymous `SkillDialogueHandler(player, type,
+    /// items...)`: its `open()`.
+    fn open_spear_dialogue(&mut self, dialogue: barb_spear::Dialogue) -> Result<()>;
+    /// `player.packetDispatch.sendString(text, interface, child)`.
+    fn send_string(&mut self, text: &str, interface: i32, child: i32) -> Result<()>;
+    /// `player.packetDispatch.sendAngleOnInterface(interface, child, zoom,
+    /// pitch, yaw)`.
+    fn send_angle(
+        &mut self,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()>;
+    /// `player.interfaceManager.close()`.
+    fn close_interfaces(&mut self) -> Result<()>;
+    /// `player.pulseManager.run(BarbSpearPulse(...))`: the pulse's
+    /// `start()` (SkillPulse: [`barb_spear::SpearPulse::start`]) and its
+    /// submission when it runs.
+    fn run_spear_pulse(&mut self, pulse: barb_spear::SpearPulse) -> Result<()>;
+    /// `player.animate(Animation(-1, Priority.HIGH))`.
+    fn reset_animation(&mut self) -> Result<()>;
 }
+
+/// `Skills.SMITHING`.
+pub const SMITHING: i32 = 13;
 
 /// `UseWithHandler.ITEM_TYPE`.
 pub const ITEM_TYPE: i32 = 0;

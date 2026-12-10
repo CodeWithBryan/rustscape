@@ -6,6 +6,9 @@ use super::*;
 pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     bird_nest_part(address, saves).await;
     pickaxe_granite_part(address, saves).await;
+    anvil_dialogues_part(address, saves).await;
+    ammo_mould_part(address, saves).await;
+    barb_spear_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -158,6 +161,291 @@ async fn pickaxe_granite_part(address: std::net::SocketAddr, saves: &std::path::
     })
     .await;
     assert_eq!(count(&two, 6981), 1, "granitefull keeps the granite");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Continue on the chatbox that last showed `line`.
+pub(super) fn continue_after(c: &Client, line: &str) -> Frame {
+    let at = c
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t.contains(line))
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("{}: no {line:?} shown", c.name));
+    continue_option(at >> 16, 5)
+}
+
+/// A save with the Smithing level set by hand (experience kept low:
+/// traceone's tutorial cap).
+fn smith_save(players: &std::path::Path, name: &str, level: i32, items: &[(i32, i32, i32)]) {
+    write_save_with(players, "traceone", name, [3186, 3424, 0], items, |save| {
+        save["skills"][13]["static"] = Value::String(level.to_string());
+        save["skills"][13]["dynamic"] = Value::String(level.to_string());
+    });
+}
+
+/// SmithingPlugin opening DragonShieldDialogue and GodswordDialogue at the
+/// Varrock anvil 2783 (world::skill_items::anvil as dialogue plugins of the
+/// native interpreter): the dragon square shield's halves joined, two
+/// godsword shards joined, then the joined shard and the third made into
+/// the blade; a Continue on the blade's last line runs stage 0 again and
+/// ends with the original's message.
+async fn anvil_dialogues_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    smith_save(
+        &players,
+        "shieldsmith",
+        60,
+        &[(0, 2347, 1), (1, 2366, 1), (2, 2368, 1)],
+    );
+    let mut one = enter(address, "shieldsmith").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2366, 1, 2783, 3188, 3424)).await;
+    let opening = "You set to work trying to fix the ancient shield.";
+    one.until_pinging(Duration::from_secs(20), opening, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Even for an experienced armourer",
+        212,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the dragon square shield", |c| {
+        count(c, 1187) == 1 && count(c, 2366) == 0 && count(c, 2368) == 0
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    smith_save(
+        &players,
+        "swordsmith",
+        80,
+        &[(0, 2347, 1), (1, 11710, 1), (2, 11712, 1), (3, 11714, 1)],
+    );
+    let mut two = enter(address, "swordsmith").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(11710, 1, 2783, 3188, 3424)).await;
+    let opening = "You set to work, trying to fix the ancient sword.";
+    two.until_pinging(Duration::from_secs(20), opening, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut two,
+        0,
+        Press::Next,
+        "Even for an experienced smith",
+        211,
+    )
+    .await;
+    two.until_pinging(Duration::from_secs(10), "the shard 11686", |c| {
+        count(c, 11686) == 1 && count(c, 11710) == 0 && count(c, 11712) == 0
+    })
+    .await;
+    // Stage 1: end(), once `player.lock(5)` is over (a locked player's
+    // use-with is dropped).
+    tokio::time::sleep(Duration::from_millis(3500)).await;
+    two.send(continue_after(&two, "it is done.")).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let slot = two.slot_of(93, 11686).unwrap();
+    let from = two.texts.len();
+    two.send(use_with_scenery(11686, slot, 2783, 3188, 3424))
+        .await;
+    two.until_pinging(Duration::from_secs(20), "the second opening", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(opening))
+    })
+    .await;
+    converse(
+        &mut two,
+        0,
+        Press::Next,
+        "Even for an experienced smith",
+        211,
+    )
+    .await;
+    two.until_pinging(Duration::from_secs(10), "the blade", |c| {
+        count(c, 11690) == 1 && count(c, 11686) == 0 && count(c, 11714) == 0
+    })
+    .await;
+    // The blade's branch returns without a stage: Continue runs stage 0
+    // again, which finds no pieces.
+    let from = two.messages.len();
+    two.send(continue_after(&two, "it is done.")).await;
+    two.until_pinging(Duration::from_secs(10), "the missing items", |c| {
+        said(c, from, "You didn't have all the required items.")
+    })
+    .await;
+    eprintln!("anvil dialogues: dragon square shield and godsword blade smithed");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The amount held in the inventory, by id.
+fn amount(c: &Client, id: i32) -> i32 {
+    c.containers
+        .get(&93)
+        .map(|slots| {
+            slots
+                .values()
+                .filter(|(item, _)| *item == id)
+                .map(|(_, n)| *n)
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
+/// AmmoMouldOnFurnace (world::skill_items::ammo) at the Al Kharid furnace
+/// 11666: refused before Dwarf Cannon (quest index 49) is complete; with it
+/// complete, Smithing 35 and an ammo mould, the one-option dialogue's
+/// "Make 1" runs the pulse once: four cannonballs for one steel bar.
+async fn ammo_mould_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3274, 3187, 0];
+    let items = [(0, 4, 1), (1, 2353, 1), (2, 2353, 1)];
+    write_save_with(&players, "traceone", "cannonno", start, &items, |save| {
+        save["skills"][13]["static"] = Value::String("35".into());
+        save["skills"][13]["dynamic"] = Value::String("35".into());
+    });
+    let mut one = enter(address, "cannonno").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2353, 1, 11666, 3272, 3185)).await;
+    // ContentAPI sendDialogue splits the line.
+    let refusal = "You need to complete the Dwarf Cannon quest";
+    one.until_pinging(Duration::from_secs(20), "the quest refusal", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(refusal))
+    })
+    .await;
+    assert_eq!(amount(&one, 2353), 2, "cannonno keeps the bars");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save_with(&players, "traceone", "cannonyes", start, &items, |save| {
+        save["skills"][13]["static"] = Value::String("35".into());
+        save["skills"][13]["dynamic"] = Value::String("35".into());
+        save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages")
+            .push(serde_json::json!({"questId": "49", "questStage": "100"}));
+    });
+    let mut two = enter(address, "cannonyes").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(2353, 1, 11666, 3272, 3185)).await;
+    two.until_pinging(Duration::from_secs(20), "the cannonball dialogue", |c| {
+        c.texts[from..].iter().any(|(_, p, _)| *p >> 16 == 309)
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(continue_option(309, 6)).await;
+    two.until_pinging(Duration::from_secs(30), "four cannonballs", |c| {
+        amount(c, 2) == 4 && amount(c, 2353) == 1
+    })
+    .await;
+    for line in [
+        "You heat the steel bar into a liquid state.",
+        "You pour the molten metal into your cannonball mould.",
+        "The molten metal cools slowly to form 4 cannonballs.",
+    ] {
+        assert!(
+            said(&two, from, line),
+            "cannonyes: {:?}",
+            &two.messages[from..]
+        );
+    }
+    // Make 1: the pulse ends at tick 10, the second bar is kept.
+    two.pump(Duration::from_secs(8)).await;
+    assert_eq!(
+        (amount(&two, 2), amount(&two, 2353)),
+        (4, 1),
+        "one bar made"
+    );
+    eprintln!("ammo mould: refused without Dwarf Cannon, four cannonballs with it");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// A save for BarbSpearListener at the Barbarian Village anvil 25349
+/// (3082, 3411): Smithing 5, a hammer, two bronze bars and two logs, and
+/// Otto's spear stage when given.
+fn spear_save(players: &std::path::Path, name: &str, stage: Option<i32>) {
+    let items = [
+        (0, 2347, 1),
+        (1, 2349, 1),
+        (2, 2349, 1),
+        (3, 1511, 1),
+        (4, 1511, 1),
+    ];
+    write_save_with(players, "traceone", name, [3080, 3411, 0], &items, |save| {
+        save["skills"][13]["static"] = Value::String("5".into());
+        save["skills"][13]["dynamic"] = Value::String("5".into());
+        if let Some(stage) = stage {
+            // traceone's save has no attribute list of its own.
+            if !save["attributes"].is_array() {
+                save["attributes"] = serde_json::json!([]);
+            }
+            save["attributes"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!(
+                    {"key": "barbtraining:spear", "type": "int", "value": stage.to_string()}
+                ));
+        }
+    });
+}
+
+/// BarbSpearListener and BarbSpearPulse (world::skill_items::barb_spear):
+/// refused before Otto's spear training begins; with its stage 1 the
+/// one-option dialogue names "a Bronze Spear", "Make 1" makes one bronze
+/// spear from a bar and a log, and the stage moves to 2 with the
+/// original's dialogue.
+async fn barb_spear_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    spear_save(&players, "spearnone", None);
+    let mut one = enter(address, "spearnone").await;
+    let from = one.texts.len();
+    one.send(use_with_scenery(2349, 1, 25349, 3082, 3411)).await;
+    let refusal = "You must begin the relevant section";
+    one.until_pinging(Duration::from_secs(20), "the training refusal", |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(refusal))
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    spear_save(&players, "spearsmith", Some(1));
+    let mut two = enter(address, "spearsmith").await;
+    let from = two.texts.len();
+    two.send(use_with_scenery(2349, 1, 25349, 3082, 3411)).await;
+    two.until_pinging(Duration::from_secs(20), "the spear dialogue", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, p, t)| *p == (309 << 16 | 6) && t.contains("a Bronze Spear"))
+    })
+    .await;
+    let from = two.messages.len();
+    let texts = two.texts.len();
+    two.send(continue_option(309, 6)).await;
+    two.until_pinging(Duration::from_secs(30), "the bronze spear", |c| {
+        count(c, 1237) == 1 && count(c, 2349) == 1 && count(c, 1511) == 1
+    })
+    .await;
+    assert!(
+        said(&two, from, "You make a Bronze spear."),
+        "spearsmith: {:?}",
+        &two.messages[from..]
+    );
+    let learned = "You feel you have learned more";
+    two.until_pinging(Duration::from_secs(10), "Otto's next stage", |c| {
+        c.texts[texts..].iter().any(|(_, _, t)| t.contains(learned))
+    })
+    .await;
+    eprintln!("barb spear: refused before Otto's training, a bronze spear made at stage 1");
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

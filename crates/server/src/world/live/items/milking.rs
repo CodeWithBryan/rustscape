@@ -307,6 +307,10 @@ impl Live {
             if let Some(result) = self.crafting_tool_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // AmmoMouldOnFurnace's pulse: Pulse.stop().
+            if let Some(result) = self.skill_item_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // JewelleryPulse: SkillPulse.stop().
             if let Some(result) = self.crafting_jewellery_pulse_stopped(pulse) {
                 return result.map_err(bind);

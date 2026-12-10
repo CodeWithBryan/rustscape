@@ -1204,7 +1204,6 @@ the hardcoded constructed scenery of `processSceneryAction`, scenery option hand
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
 the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
-the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
 every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
@@ -1805,7 +1804,8 @@ reach with `dev = false`.
   enchanted-tablet and ectophial use-withs of `world::global_items`, and
   everything not ported at all: the cooking package's tutorial branches
   (docs/cooking.md, docs/cooking-recipes.md),
-  the other furnace use (AmmoMouldOnFurnace), the shield and godsword dialogues of the anvils, the rest of `withobject`
+  the rest of `withobject` (AmmoMouldOnFurnace is installed:
+  docs/skill-items.md)
   (CauldronOfThunder, DragonPlatebody,
   SpiritShieldBless; the God Wars hole
   the rope listener's varbit belongs to is not ported either), the rest of
@@ -2103,8 +2103,8 @@ reach with `dev = false`.
   spear topic takes its Tai Bwo Wannai Trio rejection unless the save
   holds the quest complete, the
   other trainings' stage 2 is set by content that is not ported (barehand
-  fishing's is, barbarian mixes, spear smithing, bow firemaking and pyre
-  ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
+  fishing's, spear smithing's (BarbSpearPulse, docs/skill-items.md) and
+  barbarian mixes' are, bow firemaking and pyre ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
   books) are not ported. In these bodies the familiar boost
   is the familiar manager's (no installed class adds one) and skillcape perks are inactive; the shooting star's bonus timer is read from the player's
   timers, which nothing here starts (shooting stars are not ported), and

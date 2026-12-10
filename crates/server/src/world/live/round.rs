@@ -85,6 +85,8 @@ pub struct Round {
     pub herblore_tools: super::items::herblore_tools::ToolsWorld,
     /// GemCutPulse and ChiselLimestonePulse (super::items::crafting_tools).
     pub crafting_tools: super::items::crafting_tools::CraftingToolsWorld,
+    /// AmmoMouldOnFurnace's pulses (super::items::skill_items).
+    pub skill_items: super::items::skill_items::SkillItemsWorld,
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,

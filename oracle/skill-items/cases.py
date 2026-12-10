@@ -41,7 +41,8 @@ def census(out):
     kinds = {}
     for case in out:
         for op, result in zip(case["ops"], case["expected"]):
-            key = op["op"] + (":" + op["plugin"] if "plugin" in op else "") + (":throws" if "throws" in result else "")
+            key = op["op"] + (":" + op["plugin"] if "plugin" in op else "") + (":" + op["dialogue"] if "dialogue" in op else "") \
+                + (":throws" if "throws" in result else "")
             kinds[key] = kinds.get(key, 0) + 1
     return dict(sorted(kinds.items()))
 
@@ -73,6 +74,182 @@ def requests():
     cases = [dict(state=state(), ops=[dict(op="registrations")])]
     cases += pickaxe_cases()
     cases += granite_cases()
+    cases += shield_cases()
+    cases += godsword_cases()
+    cases += ammo_cases()
+    cases += barb_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
+
+
+# ---------------------------------------------------------------------- the anvil dialogues
+HAMMER = 2347
+SHIELD_LEFT, SHIELD_RIGHT, ANTI_DRAGON, VISAGE = 2366, 2368, 1540, 11286
+GODSWORD_PIECES = [11710, 11712, 11714, 11686, 11688, 11692]
+
+
+def open_dialogue(name, *args):
+    return dict(op="open", dialogue=name, args=list(args))
+
+
+def next_(button=1):
+    return dict(op="next", iface=210, button=button)
+
+
+def shield_cases():
+    out = []
+    full = [(HAMMER, 1), (SHIELD_LEFT, 1), (SHIELD_RIGHT, 1), (ANTI_DRAGON, 1), (VISAGE, 1)]
+    for kind in [1, 2, 3, 0]:
+        for missing in [None, HAMMER, SHIELD_LEFT, SHIELD_RIGHT, ANTI_DRAGON, VISAGE]:
+            for perk in [False, True]:
+                for room in [28, 0]:
+                    holding = held(*[(i, n) for i, n in full if i != missing])
+                    out.append(dict(state=state(held=holding, perk=perk, room=room),
+                                    ops=[open_dialogue("shield", kind, 1), next_(), next_(), next_()]))
+    # No argument: args[0] fails after the hammer check; a null argument fails the unboxing.
+    out.append(dict(state=state(held=held(*full)), ops=[open_dialogue("shield"), next_()]))
+    out.append(dict(state=state(held=held(*full)), ops=[open_dialogue("shield", None), next_()]))
+    # A handle before any open stage: stage 0 is the default.
+    out.append(dict(state=state(held=held(*full)), ops=[next_(), open_dialogue("shield", 2), next_(), next_()]))
+    return out
+
+
+def godsword_cases():
+    out = []
+    pairs = [(a, b) for a in GODSWORD_PIECES for b in GODSWORD_PIECES if a != b]
+    for used in GODSWORD_PIECES + [1]:
+        for other in GODSWORD_PIECES + [None]:
+            for extra in [None, 11714]:
+                holding = [(used, 1)] + ([(other, 1)] if other else []) + ([(extra, 1)] if extra and extra not in (used, other) else [])
+                for room in [28, 0]:
+                    out.append(dict(state=state(held=held(*holding), room=room),
+                                    ops=[open_dialogue("godsword", used), next_(), next_(), next_()]))
+    # The used piece missing from the inventory (removals fail), and every pair held twice.
+    for used, other in pairs[:6]:
+        out.append(dict(state=state(held=held((other, 1))), ops=[open_dialogue("godsword", used), next_(), next_()]))
+        out.append(dict(state=state(held=held((used, 2), (other, 2))), ops=[open_dialogue("godsword", used), next_(), next_()]))
+    out.append(dict(state=state(held=held((11710, 1))), ops=[open_dialogue("godsword"), next_()]))
+    return out
+
+
+# ---------------------------------------------------------------------- AmmoMouldOnFurnace
+STEEL_BAR, AMMO_MOULD, CANNONBALL = 2353, 4, 2
+
+
+def furnaces():
+    source = text("global/handlers/item/withobject/AmmoMouldOnFurnace.kt")
+    ids = [int(n) for n in re.search(r"intArrayOf\(([\d, ]+)\)", source).group(1).split(", ")]
+    if len(ids) != 12:
+        raise RuntimeError("AmmoMouldOnFurnace differs from the 12 furnaces this corpus expects")
+    return ids
+
+
+def use_scenery(used, scenery, at=(3109, 3500, 0)):
+    return dict(op="use", used=used, scenery=[scenery, *at])
+
+
+PULSE = dict(op="pulse")
+
+
+def ammo_cases():
+    out = []
+    ids = furnaces()
+    stocked = held((STEEL_BAR, 3), (AMMO_MOULD, 1))
+    done = ["DWARF_CANNON"]
+    # Every furnace, with and without the quest, the level and the mould.
+    for furnace in ids:
+        out.append(dict(state=state(held=stocked, quests=done, level=35), ops=[use_scenery(STEEL_BAR, furnace), dict(op="getAll", index=0)]))
+    for quests in [[], done, ["COOKS_ASSISTANT"]]:
+        for level in [34, 35, 99]:
+            for holding in [stocked, held((STEEL_BAR, 1)), held((AMMO_MOULD, 1))]:
+                out.append(dict(state=state(held=holding, quests=quests, level=level), ops=[use_scenery(STEEL_BAR, ids[0])]))
+    # Something else on a furnace, a bar on another scenery.
+    out.append(dict(state=state(held=stocked, quests=done, level=35), ops=[use_scenery(2349, ids[0]), use_scenery(STEEL_BAR, 2783)]))
+    # The pulse: one, two and all bars, the bars running out, a failing removal, no room.
+    for amount, bars, room in [(1, 3, 28), (2, 3, 28), (3, 3, 28), (5, 2, 28), (0, 3, 28), (-1, 1, 28), (2, 2, 0)]:
+        ops = [use_scenery(STEEL_BAR, ids[0]), dict(op="getAll", index=0), dict(op="create", amount=amount, index=0)] + [PULSE] * 36
+        out.append(dict(state=state(held=held((STEEL_BAR, bars), (AMMO_MOULD, 1)), quests=done, level=35, room=room), ops=ops))
+    # The bars taken away while the pulse runs (the removal at tick 7 fails, tick 10 ends it).
+    ops = [use_scenery(STEEL_BAR, ids[0]), dict(op="create", amount=3, index=0)] + [PULSE] * 5 + [dict(op="set", state=dict(held=held((AMMO_MOULD, 1))))] + [PULSE] * 8
+    out.append(dict(state=state(held=stocked, quests=done, level=35), ops=ops))
+    # Operations without their dialogue or pulse.
+    out.append(dict(state=state(held=stocked, quests=done, level=35), ops=[PULSE, dict(op="create", amount=1, index=0), dict(op="getAll", index=0)]))
+    return out
+
+
+# ---------------------------------------------------------------------- BarbSpearListener and BarbSpearPulse
+BARB_ANVIL = 25349
+SPEAR, HASTA = "/save:barbtraining:spear", "/save:barbtraining:hasta"
+# Display names of the products (service inputs: the case's item definitions).
+METALS = ["Bronze", "Iron", "Steel", "Mithril", "Adamant", "Rune"]
+
+
+def spears():
+    source = text("global/skill/smithing/BarbSpearListener.kt")
+    rows = re.findall(r"BarbSpears\(Items\.\w+_(\d+), Items\.\w+_(\d+), Items\.\w+_(\d+), Items\.\w+_(\d+), (\d+),", source)
+    if len(rows) != 6:
+        raise RuntimeError("BarbSpearListener differs from the 6 spears this corpus expects")
+    return [tuple(int(n) for n in row) for row in rows]
+
+
+def spear_names():
+    names = {}
+    for metal, (_, _, spear, hasta, _) in zip(METALS, spears()):
+        names[str(spear)] = metal + " spear"
+        names[str(hasta)] = metal + " hasta"
+    return names
+
+
+def barb_state(row, spear=1, hasta=1, level=None, holding=None, **more):
+    bar, log, _, _, need = row
+    attrs = {}
+    if spear is not None:
+        attrs[SPEAR] = spear
+    if hasta is not None:
+        attrs[HASTA] = hasta
+    return state(held=holding if holding is not None else held((HAMMER, 1), (bar, 3), (log, 2)), attrs=attrs,
+                 level=need if level is None else level, names=spear_names(), **more)
+
+
+def barb_cases():
+    out = []
+    rows = spears()
+    # Every spear row under each training stage: the dialogue, getAll and both names.
+    for row in rows:
+        bar, log, spear, hasta, need = row
+        for stages in [(0, 0), (1, 0), (0, 1), (1, 1), (3, 2), (None, None), (2, 0)]:
+            out.append(dict(state=barb_state(row, *stages), ops=[use_scenery(bar, BARB_ANVIL), dict(op="getAll", index=0),
+                                                                    dict(op="name", item=spear), dict(op="name", item=hasta)]))
+        # The refusals: no hammer (with and without the perk), no log, a level short.
+        for st in [barb_state(row, holding=held((bar, 1), (log, 1))), barb_state(row, holding=held((bar, 1), (log, 1)), perk=True),
+                   barb_state(row, holding=held((HAMMER, 1), (bar, 1))), barb_state(row, level=need - 1)]:
+            out.append(dict(state=st, ops=[use_scenery(bar, BARB_ANVIL)]))
+    bronze = rows[0]
+    bar, log, spear, hasta, need = bronze
+    # Other items on the anvil and a bar on another anvil.
+    out.append(dict(state=barb_state(bronze), ops=[use_scenery(log, BARB_ANVIL), use_scenery(HAMMER, BARB_ANVIL), use_scenery(bar, 2783)]))
+    # A missing name: the one-option label and getName fail.
+    out.append(dict(state=dict(barb_state(bronze, 1, 0), names={}), ops=[use_scenery(bar, BARB_ANVIL), dict(op="name", item=spear)]))
+    # The pulse: each index and amount, the training stage moved on, the stock running out, no room.
+    for stages, index in [((1, 1), 0), ((1, 1), 1), ((3, 3), 0), ((0, 1), 0), ((1, 0), 0)]:
+        for amount, bars, logs, room in [(1, 3, 3, 28), (2, 3, 3, 28), (5, 2, 3, 28), (3, 3, 1, 28), (0, 3, 3, 28), (2, 3, 3, 0)]:
+            st = barb_state(bronze, *stages, holding=held((HAMMER, 1), (bar, bars), (log, logs)), room=room)
+            ops = [use_scenery(bar, BARB_ANVIL), dict(op="getAll", index=index), dict(op="create", amount=amount, index=index)] + [PULSE] * 12
+            out.append(dict(state=st, ops=ops))
+    # Indexes outside the items.
+    for index in [1, 2, -1]:
+        out.append(dict(state=barb_state(bronze, 1, 0), ops=[use_scenery(bar, BARB_ANVIL), dict(op="create", amount=1, index=index)]))
+    # The perk without a hammer: the perk's animation.
+    out.append(dict(state=barb_state(bronze, holding=held((bar, 2), (log, 2)), perk=True),
+                    ops=[use_scenery(bar, BARB_ANVIL), dict(op="create", amount=2, index=0)] + [PULSE] * 6))
+    # Requirements failing at start (the level lowered) and during the pulse (the hammer taken), and the pulse stopped.
+    out.append(dict(state=barb_state(bronze), ops=[use_scenery(bar, BARB_ANVIL), dict(op="set", state=dict(level=need - 1)),
+                                                   dict(op="create", amount=1, index=0), PULSE, PULSE]))
+    out.append(dict(state=barb_state(bronze), ops=[use_scenery(bar, BARB_ANVIL), dict(op="create", amount=3, index=0), PULSE, PULSE,
+                                                   dict(op="set", state=dict(held=held((bar, 3), (log, 3)))), PULSE, PULSE]))
+    out.append(dict(state=barb_state(bronze), ops=[use_scenery(bar, BARB_ANVIL), dict(op="create", amount=3, index=0), PULSE, PULSE,
+                                                   dict(op="stop"), dict(op="stop")]))
+    # Operations without their dialogue or pulse.
+    out.append(dict(state=barb_state(bronze), ops=[dict(op="stop"), dict(op="name", item=spear)]))
+    return out

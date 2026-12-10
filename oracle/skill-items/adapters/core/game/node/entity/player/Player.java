@@ -6,12 +6,49 @@ import oracle.W;
 public final class Player extends Entity {
     private final Inventory inventory = new Inventory();
     private final PacketDispatch packets = new PacketDispatch();
+    private final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills();
+    private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
+    public core.game.node.entity.skill.Skills getSkills() { return skills; }
+    public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
+    public void lock(int ticks) { W.emit("playerLock", ticks); }
+    public boolean animate(core.game.world.update.flag.context.Animation animation) {
+        if (animation.getPriority() == null) W.emit("playerAnimate", animation.getId());
+        else W.emit("playerAnimate", animation.getId(), animation.getPriority().name());
+        return true;
+    }
+    private final InterfaceManager interfaces = new InterfaceManager();
+    private final PulseManager pulses = new PulseManager();
+    public InterfaceManager getInterfaceManager() { return interfaces; }
+    public PulseManager getPulseManager() { return pulses; }
+    /** Adapter: close() recorded. */
+    public static final class InterfaceManager {
+        public boolean close() { W.emit("closeInterfaces"); return true; }
+    }
+    /** Adapter: run(pulse) records the pulse, then its start(). */
+    public static final class PulseManager {
+        public void run(core.game.system.task.Pulse pulse) { W.run(pulse); pulse.start(); }
+    }
     @Override public int getId() { return 0; }
     public Inventory getInventory() { return inventory; }
     public PacketDispatch getPacketDispatch() { return packets; }
     public void sendMessage(String message) { W.emit("sendMessage", message); }
     /** Adapter: the declared inventory, a map of amounts. */
     public static final class Inventory {
+        /** At least the amount held. */
+        public boolean contains(int id, int amount) {
+            boolean held = W.amount(id) >= amount;
+            W.emit("contains", id, amount, held);
+            return held;
+        }
+        /** Each id held at least once. */
+        @SuppressWarnings("unchecked")
+        public boolean containItems(int... ids) {
+            boolean all = true;
+            org.json.simple.JSONArray list = new org.json.simple.JSONArray();
+            for (int id : ids) { list.add(id); if (W.amount(id) < 1) all = false; }
+            W.emit("containItems", list, all);
+            return all;
+        }
         /** The case's declared answer. */
         public int freeSlots() { int free = W.number("free"); W.emit("freeSlots", free); return free; }
         /** A removal succeeds when at least the amount is held. */
@@ -30,5 +67,9 @@ public final class Player extends Entity {
     }
     public static final class PacketDispatch {
         public void sendMessage(String message) { W.emit("message", message); }
+        public void sendString(String text, int interfaceId, int child) { W.emit("sendString", text, interfaceId, child); }
+        public void sendAngleOnInterface(int interfaceId, int child, int zoom, int pitch, int yaw) {
+            W.emit("sendAngle", interfaceId, child, zoom, pitch, yaw);
+        }
     }
 }

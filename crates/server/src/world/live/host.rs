@@ -1920,6 +1920,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.crafting_tool_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // AmmoMouldOnFurnace's pulse (super::items::skill_items).
+            if let Some(result) = self.skill_item_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // JewelleryPulse (super::items::crafting_jewellery).
             if let Some(result) = self.crafting_jewellery_pulse_body(pulse) {
                 return result.map_err(fail);

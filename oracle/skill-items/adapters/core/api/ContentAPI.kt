@@ -1,9 +1,115 @@
 package core.api
 
+import core.game.node.entity.Entity
 import core.game.node.entity.player.Player
+import core.game.node.item.Item
 import oracle.W
 
 // Adapters: each answers from the case's declared state or records its call.
 
 @JvmOverloads
 fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1) { W.emit("audio", id, delay, loops) }
+
+/** At least the amount held. */
+@JvmOverloads
+fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean {
+    val held = W.amount(id) >= amount
+    W.emit("inInventory", id, amount, held)
+    return held
+}
+
+fun lock(entity: Entity, duration: Int) { W.emit("lock", duration) }
+
+@JvmOverloads
+fun <T> animate(entity: Entity, anim: T, forced: Boolean = false) {
+    val id = when (anim) {
+        is Int -> anim
+        is core.game.world.update.flag.context.Animation -> anim.id
+        else -> throw IllegalStateException("Invalid value passed for anim")
+    }
+    W.emit("animate", id, forced)
+}
+
+/** A removal succeeds when at least the amount is held. */
+@JvmOverloads
+fun <T> removeItem(player: Player, item: T, container: Container = Container.INVENTORY): Boolean {
+    val it = when (item) {
+        is Item -> item
+        is Int -> Item(item)
+        else -> throw IllegalStateException("Invalid value passed for item")
+    }
+    val removed = W.take(it.id, it.amount)
+    W.emit("removeItem", it.id, it.amount, container.name, removed)
+    return removed
+}
+
+/** An addition succeeds while the case's `room` lasts. */
+@JvmOverloads
+fun addItem(player: Player, id: Int, amount: Int = 1, container: Container = Container.INVENTORY): Boolean {
+    val added = W.room()
+    if (added) W.give(id, amount)
+    W.emit("addItem", id, amount, container.name, added)
+    return added
+}
+
+fun rewardXP(player: Player, skill: Int, amount: Double) { W.emit("rewardXP", skill, W.bits(amount)) }
+
+/** The case's `quests` (names of the complete ones). */
+fun isQuestComplete(player: Player, quest: content.data.Quests): Boolean {
+    val done = W.listed("quests", quest.name)
+    W.emit("isQuestComplete", quest.name, done)
+    return done
+}
+
+@JvmOverloads
+fun face(entity: Entity, toFace: core.game.node.Node, duration: Int = -1) {
+    val at = toFace as core.game.world.map.Location
+    W.emit("face", at.x, at.y, at.z, duration)
+}
+
+fun sendDialogue(player: Player, message: String) { W.emit("sendDialogue", message) }
+
+fun sendMessage(player: Player, message: String) { W.emit("sendMessage", message) }
+
+fun getDynLevel(entity: Entity, skill: Int): Int {
+    val level = W.number("level")
+    W.emit("getDynLevel", skill, level)
+    return level
+}
+
+fun amountInInventory(player: Player, id: Int): Int {
+    val amount = W.amount(id)
+    W.emit("amountInInventory", id, amount)
+    return amount
+}
+
+fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
+    W.emit("openDialogue", dialogue.javaClass.superclass.simpleName)
+    when (dialogue) {
+        is core.game.dialogue.SkillDialogueHandler -> dialogue.open()
+        else -> throw IllegalStateException("not a skill dialogue")
+    }
+}
+
+fun submitIndividualPulse(entity: Entity, pulse: core.game.system.task.Pulse) { W.run(pulse) }
+
+/** The case's `attrs` (key -> Int), recorded. */
+@Suppress("UNCHECKED_CAST")
+fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {
+    val attrs = W.state["attrs"] as org.json.simple.JSONObject?
+    val v = attrs?.get(attribute)
+    val value = if (v == null) default else (v as Number).toInt() as T
+    W.emit("getAttribute", attribute, value)
+    return value
+}
+
+@Suppress("UNCHECKED_CAST")
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
+    var attrs = W.state["attrs"] as org.json.simple.JSONObject?
+    if (attrs == null) {
+        attrs = org.json.simple.JSONObject()
+        (W.state as java.util.HashMap<Any, Any>)["attrs"] = attrs
+    }
+    (attrs as java.util.HashMap<Any, Any?>)[attribute] = (value as Int).toLong()
+    W.emit("setAttribute", attribute, value)
+}

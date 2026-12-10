@@ -26,7 +26,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 Scope: nine listener classes of the pinned
 `content/global/handlers/item/withobject` package. The package's other
 classes are either in `world::global_items2` (docs/global-items2.md),
-`world::smelting`, `world::smithing`, or not ported.
+`world::smelting`, `world::smithing`, `world::skill_items`
+(AmmoMouldOnFurnace, docs/skill-items.md), or not ported.
 
 | original | here |
 |---|---|

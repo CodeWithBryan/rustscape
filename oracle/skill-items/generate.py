@@ -28,6 +28,17 @@ spec.loader.exec_module(corpus)
 UNMODIFIED = [
     "content/global/skill/gather/PickaxeRepairPlugin.kt",
     "content/global/handlers/item/withitem/GraniteSplittingPlugin.java",
+    "content/global/skill/smithing/DragonShieldDialogue.java",
+    "content/region/asgarnia/trollheim/handlers/gwd/GodswordDialogue.java",
+    "core/api/Container.kt",
+    "content/global/handlers/item/withobject/AmmoMouldOnFurnace.kt",
+    "content/data/Quests.kt",
+    "core/game/interaction/IntType.kt",
+    "core/game/system/task/Pulse.java",
+    "content/global/skill/smithing/BarbSpearListener.kt",
+    "content/global/skill/smithing/BarbSpearPulse.kt",
+    "content/region/kandarin/quest/barbariantraining/BarbarianTraining.kt",
+    "content/global/skill/fletching/log/GrammarHelpers.kt",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -38,18 +49,46 @@ OBSERVED = [
     "core/game/interaction/UseWithHandler.java",
     "core/game/container/Container.java",
     "core/game/node/entity/player/Player.java",
+    "core/game/dialogue/DialoguePlugin.java",
+    "core/game/dialogue/DialogueInterpreter.java",
+    "core/game/node/entity/skill/Skills.java",
+    "content/global/skill/skillcapeperks/SkillcapePerks.kt",
+    "core/game/world/update/flag/context/Animation.java",
+    "core/game/dialogue/SkillDialogueHandler.kt",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/node/Node.java",
+    "core/game/node/scenery/Scenery.java",
+    "core/game/world/map/Location.kt",
+    "core/tools/StringUtils.java",
+    "core/game/node/entity/skill/SkillPulse.java",
+    "core/cache/def/impl/ItemDefinition.java",
+    "core/game/node/entity/impl/Animator.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
-    "Complete unchanged PickaxeRepairPlugin and GraniteSplittingPlugin with NodeUsageEvent, Plugin and Initializable, "
-    "compiled with Kotlin 1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. Player, Item, the inventory (a map of "
-    "amounts: a removal succeeds when at least the amount is held, an addition succeeds while the case's declared room "
-    "lasts, freeSlots is the case's declared answer), the packet dispatch's sendMessage and playAudio are recording "
-    "adapters whose results come from declared case state; they are service inputs, not ports. UseWithHandler is an "
-    "adapter with the type constants, the allowed nodes and a recorded addHandler: its run (the lookup by either item, the "
-    "allowed-node test, the one-tick pulse) is not covered. The driver calls a plugin's handle with an event of two items "
-    "it names. No live world, original Container arithmetic or item definition behaviour is established by this corpus."
+    "Complete unchanged PickaxeRepairPlugin, GraniteSplittingPlugin, DragonShieldDialogue, GodswordDialogue, "
+    "AmmoMouldOnFurnace, BarbSpearListener, BarbSpearPulse, BarbarianTraining and GrammarHelpers with Quests, IntType, "
+    "Pulse, NodeUsageEvent, core.api.Container, Plugin and Initializable, compiled with Kotlin 1.8.20/JDK 11 against the pinned "
+    "ConstLib 1.4.28 artifact. Player (lock, animate, the skills' addExperience, the dialogue interpreter's sendDialogue), "
+    "Item, the inventory (a map of amounts: a removal succeeds when at least the amount is held, an addition succeeds while "
+    "the case's declared room lasts, contains/containItems/inInventory compare the amount held, freeSlots is the case's "
+    "declared answer), the packet dispatch's sendMessage, the ContentAPI functions (playAudio, inInventory, lock, animate, "
+    "removeItem, addItem, rewardXP) and SkillcapePerks.isActive (the case's `perk`) are recording adapters whose results "
+    "come from declared case state; they are service inputs, not ports. DialoguePlugin is an adapter holding player, "
+    "interpreter and stage with a recorded end(): the interpreter's open, close and Continue dispatch are not covered (the "
+    "driver calls newInstance(player), open(args) and handle(interface, button) itself). UseWithHandler is an adapter with "
+    "the type constants, the allowed nodes and a recorded addHandler: its run (the lookup by either item, the allowed-node "
+    "test, the one-tick pulse) is not covered. The driver calls a plugin's handle with an event of two items it names. No "
+    "live world, original Container arithmetic or item definition behaviour is established by this corpus. "
+    "InteractionListener (onUseWith kept for the driver, which finds the registration by used item and scenery id and "
+    "calls its lambda), SkillDialogueHandler (open recorded with the type and items; getName's body and the SkillDialogue "
+    "constants and forLength spliced from the pinned source), StringUtils (isPlusN and formatDisplayName spliced), "
+    "SkillPulse (the pinned constructor, start, pulse and stop spliced), the pulse managers (submitIndividualPulse "
+    "recorded; pulseManager.run recorded, then start()), the interface manager's close, the packet dispatch's sendString "
+    "and sendAngleOnInterface, getAttribute/setAttribute (the case's `attrs`), isQuestComplete (the case's `quests`), "
+    "getDynLevel (the case's `level`), face, sendDialogue, sendMessage, amountInInventory, the item names (the case's "
+    "`names`) and Location/Scenery are adapters; the driver calls create, getAll, getName, pulse and stop itself."
 )
 
 
@@ -69,6 +108,25 @@ def artifact(lock, name, candidates):
                 raise RuntimeError(f"{name} differs from its pin")
             target.write_bytes(data)
     return target
+
+
+def splices():
+    dialogue = read(SERVER / "core/game/dialogue/SkillDialogueHandler.kt")
+    strings = read(SERVER / "core/tools/StringUtils.java")
+    pulse = read(SERVER / "core/game/node/entity/skill/SkillPulse.java")
+    constants = re.findall(r"^\s+([A-Z_]+\(\d+, \d+, \d+\)) \{$", dialogue, re.M)
+    if len(constants) != 6:
+        raise RuntimeError("SkillDialogue constants differ from the six this adapter expects")
+    return {
+        "/* SKILL_DIALOGUE_CONSTANTS */": ", ".join(constants),
+        "/* FOR_LENGTH */": c.method(dialogue, "fun forLength(length2: Int): SkillDialogue?"),
+        "/* IS_PLUS_N */": c.method(strings, "public static boolean isPlusN(String word)"),
+        "/* FORMAT_DISPLAY_NAME */": c.method(strings, "public static String formatDisplayName(String name)"),
+        "/* CONSTRUCTOR */": c.method(pulse, "public SkillPulse(Player player, T node)"),
+        "/* START */": c.method(pulse, "public void start()"),
+        "/* PULSE */": c.method(pulse, "public boolean pulse()"),
+        "/* STOP */": c.method(pulse, "public void stop()"),
+    }
 
 
 def generate(check):
@@ -97,6 +155,7 @@ def generate(check):
         (java if name.endswith(".java") else kotlin).append(path)
     for name in OBSERVED:
         read(SERVER / name)
+    spliced = splices()
     staged = RUN / "adapters"
     if staged.exists():
         shutil.rmtree(staged)
@@ -104,6 +163,8 @@ def generate(check):
         if not path.is_file():
             continue
         text = read(path)
+        for token, value in spliced.items():
+            text = text.replace(token, value)
         target = staged / path.relative_to(HERE / "adapters")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8", newline="\n")

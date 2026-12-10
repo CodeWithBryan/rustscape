@@ -1400,7 +1400,7 @@ inputs = [
 ]
 
 [[check]]
-name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin (skill-items)"
+name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin, the anvil dialogues, AmmoMouldOnFurnace, BarbSpearListener (skill-items)"
 xtask = ["skill-items-oracle", "--check"]
 inputs = [
   "oracle/skill-items/**",
