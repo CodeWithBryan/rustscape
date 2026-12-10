@@ -455,38 +455,9 @@ impl Host for Hunt<'_> {
     }
     fn pathable_random(&mut self, n: &usize, radius: i32, center: Loc) -> Result<Loc> {
         // getPathableRandomLocalCoordinate(target, radius, center, 3).
-        let max = crate::world::content_api::api_files::Vector::derive_with_equal_components(
-            f64::from(self.live.inner.state.max_distance),
-        )
-        .x - 1.0;
-        let r = radius.min(crate::world::content_api::java_double_to_int(max));
-        let [sw_x, sw_y, _] =
-            hunter::transform(center, r.wrapping_neg(), r.wrapping_neg(), center[2]);
-        let [ne_x, ne_y, _] = hunter::transform(center, r, r, center[2]);
-        let size = self.live.inner.state.node_size(*n).map_err(fail)?;
-        for _ in 0..3 {
-            // ZoneBorders.getRandomLoc: a new Random() per coordinate with a width.
-            let mut draw = |low: i32, high: i32| -> Result<i32> {
-                if high.wrapping_sub(low) == 0 {
-                    return Ok(low);
-                }
-                let generators = &mut self.live.inner.generators;
-                let mut random = generators.construct_unseeded(|n| n as i64);
-                let v = random
-                    .next_bound(high.wrapping_sub(low).wrapping_add(1))
-                    .ok_or(Error::Null)?;
-                Ok(v.wrapping_add(low))
-            };
-            let dest = [draw(sw_x, ne_x)?, draw(sw_y, ne_y)?, center[2]];
-            let path = self
-                .live
-                .with_walk(|world| world.find_between(location(center), location(dest), size))
-                .map_err(fail)?;
-            if path.successful && !path.move_near {
-                return Ok(dest);
-            }
-        }
-        self.npc_location(n)
+        self.live
+            .pathable_random_local(*n, radius, center)
+            .map_err(fail)
     }
     fn send_graphics(&mut self, id: i32, at: Loc) -> Result<()> {
         // sendGraphics(id, location): Graphics.send's GraphicUpdateFlag
@@ -1591,5 +1562,60 @@ impl Live {
             self.inner.drain(&P(p));
         }
         Some(result)
+    }
+}
+
+impl Live {
+    /// `getPathableRandomLocalCoordinate(target, radius, center, 3)`: up to
+    /// three `ZoneBorders.getRandomLoc` draws (a new unseeded Random per
+    /// coordinate) within `radius` of `center` that `Pathfinder.find` reaches
+    /// (not move-near) for the target's size, else the target's location.
+    pub fn pathable_random_local(
+        &mut self,
+        target: usize,
+        radius: i32,
+        center: Loc,
+    ) -> std::result::Result<Loc, String> {
+        let max = crate::world::content_api::api_files::Vector::derive_with_equal_components(
+            f64::from(self.inner.state.max_distance),
+        )
+        .x - 1.0;
+        let r = radius.min(crate::world::content_api::java_double_to_int(max));
+        let [sw_x, sw_y, _] =
+            hunter::transform(center, r.wrapping_neg(), r.wrapping_neg(), center[2]);
+        let [ne_x, ne_y, _] = hunter::transform(center, r, r, center[2]);
+        let size = self
+            .inner
+            .state
+            .node_size(target)
+            .map_err(|e| format!("{e:?}"))?;
+        for _ in 0..3 {
+            // ZoneBorders.getRandomLoc: a new Random() per coordinate with a width.
+            let mut draw = |low: i32, high: i32| -> std::result::Result<i32, String> {
+                if high.wrapping_sub(low) == 0 {
+                    return Ok(low);
+                }
+                let generators = &mut self.inner.generators;
+                let mut random = generators.construct_unseeded(|n| n as i64);
+                let v = random
+                    .next_bound(high.wrapping_sub(low).wrapping_add(1))
+                    .ok_or("Random.nextInt bound")?;
+                Ok(v.wrapping_add(low))
+            };
+            let dest = [draw(sw_x, ne_x)?, draw(sw_y, ne_y)?, center[2]];
+            let path = self
+                .with_walk(|world| world.find_between(location(center), location(dest), size))
+                .map_err(|e| format!("{e:?}"))?;
+            if path.successful && !path.move_near {
+                return Ok(dest);
+            }
+        }
+        let at = self
+            .inner
+            .state
+            .node_location(target)
+            .map_err(|e| format!("{e:?}"))?;
+        at.map(|l| loc(&l))
+            .ok_or_else(|| "a null location".to_string())
     }
 }

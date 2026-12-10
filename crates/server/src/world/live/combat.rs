@@ -99,6 +99,9 @@ pub enum Submitted {
     HeadIcon(P),
     /// A special attack's pulse (Chainhit, Snapshot).
     Special(crate::world::special_attacks::SpecialPulse<Live>),
+    /// `Entity.teleport(location, ticks)`'s pulse: `teleport(location)`
+    /// (the teleport location set), then done.
+    Teleport(P, [i32; 3]),
 }
 
 /// The combat state of the live world.
@@ -596,6 +599,7 @@ impl Live {
                 result
             }
             Submitted::HeadIcon(p) => prayer::head_icon_pulse(self, &p),
+            Submitted::Teleport(p, at) => self.set_teleport_location_of(p.node(), at).map(|_| true),
             Submitted::Special(mut special) => {
                 let done = special.update(self).map_err(|e| format!("{e:?}"));
                 if matches!(done, Ok(false)) {
@@ -612,6 +616,21 @@ impl Live {
     }
 
     /// Submits a pulse body to `GameWorld.Pulser`.
+    /// `Entity.teleport(location)`: `properties.teleportLocation = location`.
+    pub fn set_teleport_location_of(&mut self, node: Node, at: [i32; 3]) -> Result<(), String> {
+        let [x, y, z] = at;
+        self.inner
+            .state
+            .actor(node)
+            .map_err(|e| format!("{e:?}"))?
+            .queue
+            .state
+            .write()
+            .entity
+            .teleport_location = Some(crate::world::doors::Location::new(x, y, z));
+        Ok(())
+    }
+
     pub fn submit_combat(
         &mut self,
         delay: i32,

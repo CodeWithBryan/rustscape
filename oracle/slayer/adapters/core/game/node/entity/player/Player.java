@@ -25,6 +25,8 @@ public final class Player extends Entity {
         }
         public int freeSlots() { W.emit("freeSlots"); return W.number("freeSlots"); }
         public boolean add(Item item, Player player) { W.emit("inventoryAdd", item.getId(), item.getAmount(), true); return W.state.get("adds") == Boolean.TRUE; }
+        public boolean containsItem(Item item) { W.emit("equipmentContains", item.getId()); return W.equipped(item.getId()); }
+        public Item replace(Item item, int slot) { W.emit("inventoryReplace", item.getId(), slot); return null; }
         public boolean add(Item item) { W.emit("inventoryAdd", item.getId(), item.getAmount(), false); return W.state.get("adds") == Boolean.TRUE; }
         public boolean containItems(int... ids) { W.emit("containItems", W.intList(ids)); return W.state.get("contains") == Boolean.TRUE; }
         public void sendString(String text, int interfaceId, int child) { W.emit("sendString", text, interfaceId, child); }
@@ -45,6 +47,7 @@ public final class Player extends Entity {
     public Recorder getLocks() { return recorder; }
     public Recorder getPacketDispatch() { return recorder; }
     public Recorder getInventory() { return recorder; }
+    public Recorder getEquipment() { return recorder; }
     public void setAttribute(String key, Object value) { W.emit("setAttribute", key); W.attributes.put(key, value); }
     public void sendMessage(String message) { W.emit("message", message); }
     @SuppressWarnings("unchecked")

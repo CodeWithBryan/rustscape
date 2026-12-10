@@ -14,4 +14,5 @@ public final class Skills {
     @SuppressWarnings("unchecked")
     public void setLifepoints(int value) { W.emit("setLifepoints", value); W.state.put("lp", (long) value); }
     public int heal(int amount) { W.emit("heal", amount); return 0; }
+    public void decrementPrayerPoints(double amount) { W.emit("decrementPrayer", W.bits(amount)); }
 }

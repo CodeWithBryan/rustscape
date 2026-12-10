@@ -55,6 +55,9 @@ pub struct Dragons {
     pub actions: HashMap<Node, usize>,
     /// `MonkNPC.COMBAT`.
     pub monk: Option<usize>,
+    /// SkeletalWyvernBehavior's and WaterfiendBehavior's handlers (one
+    /// behaviour instance per class).
+    pub behaviours: HashMap<dragons::BehaviourClass, dragons::BehaviourHandlers<usize>>,
     /// `ServerConstants.BETTER_DFS`.
     pub better_dfs: bool,
 }
@@ -80,6 +83,29 @@ pub fn combat_action(live: &mut Live, npc: &P, class: DragonClass) -> Result<usi
     Ok(handler)
 }
 
+/// SkeletalWyvernBehavior's and WaterfiendBehavior's
+/// `getSwingHandlerOverride`: the behaviour instance's handlers are made the
+/// first time one is asked for (no draws).
+pub fn behaviour_swing_handler(
+    live: &mut Live,
+    npc: &P,
+    class: dragons::BehaviourClass,
+    original: usize,
+) -> Result<usize> {
+    let handlers = match live.content.dragons.behaviours.get(&class) {
+        Some(handlers) => handlers.clone(),
+        None => {
+            let handlers = dragons::behaviour_handlers(live, class)?;
+            live.content
+                .dragons
+                .behaviours
+                .insert(class, handlers.clone());
+            handlers
+        }
+    };
+    dragons::swing_handler_override(live, class, &handlers, npc, original)
+}
+
 /// `MonkNPC.COMBAT`: one MeleeSwingHandler subclass object for every monk.
 pub fn monk_handler(live: &mut Live) -> usize {
     if let Some(handler) = live.content.dragons.monk {
@@ -99,11 +125,8 @@ pub fn monk_handler(live: &mut Live) -> usize {
 impl Live {
     /// The overriding members of a handler instance made by this module.
     pub fn content_overrides(&self, handler: &usize) -> Option<Overrides<Live>> {
-        if self.content.banshee_handler == Some(*handler) {
-            let mut o = Overrides::none();
-            o.impact = Some(super::slayer::banshee_impact);
-            o.is_attackable = Some(super::slayer::banshee_is_attackable);
-            return Some(o);
+        if let Some(kind) = self.content.slayer_handlers.get(handler) {
+            return Some(kind.overrides());
         }
         if let Some(o) = super::familiars::handlers::overrides(self, handler) {
             return Some(o);
@@ -247,8 +270,41 @@ impl df::Host for Live {
                 projectile.distance = template.distance;
                 self.projectile_send(projectile)
             }
-            DragonProjectile::Transform { .. } => {
-                refuse("Projectile.transform of a switching attack (no installed NPC uses one)")
+            DragonProjectile::Transform {
+                template,
+                source,
+                victim,
+                npc,
+                base_speed,
+                modified_speed,
+            } => {
+                // template.transform(source, victim, npc, base, modified)
+                // .send(): the source's centre location, speed base +
+                // distance(centre, victim's location) * modified, the
+                // distance size << 5 for an NPC. The original changes the
+                // shared template in place; the next transform sets every
+                // field it reads again, so the copy sends the same projectile.
+                let victim = victim.ok_or(Error::Null)?;
+                let from =
+                    <Self as crate::world::combat_pulse::Host>::center_location(self, source)?;
+                let to = self.cloc(victim).ok_or(Error::Null)?;
+                let speed = (f64::from(base_speed)
+                    + cs::distance(from, to.coordinates()) * f64::from(modified_speed))
+                    as i32;
+                let mut projectile = self.projectile_create(
+                    source,
+                    Some(victim),
+                    template.id,
+                    template.start_height,
+                    template.end_height,
+                    template.start_delay,
+                    speed,
+                    template.angle,
+                );
+                if !npc {
+                    projectile.distance = template.distance;
+                }
+                self.projectile_send(projectile)
             }
         }
     }
