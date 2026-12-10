@@ -90,6 +90,17 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `ContentAPIKt`) with an overlay copy of the kit's `ContentAPIContent.kt`
   without them, so each still has one definition. These changed the
   provenance (only) of the four earlier quest corpora.
+- for Druidic Ritual (Kaqemeex, Sanfew): `Container.containItems` and
+  `remove(Item...)` as the original bodies (the latter over
+  `remove(item, fire)`, recorded `removeFire`, and `update`, recorded
+  `update`: the names Matthias's port records), an overlay `NPC.java` (the
+  kit's, plus `NPC.create(id, location)`, which throws: only the close event's
+  script reaches it, and the script is recorded, never run), and ContentAPI's
+  `queueScript` (recorded `queueScript`: entity, delay, the lambda's class,
+  persist; never run) and `stopExecuting` (throws). The content kit gained
+  `core/game/interaction/Script.kt` (QueueStrength's original text) and
+  `rewardXP` is the kit's (`ContentAPI.rewardXP`). These changed the
+  provenance (only) of the five earlier quest corpora.
 
 No new kit op was needed: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
@@ -109,7 +120,9 @@ its inventory and saved stages, then steps: `journal` (the quest-tab entry's
 texts), dialogue steps as in tests/live_dialogues (plus `press = "end"`),
 `press = "next"` with `reward` (the reward screen's texts), `stage` (the tab
 config at that stage), `points`, `set` (`::setqueststage`), `close` and `goto`
-(`::tele`, optionally switching the NPC the dialogue steps talk to). Every
+(`::tele`, optionally switching the NPC the dialogue steps talk to), `use`
+(an item on a scenery) and `click` (an item's first option), each waiting for
+a game message; `close` may wait for the dialogue it opens. Every
 scenario ends with a save and reload check (the last stage and points kept).
 
 ## 4. The proof: Cook's Assistant
@@ -139,6 +152,16 @@ plays every stage Pikkupstix drives; the two cutscene stages (10 to 20, 50 to
 `live_quests/wolf_whistle_shop.toml` opens his shop after the quest. WolfWhistle
 overrides `getConfig`, so both use the runner's `configs` rows.
 
+## 7. Druidic Ritual
+
+`KaqemeexDialogue` and `SanfewDialogue` (`kaqemeex-dialogue`, 595 cases;
+`sanfew-dialogue`, 571) over the overlay, `DruidicRitual` in the quests
+corpus, and the Cauldron of Thunder (`CauldronOfThunderListener`, a listener
+port, `cauldron-of-thunder-listener`, 32 cases): docs/druidic-ritual.md.
+`live_quests/druidic_ritual.toml` plays the quest from the first word to the
+Herblore lesson and cleans a herb after it. The quest's close event queues a
+script; the quest host's `queue_script` (docs/quests.md) carries it.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -147,10 +170,11 @@ overrides `getConfig`, so both use the runner's `configs` rows.
   `suite::content_dialogues::lumbridge::lumbridge_cook_dialogue`, and Rune
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
-  `pikkupstix-dialogue`, docs/wolf-whistle.md), the kit
+  `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
+  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
@@ -164,7 +188,7 @@ overrides `getConfig`, so both use the runner's `configs` rows.
 ## Not covered
 
 Listeners that drive a quest (the listener form), quests driven from a
-DialogueFile, varbit tab configs in the scenario runner, scenery steps in the
-scenario runner (the training room is a coded part of the `summoning`
-scenario), and the scaffold
+DialogueFile, varbit tab configs in the scenario runner, scenery options in
+the scenario runner (the training room is a coded part of the `summoning`
+scenario; only item-on-scenery is a step), and the scaffold
 laying out a quest class's native module.

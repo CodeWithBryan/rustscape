@@ -1316,6 +1316,11 @@ xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
 
 [[check]]
+name = "Reproduce original Alfred Grimhand's Barcrawl: BarcrawlManager, BarcrawlType, BarcrawlDialogue, the outpost guard (barcrawl)"
+xtask = ["barcrawl-oracle", "--check"]
+always = "compiles the pinned barcrawl sources under reference/ over the dialogue content kit, whose inputs the input check cannot track (upstream.lock.json)"
+
+[[check]]
 name = "Reproduce original slayer manager, flags, tasks and masters (slayer)"
 xtask = ["slayer-oracle", "--check"]
 inputs = [

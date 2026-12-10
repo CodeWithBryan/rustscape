@@ -1164,6 +1164,16 @@ impl item_option::Context for Ctx<'_> {
                 .swamp_toad_handle(&p, slot)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if h.read().value::<super::barcrawl::CardOption>().is_some() {
+            // BarbarianOutpostCourse.handle(player, card, "read")
+            // (super::barcrawl): the course's handle with the item.
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .agility_item_handle(&p, id)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_activate_enchanted_gem(&h) {
             // ActivateEnchantedGem (super::talk; EnchantedGemListener's
             // "activate" answers first).

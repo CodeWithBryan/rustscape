@@ -908,6 +908,30 @@ impl<E: Clone, N: Clone> Processor<E, N> {
         script.write().next_execution = next;
         self.add_to_queue(Some(&script), strength, state, ctx)
     }
+    /// `queueScript` as it was asked for at tick `at` and handed over later
+    /// (a caller that cannot reach the processor until the next tick starts):
+    /// the script's next execution is the one `addToQueue` gave it at `at`,
+    /// `max(at + 1, at + delay)`, not one clamped to the hand-over tick.
+    #[allow(clippy::too_many_arguments)]
+    pub fn queue_script_from<S>(
+        &self,
+        execution: Option<E>,
+        at: i32,
+        delay: i32,
+        strength: Strength,
+        persist: bool,
+        state: &mut S,
+        ctx: &mut impl Context<S, E, N>,
+    ) -> Result<()> {
+        let before = self.fields.read().queue.len();
+        self.queue_script(execution, delay, strength, persist, state, ctx)?;
+        let queued = self.fields.read().queue.get(before).cloned();
+        if let Some(script) = queued {
+            let next = at.wrapping_add(delay).max(at.wrapping_add(1));
+            script.write().next_execution = next;
+        }
+        Ok(())
+    }
 }
 impl Runtime {
     pub fn validate_in(

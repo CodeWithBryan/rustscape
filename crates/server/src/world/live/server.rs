@@ -747,6 +747,8 @@ fn tick(live: &mut Live) {
     live.walk.animations.ticks = live.inner.ticks;
     live.inner.state.ticks = live.inner.ticks;
     live.inserted = 0;
+    live.queue_quest_scripts();
+    live.barcrawl_pulses();
     let driver = live.driver.clone();
     if let Err(error) = driver.tick(live, false) {
         eprintln!("[live] tick failed: {error:?}");
