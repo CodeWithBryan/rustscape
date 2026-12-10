@@ -46,8 +46,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   world/live/fishing_spots.rs) and barbarian fishing
   (gathering/barbarian.rs, run live by world/live/items/barbarian.rs)
   are ported without a corpus, as are firemaking (world/firemaking.rs,
-  run live by world/live/items/firemaking.rs for inventory logs only;
-  docs/firemaking.md), bone burying (world/bone_burying.rs, run live
+  run live by world/live/items/firemaking.rs for logs in the inventory
+  and on the ground; docs/firemaking.md), bone burying (world/bone_burying.rs, run live
   by world/live/items/bones.rs: the "bury" option only, no altar and no
   BoneBuryEvent; docs/bone-burying.md), praying at altars
   (world/prayer_altar.rs, run live by world/live/items/altar.rs and

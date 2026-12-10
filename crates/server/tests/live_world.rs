@@ -1972,6 +1972,7 @@ async fn drive(
                 "craftingguild" => crafting_guild_scenario(address, saves).await,
                 "guilddoors" => guild_doors_scenario(address, saves).await,
                 "ingredients" => ingredients_scenario(address, saves).await,
+                "groundfire" => ground_fire_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -27954,6 +27955,86 @@ async fn ingredients_scenario(address: std::net::SocketAddr, saves: &std::path::
     )
     .await;
     flour.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// OPOBJU (101): an inventory item (interface 149) used on a ground item.
+fn use_with_ground(used: i32, slot: i32, with: i32, x: i32, y: i32) -> Frame {
+    frame(
+        101,
+        &[
+            &la16(x),
+            &le16(slot),
+            &le16(used),
+            &le16(with),
+            &la16(y),
+            &ib32(149 << 16),
+        ],
+    )
+}
+
+/// FiremakingListener's ground registrations: `groundfire` drops a log and
+/// lights it with its "light" option (the tinderbox held), steps off the
+/// fire, then drops the second log and uses the tinderbox on it. Each fire
+/// is 40 Firemaking experience and burns the log on the ground.
+async fn ground_fire_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let start = [3226, 3146, 0];
+    let inventory = [(0, 590, 1), (1, 1511, 1), (2, 1511, 1)];
+    write_save(&players, "traceone", "groundfire", start, &inventory);
+    let (code, fire) = Client::login(address, "groundfire").await;
+    assert_eq!(code, 2, "groundfire's login");
+    let mut fire = fire.unwrap();
+    fire.until(Duration::from_secs(10), "groundfire's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty()
+    })
+    .await;
+    fire.pump(Duration::from_secs(1)).await;
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let xp = |c: &Client| c.skills.get(&11).map(|s| s.1);
+    // The first log dropped and lit with its "light" option.
+    fire.send(item_option5(1511, 1)).await;
+    fire.until_pinging(Duration::from_secs(10), "the first log dropped", |c| {
+        c.ground_ids(start).contains(&1511) && c.slot_of(93, 1511) == Some(2)
+    })
+    .await;
+    fire.pump(Duration::from_secs(1)).await;
+    let from = fire.messages.len();
+    fire.send(ground_option4(1511, start[0], start[1])).await;
+    fire.until_pinging(Duration::from_secs(30), "the ground log lit", |c| {
+        said(c, from, "The fire catches and the logs begin to burn.") && xp(c) == Some(40)
+    })
+    .await;
+    fire.until_pinging(Duration::from_secs(10), "the step off the fire", |c| {
+        c.position() != start
+    })
+    .await;
+    assert!(
+        !fire.ground_ids(start).contains(&1511),
+        "the lit log left the ground"
+    );
+    fire.pump(Duration::from_secs(2)).await;
+    // The second log dropped where the player stands, the tinderbox used
+    // on it.
+    let stood = fire.position();
+    fire.send(item_option5(1511, 2)).await;
+    fire.until_pinging(Duration::from_secs(10), "the second log dropped", |c| {
+        c.ground_ids(stood).contains(&1511) && c.slot_of(93, 1511).is_none()
+    })
+    .await;
+    fire.pump(Duration::from_secs(1)).await;
+    let from = fire.messages.len();
+    fire.send(use_with_ground(590, 0, 1511, stood[0], stood[1]))
+        .await;
+    fire.until_pinging(Duration::from_secs(30), "the second ground log lit", |c| {
+        said(c, from, "The fire catches and the logs begin to burn.") && xp(c) == Some(80)
+    })
+    .await;
+    eprintln!(
+        "groundfire lit a dropped log by its option at {start:?} and one with a tinderbox at {stood:?}"
+    );
+    fire.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

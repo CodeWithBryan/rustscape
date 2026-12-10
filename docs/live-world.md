@@ -1825,10 +1825,12 @@ reach with `dev = false`.
   task is joined (Otto's conversation sets the training attribute
   barehand fishing needs; no live check catches a fish barehanded), and
   the legacy `FishingPulse` is not installed. Firemaking is installed
-  for logs in the inventory (`items/firemaking.rs`, no JVM corpus,
-  docs/firemaking.md): a tinderbox or a bow used with logs lights a fire
-  that burns out into ashes; the ground item registrations are not
-  installed. Bone burying is installed
+  (`items/firemaking.rs`, no JVM corpus, docs/firemaking.md): a tinderbox
+  or a bow used with logs in the inventory or on the ground, or the ground
+  logs' "light", lights a fire that burns out into ashes. Ground item
+  options reach GROUNDITEM `on` listeners (`ground_items.rs`, deferred to
+  `Live::ground_listener_run`); ITEM listeners are not asked for a ground
+  item's option. Bone burying is installed
   (`items/bones.rs` over `world/bone_burying.rs`, no JVM corpus,
   docs/bone-burying.md): the "bury" option of the 31 `Bones` items digs,
   and a STRONG queued script a tick later empties the slot and rewards

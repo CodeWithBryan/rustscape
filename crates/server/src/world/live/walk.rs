@@ -262,6 +262,15 @@ pub enum Deferred {
         option: Vec<u16>,
         object: crate::world::doors::Handle,
     },
+    /// `InteractionListeners.run(id, GROUNDITEM, option, player, node)` of
+    /// an `on` listener reached by a ground item option packet
+    /// (super::ground_items).
+    GroundListener {
+        player: NodeHandle,
+        id: i32,
+        option: Vec<u16>,
+        item: crate::world::ground_item::Handle,
+    },
     /// AgilityPyramidZone.move reached a RollingBlock: the hook's `handle`
     /// with the whole world, right after the walking call (its answer,
     /// false, was given to the queue).

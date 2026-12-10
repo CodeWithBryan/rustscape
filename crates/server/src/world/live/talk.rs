@@ -1756,9 +1756,20 @@ impl Live {
                     .map_err(lerr)?;
                 (lease.node, Some(lease))
             }
+            // A ground item's node in the canonical state (the one its
+            // options walk to); the lease keeps it until the arrival.
+            INode::Ground(item) => {
+                let lease = self
+                    .inner
+                    .state
+                    .ground_target(item.clone(), &self.walk.ground.spawns)
+                    .map_err(lerr)?;
+                (lease.node, Some(lease))
+            }
             _ => {
                 return Err(listeners::Error::Binding(
-                    "not ported in the live world: a content listener's walk to an item".into(),
+                    "not ported in the live world: a content listener's walk to an inventory item"
+                        .into(),
                 ));
             }
         };

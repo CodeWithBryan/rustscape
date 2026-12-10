@@ -308,6 +308,15 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::GroundListener {
+                    player,
+                    id,
+                    option,
+                    item,
+                } => Some(
+                    self.ground_listener_run(player, id, &option, item)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::PyramidTrap(player, from, to) => Some(
                     self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

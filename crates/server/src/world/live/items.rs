@@ -1774,6 +1774,10 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // FiremakingListener's "light" on ground logs (super::firemaking).
+        if f.value::<firemaking::LightLogs>().is_some() {
+            return self.0.firemaking_light(p, n).map_err(lerr);
+        }
         // ChampionsGuildDoor's "open" (super::guild_doors).
         if f.value::<guild_doors::ChampionsDoor>().is_some() {
             let player = self.player_of(p).map_err(lerr)?;
@@ -2184,6 +2188,9 @@ impl listeners::Context for Ctx<'_> {
                 self.0.inner.state.node_location(h.node).map_err(lerr)
             }
             Node::Scenery(s) => Ok(Some(s.read().location.clone())),
+            // A GroundItem's own location (FiremakingListener's ground
+            // registrations walk to it).
+            Node::Ground(g) => Ok(g.read().location.clone()),
             _ => lrefused("the location of an item in listeners"),
         }
     }
@@ -2325,6 +2332,30 @@ pub fn has_requirement(
 }
 
 impl Live {
+    /// `InteractionListeners.run(id, GROUNDITEM, option, player, node)` of
+    /// an `on` listener, deferred from a ground item option packet
+    /// (super::ground_items): the walk to the item and, at the arrival, the
+    /// lambda.
+    pub fn ground_listener_run(
+        &mut self,
+        player: NodeHandle,
+        id: i32,
+        option: &[u16],
+        item: crate::world::ground_item::Handle,
+    ) -> Result<()> {
+        let registry = self.item_actions.listeners.clone();
+        registry
+            .run(
+                &mut Ctx(self),
+                id,
+                Kind::GroundItem,
+                option,
+                Node::Player(player),
+                Node::Ground(item),
+            )
+            .map(|_| ())
+            .map_err(err)
+    }
     /// `InteractionListeners.run(id, SCENERY, option, player, node)` of an
     /// `on` listener, deferred from a scenery option packet
     /// (super::scenery): the walk to the object and, at the arrival, the
