@@ -583,6 +583,9 @@ pub mod walk_request;
 #[path = "../walking.rs"]
 pub mod walking;
 
+#[path = "../warriors_guild.rs"]
+pub mod warriors_guild;
+
 #[path = "../wield_requirements.rs"]
 pub mod wield_requirements;
 

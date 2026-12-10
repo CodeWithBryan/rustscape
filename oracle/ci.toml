@@ -1477,6 +1477,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Warriors' Guild: WarriorsGuild, WGuildListeners, DummyRoom, ShotPutRoom, DustHandListeners, AnimationRoom, AnimatedArmour, CyclopesRoom, BarrelRoom, CatapultRoom (warriors-guild)"
+xtask = ["warriors-guild-oracle", "--check"]
+inputs = [
+  "oracle/warriors-guild/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/warriors-guild/**",
+]
+
+[[check]]
 name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin, the anvil dialogues, AmmoMouldOnFurnace, BarbSpearListener (skill-items)"
 xtask = ["skill-items-oracle", "--check"]
 inputs = [

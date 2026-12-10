@@ -175,6 +175,7 @@ pub mod update;
 pub mod update_masks;
 pub mod walk_request;
 pub mod walking;
+pub mod warriors_guild;
 pub mod wilderness_zone;
 pub mod zone_claims;
 pub mod zone_impls;
