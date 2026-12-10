@@ -80,6 +80,8 @@ pub const CAVE_HORRORS: [i32; 5] = [4354, 4355, 4353, 4356, 4357];
 pub const UNLIT_LANTERN: i32 = 7051;
 pub const LIT_LANTERN: i32 = 7053;
 pub const TINDERBOX: i32 = 590;
+/// AbyssalDemonNPC's teleport graphic.
+pub const ABYSSAL_TELEPORT_GRAPHIC: i32 = 409;
 
 /// `EquipmentSlot.HEAD`, `NECK` and `SHIELD` ordinals.
 pub const HEAD: i32 = 0;
@@ -194,6 +196,20 @@ pub trait Host {
     fn inventory_replace(&mut self, player: &Self::Node, id: i32, slot: i32) -> Result<()>;
     /// `player.getInventory().add(new Item(id))`.
     fn inventory_add(&mut self, player: &Self::Node, id: i32) -> Result<bool>;
+    /// `entity.getLocation()`.
+    fn location(&mut self, entity: &Self::Node) -> Result<[i32; 3]>;
+    /// `getPathableRandomLocalCoordinate(target, radius, center, 3)`.
+    fn pathable_random(
+        &mut self,
+        target: &Self::Node,
+        radius: i32,
+        center: [i32; 3],
+    ) -> Result<[i32; 3]>;
+    /// `entity.graphics(Graphics.create(id))`.
+    fn graphics(&mut self, entity: &Self::Node, id: i32) -> Result<()>;
+    /// `entity.teleport(location, ticks)`: a pulse of `ticks` that sets the
+    /// teleport location.
+    fn teleport_after(&mut self, entity: &Self::Node, at: [i32; 3], ticks: i32) -> Result<()>;
 }
 
 /// `SlayerEquipmentFlags.isSlayerEq(item)`.
@@ -663,4 +679,32 @@ pub fn lantern_extinguish<H: Host + ?Sized>(h: &mut H, player: &H::Node) -> Resu
         h.inventory_add(player, UNLIT_LANTERN)?;
     }
     Ok(true)
+}
+
+/// `AbyssalDemonNPC.SWING_HANDLER.swing(entity, victim, state)` up to
+/// `super.swing`: against a player, `random(8) <= 2` teleports one of the
+/// two (the demon when `random(100) <= 50`, next to the player; else the
+/// player next to the demon) to a pathable tile within 1 of the other, with
+/// graphic 409, after a pulse of 1 tick.
+pub fn abyssal_swing<H: Host + ?Sized>(
+    h: &mut H,
+    entity: &H::Node,
+    victim: Option<&H::Node>,
+) -> Result<()> {
+    let Some(player) = victim.filter(|v| h.is_player(v)) else {
+        return Ok(());
+    };
+    if h.random(8)? > 2 {
+        return Ok(());
+    }
+    let npc = h.random(100)? <= 50;
+    let (source, teleported) = if npc {
+        (player, entity)
+    } else {
+        (entity, player)
+    };
+    let center = h.location(source)?;
+    let at = h.pathable_random(teleported, 1, center)?;
+    h.graphics(teleported, ABYSSAL_TELEPORT_GRAPHIC)?;
+    h.teleport_after(teleported, at, 1)
 }

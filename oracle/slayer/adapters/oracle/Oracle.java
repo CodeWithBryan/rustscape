@@ -8,6 +8,8 @@ import content.global.skill.slayer.BuglanternPlugin;
 import content.global.skill.slayer.CaveHorrorNPC;
 import content.global.skill.slayer.CockatriceNPC;
 import content.global.skill.slayer.DustDevilNPC;
+import content.global.skill.slayer.AbyssalDemonNPC;
+import core.game.node.entity.Entity;
 import content.global.skill.slayer.DesertLizardPlugin;
 import content.global.skill.slayer.GargoyleNPC;
 import content.global.skill.slayer.KuraskNPC;
@@ -298,6 +300,10 @@ public final class Oracle {
                 n.getSwingHandler(true).impact(npc(op), "npc".equals(op.get("victim")) ? npc(op) : PLAYER, s);
                 return hits(s);
             }
+            case "monsterSwing": {
+                Entity victim = "npc".equals(op.get("victim")) ? npc(op) : "player".equals(op.get("victim")) ? PLAYER : null;
+                return monster((String) op.get("class")).getSwingHandler(true).swing(npc(op), victim, battle(op));
+            }
             case "monsterAttackable":
                 return monster((String) op.get("class")).getSwingHandler(true).isAttackable(npc(op), PLAYER).name();
             case "monsterCheckImpact": {
@@ -340,6 +346,7 @@ public final class Oracle {
             case "bugswarm": return new BugSwarmNPC();
             case "cavehorror": return new CaveHorrorNPC();
             case "dustdevil": return new DustDevilNPC();
+            case "abyssal": return new AbyssalDemonNPC();
             default: throw new IllegalArgumentException(c);
         }
     }

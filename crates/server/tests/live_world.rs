@@ -1980,6 +1980,7 @@ async fn drive(
                 "slayermonsters" => slayer_monsters_scenario(address, saves).await,
                 "slayerdragons" => slayer_dragons_scenario(address, saves).await,
                 "slayerswitching" => slayer_switching_scenario(address, saves).await,
+                "abyssaldemon" => abyssal_demon_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -30043,6 +30044,50 @@ async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::p
         one.writer.close(1000, "logout").await.unwrap();
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
+}
+
+/// AbyssalDemonNPC (docs/slayer.md): its swing handler teleports the demon
+/// or the player next to the other with graphic 409 (`random(8) <= 2` a
+/// swing). `demonone` attacks an abyssal demon (1615) on the Slayer Tower's
+/// top floor and waits for the graphic on either.
+async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    write_slayer_save(&players, "demonone", [3420, 3566, 2], &[], &levels);
+    let mut one = enter_welcomed(address, "demonone", 0).await;
+    one.until_pinging(Duration::from_secs(10), "an abyssal demon in view", |c| {
+        !nearest_npcs(c, &[1615]).is_empty()
+    })
+    .await;
+    let masks_from = one.npc_masks.len();
+    let me = players::SELF;
+    let self_spot = |c: &Client| -> bool {
+        c.updates.iter().any(|(_, u)| {
+            u.extended.iter().any(|e| {
+                e.index == me
+                    && e.fields
+                        .iter()
+                        .any(|f| matches!(f, players::Field::SpotAnimation { id: 409, .. }))
+            })
+        })
+    };
+    let before = self_spot(&one);
+    let started = Instant::now();
+    let index = attack_nearest(&mut one, &[1615], "abyssal demon").await;
+    one.until_pinging(Duration::from_secs(120), "graphic 409", |c| {
+        (!before && self_spot(c))
+            || c.npc_masks[masks_from..]
+                .iter()
+                .any(|(i, m)| *i == index && m.spot.is_some_and(|s| s[0] == 409))
+    })
+    .await;
+    eprintln!(
+        "demonone: a teleport graphic after {:.1} s (on the player: {})",
+        started.elapsed().as_secs_f64(),
+        self_spot(&one)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),

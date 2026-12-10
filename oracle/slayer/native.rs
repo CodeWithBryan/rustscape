@@ -741,6 +741,48 @@ impl c::Host for Combat<'_> {
         self.w.emit(json!(["inventoryAdd", id, 1, false]));
         Ok(self.w.state.get("adds") == Some(&json!(true)))
     }
+    fn location(&mut self, node: &Who) -> Result<[i32; 3]> {
+        self.w.emit(json!(["location", who(*node)]));
+        Ok(location_of(*node))
+    }
+    fn pathable_random(&mut self, target: &Who, radius: i32, center: [i32; 3]) -> Result<[i32; 3]> {
+        self.w.emit(json!([
+            "pathableRandom",
+            who(*target),
+            radius,
+            center[0],
+            center[1],
+            center[2],
+            3
+        ]));
+        Ok([center[0] + radius, center[1], center[2]])
+    }
+    fn graphics(&mut self, node: &Who, id: i32) -> Result<()> {
+        self.w.emit(json!(["graphics", who(*node), id, 0, 0]));
+        Ok(())
+    }
+    fn teleport_after(&mut self, node: &Who, at: [i32; 3], ticks: i32) -> Result<()> {
+        self.w
+            .emit(json!(["teleport", who(*node), at[0], at[1], at[2], ticks]));
+        Ok(())
+    }
+}
+
+/// The adapters' label of a node.
+fn who(node: Who) -> &'static str {
+    match node {
+        Who::Player => "player",
+        Who::Npc => "npc",
+    }
+}
+
+/// The adapters' locations: the player at (3200, 3200, 0), every NPC at
+/// (3205, 3200, 0).
+fn location_of(node: Who) -> [i32; 3] {
+    match node {
+        Who::Player => [3200, 3200, 0],
+        Who::Npc => [3205, 3200, 0],
+    }
 }
 
 impl Combat<'_> {
@@ -915,6 +957,17 @@ fn combat_step(h: &mut Combat<'_>, kind: &str, op: &Value) -> Result<Value> {
             h.w.emit(json!([base, hits.estimated]));
             pair(&hits)
         }
+        "monsterSwing" => {
+            // AbyssalDemonNPC's handler: the teleport, then MeleeSwingHandler.swing.
+            let victim = match op.get("victim").and_then(Value::as_str) {
+                Some("npc") => Some(Who::Npc),
+                Some("player") => Some(Who::Player),
+                _ => None,
+            };
+            c::abyssal_swing(h, &Who::Npc, victim.as_ref())?;
+            h.w.emit(json!(["melee.swing"]));
+            json!(4)
+        }
         "monsterAttackable" => {
             // MirrorShieldHandler and the spectre's handler keep their base
             // isAttackable; CaveHorrorNPC's is MELEE's, DustDevilNPC's MAGIC's.
@@ -956,6 +1009,7 @@ fn combat_step(h: &mut Combat<'_>, kind: &str, op: &Value) -> Result<Value> {
                 "cockatrice" => c::COCKATRICES.to_vec(),
                 "bugswarm" => vec![c::BUG_SWARM],
                 "cavehorror" => c::CAVE_HORRORS.to_vec(),
+                "abyssal" => Task::ABYSSAL_DEMONS.row().ids.to_vec(),
                 _ => Task::DUST_DEVILS.row().ids.to_vec(),
             };
             json!(ids)

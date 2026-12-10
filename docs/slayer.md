@@ -9,7 +9,7 @@ and its combat members (`combat`): `SlayerEquipmentFlags`, `BansheeNPC`,
 `DesertLizardPlugin` (`DezertLizardNPC`, `IcecoolerPlugin`),
 `TurothBehavior`, `RockSlug`, `AberrantSpectreNPC`, `MirrorShieldHandler`
 with `BasiliskNPC` and `CockatriceNPC`, `BugSwarmNPC`, `CaveHorrorNPC`,
-`DustDevilNPC` and `BuglanternPlugin`; and its rewards (`rewards`):
+`DustDevilNPC`, `BuglanternPlugin` and `AbyssalDemonNPC`; and its rewards (`rewards`):
 `SlayerRewardPlugin` with `SlayerMasterPlugin` (the masters' "rewards")
 and `SlayerHelmCraftPlugin` (the helm from its parts, and "disassemble").
 
@@ -22,7 +22,7 @@ and `SlayerHelmCraftPlugin` (the helm from its parts, and "disassemble").
 | `SlayerUtils.generate`, `canBeAssigned`, `assign`, `pluralise`, `hasBroadWeaponEquipped` | `manager::generate`, `can_be_assigned`, `assign`, `pluralise`, `has_broad_weapon_equipped` |
 | `SlayerEquipmentFlags` (`updateFlags`, `has*`, `getDamAccBonus`, `isSlayerEq`) | `combat::update_flags`, `has_flag`, `dam_acc_bonus`, `is_slayer_equipment` |
 | `SlayerRewardPlugin` (`newInstance`, `open`, `handle`, `purchase`, `openTab`, `updateInterface`), `SlayerMasterPlugin.handle`, `SlayerHelmCraftPlugin.handle` and the helm's "disassemble" | `rewards::define`, `open`, `handle`, `purchase`, `open_tab`, `update_interface`, `master_rewards`, `craft_helm`, `disassemble` (its own `rewards::Host` and `Registrar`) |
-| the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler`, `aberrant_impact`, `aberrant_check_impact`, `mirror_impact`, `mirror_check_impact`, `bug_swarm_check_impact`, `cave_horror_impact`, `dust_devil_impact`, `dust_devil_check_impact`, `lantern_light`, `lantern_extinguish` |
+| the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler`, `aberrant_impact`, `aberrant_check_impact`, `mirror_impact`, `mirror_check_impact`, `bug_swarm_check_impact`, `cave_horror_impact`, `dust_devil_impact`, `dust_devil_check_impact`, `lantern_light`, `lantern_extinguish`, `abyssal_swing` |
 
 Every call the original makes outside these classes is a method of
 `slayer::Host` with no default, called in the original's order;
@@ -31,7 +31,7 @@ manager itself is the caller's argument).
 
 ## Evidence, and what it does not show
 
-- `fixtures/slayer/oracle.jsonl` (1,467 cases, 9,281 operations, 132 of them throws) is
+- `fixtures/slayer/oracle.jsonl` (1,479 cases, 9,294 operations, 132 of them throws) is
   recorded from the unmodified `SlayerFlags.kt`, `SlayerManager.kt`,
   `SlayerUtils.kt`, `Master.java`, `Tasks.java`, `Quests.kt`,
   `SlayerEquipmentFlags.kt`, `BansheeNPC.java`, `GargoyleNPC.java`,
@@ -39,7 +39,7 @@ manager itself is the caller's argument).
   `TurothBehavior.kt`, `SlayerRewardPlugin.java`, `AberrantSpectreNPC.java`,
   `BasiliskNPC.java`, `CockatriceNPC.java`, `MirrorShieldHandler.java`,
   `BugSwarmNPC.java`, `CaveHorrorNPC.java`, `DustDevilNPC.java`,
-  `BuglanternPlugin.java` and
+  `BuglanternPlugin.java`, `AbyssalDemonNPC.java` and
   `core/api/EquipmentSlot.kt`, compiled
   with Kotlin 1.8.20/JDK 11 over recording adapters
   (`oracle/slayer/generate.py`, `cargo xtask slayer-oracle`; CI:
@@ -57,8 +57,11 @@ manager itself is the caller's argument).
   combat/slayer/quest profiles (three draws each), with removed tasks, too
   few draws and a re-roll; `assign` of every master's tasks; and the
   queries.
-- The monster cases (the last 185, after the rewards): every class's
-  `getIds`, the basilisk's and cockatrice's one `MirrorShieldHandler`,
+- The monster cases (the last 197, after the rewards): every class's
+  `getIds`, the abyssal demon's swing against a player at each side of
+  both draws' bounds (`random(8) <= 2`, `random(100) <= 50`) and against
+  an NPC or no victim (the pathfinder answer is the adapter's: the centre
+  moved east by the radius), the basilisk's and cockatrice's one `MirrorShieldHandler`,
   DustDevilNPC's id constructor (its `setHandler` on the combat pulse),
   each class's `checkImpact` and its handler's `impact` and `isAttackable`
   for every protection (none, nose peg, face mask, slayer helmet, mirror
@@ -172,7 +175,8 @@ manager itself is the caller's argument).
   level). Each class's static swing handler object (BansheeNPC's,
   AberrantSpectreNPC's (a MagicSwingHandler), `MirrorShieldHandler.SINGLETON`
   (shared by the basilisks and cockatrices), CaveHorrorNPC's,
-  DustDevilNPC's) is one handler slot (like MonkNPC's), made the first time
+  DustDevilNPC's, AbyssalDemonNPC's, whose `swing` teleports and then runs
+  the melee body over its own instance) is one handler slot (like MonkNPC's), made the first time
   an NPC of the class is asked (`SlayerHandler`, `ContentWorld.slayer_handlers`),
   whose `impact` (and, where the class overrides it, `isAttackable`)
   overrides the base one; BansheeNPC's `onImpact` follows `NPC.onImpact`.
@@ -273,7 +277,7 @@ manager itself is the caller's argument).
 - The slayer master shops: the package has no shop code; a master's
   "Trade" is the shop system's (`shops.json` rows by NPC id,
   docs/shops.md), not checked here.
-- The other slayer NPC classes and behaviours: `AbyssalDemonNPC`,
+- The other slayer NPC classes and behaviours:
   `InfernalMageNPC`, `NechryaelBehavior` (with `DeathspawnBehavior`),
   `KillerwattBehavior`, `SlayerTowerZone` and the
   slayer dungeons other than SmokeDungeon (docs/smoke-dungeon.md): their
@@ -299,8 +303,8 @@ manager itself is the caller's argument).
 - Run `cargo xtask slayer-oracle --check` (JDK 11) and `cargo test -p
   rs09-server --test all suite::slayer::`, and live_world's `slayer` (it
   includes the gem and the rewards) and
-  `slayercombat` and `slayermonsters` scenarios
-  (`RS09_LIVE_SCENARIOS=slayer,slayercombat,slayermonsters`)
+  `slayercombat`, `slayermonsters` and `abyssaldemon` scenarios
+  (`RS09_LIVE_SCENARIOS=slayer,slayercombat,slayermonsters,abyssaldemon`)
   for any change to the live binding (the helm's "disassemble" also runs
   `slayerhelm`); a change to the combat hooks also
   runs `suite::combat_pulse::` and `suite::npc_behaviour::`.

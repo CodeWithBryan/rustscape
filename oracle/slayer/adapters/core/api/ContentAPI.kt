@@ -62,3 +62,9 @@ fun <T> removeItem(player: Player, item: T): Boolean {
 
 /** Adapter: records the message. */
 fun sendMessage(player: Player, message: String) { W.emit("message", message) }
+
+// The pathfinder is not modelled: the call is recorded and answers the centre moved east by the radius.
+fun getPathableRandomLocalCoordinate(target: Entity, radius: Int, center: core.game.world.map.Location, maxAttempts: Int = 3): core.game.world.map.Location {
+    W.emit("pathableRandom", target.who(), radius, center.x, center.y, center.z, maxAttempts)
+    return core.game.world.map.Location(center.x + radius, center.y, center.z)
+}

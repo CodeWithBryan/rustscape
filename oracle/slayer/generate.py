@@ -54,6 +54,7 @@ UNMODIFIED = [
     "content/global/skill/slayer/CaveHorrorNPC.java",
     "content/global/skill/slayer/DustDevilNPC.java",
     "content/global/skill/slayer/BuglanternPlugin.java",
+    "content/global/skill/slayer/AbyssalDemonNPC.java",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -133,8 +134,11 @@ SCOPE = (
     "of the three tabs over points, opened tabs, tasks, blocked lists, quest points, admins and unlocks, the point text's "
     "padding, the masters' rewards option with and without Smoking Kills, the helm's craft and disassemble. "
     "Also complete and unchanged: AberrantSpectreNPC, BasiliskNPC, CockatriceNPC, MirrorShieldHandler, BugSwarmNPC, "
-    "CaveHorrorNPC, DustDevilNPC and BuglanternPlugin, over a recording MagicSwingHandler, the equipment's containsItem, "
-    "decrementPrayerPoints, the inventory's replace and the combat pulse's setHandler. Covered there: getIds, the shared "
+    "CaveHorrorNPC, DustDevilNPC, BuglanternPlugin and AbyssalDemonNPC, over a recording MagicSwingHandler, the equipment's "
+    "containsItem, decrementPrayerPoints, the inventory's replace, the combat pulse's setHandler, a recording "
+    "MeleeSwingHandler.swing, Entity.getLocation/graphics/teleport(location, ticks) and getPathableRandomLocalCoordinate "
+    "(recorded; it answers the centre moved east by the radius). Covered there: getIds, the abyssal demon's swing over "
+    "player, NPC and no victims and every draw of its teleport, the shared "
     "mirror handler, each checkImpact and handler impact/isAttackable for every protection over player, NPC and no "
     "attackers, the cave horror's draws and lifepoints, the lanterns in the equipment, the lantern's registration, "
     "lighting and extinguishing. "

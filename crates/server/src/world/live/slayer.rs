@@ -557,6 +557,43 @@ impl combat::Host for LiveCombat<'_> {
             api::items::add_item(h, n, id, 1, api::Container::Inventory)
         })
     }
+    fn location(&mut self, entity: &P) -> Result<[i32; 3]> {
+        let at = self
+            .live
+            .cloc(entity)
+            .ok_or(Error::Host("a null location".into()))?;
+        Ok(at.coordinates())
+    }
+    fn pathable_random(&mut self, target: &P, radius: i32, center: [i32; 3]) -> Result<[i32; 3]> {
+        self.live
+            .pathable_random_local(target.node(), radius, center)
+            .map_err(Error::Host)
+    }
+    fn graphics(&mut self, entity: &P, id: i32) -> Result<()> {
+        // Entity.graphics(Graphics.create(id)): the animator's graphics.
+        cs::Host::graphics(
+            self.live,
+            entity,
+            cs::Graphics {
+                id,
+                height: 0,
+                delay: 0,
+            },
+        )
+        .map_err(host)
+    }
+    fn teleport_after(&mut self, entity: &P, at: [i32; 3], ticks: i32) -> Result<()> {
+        // Entity.teleport(location, ticks): Pulse(ticks, this) whose body is
+        // teleport(location).
+        self.live
+            .submit_combat(
+                ticks,
+                vec![Some(entity.node())],
+                "core.game.node.entity.Entity$1",
+                super::combat::Submitted::Teleport(entity.clone(), at),
+            )
+            .map_err(Error::Host)
+    }
 }
 
 /// The slayer NPC class of an NPC id, where the live world binds one.
@@ -572,6 +609,7 @@ pub enum SlayerClass {
     BugSwarm,
     CaveHorror,
     DustDevil,
+    AbyssalDemon,
 }
 
 impl SlayerClass {
@@ -597,6 +635,8 @@ impl SlayerClass {
             Some(Self::CaveHorror)
         } else if slayer::Task::DUST_DEVILS.row().ids.contains(&id) {
             Some(Self::DustDevil)
+        } else if slayer::Task::ABYSSAL_DEMONS.row().ids.contains(&id) {
+            Some(Self::AbyssalDemon)
         } else {
             None
         }
@@ -611,6 +651,7 @@ impl SlayerClass {
             Self::Basilisk | Self::Cockatrice => SlayerHandler::MirrorShield,
             Self::CaveHorror => SlayerHandler::CaveHorror,
             Self::DustDevil => SlayerHandler::DustDevil,
+            Self::AbyssalDemon => SlayerHandler::AbyssalDemon,
             _ => return None,
         })
     }
@@ -631,6 +672,8 @@ pub enum SlayerHandler {
     CaveHorror,
     /// `DustDevilNPC.COMBAT_HANDLER`, a MeleeSwingHandler.
     DustDevil,
+    /// `AbyssalDemonNPC.SWING_HANDLER`, a MeleeSwingHandler.
+    AbyssalDemon,
 }
 
 impl SlayerHandler {
@@ -657,6 +700,10 @@ impl SlayerHandler {
                 "content.global.skill.slayer.DustDevilNPC$1",
                 cs::HandlerKind::Melee,
             ),
+            Self::AbyssalDemon => (
+                "content.global.skill.slayer.AbyssalDemonNPC$1",
+                cs::HandlerKind::Melee,
+            ),
         }
     }
 
@@ -678,6 +725,7 @@ impl SlayerHandler {
                 o.impact = Some(dust_devil_impact);
                 o.is_attackable = Some(magic_is_attackable);
             }
+            Self::AbyssalDemon => o.swing = Some(abyssal_swing),
         }
         o
     }
@@ -857,6 +905,23 @@ fn impact_then_super(
     state.estimated_hit = hits.estimated;
     state.secondary_hit = hits.secondary;
     cp::handler::impact_super(live, r, entity, victim, state)
+}
+
+/// `AbyssalDemonNPC.SWING_HANDLER.swing`: the teleport, then the melee
+/// body over this handler instance.
+pub fn abyssal_swing(
+    live: &mut Live,
+    r: &usize,
+    entity: Option<&P>,
+    victim: Option<&P>,
+    state: &mut cs::BattleState<Live>,
+) -> cs::Result<i32> {
+    let npc = entity.ok_or(cs::Error::Null)?;
+    combat::abyssal_swing(&mut LiveCombat { live }, npc, victim).map_err(combat_error)?;
+    let mut instance = cp::Host::handler(live, r).clone();
+    let delay = instance.swing(live, entity, victim, state);
+    *cp::Host::handler(live, r) = instance;
+    delay
 }
 
 /// `AberrantSpectreNPC.COMBAT_HANDLER.impact`: the stench, then the magic

@@ -298,7 +298,16 @@ def monsters(add, combat):
     """AberrantSpectreNPC, MirrorShieldHandler with BasiliskNPC and CockatriceNPC, BugSwarmNPC, CaveHorrorNPC,
     DustDevilNPC and BuglanternPlugin."""
     add("monster-ids", [op("ids", **{"class": c}) for c in
-                        ["aberrant", "basilisk", "cockatrice", "bugswarm", "cavehorror", "dustdevil"]])
+                        ["aberrant", "basilisk", "cockatrice", "bugswarm", "cavehorror", "dustdevil", "abyssal"]])
+    # AbyssalDemonNPC: random(8) <= 2 teleports, random(100) <= 50 picks the demon; each side of both bounds.
+    for first in [0, 2, 3, 7]:
+        for second in [0, 50, 51, 99]:
+            if first > 2 and second:
+                continue
+            add(f"abyssal-swing-{first}-{second}", [op("monsterSwing", **{"class": "abyssal"}, victim="player")],
+                draws=[first, second])
+    for victim in ["npc", None]:
+        add(f"abyssal-swing-{victim}", [op("monsterSwing", **{"class": "abyssal"}, victim=victim)], draws=[0, 0])
     add("mirror-same-handler", [op("sameHandler")])
     add("dust-devil-construct", [op("dustDevilConstruct")])
     hit_pairs = [(5, -1), (0, 0), (-1, 3), (0, -1), (7, 2), (-1, -1), (3, 0)]
