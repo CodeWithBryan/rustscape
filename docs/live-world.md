@@ -1239,9 +1239,7 @@ script execution in an NPC's tick; graves' services without a port: the server s
 archive (`ServerStore.getArchive`: graves are neither saved nor read back;
 `serializeToServerStore`/`deserializeFromServerStore` are not called),
 `GravePurchaseInterface`, `updateGraveType` and the `forcegravedeath`
-command; the NPC class bodies' services without a port: DarkWizardNPC (not
-registered: `SpellBook.MODERN`, `setAutocastSpell`,
-`combatPulse.setStyle`), `IdleAbstractNPC` (none registered), `reTransform`,
+command; the NPC class bodies' services without a port: `IdleAbstractNPC` (none registered), `reTransform`,
 `setDirection`, a player's `sendChat`/`faceLocation` from a class body,
 the diary interface (`open`, its tab and script) and diary rewards
 (their container writes and free slots; the read-only `contains` and `get`
