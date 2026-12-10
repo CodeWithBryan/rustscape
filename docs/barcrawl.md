@@ -45,6 +45,9 @@ gates (2115, 2116) to the guard's dialogue unless `BarcrawlManager.isFinished() 
   manager and the types compiled unchanged) needs kit stand-ins for LoginListener, PersistPlayer, json-simple,
   ImpactHandler, `Skills.updateLevel`, the camera packet and a way to run submitted pulses; it is still to do.
 - The pulse's `Pulse(6, player)` checks are simplified to "the player is still logged in".
+- The live_world `barcrawl` scenario waits outside the gate at (2546, 3570) (2115 is on the east edge of
+  (2545, 3570)) and is let in to (2545, 3570); it is teleported into the course's pen (2551, 3556) for the rope
+  swing, which is entered through the obstacle pipe in the game.
 
 ## Rules for changes
 
@@ -53,5 +56,7 @@ gates (2115, 2116) to the guard's dialogue unless `BarcrawlManager.isFinished() 
 - Keep the quirks above, the save key and order (`bars` read before `started`), the dialogue's order (`end()` before
   the coins test; the message before the coins are removed; the lock before the pulse) and the gate test
   (`!isFinished() || isStarted()` opens the guard).
+- BarbarianGuardDialogue's open reads no args (the course opens 384 with none, so the interpreter passes `[384]`):
+  never cast them to an NPC there.
 - Never answer the manager from anything but the player's manager; a player without the login listener's manager
   gets a fresh one that is dropped.

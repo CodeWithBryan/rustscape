@@ -10482,7 +10482,7 @@ async fn barcrawl_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         &players,
         "traceone",
         "barcrawler",
-        [2545, 3566, 0],
+        [2546, 3570, 0],
         &[(0, 995, 1000)],
         agile,
     );
@@ -10534,7 +10534,7 @@ async fn barcrawl_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     }
     async fn gate(one: &mut Client, expect: &str) {
         let from = one.texts.len();
-        one.send(scenery_option1(2115, 2545, 3569)).await;
+        one.send(scenery_option1(2115, 2545, 3570)).await;
         one.until_pinging(Duration::from_secs(20), expect, |c| {
             c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
         })
@@ -10683,9 +10683,9 @@ async fn barcrawl_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     one.until_pinging(Duration::from_secs(10), drunk, |c| said(c, from, drunk))
         .await;
     // The guard takes the card; the gate then lets the player through.
-    one.send(command("tele 2545 3566 0")).await;
+    one.send(command("tele 2546 3570 0")).await;
     one.until_pinging(Duration::from_secs(10), "back at the gate", |c| {
-        c.position() == [2545, 3566, 0]
+        c.position() == [2546, 3570, 0]
     })
     .await;
     gate(&mut one, "So, how's the Barcrawl coming along?").await;
@@ -10699,12 +10699,23 @@ async fn barcrawl_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     let last = one.texts.last().map_or(0, |(_, p, _)| *p);
     one.send(continue_option(last >> 16, 5)).await;
     one.pump(Duration::from_millis(1200)).await;
-    one.send(scenery_option1(2115, 2545, 3569)).await;
+    one.send(scenery_option1(2115, 2545, 3570)).await;
+    // The gate (2115) is on the east edge of (2545, 3570): the player waits
+    // outside at (2546, 3570) and the door's autowalk takes them in.
     one.until_pinging(Duration::from_secs(20), "through the gate", |c| {
-        c.position()[1] >= 3570
+        c.position() == [2545, 3570, 0]
     })
     .await;
-    // The outpost course: the rope swing.
+    // DoorActionHandler's lock(4) drops clicks until it runs out.
+    one.pump(Duration::from_millis(3000)).await;
+    // The outpost course: the rope swing. Its pen is entered through the
+    // obstacle pipe, not walked into from the gate, so the player is
+    // teleported beside it (the gather scenario's barbarian part's tile).
+    one.send(command("tele 2551 3556 0")).await;
+    one.until_pinging(Duration::from_secs(10), "the course's pen", |c| {
+        c.position() == [2551, 3556, 0]
+    })
+    .await;
     let from = one.messages.len();
     one.send(scenery_option1(2282, 2551, 3550)).await;
     one.until_pinging(Duration::from_secs(30), "over the rope swing", |c| {

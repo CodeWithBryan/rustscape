@@ -695,8 +695,10 @@ impl<H: BarcrawlHost> PluginBody<H> for BarbarianGuardDialogue {
     ) -> Result<Option<Plugin<H>>> {
         Plugin::new(host, player, BarbarianGuardDialogue).map(Some)
     }
-    fn open(&self, host: &mut H, this: &Plugin<H>, args: &[Arg<H>]) -> Result<bool> {
-        content::java_plugin::npc_arg(this, args)?;
+    fn open(&self, host: &mut H, this: &Plugin<H>, _: &[Arg<H>]) -> Result<bool> {
+        // The Kotlin open never reads its args: the course opens 384 with
+        // none, so the interpreter passes `[384]` and no NPC is set (the
+        // first id speaks).
         let p = player_of(this)?;
         let m = host.barcrawl(&p)?;
         if !m.started {
