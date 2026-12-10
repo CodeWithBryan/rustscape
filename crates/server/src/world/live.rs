@@ -33,6 +33,7 @@
 pub mod appearance;
 pub mod bank;
 pub mod banks;
+pub mod barcrawl;
 pub mod bedroom;
 pub mod benches;
 pub mod boot;

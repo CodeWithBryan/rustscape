@@ -1,0 +1,38 @@
+# Kaqemeex (KaqemeexDialogue, docs/druidic-ritual.md) at the stone circle
+# north of Taverley. The dialogue reads Druidic Ritual's stage (quest index
+# 48): the topics and the offer (0), the reminder (10), the finish (99) and,
+# after the quest, the topics and the skillcape (100, below and at Herblore 99).
+[[target]]
+npc = 455
+at = [2925, 3482, 0]
+label = "not started"
+reach = ["What brings you to our holy monument?"]
+
+[[target]]
+npc = 455
+at = [2925, 3482, 0]
+label = "stage 10"
+quests = [[48, 10]]
+reach = ["You will need to speak to my fellow druid Sanfew in"]
+
+[[target]]
+npc = 455
+at = [2925, 3482, 0]
+label = "stage 99"
+quests = [[48, 99]]
+reach = ["I have word from Sanfew that you have been very"]
+
+[[target]]
+npc = 455
+at = [2925, 3482, 0]
+label = "complete"
+quests = [[48, 100]]
+reach = ["Hello again. How is the Herblore going?"]
+
+[[target]]
+npc = 455
+at = [2925, 3482, 0]
+label = "complete, Herblore 99"
+quests = [[48, 100]]
+skills = [[15, 99]]
+reach = ["Can I buy a Skillcape of Herblore?"]

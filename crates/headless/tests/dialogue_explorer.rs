@@ -101,6 +101,9 @@ struct Target {
     /// holds it (`originalId` the NPC), so the login spawns it beside the
     /// player.
     familiar: bool,
+    /// Alfred Grimhand's Barcrawl in the save (`barCrawl`): started, and
+    /// how many of the first bars are done (docs/barcrawl.md).
+    barcrawl: Option<(bool, usize)>,
     /// Texts some path must show (substrings of a line, title or option).
     reach: Vec<String>,
     /// `(item, amount)`: an inventory change some path must make.
@@ -131,6 +134,7 @@ impl Target {
             "ironman": self.ironman,
             "rights": self.rights,
             "familiar": self.familiar,
+            "barcrawl": self.barcrawl,
             "reach": self.reach,
             "gains": self.gains,
         })
@@ -227,6 +231,7 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                     "ironman",
                     "rights",
                     "familiar",
+                    "barcrawl",
                     "reach",
                     "gains",
                 ],
@@ -320,6 +325,22 @@ fn read_targets(topic: &str, spawns: Option<&BTreeMap<i32, [i32; 3]>>) -> Vec<Ta
                 skills,
                 attributes,
                 quests,
+                barcrawl: row.get("barcrawl").map(|v| {
+                    let t = v.as_table().unwrap_or_else(|| {
+                        panic!("{}: target {i}: barcrawl is a table", path.display())
+                    });
+                    known(t, &["started", "bars"], &format!("target {i} barcrawl"));
+                    let started = t
+                        .get("started")
+                        .is_some_and(|b| b.as_bool().expect("barcrawl started is a boolean"));
+                    let bars = t.get("bars").map_or(0, int) as usize;
+                    assert!(
+                        bars <= 10,
+                        "{}: target {i}: barcrawl bars is 0-10",
+                        path.display()
+                    );
+                    (started, bars)
+                }),
                 familiar: row
                     .get("familiar")
                     .map(|v| v.as_bool().expect("familiar is a boolean"))
@@ -400,6 +421,7 @@ fn selected(request: &str, spawns: &BTreeMap<i32, [i32; 3]>) -> Vec<Target> {
                 ironman: None,
                 rights: None,
                 familiar: false,
+                barcrawl: None,
                 reach: vec![],
                 gains: vec![],
             });
@@ -495,6 +517,10 @@ fn write_save(players: &Path, seed: &str, name: &str, t: &Target) {
     }
     if let Some(mode) = t.ironman {
         save["ironManMode"] = Value::String(mode.to_string());
+    }
+    if let Some((started, done)) = t.barcrawl {
+        let bars: Vec<bool> = (0..10).map(|i| i < done).collect();
+        save["barCrawl"] = json!({"started": started, "bars": bars});
     }
     if t.familiar {
         save["familiarManager"] = json!({"petDetails": {}, "familiar": {

@@ -1,0 +1,1 @@
+case"bar":{content.region.kandarin.barcrawl.BarcrawlType t=content.region.kandarin.barcrawl.BarcrawlType.valueOf((String)a.get("type"));if("effect".equals(a.get("call"))){t.effect(player);return null;}t.message(player,Boolean.TRUE.equals(a.get("start")));return null;}

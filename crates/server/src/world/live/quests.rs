@@ -29,6 +29,7 @@ use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
+use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
@@ -40,12 +41,13 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 3] = [
+pub const PORTED: [(&str, MakeQuest); 4] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
+    (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -465,6 +467,38 @@ impl quests::Host for QuestHost<'_> {
         self.inner.drain(&p);
         opened
     }
+    fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()> {
+        // ContentAPI rewardXP: `player.skills.addExperience(skill, amount)`.
+        self.add_experience(player, skill, amount)
+    }
+    fn close_chatbox(&mut self, player: Player) -> Result<()> {
+        self.flush()?;
+        let p = self.p(player)?;
+        let manager = self.manager(&p);
+        let closed = interfaces::close_chatbox(&mut *self.inner, &manager).map_err(binding);
+        self.inner.drain(&p);
+        closed
+    }
+    fn queue_script(
+        &mut self,
+        player: Player,
+        delay: i32,
+        strength: crate::scripts::Strength,
+        persist: bool,
+        script: quests::Queued,
+    ) -> Result<()> {
+        // The quest host holds the world's Inner only, and the player's
+        // ScriptProcessor is queued through the walk host: the request waits
+        // in `quest_scripts` until the tick starts (`Live::queue_quest_scripts`),
+        // with the tick it was made at, so the script's next execution is the
+        // original's (`getWorldTicks() + delay`).
+        let p = self.p(player)?;
+        let at = self.inner.ticks;
+        self.inner
+            .quest_scripts
+            .push((p, at, delay, strength, persist, script));
+        Ok(())
+    }
 }
 
 impl Inner {
@@ -531,5 +565,101 @@ impl Inner {
         f: impl FnOnce(&mut QuestHost<'_>, Player) -> Result<T>,
     ) -> Result<T> {
         QuestHost::run(self, p, None, f)
+    }
+}
+
+/// The lambda of `DruidicRitual.questCloseEvent`'s `queueScript`.
+pub const DRUIDIC_RITUAL_LAMBDA: &str =
+    "content.region.asgarnia.taverley.quest.DruidicRitual$questCloseEvent$1";
+
+impl super::host::Live {
+    /// Queues the scripts the quest host was asked to queue
+    /// (`Inner::quest_scripts`) on their players' ScriptProcessors as of the
+    /// tick each was asked for (`ScriptCall::QueueFrom`), so it runs at the
+    /// original's `max(getWorldTicks() + 1, getWorldTicks() + delay)`, not a
+    /// tick later. Called as the tick starts.
+    pub fn queue_quest_scripts(&mut self) {
+        let pending = std::mem::take(&mut self.inner.quest_scripts);
+        for (p, at, delay, strength, persist, script) in pending {
+            if !self.inner.players.contains_key(&p.node()) {
+                continue;
+            }
+            let lambda = match script {
+                quests::Queued::DruidicRitualLesson => DRUIDIC_RITUAL_LAMBDA,
+            };
+            let function = crate::world::interaction_listeners::Function::new(
+                crate::world::interaction_listeners::FunctionKind::Void,
+                lambda,
+                super::scripts::Queued::Quest(script),
+            );
+            let call =
+                super::scripts::ScriptCall::QueueFrom(at, function, delay, strength, persist);
+            if let Err(e) = self.script_call(&p, call) {
+                self.inner
+                    .log_line(format!("queueScript of a quest class: {e:?}"));
+            }
+        }
+    }
+
+    /// A quest class's queued script ([`quests::Queued`]).
+    pub fn quest_queued(&mut self, p: &P, script: quests::Queued) -> crate::scripts::Result<bool> {
+        match script {
+            quests::Queued::DruidicRitualLesson => {
+                let mut host = Lesson { live: self, p };
+                druidic_ritual::close_script(&mut host)
+            }
+        }
+    }
+}
+
+/// `DruidicRitual.questCloseEvent`'s script over the live world: the
+/// player's location, `NPC.create` (a new NPC, not added to the world, as
+/// the original's), ContentAPI `openDialogue` (the interpreter closed, then
+/// Kaqemeex's dialogue opened with the NPC and `true`) and `stopExecuting`.
+struct Lesson<'a> {
+    live: &'a mut super::host::Live,
+    p: &'a P,
+}
+
+fn script_error(e: impl std::fmt::Debug) -> crate::scripts::Error {
+    crate::scripts::Error::Binding(format!("DruidicRitual.questCloseEvent: {e:?}"))
+}
+
+impl druidic_ritual::ScriptHost for Lesson<'_> {
+    type Npc = crate::world::dialogue::NodeHandle;
+    type Error = crate::scripts::Error;
+    fn location(&mut self) -> crate::scripts::Result<[i32; 3]> {
+        let at = self
+            .live
+            .inner
+            .state
+            .node_location(self.p.node())
+            .map_err(script_error)?
+            .ok_or(crate::scripts::Error::Null)?;
+        Ok(at.coordinates())
+    }
+    fn npc_create(&mut self, id: i32, [x, y, z]: [i32; 3]) -> crate::scripts::Result<Self::Npc> {
+        self.live
+            .npc_construct(id, Some(crate::world::doors::Location::new(x, y, z)), None)
+            .map_err(script_error)
+    }
+    fn open_dialogue(
+        &mut self,
+        dialogue: i32,
+        npc: Self::Npc,
+        flag: bool,
+    ) -> crate::scripts::Result<()> {
+        use crate::world::dialogue::Arg;
+        crate::world::dialogue_dsl::api::open_dialogue(
+            self.live,
+            &self.p.0,
+            &crate::world::dialogue_dsl::Dialogue::Key(dialogue),
+            &[Arg::Npc(P(npc)), Arg::Bool(flag)],
+        )
+        .map_err(script_error)
+    }
+    fn stop_executing(&mut self) -> crate::scripts::Result<bool> {
+        let p = self.p.clone();
+        self.live.script_call(&p, super::scripts::ScriptCall::Stop)
     }
 }

@@ -48,6 +48,7 @@ UNCHANGED = [
     'content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt',
     'content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java',
     'content/region/asgarnia/taverley/quest/WolfWhistle.java',
+    'content/region/asgarnia/taverley/quest/DruidicRitual.kt',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -63,18 +64,19 @@ API = [
     '@JvmOverloads\nfun hasRequirement(player: Player, quest: Quests, message: Boolean = true) : Boolean',
     'fun requireQuest(player: Player, quest: Quests, message: String) : Boolean',
     'fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean',
+    'fun rewardXP(player: Player, skill: Int, amount: Double) {',
 ]
 # org.rs09.consts.Vars values the quest table resolves from ConstLib (tools/port_quests.py, CONSTLIB).
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries and WolfWhistle on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle and DruidicRitual on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
-    'hasRequirement overloads, requireQuest and inInventory; ClassScanner\'s QUEST branch; the Log enum; the Skills constants and SKILL_NAME. '
+    'hasRequirement overloads, requireQuest, inInventory and rewardXP; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
     'Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
-    'InterfaceManager.open/openInfoBars, Player.sendMessage, attributes, the inventory (contains, add(item, player)), Skills.addExperience/getLevel/getStaticLevel, Repository.getPlayerByName and '
+    'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, NPC.create, ContentAPI queueScript (the script kept for run_queued), stopExecuting and openDialogue, attributes, the inventory (contains, add(item, player)), Skills.addExperience/getLevel/getStaticLevel, Repository.getPlayerByName and '
     'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is '
     'redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random '
     'event (1, 2, ... per case); the source is unchanged. The 66 registered quest classes\' '
@@ -98,12 +100,14 @@ def markers():
     skills = read('core/game/node/entity/skill/Skills.java')
     api = read('core/api/ContentAPI.kt')
     scanner = read('core/plugin/ClassScanner.kt')
+    script = read('core/game/interaction/Script.kt')
     return {
         'ORIGINAL_LOG': log,
         'ORIGINAL_SKILL_CONSTANTS': lines(skills, 'public static final int ATTACK = 0,'),
         'ORIGINAL_SKILL_NAME': lines(skills, 'public static final String[] SKILL_NAME = {'),
         'ORIGINAL_CONTENT_API': '\n\n'.join(c.method(api, s) for s in API),
         'ORIGINAL_SCAN_QUEST': c.method(scanner, 'PluginType.QUEST ->'),
+        'ORIGINAL_QUEUE_STRENGTH': c.method(script, 'enum class QueueStrength {'),
     }
 
 

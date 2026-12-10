@@ -1,0 +1,32 @@
+// The quest kit's NPC: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus NPC.create(id, location),
+// which DruidicRitual's close event script calls; no quest kit corpus runs that script, so it fails if reached.
+// Replaces the dialogue-dsl NPC stand-in for content ports: the same members, plus openShop(player) (the Lumbridge
+// shopkeepers) and the Entity calls below, recorded as "openShop" with the NPC's and the player's oids and answered from the case world's "shop"
+// (absent: true). NPC.openShop's own body (the assistant's lookup of the keeper, Shops, the dialogue end) is not
+// compiled here: the native side answers it with content::Services::open_shop.
+package core.game.node.entity.npc;
+import oracle.Rec;import core.game.node.entity.player.Player;
+public class NPC extends core.game.node.entity.Entity {
+ public static final class Queue{final int oid;Queue(int o){oid=o;}public void reset(){Rec.emit("walkReset",oid);}}
+ public static final class Pulses{final int oid;Pulses(int o){oid=o;}public void clear(){Rec.emit("pulseClear",oid);}}
+ public final int oid;public int rawId;public NPC rawShown;public Player rawDialoguePlayer;
+ public NPC(int oid,int id){this.oid=oid;this.rawId=id;this.rawShown=this;}
+ /** {@code new NPC(id)}: joins the scenario's NPC list. */
+ public NPC(int id){this(oracle.Oracle.npcs.size(),id);oracle.Oracle.npcs.add(this);Rec.emit("newNpc",oid,id);}
+ public int oid(){return oid;}
+ public int getId(){Rec.emit("npcId",oid);return rawId;}
+ public void setDialoguePlayer(Player p){Rec.emit("dialoguePlayer",oid,p==null?null:p.oid);rawDialoguePlayer=p;}
+ public Queue getWalkingQueue(){Rec.emit("walkingQueue",oid);return new Queue(oid);}
+ public Pulses getPulseManager(){Rec.emit("pulseManager",oid);return new Pulses(oid);}
+ public boolean openShop(Player p){Rec.emit("openShop",oid,p==null?null:p.oid);return !Boolean.FALSE.equals(oracle.Oracle.worldValue("shop"));}
+ // The Entity calls content makes on an NPC, recorded with ["npc", oid] (Entity.sendChat, animate, graphics,
+ // visualize, getAnimator().forceAnimation); each answers true, as the original's masks accept an update.
+ java.util.List<Object> who(){return java.util.Arrays.asList("npc",oid);}
+ public boolean sendChat(String s){Rec.emit("sendChat",who(),s);return true;}
+ public boolean animate(core.game.world.update.flag.context.Animation a){Rec.emit("animate",who(),a==null?null:a.rec());return true;}
+ public boolean graphics(core.game.world.update.flag.context.Graphics g){Rec.emit("graphics",who(),g==null?null:g.rec());return true;}
+ public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",who(),a==null?null:a.rec(),g==null?null:g.rec());return true;}
+ public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(who());}
+ public static NPC create(int id,core.game.world.map.Location location){throw new IllegalStateException("NPC.create is not modelled by the quest kit");}
+ public NPC getShownNPC(Player p){Rec.emit("shownNpc",oid,p==null?null:p.oid);return rawShown;}
+}

@@ -151,8 +151,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Outpost and Wilderness courses (world/agility.rs over world/force_movement.rs, run live by
   world/live/items/agility.rs with the players' ForceMove mask; replayed
   against the JVM corpus fixtures/agility from oracle/agility, the live
-  binding is not; BarcrawlManager and the guard's dialogue are refused
-  by name; the stile and the grapples are ported (the stile starts falconry); the other
+  binding is not; BarcrawlManager and the guard's dialogue are bound
+  (docs/barcrawl.md); the stile and the grapples are ported (the stile starts falconry); the other
   courses are not ported;
   docs/agility.md) and Otto
   Godblessed's barbarian

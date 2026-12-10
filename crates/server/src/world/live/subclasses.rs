@@ -729,17 +729,19 @@ impl nc::Host for Classes<'_, '_> {
             .default_answer("HolidayRandoms.getEventNpc (holiday content not ported: null)");
         Ok(None)
     }
+    // BarcrawlManager (super::barcrawl): getInstance's manager.
     fn barcrawl_instance(&mut self, _: &P) -> nc::Result<()> {
-        refuse("BarcrawlManager (quest content)")
+        Ok(())
     }
-    fn barcrawl_finished(&mut self, _: &P) -> nc::Result<bool> {
-        refuse("BarcrawlManager (quest content)")
+    fn barcrawl_finished(&mut self, player: &P) -> nc::Result<bool> {
+        Ok(self.live.barcrawl_manager(player).is_finished())
     }
-    fn barcrawl_started(&mut self, _: &P) -> nc::Result<bool> {
-        refuse("BarcrawlManager (quest content)")
+    fn barcrawl_started(&mut self, player: &P) -> nc::Result<bool> {
+        Ok(self.live.barcrawl_manager(player).started)
     }
-    fn barcrawl_completed(&mut self, _: &P, _: i32) -> nc::Result<bool> {
-        refuse("BarcrawlManager (quest content)")
+    fn barcrawl_completed(&mut self, player: &P, index: i32) -> nc::Result<bool> {
+        let bars = self.live.barcrawl_manager(player).bars;
+        bars.get(index as usize).copied().ok_or(nc::Error::Index)
     }
 }
 
@@ -911,7 +913,16 @@ fn dialogue_args(args: &[Arg<P>]) -> nc::Result<Vec<crate::world::dialogue::Arg<
                 Arg::Node(Some(n)) => D::Npc(n.clone()),
                 Arg::Int(i) => D::Int(*i),
                 Arg::Bool(b) => D::Bool(*b),
-                Arg::Barcrawl(_) => D::Other("BarcrawlType"),
+                Arg::Barcrawl(name) => {
+                    let ordinal = crate::world::content::kandarin::barcrawl::ordinal_of(name)
+                        .ok_or(nc::Error::Null)?;
+                    D::Object(
+                        "BarcrawlType",
+                        std::sync::Arc::new(crate::world::content::kandarin::barcrawl::TypeArg(
+                            ordinal,
+                        )),
+                    )
+                }
             })
         })
         .collect()

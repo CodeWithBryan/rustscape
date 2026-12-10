@@ -1156,6 +1156,11 @@ impl login::Host<P> for Live {
                 login::Error::Exception(format!("CropCircleController.login: {e:?}"))
             });
         }
+        if class == crate::world::content::kandarin::barcrawl::MANAGER_CLASS {
+            // BarcrawlManager.login (super::barcrawl).
+            self.barcrawl_login(p);
+            return Ok(());
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);

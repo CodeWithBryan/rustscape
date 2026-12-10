@@ -5,6 +5,7 @@ import content.global.handlers.iface.tabs.QuestTabUtils;
 import content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant;
 import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import content.region.asgarnia.taverley.quest.WolfWhistle;
+import content.region.asgarnia.taverley.quest.DruidicRitual;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -34,6 +35,7 @@ public class Support {
     static Map<String, Quest> objects;
     static Component opened;
     static long seeds;
+    static kotlin.jvm.functions.Function1<Integer, Boolean> queued;
 
     public static class Failure extends RuntimeException {}
 
@@ -91,6 +93,13 @@ public class Support {
         return names != null && names.contains(name) ? players.get(name) : null;
     }
     public static void opened(Component c) { opened = c; }
+    /** The acting player's location: the case's "location" [x, y, z], else Lumbridge's (3222, 3218, 0). */
+    public static core.game.world.map.Location location() {
+        List l = (List) acting().get("location");
+        return l == null ? new core.game.world.map.Location(3222, 3218, 0) : new core.game.world.map.Location(n(l.get(0)), n(l.get(1)), n(l.get(2)));
+    }
+    /** The last script queueScript queued, for run_queued. */
+    public static void queued(kotlin.jvm.functions.Function1<Integer, Boolean> script) { queued = script; }
     /** The seed of a `new Random()` in Quest.class (redirected by Rewrite.java): 1, 2, ... per case, recorded. */
     public static long nextSeed() {
         long seed = ++seeds;
@@ -121,6 +130,7 @@ public class Support {
         if ("cooks".equals(kind)) return new CooksAssistant();
         if ("rune".equals(kind)) return new RuneMysteries();
         if ("wolf".equals(kind)) return new WolfWhistle();
+        if ("druidic".equals(kind)) return new DruidicRitual();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));
@@ -144,6 +154,7 @@ public class Support {
         registry().clear();
         objects = new HashMap<>();
         opened = null;
+        queued = null;
         seeds = 0;
         List quests = (List) c.get("quests");
         List late = new ArrayList();
@@ -228,6 +239,7 @@ public class Support {
             case "has_requirements": return quest(op).hasRequirements(player);
             case "to_string": return quest(op).toString();
             case "close_reward": return opened.getCloseEvent().close(player, opened);
+            case "run_queued": return queued.invoke(n(op.get("stage")));
             case "scan": ScanKt.scanQuest(quest(op)); return null;
             // QuestRepository
             case "sync_tab": repo.syncronizeTab(player); return null;

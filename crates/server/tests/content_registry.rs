@@ -119,6 +119,11 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
     // The kit's own corpus (oracle/content-kit-selftest), replayed by
     // suite::content_dialogues::kit_selftest: no port of its own.
     topics.insert("content-kit-selftest");
+    // The barcrawl's corpus (oracle/barcrawl: BarcrawlManager, BarcrawlType and
+    // two dialogues on the dialogue kit with its own stand-ins and actions,
+    // docs/barcrawl.md), replayed by suite::barcrawl:: and listed in
+    // oracle/ci.toml: a native module, not a content::PORTS entry.
+    topics.insert("barcrawl");
     let names = |dir: &str| -> Vec<(String, PathBuf)> {
         std::fs::read_dir(root().join(dir))
             .unwrap()
