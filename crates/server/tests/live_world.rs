@@ -36,6 +36,8 @@ use std::{
 };
 use tokio::time::timeout;
 
+#[path = "live_world/nechryael.rs"]
+mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
 #[path = "live_world/skill_items.rs"]
@@ -2011,6 +2013,7 @@ async fn drive(
                 "gather" => gather_scenario(address, saves).await,
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
+                "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -2167,6 +2170,7 @@ async fn drive(
     gather_scenario(address, saves).await;
     skill_items::skill_items_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
+    nechryael::nechryael_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     autocast_scenario(address, saves).await;

@@ -346,6 +346,9 @@ pub mod movement;
 #[path = "../navigation.rs"]
 pub mod navigation;
 
+#[path = "../nechryael.rs"]
+pub mod nechryael;
+
 #[path = "../npc_behaviour.rs"]
 pub mod npc_behaviour;
 

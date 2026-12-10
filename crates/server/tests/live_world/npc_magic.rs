@@ -5,7 +5,12 @@ use super::*;
 
 /// A save with those levels and `tutorial:complete` (otherwise
 /// ImpactHandler turns every hit on the player into a miss).
-fn write_caster_save(players: &std::path::Path, name: &str, at: [i32; 3], levels: &[(usize, i32)]) {
+pub(super) fn write_caster_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    levels: &[(usize, i32)],
+) {
     write_save_with(players, "traceone", name, at, &[], |save| {
         for (skill, level) in levels {
             save["skills"][*skill]["static"] = Value::String(level.to_string());

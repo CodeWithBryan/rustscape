@@ -548,7 +548,11 @@ impl npc_init::Context for Runtime<'_> {
     }
     fn behavior_created(&mut self, node: Node) -> npc_init::Result<()> {
         self.live
-            .with_init(|i| npc_init::Context::behavior_created(i, node))
+            .with_init(|i| npc_init::Context::behavior_created(i, node))?;
+        // The behaviours the live world owns (super::nechryael's death spawn).
+        self.live
+            .live_behaviour_created(node)
+            .map_err(|e| npc_init::Error::Binding(format!("behavior.onCreation: {e:?}")))
     }
 }
 

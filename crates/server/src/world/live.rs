@@ -75,6 +75,7 @@ pub mod lunar_spells;
 pub mod magic;
 pub mod magic_plugins;
 pub mod modern_spells;
+pub mod nechryael;
 pub mod not_ported;
 pub mod npc_contact;
 pub mod npc_life;

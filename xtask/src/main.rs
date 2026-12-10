@@ -381,6 +381,7 @@ fn main() -> Result<()> {
         Some("consumables-oracle") => profile_oracle::generate(root, &args, "consumables")?,
         Some("force-movement-oracle") => profile_oracle::generate(root, &args, "force-movement")?,
         Some("npc-classes-oracle") => profile_oracle::generate(root, &args, "npc-classes")?,
+        Some("nechryael-oracle") => profile_oracle::generate(root, &args, "nechryael")?,
         Some("dialogue-dsl-oracle") => profile_oracle::generate(root, &args, "dialogue-dsl")?,
         Some("special-attacks-oracle") => profile_oracle::generate(root, &args, "special-attacks")?,
         Some("dragonfire-oracle") => profile_oracle::generate(root, &args, "dragonfire")?,
