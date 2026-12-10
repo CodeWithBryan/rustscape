@@ -4,7 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, godsword,
+    granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
 
@@ -19,6 +20,12 @@ pub struct World {
     pulse: Option<Pulse>,
     /// Every pulse run or submitted in the case, in order.
     pulses: Vec<Pulse>,
+    /// The dialogue action added last (the sigil lambda's `used`).
+    action: Option<(i32, i32)>,
+    /// Whether the ghost disciple's `npc` field holds the NPC.
+    ghost_npc: bool,
+    /// The event items in their slots, by slot.
+    event_at: std::collections::HashMap<i32, godsword::EventItem>,
 }
 
 #[derive(Clone)]
@@ -32,6 +39,7 @@ enum Pulse {
     Spear(barb_spear::SpearPulse),
     Grinder(ecto::GrinderPulse),
     Ecto(ecto::EctoplasmPulse),
+    Item(withitem::ItemPulse),
 }
 
 fn bits(v: f64) -> String {
@@ -401,7 +409,209 @@ impl items::Host for World {
         self.emit(json!(["setEctoCharges", value]));
         Ok(())
     }
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool> {
+        let have = self
+            .state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(1);
+        let met = have >= level as i64;
+        self.emit(json!(["hasLevelDyn", skill, level, met]));
+        Ok(met)
+    }
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.emit(json!(["sendDialogueOptions", title, options]));
+        Ok(())
+    }
+    fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()> {
+        self.emit(json!(["addDialogueAction"]));
+        self.action = Some(used);
+        Ok(())
+    }
+    fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()> {
+        self.emit(json!(["sendItemDialogue", item, message]));
+        Ok(())
+    }
+    fn username(&mut self) -> Result<String> {
+        Ok(self
+            .state
+            .get("username")
+            .and_then(Value::as_str)
+            .unwrap_or("oracle")
+            .to_owned())
+    }
+    fn send_news(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["sendNews", message]));
+        Ok(())
+    }
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let space = self.state.get("space") != Some(&Value::Bool(false));
+        self.emit(json!(["hasSpaceFor", id, amount, space]));
+        Ok(space)
+    }
+    fn plane(&mut self) -> Result<i32> {
+        Ok(self.state.get("z").and_then(Value::as_i64).unwrap_or(0) as i32)
+    }
+    fn disciple_npc(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["npc", !self.ghost_npc, lines]));
+        Ok(())
+    }
+    fn disciple_player(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["player", lines]));
+        Ok(())
+    }
+    fn stat_level(&mut self, skill: i32) -> Result<i32> {
+        let level = self
+            .state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32;
+        self.emit(json!(["getStatLevel", skill, level]));
+        Ok(level)
+    }
+    fn animator_animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animatorAnimate", id]));
+        Ok(())
+    }
+    fn run_item_pulse(&mut self, pulse: withitem::ItemPulse) -> Result<()> {
+        self.emit(json!(["pulse", "anonymous", 1]));
+        self.pulse = Some(Pulse::Item(pulse));
+        self.pulses.push(Pulse::Item(pulse));
+        Ok(())
+    }
+    fn contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = self.held(id) >= amount as i64;
+        self.emit(json!(["containsItem", id, amount, held]));
+        Ok(held)
+    }
+    fn replace_null_is(&mut self, item: godsword::EventItem) -> Result<bool> {
+        let slot = item.2;
+        let id = self.slot_id_of(slot)?;
+        self.emit(json!(["replace", slot]));
+        let same = id.is_some_and(|id| {
+            self.event_at
+                .get(&slot)
+                .is_some_and(|e| e.0 == id && *e == item)
+        });
+        if let Some(Value::Array(slots)) = self.state.get_mut("slots")
+            && let Some(v) = slots.get_mut(slot as usize)
+        {
+            *v = Value::Null;
+        }
+        self.event_at.remove(&slot);
+        Ok(same)
+    }
+    fn update_inventory(&mut self) -> Result<()> {
+        self.emit(json!(["update"]));
+        Ok(())
+    }
+    fn slot_id(&mut self, slot: i32) -> Result<i32> {
+        let id = self.slot_id_of(slot)?.unwrap_or(0);
+        self.emit(json!(["getNew", slot, id]));
+        Ok(id)
+    }
+    fn free_slot(&mut self) -> Result<i32> {
+        let mut free = -1;
+        for i in 0..28 {
+            if self.slot_id_of(i)?.is_none() {
+                free = i;
+                break;
+            }
+        }
+        self.emit(json!(["freeSlot", free]));
+        Ok(free)
+    }
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32> {
+        let rolls = self.state.get_mut("rolls").and_then(Value::as_array_mut);
+        let v = rolls
+            .filter(|r| !r.is_empty())
+            .map(|r| r.remove(0).as_i64().unwrap() as i32)
+            .unwrap_or(a.min(b));
+        self.emit(json!(["random", a, b, v]));
+        Ok(v)
+    }
+    fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+        let amount = self.held(id) as i32;
+        self.emit(json!(["getAmount", id, amount]));
+        Ok(amount)
+    }
+    fn get_varp(&mut self, id: i32) -> Result<i32> {
+        let v = self.state.get("varp").and_then(Value::as_i64).unwrap_or(0) as i32;
+        self.emit(json!(["getVarp", id, v]));
+        Ok(v)
+    }
+    fn set_varp(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        self.state.insert("varp".into(), json!(value));
+        self.emit(json!(["setVarp", id, value, save]));
+        Ok(())
+    }
+    fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()> {
+        if !(0..28).contains(&slot) {
+            return Err(Error::Index);
+        }
+        self.emit(json!(["replaceSlot", id, slot]));
+        Ok(())
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        Ok(())
+    }
+    fn send_messages(&mut self, messages: &[&str]) -> Result<()> {
+        self.emit(json!(["sendMessages", messages]));
+        Ok(())
+    }
+    fn open_disciple_collect(&mut self) -> Result<()> {
+        // interpreter.open(1686, npc, true): newInstance, then open.
+        self.emit(json!(["open", ghost::NPC, 2]));
+        self.dialogue = Some(("ghost".into(), 0, 0));
+        self.ghost_npc = true;
+        let mut stage = 0;
+        let opened = ghost::open(self, &[ghost::Arg::Npc, ghost::Arg::Other], &mut stage);
+        self.dialogue = Some(("ghost".into(), stage, 0));
+        if !opened? {
+            self.dialogue = None;
+        }
+        Ok(())
+    }
 }
+
+impl World {
+    /// The case's `slots` padded to 28; out of range is the array's
+    /// ArrayIndexOutOfBoundsException.
+    fn slot_id_of(&self, slot: i32) -> Result<Option<i32>> {
+        if !(0..28).contains(&slot) {
+            return Err(Error::Index);
+        }
+        Ok(self
+            .state
+            .get("slots")
+            .and_then(|s| s.get(slot as usize))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    /// An `[id, amount, slot]` event item, placed as its slot's object when
+    /// the slot holds its id.
+    fn slotted(&mut self, v: &Value) -> Option<godsword::EventItem> {
+        let a = v.as_array()?;
+        let n = |i: usize| a[i].as_i64().unwrap() as i32;
+        let item = (n(0), n(1), n(2));
+        if let Ok(Some(id)) = self.slot_id_of(item.2)
+            && id == item.0
+        {
+            self.event_at.insert(item.2, item);
+        }
+        Some(item)
+    }
+}
+
+/// The oracle's UseWithHandler adapter answers `getValidChildren(5908)`
+/// with the cache's children of the wrapper (5909, 5910); the live world
+/// reads the definition.
+const ORACLE_STILL_CHILDREN: [i32; 2] = [5909, 5910];
+/// `UseWithHandler.OBJECT_TYPE`.
+const OBJECT_TYPE: i32 = 2;
 
 fn int(op: &Value, key: &str) -> i32 {
     op[key].as_i64().unwrap() as i32
@@ -432,8 +642,99 @@ fn registrations() -> Value {
     json!([
         pickaxe,
         granite,
+        [
+            "hilt",
+            true,
+            godsword::HILTS,
+            [[
+                "addHandler",
+                godsword::BLADE,
+                ITEM_TYPE,
+                "GodswordHiltAttachPlugin"
+            ]]
+        ],
+        [
+            "firelighter",
+            true,
+            [usewith::LOGS],
+            usewith::LIGHTERS
+                .iter()
+                .map(|(l, _)| json!(["addHandler", l, ITEM_TYPE, "FirelighterPlugin"]))
+                .collect::<Vec<_>>()
+        ],
+        [
+            "lava",
+            true,
+            [usewith::LAVA_SCALE],
+            [
+                ["addHandler", usewith::PESTLE, ITEM_TYPE, "LavaScalePlugin"],
+                ["definePlugin", usewith::ANTIFIRE_CLASS],
+                [
+                    "addHandler",
+                    usewith::SHARDS,
+                    ITEM_TYPE,
+                    "AntifireMakePlugin"
+                ]
+            ]
+        ],
+        [
+            "impjar",
+            true,
+            impjar::ALLOWED,
+            std::iter::once(json!([
+                "addHandler",
+                impjar::ANCHOVY_PASTE,
+                ITEM_TYPE,
+                "ImpJarCreatePlugin"
+            ]))
+            .chain(impjar::FLOWERS.iter().map(|f| json!([
+                "addHandler",
+                f,
+                ITEM_TYPE,
+                "ImpJarCreatePlugin"
+            ])))
+            .chain([json!(["getValidChildren", impjar::STILL_WRAPPER])])
+            .chain(ORACLE_STILL_CHILDREN.iter().map(|c| json!([
+                "addHandler",
+                c,
+                OBJECT_TYPE,
+                "ImpJarCreatePlugin"
+            ])))
+            .chain([json!([
+                "addHandler",
+                impjar::STILL,
+                OBJECT_TYPE,
+                "ImpJarCreatePlugin"
+            ])])
+            .collect::<Vec<_>>()
+        ],
+        ["antifire", usewith::ANTIFIRES],
         ["shield", [anvil::SHIELD_KEY]],
         ["godsword", [anvil::GODSWORD_KEY]],
+        ["ghost", [ghost::NPC]],
+        [
+            "token",
+            true,
+            [[
+                "npcHandler",
+                ghost::NPC,
+                ghost::HANDLER_KEY,
+                "TokenCollectOption"
+            ]]
+        ],
+        [
+            "dismantle",
+            true,
+            godsword::GODSWORDS
+                .iter()
+                .map(|g| json!([
+                    "itemHandler",
+                    g,
+                    "option:dismantle",
+                    "GodswordDismantlePlugin"
+                ]))
+                .collect::<Vec<_>>()
+        ],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
         ["on", "SCENERY", ecto::GRINDER, ["wind"]],
         ["on", "SCENERY", ecto::GRINDER, ["status"]],
@@ -461,6 +762,58 @@ fn registrations() -> Value {
             "SCENERY",
             [ecto::LOADER],
             ecto::BONES.iter().map(|b| b.0).collect::<Vec<_>>()
+        ],
+        [
+            "onUseWith",
+            "SCENERY",
+            spirit_shield::COMPONENTS,
+            spirit_shield::ALTARS
+        ],
+        [
+            "onUseWith",
+            "SCENERY",
+            spirit_shield::SIGILS
+                .iter()
+                .map(|s| s.0)
+                .collect::<Vec<_>>(),
+            spirit_shield::ANVILS
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::CALQUAT_FRUIT],
+            [withitem::KNIFE]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::STABBED_SACK],
+            [withitem::WATERMELON]
+        ],
+        ["onUseWith", "ITEM", [withitem::HAY_SACK], [withitem::SPEAR]],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::BLAMISH_OIL],
+            [withitem::FISHING_ROD]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::THIN_SNAIL],
+            [withitem::PESTLE]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            withitem::POISONS,
+            withitem::poisonable()
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::CLEANING_CLOTH],
+            withitem::poisoned()
         ]
     ])
 }
@@ -475,6 +828,9 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 "pickaxe" => pickaxe::handle(world, used, amount)?,
                 "granite" => granite::handle(world, used)?,
                 "ectoplasm" => ecto::handle_fill(world)?,
+                "firelighter" => usewith::firelighter(world, used, int(op, "with"))?,
+                "lava" => usewith::lava_scale(world)?,
+                "antifire" => usewith::antifire(world, int(op, "with"))?,
                 other => panic!("plugin {other}"),
             };
             Ok(json!(handled))
@@ -496,6 +852,74 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             }
             if barb_spear::BAR_IDS.contains(&used) && n(0) == barb_spear::ANVIL {
                 return Ok(json!(barb_spear::use_with(world, used)?));
+            }
+            if spirit_shield::COMPONENTS.contains(&used) && spirit_shield::ALTARS.contains(&n(0)) {
+                return Ok(json!(spirit_shield::bless(world)?));
+            }
+            if spirit_shield::SIGILS.iter().any(|s| s.0 == used)
+                && spirit_shield::ANVILS.contains(&n(0))
+            {
+                return Ok(json!(spirit_shield::attach(world, (used, 1))?));
+            }
+            Ok(json!("unhandled"))
+        }
+        "slotted" => {
+            world.event_at.clear();
+            let used = world.slotted(&op["used"]);
+            let base = world.slotted(&op["with"]).unwrap();
+            Ok(json!(godsword::attach(world, used, base)?))
+        }
+        "impjar" => {
+            let triple = |v: &Value| {
+                let a = v.as_array().unwrap();
+                let n = |i: usize| a[i].as_i64().unwrap() as i32;
+                (n(0), n(1), n(2))
+            };
+            let used = triple(&op["used"]);
+            let with = if op["with"] == "scenery" {
+                impjar::With::Scenery
+            } else {
+                impjar::With::Item(triple(&op["with"]))
+            };
+            Ok(json!(impjar::handle(world, used, with)?))
+        }
+        "dismantle" => {
+            world.event_at.clear();
+            let item = world.slotted(&op["item"]).unwrap();
+            Ok(json!(godsword::dismantle(world, item)?))
+        }
+        "useItem" => {
+            // InteractionListeners.run with two items: the pair as
+            // registered, else flipped (each item with its amount).
+            let item = |k: &str| {
+                let v = &op[k];
+                (
+                    v[0].as_i64().unwrap() as i32,
+                    v.get(1).and_then(Value::as_i64).unwrap_or(1) as i32,
+                )
+            };
+            let (a, b) = (item("used"), item("with"));
+            for (used, with) in [(a, b), (b, a)] {
+                let handled = match (used.0, with.0) {
+                    (withitem::CALQUAT_FRUIT, withitem::KNIFE) => withitem::calquat(world)?,
+                    (withitem::STABBED_SACK, withitem::WATERMELON) => withitem::watermelon(world)?,
+                    (withitem::HAY_SACK, withitem::SPEAR) => withitem::hay_sack(world, used)?,
+                    (withitem::BLAMISH_OIL, withitem::FISHING_ROD) => {
+                        withitem::oil_rod(world, used, with)?
+                    }
+                    (withitem::THIN_SNAIL, withitem::PESTLE) => withitem::snail(world)?,
+                    (u, w)
+                        if withitem::POISONS.contains(&u)
+                            && withitem::poisonable().contains(&w) =>
+                    {
+                        withitem::poison(world, u, with)?
+                    }
+                    (withitem::CLEANING_CLOTH, w) if withitem::poisoned().contains(&w) => {
+                        withitem::clean(world, with)?
+                    }
+                    _ => continue,
+                };
+                return Ok(json!(handled));
             }
             Ok(json!("unhandled"))
         }
@@ -546,6 +970,11 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     (done, p.delay())
                 }
                 Pulse::Ecto(p) => (p.pulse(world), 3),
+                Pulse::Item(mut p) => {
+                    let done = p.pulse(world);
+                    world.pulses[i] = Pulse::Item(p);
+                    (done, 1)
+                }
                 Pulse::Ammo(mut p) => {
                     let done = p.pulse(world);
                     world.pulses[i] = Pulse::Ammo(p);
@@ -592,6 +1021,18 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 _ => return Ok(json!("unhandled")),
             }))
         }
+        "action" => match world.action {
+            Some(used) => {
+                spirit_shield::attach_action(world, used, int(op, "button"))?;
+                Ok(Value::Null)
+            }
+            None => Ok(json!("no action")),
+        },
+        "option" => {
+            let handled = ghost::collect(world, op["option"].as_str().unwrap())?;
+            let stage = world.dialogue.as_ref().map(|d| d.1);
+            Ok(json!([handled, stage]))
+        }
         "worship" => {
             ecto::worship(world)?;
             Ok(Value::Null)
@@ -604,6 +1045,24 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         }
         "open" => {
             let name = op["dialogue"].as_str().unwrap().to_owned();
+            if name == "ghost" {
+                let args: Vec<ghost::Arg> = op["args"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| match a {
+                        Value::Null => ghost::Arg::Null,
+                        Value::String(s) if s == "npc" => ghost::Arg::Npc,
+                        _ => ghost::Arg::Other,
+                    })
+                    .collect();
+                world.dialogue = Some((name.clone(), 0, 0));
+                world.ghost_npc = args.first() == Some(&ghost::Arg::Npc);
+                let mut stage = 0;
+                let opened = ghost::open(world, &args, &mut stage);
+                world.dialogue = Some((name, stage, 0));
+                return Ok(json!([opened?, stage]));
+            }
             let args: Vec<Option<i32>> = op["args"]
                 .as_array()
                 .unwrap()
@@ -626,6 +1085,7 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             };
             let handled = match name.as_str() {
                 "shield" => anvil::shield_handle(world, &mut stage),
+                "ghost" => ghost::handle(world, int(op, "button"), &mut stage),
                 _ => anvil::godsword_handle(world, used, &mut stage),
             };
             world.dialogue = Some((name, stage, used));
@@ -645,6 +1105,9 @@ pub fn replay(case: &Value) -> Value {
         handler: None,
         pulse: None,
         pulses: Vec::new(),
+        action: None,
+        ghost_npc: false,
+        event_at: Default::default(),
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

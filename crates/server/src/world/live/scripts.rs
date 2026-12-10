@@ -127,6 +127,9 @@ pub enum Queued {
     GlobalItems(std::sync::Mutex<crate::world::global_items::Task<super::house_tablet::TabNode>>),
     /// A quest class's `queueScript` (super::quests).
     Quest(crate::world::quests::Queued),
+    /// EctophialListener's "empty" script: the ectophial item it captured
+    /// (super::ectophial).
+    Ectophial(crate::inventory::item::Handle),
 }
 impl NativeObject for Queued {}
 
@@ -519,6 +522,7 @@ impl Live {
                 Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
                 Some(Queued::GlobalItems(task)) => self.global_items_script(&p, task, stage),
                 Some(Queued::Quest(script)) => self.quest_queued(&p, *script),
+                Some(Queued::Ectophial(item)) => self.ectophial_queued(&p, item, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

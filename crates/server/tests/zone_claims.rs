@@ -363,9 +363,11 @@ fn entity_cases() {
         ),
         Decision::False
     );
-    // Port Phasmatys: a ghost without the amulet of ghostspeak is taken,
+    // Port Phasmatys: a ghost without the amulet of ghostspeak is taken
+    // (its dialogue opened by its id, else refused by the zone's name),
     // with it (or the ghost banker) not.
-    assert!(refused(d(
+    let ghost = |d: Decision| matches!(d, Decision::Ghost(_));
+    assert!(ghost(d(
         3660,
         3490,
         0,
@@ -402,7 +404,7 @@ fn entity_cases() {
         ),
         Decision::False
     );
-    assert!(refused(d(
+    assert!(ghost(d(
         3660,
         3490,
         0,

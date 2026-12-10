@@ -3,8 +3,9 @@
 //! EnchantedJewelleryListener (operate/rub, its dialogue file and the queued
 //! teleport script) in the live world: `world::global_items` over
 //! [`Tablet`], a `global_items::Host` that answers the calls they make and
-//! refuses every other by name. The rest of the global-items library is not
-//! installed in `--world` (docs/global-items.md).
+//! refuses every other by name. The same host answers the calls of
+//! EctophialListener (super::ectophial). The rest of the global-items
+//! library is not installed in `--world` (docs/global-items.md).
 use super::scripts::ScriptCall;
 use super::{
     P,
@@ -17,6 +18,7 @@ use crate::{
     inventory::item::Handle as ItemHandle,
     world::{
         action_locks,
+        animation::Animation as AnimNative,
         construction::visit,
         doors::Location,
         global_items::{
@@ -50,7 +52,7 @@ impl crate::world::component_objects::NativeObject for TeleTabBreak {}
 
 /// A node of the tablet's calls (`==` is identity).
 #[derive(Clone, PartialEq)]
-pub struct TabNode(Node);
+pub struct TabNode(pub(super) Node);
 impl std::fmt::Debug for TabNode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
@@ -65,7 +67,7 @@ impl std::fmt::Debug for TabNode {
 
 /// replaceSlot's container body (the removal of the current item, then the
 /// replacement), over either container's listener context.
-fn replace_slot_body(
+pub(super) fn replace_slot_body(
     c: &mut crate::inventory::container::Container,
     defs: &crate::definitions::item::Registry,
     ctx: &mut impl crate::inventory::container::Context,
@@ -96,7 +98,7 @@ fn fail(e: impl std::fmt::Debug) -> Error {
 }
 fn refused<T>(what: &str) -> Result<T> {
     Err(Error::Binding(Some(format!(
-        "not ported in the live world: global_items::Host::{what} outside HouseTeleTabOptionListener, TeleTabsListener and EnchantedJewelleryListener"
+        "not ported in the live world: global_items::Host::{what} outside HouseTeleTabOptionListener, TeleTabsListener, EnchantedJewelleryListener and EctophialListener"
     ))))
 }
 fn house_error(e: crate::world::construction::Error) -> Error {
@@ -109,13 +111,13 @@ fn house_error(e: crate::world::construction::Error) -> Error {
     }
 }
 
-/// The tablet's host: the player breaking it.
-struct Tablet<'a> {
-    live: &'a mut Live,
-    p: P,
+/// The tablet's host: the player breaking it (or using the ectophial).
+pub(super) struct Tablet<'a> {
+    pub(super) live: &'a mut Live,
+    pub(super) p: P,
 }
 impl Tablet<'_> {
-    fn player(&self, node: &TabNode) -> Result<P> {
+    pub(super) fn player(&self, node: &TabNode) -> Result<P> {
         match &node.0 {
             Node::Player(p) if p.node == self.p.node() => Ok(self.p.clone()),
             Node::Player(_) => refused("a player other than the tablet's"),
@@ -276,6 +278,7 @@ impl crate::world::global_items::Host for Tablet<'_> {
         refused("amount")
     }
     fn slot(&mut self, node: &TabNode) -> Result<i32> {
+        // `Item.slot`: the node's index.
         Ok(Self::item(node)?.read().index)
     }
     fn location(&mut self, node: &TabNode) -> Result<Option<[i32; 3]>> {
@@ -369,8 +372,20 @@ impl crate::world::global_items::Host for Tablet<'_> {
     fn set_varp(&mut self, _: &TabNode, _: i32, _: i32, _: bool) -> Result<()> {
         refused("set_varp")
     }
-    fn has_requirement(&mut self, _: &TabNode, _: Quest, _: bool) -> Result<bool> {
-        refused("has_requirement")
+    fn has_requirement(&mut self, player: &TabNode, quest: Quest, message: bool) -> Result<bool> {
+        // ContentAPI hasRequirement over the world's quest registry
+        // (super::quests).
+        let p = self.player(player)?;
+        let out = self.live.inner.quest_call(&p, |h, me| {
+            crate::world::quests::api::has_requirement(
+                h,
+                me,
+                super::quests::ordinal(quest.name())?,
+                message,
+            )
+        });
+        self.live.inner.drain(&p);
+        out.map_err(fail)
     }
     fn is_quest_complete(&mut self, player: &TabNode, quest: Quest) -> Result<bool> {
         // QuestRepository.isComplete(quest) through the quest framework.
@@ -408,8 +423,9 @@ impl crate::world::global_items::Host for Tablet<'_> {
         }
         monitor.teleport(self.live, kind, None).map_err(fail)
     }
-    fn is_tele_blocked(&mut self, _: &TabNode) -> Result<bool> {
-        refused("is_tele_blocked")
+    fn is_tele_blocked(&mut self, entity: &TabNode) -> Result<bool> {
+        let p = self.player(entity)?;
+        crate::world::zones::is_tele_blocked(self.live, &p.0).map_err(fail)
     }
     fn queue_script(
         &mut self,
@@ -420,9 +436,6 @@ impl crate::world::global_items::Host for Tablet<'_> {
         task: Task<TabNode>,
     ) -> Result<()> {
         use crate::scripts::Strength;
-        let Task::Jewellery(_) = task else {
-            return refused("queue_script of a task other than the jewellery's");
-        };
         let p = self.player(player)?;
         let strength = match strength {
             QueueStrength::Weak => Strength::Weak,
@@ -430,11 +443,26 @@ impl crate::world::global_items::Host for Tablet<'_> {
             QueueStrength::Strong => Strength::Strong,
             QueueStrength::Soft => Strength::Soft,
         };
-        let function = Function::new(
-            FunctionKind::Void,
-            JEWELLERY_SCRIPT,
-            super::scripts::Queued::GlobalItems(Mutex::new(task)),
-        );
+        let function = match task {
+            Task::Ectophial { node, .. } => {
+                let item = Self::item(&node)?.clone();
+                Function::new(
+                    FunctionKind::Void,
+                    super::ectophial::SCRIPT_LAMBDA,
+                    super::scripts::Queued::Ectophial(item),
+                )
+            }
+            task @ Task::Jewellery(_) => Function::new(
+                FunctionKind::Void,
+                JEWELLERY_SCRIPT,
+                super::scripts::Queued::GlobalItems(Mutex::new(task)),
+            ),
+            _ => {
+                return refused(
+                    "queue_script of a task other than the jewellery's or the ectophial's",
+                );
+            }
+        };
         self.live
             .script_call(&p, ScriptCall::Queue(function, delay, strength, persist))
             .map(|_| ())
@@ -517,19 +545,28 @@ impl crate::world::global_items::Host for Tablet<'_> {
             )
             .map_err(fail)
     }
-    fn animation_duration(&mut self, _: i32) -> Result<i32> {
-        refused("animation_duration")
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(AnimNative::new(id).duration(&mut self.live.walk.animations))
     }
     fn play_audio(
         &mut self,
-        _: &TabNode,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: Option<[i32; 3]>,
+        player: &TabNode,
+        id: i32,
+        delay: i32,
+        loops: i32,
+        location: Option<[i32; 3]>,
         _: i32,
     ) -> Result<()> {
-        refused("play_audio")
+        // ContentAPI playAudio without a location: the synth sound.
+        if location.is_some() {
+            return refused("play_audio with a location");
+        }
+        let p = self.player(player)?;
+        self.live.inner.queue_native(
+            &p,
+            rs09_protocol::game::updates::synth_sound(id, loops, delay),
+        );
+        Ok(())
     }
     fn play_global_audio(
         &mut self,
@@ -543,8 +580,9 @@ impl crate::world::global_items::Host for Tablet<'_> {
             .global_audio_full(Location::new(x, y, z), id, delay, loops, radius)
             .map_err(fail)
     }
-    fn face_location(&mut self, _: &TabNode, _: [i32; 3]) -> Result<()> {
-        refused("face_location")
+    fn face_location(&mut self, entity: &TabNode, at: [i32; 3]) -> Result<()> {
+        let p = self.player(entity)?;
+        self.live.content_face_location(&p, at).map_err(fail)
     }
     fn set_teleport_location(&mut self, entity: &TabNode, [x, y, z]: [i32; 3]) -> Result<()> {
         // `entity.properties.teleportLocation = location`.
@@ -580,8 +618,23 @@ impl crate::world::global_items::Host for Tablet<'_> {
             .entity_event(&p.0, super::events::LiveEvent::Teleport)
             .map_err(fail)
     }
-    fn close_all_interfaces(&mut self, _: &TabNode) -> Result<()> {
-        refused("close_all_interfaces")
+    fn close_all_interfaces(&mut self, player: &TabNode) -> Result<()> {
+        // ContentAPI closeAllInterfaces: interfaceManager.close() with the
+        // world's interface context, closeChatbox(), then the dialogue
+        // interpreter's close().
+        let p = self.player(player)?;
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)?;
+        self.live.inner.current = Some(p.clone());
+        let manager = self.live.inner.canonical(&p).player.manager();
+        crate::world::interfaces::close_chatbox(&mut self.live.inner, &manager).map_err(fail)?;
+        let interpreter = self.live.interpreter_of(&p);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(&p);
+        closed.map(|_| ()).map_err(fail)
     }
     fn finish_diary_task(
         &mut self,
@@ -653,8 +706,19 @@ impl crate::world::global_items::Host for Tablet<'_> {
         }
         Ok(replaced.map(|i| TabNode(Node::Item(i))))
     }
-    fn add_item(&mut self, _: &TabNode, _: i32, _: i32, _: Store) -> Result<bool> {
-        refused("add_item")
+    fn add_item(&mut self, player: &TabNode, id: i32, amount: i32, store: Store) -> Result<bool> {
+        // ContentAPI addItem: `container.add(Item(id, amount))`.
+        let p = self.player(player)?;
+        if store != Store::Inventory {
+            return refused("addItem to a container other than the inventory");
+        }
+        let item = Visitor { live: self.live }.native(id, amount);
+        let node = Node::Player(p.0.clone());
+        let added = Ctx(self.live).with_container(&node, Container::Inventory, |c, defs, ctx| {
+            c.add(Some(&item), true, -1, defs, ctx)
+        });
+        self.live.inner.drain(&p);
+        added.map_err(fail)
     }
     fn add_item_or_drop(&mut self, player: &TabNode, id: i32, amount: i32) -> Result<()> {
         // ContentAPI addItemOrDrop (world::content_api over the live world).

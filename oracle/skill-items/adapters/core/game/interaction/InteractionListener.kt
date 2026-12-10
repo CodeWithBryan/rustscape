@@ -6,6 +6,8 @@ import oracle.W
 
 /** Adapter: keeps what a listener registers, in order, for the driver. */
 interface InteractionListener {
+    val ITEM
+        get() = IntType.ITEM
     fun onUseWith(type: IntType, used: Int, vararg with: Int, handler: (player: Player, used: Node, with: Node) -> Boolean) {
         W.registerUse(type.name, intArrayOf(used), with, handler)
     }

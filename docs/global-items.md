@@ -28,8 +28,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   slayer, construction, runecrafting, alchemy and quest tables are named
   content services. The everyday item options and item-on-object basics of
   the slice are world/global_items2 (docs/global-items2.md); nothing installs the
-  library in `--world` but the house tablet (world/live/house_tablet.rs; the
-  binding is described in docs/global-items.md).
+  library in `--world` but the house tablet (world/live/house_tablet.rs) and
+  the ectophial (world/live/ectophial.rs over the same host; both bindings
+  are described below).
 
 ## Overview
 
@@ -230,7 +231,7 @@ so no case can hold a time equal to it; the port keeps `>`.
   books. PickupPlugin is already native (`world/pickup.rs`).
 - The content services named above (slayer, construction, runecrafting,
   magic alchemy, quest requirement tables).
-- `rs09-server --world` installs three classes of the library (see above
+- `rs09-server --world` installs four classes of the library (see above
   for how the others would be): world/live/house_tablet.rs registers
   HouseTeleTabOptionListener's "break" (`tablets::house_tablet`: the house
   through `construction::visit`, docs/construction.md), TeleTabsListener's
@@ -252,5 +253,18 @@ so no case can hold a time equal to it; the port keeps `>`.
   glory/slaying rule reads the item node, which the live zone monitor
   does not take), replaceSlot's dupe-alert branch (PlayerMonitor.log), the
   Ring of Slaying's progress dialogue (the slayer services) and every
-  other class of the library (EnchantJewelleryTab, Ectophial,
+  other class of the library (EnchantJewelleryTab,
   ExplorersRing, FaladorShield, TeleportCrystal).
+- The same host binds EctophialListener (world/live/ectophial.rs): the
+  empty ectophial on the Ectofuntus (listener registry, SCENERY) and the
+  full one's "empty" with its queued script (`scripts::Queued::Ectophial`,
+  the item the lambda captured). The host answers those calls through the
+  quest registry (hasRequirement), the zones' tele-block, the script
+  processor (queue, delay, stop, the script delay), the animator, the
+  synth sound, `content_face_location`, the TELETABS-style teleport send
+  and the inventory (`replaceSlot` without its dupe-alert branch, which is
+  refused by name). Ghosts Ahoy has no quest class in the original, so
+  `hasRequirement(GHOSTS_AHOY)` never passes and "empty" always answers
+  the pre-reqs refusal: the queued teleport script is bound but reached
+  only by the corpus. live_world `skillitems` part `ectophial_part` plays
+  the refill and the refusal.

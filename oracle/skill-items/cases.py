@@ -79,6 +79,13 @@ def requests():
     cases += ammo_cases()
     cases += barb_cases()
     cases += ecto_cases()
+    cases += spirit_cases()
+    cases += ghost_cases()
+    cases += withitem_cases()
+    cases += godsword_hilt_cases()
+    cases += lava_firelighter_cases()
+    cases += poison_cases()
+    cases += impjar_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -322,4 +329,304 @@ def ecto_cases():
                                  ([4255, ECTOPLASM], held((4255, 1), (ECTOPLASM, 1)), 1),
                                  ([4255], held((4255, 1), (ECTOPLASM, 0)), 28)]:
         out.append(dict(state=ecto_state(holding, slots=slots, ecto=4, room=room), ops=[dict(op="worship"), dict(op="worship")]))
+    return out
+
+
+# ---------------------------------------------------------------------- SpiritShieldBlessListener
+ELIXIR, SPIRIT, BLESSED, HAMMER = 13754, 13734, 13736, 2347
+SIGILS = {13746: 13738, 13748: 13740, 13750: 13742, 13752: 13744}
+SPIRIT_NAMES = {"13746": "Arcane sigil", "13748": "Divine sigil", "13750": "Elysian sigil", "13752": "Spectral sigil",
+                "13738": "Arcane spirit shield", "13740": "Divine spirit shield", "13742": "Elysian spirit shield",
+                "13744": "Spectral spirit shield"}
+
+
+def spirit_state(holding, prayer, smithing=1, room=28, names=SPIRIT_NAMES):
+    return state(held=holding, room=room, levels={"5": prayer, "13": smithing}, names=names, username="shieldsmith")
+
+
+def spirit_cases():
+    out = []
+    # The blessing at an altar: each component, a scenery that is no altar, the items missing, the level (its message
+    # does not return), removals and an addition failing.
+    for used in [ELIXIR, SPIRIT, BLESSED]:
+        for altar in [409, 39842, 2783]:
+            out.append(dict(state=spirit_state(held((ELIXIR, 1), (SPIRIT, 1)), 85), ops=[use_scenery(used, altar)]))
+    for holding in [held((ELIXIR, 1)), held((SPIRIT, 1)), {}, held((ELIXIR, 2), (SPIRIT, 1))]:
+        out.append(dict(state=spirit_state(holding, 99), ops=[use_scenery(ELIXIR, 2640), use_scenery(ELIXIR, 2640)]))
+    for prayer in [1, 84, 85, 99]:
+        for room in [28, 0]:
+            out.append(dict(state=spirit_state(held((ELIXIR, 1), (SPIRIT, 1)), prayer, room=room),
+                            ops=[use_scenery(SPIRIT, 4008), use_scenery(SPIRIT, 4008)]))
+    # A sigil at an anvil: each sigil and anvil, the shield, the levels, the hammer, then each button of the options.
+    for sigil in SIGILS:
+        for anvil in [2782, 26817, 37622, 409]:
+            out.append(dict(state=spirit_state(held((sigil, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85),
+                            ops=[use_scenery(sigil, anvil), dict(op="action", button=2), dict(op="action", button=2)]))
+    for prayer, smithing in [(89, 85), (90, 84), (99, 99), (1, 1)]:
+        for holding in [held((13746, 1), (BLESSED, 1), (HAMMER, 1)), held((13746, 1), (BLESSED, 1)), held((13746, 1), (HAMMER, 1))]:
+            out.append(dict(state=spirit_state(holding, prayer, smithing), ops=[use_scenery(13746, 2783)]))
+    for button in [1, 2, 3]:
+        out.append(dict(state=spirit_state(held((13748, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85),
+                        ops=[use_scenery(13748, 6150), dict(op="action", button=button)]))
+    # The action with the shield or sigil gone after the options, with no room, and without the names (null).
+    st = spirit_state(held((13750, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85)
+    out.append(dict(state=st, ops=[use_scenery(13750, 4306), dict(op="set", state=dict(held=held((13750, 1), (HAMMER, 1)))),
+                                   dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13750, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, room=0),
+                    ops=[use_scenery(13750, 4306), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13752, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, names={}),
+                    ops=[use_scenery(13752, 22725), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13752, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, names={"13752": "Spectral sigil"}),
+                    ops=[use_scenery(13752, 22725), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state({}, 99), ops=[dict(op="action", button=2)]))
+    return out
+
+
+# ---------------------------------------------------------------------- GhostDiscipleDialogue, TokenCollectOption
+TOKENS = 4278
+
+
+def ghost_state(ecto=0, z=0, space=True, room=28):
+    return state(ecto=ecto, z=z, space=space, room=room)
+
+
+def ghost_open(*args):
+    return dict(op="open", dialogue="ghost", args=list(args))
+
+
+def nexts(*buttons):
+    return [dict(op="next", iface=228, button=b) for b in buttons]
+
+
+def ghost_cases():
+    out = []
+    # Talk-to: the fountain conversation through every option and back, on the ground floor and upstairs.
+    for button in [1, 2, 3, 4, 5, 6]:
+        out.append(dict(state=ghost_state(), ops=[ghost_open("npc")] + nexts(1, 1, button, 1, 1, 1, 1, 1)))
+    for z in [1, 2]:
+        out.append(dict(state=ghost_state(z=z), ops=[ghost_open("npc")] + nexts(1, 1, 1)))
+    # Talk-to with charges: the tokens (stage 80), without room in the inventory, and an addition failing.
+    for ecto, space, room in [(1, True, 28), (7, True, 28), (3, False, 28), (2, True, 0), (-1, True, 28)]:
+        out.append(dict(state=ghost_state(ecto=ecto, space=space, room=room), ops=[ghost_open("npc")] + nexts(1, 1, 1)))
+    # "collect" (TokenCollectOption): with charges, none, no room (stage stays 0), and its other options.
+    for ecto, space in [(4, True), (0, True), (5, False), (0, False)]:
+        for z in [0, 1]:
+            out.append(dict(state=ghost_state(ecto=ecto, z=z, space=space), ops=[dict(op="option", option="collect")] + nexts(1, 1, 1)))
+    for option in ["Collect", "talk-to", ""]:
+        out.append(dict(state=ghost_state(ecto=2), ops=[dict(op="option", option=option), dict(op="next", iface=228, button=1)]))
+    # The open's arguments: a null npc (npc() then speaks as the key), two arguments, none, a number first.
+    out.append(dict(state=ghost_state(), ops=[ghost_open(None)] + nexts(1, 1, 1, 1)))
+    out.append(dict(state=ghost_state(ecto=2), ops=[ghost_open(None, True)] + nexts(1)))
+    out.append(dict(state=ghost_state(ecto=2), ops=[ghost_open("npc", 1)]))
+    out.append(dict(state=ghost_state(), ops=[ghost_open()]))
+    out.append(dict(state=ghost_state(), ops=[ghost_open(1686)]))
+    # Continue after the end.
+    out.append(dict(state=ghost_state(), ops=[ghost_open("npc")] + nexts(1, 1, 5, 1, 1)))
+    return out
+
+
+# ---------------------------------------------------------------------- CalquatKeg, WatermelonOnSack, HaySackOnSpear, OilFishingRodListener
+FRUIT, KNIFE_ID, KEG = 5980, 946, 5769
+STABBED, MELON = 6058, 5982
+HAY, SPEAR = 6057, 1237
+OIL, ROD, THIN_SNAIL, PESTLE, BOTTLE = 1582, 307, 3363, 233, 3377
+
+
+def use_item(used, with_):
+    return dict(op="useItem", used=list(used) if isinstance(used, tuple) else [used],
+                **{"with": list(with_) if isinstance(with_, tuple) else [with_]})
+
+
+def ticks(n, index=0):
+    return [dict(op="pulse", index=index) for _ in range(n)]
+
+
+def withitem_cases():
+    out = []
+    # CalquatKeg: either order, the fruit missing, no room; a pair nobody registered.
+    for pair in [(FRUIT, KNIFE_ID), (KNIFE_ID, FRUIT)]:
+        for holding, room in [(held((FRUIT, 1), (KNIFE_ID, 1)), 28), (held((KNIFE_ID, 1)), 28), (held((FRUIT, 2), (KNIFE_ID, 1)), 0)]:
+            out.append(dict(state=state(held=holding, room=room), ops=[use_item(*pair), use_item(*pair)]))
+    out.append(dict(state=state(held=held((FRUIT, 1))), ops=[use_item(FRUIT, 1755), use_item(5982, KNIFE_ID)]))
+    # WatermelonOnSack: the Farming level (getStatLevel), each removal and the addition failing.
+    for level in [1, 22, 23, 99]:
+        for pair in [(STABBED, MELON), (MELON, STABBED)]:
+            out.append(dict(state=state(held=held((STABBED, 1), (MELON, 1)), levels={"19": level}), ops=[use_item(*pair)]))
+    for holding, room in [(held((MELON, 1)), 28), (held((STABBED, 1)), 28), (held((STABBED, 1), (MELON, 1)), 0), ({}, 28)]:
+        out.append(dict(state=state(held=holding, room=room, levels={"19": 50}), ops=[use_item(STABBED, MELON), use_item(STABBED, MELON)]))
+    # HaySackOnSpear: the used item's own amount, the spear missing, no room.
+    for used, holding, room in [((HAY, 1), held((HAY, 1), (SPEAR, 1)), 28), ((HAY, 2), held((HAY, 1), (SPEAR, 1)), 28),
+                                ((HAY, 1), held((HAY, 1)), 28), ((HAY, 1), held((HAY, 1), (SPEAR, 1)), 0), ((HAY, 1), {}, 28)]:
+        out.append(dict(state=state(held=holding, room=room), ops=[use_item(used, SPEAR), use_item(SPEAR, used)]))
+    # OilFishingRodListener: the oil (on the pulse's second tick, then nothing, never done) and the snail (the
+    # animation on the first tick, the slime on the fourth), without the bottle, failures.
+    for holding, room in [(held((OIL, 1), (ROD, 1)), 28), (held((OIL, 1)), 28), (held((OIL, 1), (ROD, 1)), 1), (held((OIL, 1), (ROD, 1)), 0)]:
+        out.append(dict(state=state(held=holding, room=room), ops=[use_item(OIL, ROD)] + ticks(4)))
+    out.append(dict(state=state(held=held((OIL, 2), (ROD, 1))), ops=[use_item((ROD, 1), (OIL, 2))] + ticks(3)))
+    for holding, room in [(held((THIN_SNAIL, 1), (PESTLE, 1), (BOTTLE, 1)), 28), (held((THIN_SNAIL, 1), (PESTLE, 1)), 28),
+                          (held((PESTLE, 1), (BOTTLE, 1)), 28), (held((THIN_SNAIL, 1), (BOTTLE, 1)), 0)]:
+        out.append(dict(state=state(held=holding, room=room), ops=[use_item(PESTLE, THIN_SNAIL)] + ticks(6)))
+    return out
+
+
+# ---------------------------------------------------------------------- GodswordHiltAttachPlugin, GodswordDismantlePlugin
+GS_BLADE = 11690
+GS_HILTS = [11702, 11704, 11706, 11708]
+GS_NAMES = {"11694": "Armadyl godsword", "11696": "Bandos godsword", "11698": "Saradomin godsword",
+            "11700": "Zamorak godsword"}
+
+
+def slots_of(*pairs):
+    out = [None] * 28
+    for slot, id in pairs:
+        out[slot] = id
+    return out
+
+
+def hilt(used, base):
+    return dict(op="slotted", plugin="hilt", used=used, **{"with": base})
+
+
+def godsword_hilt_cases():
+    out = []
+    # Each hilt on the blade, then again (the slots are empty).
+    for h in GS_HILTS:
+        st = state(held=held((h, 1), (GS_BLADE, 1)), slots=slots_of((0, h), (1, GS_BLADE)), names=GS_NAMES)
+        out.append(dict(state=st, ops=[hilt([h, 1, 0], [GS_BLADE, 1, 1]), hilt([h, 1, 0], [GS_BLADE, 1, 1])]))
+    h = GS_HILTS[0]
+    # A null used item, the items not held, a stale slot (each), a slot out of range, no room, no names (isPlusN).
+    out.append(dict(state=state(held=held((GS_BLADE, 1)), slots=slots_of((1, GS_BLADE))), ops=[hilt(None, [GS_BLADE, 1, 1])]))
+    for holding in [held((h, 1)), held((GS_BLADE, 1)), held((h, 1), (GS_BLADE, 1))]:
+        out.append(dict(state=state(held=holding, slots=slots_of((0, h), (1, GS_BLADE)), names=GS_NAMES),
+                        ops=[hilt([h, 2, 0], [GS_BLADE, 1, 1])]))
+    for slots in [slots_of((0, 995), (1, GS_BLADE)), slots_of((0, h), (1, 995)), slots_of((1, GS_BLADE)), slots_of((0, h)),
+                  slots_of((0, h), (1, GS_BLADE)) ]:
+        out.append(dict(state=state(held=held((h, 1), (GS_BLADE, 1)), slots=slots, names=GS_NAMES),
+                        ops=[hilt([h, 1, 0], [GS_BLADE, 1, 0])]))
+    out.append(dict(state=state(held=held((h, 1), (GS_BLADE, 1)), slots=slots_of((0, h), (1, GS_BLADE))),
+                    ops=[hilt([h, 1, 0], [GS_BLADE, 1, 30])]))
+    out.append(dict(state=state(held=held((h, 1), (GS_BLADE, 1)), slots=slots_of((0, h), (1, GS_BLADE)), room=0, names={}),
+                    ops=[hilt([h, 1, 0], [GS_BLADE, 1, 1])]))
+    out.append(dict(state=state(held=held((h, 1), (GS_BLADE, 1)), slots=slots_of((0, h), (1, GS_BLADE)),
+                                names={"11694": "Hilted sword"}), ops=[hilt([h, 1, 0], [GS_BLADE, 1, 1])]))
+    out.append(dict(state=state(held=held((h, 1), (GS_BLADE, 1)), slots=slots_of((0, h), (1, GS_BLADE)),
+                                names={"11694": "the godsword"}), ops=[hilt([h, 1, 0], [GS_BLADE, 1, 1])]))
+    # Dismantle each godsword; a stale slot, a negative slot, a full inventory, no room for the second item.
+    for g in [11694, 11696, 11698, 11700]:
+        out.append(dict(state=state(held=held((g, 1)), slots=slots_of((3, g))),
+                        ops=[dict(op="dismantle", item=[g, 1, 3], option="dismantle")]))
+    g = 11694
+    full = [995] * 28
+    full[5] = g
+    for slots, item, room in [(slots_of((3, 995)), [g, 1, 3], 28), (slots_of((3, g)), [g, 1, -1], 28), (full, [g, 1, 5], 28),
+                              (slots_of((3, g)), [g, 1, 3], 1), (slots_of((3, g)), [g, 1, 3], 0)]:
+        out.append(dict(state=state(held=held((g, 1)), slots=slots, room=room),
+                        ops=[dict(op="dismantle", item=item, option="dismantle")]))
+    return out
+
+
+# ---------------------------------------------------------------------- FirelighterPlugin, LavaScalePlugin, AntifireMakePlugin
+LIGHTERS = [(7329, 7404), (7330, 7405), (7331, 7406), (10326, 10329), (10327, 10328)]
+
+
+def lava_firelighter_cases():
+    out = []
+    # Each lighter on the logs and the logs on it; then again; nothing held; no room; a pair without a lighter.
+    for lighter, _ in LIGHTERS:
+        st = state(held=held((lighter, 1), (1511, 2)))
+        out.append(dict(state=st, ops=[handle("firelighter", lighter, 1511), handle("firelighter", 1511, lighter),
+                                       handle("firelighter", lighter, 1511)]))
+    out.append(dict(state=state(held=held((1511, 1))), ops=[handle("firelighter", 7329, 1511)]))
+    out.append(dict(state=state(held=held((7329, 1))), ops=[handle("firelighter", 1511, 7329)]))
+    out.append(dict(state=state(held=held((7329, 1), (1511, 1)), room=0), ops=[handle("firelighter", 7329, 1511)]))
+    out.append(dict(state=state(held=held((1511, 2))), ops=[handle("firelighter", 1511, 1511)]))
+    out.append(dict(state=state(held=held((233, 1))), ops=[handle("firelighter", 233, 1511)]))
+    # The scale ground with each roll, without a scale, without room.
+    for roll in [3, 4, 5]:
+        out.append(dict(state=state(held=held((14695, 2), (233, 1)), rolls=[roll]), ops=[handle("lava", 14695, 233)]))
+    out.append(dict(state=state(held=held((14695, 1), (233, 1)), rolls=[4, 5]),
+                    ops=[handle("lava", 14695, 233), handle("lava", 14695, 233)]))
+    out.append(dict(state=state(held=held((14695, 1)), rolls=[5], room=0), ops=[handle("lava", 233, 14695)]))
+    # Each dose with enough shards, exactly enough, too few; several potions; no room; an unknown id (getReq's 4).
+    for dose in [2452, 2454, 2456, 2458]:
+        for count, shards in [(1, 4), (3, 12), (2, 3), (1, 1), (5, 20)]:
+            out.append(dict(state=state(held=held((dose, count), (14768, shards))), ops=[handle("antifire", 14768, dose)]))
+    out.append(dict(state=state(held=held((2452, 2), (14768, 20)), room=0), ops=[handle("antifire", 14768, 2452)]))
+    out.append(dict(state=state(held=held((995, 2), (14768, 20))), ops=[handle("antifire", 14768, 995)]))
+    return out
+
+
+# ---------------------------------------------------------------------- PoisonedWeaponListeners
+def poison_sets():
+    source = text("global/handlers/item/withitem/PoisonedWeaponListeners.kt")
+    body = source[source.index("enum class PoisonSets"):source.index("companion object")]
+    rows = []
+    for _name, args in re.findall(r"([A-Z_]+)\(([^()]*)\)[,;]", body):
+        if _name == "PoisonSets":
+            continue
+        rows.append([int(re.search(r"(\d+)$", a.strip()).group(1)) for a in args.split(",")])
+    if len(rows) != 59:
+        raise RuntimeError("PoisonedWeaponListeners differs from the 59 sets this corpus expects")
+    return rows
+
+
+def poison_use(used, with_):
+    return dict(op="useItem", used=used, **{"with": with_})
+
+
+def poison_cases():
+    out = []
+    sets = poison_sets()
+    names = {str(s[0]): n for s, n in zip(sets, ["Bronze arrow", "Iron Dagger"] * 30)}
+    # Every set with each poison (and the pair flipped), its amounts 1, 5 and 12 (min 5).
+    for i, s in enumerate(sets):
+        poison = [187, 5937, 5940][i % 3]
+        amount = [1, 5, 12][i % 3]
+        st = state(held=held((poison, 1), (s[0], amount)), names=names)
+        pair = [poison_use([poison, 1], [s[0], amount])] if i % 2 == 0 else [poison_use([s[0], amount], [poison, 1])]
+        out.append(dict(state=st, ops=pair))
+        # Cleaning each poisoned id of the set.
+        for k, p in enumerate(s[1:]):
+            amt = [1, 3, 9][k]
+            out.append(dict(state=state(held=held((3188, 1), (p, amt))), ops=[poison_use([3188, 1], [p, amt])]))
+    s = sets[0]
+    # Fewer held than the event's amount (the removal fails), no poison held, no room, no name (null),
+    # a cloth on a base, a poison on a poisoned item.
+    out.append(dict(state=state(held=held((187, 1), (s[0], 2)), names=names), ops=[poison_use([187, 1], [s[0], 9])]))
+    out.append(dict(state=state(held=held((s[0], 3)), names=names), ops=[poison_use([5940, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[0], 3)), names=names, room=0), ops=[poison_use([187, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[0], 3))), ops=[poison_use([187, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((3188, 1), (s[0], 3))), ops=[poison_use([3188, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[1], 3))), ops=[poison_use([187, 1], [s[1], 3])]))
+    out.append(dict(state=state(held=held((3188, 1), (s[1], 0))), ops=[poison_use([3188, 1], [s[1], 2])]))
+    return out
+
+
+# ---------------------------------------------------------------------- ImpJarCreatePlugin
+def impjar(used, with_):
+    return dict(op="impjar", used=used, **{"with": with_})
+
+
+def impjar_cases():
+    out = []
+    # The still with each allowed item and an unrelated one, at each varp (0 empty, 32 lamp oil, 64 repellent, 7 other).
+    for varp in [0, 32, 64, 7]:
+        for used in [1939, 11262, 10012, 4525, 4535, 4546, 4700, 4600, 6097, 11264, 995]:
+            for holding in [held((used, 1)), held((used, 1), (4525, 1)), {}]:
+                out.append(dict(state=state(held=holding, varp=varp), ops=[impjar([used, 1, 4], "scenery")]))
+    # A slot outside the inventory; the still twice (tar, then the lamp).
+    out.append(dict(state=state(held=held((11262, 1)), varp=0), ops=[impjar([11262, 1, -1], "scenery")]))
+    out.append(dict(state=state(held=held((1939, 1), (4546, 1)), varp=0),
+                    ops=[impjar([1939, 1, 0], "scenery"), impjar([4546, 1, 1], "scenery"), impjar([4546, 1, 1], "scenery")]))
+    # Anchovy oil: paste on 6097 (with and without the vial and 8 paste, no room), and the reverse.
+    for holding in [held((229, 1), (11266, 8)), held((229, 1), (11266, 7)), held((11266, 8)), held((229, 2), (11266, 20))]:
+        for room in [28, 0]:
+            out.append(dict(state=state(held=holding, room=room), ops=[impjar([11266, 8, 2], [6097, 1, 3])]))
+    out.append(dict(state=state(held=held((229, 1), (11266, 8))), ops=[impjar([6097, 1, 3], [11266, 8, 2])]))
+    # Repellent: the oil on each flower, on a non-flower, flower not held, the flower on the oil (nothing).
+    for flower in [2460, 2477, 6010, 6012, 995]:
+        out.append(dict(state=state(held=held((11264, 1), (flower, 1))), ops=[impjar([11264, 1, 0], [flower, 1, 5])]))
+    out.append(dict(state=state(held=held((11264, 1))), ops=[impjar([11264, 1, 0], [2460, 1, 5])]))
+    out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([2460, 1, 5], [11264, 1, 0])]))
+    out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([11264, 1, 30], [2460, 1, 5])]))
     return out

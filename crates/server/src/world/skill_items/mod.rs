@@ -7,7 +7,11 @@
 //! and `content.global.skill.smithing.BarbSpearListener` with its
 //! `BarbSpearPulse` ([`barb_spear`]), and the Ectofuntus's
 //! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
-//! worship ([`ecto`]).
+//! worship ([`ecto`]), `SpiritShieldBlessListener` ([`spirit_shield`]),
+//! the ghost disciple's `GhostDiscipleDialogue` and `TokenCollectOption`
+//! ([`ghost`]), small item-on-item listeners ([`withitem`]), the
+//! godsword's hilts ([`godsword`]), the firelighter and lava scale
+//! plugins ([`usewith`]) and the imp jar plugin ([`impjar`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -18,8 +22,14 @@ pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
 pub mod ecto;
+pub mod ghost;
+pub mod godsword;
 pub mod granite;
+pub mod impjar;
 pub mod pickaxe;
+pub mod spirit_shield;
+pub mod usewith;
+pub mod withitem;
 
 /// A failure of a handler.
 #[derive(Debug, Clone, PartialEq)]
@@ -159,6 +169,63 @@ pub trait Host {
     fn ecto_charges(&mut self) -> Result<i32>;
     /// `savedData.globalData.setEctoCharges(value)`.
     fn set_ecto_charges(&mut self, value: i32) -> Result<()>;
+    /// ContentAPI `hasLevelDyn(player, skill, level)`.
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool>;
+    /// ContentAPI `sendDialogueOptions(player, title, options...)`.
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()>;
+    /// ContentAPI `addDialogueAction(player, action)` of
+    /// SpiritShieldBlessListener's sigil lambda, with its `used` (id, amount).
+    fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()>;
+    /// ContentAPI `sendItemDialogue(player, id, message)`.
+    fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()>;
+    /// `player.username`.
+    fn username(&mut self) -> Result<String>;
+    /// `Repository.sendNews(message)` (icon 12, colour CC6600).
+    fn send_news(&mut self, message: &str) -> Result<()>;
+    /// `player.inventory.hasSpaceFor(new Item(id, amount))`.
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `player.location.z`.
+    fn plane(&mut self) -> Result<i32>;
+    /// GhostDiscipleDialogue's `npc(messages...)`: the plugin's `npc` field
+    /// speaking (`sendDialogues(npc, FRIENDLY, ...)`), or the key 1686 when
+    /// the field is null.
+    fn disciple_npc(&mut self, lines: &[&str]) -> Result<()>;
+    /// GhostDiscipleDialogue's `player(messages...)` (a null expression).
+    fn disciple_player(&mut self, lines: &[&str]) -> Result<()>;
+    /// TokenCollectOption's `interpreter.open(1686, npc, true)`.
+    fn open_disciple_collect(&mut self) -> Result<()>;
+    /// ContentAPI `getStatLevel(player, skill)`.
+    fn stat_level(&mut self, skill: i32) -> Result<i32>;
+    /// `player.animator.animate(Animation(id))`.
+    fn animator_animate(&mut self, id: i32) -> Result<()>;
+    /// `player.pulseManager.run(pulse)` of an OilFishingRodListener pulse.
+    fn run_item_pulse(&mut self, pulse: withitem::ItemPulse) -> Result<()>;
+    /// `player.inventory.containsItem(Item(id, amount))`.
+    fn contains_item(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `player.inventory.replace(null, item.slot, false) == item`: the slot
+    /// emptied, and whether the object it held was that event item.
+    fn replace_null_is(&mut self, item: godsword::EventItem) -> Result<bool>;
+    /// `player.inventory.update()`.
+    fn update_inventory(&mut self) -> Result<()>;
+    /// `player.inventory.getNew(slot).id`.
+    fn slot_id(&mut self, slot: i32) -> Result<i32>;
+    /// `player.inventory.freeSlot()`.
+    fn free_slot(&mut self) -> Result<i32>;
+    /// `RandomFunction.random(a, b)`.
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32>;
+    /// `player.inventory.getAmount(Item(id))`.
+    fn inventory_amount(&mut self, id: i32) -> Result<i32>;
+    /// `player.sendMessages(messages...)`.
+    fn send_messages(&mut self, messages: &[&str]) -> Result<()>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)`.
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getVarp(player, id)`.
+    fn get_varp(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `setVarp(player, id, value, save)`.
+    fn set_varp(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
+    /// `player.inventory.replace(Item(id), slot)` (fired; a slot outside
+    /// the container throws).
+    fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

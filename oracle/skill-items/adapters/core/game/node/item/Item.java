@@ -9,6 +9,7 @@ public class Item extends Node {
     @Override public int getId() { return id; }
     @Override public String getName() { return oracle.W.name(id); }
     public int getAmount() { return amount; }
+    public core.cache.def.impl.ItemDefinition getDefinition() { return core.cache.def.impl.ItemDefinition.forId(id); }
     public int getSlot() { return slot; }
     public void setSlot(int slot) { this.slot = slot; }
 }

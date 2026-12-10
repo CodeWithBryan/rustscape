@@ -188,7 +188,11 @@ What each override does with a non-scenery target, from the pinned source
 - PhasmatysZone: for an NPC, the ghost banker (1702) makes the zone answer
   false at once; an NPC whose lowered name contains "ghost", or named
   "velorina" (any case), or whose name contains "husband" is taken while
-  the player's equipment does not contain the amulet of ghostspeak (552);
+  the player's equipment does not contain the amulet of ghostspeak (552)
+  (`Decision::Ghost`: `getDialogueInterpreter().open(target.getId(),
+  target)` and true; the NPC listener path opens it when the id has a
+  dialogue plugin in this world, so far only the ghost disciple 1686 of
+  docs/skill-items.md, and refuses it by the zone's name otherwise);
   then the id switch as for scenery. The bar trapdoor ids 7434/7435 under
   their option cast the target to a scenery: refused for another kind.
 - DuelArea takes every target (no duel session in this world).

@@ -123,3 +123,59 @@ fun removeAttributes(entity: Entity, vararg attributes: String) {
 fun stopWalk(entity: Entity) { W.emit("stopWalk") }
 
 fun forceWalk(entity: Entity, dest: core.game.world.map.Location, type: String) { W.emit("forceWalk", dest.x, dest.y, dest.z, type) }
+
+/** The case's `levels` (skill -> level, 1 without one). */
+fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean {
+    val levels = W.state["levels"] as org.json.simple.JSONObject?
+    val have = (levels?.get(skill.toString()) as Number?)?.toInt() ?: 1
+    val met = have >= level
+    W.emit("hasLevelDyn", skill, level, met)
+    return met
+}
+
+fun sendDialogueOptions(player: Player, title: String, vararg options: String) {
+    val list = org.json.simple.JSONArray()
+    for (o in options) list.add(o)
+    W.emit("sendDialogueOptions", title, list)
+}
+
+/** Kept for the driver's `action` op. */
+fun addDialogueAction(player: Player, action: core.game.dialogue.DialogueAction) {
+    W.emit("addDialogueAction")
+    W.action = action
+}
+
+fun sendItemDialogue(player: Player, item: Any, message: String) {
+    val id = when (item) {
+        is Item -> item.id
+        is Int -> item
+        else -> throw java.lang.IllegalArgumentException("Expected an Item or an Int")
+    }
+    W.emit("sendItemDialogue", id, message)
+}
+
+/** The case's `levels` (skill -> level, 1 without one). */
+fun getStatLevel(entity: Entity, skill: Int): Int {
+    val levels = W.state["levels"] as org.json.simple.JSONObject?
+    val level = (levels?.get(skill.toString()) as Number?)?.toInt() ?: 1
+    W.emit("getStatLevel", skill, level)
+    return level
+}
+
+/** Recorded only: the inventory addition or the ground drop is not modelled. */
+@JvmOverloads
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) { W.emit("addItemOrDrop", id, amount) }
+
+/** The case's `varp` (0 without one), recorded. */
+fun getVarp(player: Player, varpIndex: Int): Int {
+    val v = if (W.state.get("varp") == null) 0 else W.number("varp")
+    W.emit("getVarp", varpIndex, v)
+    return v
+}
+
+/** Recorded, and the case's `varp` set. */
+@JvmOverloads
+fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) {
+    W.state.put("varp", value.toLong())
+    W.emit("setVarp", varpIndex, value, save)
+}
