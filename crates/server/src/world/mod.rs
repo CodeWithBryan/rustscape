@@ -103,6 +103,7 @@ pub mod legacy_interaction;
 pub mod legacy_runtime;
 pub mod live;
 pub mod login;
+pub mod mage_arena;
 pub mod map_chunk_render;
 pub mod mapscape;
 pub mod movement;

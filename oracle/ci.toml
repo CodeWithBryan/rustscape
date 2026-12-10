@@ -1504,3 +1504,13 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/fishing-trawler/**",
 ]
+
+[[check]]
+name = "Reproduce original Mage Arena: MageArenaPlugin, MageArenaZone, KolodionSession, KolodionNPC, MageArenaNPC, the three dialogues, GodType (mage-arena)"
+xtask = ["mage-arena-oracle", "--check"]
+inputs = [
+  "oracle/mage-arena/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/mage-arena/**",
+]
