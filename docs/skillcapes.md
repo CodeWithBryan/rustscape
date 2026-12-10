@@ -76,10 +76,11 @@ removes it, and checks the logout save holds no `cape_perks:` attribute.
   `daily-librarian-magus`, `daily-abyss-warp`, `daily-seed-attract`, the two
   cape dialogues 509871234 and 509871233, SEED_ATTRACTION's seed draw) and the
   firemaking cape's Temple of Ikov teleport: refused by name.
-- The cape sellers that sell without `Skillcape.purchase`:
-  `MiningSkillCapeDwarfDialogue` (3295), `CapeMerchantDialogue` (the team
-  capes' shops, 1778-1787) and `CapelessMasterCrafterDialogue` (2732) are not
-  ported.
+- Not part of this port but related: the Mining Guild's dwarf sells his
+  cape without `Skillcape.purchase` (docs/mining-skill-cape-dwarf-dialogue.md);
+  CapeMerchantDialogue (team capes) and CapelessMasterCrafterDialogue sell no
+  skillcape (docs/cape-merchant-dialogue.md,
+  docs/capeless-master-crafter-dialogue.md).
 - The other `option:operate` handlers (SilverSicklePlugin 2963,
   FaladorShieldPlugin 14577-14579, WLBelowPlugin's beacon ring 11014) are
   refused by name from the worn items' Operate.
