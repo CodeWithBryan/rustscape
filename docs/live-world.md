@@ -964,7 +964,9 @@ names the plugin; the servant is a runtime NPC of the house, its
 MovementPulse a follow motion and its return pulses visit pulses. Unloading
 a house's regions clears its NPCs (`npc.clear()`). The house tablet 8013
 (world/live/house_tablet.rs): HouseTeleTabOptionListener's "break" over
-`global_items::tablets`, the one global-items listener installed. The
+`global_items::tablets`; the same host also runs TeleTabsListener and
+EnchantedJewelleryListener (docs/global-items.md, live_world `teletabs`
+and `jewellery`). The
 chapel (world/live/chapel.rs): BoneOfferPlugin and ShieldBlessingPlugin are
 UseWithHandlers 31 and 32 on the altars, BoneOfferPlugin's offering a
 standard pulse on the player's pulse manager, and BurnerListener's "light"

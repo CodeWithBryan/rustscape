@@ -2008,6 +2008,8 @@ async fn drive(
                 "ancientteleports" => ancient_teleports_scenario(address, saves).await,
                 "teleother" => teleother_scenario(address, saves).await,
                 "spelltablets" => spell_tablets_scenario(address, saves).await,
+                "teletabs" => teletabs_scenario(address, saves).await,
+                "jewellery" => jewellery_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2161,6 +2163,8 @@ async fn drive(
     ancient_teleports_scenario(address, saves).await;
     teleother_scenario(address, saves).await;
     spell_tablets_scenario(address, saves).await;
+    teletabs_scenario(address, saves).await;
+    jewellery_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
@@ -3607,6 +3611,87 @@ async fn spell_tablets_scenario(address: std::net::SocketAddr, saves: &std::path
     })
     .await;
     assert_eq!(inventory_amount(&one, 6883), 0, "no peaches without bones");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// EnchantedJewelleryListener's "rub": an amulet of glory(4) (1712) says
+/// "You rub the amulet..." and opens EnchantedJewelleryDialogueFile's
+/// destinations; "Edgeville" closes it and queues the teleport script,
+/// which takes the player to Edgeville and leaves a glory(3) (1710).
+async fn jewellery_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "glorygo",
+        [3222, 3218, 0],
+        &[(0, 1712, 1)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "glorygo", 1).await;
+    let from = one.messages.len();
+    let texts = one.texts.len();
+    one.send(item_option4(1712, 0)).await;
+    one.until(Duration::from_secs(5), "the glory's destinations", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You rub the amulet...")
+            && c.texts[texts..].iter().any(|(_, _, t)| t == "Edgeville")
+    })
+    .await;
+    choose_option(&mut one, "Edgeville").await;
+    one.until(Duration::from_secs(10), "Edgeville", |c| {
+        c.position() == [3087, 3495, 0]
+            && inventory_amount(c, 1712) == 0
+            && inventory_amount(c, 1710) == 1
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// `TeleTabsListener`'s "break": the Ardougne tablet (8011) without
+/// Plague City's attribute answers "You need to complete Plague City to use
+/// this tablet.", the air altar tablet (13599) without Rune Mysteries gets
+/// checkReq's message and "A strange power blocks your teleport." (both kept),
+/// then the Varrock tablet (8007) takes the player to Varrock and is used up.
+async fn teletabs_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "tabtele",
+        [3222, 3218, 0],
+        &[(0, 8011, 1), (1, 13599, 1), (2, 8007, 2)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "tabtele", 3).await;
+    let from = one.messages.len();
+    one.send(item_option1(8011, 0)).await;
+    one.until(Duration::from_secs(5), "the Plague City refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need to complete Plague City to use this tablet.")
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.messages.len();
+    one.send(item_option1(13599, 1)).await;
+    one.until(Duration::from_secs(5), "the altar refusal", |c| {
+        let m: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        m.contains(&"You need to finish the Rune Mysteries Quest in order to do this.")
+            && m.contains(&"A strange power blocks your teleport.")
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 8011), 1, "the Ardougne tablet kept");
+    assert_eq!(inventory_amount(&one, 13599), 1, "the air tablet kept");
+    one.pump(Duration::from_millis(600)).await;
+    one.send(item_option1(8007, 2)).await;
+    one.until(Duration::from_secs(10), "Varrock", |c| {
+        c.position() == [3212, 3423, 0] && inventory_amount(c, 8007) == 1
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

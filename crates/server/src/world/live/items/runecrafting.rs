@@ -1517,3 +1517,18 @@ impl Live {
         });
     }
 }
+
+impl Live {
+    /// `MysteriousRuinListener.checkReq(player, altar)` for the altar named
+    /// `name` (TeleTabs' runecrafting tablets, super::super::house_tablet).
+    pub fn ruin_check_req(&mut self, p: &P, name: &str) -> std::result::Result<bool, String> {
+        let altar = crate::world::runecrafting::data::altar_named(name)
+            .ok_or_else(|| format!("no runecrafting altar {name}"))?;
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        crate::world::runecrafting::ruins::check_req(&mut host, altar)
+            .map_err(|e| format!("MysteriousRuinListener.checkReq: {e:?}"))
+    }
+}

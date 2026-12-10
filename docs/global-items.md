@@ -23,7 +23,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Ardougne's Boolean cast; the crystal's args[1] before args[0], teleport and
   degrade whatever send answers; the ring's stale count and the two lower
   cases; the shield's null-passing cast, Long cast and effect before the
-  array read. Every outside call is a required Host service with no default;
+  array read. The live binding (world/live/house_tablet.rs) runs the
+  live_world `teletabs` and `jewellery` scenarios. Every outside call is a required Host service with no default;
   slayer, construction, runecrafting, alchemy and quest tables are named
   content services. The everyday item options and item-on-object basics of
   the slice are world/global_items2 (docs/global-items2.md); nothing installs the
@@ -229,9 +230,25 @@ so no case can hold a time equal to it; the port keeps `>`.
   books. PickupPlugin is already native (`world/pickup.rs`).
 - The content services named above (slayer, construction, runecrafting,
   magic alchemy, quest requirement tables).
-- Nothing installs the library in `rs09-server --world` yet (see above for
-  how), except HouseTeleTabOptionListener: world/live/house_tablet.rs
-  registers its "break" lambda and runs `tablets::house_tablet` over a Host
-  that answers the calls the tablet makes (the house through
-  `construction::visit`, the TELETABS teleport, the inventory) and refuses
-  every other Host call by name (docs/construction.md).
+- `rs09-server --world` installs three classes of the library (see above
+  for how the others would be): world/live/house_tablet.rs registers
+  HouseTeleTabOptionListener's "break" (`tablets::house_tablet`: the house
+  through `construction::visit`, docs/construction.md), TeleTabsListener's
+  "break" over its twenty tablets (`tablets::teletab`: the player's
+  Plague City attribute, MysteriousRuinListener.checkReq through the live
+  runecrafting host for the altar tablets, the TELETABS teleport; live_world
+  `teletabs`) and EnchantedJewelleryListener's "operate" and "rub" over
+  `idMap`'s keys (`jewellery::handle`; EnchantedJewelleryDialogueFile as a
+  native DialogueFile; the queued teleport script as
+  `scripts::Queued::GlobalItems`, with the script delay, locks, visualize,
+  global audio, disabled ticks, the INSTANT teleport location, the reset
+  animation, the TeleportEvent hooks, the Varrock diary task,
+  ContentAPI `replaceSlot` in the inventory or equipment, `addItemOrDrop`
+  and Haunted Mine through the quest framework; live_world `jewellery`).
+  Its Host refuses every other call by name, and in particular: the
+  jewellery's zone check while in the Wilderness (the zone's level-30
+  glory/slaying rule reads the item node, which the live zone monitor
+  does not take), replaceSlot's dupe-alert branch (PlayerMonitor.log), the
+  Ring of Slaying's progress dialogue (the slayer services) and every
+  other class of the library (EnchantJewelleryTab, Ectophial,
+  ExplorersRing, FaladorShield, TeleportCrystal).

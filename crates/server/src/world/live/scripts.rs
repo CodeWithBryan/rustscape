@@ -118,6 +118,9 @@ pub enum Queued {
     Ruin(crate::world::runecrafting::ruins::Script),
     /// WorkbenchListeners' and StaySeated's scripts (super::workshop).
     Workshop(crate::world::construction::workshop::Script),
+    /// A `world::global_items` queued script (EnchantedJewellery's
+    /// teleport, super::house_tablet).
+    GlobalItems(std::sync::Mutex<crate::world::global_items::Task<super::house_tablet::TabNode>>),
 }
 impl NativeObject for Queued {}
 
@@ -497,6 +500,7 @@ impl Live {
                 Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 Some(Queued::Brewing(script)) => self.brewing_queued(&p, *script, stage),
                 Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
+                Some(Queued::GlobalItems(task)) => self.global_items_script(&p, task, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
