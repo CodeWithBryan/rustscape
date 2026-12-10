@@ -153,3 +153,11 @@ fun sendItemDialogue(player: Player, item: Any, message: String) {
     }
     W.emit("sendItemDialogue", id, message)
 }
+
+/** The case's `levels` (skill -> level, 1 without one). */
+fun getStatLevel(entity: Entity, skill: Int): Int {
+    val levels = W.state["levels"] as org.json.simple.JSONObject?
+    val level = (levels?.get(skill.toString()) as Number?)?.toInt() ?: 1
+    W.emit("getStatLevel", skill, level)
+    return level
+}

@@ -1237,6 +1237,16 @@ impl item_option::Context for Ctx<'_> {
                 .activate_enchanted_gem(&p)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_godsword_dismantle(&h) {
+            // GodswordDismantlePlugin.handle (super::skill_items): `(Item)
+            // node`.
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .godsword_dismantle(&p, item)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_slayer_helm_disassemble(&h) {
             // SlayerHelmCraftPlugin's anonymous "disassemble" (super::slayer):
             // `node.asItem()`.

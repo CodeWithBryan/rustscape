@@ -9,6 +9,8 @@ public final class Player extends Entity {
     private final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills();
     private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
     public core.game.node.entity.skill.Skills getSkills() { return skills; }
+    private final core.game.node.entity.impl.Animator animator = new core.game.node.entity.impl.Animator();
+    public core.game.node.entity.impl.Animator getAnimator() { return animator; }
     public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
     public void lock(int ticks) { W.emit("playerLock", ticks); }
     public boolean animate(core.game.world.update.flag.context.Animation animation) {
@@ -83,6 +85,39 @@ public final class Player extends Entity {
         public boolean add(Item... items) {
             for (Item item : items) if (!add(item)) return false;
             return true;
+        }
+        /** At least the item's amount held. */
+        public boolean containsItem(Item item) {
+            boolean held = W.amount(item.getId()) >= item.getAmount();
+            W.emit("containsItem", item.getId(), item.getAmount(), held);
+            return held;
+        }
+        /** replace(null, slot, false): the slot's object (an event item placed there, else a new one) and the slot emptied. */
+        public Item replace(Item item, int slot, boolean fire) {
+            Integer id = W.slotId(slot);
+            W.emit("replace", slot);
+            Item old = null;
+            if (id != null) {
+                Item event = W.eventAt.get(slot);
+                old = event != null && event.getId() == id ? event : new Item(id);
+            }
+            W.clearSlot(slot);
+            W.eventAt.remove(slot);
+            return old;
+        }
+        public void update() { W.emit("update"); }
+        /** The slot's item, or a new Item(0). */
+        public Item getNew(int slot) {
+            Integer id = W.slotId(slot);
+            W.emit("getNew", slot, id == null ? 0 : id);
+            return id == null ? new Item(0) : new Item(id);
+        }
+        /** The first empty slot of 28, or -1. */
+        public int freeSlot() {
+            int free = -1;
+            for (int i = 0; i < 28; i++) if (W.slotId(i) == null) { free = i; break; }
+            W.emit("freeSlot", free);
+            return free;
         }
         /** The case's `space` (true without one). */
         public boolean hasSpaceFor(Item item) {

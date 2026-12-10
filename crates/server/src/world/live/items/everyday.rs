@@ -1173,6 +1173,7 @@ impl super::super::host::Live {
         let mut barb_spear = false;
         let mut bone_grinder = false;
         let mut spirit_shield = false;
+        let mut withitems: Vec<&str> = Vec::new();
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut leprechaun_interface = false;
         let mut silver_crafting = false;
@@ -1242,6 +1243,19 @@ impl super::super::host::Live {
             }
             if name == crate::world::skill_items::spirit_shield::CLASS {
                 spirit_shield = true;
+            }
+            {
+                use crate::world::skill_items::withitem as w;
+                if [
+                    w::CALQUAT_CLASS,
+                    w::WATERMELON_CLASS,
+                    w::HAY_SACK_CLASS,
+                    w::OIL_ROD_CLASS,
+                ]
+                .contains(&name)
+                {
+                    withitems.push(name);
+                }
             }
             if name == crate::world::crafting_wares::BATTLESTAFF_CLASS {
                 battlestaff = true;
@@ -1570,6 +1584,11 @@ impl super::super::host::Live {
             // SpiritShieldBlessListener.defineListeners (super::skill_items).
             self.define_spirit_shield_listener()?;
         }
+        for class in withitems {
+            // CalquatKeg, WatermelonOnSack, HaySackOnSpear and
+            // OilFishingRodListener (super::skill_items).
+            self.define_withitem_listener(class)?;
+        }
         if barbarian_mix {
             // BarbarianMixListener.defineListeners (super::herblore_tools):
             // scanned before the two other herblore listeners.
@@ -1792,6 +1811,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::skill_items::GrinderUse>().is_some() {
             return Some(self.grinder_on(0, player).map_err(bind));
+        }
+        if let Some(w) = f.value::<super::skill_items::WithItemUse>() {
+            return Some(self.withitem_use(w.0, player, used, with).map_err(bind));
         }
         if f.value::<super::skill_items::ShieldBless>().is_some() {
             return Some(self.spirit_shield_use(player, used, false).map_err(bind));

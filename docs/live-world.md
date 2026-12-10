@@ -1832,7 +1832,9 @@ reach with `dev = false`.
   (CauldronOfThunder, DragonPlatebody; the God Wars hole
   the rope listener's varbit belongs to is not ported either), the rest of
   `withnpc`
-  (docs/item-on-npc.md) and all of `withitem`. The two dog listeners and CiderOnForester have
+  (docs/item-on-npc.md) and the rest of `withitem` (CalquatKeg,
+  WatermelonOnSack, HaySackOnSpear, OilFishingRodListener and
+  GodswordHiltAttachPlugin are installed: docs/skill-items.md). The two dog listeners and CiderOnForester have
   no JVM corpus (docs/item-on-npc.md). Of `world::gathering` (verified
   by its corpus) the listeners are installed:
   `WoodcuttingSkillPulse`, started by an axe used on a tree;

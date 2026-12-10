@@ -28,6 +28,8 @@ public final class Oracle {
     private static final java.util.Map<String, DialoguePlugin> DIALOGUES = new java.util.LinkedHashMap<>();
     /** The dialogue the case opened last. */
     private static DialoguePlugin dialogue;
+    private static final content.global.handlers.item.GodswordDismantlePlugin DISMANTLE =
+        new content.global.handlers.item.GodswordDismantlePlugin();
     private static final content.region.morytania.phas.handlers.TokenCollectOption TOKEN =
         new content.region.morytania.phas.handlers.TokenCollectOption();
 
@@ -36,6 +38,7 @@ public final class Oracle {
         JSONParser parser = new JSONParser();
         PLUGINS.put("pickaxe", new PickaxeRepairPlugin());
         PLUGINS.put("granite", new GraniteSplittingPlugin());
+        PLUGINS.put("hilt", new content.global.handlers.item.withitem.GodswordHiltAttachPlugin());
         for (java.util.Map.Entry<String, UseWithHandler> e : PLUGINS.entrySet()) {
             W.trace = new JSONArray();
             Object instance = e.getValue().newInstance(null);
@@ -77,10 +80,24 @@ public final class Oracle {
             }
             return true;
         };
+        {
+            // GodswordDismantlePlugin.newInstance(null): its handler put on the four godswords.
+            W.trace = new JSONArray();
+            Object instance = DISMANTLE.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("dismantle");
+            row.add(instance == DISMANTLE);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
         new AmmoMouldOnFurnace().defineListeners();
         new content.global.skill.smithing.BarbSpearListener().defineListeners();
         new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
         new content.global.handlers.item.withobject.SpiritShieldBlessListener().defineListeners();
+        new content.global.handlers.item.withitem.CalquatKeg().defineListeners();
+        new content.global.handlers.item.withitem.WatermelonOnSack().defineListeners();
+        new content.global.handlers.item.withitem.HaySackOnSpear().defineListeners();
+        new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -146,6 +163,18 @@ public final class Oracle {
         return results;
     }
 
+    private static Item slotted(JSONArray a) {
+        if (a == null) return null;
+        Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+        int slot = ((Number) a.get(2)).intValue();
+        item.setSlot(slot);
+        if (slot >= 0 && slot < 28) {
+            Integer id = W.slotId(slot);
+            if (id != null && id == item.getId()) W.eventAt.put(slot, item);
+        }
+        return item;
+    }
+
     private static String failure(RuntimeException e) {
         if (e instanceof NullPointerException) return "Null";
         if (e instanceof ClassCastException) return "Cast";
@@ -204,6 +233,36 @@ public final class Oracle {
                     if (u && w) return r.use.invoke(PLAYER, new Item(used), with);
                 }
                 return "unhandled";
+            }
+            case "useItem": {
+                // InteractionListeners.run with two items: get(used, with), else flipped (an item's amount second).
+                JSONArray a = (JSONArray) op.get("used"), b = (JSONArray) op.get("with");
+                Item ua = new Item(((Number) a.get(0)).intValue(), a.size() > 1 ? ((Number) a.get(1)).intValue() : 1);
+                Item ub = new Item(((Number) b.get(0)).intValue(), b.size() > 1 ? ((Number) b.get(1)).intValue() : 1);
+                Item[][] orders = { { ua, ub }, { ub, ua } };
+                for (Item[] pair : orders) {
+                    for (W.Registration r : W.registrations) {
+                        if (!r.type.equals("ITEM")) continue;
+                        boolean u = false, w = false;
+                        for (int i : r.used) u |= i == pair[0].getId();
+                        for (int i : r.with) w |= i == pair[1].getId();
+                        if (u && w) return r.use.invoke(PLAYER, pair[0], pair[1]);
+                    }
+                }
+                return "unhandled";
+            }
+            case "slotted": {
+                // UseWithHandler.handle of the named plugin with two slotted items ([id, amount, slot]; used may be null);
+                // an item whose slot holds its id is that slot's object.
+                W.eventAt.clear();
+                Item used = slotted((JSONArray) op.get("used"));
+                Item base = slotted((JSONArray) op.get("with"));
+                return PLUGINS.get((String) op.get("plugin")).handle(new NodeUsageEvent(PLAYER, 0, used, base));
+            }
+            case "dismantle": {
+                W.eventAt.clear();
+                Item item = slotted((JSONArray) op.get("item"));
+                return DISMANTLE.handle(PLAYER, item, (String) op.get("option"));
             }
             case "create":
                 if (W.handler == null) return "no handler";

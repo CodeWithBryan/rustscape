@@ -67,6 +67,24 @@ what must be preserved.
   Without the amulet of ghostspeak PhasmatysZone opens the dialogue by the
   NPC's id with the NPC alone (docs/live-world-zones.md), so "Collect"
   then reaches the dialogue's Talk-to branches, not TokenCollectOption.
+- CalquatKeg answers true whether or not the fruit is removed (the knife
+  stays); WatermelonOnSack checks the static Farming level 23 and stops at
+  the first failed removal or addition; HaySackOnSpear removes the spear
+  after the stabbed sack's message, whatever that removal answers;
+  OilFishingRodListener's two anonymous pulses run with delay 1 and always
+  answer false (the pulse manager keeps them until something stops them):
+  the oil's works on its second `pulse()` (removing the event's two items,
+  then adding the vial and the oily rod), the snail's (started only with a
+  sample bottle held) animates on its first and takes the snail and the
+  bottle on its fourth, adding the slime whatever that answers. GodswordHiltAttachPlugin answers false on a null used
+  item, on either item not held (`containsItem` with its amount) and when
+  the first slot's `replace(null, slot, false)` does not give back that
+  very item object (then `update()`), without trying the second slot; the
+  hilt id minus 8 is the godsword, "a"/"an" is `StringUtils.isPlusN` of
+  its name ("an Hilted sword"). GodswordDismantlePlugin answers true
+  always, ignores a negative slot or a slot holding another id
+  (`getNew(slot)`, which throws past the container), needs one free slot
+  and adds the blade and the hilt in one `add(...)` whatever it answers.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -91,6 +109,8 @@ what must be preserved.
 | `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
 | `content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java`, `content/region/morytania/phas/handlers/TokenCollectOption.java` | `ghost::{open, handle, collect}` | the dialogue plugin `GhostDialogue` (key 1686, init in the scan's order), the handler put on NPC 1686's definition as "option:collect" (`run_content_npc_handler` -> `Live::token_collect`), PhasmatysZone's ghost branch (`Ctx::phasmatys_ghost`, items.rs) |
 | `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
+| `content/global/handlers/item/withitem/CalquatKeg.kt`, `WatermelonOnSack.kt`, `HaySackOnSpear.kt`, `OilFishingRodListener.kt` | `withitem::{calquat, watermelon, hay_sack, oil_rod, snail}`, `withitem::ItemPulse` | each `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), the oil and snail pulses on the player's pulse manager (`run_ecto_pulse`, delay 1) |
+| `content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java`, `content/global/handlers/item/GodswordDismantlePlugin.java` | `godsword::{attach, dismantle}`, `HILTS`, `BLADE`, `GODSWORDS` | `UseWithHandler` on the blade 11690 (ITEM_TYPE), allowed nodes the four hilts, handler id 63, the event's item objects compared by identity; "option:dismantle" put on the four godswords' definitions (`GodswordDismantle`, items.rs) |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -103,7 +123,9 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
 - `fixtures/skill-items/oracle.jsonl` is recorded from the unmodified
   sources over a recording world (oracle/skill-items: Player, the inventory
   as a map of amounts with a declared `free` and `room`, the packet
-  dispatch, `playAudio` and `UseWithHandler.addHandler` are adapters). Its
+  dispatch, `playAudio` and `UseWithHandler.addHandler` are adapters; for
+  the godsword plugins the case's `slots` stand for the inventory's slots,
+  an event item being its slot's object when the slot holds its id). Its
   scope is in the provenance. It establishes each handler's calls and their
   order and what `newInstance` registers; it does not establish
   `UseWithHandler.run`, the original Container arithmetic or any live
@@ -150,6 +172,13 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   dialogue explorer topic `ghost-disciple-dialogue`
   (crates/headless/explore) walks every branch on the ground floor and
   upstairs (22 paths, worst ok).
+  `withitems` makes the calquat keg (fruit on knife), the stabbed hay sack
+  (sack on bronze spear), the scarecrow (Farming 23, the watermelon on the
+  stabbed sack), the oily fishing rod (with the vial back) and the
+  blamish snail slime (thin snail on pestle and mortar), with their
+  messages. `hiltman` uses the Armadyl hilt on the godsword blade ("an
+  Armadyl godsword"), dismantles it (its third option) into blade and
+  hilt, and uses the blade on the hilt for the godsword again.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

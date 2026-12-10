@@ -4,8 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, granite,
-    pickaxe, spirit_shield,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, godsword,
+    granite, pickaxe, spirit_shield, withitem,
 };
 use serde_json::{Map, Value, json};
 
@@ -24,6 +24,8 @@ pub struct World {
     action: Option<(i32, i32)>,
     /// Whether the ghost disciple's `npc` field holds the NPC.
     ghost_npc: bool,
+    /// The event items in their slots, by slot.
+    event_at: std::collections::HashMap<i32, godsword::EventItem>,
 }
 
 #[derive(Clone)]
@@ -37,6 +39,7 @@ enum Pulse {
     Spear(barb_spear::SpearPulse),
     Grinder(ecto::GrinderPulse),
     Ecto(ecto::EctoplasmPulse),
+    Item(withitem::ItemPulse),
 }
 
 fn bits(v: f64) -> String {
@@ -458,6 +461,68 @@ impl items::Host for World {
         self.emit(json!(["player", lines]));
         Ok(())
     }
+    fn stat_level(&mut self, skill: i32) -> Result<i32> {
+        let level = self
+            .state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(1) as i32;
+        self.emit(json!(["getStatLevel", skill, level]));
+        Ok(level)
+    }
+    fn animator_animate(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["animatorAnimate", id]));
+        Ok(())
+    }
+    fn run_item_pulse(&mut self, pulse: withitem::ItemPulse) -> Result<()> {
+        self.emit(json!(["pulse", "anonymous", 1]));
+        self.pulse = Some(Pulse::Item(pulse));
+        self.pulses.push(Pulse::Item(pulse));
+        Ok(())
+    }
+    fn contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let held = self.held(id) >= amount as i64;
+        self.emit(json!(["containsItem", id, amount, held]));
+        Ok(held)
+    }
+    fn replace_null_is(&mut self, item: godsword::EventItem) -> Result<bool> {
+        let slot = item.2;
+        let id = self.slot_id_of(slot)?;
+        self.emit(json!(["replace", slot]));
+        let same = id.is_some_and(|id| {
+            self.event_at
+                .get(&slot)
+                .is_some_and(|e| e.0 == id && *e == item)
+        });
+        if let Some(Value::Array(slots)) = self.state.get_mut("slots")
+            && let Some(v) = slots.get_mut(slot as usize)
+        {
+            *v = Value::Null;
+        }
+        self.event_at.remove(&slot);
+        Ok(same)
+    }
+    fn update_inventory(&mut self) -> Result<()> {
+        self.emit(json!(["update"]));
+        Ok(())
+    }
+    fn slot_id(&mut self, slot: i32) -> Result<i32> {
+        let id = self.slot_id_of(slot)?.unwrap_or(0);
+        self.emit(json!(["getNew", slot, id]));
+        Ok(id)
+    }
+    fn free_slot(&mut self) -> Result<i32> {
+        let mut free = -1;
+        for i in 0..28 {
+            if self.slot_id_of(i)?.is_none() {
+                free = i;
+                break;
+            }
+        }
+        self.emit(json!(["freeSlot", free]));
+        Ok(free)
+    }
     fn open_disciple_collect(&mut self) -> Result<()> {
         // interpreter.open(1686, npc, true): newInstance, then open.
         self.emit(json!(["open", ghost::NPC, 2]));
@@ -470,6 +535,35 @@ impl items::Host for World {
             self.dialogue = None;
         }
         Ok(())
+    }
+}
+
+impl World {
+    /// The case's `slots` padded to 28; out of range is the array's
+    /// ArrayIndexOutOfBoundsException.
+    fn slot_id_of(&self, slot: i32) -> Result<Option<i32>> {
+        if !(0..28).contains(&slot) {
+            return Err(Error::Index);
+        }
+        Ok(self
+            .state
+            .get("slots")
+            .and_then(|s| s.get(slot as usize))
+            .and_then(Value::as_i64)
+            .map(|v| v as i32))
+    }
+    /// An `[id, amount, slot]` event item, placed as its slot's object when
+    /// the slot holds its id.
+    fn slotted(&mut self, v: &Value) -> Option<godsword::EventItem> {
+        let a = v.as_array()?;
+        let n = |i: usize| a[i].as_i64().unwrap() as i32;
+        let item = (n(0), n(1), n(2));
+        if let Ok(Some(id)) = self.slot_id_of(item.2)
+            && id == item.0
+        {
+            self.event_at.insert(item.2, item);
+        }
+        Some(item)
     }
 }
 
@@ -502,6 +596,17 @@ fn registrations() -> Value {
     json!([
         pickaxe,
         granite,
+        [
+            "hilt",
+            true,
+            godsword::HILTS,
+            [[
+                "addHandler",
+                godsword::BLADE,
+                ITEM_TYPE,
+                "GodswordHiltAttachPlugin"
+            ]]
+        ],
         ["shield", [anvil::SHIELD_KEY]],
         ["godsword", [anvil::GODSWORD_KEY]],
         ["ghost", [ghost::NPC]],
@@ -514,6 +619,19 @@ fn registrations() -> Value {
                 ghost::HANDLER_KEY,
                 "TokenCollectOption"
             ]]
+        ],
+        [
+            "dismantle",
+            true,
+            godsword::GODSWORDS
+                .iter()
+                .map(|g| json!([
+                    "itemHandler",
+                    g,
+                    "option:dismantle",
+                    "GodswordDismantlePlugin"
+                ]))
+                .collect::<Vec<_>>()
         ],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
         ["on", "SCENERY", ecto::GRINDER, ["wind"]],
@@ -557,6 +675,31 @@ fn registrations() -> Value {
                 .map(|s| s.0)
                 .collect::<Vec<_>>(),
             spirit_shield::ANVILS
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::CALQUAT_FRUIT],
+            [withitem::KNIFE]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::STABBED_SACK],
+            [withitem::WATERMELON]
+        ],
+        ["onUseWith", "ITEM", [withitem::HAY_SACK], [withitem::SPEAR]],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::BLAMISH_OIL],
+            [withitem::FISHING_ROD]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::THIN_SNAIL],
+            [withitem::PESTLE]
         ]
     ])
 }
@@ -600,6 +743,43 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 && spirit_shield::ANVILS.contains(&n(0))
             {
                 return Ok(json!(spirit_shield::attach(world, (used, 1))?));
+            }
+            Ok(json!("unhandled"))
+        }
+        "slotted" => {
+            world.event_at.clear();
+            let used = world.slotted(&op["used"]);
+            let base = world.slotted(&op["with"]).unwrap();
+            Ok(json!(godsword::attach(world, used, base)?))
+        }
+        "dismantle" => {
+            world.event_at.clear();
+            let item = world.slotted(&op["item"]).unwrap();
+            Ok(json!(godsword::dismantle(world, item)?))
+        }
+        "useItem" => {
+            // InteractionListeners.run with two items: the pair as
+            // registered, else flipped (each item with its amount).
+            let item = |k: &str| {
+                let v = &op[k];
+                (
+                    v[0].as_i64().unwrap() as i32,
+                    v.get(1).and_then(Value::as_i64).unwrap_or(1) as i32,
+                )
+            };
+            let (a, b) = (item("used"), item("with"));
+            for (used, with) in [(a, b), (b, a)] {
+                let handled = match (used.0, with.0) {
+                    (withitem::CALQUAT_FRUIT, withitem::KNIFE) => withitem::calquat(world)?,
+                    (withitem::STABBED_SACK, withitem::WATERMELON) => withitem::watermelon(world)?,
+                    (withitem::HAY_SACK, withitem::SPEAR) => withitem::hay_sack(world, used)?,
+                    (withitem::BLAMISH_OIL, withitem::FISHING_ROD) => {
+                        withitem::oil_rod(world, used, with)?
+                    }
+                    (withitem::THIN_SNAIL, withitem::PESTLE) => withitem::snail(world)?,
+                    _ => continue,
+                };
+                return Ok(json!(handled));
             }
             Ok(json!("unhandled"))
         }
@@ -650,6 +830,11 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     (done, p.delay())
                 }
                 Pulse::Ecto(p) => (p.pulse(world), 3),
+                Pulse::Item(mut p) => {
+                    let done = p.pulse(world);
+                    world.pulses[i] = Pulse::Item(p);
+                    (done, 1)
+                }
                 Pulse::Ammo(mut p) => {
                     let done = p.pulse(world);
                     world.pulses[i] = Pulse::Ammo(p);
@@ -782,6 +967,7 @@ pub fn replay(case: &Value) -> Value {
         pulses: Vec::new(),
         action: None,
         ghost_npc: false,
+        event_at: Default::default(),
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

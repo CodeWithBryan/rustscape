@@ -12,6 +12,8 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     ectofuntus_part(address, saves).await;
     spirit_shield_part(address, saves).await;
     ghost_disciple_part(address, saves).await;
+    withitem_part(address, saves).await;
+    godsword_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -804,5 +806,130 @@ async fn ghost_disciple_part(address: std::net::SocketAddr, saves: &std::path::P
         "ghost disciple: 15 tokens for three charges, none on Collect after, the fountain without the amulet"
     );
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// CalquatKeg, HaySackOnSpear, WatermelonOnSack and OilFishingRodListener
+/// (world::skill_items::withitem): a calquat fruit on a knife makes the
+/// keg, a hay sack on a bronze spear the stabbed sack, which with a
+/// watermelon (Farming 23) is the scarecrow and 25 Farming xp; blamish oil on
+/// a fishing rod gives the oily rod and a vial on the pulse's second tick,
+/// a thin snail ground with a sample bottle the slime on its fourth.
+async fn withitem_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let items = [
+        (0, 5980, 1),
+        (1, 946, 1),
+        (2, 6057, 1),
+        (3, 1237, 1),
+        (4, 5982, 1),
+        (5, 1582, 1),
+        (6, 307, 1),
+        (7, 3363, 1),
+        (8, 233, 1),
+        (9, 3377, 1),
+    ];
+    write_save_with(
+        &saves.join("players"),
+        "traceone",
+        "withitems",
+        [3222, 3218, 0],
+        &items,
+        |save| {
+            save["skills"][19]["static"] = Value::String("23".into());
+            save["skills"][19]["dynamic"] = Value::String("23".into());
+        },
+    );
+    let mut one = enter(address, "withitems").await;
+    let slot = |c: &Client, id: i32| c.slot_of(93, id).unwrap_or_else(|| panic!("no item {id}"));
+    let from = one.messages.len();
+    let (a, b) = (slot(&one, 5980), slot(&one, 946));
+    one.send(use_item_on_item(5980, a, 946, b)).await;
+    one.until_pinging(Duration::from_secs(10), "the calquat keg", |c| {
+        count(c, 5769) == 1 && count(c, 5980) == 0
+    })
+    .await;
+    let (a, b) = (slot(&one, 6057), slot(&one, 1237));
+    one.send(use_item_on_item(6057, a, 1237, b)).await;
+    one.until_pinging(Duration::from_secs(10), "the stabbed hay sack", |c| {
+        count(c, 6058) == 1 && count(c, 6057) == 0 && count(c, 1237) == 0
+    })
+    .await;
+    let (a, b) = (slot(&one, 6058), slot(&one, 5982));
+    one.send(use_item_on_item(6058, a, 5982, b)).await;
+    one.until_pinging(Duration::from_secs(10), "the scarecrow", |c| {
+        count(c, 6059) == 1 && count(c, 6058) == 0 && count(c, 5982) == 0
+    })
+    .await;
+    let (a, b) = (slot(&one, 1582), slot(&one, 307));
+    one.send(use_item_on_item(1582, a, 307, b)).await;
+    one.until_pinging(Duration::from_secs(10), "the oily fishing rod", |c| {
+        count(c, 1585) == 1 && count(c, 229) == 1 && count(c, 307) == 0
+    })
+    .await;
+    let (a, b) = (slot(&one, 3363), slot(&one, 233));
+    one.send(use_item_on_item(3363, a, 233, b)).await;
+    one.until_pinging(Duration::from_secs(10), "the snail slime", |c| {
+        count(c, 1581) == 1 && count(c, 3363) == 0 && count(c, 3377) == 0
+    })
+    .await;
+    for line in [
+        "You stab the hay sack with a bronze spear",
+        "You stab the watermelon on top of the spear, finishing your scarecrow",
+        "You rub the oil into the fishing rod.",
+    ] {
+        assert!(said(&one, from, line), "withitems: {line:?}");
+    }
+    eprintln!("withitem: calquat keg, stabbed sack, scarecrow, oily rod, snail slime");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// GodswordHiltAttachPlugin and GodswordDismantlePlugin
+/// (world::skill_items::godsword): `hiltman` uses the Armadyl hilt on the
+/// blade and gets the Armadyl godsword, dismantles it (its third option)
+/// into the blade and hilt, then uses the blade on the hilt (the plugin is
+/// keyed by the blade) for the godsword again.
+async fn godsword_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "hiltman",
+        [3222, 3218, 0],
+        &[(0, 11702, 1), (1, 11690, 1)],
+    );
+    let mut one = enter(address, "hiltman").await;
+    one.until_pinging(Duration::from_secs(10), "the hilt", |c| {
+        count(c, 11702) == 1
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(11702, 0, 11690, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the godsword", |c| {
+        count(c, 11694) == 1 && count(c, 11702) == 0 && count(c, 11690) == 0
+    })
+    .await;
+    let slot = one.slot_of(93, 11694).unwrap();
+    one.send(item_option3(11694, slot)).await;
+    one.until_pinging(Duration::from_secs(10), "the dismantled godsword", |c| {
+        count(c, 11694) == 0 && count(c, 11702) == 1 && count(c, 11690) == 1
+    })
+    .await;
+    let (blade, hilt) = (
+        one.slot_of(93, 11690).unwrap(),
+        one.slot_of(93, 11702).unwrap(),
+    );
+    one.send(use_item_on_item(11690, blade, 11702, hilt)).await;
+    one.until_pinging(Duration::from_secs(10), "the godsword again", |c| {
+        count(c, 11694) == 1 && count(c, 11702) == 0 && count(c, 11690) == 0
+    })
+    .await;
+    for line in [
+        "You attach the hilt to the blade and make an Armadyl godsword.",
+        "You detach the hilt from the blade.",
+    ] {
+        assert!(said(&one, from, line), "hiltman: {line:?}");
+    }
+    eprintln!("hiltman: attached, dismantled and reattached the Armadyl godsword");
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -45,6 +45,12 @@ UNMODIFIED = [
     "content/global/handlers/item/withobject/SpiritShieldBlessListener.kt",
     "content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java",
     "content/region/morytania/phas/handlers/TokenCollectOption.java",
+    "content/global/handlers/item/withitem/CalquatKeg.kt",
+    "content/global/handlers/item/withitem/WatermelonOnSack.kt",
+    "content/global/handlers/item/withitem/HaySackOnSpear.kt",
+    "content/global/handlers/item/withitem/OilFishingRodListener.kt",
+    "content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java",
+    "content/global/handlers/item/GodswordDismantlePlugin.java",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -114,7 +120,12 @@ SCOPE = (
     "GhostDiscipleDialogue and TokenCollectOption are compiled unchanged; the plugin's npc/player/options (recorded, "
     "the npc's null field marked), DialogueInterpreter.open (recorded, then the key's plugin opened as the original "
     "interpreter does), hasSpaceFor (the case's `space`), the player's plane (the case's `z`), NPCDefinition's "
-    "handler map, OptionHandler and the NPC are adapters."
+    "handler map, OptionHandler and the NPC are adapters. "
+    "CalquatKeg, WatermelonOnSack, HaySackOnSpear and OilFishingRodListener are compiled unchanged; getStatLevel (the "
+    "case's `levels`) and the player's Animator are adapters, and the driver's `useItem` looks the pair up as "
+    "InteractionListeners.run does (as registered, else flipped). GodswordHiltAttachPlugin and GodswordDismantlePlugin "
+    "are compiled unchanged; the inventory's containsItem, replace (the case's `slots`: an event item is its slot's "
+    "object when the slot holds its id), update, getNew and freeSlot, and ItemDefinition's handler map are adapters."
 )
 
 

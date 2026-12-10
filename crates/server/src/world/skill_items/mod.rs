@@ -8,8 +8,9 @@
 //! `BarbSpearPulse` ([`barb_spear`]), and the Ectofuntus's
 //! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
 //! worship ([`ecto`]), `SpiritShieldBlessListener` ([`spirit_shield`]),
-//! and the ghost disciple's `GhostDiscipleDialogue` and
-//! `TokenCollectOption` ([`ghost`]).
+//! the ghost disciple's `GhostDiscipleDialogue` and `TokenCollectOption`
+//! ([`ghost`]), small item-on-item listeners ([`withitem`]) and the
+//! godsword's hilts ([`godsword`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -21,9 +22,11 @@ pub mod anvil;
 pub mod barb_spear;
 pub mod ecto;
 pub mod ghost;
+pub mod godsword;
 pub mod granite;
 pub mod pickaxe;
 pub mod spirit_shield;
+pub mod withitem;
 
 /// A failure of a handler.
 #[derive(Debug, Clone, PartialEq)]
@@ -188,6 +191,23 @@ pub trait Host {
     fn disciple_player(&mut self, lines: &[&str]) -> Result<()>;
     /// TokenCollectOption's `interpreter.open(1686, npc, true)`.
     fn open_disciple_collect(&mut self) -> Result<()>;
+    /// ContentAPI `getStatLevel(player, skill)`.
+    fn stat_level(&mut self, skill: i32) -> Result<i32>;
+    /// `player.animator.animate(Animation(id))`.
+    fn animator_animate(&mut self, id: i32) -> Result<()>;
+    /// `player.pulseManager.run(pulse)` of an OilFishingRodListener pulse.
+    fn run_item_pulse(&mut self, pulse: withitem::ItemPulse) -> Result<()>;
+    /// `player.inventory.containsItem(Item(id, amount))`.
+    fn contains_item(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `player.inventory.replace(null, item.slot, false) == item`: the slot
+    /// emptied, and whether the object it held was that event item.
+    fn replace_null_is(&mut self, item: godsword::EventItem) -> Result<bool>;
+    /// `player.inventory.update()`.
+    fn update_inventory(&mut self) -> Result<()>;
+    /// `player.inventory.getNew(slot).id`.
+    fn slot_id(&mut self, slot: i32) -> Result<i32>;
+    /// `player.inventory.freeSlot()`.
+    fn free_slot(&mut self) -> Result<i32>;
 }
 
 /// `Skills.SMITHING`.
