@@ -16,10 +16,13 @@
   "content.global.skill.runecrafting.abyss.DarkMageDialogue": "kit: content::global::dark_mage_dialogue",
   "content.global.skill.runecrafting.abyss.ZamorakMageDialogue": "kit: content::global::zamorak_mage_dialogue",
   "content.global.skill.slayer.SlayerMasterDialogue": "kit: content::global::slayer_master_dialogue",
+  "content.global.skill.smithing.DragonShieldDialogue": "skill_items::anvil (live)",
+  "content.minigame.puropuro.ElnockInquisitorDialogue": "kit: content::minigame::elnock_inquisitor_dialogue",
   "content.minigame.puropuro.FairyAerykaDialogue": "kit: content::minigame::fairy_aeryka_dialogue",
   "content.minigame.puropuro.WanderingImplingDialogue": "kit: content::minigame::wandering_impling_dialogue",
   "content.region.asgarnia.dialogue.TannerDialogue": "kit: content::asgarnia::tanner_dialogue",
   "content.region.asgarnia.taverley.dialogue.PikkupstixDialogue": "kit: content::taverley::pikkupstix_dialogue",
+  "content.region.asgarnia.trollheim.handlers.gwd.GodswordDialogue": "skill_items::anvil (live)",
   "content.region.desert.alkharid.dialogue.EllisDialogue": "kit: content::alkharid::ellis_dialogue",
   "content.region.kandarin.pisc.dialogue.MathiasFlaconryDialogue": "kit: content::pisc::mathias_flaconry_dialogue",
   "content.region.kandarin.quest.barbariantraining.OttoGodblessedDialogueFile": "dialogue_dsl::otto (live)",
@@ -53,17 +56,17 @@
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1205,
+  "not_ported": 1202,
   "status": {
-   "other": 286,
+   "other": 283,
    "plain": 417,
    "quest": 502
   },
   "reach": {
-   "kit": 723,
+   "kit": 722,
    "kit (args)": 66,
    "kit (from a plugin)": 153,
-   "kit (key)": 52,
+   "kit (key)": 50,
    "listener-layer": 70,
    "other-opener": 141
   },
@@ -88,8 +91,8 @@
    "batch": "Everyday verbs",
    "alone": 22,
    "with_quests": 28,
-   "partly": 129,
-   "total": 151,
+   "partly": 127,
+   "total": 149,
    "note": "inventory/bank/equipment reads and changes (ContentAPI inInventory/addItem/removeItem/...; the Java getInventory() chains beyond the tutors' five)"
   },
   {
@@ -97,8 +100,8 @@
    "batch": "Case by case",
    "alone": 17,
    "with_quests": 6,
-   "partly": 83,
-   "total": 100,
+   "partly": 82,
+   "total": 99,
    "note": "members no rule recognizes yet (listed per class; add a rule)"
   },
   {
@@ -115,8 +118,8 @@
    "batch": "Shops, banks and capes",
    "alone": 9,
    "with_quests": 1,
-   "partly": 7,
-   "total": 16,
+   "partly": 6,
+   "total": 15,
    "note": "Skillcape.purchase/isMaster and trimming (Harlan's purchase is a named refusal today)"
   },
   {
@@ -178,8 +181,8 @@
    "batch": "Everyday verbs",
    "alone": 4,
    "with_quests": 4,
-   "partly": 60,
-   "total": 64,
+   "partly": 59,
+   "total": 63,
    "note": "opening/closing interfaces, overlays, component text"
   },
   {
@@ -214,8 +217,8 @@
    "batch": "Everyday verbs",
    "alone": 3,
    "with_quests": 0,
-   "partly": 24,
-   "total": 27,
+   "partly": 23,
+   "total": 26,
    "note": "saved activity/global data (getSavedData, getGlobalData)"
   },
   {
@@ -286,8 +289,8 @@
    "batch": "Activities and events",
    "alone": 1,
    "with_quests": 1,
-   "partly": 15,
-   "total": 16,
+   "partly": 14,
+   "total": 15,
    "note": "a dialogue registering listeners or plugins itself"
   },
   {
@@ -421,8 +424,8 @@
    "batch": "Everyday verbs",
    "alone": 0,
    "with_quests": 0,
-   "partly": 71,
-   "total": 71,
+   "partly": 69,
+   "total": 69,
    "note": "player locks (lock, unlock, lockInteractions)"
   },
   {
@@ -484,8 +487,8 @@
    "batch": "Everyday verbs",
    "alone": 0,
    "with_quests": 0,
-   "partly": 14,
-   "total": 14,
+   "partly": 13,
+   "total": 13,
    "note": "item/NPC/scenery definitions and product tables read for their values"
   },
   {
@@ -493,8 +496,8 @@
    "batch": "Everyday verbs",
    "alone": 0,
    "with_quests": 0,
-   "partly": 11,
-   "total": 11,
+   "partly": 10,
+   "total": 10,
    "note": "ContentAPI sendMessage and other messages beyond the dialogue host's"
   },
   {
@@ -832,10 +835,10 @@
     "varps"
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
-   "alone": 61,
-   "unlocked_in_order": 152,
-   "cumulative": 370,
-   "touches": 372
+   "alone": 60,
+   "unlocked_in_order": 151,
+   "cumulative": 369,
+   "touches": 369
   },
   {
    "batch": "NPCs and the world",
@@ -850,7 +853,7 @@
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 15,
    "unlocked_in_order": 108,
-   "cumulative": 478,
+   "cumulative": 477,
    "touches": 194
   },
   {
@@ -859,8 +862,8 @@
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
    "unlocked_in_order": 78,
-   "cumulative": 556,
-   "touches": 134
+   "cumulative": 555,
+   "touches": 133
   },
   {
    "batch": "Travel",
@@ -870,7 +873,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 12,
    "unlocked_in_order": 63,
-   "cumulative": 619,
+   "cumulative": 618,
    "touches": 74
   },
   {
@@ -884,9 +887,9 @@
    ],
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
-   "unlocked_in_order": 53,
-   "cumulative": 672,
-   "touches": 61
+   "unlocked_in_order": 52,
+   "cumulative": 670,
+   "touches": 60
   },
   {
    "batch": "Diaries and emotes",
@@ -897,7 +900,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 8,
    "unlocked_in_order": 49,
-   "cumulative": 721,
+   "cumulative": 719,
    "touches": 50
   },
   {
@@ -910,9 +913,9 @@
    ],
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 23,
-   "unlocked_in_order": 39,
-   "cumulative": 760,
-   "touches": 41
+   "unlocked_in_order": 38,
+   "cumulative": 757,
+   "touches": 40
   },
   {
    "batch": "Skills and systems",
@@ -927,7 +930,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 5,
    "unlocked_in_order": 28,
-   "cumulative": 788,
+   "cumulative": 785,
    "touches": 28
   }
  ],
@@ -11514,7 +11517,7 @@
    ],
    "quests": [],
    "status": "other:locks+skillcapes",
-   "ported": "",
+   "ported": "skill_items::anvil (live)",
    "kit": "kit (key)",
    "in_flight": ""
   },
@@ -14782,7 +14785,7 @@
    ],
    "quests": [],
    "status": "other:containers+definitions+interfaces+messages+plugin-registration+saved-data+unclassified",
-   "ported": "",
+   "ported": "kit: content::minigame::elnock_inquisitor_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -25818,7 +25821,7 @@
    ],
    "quests": [],
    "status": "other:containers+locks",
-   "ported": "",
+   "ported": "skill_items::anvil (live)",
    "kit": "kit (key)",
    "in_flight": ""
   },
@@ -148623,7 +148626,7 @@
    "option_handlers": [
     "trade: content/minigame/puropuro/PuroPuroPlugin.java"
    ],
-   "status": "other:containers+definitions+interfaces+messages+plugin-registration+saved-data+unclassified"
+   "status": "ported"
   },
   {
    "id": 6072,

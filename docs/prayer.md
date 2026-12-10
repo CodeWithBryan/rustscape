@@ -217,7 +217,8 @@ attackability and `isPlaying`.
 
 ## Not ported
 
-Prayer training (burying bones, altars, the ectofuntus), `SkillRestore`'s
+Prayer training here (burying bones, altars; the Ectofuntus is ported in
+docs/skill-items.md), `SkillRestore`'s
 prayer event hooks (rapid heal and rapid restore change restore timers
 there), `DeathTask.getContainers`'s protect-item count,
 `Player.getDragonfireProtection`, `Player.finalizeDeath` (which calls

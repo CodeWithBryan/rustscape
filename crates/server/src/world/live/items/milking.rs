@@ -133,6 +133,13 @@ impl Live {
             super::smelting::SMELT_HANDLER => {
                 Some(self.furnace_handle(player, &event.with).map_err(bind))
             }
+            // PickaxeRepairPlugin.handle and GraniteSplittingPlugin.handle
+            // (super::skill_items).
+            super::skill_items::PICKAXE_REPAIR_HANDLER
+            | super::skill_items::GRANITE_HANDLER
+            | super::skill_items::ECTOPLASM_HANDLER => {
+                Some(self.skill_item_handle(handler, player, event).map_err(bind))
+            }
             // SmithingPlugin.handle.
             super::smithing::SMITH_HANDLER => Some(self.anvil_use(player, event).map_err(bind)),
             // AmuletStringingPlugin.handle, ChiselLimestonePlugin.handle and
@@ -319,6 +326,10 @@ impl Live {
             }
             // GemCutPulse and ChiselLimestonePulse: SkillPulse.stop().
             if let Some(result) = self.crafting_tool_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // AmmoMouldOnFurnace's pulse: Pulse.stop().
+            if let Some(result) = self.skill_item_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // JewelleryPulse: SkillPulse.stop().

@@ -1,0 +1,1208 @@
+//! The skill-side item handlers in the live world (`world::skill_items`,
+//! whose library has the JVM corpus `fixtures/skill-items`; this binding
+//! has none): PickaxeRepairPlugin's and GraniteSplittingPlugin's
+//! `UseWithHandler` registrations, reached through `UseWithHandler.run`'s
+//! item-on-item pulse (super::use_with) and super::milking's
+//! `use_handler_handle`; DragonShieldDialogue and GodswordDialogue as
+//! dialogue plugins of the native interpreter (SmithingPlugin opens them by
+//! key, super::smithing).
+//!
+//! Joined: the canonical inventory (`freeSlots`, `contains`,
+//! `containItems`, `remove`, `add`, ContentAPI's `inInventory`, `removeItem`
+//! and `addItem`), the packet dispatch's message, the synth sound, the
+//! player's lock and animator, the experience (`addExperience`, `rewardXP`),
+//! the dialogue interpreter's `sendDialogue` and the plugin's `end()`.
+//! `SkillcapePerks.isActive` answers false by name (perks are not ported).
+//! AmmoMouldOnFurnace's `onUseWith` (a steel bar on a furnace) runs over
+//! the same host: the face, the quest stage (world::live::quests), the
+//! dynamic level, ContentAPI's dialogue and message, the one-option skill
+//! dialogue (`dialogue_dsl::skill`) and the anonymous Pulse on the player's
+//! pulse manager (STANDARD, `submitIndividualPulse`).
+use super::{
+    super::host::Live,
+    Ctx, Node, P,
+    everyday::Everyday,
+    woodcutting::{Bound, bind},
+};
+use crate::{
+    definitions::item::Shared,
+    pulses,
+    world::{
+        action_locks,
+        animation::{Animation, Priority},
+        combat_pulse,
+        dialogue::{self as d, NodeHandle, Plugin, PluginBody},
+        dialogue_dsl::skill::{Handler, HandlerBody, SkillDialogue},
+        interaction_listeners::{self as listeners, Function, FunctionKind},
+        packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
+        skill_items::{Error, Host, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe},
+    },
+};
+use rs09_protocol::game::updates;
+use std::sync::Mutex;
+
+/// The plugins' handler ids in this world (`UseWithHandler.handle`,
+/// super::milking's `use_handler_handle`).
+pub const PICKAXE_REPAIR_HANDLER: usize = 60;
+pub const GRANITE_HANDLER: usize = 61;
+/// EctoplasmFillPlugin's (defined by PhasmatysZone's `newInstance`).
+pub const ECTOPLASM_HANDLER: usize = 62;
+
+/// A UseWithHandler plugin of `install_skill_items`: its class, name,
+/// allowed nodes, keys, key type and handler id.
+type PluginRow = (
+    &'static str,
+    &'static str,
+    &'static [i32],
+    &'static [i32],
+    i32,
+    usize,
+);
+
+/// AmmoMouldOnFurnace's `onUseWith` reference.
+pub struct CannonballUse;
+impl crate::world::component_objects::NativeObject for CannonballUse {}
+/// The lambda's label.
+pub const CANNONBALL_LAMBDA: &str =
+    "content.global.handlers.item.withobject.AmmoMouldOnFurnace::cannonBallOnUseWithHandler";
+
+/// The cannonball pulses running in this world, with their player.
+#[derive(Default)]
+pub struct SkillItemsWorld {
+    pulses: Vec<(pulses::Handle, usize, ammo::CannonballPulse)>,
+    /// BarbSpearPulse's.
+    spears: Vec<(pulses::Handle, usize, barb_spear::SpearPulse)>,
+    /// BoneGrinderListener's and EctoplasmFillPlugin's.
+    ecto: Vec<(pulses::Handle, usize, EctoTask)>,
+}
+
+/// A running Ectofuntus pulse.
+#[derive(Clone, Copy)]
+enum EctoTask {
+    Grinder(ecto::GrinderPulse),
+    Ectoplasm(ecto::EctoplasmPulse),
+}
+
+/// BoneGrinderListener's `on` lambdas: fill, wind, status, empty.
+pub struct GrinderOn(pub u8);
+impl crate::world::component_objects::NativeObject for GrinderOn {}
+/// Its `onUseWith(SCENERY, LOADER, *boneIDs)` lambda.
+pub struct GrinderUse;
+impl crate::world::component_objects::NativeObject for GrinderUse {}
+/// The lambdas' labels.
+pub const GRINDER_LAMBDA: &str =
+    "content.region.morytania.phas.handlers.BoneGrinderListener::defineListeners";
+
+/// BarbSpearListener's `onUseWith` reference.
+pub struct SpearUse;
+impl crate::world::component_objects::NativeObject for SpearUse {}
+/// The lambda's label.
+pub const SPEAR_LAMBDA: &str = "content.global.skill.smithing.BarbSpearListener::defineListeners";
+
+fn fail(e: impl std::fmt::Debug) -> Error {
+    Error::Binding(format!("{e:?}"))
+}
+
+/// `skill_items::Host` over the live world, for one player.
+pub(super) struct ItemHost<'a> {
+    pub(super) live: &'a mut Live,
+    pub(super) p: P,
+    /// The dialogue plugin being handled (its `end()`).
+    pub(super) plugin: Option<Plugin<Live>>,
+}
+impl ItemHost<'_> {
+    fn node(&self) -> Node {
+        Node::Player(self.p.0.clone())
+    }
+    /// A ContentAPI call of the ported library on this player.
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::super::ported::content_api::LiveApi<'_>,
+            &super::super::ported::content_api::Node,
+        ) -> crate::world::content_api::Result<T>,
+    ) -> Result<T> {
+        let live = &mut *self.live;
+        let node = live.content_api_player(&self.p.0).map_err(fail)?;
+        live.with_content_api(|h| f(h, &node)).map_err(fail)
+    }
+}
+impl Host for ItemHost<'_> {
+    fn free_slots(&mut self) -> Result<i32> {
+        Ok(self
+            .live
+            .inner
+            .canonical(&self.p)
+            .player
+            .inventory()
+            .free_slots())
+    }
+    fn remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let item = everyday.native(id, amount);
+        let removed = everyday.remove_from_inventory(&node, &item);
+        self.live.inner.drain(&self.p);
+        removed.map_err(fail)
+    }
+    fn add(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let node = self.node();
+        let added = Everyday(Ctx(self.live)).add_to_inventory(&node, id, amount);
+        self.live.inner.drain(&self.p);
+        added.map_err(fail)
+    }
+    fn message(&mut self, text: &str) -> Result<()> {
+        self.live.inner.message(&self.p, text).map_err(fail)
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        // `Player.sendMessage`: the packet dispatch's.
+        self.live.inner.message(&self.p, text).map_err(fail)
+    }
+    fn play_audio(&mut self, id: i32) -> Result<()> {
+        // `playAudio(player, id)`: the synth sound, once, no delay.
+        self.live
+            .inner
+            .queue_native(&self.p, updates::synth_sound(id, 1, 0));
+        Ok(())
+    }
+    fn contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let player = &self.live.inner.canonical(&self.p).player;
+        Ok(player.inventory().contains(id, amount))
+    }
+    fn contain_items(&mut self, ids: &[i32]) -> Result<bool> {
+        let player = &self.live.inner.canonical(&self.p).player;
+        let inventory = player.inventory();
+        Ok(ids.iter().all(|&id| inventory.contains(id, 1)))
+    }
+    fn in_inventory(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // `player.inventory.contains(id, amount)`.
+        self.contains(id, amount)
+    }
+    fn remove_item(&mut self, id: i32) -> Result<bool> {
+        // `player.inventory.remove(Item(id))`.
+        self.remove(id, 1)
+    }
+    fn add_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        // `player.inventory.add(Item(id, amount))`.
+        self.add(id, amount)
+    }
+    fn reward_xp(&mut self, skill: i32, amount: f64) -> Result<()> {
+        // `player.skills.addExperience(skill, amount)`.
+        self.add_experience(skill, amount, None)
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.player_lock(ticks)
+    }
+    fn animate(&mut self, id: i32, _forced: bool) -> Result<()> {
+        self.player_animate(id)
+    }
+    fn player_lock(&mut self, ticks: i32) -> Result<()> {
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&self.p.0).map_err(fail)?;
+        locks
+            .lock(ticks, state, &mut action_locks::Clock)
+            .map_err(fail)
+    }
+    fn player_animate(&mut self, id: i32) -> Result<()> {
+        self.live
+            .entity_visualize(&self.p, Some(Animation::new(id)), None)
+            .map_err(fail)
+    }
+    fn add_experience(&mut self, skill: i32, xp: f64, player_mod: Option<bool>) -> Result<()> {
+        let added = combat_pulse::Host::add_experience(
+            self.live,
+            &self.p,
+            skill,
+            xp,
+            player_mod.unwrap_or(false),
+        );
+        self.live.inner.drain(&self.p);
+        added.map_err(fail)
+    }
+    fn perk_active(&mut self, _perk: &str) -> Result<bool> {
+        // The only perk these handlers ask for is BAREFISTED_SMITHING.
+        self.live.inner.not_ported.default_answer(
+            "SkillcapePerks.isActive(BAREFISTED_SMITHING) (skillcape perks off: false)",
+        );
+        Ok(false)
+    }
+    fn send_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        let lines: Vec<Vec<u16>> = lines.iter().map(|l| l.encode_utf16().collect()).collect();
+        let interpreter = self.live.interpreter_of(&self.p);
+        let sent = interpreter
+            .send_dialogue(self.live, Some(&crate::world::dialogue_dsl::lines(&lines)))
+            .map(|_| ())
+            .map_err(fail);
+        self.live.inner.drain(&self.p);
+        sent
+    }
+    fn face(&mut self, at: [i32; 3]) -> Result<()> {
+        let p = self.p.clone();
+        self.live.content_face_location(&p, at).map_err(fail)
+    }
+    fn quest_complete(&mut self, quest: &str) -> Result<bool> {
+        // ContentAPI isQuestComplete (world::live::quests).
+        let p = self.p.clone();
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::api::is_quest_complete(
+                    h,
+                    me,
+                    crate::world::live::quests::ordinal(quest)?,
+                )
+            })
+            .map_err(fail)
+    }
+    fn api_dialogue(&mut self, message: &str) -> Result<()> {
+        let node = self.node();
+        let sent = Everyday(Ctx(self.live)).dialogue(&node, message);
+        self.live.inner.drain(&self.p);
+        sent.map_err(fail)
+    }
+    fn api_message(&mut self, message: &str) -> Result<()> {
+        let node = self.node();
+        Everyday(Ctx(self.live))
+            .message(&node, message)
+            .map_err(fail)
+    }
+    fn dyn_level(&mut self, skill: i32) -> Result<i32> {
+        crate::world::combat_swing::Host::level(self.live, &self.p, skill).map_err(fail)
+    }
+    fn amount_in_inventory(&mut self, id: i32) -> Result<i32> {
+        let item = Everyday(Ctx(self.live)).native(id, 1);
+        let player = &self.live.inner.canonical(&self.p).player;
+        Ok(player.inventory().amount(Some(&item)))
+    }
+    fn remove_item_amount(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.remove(id, amount)
+    }
+    fn open_cannonball_dialogue(&mut self, used: ammo::Used) -> Result<()> {
+        // openDialogue: `dialogueInterpreter.close()`, then `handler.open()`.
+        let interpreter = self.live.interpreter_of(&self.p);
+        interpreter.close(self.live).map_err(fail)?;
+        let items = vec![Everyday(Ctx(self.live)).native(used.id, used.amount)];
+        let handler = Handler::new(
+            self.p.0.clone(),
+            Some(SkillDialogue::OneOption),
+            items,
+            CannonballHandler { used },
+        );
+        let opened = handler.open(self.live);
+        self.live.inner.drain(&self.p);
+        opened.map_err(fail)
+    }
+    fn submit_cannonball(&mut self, pulse: ammo::CannonballPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live.run_cannonball_pulse(&p, pulse).map_err(fail)
+    }
+    fn attribute(&mut self, key: &str, default: i32) -> Result<i32> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        attributes.integer(key, default).map_err(|_| Error::Cast)
+    }
+    fn set_attribute(&mut self, key: &str, value: i32) -> Result<()> {
+        let attributes = self.live.inner.canonical(&self.p).player.attributes();
+        attributes.set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Int(value)),
+        );
+        Ok(())
+    }
+    fn item_name(&mut self, id: i32) -> Result<Option<String>> {
+        let item = Everyday(Ctx(self.live)).native(id, 1);
+        let name = item.read().name.clone();
+        Ok(name)
+    }
+    fn open_spear_dialogue(&mut self, dialogue: barb_spear::Dialogue) -> Result<()> {
+        // `object : SkillDialogueHandler(player, type, *itemObjects) {...}.open()`.
+        let items = dialogue
+            .items
+            .iter()
+            .map(|&id| Everyday(Ctx(self.live)).native(id, 1))
+            .collect();
+        let handler = Handler::new(
+            self.p.0.clone(),
+            Some(dialogue.kind),
+            items,
+            SpearHandler { dialogue },
+        );
+        let opened = handler.open(self.live);
+        self.live.inner.drain(&self.p);
+        opened.map_err(fail)
+    }
+    fn send_string(&mut self, text: &str, interface: i32, child: i32) -> Result<()> {
+        self.live
+            .inner
+            .text(&self.p, text, interface, child)
+            .map_err(fail)
+    }
+    fn send_angle(
+        &mut self,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()> {
+        let p = self.p.clone();
+        d::Host::send_angle_on_interface(self.live, p, interface, child, zoom, pitch, yaw)
+            .map_err(fail)
+    }
+    fn close_interfaces(&mut self) -> Result<()> {
+        // `player.interfaceManager.close()`.
+        let p = self.p.clone();
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)
+    }
+    fn run_spear_pulse(&mut self, pulse: barb_spear::SpearPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live.run_spear_pulse(&p, pulse).map_err(fail)
+    }
+    fn reset_animation(&mut self) -> Result<()> {
+        self.live
+            .entity_visualize(
+                &self.p,
+                Some(Animation::with(-1, 0, Some(Priority::High))),
+                None,
+            )
+            .map_err(fail)
+    }
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool> {
+        match self.api(|h, p| {
+            crate::world::content_api::state::get_attribute(
+                h,
+                p,
+                key,
+                crate::world::content_api::Value::Bool(default),
+            )
+        })? {
+            crate::world::content_api::Value::Bool(v) => Ok(v),
+            _ => Err(Error::Cast),
+        }
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        self.api(|h, p| {
+            crate::world::content_api::state::set_attribute(
+                h,
+                p,
+                key,
+                &crate::world::content_api::Value::Bool(value),
+            )
+        })
+    }
+    fn remove_attributes(&mut self, keys: &[&str]) -> Result<()> {
+        self.api(|h, p| crate::world::content_api::state::remove_attributes(h, p, keys))
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
+    }
+    fn stop_walk(&mut self) -> Result<()> {
+        self.live.walk_reset(&self.p).map_err(fail)
+    }
+    fn force_walk(&mut self, dest: [i32; 3], kind: &str) -> Result<()> {
+        let p = self.p.clone();
+        let [x, y, z] = dest;
+        self.live
+            .content_force_walk(&p, [x, y, z], kind)
+            .map_err(fail)
+    }
+    fn run_grinder(&mut self, pulse: ecto::GrinderPulse, custom: bool) -> Result<()> {
+        let p = self.p.clone();
+        let kind = if custom {
+            pulses::Kind::Custom1
+        } else {
+            pulses::Kind::Standard
+        };
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Grinder(pulse), Some(kind))
+            .map_err(fail)
+    }
+    fn submit_world_grinder(&mut self, pulse: ecto::GrinderPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Grinder(pulse), None)
+            .map_err(fail)
+    }
+    fn run_ectoplasm(&mut self, pulse: ecto::EctoplasmPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Ectoplasm(pulse), Some(pulses::Kind::Standard))
+            .map_err(fail)
+    }
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()> {
+        let p = self.p.clone();
+        self.live.animate_after_delay(&p, id, delay).map_err(fail)
+    }
+    fn inventory_ids(&mut self) -> Result<Vec<Option<i32>>> {
+        let player = &self.live.inner.canonical(&self.p).player;
+        Ok(player
+            .inventory()
+            .items()
+            .read()
+            .iter()
+            .map(|slot| slot.as_ref().map(|item| item.read().id()))
+            .collect())
+    }
+    fn remove_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let list: crate::inventory::container::Items = Shared::new(
+            items
+                .iter()
+                .map(|&(id, amount)| Some(everyday.native(id, amount)))
+                .collect(),
+        );
+        let removed = everyday
+            .0
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.remove_many(&list, defs, ctx),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&self.p);
+        removed.map_err(fail)
+    }
+    fn add_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let list: crate::inventory::container::Items = Shared::new(
+            items
+                .iter()
+                .map(|&(id, amount)| Some(everyday.native(id, amount)))
+                .collect(),
+        );
+        let added = everyday
+            .0
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.add_many(&list, defs, ctx),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&self.p);
+        added.map_err(fail)
+    }
+    fn ecto_charges(&mut self) -> Result<i32> {
+        self.live
+            .inner
+            .with_profile(&self.p, |profile| profile.saved.global.ecto_charges)
+            .map_err(fail)
+    }
+    fn set_ecto_charges(&mut self, value: i32) -> Result<()> {
+        self.live
+            .inner
+            .with_profile(&self.p, |profile| profile.saved.global.ecto_charges = value)
+            .map_err(fail)
+    }
+    fn end(&mut self) -> Result<()> {
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        let ended = plugin.end(self.live).map_err(fail);
+        self.live.inner.drain(&self.p);
+        ended
+    }
+}
+
+fn dialogue_error(e: Error) -> d::Error {
+    match e {
+        Error::Null => d::Error::Null,
+        Error::Cast => d::Error::Cast,
+        Error::Index => d::Error::Index,
+        Error::Binding(text) => d::Error::Binding(text),
+    }
+}
+
+/// `open`'s `Object...` as boxed integers: an Integer is itself, a null
+/// `None`; anything else fails the `(int)` cast.
+fn int_args(args: &[d::Arg<Live>]) -> Vec<std::result::Result<Option<i32>, d::Error>> {
+    args.iter()
+        .map(|a| match a {
+            d::Arg::Int(n) => Ok(Some(*n)),
+            d::Arg::Null => Ok(None),
+            _ => Err(d::Error::Cast),
+        })
+        .collect()
+}
+
+/// AmmoMouldOnFurnace's anonymous SkillDialogueHandler: the used item.
+struct CannonballHandler {
+    used: ammo::Used,
+}
+impl CannonballHandler {
+    fn host<'a>(live: &'a mut Live, player: &NodeHandle) -> d::Result<ItemHost<'a>> {
+        if !live.inner.players.contains_key(&player.node) {
+            return Err(d::Error::Cast);
+        }
+        Ok(ItemHost {
+            live,
+            p: P(player.clone()),
+            plugin: None,
+        })
+    }
+}
+impl HandlerBody<Live> for CannonballHandler {
+    fn create(
+        &self,
+        host: &mut Live,
+        handler: &Handler<Live>,
+        amount: i32,
+        _index: i32,
+    ) -> d::Result<()> {
+        let mut items = Self::host(host, handler.player())?;
+        ammo::create(&mut items, self.used, amount).map_err(dialogue_error)
+    }
+    fn get_all(&self, host: &mut Live, handler: &Handler<Live>, _index: i32) -> d::Result<i32> {
+        let mut items = Self::host(host, handler.player())?;
+        ammo::get_all(&mut items, self.used).map_err(dialogue_error)
+    }
+}
+
+/// BarbSpearListener's anonymous SkillDialogueHandler.
+struct SpearHandler {
+    dialogue: barb_spear::Dialogue,
+}
+impl HandlerBody<Live> for SpearHandler {
+    fn create(
+        &self,
+        host: &mut Live,
+        handler: &Handler<Live>,
+        amount: i32,
+        index: i32,
+    ) -> d::Result<()> {
+        let mut items = CannonballHandler::host(host, handler.player())?;
+        barb_spear::create(&mut items, &self.dialogue, amount, index).map_err(dialogue_error)
+    }
+    fn get_all(&self, host: &mut Live, handler: &Handler<Live>, _index: i32) -> d::Result<i32> {
+        let mut items = CannonballHandler::host(host, handler.player())?;
+        barb_spear::get_all(&mut items, &self.dialogue).map_err(dialogue_error)
+    }
+    fn get_name(
+        &self,
+        host: &mut Live,
+        handler: &Handler<Live>,
+        item: &crate::inventory::item::Handle,
+    ) -> d::Result<d::Text> {
+        let name = item.read().name.clone();
+        // A null name fails in aOrAn before super.getName runs.
+        name.as_ref().ok_or(d::Error::Null)?;
+        let base = String::from_utf16_lossy(&handler.base_get_name(host, item)?);
+        let named = barb_spear::get_name(name.as_deref(), &base).map_err(dialogue_error)?;
+        Ok(d::text(&named))
+    }
+}
+
+/// DragonShieldDialogue or GodswordDialogue: the godsword's `used` field
+/// is the body's.
+pub struct AnvilDialogue {
+    godsword: bool,
+    used: Mutex<i32>,
+}
+impl AnvilDialogue {
+    fn new(godsword: bool) -> Self {
+        Self {
+            godsword,
+            used: Mutex::new(0),
+        }
+    }
+    fn host<'a>(live: &'a mut Live, this: &Plugin<Live>) -> d::Result<ItemHost<'a>> {
+        let player = this.player().ok_or(d::Error::Null)?;
+        Ok(ItemHost {
+            live,
+            p: P(player),
+            plugin: Some(this.clone()),
+        })
+    }
+    fn used(&self) -> std::sync::MutexGuard<'_, i32> {
+        self.used.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+impl PluginBody<Live> for AnvilDialogue {
+    fn class_name(&self) -> &str {
+        if self.godsword {
+            "GodswordDialogue"
+        } else {
+            "DragonShieldDialogue"
+        }
+    }
+    fn ids(&self, _host: &mut Live, _this: &Plugin<Live>) -> d::Result<Vec<i32>> {
+        Ok(vec![if self.godsword {
+            anvil::GODSWORD_KEY
+        } else {
+            anvil::SHIELD_KEY
+        }])
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _this: &Plugin<Live>,
+        player: Option<NodeHandle>,
+    ) -> d::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, AnvilDialogue::new(self.godsword)).map(Some)
+    }
+    fn open(&self, host: &mut Live, this: &Plugin<Live>, args: &[d::Arg<Live>]) -> d::Result<bool> {
+        // The arguments are cast as the body reads them: `args[0]` only.
+        let args = int_args(args);
+        let first: Vec<Option<i32>> = match args.first() {
+            Some(Ok(v)) => vec![*v],
+            Some(Err(e)) => return Err(e.clone()),
+            None => Vec::new(),
+        };
+        let mut items = Self::host(host, this)?;
+        let p = items.p.clone();
+        let result = if self.godsword {
+            let mut used = *self.used();
+            let opened = anvil::godsword_open(&mut items, &first, &mut used);
+            *self.used() = used;
+            opened
+        } else {
+            let mut stage = this.stage();
+            let opened = anvil::shield_open(&mut items, &first, &mut stage);
+            this.set_stage(stage);
+            opened
+        };
+        host.inner.drain(&p);
+        result.map_err(dialogue_error)
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _interface: i32,
+        _button: i32,
+    ) -> d::Result<bool> {
+        let mut items = Self::host(host, this)?;
+        let p = items.p.clone();
+        let mut stage = this.stage();
+        let used = *self.used();
+        let result = if self.godsword {
+            anvil::godsword_handle(&mut items, used, &mut stage)
+        } else {
+            anvil::shield_handle(&mut items, &mut stage)
+        };
+        this.set_stage(stage);
+        host.inner.drain(&p);
+        result.map_err(dialogue_error)
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl Live {
+    /// `DragonShieldDialogue.init()` and `GodswordDialogue.init()`, then
+    /// `PickaxeRepairPlugin.newInstance(null)` and
+    /// `GraniteSplittingPlugin.newInstance(null)`, each if the class scan
+    /// names it (the handlers in the scan's order).
+    pub fn install_skill_items(&mut self) -> std::result::Result<(), String> {
+        let scanned = crate::startup::scan::section("scan.initializable");
+        let plugins: [PluginRow; 3] = [
+            (
+                granite::CLASS,
+                "GraniteSplittingPlugin",
+                &granite::ALLOWED,
+                &granite::KEYS,
+                ITEM_TYPE,
+                GRANITE_HANDLER,
+            ),
+            (
+                pickaxe::CLASS,
+                "PickaxeRepairPlugin",
+                &pickaxe::ALLOWED,
+                &[pickaxe::HANDLE],
+                ITEM_TYPE,
+                PICKAXE_REPAIR_HANDLER,
+            ),
+            // PhasmatysZone.newInstance: `ClassScanner.definePlugin(new
+            // EctoplasmFillPlugin())`, the slime keyed as OBJECT_TYPE.
+            (
+                ecto::ZONE_CLASS,
+                "EctoplasmFillPlugin",
+                &[ecto::BUCKET],
+                &ecto::SLIME,
+                OBJECT_TYPE,
+                ECTOPLASM_HANDLER,
+            ),
+        ];
+        let mut ordered: Vec<_> = plugins
+            .into_iter()
+            .filter_map(|p| scanned.iter().position(|c| *c == p.0).map(|at| (at, p)))
+            .collect();
+        ordered.sort_by_key(|(at, _)| *at);
+        for (class, godsword) in [(anvil::SHIELD_CLASS, false), (anvil::GODSWORD_CLASS, true)] {
+            // ClassScanner's DIALOGUE branch: init() registers the ids.
+            if scanned.contains(&class) {
+                let registry = self.round.talk.registry.clone();
+                Plugin::prototype(AnvilDialogue::new(godsword))
+                    .init(self, &registry)
+                    .map_err(|e| format!("{class}: {e:?}"))?;
+            }
+        }
+        for (_, (_, name, allowed, keys, kind, handler)) in ordered {
+            let handler = Shared::new(HandlerData {
+                name: name.into(),
+                allowed_nodes: Some(allowed.to_vec()),
+                dynamic: false,
+                handler,
+            });
+            for key in keys {
+                self.item_actions
+                    .use_handlers
+                    .add_handler(*key, kind, &handler);
+            }
+        }
+        Ok(())
+    }
+
+    /// `AmmoMouldOnFurnace.defineListeners`: `onUseWith(SCENERY, steel bar,
+    /// furnaces...)`.
+    pub fn define_ammo_mould_listener(&mut self) -> std::result::Result<(), String> {
+        self.item_actions
+            .listeners
+            .clone()
+            .add_use_ids(
+                listeners::Kind::Scenery.ordinal(),
+                ammo::STEEL_BAR,
+                &ammo::FURNACES,
+                Function::new(FunctionKind::UseWith, CANNONBALL_LAMBDA, CannonballUse),
+            )
+            .map_err(|e| format!("{}: {e:?}", ammo::CLASS))
+    }
+
+    /// `BarbSpearListener.defineListeners`: `onUseWith(SCENERY, BAR_IDS,
+    /// BARBARIAN_ANVIL_25349)`, one registration per bar.
+    pub fn define_barb_spear_listener(&mut self) -> std::result::Result<(), String> {
+        let registry = self.item_actions.listeners.clone();
+        for bar in barb_spear::BAR_IDS {
+            registry
+                .add_use_ids(
+                    listeners::Kind::Scenery.ordinal(),
+                    bar,
+                    &[barb_spear::ANVIL],
+                    Function::new(FunctionKind::UseWith, SPEAR_LAMBDA, SpearUse),
+                )
+                .map_err(|e| format!("{}: {e:?}", barb_spear::CLASS))?;
+        }
+        Ok(())
+    }
+
+    /// The BarbSpearListener lambda `(player, used, _)`.
+    pub fn spear_use(&mut self, player: &Node, used: &Node) -> Bound<bool> {
+        let Node::Player(player) = player else {
+            return Err(bind("a bar used by a node that is not a player"));
+        };
+        let Node::Item(used) = used else {
+            return Err(bind(Error::Cast));
+        };
+        let used = used.read().id();
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = barb_spear::use_with(&mut host, used);
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// `pulseManager.run(BarbSpearPulse)`: `start()` (SkillPulse) as the
+    /// pulse is put on the player's manager, then the submission when it
+    /// runs.
+    fn run_spear_pulse(&mut self, p: &P, mut pulse: barb_spear::SpearPulse) -> Bound<()> {
+        self.round
+            .skill_items
+            .spears
+            .retain(|(handle, ..)| handle.read().running);
+        // `Pulse(1, player, node)`: the node is an Item, never deactivated.
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            barb_spear::PULSE_CLASS.into(),
+        ));
+        let mut started = Ok(());
+        let submitted = self
+            .run_content_pulse(p, handle.clone(), |live| {
+                let mut host = ItemHost {
+                    live,
+                    p: p.clone(),
+                    plugin: None,
+                };
+                started = pulse.start(&mut host);
+                started.is_ok() && pulse.running
+            })
+            .map_err(bind)?;
+        if let Err(error) = started {
+            pulses::stop_base(&handle);
+            return Err(bind(error));
+        }
+        if submitted {
+            self.walk.stopping_pulses.push(handle.clone());
+            self.round
+                .skill_items
+                .spears
+                .push((handle, p.node(), pulse));
+        }
+        Ok(())
+    }
+
+    /// `cannonBallOnUseWithHandler(player, used, with)`.
+    pub fn cannonball_use(&mut self, player: &Node, used: &Node, with: &Node) -> Bound<bool> {
+        let Node::Player(player) = player else {
+            return Err(bind("a steel bar used by a node that is not a player"));
+        };
+        let Node::Item(used) = used else {
+            return Err(bind(Error::Cast));
+        };
+        let Node::Scenery(object) = with else {
+            return Err(bind(Error::Cast));
+        };
+        let used = {
+            let used = used.read();
+            ammo::Used {
+                id: used.id(),
+                amount: used.amount(),
+            }
+        };
+        let center = crate::world::scenery_node::center(object)
+            .map_err(bind)?
+            .coordinates();
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = ammo::use_with(&mut host, used, center);
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// `submitIndividualPulse(player, pulse)`: a STANDARD pulse of delay 1
+    /// on the player's pulse manager.
+    fn run_cannonball_pulse(&mut self, p: &P, pulse: ammo::CannonballPulse) -> Bound<()> {
+        self.round
+            .skill_items
+            .pulses
+            .retain(|(handle, ..)| handle.read().running);
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            Some(Shared::new(Vec::new())),
+            pulses::Class::Other,
+            "content.global.handlers.item.withobject.AmmoMouldOnFurnace$cannonBallOnUseWithHandler$cannonBallPulse$1".into(),
+        ));
+        let submitted = self
+            .run_content_pulse(p, handle.clone(), |_| true)
+            .map_err(bind)?;
+        if submitted {
+            self.walk.stopping_pulses.push(handle.clone());
+            self.round
+                .skill_items
+                .pulses
+                .push((handle, p.node(), pulse));
+        }
+        Ok(())
+    }
+
+    /// A cannonball pulse by identity: `Some` with whether the runner drops
+    /// it.
+    pub fn skill_item_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Bound<bool>> {
+        if let Some(result) = self.spear_pulse_body(pulse) {
+            return Some(result);
+        }
+        if let Some(result) = self.ecto_pulse_body(pulse) {
+            return Some(result);
+        }
+        let pulses = &mut self.round.skill_items.pulses;
+        let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = pulses.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let p = match self.inner.state.retain_node(owner) {
+            Ok(h) => P(h),
+            Err(e) => return Some(Err(bind(e))),
+        };
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = task.pulse(&mut host);
+        self.inner.drain(&p);
+        match result {
+            Ok(false) => {
+                self.round.skill_items.pulses.push((handle, owner, task));
+                Some(Ok(false))
+            }
+            finished => {
+                pulses::stop_base(&handle);
+                Some(finished.map(|_| true).map_err(bind))
+            }
+        }
+    }
+
+    /// A BarbSpearPulse by identity; its `delay` (changed by `reward`) is
+    /// the runner's.
+    fn spear_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Bound<bool>> {
+        let spears = &mut self.round.skill_items.spears;
+        let at = spears.iter().position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = spears.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let p = match self.inner.state.retain_node(owner) {
+            Ok(h) => P(h),
+            Err(e) => return Some(Err(bind(e))),
+        };
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = task.pulse(&mut host);
+        handle.write().delay = task.delay;
+        match result {
+            Ok(false) => {
+                self.inner.drain(&p);
+                self.round.skill_items.spears.push((handle, owner, task));
+                Some(Ok(false))
+            }
+            finished => {
+                // Pulse.update: `stop()` once `pulse()` answers true.
+                let mut host = ItemHost {
+                    live: self,
+                    p: p.clone(),
+                    plugin: None,
+                };
+                let stopped = task.stop(&mut host);
+                self.inner.drain(&p);
+                pulses::stop_base(&handle);
+                Some(
+                    finished
+                        .and_then(|done| stopped.map(|_| done))
+                        .map(|_| true)
+                        .map_err(bind),
+                )
+            }
+        }
+    }
+
+    /// A cannonball pulse a pulse manager stopped (Pulse.stop: the flag).
+    pub fn skill_item_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Option<Bound<()>> {
+        let ecto = &mut self.round.skill_items.ecto;
+        if let Some(at) = ecto.iter().position(|(h, ..)| h.same(pulse)) {
+            // Pulse.stop(): the flag only.
+            ecto.remove(at);
+            return Some(Ok(()));
+        }
+        let spears = &mut self.round.skill_items.spears;
+        if let Some(at) = spears.iter().position(|(h, ..)| h.same(pulse)) {
+            // SkillPulse.stop(): the animation reset, then the flag.
+            let (_, owner, mut task) = spears.remove(at);
+            if !self.inner.players.contains_key(&owner) {
+                return Some(Ok(()));
+            }
+            let p = match self.inner.state.retain_node(owner) {
+                Ok(h) => P(h),
+                Err(e) => return Some(Err(bind(e))),
+            };
+            let mut host = ItemHost {
+                live: self,
+                p: p.clone(),
+                plugin: None,
+            };
+            let result = task.stop(&mut host);
+            self.inner.drain(&p);
+            return Some(result.map_err(bind));
+        }
+        let pulses = &mut self.round.skill_items.pulses;
+        let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
+        pulses.remove(at);
+        Some(Ok(()))
+    }
+
+    /// `BoneGrinderListener.defineListeners`.
+    pub fn define_bone_grinder_listener(&mut self) -> std::result::Result<(), String> {
+        let casing = super::super::global::RootCasing;
+        let registry = self.item_actions.listeners.clone();
+        let fail =
+            |e: crate::world::interaction_listeners::Error| format!("{}: {e:?}", ecto::CLASS);
+        for (at, (id, option)) in [
+            (ecto::LOADER, "fill"),
+            (ecto::GRINDER, "wind"),
+            (ecto::GRINDER, "status"),
+            (ecto::BIN, "empty"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let options: Vec<Vec<u16>> = vec![option.encode_utf16().collect()];
+            registry
+                .add(
+                    &casing,
+                    id,
+                    listeners::Kind::Scenery.ordinal(),
+                    &options,
+                    Function::new(FunctionKind::On, GRINDER_LAMBDA, GrinderOn(at as u8)),
+                )
+                .map_err(fail)?;
+        }
+        // `onUseWith(SCENERY, LOADER, *boneIDs)`: the loader is the used id.
+        let bones: Vec<i32> = ecto::BONES.iter().map(|b| b.0).collect();
+        registry
+            .add_use_ids(
+                listeners::Kind::Scenery.ordinal(),
+                ecto::LOADER,
+                &bones,
+                Function::new(FunctionKind::UseWith, GRINDER_LAMBDA, GrinderUse),
+            )
+            .map_err(fail)?;
+        Ok(())
+    }
+
+    /// One of BoneGrinderListener's lambdas (0 fill, 1 wind, 2 status,
+    /// 3 empty; the use-with is fill's).
+    pub fn grinder_on(&mut self, which: u8, player: &Node) -> Bound<bool> {
+        let Node::Player(player) = player else {
+            return Err(bind("the bone grinder used by a node that is not a player"));
+        };
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = match which {
+            0 => ecto::fill(&mut host),
+            1 => ecto::wind(&mut host),
+            2 => ecto::status(&mut host),
+            _ => ecto::empty(&mut host),
+        };
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// PhasmatysZone's `worship(player)` (its `case 5282`).
+    pub fn ecto_worship(&mut self, player: &crate::world::player_walk::NodeHandle) -> Bound<()> {
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = ecto::worship(&mut host);
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// An Ectofuntus pulse: on the player's manager in the slot given
+    /// (`pulseManager.run`), or submitted to the world (`Pulser.submit`)
+    /// without one.
+    fn run_ecto_pulse(&mut self, p: &P, task: EctoTask, kind: Option<pulses::Kind>) -> Bound<()> {
+        self.round
+            .skill_items
+            .ecto
+            .retain(|(handle, ..)| handle.read().running);
+        let (delay, checks, name) = match task {
+            EctoTask::Grinder(g) => (g.delay(), Vec::new(), ecto::CLASS),
+            // `Pulse(3, player)`.
+            EctoTask::Ectoplasm(_) => (3, vec![Some(p.node())], ecto::FILL_CLASS),
+        };
+        let handle = Shared::new(pulses::Pulse::new(
+            delay,
+            Some(Shared::new(checks)),
+            pulses::Class::Other,
+            format!("{name}$pulse"),
+        ));
+        let submitted = match kind {
+            Some(kind) => self
+                .run_content_pulse_of(p, handle.clone(), kind, |_| true)
+                .map_err(bind)?,
+            None => {
+                self.driver
+                    .pulser()
+                    .submit(Some(handle.clone()))
+                    .map_err(bind)?;
+                true
+            }
+        };
+        if submitted {
+            self.walk.stopping_pulses.push(handle.clone());
+            self.round.skill_items.ecto.push((handle, p.node(), task));
+        }
+        Ok(())
+    }
+
+    /// An Ectofuntus pulse by identity; the grinder's own `delay` is the
+    /// runner's.
+    fn ecto_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Bound<bool>> {
+        let tasks = &mut self.round.skill_items.ecto;
+        let at = tasks.iter().position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = tasks.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let p = match self.inner.state.retain_node(owner) {
+            Ok(h) => P(h),
+            Err(e) => return Some(Err(bind(e))),
+        };
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = match &mut task {
+            EctoTask::Grinder(g) => {
+                let done = g.pulse(&mut host);
+                handle.write().delay = g.delay();
+                done
+            }
+            EctoTask::Ectoplasm(e) => e.pulse(&mut host),
+        };
+        self.inner.drain(&p);
+        match result {
+            Ok(false) => {
+                self.round.skill_items.ecto.push((handle, owner, task));
+                Some(Ok(false))
+            }
+            finished => {
+                pulses::stop_base(&handle);
+                Some(finished.map(|_| true).map_err(bind))
+            }
+        }
+    }
+
+    /// `handle(event)` of one of the plugins.
+    pub fn skill_item_handle(
+        &mut self,
+        handler: usize,
+        player: &P,
+        event: &Event<Node>,
+    ) -> Bound<bool> {
+        // `event.used` / `event.getUsedItem()`: an item, the handlers are
+        // keyed by ITEM_TYPE.
+        let Node::Item(used) = &event.used else {
+            return Err(bind(Error::Null));
+        };
+        let (id, amount) = {
+            let used = used.read();
+            (used.id(), used.amount())
+        };
+        let mut host = ItemHost {
+            live: self,
+            p: player.clone(),
+            plugin: None,
+        };
+        let result = match handler {
+            PICKAXE_REPAIR_HANDLER => pickaxe::handle(&mut host, id, amount),
+            ECTOPLASM_HANDLER => ecto::handle_fill(&mut host),
+            _ => granite::handle(&mut host, id),
+        };
+        self.inner.drain(player);
+        result.map_err(bind)
+    }
+}

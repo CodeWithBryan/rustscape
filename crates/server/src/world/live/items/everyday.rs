@@ -65,7 +65,8 @@ pub struct EverydayWorld {
 /// `SceneryBuilder.replace` over the scene) and EnchantedGemListener (its
 /// dialogue file on the native interpreter, [`EverydayFile`], with the
 /// player's slayer manager).
-pub const INSTALLED: [registry::Class; 6] = [
+pub const INSTALLED: [registry::Class; 7] = [
+    registry::Class::BirdNestScript,
     registry::Class::ChestKey,
     registry::Class::EnchantedGem,
     registry::Class::HatStand,
@@ -626,8 +627,14 @@ impl gi::Host for Everyday<'_> {
             .quest_call(&p, |h, me| crate::world::quests::repository::points(h, me))
             .map_err(bind)
     }
-    fn lock(&mut self, _: &Self::Node, _: i32) -> Result<()> {
-        refuse("lock")
+    fn lock(&mut self, entity: &Self::Node, ticks: i32) -> Result<()> {
+        // `entity.lock(ticks)` of a player (BirdNest.search).
+        let p = self.player(entity)?;
+        let state = &mut self.0.0.inner.state;
+        let locks = state.locks(&p.0).map_err(bind)?;
+        locks
+            .lock(ticks, state, &mut crate::world::action_locks::Clock)
+            .map_err(bind)
     }
     fn unlock(&mut self, _: &Self::Node) -> Result<()> {
         refuse("unlock")
@@ -650,8 +657,22 @@ impl gi::Host for Everyday<'_> {
     fn play_jingle(&mut self, _: &Self::Node, _: i32) -> Result<()> {
         refuse("play_jingle")
     }
-    fn container_add(&mut self, _: &Self::Node, _: Container, _: &Self::Node) -> Result<bool> {
-        refuse("container_add")
+    fn container_add(
+        &mut self,
+        player: &Self::Node,
+        c: Container,
+        item: &Self::Node,
+    ) -> Result<bool> {
+        // `container.add(item)` of the inventory (BirdNest.search).
+        if c != Container::Inventory {
+            return refuse("container_add to a container other than the inventory");
+        }
+        let item = Ctx::item(item).map_err(|_| Error::Cast)?;
+        self.0
+            .with_container(player, Held::Inventory, |c, defs, ctx| {
+                c.add(Some(&item), true, -1, defs, ctx)
+            })
+            .map_err(bind)
     }
     fn container_add_all(
         &mut self,
@@ -679,17 +700,32 @@ impl gi::Host for Everyday<'_> {
     ) -> Result<bool> {
         refuse("container_remove_slot")
     }
-    fn container_free_slots(&mut self, _: &Self::Node, _: Container) -> Result<i32> {
-        refuse("container_free_slots")
+    fn container_free_slots(&mut self, player: &Self::Node, c: Container) -> Result<i32> {
+        if c != Container::Inventory {
+            return refuse("container_free_slots of a container other than the inventory");
+        }
+        let inventory = self.0.container(player, Held::Inventory).map_err(bind)?;
+        Ok(inventory.free_slots())
     }
     fn container_replace(
         &mut self,
-        _: &Self::Node,
-        _: Container,
-        _: &Self::Node,
-        _: i32,
+        player: &Self::Node,
+        c: Container,
+        item: &Self::Node,
+        slot: i32,
     ) -> Result<Option<Self::Node>> {
-        refuse("container_replace")
+        // `container.replace(item, slot)` of the inventory (BirdNest.search).
+        if c != Container::Inventory {
+            return refuse("container_replace in a container other than the inventory");
+        }
+        let item = Ctx::item(item).map_err(|_| Error::Cast)?;
+        let old = self
+            .0
+            .with_container(player, Held::Inventory, |c, defs, ctx| {
+                c.replace(Some(&item), slot, true, defs, ctx)
+            })
+            .map_err(bind)?;
+        Ok(old.map(Node::Item))
     }
     fn container_get(
         &mut self,
@@ -719,8 +755,17 @@ impl gi::Host for Everyday<'_> {
     fn produce_ground_item(&mut self, _: &Self::Node, _: i32) -> Result<()> {
         refuse("produce_ground_item")
     }
-    fn ground_item(&mut self, _: &Self::Node, _: &Self::Node) -> Result<()> {
-        refuse("ground_item")
+    fn ground_item(&mut self, player: &Self::Node, item: &Self::Node) -> Result<()> {
+        // `GroundItemManager.create(item, player)`: at the player's
+        // location, owned by the player (BirdNest.drop).
+        let p = self.player(player)?;
+        let at = self.0.0.inner.state.node_location(p.node()).map_err(bind)?;
+        let item = Ctx::item(item).map_err(|_| Error::Cast)?;
+        self.0
+            .0
+            .ground_create(item, at, Some(p.0.clone()))
+            .map(|_| ())
+            .map_err(bind)
     }
     fn replace_scenery(
         &mut self,
@@ -1138,6 +1183,9 @@ impl super::super::host::Live {
         let mut recipes: Vec<&str> = Vec::new();
         let mut barbarian_mix = false;
         let mut silver_stringing = false;
+        let mut ammo_mould = false;
+        let mut barb_spear = false;
+        let mut bone_grinder = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut leprechaun_interface = false;
         let mut silver_crafting = false;
@@ -1195,6 +1243,15 @@ impl super::super::host::Live {
             }
             if name == crate::world::crafting_tools::SILVER_CLASS {
                 silver_stringing = true;
+            }
+            if name == crate::world::skill_items::ammo::CLASS {
+                ammo_mould = true;
+            }
+            if name == crate::world::skill_items::barb_spear::CLASS {
+                barb_spear = true;
+            }
+            if name == crate::world::skill_items::ecto::CLASS {
+                bone_grinder = true;
             }
             if name == crate::world::crafting_wares::BATTLESTAFF_CLASS {
                 battlestaff = true;
@@ -1510,6 +1567,18 @@ impl super::super::host::Live {
             // listeners.
             self.define_silver_stringing_listener()?;
         }
+        if ammo_mould {
+            // AmmoMouldOnFurnace.defineListeners (super::skill_items).
+            self.define_ammo_mould_listener()?;
+        }
+        if barb_spear {
+            // BarbSpearListener.defineListeners (super::skill_items).
+            self.define_barb_spear_listener()?;
+        }
+        if bone_grinder {
+            // BoneGrinderListener.defineListeners (super::skill_items).
+            self.define_bone_grinder_listener()?;
+        }
         if barbarian_mix {
             // BarbarianMixListener.defineListeners (super::herblore_tools):
             // scanned before the two other herblore listeners.
@@ -1597,6 +1666,17 @@ impl super::super::host::Live {
         handle: pulses::Handle,
         start: impl FnOnce(&mut Self) -> bool,
     ) -> std::result::Result<bool, String> {
+        self.run_content_pulse_of(player, handle, pulses::Kind::Standard, start)
+    }
+
+    /// `player.pulseManager.run(pulse, kind)`.
+    pub fn run_content_pulse_of(
+        &mut self,
+        player: &super::P,
+        handle: pulses::Handle,
+        kind: pulses::Kind,
+        start: impl FnOnce(&mut Self) -> bool,
+    ) -> std::result::Result<bool, String> {
         let node = player.node();
         let debug = |e: &dyn std::fmt::Debug| format!("{e:?}");
         let manager = self
@@ -1619,9 +1699,9 @@ impl super::super::host::Live {
         {
             return Ok(false);
         }
-        self.with_walk(|world| world.clear_standard(node, manager.clone()))
+        self.with_walk(|world| world.clear_kind(node, manager.clone(), kind))
             .map_err(|e| debug(&e))?;
-        manager.put(Some(pulses::Kind::Standard), Some(handle.clone()));
+        manager.put(Some(kind), Some(handle.clone()));
         self.walk.content_pulses.retain(|h| h.read().running);
         self.walk.content_pulses.push(handle.clone());
         let running = start(self);
@@ -1722,6 +1802,15 @@ impl super::super::host::Live {
                 self.potion_mixing_use(*mixing, player, used, with)
                     .map_err(bind),
             );
+        }
+        if f.value::<super::skill_items::GrinderUse>().is_some() {
+            return Some(self.grinder_on(0, player).map_err(bind));
+        }
+        if f.value::<super::skill_items::SpearUse>().is_some() {
+            return Some(self.spear_use(player, used).map_err(bind));
+        }
+        if f.value::<super::skill_items::CannonballUse>().is_some() {
+            return Some(self.cannonball_use(player, used, with).map_err(bind));
         }
         if f.value::<super::crafting_tools::SilverStringing>()
             .is_some()

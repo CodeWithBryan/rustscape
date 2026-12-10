@@ -329,6 +329,10 @@ impl Live {
                     self.brim_interact(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::EctoWorship(player) => Some(
+                    self.ecto_worship(&player)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::PuroPush(player, object) => Some(
                     self.puro_push(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
@@ -1937,6 +1941,10 @@ impl driver::Host<P> for Live {
             // GemCutPulse and ChiselLimestonePulse
             // (super::items::crafting_tools).
             if let Some(result) = self.crafting_tool_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // AmmoMouldOnFurnace's pulse (super::items::skill_items).
+            if let Some(result) = self.skill_item_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // JewelleryPulse (super::items::crafting_jewellery).
