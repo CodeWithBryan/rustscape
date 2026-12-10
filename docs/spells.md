@@ -37,14 +37,15 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   whatever the hit. The live world installs the library for every
   registered combat spell (world/live/magic.rs); the non-combat
   MagicSpell plugins run there through spells::plugins
-  (world/live/magic_plugins.rs), TeleotherSpells and the ancient
-  teleports stay refused by name. The lunar book is `spells::lunar`
+  (world/live/magic_plugins.rs, AncientTeleportPlugin's nine
+  teleports included; live_world `ancientteleports`), TeleotherSpells
+  stays refused by name. The lunar book is `spells::lunar`
   (below); what of it is not bound live is refused by name.
 - For the standard book's listeners (`spells::modern`: SpellListeners.run,
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,113 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,162 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -161,9 +162,10 @@ and autocast selection. It is a library. The live world (`--world`)
 installs it for the registered combat spells, cast with the spell-on-entity
 packets and from the combat pulse, with each class's `fireEffect`
 (`spells::effects`, below), the standard book's listeners
-(`spells::modern`) and its non-combat plugins (`spells::plugins`);
-the lunar book's teleports (`spells::lunar`); TeleotherSpells, the
-ancient teleports and the lunar spells whose services are not bound are
+(`spells::modern`) and its non-combat plugins (`spells::plugins`,
+AncientTeleportPlugin included);
+the lunar book's teleports (`spells::lunar`); TeleotherSpells and the
+lunar spells whose services are not bound are
 refused there by name (docs/live-world.md). Nothing in the controlled
 sessions calls it.
 
@@ -362,7 +364,7 @@ orbs are all here.
 `runes::rune_cost` is `hasRunes` without the attribute write (its
 `RuneServices` are the staff and the inventory), shared with `has_runes`.
 
-The corpus (`oracle/modern-spells`, 1,113 cases in `fixtures/modern-spells`)
+The corpus (`oracle/modern-spells`, 1,162 cases in `fixtures/modern-spells`)
 compiles the unchanged sources over recording stand-ins; its scope is in
 `fixtures/modern-spells/provenance.json`. Not established there: the
 teleport, smelting, script processor, movement, container, dialogue and
@@ -685,6 +687,25 @@ graphic) and `bountylocate` (the craters message). The other enchant
 levels (emerald, ruby, diamond, onyx) and bolt types run the same code
 and are covered by the corpus only.
 
+`AncientTeleportPlugin` (the ancient book's buttons 28 for Edgeville
+home and 20 to 27 for Paddewwa to Ghorrock) is `ancient_teleport` in the
+same module, registered for the ancient book only. Keep its order: the
+teleblock and `meetsRequirements` without removal before anything ("A
+magical force has stopped you from teleporting." for a teleblock only),
+home teleport through `home_teleport` with `SpellCast` dispatched and
+`false` returned, otherwise `RandomFunction.random(3)` for the offset
+added to x and y, `send(dest, ANCIENT)`, then the requirements again with
+removal, `stopTeleport` when they fail, the Varrock diary task (2, 11)
+for the home teleport's location, `teleport:items` and the magic delay
+at tick + 5. The corpus has 49 cases for it (each of the eight
+destinations sent with an offset, refused by the teleporter,
+teleblocked, below its level and short of runes; the delay, another
+book, an item target; the home teleport with its teleblock timer,
+locks, restriction, teleblock and tutorial checks). The live world binds `random_int` to the world random
+and the ANCIENT teleport type; the live_world `ancientteleports`
+scenario casts Paddewwa (arriving within its offset, runes and
+experience taken) and refuses Ghorrock's level 96.
+
 ## Reference tests
 
 ```powershell
@@ -757,8 +778,7 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 `TeleotherSpells` (refused by name in the live world: its PvP
 prerequisites, the accept interface and the target's teleport, are not
-ported); the SpellbookSwap timer's weapon tab after the autocast
-selection (`openAutocastSelect` is not ported; refused by name); the house teleport's player-owned house
+ported); the house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
 registers one); the Mage Training Arena's parts of the plugins

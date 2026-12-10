@@ -101,7 +101,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   non-combat MagicSpell plugins (world/live/magic_plugins.rs over
   spells::plugins: enchanting, bolt enchanting with interface 432, Charge
   with its SpellCharge timer, Telekinetic grab, Bounty locate); the
-  live_world magic, autocast, effects, teleport, modernteleports, alchemy,
+  live_world magic, autocast, effects, teleport, modernteleports, ancientteleports, alchemy,
   superheat, bonesto, chargeorb, enchant, bolts, charge, telegrab and
   bountylocate scenarios cover them. A listener movement pulse runs on the
   walk: keep `player_walk::Services::movement_update` answering only an
@@ -1290,8 +1290,8 @@ covered by the recording-host test only.
 
 Spells and teleports refused by name (`magic.rs`): NPC casters'
 `DefaultCombatSpell` (`Projectile.magic`); the
-non-combat `MagicSpell` plugins TeleotherSpells (its PvP prerequisites are
-not ported) and AncientTeleportPlugin; in `magic_plugins.rs`,
+non-combat `MagicSpell` plugin TeleotherSpells (its PvP prerequisites are
+not ported; AncientTeleportPlugin is bound, live_world `ancientteleports`); in `magic_plugins.rs`,
 `PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
 Ahab's dialogue and the bounty services after the extension; in
 `modern_spells.rs`, a listener's

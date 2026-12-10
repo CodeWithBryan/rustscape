@@ -35,6 +35,8 @@ public final class Oracle {
         new content.global.skill.magic.modern.ChargeSpell().newInstance(null);
         new content.minigame.mta.TelekineticGrabSpell().newInstance(null);
         new content.minigame.bountyhunter.BountyLocateSpell().newInstance(null);
+        // The ancient book's teleports (AncientTeleportPlugin.newInstance).
+        new content.global.skill.magic.ancient.AncientTeleportPlugin().newInstance(null);
         new content.global.handlers.iface.BoltEnchantingInterface().newInstance(null);
         // The lunar book's MagicSpell plugins (their newInstance).
         new content.global.skill.magic.lunar.MagicImbueSpell().newInstance(null);

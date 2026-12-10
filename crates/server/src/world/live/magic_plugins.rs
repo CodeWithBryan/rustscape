@@ -189,6 +189,15 @@ impl p::Host for ModernHost<'_> {
         let drawn = self.live.inner.generators.math_random();
         Ok((drawn * f64::from(max.wrapping_add(1))) as i32)
     }
+    fn random_int(&mut self, max: i32) -> Result<i32> {
+        // RandomFunction.random(maxValue): RANDOM.nextInt, 0 without a
+        // positive bound.
+        if max <= 0 {
+            return Ok(0);
+        }
+        crate::world::combat_swing::Host::next_int(self.live, max)
+            .map_err(|e| Error::Binding(format!("{e:?}")))
+    }
     fn graphics(&mut self, graphics: Option<Graphics>) -> Result<()> {
         let Some(g) = graphics else {
             return Ok(());

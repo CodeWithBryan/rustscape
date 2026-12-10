@@ -22,10 +22,19 @@ public abstract class Entity extends Node {
             for (Object o : (ArrayList<?>) value) a.add(((Item) o).json());
             return a;
         }
+        if (value instanceof Item[]) {
+            JSONArray a = new JSONArray();
+            for (Item i : (Item[]) value) a.add(i.json());
+            return a;
+        }
         if (value instanceof core.game.world.map.Location) return ((core.game.world.map.Location) value).json();
         if (value instanceof kotlin.Function) return value.getClass().getName();
         return value;
     }
+    /** isPlayer, isTeleBlocked and dispatch as an Entity (AncientTeleportPlugin's receiver); Player overrides the last two. */
+    public boolean isPlayer() { return this instanceof Player; }
+    public boolean isTeleBlocked() { return false; }
+    public void dispatch(core.game.event.Event event) { W.emit("dispatch", event.describe()); }
     private JSONObject attrs() { return (JSONObject) W.stateOf(this).get("attr"); }
     @SuppressWarnings("unchecked")
     public void setAttribute(String key, Object value) {

@@ -490,6 +490,35 @@ def bounty_cases():
     return cases
 
 
+ANCIENT_TELEPORTS = {20: 54, 21: 60, 22: 66, 23: 72, 24: 78, 25: 84, 26: 90, 27: 96}
+
+
+def ancient_cases():
+    """AncientTeleportPlugin: each teleport sent (its RandomFunction.random(3) offset), refused, teleblocked, below its
+    level, without runes, on its delay; the home teleport (homeTeleport, the event and a false answer); another book."""
+    runes = inv(*ALL_RUNES)
+    cases = []
+    for button, level in ANCIENT_TELEPORTS.items():
+        for name, extra in [("ok", dict(draws=[button % 3])), ("refused", dict(draws=[0], teleportSent=False)),
+                            ("blocked", dict(teleBlocked=True)), ("level", dict(levels={"6": level - 1, "13": 99})),
+                            ("runes", dict(inv=inv((LAW, 1), (FIRE, 1), (AIR, 1))))]:
+            st = dict(inv=runes, book=193)
+            st.update(extra)
+            cases.append(dict(id=f"ancient-{button}-{name}", state=pstate(**st), ops=[cast(button, book="ANCIENT")]))
+    cases.append(dict(id="ancient-delay", state=pstate(inv=runes, book=193, draws=[2, 1]),
+                      ops=[cast(20, book="ANCIENT"), cast(20, book="ANCIENT"), setop(ticks=105), cast(20, book="ANCIENT")]))
+    cases.append(dict(id="ancient-modern-book", state=pstate(inv=runes, draws=[0]), ops=[cast(20, book="ANCIENT")]))
+    cases.append(dict(id="ancient-item", state=pstate(inv=runes, book=193, draws=[1]), ops=[cast(21, item(0), book="ANCIENT")]))
+    done = {"tutorial:complete": True}
+    for name, extra in [("home", {}), ("home-teleblock", dict(timers=["teleblock"])), ("home-locked", dict(teleportLocked=True)),
+                        ("home-restricted", dict(restricted=True)), ("home-blocked", dict(teleBlocked=True)),
+                        ("home-tutorial", dict(attr={}))]:
+        st = dict(book=193, attr=done)
+        st.update(extra)
+        cases.append(dict(id=f"ancient-{name}", state=pstate(**st), ops=[cast(28, book="ANCIENT"), script(0), script(18)]))
+    return cases
+
+
 ASTRAL, BODY = 9075, 559
 LUNAR_NAMES = dict(PLUGIN_NAMES, **{"9075": "Astral rune", "559": "Body rune"})
 LUNAR_TELEPORTS = {
@@ -976,7 +1005,7 @@ def swap_cases():
 
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
-            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
+            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases() + ancient_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
             + altar_cases() + hunter_kit_cases() + contact_cases() + swap_cases())
 

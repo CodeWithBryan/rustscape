@@ -2005,6 +2005,7 @@ async fn drive(
                 "magic" => magic_scenario(address, saves).await,
                 "autocast" => autocast_scenario(address, saves).await,
                 "chinchompa" => chinchompa_scenario(address, saves).await,
+                "ancientteleports" => ancient_teleports_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2155,6 +2156,7 @@ async fn drive(
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
+    ancient_teleports_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
@@ -3566,6 +3568,73 @@ fn lunar_book(save: &mut Value) {
             None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
         }
     }
+}
+
+/// The ancient book's teleports (`AncientTeleportPlugin` through
+/// `world::spells::plugins` from the magic tab, interface 193): `ancone`
+/// has Desert Treasure complete (quest 45 at stage 100, so the login keeps
+/// the ancient book) and magic 60 in Lumbridge. Ghorrock (button 27) is
+/// refused by its level and the runes are kept; Paddewwa (button 20) sends
+/// an ANCIENT teleport to 3098,9882 plus `RandomFunction.random(3)` north,
+/// takes two law runes, a fire and an air rune and gives 64 experience.
+async fn ancient_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "ancone",
+        lumbridge,
+        &[(0, 563, 4), (1, 554, 1), (2, 556, 1), (3, 555, 8)],
+        &[(6, 60)],
+        |save| {
+            save["spellbook"] = Value::String("193".into());
+            let stages = save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages");
+            stages.retain(|s| s["questId"] != "45");
+            stages.push(serde_json::json!({"questId": "45", "questStage": "100"}));
+        },
+    );
+    let mut one = enter_welcomed(address, "ancone", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(button(193, 27)).await;
+    one.until(Duration::from_secs(5), "Ghorrock's level refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a Magic level of 96 to cast this spell.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Ghorrock teleport");
+    assert_eq!(
+        inventory_amount(&one, 555),
+        8,
+        "Ghorrock's water runes kept"
+    );
+    one.send(button(193, 20)).await;
+    one.until(Duration::from_secs(10), "the arrival at Paddewwa", |c| {
+        let at = c.position();
+        at[0] == 3098 && (9882..=9884).contains(&at[1]) && at[2] == 0
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Paddewwa's runes and experience",
+        |c| {
+            inventory_amount(c, 563) == 2
+                && inventory_amount(c, 554) == 0
+                && inventory_amount(c, 556) == 0
+                && c.skills.get(&6).is_some_and(|s| s.1 > magic)
+        },
+    )
+    .await;
+    eprintln!(
+        "ancone: Ghorrock refused by level, Paddewwa cast to {:?}",
+        one.position()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The lunar book's teleports through `world::spells::lunar` (the magic

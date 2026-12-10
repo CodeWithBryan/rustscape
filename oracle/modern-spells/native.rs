@@ -559,6 +559,14 @@ impl p::Host for World {
         let draws = self.state.get_mut("draws").unwrap().as_array_mut().unwrap();
         Ok(draws.remove(0).as_i64().unwrap() as i32)
     }
+    fn random_int(&mut self, max: i32) -> Result<i32> {
+        self.emit(json!(["randomInt", max]));
+        if max <= 0 {
+            return Ok(0);
+        }
+        let draws = self.state.get_mut("draws").unwrap().as_array_mut().unwrap();
+        Ok(draws.remove(0).as_i64().unwrap() as i32)
+    }
     fn graphics(&mut self, g: Option<m::Graphics>) -> Result<()> {
         self.emit(json!([
             "graphics",

@@ -49,6 +49,7 @@ UNMODIFIED = [
     "content/global/skill/magic/modern/SpellCharge.kt",
     "content/minigame/mta/TelekineticGrabSpell.java",
     "content/minigame/bountyhunter/BountyLocateSpell.java",
+    "content/global/skill/magic/ancient/AncientTeleportPlugin.java",
     "content/global/skill/magic/lunar/LunarListeners.kt",
     "content/global/skill/magic/lunar/LunarData.kt",
     "content/global/skill/magic/spellconsts/Lunar.kt",

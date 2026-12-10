@@ -383,6 +383,7 @@ impl l::Host for ModernHost<'_> {
         use crate::world::teleport::{self as tp, TeleportType};
         let kind = match kind {
             "LUNAR" => TeleportType::Lunar,
+            "ANCIENT" => TeleportType::Ancient,
             other => return refuse(&format!("TeleportManager.send with {other}")),
         };
         let [x, y, z] = at;
