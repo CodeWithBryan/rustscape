@@ -1307,6 +1307,12 @@ an item, a ground item or scenery; familiar specials;
 `playAudio` with a location; the spell classes' `openTab`, `setVarbit`,
 `setComponentVisibility` and `setAttackStyle`.
 
+The Mage Training Arena's dialogues are content ports (docs/mta-dialogues.md): the Entrance, Rewards, Alchemy,
+Enchantment and Graveyard Guardians and the charmed warriors are live (live_world `entranceguar`, `rewardsguard`,
+`alchemyguard`, `enchantguard`, `graveguard`, `charmedwarri`); refused by name there: the Rewards Guardian's trade
+(`MTAShop.open`, the arena's shop is not bound live), which closes the dialogue. The Telekinetic and Maze Guardians'
+and the progress hat's dialogues are ported but not live (the theatre and the plugin's item handlers are not bound).
+
 ## Verification
 
 ```powershell

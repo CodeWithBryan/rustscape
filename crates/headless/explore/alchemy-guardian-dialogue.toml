@@ -1,0 +1,7 @@
+# The Alchemy Guardian in the Alchemists' Playground (AlchemyGuardianDialogue,
+# docs/mta-dialogues.md): the three answers of his menu back to it,
+# and "Thanks, bye!".
+[[target]]
+npc = 3099
+at = [3364, 9628, 2]
+reach = ["money.", "with you.", "that you picked up in the room removed."]

@@ -1702,4 +1702,48 @@ impl content::minigame::elnock_inquisitor_dialogue::Host for Model {
     }
 }
 
+/// The Mage Training Arena dialogues' overlay (oracle/mta-dialogues/stand-ins)
+/// and the kit's content/minigame/mta stand-ins: ActivityData's startedMta
+/// and getPizazzPoints, MTAShop.open, TelekineticZone.getZone and setUp, and
+/// NPC.clear.
+impl content::minigame::mta_dialogues::Host for Model {
+    fn mta_started(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("isStartedMta", vec![json!(0)])?;
+        let key = "startedMta";
+        Ok(match self.kit.get(key) {
+            Some(v) => v == &json!(true),
+            None => self.source[key] == json!(true),
+        })
+    }
+    fn mta_set_started(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("setStartedMta", vec![json!(0), json!(value)])?;
+        self.kit.insert("startedMta".into(), json!(value));
+        Ok(())
+    }
+    fn mta_pizazz_points(&mut self, _: &NodeHandle, index: i32) -> Result<i32> {
+        self.emit("getPizazzPoints", vec![json!(0), json!(index)])?;
+        let points = match self.source.get("pizazz") {
+            Some(J::Array(l)) => l
+                .iter()
+                .take(4)
+                .map(|v| v.as_i64().unwrap_or(0) as i32)
+                .collect(),
+            _ => vec![0; 4],
+        };
+        points.get(index as usize).copied().ok_or(d::Error::Index)
+    }
+    fn mta_shop_open(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("mtaShopOpen", vec![json!(0)])
+    }
+    fn mta_telekinetic_zone(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("telekineticZone", vec![json!(0)])
+    }
+    fn mta_telekinetic_set_up(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("telekineticSetUp", vec![json!(0)])
+    }
+    fn npc_clear(&mut self, npc: &usize) -> Result<()> {
+        self.emit("npcClear", vec![json!(npc)])
+    }
+}
+
 // content-scaffold: recording hosts

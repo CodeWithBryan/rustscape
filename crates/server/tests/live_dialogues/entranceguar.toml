@@ -1,0 +1,120 @@
+# The Entrance Guardian (3097, EntranceGuardianDialogue in world/content/minigame,
+# docs/mta-dialogues.md) in the Mage Training Arena's entrance hall: a new
+# player asks where they are and is given the Pizazz Progress Hat, which
+# starts the arena (the save's startedMta); the Continue after the last line
+# closes the chatbox.
+npc = 3097
+at = [3363, 3306, 0]
+character = "entranceguar"
+inventory = [[0, 995, 1]]
+items = 2
+holds = [[995, 1], [6885, 1]]
+
+[saved]
+"/activityData/startedMta" = true
+
+[[step]]
+press = "talk"
+expect = "Hi."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Greetings. What wisdom do you seek?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm new to this place. Where am I?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'm new to this place. Where am I?"
+expect = "I'm new to this place. Where am I?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well young one, you have entered the Magic Training"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "mages."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who created it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good question. It was originally made by the ancestors"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "the current denizens of the Wizards Tower have"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Interesting. So what can I do here?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You may train up your skills in the magic arts by"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "room. With these points you may claim a variety of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How do you record the points I have earned?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You really are full of questions! You will need a special"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes Please!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Here you go. Talk to the hat to find out your current"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Talk to it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well of course, it's a magic Pizazz Progress Hat! Mind"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Er... if you insist."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, and a word of warning: should you decide to leave"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Okay. Thanks!"
+chatbox = 64
