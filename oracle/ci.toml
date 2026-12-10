@@ -1492,3 +1492,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/skill-items/**",
 ]
+
+[[check]]
+name = "Reproduce original Fishing Trawler: FishingTrawlerActivity, FishingTrawlerSession, FishingTrawlerInteractionHandler, TrawlerLoot (fishing-trawler)"
+xtask = ["fishing-trawler-oracle", "--check"]
+inputs = [
+  "oracle/fishing-trawler/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/fishing-trawler/**",
+]

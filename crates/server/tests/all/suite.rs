@@ -214,6 +214,9 @@ pub mod familiars;
 #[path = "../farming.rs"]
 pub mod farming;
 
+#[path = "../fishing_trawler.rs"]
+pub mod fishing_trawler;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 

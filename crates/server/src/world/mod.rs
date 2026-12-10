@@ -63,6 +63,7 @@ pub mod equipment_registers;
 pub mod familiars;
 pub mod farming;
 pub mod firemaking;
+pub mod fishing_trawler;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_logs;
