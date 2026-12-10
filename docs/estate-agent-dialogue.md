@@ -55,7 +55,7 @@ adds `Player.getHouseManager`, the original `Player.hasItem`, `Player.getLocatio
 ## Not covered
 
 The real HouseManager (oracle/construction checks its data), the diary and the skillcape purchase bodies (case
-inputs and recorded calls), packet bytes, real interfaces or definitions. Live, the skillcape purchase refuses.
+inputs and recorded calls), packet bytes, real interfaces or definitions. Live, the skillcape purchase is world::skillcapes' (docs/skillcapes.md).
 
 ## Rules for changes
 

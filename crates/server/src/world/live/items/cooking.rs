@@ -196,13 +196,14 @@ impl cooking::Host for Cook<'_> {
         let p = self.player(player)?;
         crate::world::combat_swing::Host::level(self.ctx.0, &p, skill).map_err(bind)
     }
-    fn hasty_cooking(&mut self, _: &Node) -> Result<bool> {
+    fn hasty_cooking(&mut self, player: &Node) -> Result<bool> {
+        // SkillcapePerks.isActive(HASTY_COOKING) (super::super::skillcapes).
+        let p = self.player(player)?;
         self.ctx
             .0
             .inner
-            .not_ported
-            .default_answer("SkillcapePerks.isActive(HASTY_COOKING) (skillcape perks off: false)");
-        Ok(false)
+            .perk_active(&p, crate::world::skillcapes::Perk::HastyCooking)
+            .map_err(bind)
     }
     fn random_double(&mut self, max: f64) -> Result<f64> {
         crate::world::drop_tables::random::random_double(&mut self.ctx.0.inner.generators, max)

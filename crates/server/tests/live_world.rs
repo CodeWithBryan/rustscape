@@ -2009,6 +2009,7 @@ async fn drive(
                 "teleother" => teleother_scenario(address, saves).await,
                 "spelltablets" => spell_tablets_scenario(address, saves).await,
                 "teletabs" => teletabs_scenario(address, saves).await,
+                "skillcapes" => skillcapes_scenario(address, saves).await,
                 "jewellery" => jewellery_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
@@ -3647,6 +3648,25 @@ async fn jewellery_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
             && inventory_amount(c, 1710) == 1
     })
     .await;
+    // Worn, the glory(3) operates from the worn items (206 on 387:28, the
+    // amulet slot 2): InteractionListeners.run reaches the "operate" lambda.
+    one.pump(Duration::from_millis(1200)).await;
+    let slot = one.slot_of(93, 1710).expect("the glory(3)");
+    one.send(item_option2(1710, slot)).await;
+    one.until(Duration::from_secs(5), "the glory worn", |c| {
+        c.slot_of(94, 1710) == Some(2)
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(frame(206, &[&sa16(1710), &le16(2), &li32(387 << 16 | 28)]))
+        .await;
+    one.until(
+        Duration::from_secs(5),
+        "the worn glory's destinations",
+        |c| c.texts[texts..].iter().any(|(_, _, t)| t == "Edgeville"),
+    )
+    .await;
+    one.send(close_interface()).await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -3694,6 +3714,93 @@ async fn teletabs_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Skillcapes (world::skillcapes). `capebuyer` (Defence 99, 99,000 coins,
+/// two perk attributes from an older save) asks Harlan (705) about
+/// skillcapes and buys the Defence cape (`Skillcape.purchase`): the cape
+/// (9753, untrimmed with one mastered skill) and the hood (9755) for the
+/// coins. Wearing it runs `updateCapePerks` from the equipment listener
+/// (every active perk deactivated; perks are off, so none is activated) and
+/// the plugin's `onEquip`; Remove runs its `onUnequip`. The logout save no
+/// longer holds either perk attribute.
+async fn skillcapes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "capebuyer",
+        [3209, 3253, 0],
+        &[(0, 995, 99000)],
+        &[(1, 99)],
+        |save| {
+            let attributes = save["attributes"].as_array_mut().unwrap();
+            for key in ["cape_perks:grand-bullwark", "cape_perks:damage-sponge"] {
+                attributes.push(serde_json::json!({"key": key, "type": "bool", "value": true}));
+            }
+        },
+    );
+    let before = save_stamp(&players, "capebuyer");
+    let mut one = enter_welcomed(address, "capebuyer", 1).await;
+    let harlan = Tutor { id: 705 };
+    let index = harlan.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    tutor_says(&mut one, from, "Please tell me about skillcapes.").await;
+    let ask = "Please tell me about skillcapes.";
+    tutor_choose(&mut one, ask, ask).await;
+    tutor_continue(&mut one, "Of course. Skillcapes").await;
+    tutor_continue(&mut one, "perhaps?").await;
+    tutor_continue(&mut one, "Can I purchase a defence cape?").await;
+    tutor_choose(&mut one, "Can I purchase a defence cape?", "99,000 gp").await;
+    tutor_continue(&mut one, "No, thanks.").await;
+    tutor_choose(&mut one, "Okay.", "Okay.").await;
+    tutor_continue(&mut one, "There you go! Enjoy.").await;
+    one.until(Duration::from_secs(10), "the cape and hood", |c| {
+        tutor_held(c, 9753) == 1 && tutor_held(c, 9755) == 1 && tutor_held(c, 995) == 0
+    })
+    .await;
+    tutor_ends(&mut one).await;
+
+    let slot = one.slot_of(93, 9753).expect("the cape");
+    one.send(item_option2(9753, slot)).await;
+    one.until(Duration::from_secs(10), "the cape worn", |c| {
+        c.slot_of(94, 9753) == Some(1) && tutor_held(c, 9753) == 0
+    })
+    .await;
+    // IF_ITEM_OPT_2 (206, Operate) on the worn cape: EquipmentTabInterface's
+    // operateItem reaches SkillcapeOperatePlugin, and with skillcape_perks
+    // off the perk's operate refuses.
+    let from = one.messages.len();
+    one.send(frame(206, &[&sa16(9753), &le16(1), &li32(387 << 16 | 28)]))
+        .await;
+    one.until(Duration::from_secs(5), "the operate refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "This item can not be operated.")
+    })
+    .await;
+    // IF_ACTION 81 (Remove) on the worn items 387:28, the cape slot (1).
+    one.send(frame(81, &[&sa16(1), &be16(9753), &be16(28), &be16(387)]))
+        .await;
+    one.until(Duration::from_secs(10), "the cape removed", |c| {
+        c.slot_of(94, 9753).is_none() && tutor_held(c, 9753) == 1
+    })
+    .await;
+    tutor_logout(one).await;
+    let save = logout_save(&players, "capebuyer", before, "the cape", None, |s| {
+        s["core_data"]["inventory"].to_string().contains("9753")
+    })
+    .await;
+    let saved: Vec<&str> = save["attributes"].as_array().map_or(Vec::new(), |a| {
+        a.iter().filter_map(|e| e["key"].as_str()).collect()
+    });
+    assert!(
+        saved.contains(&"tutorial:complete") && !saved.iter().any(|k| k.starts_with("cape_perks:")),
+        "the perks were deactivated: {saved:?}"
+    );
+    eprintln!(
+        "skillcapes: Harlan sold the Defence cape; worn and removed, the old perks deactivated"
+    );
 }
 
 /// `TeleotherSpells` from the spell-on-player packet. `tocaster` (magic 82,

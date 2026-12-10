@@ -18,7 +18,8 @@
 //! casket in the inventory, bank or equipment, or a clue scroll in the
 //! inventory or bank); the manager itself is not ported. No clue scroll is
 //! registered in this world, so an easy clue slot rolls nothing. Nothing
-//! here sets the smooth hands perk (SkillcapePerks is not ported).
+//! here sets the smooth hands perk (the skillcape perks are
+//! super::super::skillcapes', off in this world).
 use super::{
     super::{combat::death::RollLog, host::Live},
     Ctx, Node, P,

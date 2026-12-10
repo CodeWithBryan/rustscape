@@ -501,12 +501,12 @@ impl dark_zone::Host for Live {
             .map(|i| i.as_ref().map(|i| i.read().id()))
             .collect())
     }
-    fn constant_glow(&mut self, _: &NodeHandle) -> Result<bool> {
-        // SkillcapePerks.isActive: skillcape perks are off in this world.
+    fn constant_glow(&mut self, player: &NodeHandle) -> Result<bool> {
+        // SkillcapePerks.isActive(CONSTANT_GLOW) (super::skillcapes).
+        let p = self.player(player)?;
         self.inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+            .perk_active(&p, crate::world::skillcapes::Perk::ConstantGlow)
+            .map_err(zerr)
     }
     fn option_name(&mut self, _: &()) -> Result<Option<String>> {
         refused("interaction options in DarkZone.interact")

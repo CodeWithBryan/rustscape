@@ -76,6 +76,10 @@ impl std::fmt::Debug for GNode {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Absent {}
 
+/// `SkillcapeOperatePlugin`, the one ported `option:operate` handler.
+#[derive(Clone)]
+pub struct SkillcapeOperate;
+
 /// The global handlers' world state.
 #[derive(Default)]
 pub struct GlobalState {
@@ -205,7 +209,7 @@ impl gh::Host for GHost<'_> {
     type Pulse = pulses::Handle;
     type Weapon = P;
     type Special = usize;
-    type Operate = Absent;
+    type Operate = SkillcapeOperate;
     type Quest = std::sync::Arc<dyn crate::world::quests::Quest>;
     type Diary = Absent;
     type Clan = Absent;
@@ -1393,19 +1397,61 @@ impl gh::Host for GHost<'_> {
         player: &Self::Node,
         node: &Self::Node,
     ) -> Result<bool> {
-        refuse("listeners")
+        // InteractionListeners.run over the world's registry (the item
+        // packets' own, super::items).
+        let as_node = |n: &GNode| match n {
+            GNode::Entity(p) => super::items::Node::Player(p.0.clone()),
+            GNode::Item(i) => super::items::Node::Item(i.clone()),
+            GNode::Scenery(_) => unreachable!("checked below"),
+        };
+        if matches!(player, GNode::Scenery(_)) || matches!(node, GNode::Scenery(_)) {
+            return refuse("listeners over a scenery node");
+        }
+        let (player, node) = (as_node(player), as_node(node));
+        let option: Vec<u16> = option.encode_utf16().collect();
+        let registry = self.live.item_actions.listeners.clone();
+        let ran = registry.run(
+            &mut super::items::Ctx(self.live),
+            id,
+            kind,
+            &option,
+            player.clone(),
+            node,
+        );
+        if let super::items::Node::Player(p) = &player {
+            self.live.inner.drain(&P(p.clone()));
+        }
+        ran.map_err(bind)
     }
     fn operate_handler(&mut self, item: &Self::Node) -> Result<Option<Self::Operate>> {
-        refuse("operate_handler")
+        // `ItemDefinition.handlers["option:operate"]`: SkillcapeOperatePlugin
+        // over content.data.skill.SkillcapePerks' ids (super::skillcapes).
+        // The other plugins that register one are not ported.
+        let id = gh::Host::id(self, item)?;
+        if crate::world::skillcapes::DATA_CAPE_IDS
+            .iter()
+            .any(|ids| ids.contains(&id))
+        {
+            return Ok(Some(SkillcapeOperate));
+        }
+        match id {
+            2963 => refuse("SilverSicklePlugin's operate handler"),
+            14577..=14579 => refuse("FaladorShieldPlugin's operate handler"),
+            11014 => refuse("WLBelowPlugin's operate handler (the beacon ring)"),
+            _ => Ok(None),
+        }
     }
     fn operate_handle(
         &mut self,
-        handler: &Self::Operate,
+        _: &Self::Operate,
         player: &Self::Node,
         item: &Self::Node,
-        option: &str,
+        _: &str,
     ) -> Result<bool> {
-        refuse("operate_handle")
+        // SkillcapeOperatePlugin.handle (super::skillcapes).
+        let p = self.player(player)?;
+        let id = gh::Host::id(self, item)?;
+        self.live.skillcape_operate(&p, id).map_err(bind)
     }
     fn examine(&mut self, item: &Self::Node) -> Result<Option<String>> {
         let GNode::Item(item) = item else {

@@ -186,6 +186,7 @@ list of what else to run.
 | Consumables | `world/consumables` | [docs/consumables.md](docs/consumables.md) | `suite::consumables::`, `suite::consumables_timers::`, `consumables-oracle` |
 | Global item handlers | `world/global_items` | [docs/global-items.md](docs/global-items.md) | `suite::global_items::`, `global-items-oracle` |
 | Everyday item handlers | `world/global_items2` | [docs/global-items2.md](docs/global-items2.md) | `suite::global_items2::`, `global-items2-oracle` |
+| Skillcapes (purchase, trim, perks, the equipment and operate plugins) | `world/skillcapes.rs`, `world/live/skillcapes.rs` | [docs/skillcapes.md](docs/skillcapes.md) | `suite::skillcapes::`, `skillcapes-oracle`, live_world `skillcapes` |
 | Item on NPC | `world/item_on_npc.rs` | [docs/item-on-npc.md](docs/item-on-npc.md) | `suite::item_on_npc::` (no corpus) |
 | Item on object | `world/item_on_object.rs` | [docs/item-on-object.md](docs/item-on-object.md) | `suite::item_on_object::` (no corpus) |
 | Books | `world/books` | [docs/books.md](docs/books.md) | `suite::books::`, `books-oracle` |

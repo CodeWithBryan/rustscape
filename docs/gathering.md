@@ -74,7 +74,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   pickpocketing (world/thieving_pickpocket.rs, run live by
   world/live/items/pickpocket.rs; replayed against the JVM corpus
   fixtures/thieving from oracle/thieving, the live binding is not; the
-  treasure trail manager and SkillcapePerks are not ported;
+  treasure trail manager is not ported; SkillcapePerks is docs/skillcapes.md;
   docs/thieving-pickpocket.md), the Dig Site workmen's "steal-from"
   (world/thieving_digsite.rs, run live by
   world/live/items/digsite_pickpocket.rs, same corpus; the rest of
