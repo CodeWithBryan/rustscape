@@ -11,20 +11,27 @@ use super::regions::{Bindings, MemoryAssets, cache, hex};
 use rs09_protocol::{buffer::Reader, game::Direction as Wire};
 use rs09_server::{
     definitions::scenery as defs,
+    player::persisted::poh_storage,
     world::{
         chunk::HandleChunk,
         construction::{
             self, Error, Manager, Result,
             bedroom::{self, Bedroom},
+            benches::{self, Benches, Clockbench, Opened, Repair, Tools},
             build::{Builder, Regions, dynamic_error},
             chapel::{self, Chapel, Offering},
             furnish::{self, BuildPulse, Furnish, Spot},
+            guide::{self, Guide},
+            halls::{self, CockatriceFile, Halls},
+            kitchen::{self, ContainerFile, Kitchen},
             portal::{self, Portals},
             rooms::{self, Next, Removal, RoomBuild, Rooms},
             seats::{self, SeatPulse, Seats},
             servant::{self, Expression, Fetch, Return, Servants, Speaker, Talk},
             stairs::{self, Nfroom, Stairs},
+            storage::{self, Storage},
             study::{self, Study, StudyPulse, TabletPulse, TelescopePulse},
+            town::{self, Town},
             visit::{self, House, Visit},
             workshop::{self, Arrival, Script, Workshop},
         },
@@ -88,6 +95,14 @@ fn java_string(v: &Value) -> Value {
             .collect();
         return json!(format!("{{location=[{}]}}", l.join(", ")));
     }
+    for key in ["class", "long"] {
+        if let Some(c) = v.get(key) {
+            return json!(format!(
+                "{{{key}={}}}",
+                c.as_str().map_or_else(|| c.to_string(), str::to_owned)
+            ));
+        }
+    }
     for key in ["scenery", "hotspot", "ints"] {
         if let Some(l) = v.get(key) {
             let l: Vec<String> = l
@@ -125,6 +140,9 @@ struct Player {
     spellbook: i32,
     peaches: bool,
     equipment: Vec<i32>,
+    /// The costume room model: the POH storage state and the open box.
+    poh: poh_storage::State,
+    storage_box: Option<usize>,
 }
 impl Player {
     fn contains(&self, id: i32, amount: i32) -> bool {
@@ -292,12 +310,58 @@ pub struct Model {
     /// registered; the minute the case's "minute" op set.
     bedroom: bool,
     minute: i32,
-    actions: Vec<(String, [i32; 2], i32)>,
+    /// The kitchen's four listeners registered; the open AbstractContainer.
+    kitchen: bool,
+    file: Option<OpenFile>,
+    /// StorageOptionPlugin and StorageInterface registered.
+    storage: bool,
+    /// MountedGlory and MountedCockatriceHead registered.
+    halls: bool,
+    /// ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener
+    /// registered.
+    benches: bool,
+    /// PortalOptionPlugin registered; the player of the open input prompt
+    /// (sendInputDialogue's kept handler).
+    town: bool,
+    input: Option<String>,
+    /// ConstructionGuideBook registered.
+    guide: bool,
+    actions: Vec<(String, Action)>,
     answers: Value,
     scripts: Vec<(String, Script, i32, i32)>,
     moves: Vec<(String, Location, Arrival)>,
     timers: std::collections::BTreeSet<String>,
     close_listeners: bool,
+}
+
+/// An interpreter's DialogueAction: StaircasePlugin's removal (position,
+/// plane) or a treasure chest's choice (the box).
+enum Action {
+    Remove([i32; 2], i32),
+    Chest(usize),
+    /// EaselListener's products.
+    Easel,
+}
+
+/// Which DialogueFile is open.
+#[derive(Clone)]
+enum Body {
+    /// An AbstractContainer of `OpenFile::id`.
+    Container,
+    /// The cockatrice head's: the owner's, or a guest's of the owner's name.
+    Cockatrice(Option<String>),
+    /// EnchantedJewelleryDialogueFile over the charged glory.
+    Jewellery,
+}
+
+/// The open DialogueFile (an AbstractContainer): its player, container,
+/// stage and the interpreter's active topics.
+struct OpenFile {
+    player: String,
+    body: Body,
+    id: i32,
+    stage: i32,
+    topics: Vec<(String, i32)>,
 }
 
 /// The open dialogue plugin.
@@ -315,6 +379,14 @@ enum Dialogue {
     Climb(doors::Handle),
     /// StaircasePlugin's BuildDialogue.
     Nfroom(Box<Nfroom>),
+    /// ToolsPlugin's ToolDialogue.
+    Tools(Tools),
+    /// ClockmakersBenchPlugin's ClockmakerBenchDialogue.
+    Clockbench(Clockbench),
+    /// ArmourStand's RepairDialogue at its stage.
+    Repair(Repair, i32),
+    /// PortalOptionPlugin's PortalDialogue at its stage.
+    Town(i32),
 }
 macro_rules! world {
     ($m:expr) => {
@@ -676,7 +748,7 @@ impl Model {
                             }
                         }
                     }
-                    if self.workshop {
+                    if self.workshop || self.kitchen || self.halls {
                         self.workshop_tick()?;
                     }
                 }
@@ -688,6 +760,31 @@ impl Model {
                 let object = self.object_arg(a)?.ok_or(Error::Null)?;
                 let id = object.read().id;
                 let item = num(&a["item"]);
+                if self.benches && id == benches::BANNER_EASEL {
+                    // EaselListener's onUseWith of the bolt of cloth.
+                    return Ok(if item == benches::BOLT_OF_CLOTH {
+                        json!(benches::banner(self, &p)?)
+                    } else {
+                        Value::Null
+                    });
+                }
+                if self.kitchen {
+                    // BeerBarrelInteraction's and StoveInteraction's onUseWith.
+                    if kitchen::BARRELS.iter().any(|(b, _)| *b == id) {
+                        return Ok(if item == kitchen::BEER_GLASS {
+                            json!(kitchen::fill_glass(self, &p, item, &object)?)
+                        } else {
+                            Value::Null
+                        });
+                    }
+                    if kitchen::VALID_STOVES.contains(&id) {
+                        return Ok(if item == kitchen::FULL_KETTLE {
+                            json!(kitchen::place_kettle(self, &p, item, &object)?)
+                        } else {
+                            Value::Null
+                        });
+                    }
+                }
                 if !self.workshop
                     || !workshop::hotspot_objects().contains(&id)
                     || !workshop::flatpacks().contains(&item)
@@ -717,6 +814,9 @@ impl Model {
                 if interface == 402 {
                     return Ok(json!(rooms::room_button(self, &p, num(&a["button"]))?));
                 }
+                if interface == storage::INTERFACE {
+                    return Ok(json!(storage::button(self, &p, num(&a["button"]))?));
+                }
                 if interface == study::TABLET_INTERFACE {
                     return Ok(json!(study::button(self, &p, num(&a["button"]))?));
                 }
@@ -743,6 +843,12 @@ impl Model {
                 let Some((name, mut dialogue)) = self.dialogue.take() else {
                     return Ok(Value::Null);
                 };
+                if let Dialogue::Town(stage) = dialogue {
+                    // Dropped before `handle`, whose first `end()` is recorded.
+                    self.emit("dialogueEnd", vec![json!(name)]);
+                    town::choice(self, &name, stage, button)?;
+                    return Ok(json!(true));
+                }
                 // Without the room dialogues the open dialogue is dropped
                 // before `handle`; with them it stays open unless `end()`
                 // closes it (also when `handle` throws).
@@ -795,6 +901,32 @@ impl Model {
                     handled?;
                     return Ok(json!(true));
                 }
+                if let Dialogue::Tools(_) | Dialogue::Clockbench(_) | Dialogue::Repair(..) =
+                    dialogue
+                {
+                    // Kept open unless `end()` closes it.
+                    self.ended = false;
+                    let handled = match &mut dialogue {
+                        Dialogue::Tools(state) => {
+                            benches::tools_handle_button(self, &name, state, button).map(|_| ())
+                        }
+                        Dialogue::Clockbench(state) => {
+                            benches::clockbench_handle_button(self, &name, state, button)
+                                .map(|_| ())
+                        }
+                        Dialogue::Repair(repair, stage) => {
+                            let repair = *repair;
+                            benches::repair_handle(self, &name, &repair, *stage, button)
+                                .map(|next| *stage = next)
+                        }
+                        _ => unreachable!(),
+                    };
+                    if !self.ended && self.dialogue.is_none() {
+                        self.dialogue = Some((name, dialogue));
+                    }
+                    handled?;
+                    return Ok(json!(true));
+                }
                 if let Dialogue::Servant(talk) = &mut dialogue {
                     self.ended = false;
                     let handled = talk.handle(self, &name, button);
@@ -815,7 +947,11 @@ impl Model {
                     | Dialogue::Direct
                     | Dialogue::Chamber(_)
                     | Dialogue::Climb(_)
-                    | Dialogue::Nfroom(_) => {
+                    | Dialogue::Nfroom(_)
+                    | Dialogue::Tools(_)
+                    | Dialogue::Clockbench(_)
+                    | Dialogue::Repair(..)
+                    | Dialogue::Town(_) => {
                         unreachable!()
                     }
                 };
@@ -885,6 +1021,15 @@ impl Model {
                 // UseWithHandler.run: the first handler whose items allow it.
                 let object = self.object_arg(a)?;
                 let item = num(&a["item"]);
+                if self.benches {
+                    // ArmourStand, the only OBJECT_TYPE handler registered
+                    // (a new Item: its charge 1000).
+                    return Ok(if benches::repairable_items().contains(&item) {
+                        json!(benches::armour_stand(self, &p, item, 1000)?)
+                    } else {
+                        Value::Null
+                    });
+                }
                 if chapel::OFFERED.contains(&item) {
                     json!(chapel::offer(
                         self,
@@ -901,8 +1046,31 @@ impl Model {
             "interact" => {
                 let object = self.object_arg(a)?.ok_or(Error::Null)?;
                 let id = object.read().id;
+                let option = a["option"].as_str().unwrap_or_default();
                 if chapel::BURNERS.contains(&id) && a["option"] == "light" {
                     json!(chapel::light(self, &p, &object)?)
+                } else if self.kitchen
+                    && kitchen::registrations()
+                        .iter()
+                        .any(|(_, i, o)| *i == id && *o == option)
+                {
+                    json!(if option == "take-kettle" {
+                        kitchen::take_kettle(self, &p, &object)?
+                    } else {
+                        kitchen::search(self, &p, &object)?
+                    })
+                } else if self.benches && benches::easel_registrations().contains(&(id, option)) {
+                    json!(benches::easel(self, &p, id)?)
+                } else if self.halls
+                    && halls::registrations()
+                        .iter()
+                        .any(|(_, i, o)| *i == id && *o == option)
+                {
+                    json!(if id == halls::MOUNTED_GLORY {
+                        halls::glory(self, &p, &object, option)?
+                    } else {
+                        halls::talk_to(self, &p)?
+                    })
                 } else if self.workshop
                     && workshop::WORKBENCHES.contains(&id)
                     && a["option"] == "work-at"
@@ -917,6 +1085,34 @@ impl Model {
                     Value::Null
                 }
             }
+            "town" => {
+                // The option handler on the portal's definition, if
+                // PortalOptionPlugin put one there.
+                let id = num(&a["id"]);
+                let option = a["option"].as_str().unwrap();
+                if !self.town || !town::registrations().contains(&(id, option)) {
+                    return Ok(Value::Null);
+                }
+                json!(town::handle(self, &p, id, option)?)
+            }
+            "item" => {
+                // An `on(ITEM)` listener: ConstructionGuideBook's "read".
+                if !self.guide
+                    || num(&a["id"]) != guide::CONSTRUCTION_GUIDE
+                    || a["option"] != "read"
+                {
+                    return Ok(Value::Null);
+                }
+                json!(guide::read(self, &p)?)
+            }
+            "input" => {
+                // The kept handler, once, on its own player.
+                let Some(holder) = self.input.take() else {
+                    return Ok(Value::Null);
+                };
+                town::friend(self, &holder, a["value"].as_str().unwrap())?;
+                json!(true)
+            }
             "door" => {
                 // The option handler on the scenery's definition:
                 // ConstructionDoorPlugin's options on its ids, else none.
@@ -928,6 +1124,20 @@ impl Model {
                 }
                 if self.study && study::TELESCOPES.contains(&id) && option == "observe" {
                     return Ok(json!(study::observe(self, &p, &object)?));
+                }
+                if self.benches
+                    && benches::option_registrations()
+                        .iter()
+                        .any(|(i, o, _)| *i == id && *o == option)
+                {
+                    return Ok(json!(if benches::TOOL_STORES.contains(&id) {
+                        benches::tools_handle(self, &p, id)?
+                    } else {
+                        benches::clockbench_handle(self, &p, &object)?
+                    }));
+                }
+                if self.storage && storage::registrations().contains(&(id, option)) {
+                    return Ok(json!(storage::handle(self, &p, &object, option)?));
                 }
                 if self.bedroom && bedroom::registered(id, option) {
                     return Ok(json!(bedroom::handle(self, &p, &object, option)?));
@@ -975,8 +1185,34 @@ impl Model {
                 let Some(at) = self.actions.iter().position(|(n, ..)| *n == p) else {
                     return Ok(json!(false));
                 };
-                let (_, pos, z) = self.actions.remove(at);
-                stairs::removal_action(self, &p, pos, z, num(&a["button"]))?;
+                match self.actions.remove(at).1 {
+                    Action::Remove(pos, z) => {
+                        stairs::removal_action(self, &p, pos, z, num(&a["button"]))?
+                    }
+                    Action::Chest(b) => storage::chest_action(self, &p, b, num(&a["button"]))?,
+                    Action::Easel => benches::easel_action(self, &p, num(&a["button"]))?,
+                }
+                json!(true)
+            }
+            "storage" => {
+                // The POH storage state: each non-empty family's ids.
+                let mut out = serde_json::Map::new();
+                let mut families: Vec<_> = storage::Family::ALL.iter().collect();
+                families.sort_by_key(|f| f.name());
+                for f in families {
+                    let ids = &self.players[&p].poh.containers[f.index()].stored;
+                    if !ids.is_empty() {
+                        out.insert(f.name().into(), json!(ids));
+                    }
+                }
+                Value::Object(out)
+            }
+            "file" => {
+                // ContinueOption into the interpreter's handle.
+                if self.file.is_none() {
+                    return Ok(Value::Null);
+                }
+                self.file_handle(num(&a["button"]))?;
                 json!(true)
             }
             "minute" => {
@@ -2362,6 +2598,14 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
         seats: input["seats"] == json!(true),
         bedroom: input["bedroom"] == json!(true),
         minute: 0,
+        kitchen: input["kitchen"] == json!(true),
+        storage: input["storage"] == json!(true),
+        halls: input["halls"] == json!(true),
+        benches: input["benches"] == json!(true),
+        town: input["town"] == json!(true),
+        guide: input["guide"] == json!(true),
+        input: None,
+        file: None,
         actions: Vec::new(),
         answers: input["answers"].clone(),
         scripts: vec![],
@@ -2406,6 +2650,8 @@ pub fn evaluate(input: &Value, cache_text: &str) -> Value {
                     .flatten()
                     .map(num)
                     .collect(),
+                poh: poh_storage::State::default(),
+                storage_box: None,
             },
         );
         if let Some(attributes) = p.get("attributes").and_then(Value::as_object) {
@@ -2533,7 +2779,7 @@ impl Stairs for Model {
     }
     fn add_removal_action(&mut self, player: &String, pos: [i32; 2], z: i32) -> Result<()> {
         self.emit("addAction", vec![json!(player)]);
-        self.actions.push((player.clone(), pos, z));
+        self.actions.push((player.clone(), Action::Remove(pos, z)));
         Ok(())
     }
     fn open_climb_dialogue(&mut self, player: &String, object: &doors::Handle) -> Result<()> {
@@ -3055,12 +3301,14 @@ impl Workshop for Model {
             Script::OpenWorkbench => "WEAK",
             _ => "SOFT",
         };
+        let delay = script.delay();
         self.emit(
             "queueScript",
-            vec![json!(player), json!(0), json!(strength), json!(false)],
+            vec![json!(player), json!(delay), json!(strength), json!(false)],
         );
-        if self.workshop {
-            self.scripts.push((player.clone(), script, 0, 0));
+        if self.workshop || self.kitchen || self.halls {
+            self.scripts
+                .push((player.clone(), script, 0, (delay - 1).max(0)));
         }
         Ok(())
     }
@@ -3114,6 +3362,39 @@ impl Workshop for Model {
     }
     fn animation_finished(&mut self, _: &String) -> Result<bool> {
         Ok(self.answers["animationFinished"] != json!(false))
+    }
+    fn visualize(
+        &mut self,
+        player: &String,
+        anim: i32,
+        id: i32,
+        height: i32,
+        delay: i32,
+    ) -> Result<()> {
+        self.emit(
+            "visualize",
+            vec![
+                json!(player),
+                json!(anim),
+                json!(id),
+                json!(height),
+                json!(delay),
+            ],
+        );
+        Ok(())
+    }
+    fn global_audio(&mut self, location: &Location, id: i32) -> Result<()> {
+        self.emit(
+            "globalAudio",
+            vec![
+                coords(Some(location)),
+                json!(id),
+                json!(0),
+                json!(1),
+                json!(8),
+            ],
+        );
+        Ok(())
     }
 }
 
@@ -3218,5 +3499,473 @@ impl Bedroom for Model {
     }
     fn appearance_male(&mut self, player: &String) -> Result<bool> {
         Ok(self.players[player].male)
+    }
+}
+
+impl Storage for Model {
+    fn with_storage<R>(
+        &mut self,
+        player: &String,
+        f: impl FnOnce(&mut poh_storage::State) -> R,
+    ) -> Result<R> {
+        Ok(f(&mut self.player(player).poh))
+    }
+    fn long_attribute(&mut self, player: &String, key: &str) -> Result<i64> {
+        Ok(self.players[player]
+            .attributes
+            .get(key)
+            .and_then(|v| v.get("long"))
+            .and_then(Value::as_i64)
+            .unwrap_or(0))
+    }
+    fn set_long_attribute(&mut self, player: &String, key: &str, value: i64) -> Result<()> {
+        self.set_attribute(player, key, json!({ "long": value }));
+        Ok(())
+    }
+    fn quest_complete(&mut self, player: &String, quest: &str) -> Result<bool> {
+        let done = match self.answers.get(format!("quest{quest}")) {
+            Some(v) => v == &json!(true),
+            None => self.desert_treasure,
+        };
+        self.emit(
+            "questComplete",
+            vec![json!(player), json!(quest), json!(done)],
+        );
+        Ok(done)
+    }
+    fn component_visibility(
+        &mut self,
+        player: &String,
+        iface: i32,
+        child: i32,
+        hide: bool,
+    ) -> Result<()> {
+        self.emit(
+            "interfaceConfig",
+            vec![json!(player), json!(iface), json!(child), json!(hide)],
+        );
+        Ok(())
+    }
+    fn storable_name(&mut self, id: i32) -> Result<String> {
+        Ok(format!("item {id}"))
+    }
+    fn server_name(&mut self) -> Result<String> {
+        Ok("2009Scape".into())
+    }
+    fn set_open_storage(
+        &mut self,
+        player: &String,
+        family: storage::Family,
+        box_index: usize,
+    ) -> Result<()> {
+        self.set_attribute(player, storage::TYPE_ATTR, json!(family.name()));
+        self.set_attribute(
+            player,
+            storage::BOX_ATTR,
+            json!({ "class": storage::BOX_CLASS }),
+        );
+        self.player(player).storage_box = Some(box_index);
+        Ok(())
+    }
+    fn open_type(&mut self, player: &String) -> Result<Option<String>> {
+        Ok(self.players[player]
+            .attributes
+            .get(storage::TYPE_ATTR)
+            .and_then(Value::as_str)
+            .map(str::to_owned))
+    }
+    fn open_box(&mut self, player: &String) -> Result<Option<usize>> {
+        Ok(self.players[player].storage_box)
+    }
+    fn add_chest_action(&mut self, player: &String, box_index: usize) -> Result<()> {
+        self.emit("addAction", vec![json!(player)]);
+        self.actions
+            .push((player.clone(), Action::Chest(box_index)));
+        Ok(())
+    }
+}
+
+impl Benches for Model {
+    fn open_bench_dialogue(&mut self, player: &String, dialogue: Opened) -> Result<()> {
+        // Support.openDialogueId: the plugin of the key's newInstance and
+        // open (a refused open leaves no dialogue).
+        let (key, args) = match &dialogue {
+            Opened::Tools(id) => {
+                // ContentAPI openDialogue: the interpreter's close first.
+                self.file_close();
+                ((1 << 16) | java_hash(benches::TOOLS_DIALOGUE), json!([id]))
+            }
+            Opened::Clockbench(object) => (
+                (1 << 16) | java_hash(benches::CLOCKBENCH_DIALOGUE),
+                json!([Self::scenery_value(object)]),
+            ),
+            Opened::Repair(r) => (
+                benches::REPAIR_DIALOGUE,
+                json!([{ "item": [r.item, 1] }, r.cost, { "item": [r.product, 1] }]),
+            ),
+        };
+        self.emit("openDialogueId", vec![json!(player), json!(key), args]);
+        let opened = match dialogue {
+            Opened::Tools(id) => {
+                let mut state = Tools::default();
+                let open = benches::tools_open(self, player, &mut state, id);
+                self.dialogue = Some((player.clone(), Dialogue::Tools(state)));
+                open
+            }
+            Opened::Clockbench(object) => {
+                let id = object.read().id;
+                let mut state = Clockbench::default();
+                let open = benches::clockbench_open(self, player, &mut state, id);
+                self.dialogue = Some((player.clone(), Dialogue::Clockbench(state)));
+                open
+            }
+            Opened::Repair(r) => {
+                let open = benches::repair_open(self, player, &r);
+                if let Ok(stage) = open {
+                    self.dialogue = Some((player.clone(), Dialogue::Repair(r, stage)));
+                }
+                open.map(|_| true)
+            }
+        };
+        opened.map(|_| ())
+    }
+    fn end_plugin(&mut self, player: &String) -> Result<()> {
+        // DialoguePlugin.end(): recorded, then the open dialogue closed.
+        self.emit("dialogueEnd", vec![json!(player)]);
+        self.ended = true;
+        self.dialogue = None;
+        Ok(())
+    }
+    fn add_easel_action(&mut self, player: &String) -> Result<()> {
+        self.emit("addAction", vec![json!(player)]);
+        self.actions.push((player.clone(), Action::Easel));
+        Ok(())
+    }
+}
+
+impl Guide for Model {
+    fn dev_beta(&mut self) -> Result<bool> {
+        Ok(self.answers["devMode"] == json!(true) && self.answers["beta"] == json!(true))
+    }
+    fn add_resource(&mut self, _: &String, _: i32, _: i32) -> Result<()> {
+        Err(Error::Service(
+            "no case reads the guide on a dev-mode beta world".into(),
+        ))
+    }
+}
+
+impl Town for Model {
+    fn set_portal(&mut self, player: &String, id: i32) -> Result<()> {
+        self.set_attribute(player, "con:portal", json!(id));
+        Ok(())
+    }
+    fn portal(&mut self, player: &String) -> Result<i32> {
+        Ok(self.players[player]
+            .attributes
+            .get("con:portal")
+            .and_then(Value::as_i64)
+            .map_or(-1, |v| v as i32))
+    }
+    fn open_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        // Support.openDialogue: PortalDialogue's newInstance and open.
+        self.emit(
+            "openDialogue",
+            vec![json!(player), json!(town::PORTAL_DIALOGUE), json!([])],
+        );
+        self.emit(
+            "options",
+            vec![
+                json!(player),
+                json!("Select an Option"),
+                json!(town::OPTIONS),
+            ],
+        );
+        self.dialogue = Some((player.clone(), Dialogue::Town(1)));
+        Ok(())
+    }
+    fn end_portal_dialogue(&mut self, player: &String) -> Result<()> {
+        self.emit("dialogueEnd", vec![json!(player)]);
+        Ok(())
+    }
+    fn is_ironman(&mut self, player: &String) -> Result<bool> {
+        Ok(self.players[player].ironman != "NONE")
+    }
+    fn open_friend_input(&mut self, player: &String, prompt: &str) -> Result<()> {
+        self.emit("input", vec![json!(player), json!(false), json!(prompt)]);
+        self.input = Some(player.clone());
+        Ok(())
+    }
+    fn active_player(&mut self, name: &str) -> Result<Option<String>> {
+        let key = name.to_lowercase().replace(' ', "_");
+        Ok(self.players.contains_key(&key).then_some(key))
+    }
+    fn username(&mut self, player: &String) -> Result<String> {
+        Ok(player.clone())
+    }
+    fn set_owner_name(&mut self, friend: &String, name: &str) -> Result<()> {
+        self.set_attribute(friend, "poh_owner", json!(name));
+        Ok(())
+    }
+}
+
+impl Kitchen for Model {
+    fn scenery_name(&mut self, id: i32) -> Result<String> {
+        let definition = self.scene.definitions.for_id(id);
+        let name = definition.read().name.clone();
+        Ok(name.unwrap_or_else(|| "null".into()))
+    }
+    fn open_container(&mut self, player: &String, id: i32) -> Result<()> {
+        // openDialogue: the interpreter closed, then open(file).
+        self.file_close();
+        self.emit(
+            "openFile",
+            vec![json!(player), json!(kitchen::dialogue_class(id))],
+        );
+        self.file = Some(OpenFile {
+            player: player.clone(),
+            body: Body::Container,
+            id,
+            stage: 0,
+            topics: vec![],
+        });
+        self.file_handle(0)
+    }
+}
+
+/// The open AbstractContainer over the model.
+struct Shelf<'a>(&'a mut Model);
+
+impl ContainerFile for Shelf<'_> {
+    type P = String;
+    fn free_slots(&mut self, player: &String) -> Result<i32> {
+        Servants::free_slots(self.0, player)
+    }
+    fn add_item(&mut self, player: &String, id: i32) -> Result<bool> {
+        Chapel::add_item(self.0, player, id)
+    }
+    fn send_dialogue(&mut self, player: &String, text: &str) -> Result<()> {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let lines: Vec<String> = rs09_server::world::plain_dialogue::split_lines(&units, 54)
+            .map_err(|e| Error::Service(format!("{e:?}")))?
+            .into_iter()
+            .map(|l| String::from_utf16_lossy(&l))
+            .collect();
+        self.0.emit("dialogue", vec![json!(player), json!(lines)]);
+        Ok(())
+    }
+    fn stage(&mut self) -> Result<i32> {
+        Ok(self.0.file.as_ref().ok_or(Error::Null)?.stage)
+    }
+    fn set_stage(&mut self, stage: i32) -> Result<()> {
+        self.0.file.as_mut().ok_or(Error::Null)?.stage = stage;
+        Ok(())
+    }
+    fn show_topics(&mut self, topics: &[(&str, i32)]) -> Result<()> {
+        let file = self.0.file.as_mut().ok_or(Error::Null)?;
+        let player = file.player.clone();
+        file.topics
+            .extend(topics.iter().map(|(t, s)| (t.to_string(), *s)));
+        let texts: Vec<&str> = topics.iter().map(|(t, _)| *t).collect();
+        // AbstractContainer's pages always hold two topics or more.
+        self.0.emit(
+            "options",
+            vec![json!(player), json!("Select an Option"), json!(texts)],
+        );
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        self.0.file_close();
+        Ok(())
+    }
+}
+
+impl Model {
+    /// The adapter interpreter's close(): the file dropped, the topics cleared.
+    fn file_close(&mut self) {
+        if let Some(file) = self.file.take() {
+            self.emit("fileClose", vec![json!(file.player)]);
+        }
+    }
+    /// The adapter interpreter's handle(0, button) of the open file.
+    fn file_handle(&mut self, button: i32) -> Result<()> {
+        let Some(file) = self.file.as_mut() else {
+            return Ok(());
+        };
+        let player = file.player.clone();
+        if file.stage == construction::END_DIALOGUE {
+            self.emit("closeChatbox", vec![json!(player)]);
+            self.file_close();
+            return Ok(());
+        }
+        if !file.topics.is_empty() && button >= 2 {
+            let topic = file
+                .topics
+                .get((button - 2) as usize)
+                .cloned()
+                .ok_or(Error::Index)?;
+            file.stage = topic.1;
+            file.topics.clear();
+            return self.file_handle(button);
+        }
+        let id = file.id;
+        match file.body.clone() {
+            Body::Container => kitchen::container_handle(&mut Shelf(self), &player, id, button - 1),
+            Body::Cockatrice(None) => halls::owner_handle(&mut Head(self), button - 1),
+            Body::Cockatrice(Some(owner)) => halls::guest_handle(&mut Head(self), &owner),
+            Body::Jewellery => {
+                // The stand-in's handle: the options, then end() and
+                // use(player, item, buttonID - 1, isEquipped).
+                if file.stage == 0 {
+                    file.stage = 1;
+                    self.emit(
+                        "options",
+                        vec![
+                            json!(player),
+                            json!("Where would you like to teleport to?"),
+                            json!([
+                                "Edgeville",
+                                "Karamja",
+                                "Draynor Village",
+                                "Al Kharid",
+                                "Nowhere"
+                            ]),
+                        ],
+                    );
+                } else if file.stage == 1 {
+                    self.file_close();
+                    self.emit(
+                        "jewelleryUse",
+                        vec![
+                            json!(player),
+                            json!("AMULET_OF_GLORY"),
+                            json!(halls::AMULET_OF_GLORY4),
+                            json!(button - 2),
+                            json!(false),
+                        ],
+                    );
+                }
+                Ok(())
+            }
+        }
+    }
+    /// ContentAPI openDialogue of a file: the interpreter closed, then
+    /// open(file)'s first handle.
+    fn open_file(&mut self, player: &String, class: &str, body: Body) -> Result<()> {
+        // Each player has an interpreter: another player's file stays
+        // theirs (the model holds one file, so it is set aside unclosed).
+        if self.file.as_ref().is_some_and(|f| &f.player != player) {
+            self.file = None;
+        }
+        self.file_close();
+        self.emit("openFile", vec![json!(player), json!(class)]);
+        self.file = Some(OpenFile {
+            player: player.clone(),
+            body,
+            id: 0,
+            stage: 0,
+            topics: vec![],
+        });
+        self.file_handle(0)
+    }
+    /// ContentAPI splitLines(message) (54 a line).
+    fn split(text: &str) -> Result<Vec<String>> {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        Ok(rs09_server::world::plain_dialogue::split_lines(&units, 54)
+            .map_err(|e| Error::Service(format!("{e:?}")))?
+            .into_iter()
+            .map(|l| String::from_utf16_lossy(&l))
+            .collect())
+    }
+}
+
+/// The open cockatrice dialogue over the model.
+struct Head<'a>(&'a mut Model);
+
+impl CockatriceFile for Head<'_> {
+    fn stage(&mut self) -> Result<i32> {
+        Ok(self.0.file.as_ref().ok_or(Error::Null)?.stage)
+    }
+    fn set_stage(&mut self, stage: i32) -> Result<()> {
+        self.0.file.as_mut().ok_or(Error::Null)?.stage = stage;
+        Ok(())
+    }
+    fn npcl(&mut self, expression: &str, message: &str) -> Result<()> {
+        let player = self.0.file.as_ref().ok_or(Error::Null)?.player.clone();
+        let lines = Model::split(message)?;
+        self.0.emit(
+            "npcDialogue",
+            vec![
+                json!(player),
+                json!(halls::COCKATRICE),
+                json!(expression),
+                json!(lines),
+            ],
+        );
+        Ok(())
+    }
+    fn playerl(&mut self, expression: &str, message: &str) -> Result<()> {
+        let player = self.0.file.as_ref().ok_or(Error::Null)?.player.clone();
+        let lines = Model::split(message)?;
+        self.0.emit(
+            "dialogues",
+            vec![
+                json!(player),
+                json!(player),
+                json!(-1),
+                json!(expression),
+                json!(lines),
+            ],
+        );
+        Ok(())
+    }
+    fn options(&mut self, options: &[&str]) -> Result<()> {
+        let player = self.0.file.as_ref().ok_or(Error::Null)?.player.clone();
+        self.0.emit(
+            "options",
+            vec![json!(player), json!("Select an Option"), json!(options)],
+        );
+        Ok(())
+    }
+}
+
+impl Halls for Model {
+    fn zone_teleport(&mut self, player: &String, kind: i32, item: i32) -> Result<bool> {
+        let ok = self.answers["teleport"] != json!(false);
+        self.emit(
+            "zoneTeleport",
+            vec![json!(player), json!(kind), json!(item), json!(ok)],
+        );
+        Ok(ok)
+    }
+    fn rub_glory(&mut self, player: &String) -> Result<()> {
+        self.emit(
+            "jewelleryFile",
+            vec![
+                json!("AMULET_OF_GLORY"),
+                json!(halls::AMULET_OF_GLORY4),
+                json!(false),
+                json!(false),
+            ],
+        );
+        self.open_file(
+            player,
+            "content.global.handlers.item.EnchantedJewelleryListener$EnchantedJewelleryDialogueFile",
+            Body::Jewellery,
+        )
+    }
+    fn open_cockatrice(&mut self, player: &String, owner: Option<String>) -> Result<()> {
+        let class = match owner {
+            None => halls::OWNER_DIALOGUE_CLASS,
+            Some(_) => halls::GUEST_DIALOGUE_CLASS,
+        };
+        self.open_file(player, class, Body::Cockatrice(owner))
+    }
+    fn owner_username(&mut self, house: &House) -> Result<Option<String>> {
+        // Repository.players: the case's players in name order.
+        Ok(self
+            .players
+            .keys()
+            .find(|name| self.houses.get(*name).is_some_and(|h| h.same(house)))
+            .cloned())
     }
 }

@@ -908,6 +908,9 @@ pub enum Script {
     Silver(super::items::crafting_stations::SilverScript),
     /// ToolLeprechaunInterface's amount handlers (`farming::leprechaun::input`).
     Leprechaun(super::items::leprechaun::LeprechaunScript),
+    /// PortalDialogue's friend's name handler, of its player
+    /// (`construction::town::friend`).
+    Friend(NodeHandle),
 }
 
 struct Prompt<'a> {
@@ -1120,6 +1123,17 @@ impl input::Context for Prompt<'_> {
                         crate::world::farming::Error::Cast => input::Error::Type,
                         other => ierror(other),
                     })
+            }
+            Script::Friend(owner) => {
+                // The handler's `(String) value`.
+                let name = match &value {
+                    Response::Int(n) => n.to_string(),
+                    Response::Text(text) => String::from_utf16_lossy(text),
+                };
+                let p = self.p(&owner)?;
+                let result = self.live.portal_friend(&p, &name).map_err(ierror);
+                self.live.inner.drain(&p);
+                result
             }
             Script::Leather(script) => {
                 use crate::world::crafting_leather::Input;
@@ -1416,6 +1430,20 @@ impl Live {
             InputType::Numeric,
             utf16(prompt),
             Script::Tan(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, false, prompt, handler)` of
+    /// PortalDialogue's "Go to a friend's house" (STRING_SHORT).
+    pub fn friend_prompt(&mut self, p: &P, prompt: &str) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            InputType::Short,
+            utf16(prompt),
+            Script::Friend(owner.clone()),
         );
         self.inner.drain(p);
         result

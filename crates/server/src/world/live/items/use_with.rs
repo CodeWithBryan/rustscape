@@ -197,6 +197,8 @@ impl use_with::Context for Ctx<'_> {
                 // Neither BoneOfferPlugin nor ShieldBlessingPlugin has one.
                 super::super::chapel::BONE_OFFER_HANDLER,
                 super::super::chapel::SHIELD_BLESSING_HANDLER,
+                // Nor does ArmourStand.
+                super::super::benches::ARMOUR_STAND_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

@@ -27050,6 +27050,801 @@ async fn house_bedroom_part(
             .is_some_and(|rooms| rooms.iter().any(|r| r["properties"] == "5"))
     })
     .await;
+    house_kitchen_part(address, saves, name, exit).await;
+}
+
+/// LarderListener, ShelfListener, BeerBarrelInteraction and StoveInteraction:
+/// with a kitchen east of the garden (a wooden larder, wooden shelves 2, a
+/// beer barrel and a small oven), the character enters in building mode,
+/// searches the larder and takes tea leaves, searches the shelves and takes
+/// a beer glass, fills it at the barrel ("You fill up your glass with
+/// beer."), puts a full kettle on the oven, waits for "The kettle boils."
+/// and takes the hot kettle back. Leaving the house takes the kitchen's
+/// items again (HouseZone.leave's remove_items).
+async fn house_kitchen_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let holds = |c: &Client, item: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|inventory| inventory.values().any(|(id, _)| *id == item))
+    };
+    let slot_of = |c: &Client, item: i32| {
+        c.containers.get(&93).and_then(|inventory| {
+            inventory
+                .iter()
+                .find(|(_, (id, _))| *id == item)
+                .map(|(slot, _)| *slot)
+        })
+    };
+    write_save_with(&players, name, name, exit, &[(0, 7690, 1)], |save| {
+        let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+        let kitchen = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "2",
+            "rotation": "0", "hotspots": [spot("9", "0"), spot("11", "3"), spot("12", "0"),
+            spot("14", "1")]});
+        let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+        rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+        rooms.push(kitchen);
+    });
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The kitchen is the region's chunk (5, 3): the barrel at (0, 6), the
+    // oven at (3, 7), the larder at (6, 0), the shelves at (1, 7).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    for (id, x, y, item, text) in [
+        (13565, 46, 24, 7738, "Tea Leaves"),
+        (13546, 41, 31, 7742, "Beer glass"),
+    ] {
+        let from = one.texts.len();
+        one.send(scenery_option(1, id, bx + x, by + y)).await;
+        one.until_pinging(Duration::from_secs(20), "the container's topics", |c| {
+            pick(c, from, text).is_some()
+        })
+        .await;
+        one.pump(Duration::from_millis(600)).await;
+        let at = pick(&one, from, text).unwrap();
+        one.send(continue_option(at >> 16, at & 0xffff)).await;
+        one.until_pinging(Duration::from_secs(10), "the item taken", |c| {
+            holds(c, item)
+        })
+        .await;
+        eprintln!("{name}: took {text} from {id}");
+        one.pump(Duration::from_millis(1200)).await;
+    }
+    let glass = slot_of(&one, 7742).unwrap();
+    let from = one.messages.len();
+    one.send(use_with_scenery(7742, glass, 13568, bx + 40, by + 30))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the glass of beer", |c| {
+        holds(c, 7740)
+            && c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "You fill up your glass with beer.")
+    })
+    .await;
+    eprintln!("{name}: filled the beer glass");
+    one.pump(Duration::from_millis(1200)).await;
+    let kettle = slot_of(&one, 7690).unwrap();
+    let from = one.messages.len();
+    one.send(use_with_scenery(7690, kettle, 13533, bx + 43, by + 31))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "the kettle boiled", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The kettle boils.")
+    })
+    .await;
+    assert!(
+        one.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You place the kettle over the fire."),
+        "the kettle was put over the fire"
+    );
+    eprintln!("{name}: boiled the kettle");
+    one.pump(Duration::from_millis(1200)).await;
+    one.send(scenery_option(1, 13535, bx + 43, by + 31)).await;
+    one.until_pinging(Duration::from_secs(20), "the hot kettle", |c| {
+        holds(c, 7691)
+    })
+    .await;
+    eprintln!("{name}: took the hot kettle");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the kitchen visit", None, |s| {
+        // HouseZone.leave's remove_items: every item from the kettle 7688 to
+        // the chef's delight 7755 goes when the player leaves the house.
+        s["core_data"]["inventory"].as_array().is_some_and(|items| {
+            !items.iter().any(|i| {
+                i["id"]
+                    .as_str()
+                    .and_then(|id| id.parse::<i32>().ok())
+                    .is_some_and(|id| (7688..=7755).contains(&id))
+            })
+        })
+    })
+    .await;
+    house_storage_part(address, saves, name, exit).await;
+}
+
+/// StorageOptionPlugin and StorageInterface: with a costume room east of the
+/// garden (an oak fancy dress box and a teak treasure chest), the character
+/// enters in building mode, opens the box and searches it (interface 467),
+/// puts the mime costume's two pieces in, takes them out and puts them back,
+/// closes the box, then opens the chest, picks "Medium-level rewards" and
+/// clicks a set it does not carry. The logout save's `pohstorage` holds the
+/// two pieces in the fancy dress box.
+async fn house_storage_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let holds = |c: &Client, item: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|inventory| inventory.values().any(|(id, _)| *id == item))
+    };
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    write_save_with(
+        &players,
+        name,
+        name,
+        exit,
+        &[(0, 3057, 1), (1, 3058, 1)],
+        |save| {
+            let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+            let costume = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "11",
+            "rotation": "0", "hotspots": [spot("6", "1"), spot("11", "0")]});
+            let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+            rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+            rooms.push(costume);
+        },
+    );
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house (building mode)").is_some()
+    })
+    .await;
+    let at = pick(&one, from, "Go to your house (building mode)").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The costume room is the region's chunk (5, 3): the fancy dress box at
+    // (3, 3), the treasure chest at (0, 3).
+    let at = one.position();
+    let (bx, by) = ((at[0] & !7) - 32, (at[1] & !7) - 24);
+    // Each box's form changes before it is clicked again (a click sent
+    // before the walk ends would replace the walk).
+    let shown = |c: &Client, from: usize, id: i32, x: i32, y: i32| {
+        c.loc_changes[from..]
+            .iter()
+            .any(|(_, at, o)| at[0] == x && at[1] == y && *o == Some(id))
+    };
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 18772, bx + 43, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the open fancy dress box", |c| {
+        shown(c, from, 18773, bx + 43, by + 27)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let frames = one.frames.len();
+    one.send(scenery_option(1, 18773, bx + 43, by + 27)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the storage interface (467)",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 467),
+    )
+    .await;
+    eprintln!("{name}: opened and searched the fancy dress box");
+    one.pump(Duration::from_millis(600)).await;
+    for (text, carried) in [
+        ("You put the item into the box.", false),
+        ("You take the item from the box.", true),
+        ("You put the item into the box.", false),
+    ] {
+        let from = one.messages.len();
+        one.send(button(467, 56)).await;
+        one.until_pinging(Duration::from_secs(10), text, |c| {
+            said(c, from, text) && holds(c, 3057) == carried && holds(c, 3058) == carried
+        })
+        .await;
+        eprintln!("{name}: {text}");
+        one.pump(Duration::from_millis(600)).await;
+    }
+    let from = one.loc_changes.len();
+    one.send(scenery_option(2, 18773, bx + 43, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the closed fancy dress box", |c| {
+        shown(c, from, 18772, bx + 43, by + 27)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 18806, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the open treasure chest", |c| {
+        shown(c, from, 18807, bx + 40, by + 27)
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 18807, bx + 40, by + 27)).await;
+    one.until_pinging(Duration::from_secs(20), "the chest's choice", |c| {
+        pick(c, from, "Medium-level rewards").is_some()
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let at = pick(&one, from, "Medium-level rewards").unwrap();
+    let frames = one.frames.len();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the medium-level rewards (467)",
+        |c| c.opened.iter().any(|(n, id)| *n >= frames && *id == 467),
+    )
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.messages.len();
+    one.send(button(467, 56)).await;
+    one.until_pinging(Duration::from_secs(10), "the set not carried", |c| {
+        said(c, from, "You don't have that item in your inventory.")
+    })
+    .await;
+    eprintln!("{name}: searched the treasure chest's medium-level rewards");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the costume room visit",
+        None,
+        |s| {
+            let items = &s["pohstorage"]["containers"]["fancy_dress"]["items"];
+            items == &serde_json::json!([3057, 3058])
+                || items == &serde_json::json!(["3057", "3058"])
+        },
+    )
+    .await;
+    house_halls_part(address, saves, name, exit).await;
+}
+
+/// Opens the house's closed door (the basic wood style's 13101) at
+/// `(x, y)`: both leaves of the doorway open (13102 and 13103).
+async fn open_house_door(one: &mut Client, name: &str, x: i32, y: i32) {
+    let from = one.loc_changes.len();
+    one.send(scenery_option(1, 13101, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the doors open", |c| {
+        let seen = |id: i32| c.loc_changes[from..].iter().any(|(_, _, i)| *i == Some(id));
+        seen(13102) && seen(13103)
+    })
+    .await;
+    one.pump(Duration::from_millis(1200)).await;
+    eprintln!("{name}: opened the doors at [{x}, {y}]");
+}
+
+/// MountedCockatriceHead and MountedGlory: with a skill hall east of the
+/// garden (a cockatrice head on its trophy wall), the owner talks to the
+/// head through to "A Slayer Master told me to." and the cockatrice's
+/// answer; then, with a quest hall there (a mounted amulet of glory), the
+/// owner picks "Edgeville" and is teleported out of the house three ticks
+/// later, the save's location Edgeville's.
+async fn house_halls_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(text))
+            .map(|(_, p, _)| *p)
+    };
+    // Enters the house (not in building mode) with this room at (5, 3)
+    // and answers the chunk origin of the room.
+    async fn visit(
+        address: std::net::SocketAddr,
+        players: &std::path::Path,
+        name: &str,
+        exit: [i32; 3],
+        room: Value,
+    ) -> (Client, i32, i32) {
+        write_save_with(players, name, name, exit, &[], |save| {
+            let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+            rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+            rooms.push(room);
+        });
+        let mut one = enter(address, name).await;
+        let from = one.texts.len();
+        one.send(scenery_option(1, 15478, 2951, 3222)).await;
+        let find = |c: &Client, from: usize| {
+            c.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t == "Go to your house")
+                .map(|(_, p, _)| *p)
+        };
+        one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+            find(c, from).is_some()
+        })
+        .await;
+        let at = find(&one, from).unwrap();
+        one.send(continue_option(at >> 16, at & 0xffff)).await;
+        one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+            let at = c.position();
+            c.scenes
+                .last()
+                .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+                .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+        })
+        .await;
+        one.pump(Duration::from_millis(1500)).await;
+        let at = one.position();
+        let (cx, cy) = ((at[0] & !7) + 8, at[1] & !7);
+        // The hall is a chamber: its west doorway to the garden holds a
+        // closed door ((0, 3) and (0, 4)).
+        open_house_door(&mut one, name, cx, cy + 3).await;
+        (one, cx, cy)
+    }
+    let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+    let skill_hall = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "6",
+        "rotation": "0", "hotspots": [spot("3", "1")]});
+    let (mut one, cx, cy) = visit(address, &players, name, exit, skill_hall).await;
+    // The head is the room's (6, 7).
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13482, cx + 6, cy + 7)).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the cockatrice's first line",
+        |c| pick(c, from, "You deaded me!").is_some(),
+    )
+    .await;
+    let mut at = pick(&one, from, "You deaded me!").unwrap();
+    // Each line's Continue is its chatbox's child after the lines.
+    for next in [
+        "Well, yes.",
+        "What did you do that for?",
+        "A Slayer Master told me to.",
+    ] {
+        one.pump(Duration::from_millis(600)).await;
+        let from = one.texts.len();
+        let interface = at >> 16;
+        let lines = if (241..=244).contains(&interface) {
+            interface - 240
+        } else {
+            interface - 63
+        };
+        one.send(continue_option(interface, 4 + lines)).await;
+        one.until_pinging(Duration::from_secs(10), next, |c| {
+            pick(c, from, next).is_some()
+        })
+        .await;
+        at = pick(&one, from, next).unwrap();
+    }
+    // The options: the first.
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(10), "the player's answer", |c| {
+        pick(c, from, "A Slayer Master told me to.").is_some()
+    })
+    .await;
+    at = pick(&one, from, "A Slayer Master told me to.").unwrap();
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    // The player's one-line chatbox (64): its Continue is child 5.
+    one.send(continue_option(at >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the cockatrice's answer", |c| {
+        pick(
+            c,
+            from,
+            "Why do the Slayer Masters all pick on poor cockatrice?",
+        )
+        .is_some()
+    })
+    .await;
+    eprintln!("{name}: talked to the mounted cockatrice head");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the skill hall visit", None, |s| {
+        s["houseData"]["rooms"]
+            .as_array()
+            .is_some_and(|rooms| rooms.iter().any(|r| r["properties"] == "6"))
+    })
+    .await;
+
+    let quest_hall = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "9",
+        "rotation": "0", "hotspots": [spot("5", "1")]});
+    let (mut one, cx, cy) = visit(address, &players, name, exit, quest_hall).await;
+    // The glory is the room's (0, 6); "Edgeville" is its first option.
+    one.send(scenery_option(1, 13523, cx, cy + 6)).await;
+    one.until_pinging(Duration::from_secs(20), "the teleport to Edgeville", |c| {
+        let at = c.position();
+        (3080..=3094).contains(&at[0]) && (3488..=3502).contains(&at[1])
+    })
+    .await;
+    eprintln!("{name}: the mounted glory teleported to Edgeville");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the glory's teleport", None, |s| {
+        s["core_data"]["location"] == "3087,3495,0"
+    })
+    .await;
+    house_benches_part(address, saves, name, exit).await;
+}
+
+/// ToolsPlugin, ClockmakersBenchPlugin, ArmourStand and EaselListener: with
+/// a workshop east of the garden (a tool store, a clockmaker's bench, an
+/// armour stand and a banner easel), a crest from the herald, a plank, a
+/// steel bar, a broken pickaxe, a coin and a steel full helm, the owner
+/// takes a saw from the tool store, makes a clockwork at the bench, has
+/// the pickaxe repaired for free at the stand and makes a heraldic helmet
+/// at the easel. The logout save holds the saw, the clockwork, the bronze
+/// pickaxe and the helmet of the crest (none of them is a house item).
+async fn house_benches_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let pick = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(text))
+            .map(|(_, p, _)| *p)
+    };
+    let holds = |c: &Client, item: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|inventory| inventory.values().any(|(id, _)| *id == item))
+    };
+    let slot_of = |c: &Client, item: i32| {
+        c.containers.get(&93).and_then(|inventory| {
+            inventory
+                .iter()
+                .find(|(_, (id, _))| *id == item)
+                .map(|(slot, _)| *slot)
+        })
+    };
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    write_save_with(
+        &players,
+        name,
+        name,
+        exit,
+        &[
+            (0, 960, 1),
+            (1, 2353, 1),
+            (2, 468, 1),
+            (3, 995, 1),
+            (4, 1157, 1),
+        ],
+        |save| {
+            let spot = |index: &str, decoration: &str| serde_json::json!({"hotspotIndex": index, "decorationIndex": decoration});
+            let workshop = serde_json::json!({"z": "0", "x": "5", "y": "3", "properties": "4",
+                "rotation": "0", "hotspots": [spot("15", "0"), spot("11", "3"), spot("9", "2"), spot("10", "2")]});
+            let rooms = save["houseData"]["rooms"].as_array_mut().unwrap();
+            rooms.retain(|r| !(r["z"] == "0" && r["x"] == "5" && r["y"] == "3"));
+            rooms.push(workshop);
+            save["houseData"]["crest"] = Value::String("3".into());
+            // Crafting and Construction 50 (the levels only).
+            for skill in [12, 22] {
+                save["skills"][skill]["static"] = Value::String("50".into());
+                save["skills"][skill]["dynamic"] = Value::String("50".into());
+            }
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({"key": "sir-renitee-assigned-crest", "type": "bool", "value": true}));
+        },
+    );
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        pick(c, from, "Go to your house").is_some()
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t == "Go to your house")
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the garden", |c| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    })
+    .await;
+    one.pump(Duration::from_millis(1500)).await;
+    // The workshop is the region's chunk (5, 3): the tool store at (1, 0),
+    // the clockmaker's bench at (0, 3), the armour stand at (7, 3), the
+    // banner easel at (7, 6).
+    let at = one.position();
+    let (cx, cy) = ((at[0] & !7) + 8, at[1] & !7);
+    // The workshop's doorways are north and south only: its north doors
+    // ((3, 7) and (4, 7)), opening outside, are reached around the garden.
+    open_house_door(&mut one, name, cx + 3, cy + 7).await;
+    // Picks an option among the texts shown since `from`.
+    async fn choose(one: &mut Client, from: usize, text: &str) {
+        let find = |c: &Client| {
+            c.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t == text)
+                .map(|(_, p, _)| *p)
+        };
+        one.until_pinging(Duration::from_secs(20), text, |c| find(c).is_some())
+            .await;
+        one.pump(Duration::from_millis(600)).await;
+        let at = find(one).unwrap();
+        one.send(continue_option(at >> 16, at & 0xffff)).await;
+    }
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13699, cx + 1, cy)).await;
+    choose(&mut one, from, "Saw").await;
+    one.until_pinging(Duration::from_secs(10), "the saw", |c| holds(c, 8794))
+        .await;
+    eprintln!("{name}: took a saw from the tool store");
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 13712, cx, cy + 3)).await;
+    choose(&mut one, from, "Clockwork Mechanism").await;
+    one.until_pinging(Duration::from_secs(10), "the clockwork", |c| {
+        holds(c, 8792) && !holds(c, 2353) && pick(c, from, "You made a ").is_some()
+    })
+    .await;
+    eprintln!("{name}: made a clockwork at the clockmaker's bench");
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    let slot = slot_of(&one, 468).unwrap();
+    one.send(use_with_scenery(468, slot, 13715, cx + 7, cy + 3))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the repair's offer", |c| {
+        pick(c, from, "for 0 gp?").is_some()
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    // The plain message's Continue.
+    let at = pick(&one, from, "for 0 gp?").unwrap();
+    let from = one.texts.len();
+    one.send(continue_option(at >> 16, 3)).await;
+    let messages = one.messages.len();
+    choose(&mut one, from, "Yes, please").await;
+    one.until_pinging(Duration::from_secs(10), "the repaired pickaxe", |c| {
+        holds(c, 1265)
+            && !holds(c, 468)
+            && c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m.starts_with("You repair your ") && m.ends_with(" for free."))
+    })
+    .await;
+    eprintln!("{name}: had the pickaxe repaired at the armour stand");
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.texts.len();
+    let messages = one.messages.len();
+    one.send(scenery_option(1, 13718, cx + 7, cy + 6)).await;
+    choose(&mut one, from, "Plumed steel helmet").await;
+    one.until_pinging(Duration::from_secs(10), "the heraldic helmet", |c| {
+        holds(c, 8688) && !holds(c, 1157) && said(c, messages, "You make a helmet in your colours.")
+    })
+    .await;
+    eprintln!("{name}: made a heraldic helmet at the easel");
+    one.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the workshop's benches",
+        None,
+        |s| {
+            let ids: Vec<String> = s["core_data"]["inventory"]
+                .as_array()
+                .map_or(vec![], |items| {
+                    items
+                        .iter()
+                        .map(|i| i["id"].to_string().replace('"', ""))
+                        .collect()
+                });
+            ["8794", "8792", "1265", "8688"]
+                .iter()
+                .all(|id| ids.iter().any(|i| i == id))
+        },
+    )
+    .await;
+    house_friend_part(address, saves, name, exit).await;
+}
+
+/// PortalOptionPlugin's "Go to a friend's house": with the owner at home
+/// (outside building mode), a second character at the Rimmington portal
+/// picks the third option and answers the name prompt (script 109, the
+/// base-37 name packet 244): first a name nobody has ("This player is not
+/// online."), then the owner's, and arrives in the owner's garden. The
+/// visitor's logout save is at the portal's exit (HouseZone's logout
+/// listener).
+async fn house_friend_part(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+    name: &str,
+    exit: [i32; 3],
+) {
+    let players = saves.join("players");
+    let visitor = "housefriend";
+    let option = |c: &Client, from: usize, text: &str| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t == text)
+            .map(|(_, p, _)| *p)
+    };
+    let in_garden = |c: &Client| {
+        let at = c.position();
+        c.scenes
+            .last()
+            .and_then(|(_, chunks)| chunks.get(&[at[0] >> 3, at[1] >> 3, at[2]]).copied())
+            .is_some_and(|g| [g[0], g[1], g[2]] == [232, 633, 0])
+    };
+    write_save_with(&players, name, name, exit, &[], |_| {});
+    write_save_with(&players, name, visitor, exit, &[(0, 8463, 1)], |save| {
+        if let Some(attributes) = save["attributes"].as_array_mut() {
+            attributes.retain(|a| {
+                !a["key"]
+                    .as_str()
+                    .is_some_and(|k| k.starts_with("bookcase_bitfield"))
+            });
+        }
+    });
+    // The owner goes home.
+    let mut one = enter(address, name).await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 15478, 2951, 3222)).await;
+    one.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+        option(c, from, "Go to your house").is_some()
+    })
+    .await;
+    let at = option(&one, from, "Go to your house").unwrap();
+    one.send(continue_option(at >> 16, at & 0xffff)).await;
+    one.until_pinging(Duration::from_secs(20), "the owner's garden", in_garden)
+        .await;
+    // The visitor reads the construction guide (ConstructionGuideBook's
+    // "read": the beta resources, the bookcase's bit, then the message), then asks for a
+    // friend's house twice.
+    let mut two = enter(address, visitor).await;
+    let messages = two.messages.len();
+    two.send(item_option1(8463, 0)).await;
+    two.until_pinging(Duration::from_secs(10), "the guide's message", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m.starts_with("Upon reading the book you discover"))
+    })
+    .await;
+    // The test world is dev-mode and beta: the resources came first (the
+    // saw, and the noted planks).
+    for id in [8794, 961] {
+        assert!(
+            two.containers
+                .get(&93)
+                .is_some_and(|inventory| inventory.values().any(|(i, _)| *i == id)),
+            "{visitor}: the guide's resource {id}: {:?}",
+            two.containers.get(&93)
+        );
+    }
+    eprintln!("{visitor}: read the construction guide");
+    for (answer, done) in [("nobody", false), (name, true)] {
+        let from = two.texts.len();
+        let messages = two.messages.len();
+        two.send(scenery_option(1, 15478, 2951, 3222)).await;
+        two.until_pinging(Duration::from_secs(20), "the portal's options", |c| {
+            option(c, from, "Go to a friend's house").is_some()
+        })
+        .await;
+        let at = option(&two, from, "Go to a friend's house").unwrap();
+        let frames = two.frames.len();
+        two.send(continue_option(at >> 16, at & 0xffff)).await;
+        two.until_pinging(Duration::from_secs(10), "the name prompt", |c| {
+            c.frames[frames..].iter().any(|f| {
+                matches!(
+                    updates::ServerUpdate::decode(f),
+                    Ok(Some(updates::ServerUpdate::RunClientScript { id: 109, .. }))
+                )
+            })
+        })
+        .await;
+        let encoded = rs09_protocol::login::encode_name(answer.as_bytes());
+        two.send(frame(244, &[&encoded.to_be_bytes()])).await;
+        if done {
+            two.until_pinging(Duration::from_secs(20), "the friend's garden", in_garden)
+                .await;
+        } else {
+            two.until_pinging(Duration::from_secs(10), "not online", |c| {
+                c.messages[messages..]
+                    .iter()
+                    .any(|(_, m)| m == "This player is not online.")
+            })
+            .await;
+        }
+        one.pump(Duration::from_millis(300)).await;
+    }
+    eprintln!("{name}: {visitor} entered the friend's house");
+    two.pump(Duration::from_millis(1200)).await;
+    let before = save_stamp(&players, visitor);
+    two.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        visitor,
+        before,
+        "the friend's house visit",
+        None,
+        |s| {
+            let read = s["attributes"].as_array().is_some_and(|attributes| {
+                attributes.iter().any(|a| {
+                    a["key"] == "bookcase_bitfield_low" && a["value"].to_string().contains("524288")
+                })
+            });
+            read && s["core_data"]["location"]
+                == format!("{},{},{}", exit[0], exit[1], exit[2]).as_str()
+        },
+    )
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(&players, name, before, "the host's logout", None, |_| true).await;
 }
 
 /// The runecrafting abyss (docs/runecrafting.md, AbyssPlugin): `abyssman`

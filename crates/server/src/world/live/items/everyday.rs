@@ -1720,6 +1720,16 @@ impl super::super::host::Live {
         {
             return Some(self.silver_stringing_use(player, used, with).map_err(bind));
         }
+        // BeerBarrelInteraction and StoveInteraction (super::super::kitchen).
+        if let Some(which) = f.value::<super::super::kitchen::KitchenListener>() {
+            return Some(self.kitchen_use(*which, player, used, with).map_err(bind));
+        }
+        // EaselListener's bolt of cloth (super::super::benches).
+        if f.value::<super::super::benches::EaselListener>().as_deref()
+            == Some(&super::super::benches::EaselListener::Banner)
+        {
+            return Some(self.easel_banner(player).map_err(bind));
+        }
         // FlatpackListener (super::super::workshop).
         if f.value::<super::super::workshop::FlatpackUse>().is_some() {
             return Some(self.flatpack_use(player, used, with).map_err(bind));
