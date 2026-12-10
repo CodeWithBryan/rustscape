@@ -28,6 +28,9 @@ public final class W {
     /** The interaction handler an InteractionListener registered for an id array, and that registration. */
     public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean> interaction;
     public static JSONArray registration;
+    /** Every single-id registration's handler, by id (SpellTablets registers two), and all registrations in order. */
+    public static java.util.Map<Integer, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> interactions = new java.util.HashMap<>();
+    public static JSONArray registrations = new JSONArray();
     /** NPCContactInterface's listeners: onOpen, onClose and on (the component's buttons), and their registrations. */
     public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> ifaceOpen, ifaceClose;
     public static kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> ifaceButton;
@@ -42,6 +45,7 @@ public final class W {
         JSONArray i = new JSONArray(); i.addAll(ids);
         JSONArray o = new JSONArray(); o.addAll(options);
         registration.add(i); registration.add(type); registration.add(o);
+        registrations.add(registration);
     }
 
     @SuppressWarnings("unchecked")

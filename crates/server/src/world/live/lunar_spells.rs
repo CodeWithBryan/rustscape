@@ -173,6 +173,50 @@ impl l::Host for ModernHost<'_> {
             .mode()
             .is_some_and(|m| m != crate::player::ironman::Mode::None))
     }
+    fn zone_teleport(&mut self, kind: i32) -> Result<bool> {
+        // entity.zoneMonitor.teleport(type, null).
+        let monitor = self.live.monitor(&self.p.0);
+        monitor
+            .teleport(self.live, kind, None)
+            .map_err(|e| Error::Binding(e.to_string()))
+    }
+    fn interface_opened_of(&mut self, who: Who<'_, Node>) -> Result<bool> {
+        let p = self.who(who)?;
+        let manager = self.live.inner.canonical(&p).player.manager();
+        Ok(crate::world::interfaces::is_opened(&manager))
+    }
+    fn in_zone_of(&mut self, who: Who<'_, Node>, name: &str) -> Result<bool> {
+        self.on(who, |h| m::Host::in_zone(h, name))
+    }
+    fn combat_pulse_in_combat(&mut self, who: Who<'_, Node>) -> Result<bool> {
+        // CombatPulse.isInCombat: the combat-attacker attribute's pulse is
+        // attacking (super::combat).
+        let p = self.who(who)?;
+        Ok(
+            match self.live.inner.attribute(p.node(), "combat-attacker") {
+                Some(super::combat::Attr::Entity(attacker)) => {
+                    self.live.inner.combat_is_attacking(attacker.node())
+                }
+                _ => false,
+            },
+        )
+    }
+    fn send_string_of(
+        &mut self,
+        who: Who<'_, Node>,
+        text: &str,
+        iface: i32,
+        child: i32,
+    ) -> Result<()> {
+        let p = self.who(who)?;
+        self.live.inner.text(&p, text, iface, child).map_err(bind)
+    }
+    fn graphics_at(&mut self, g: Graphics, at: [i32; 3]) -> Result<()> {
+        // Graphics.send(graphic, location) (super::graphics).
+        self.live
+            .send_graphics_at([g.id, g.height, g.delay], at)
+            .map_err(Error::Binding)
+    }
     fn attribute_of(&mut self, who: Who<'_, Node>, key: &str) -> Result<Option<Attr>> {
         self.on(who, |h| m::Host::attribute(h, key))
     }
@@ -383,6 +427,7 @@ impl l::Host for ModernHost<'_> {
         use crate::world::teleport::{self as tp, TeleportType};
         let kind = match kind {
             "LUNAR" => TeleportType::Lunar,
+            "ANCIENT" => TeleportType::Ancient,
             other => return refuse(&format!("TeleportManager.send with {other}")),
         };
         let [x, y, z] = at;
@@ -698,7 +743,54 @@ impl crate::world::component_objects::NativeObject for HunterKitOpen {}
 /// HunterKitInteraction's class (LunarData.kt).
 pub const HUNTER_KIT_LISTENER: &str = "content.global.skill.magic.lunar.HunterKitInteraction";
 
+/// `SpellTablets`' two `on(tablet, ITEM, "break")` lambdas.
+pub struct SpellTabletBreak;
+impl crate::world::component_objects::NativeObject for SpellTabletBreak {}
+
 impl super::host::Live {
+    /// `SpellTablets.defineListeners`: one registration per tablet.
+    pub fn define_spell_tablets_listener(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};
+        let option: Vec<u16> = m::TABLET_OPTION.encode_utf16().collect();
+        for (n, tablet) in [m::B2B_TABLET, m::B2P_TABLET].into_iter().enumerate() {
+            self.item_actions
+                .listeners
+                .clone()
+                .add_ids(
+                    &super::global::RootCasing,
+                    &[tablet],
+                    listeners::Kind::Item.ordinal(),
+                    std::slice::from_ref(&option),
+                    Function::new(
+                        FunctionKind::On,
+                        format!("{}$defineListeners${}", m::TABLETS_LISTENER, n + 1),
+                        SpellTabletBreak,
+                    ),
+                )
+                .map_err(|e| format!("{}: {e:?}", m::TABLETS_LISTENER))?;
+        }
+        Ok(())
+    }
+
+    /// A tablet's "break" on a player.
+    pub fn spell_tablet_break(
+        &mut self,
+        player: &Node,
+        tablet: i32,
+    ) -> std::result::Result<bool, String> {
+        let Node::Player(player) = player else {
+            return Err("SpellTablets' option of a node that is not a player".into());
+        };
+        let p = P(player.clone());
+        let mut host = ModernHost {
+            live: self,
+            p: p.clone(),
+        };
+        let result = m::break_tablet(&mut host, tablet);
+        self.inner.drain(&p);
+        result.map_err(|e| format!("SpellTablets: {e:?}"))
+    }
+
     /// `HunterKitInteraction.defineListeners`: its one registration.
     pub fn define_hunter_kit_listener(&mut self) -> std::result::Result<(), String> {
         use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};

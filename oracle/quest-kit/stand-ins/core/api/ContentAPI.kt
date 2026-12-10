@@ -42,6 +42,11 @@ fun activateSecondaryBankAccount(player: Player): SecondaryBankAccountActivation
 fun hasActivatedSecondaryBankAccount(player: Player): Boolean { Rec.emit("activated", player.oid); return oracle.Oracle.flag("activated") }
 fun isUsingSecondaryBankAccount(player: Player): Boolean { Rec.emit("usingSecondary", player.oid); return oracle.Oracle.flag("secondary") }
 fun handleDoor(entity: Entity, door: core.game.node.scenery.Scenery) { throw IllegalStateException("handleDoor is not modelled by the quest kit") }
+// queueScript is recorded (the player's oid, the delay, the strength's name and persist), never run: no quest kit
+// corpus reaches a queued script's body (the quests corpus, oracle/quests, runs DruidicRitual's). stopExecuting is
+// unreachable here.
+fun queueScript(entity: Entity, delay: Int = 1, strength: core.game.interaction.QueueStrength = core.game.interaction.QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) { Rec.emit("queueScript", (entity as Player).oid, delay, strength.name, persist) }
+fun stopExecuting(entity: Entity): Boolean { throw IllegalStateException("stopExecuting is not modelled by the quest kit") }
 fun toggleBankAccount(player: Player) { Rec.emit("toggleBank", player.oid); oracle.Oracle.toggle("secondary") }
 
 /* ORIGINAL_LINE core/api/ContentAPI.kt :: private class ContentAPI */

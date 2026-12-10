@@ -1040,6 +1040,7 @@ public class RandomFunction {
     'core/tools/StringUtils.java': r'''package core.tools;
 public class StringUtils {
     /* ORIGINAL_FORMAT_DISPLAY_NAME */
+    /* ORIGINAL_IS_PLUS_N */
 }
 ''',
     # ------------------------------------------------------------------ content reached through services
@@ -1183,6 +1184,7 @@ fun getItemName(id: Int): String { Support.emit("itemName", id); return Support.
 @JvmOverloads
 fun playAudio(player: Player, id: Int, delay: Int = 0, loops: Int = 1, location: Location? = null, radius: Int = 8) { Support.emit("playAudio", id, delay, loops) }
 fun log(origin: Class<*>, type: Log, message: String) { Support.emit("log", type.name, message) }
+fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean { Support.emit("inInventory", id, amount); return Support.answerBool("inInventory", false) }
 fun amountInInventory(player: Player, id: Int): Int { Support.emit("amountInInventory", id); return Support.answerInt("amountInInventory", 0) }
 fun sendNPCDialogue(player: Player, npc: Int, msg: String, expr: core.game.dialogue.FacialExpression = core.game.dialogue.FacialExpression.NEUTRAL, hide: Boolean = false) {
     Support.emit("npcDialogue", npc, msg, expr.name, hide)

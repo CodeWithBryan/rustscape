@@ -1157,7 +1157,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 5041);
+    assert_eq!(provenance["caseCount"], 5141);
 }
 
 #[test]

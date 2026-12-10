@@ -799,8 +799,12 @@ impl cp::Host for Live {
         )?;
         match chosen {
             crate::world::special_attacks::Chosen::Handler(handler) => Ok(handler),
-            crate::world::special_attacks::Chosen::Chinchompa => refuse("ChinchompaSwingHandler"),
-            crate::world::special_attacks::Chosen::Salamander => refuse("SalamanderSwingHandler"),
+            crate::world::special_attacks::Chosen::Chinchompa => {
+                Ok(self.equipment_handler(crate::world::equipment_registers::Subclass::CHINCHOMPA))
+            }
+            crate::world::special_attacks::Chosen::Salamander => {
+                Ok(self.equipment_handler(crate::world::equipment_registers::Subclass::SALAMANDER))
+            }
         }
     }
     fn entity_attackable(
@@ -1194,11 +1198,26 @@ impl cp::Host for Live {
     fn interaction_locked(&mut self, entity: &P) -> Result<bool> {
         self.locked_kind(entity, crate::world::action_locks::Kind::Interaction)
     }
-    fn close_component(&mut self, _: &P) -> Result<()> {
-        refuse("interfaceManager.close(autocast component) (spells are not installed)")
+    fn close_component(&mut self, entity: &P) -> Result<()> {
+        // entity.interfaceManager.close(comp): the "autocast_component"
+        // openAutocastSelect stored (WeaponInterface's selection tab).
+        let component = self
+            .inner
+            .autocast_component(entity)
+            .map_err(Error::Binding)?
+            .ok_or(Error::Null)?;
+        self.inner
+            .close_component_of(entity, &component)
+            .map(|_| ())
+            .map_err(bind)
     }
-    fn open_weapon_tab(&mut self, _: &P, _: bool) -> Result<()> {
-        refuse("interfaceManager.openTab(weapon interface) from combat (autocast)")
+    fn open_weapon_tab(&mut self, entity: &P, present: bool) -> Result<()> {
+        // entity.interfaceManager.openTab(weapEx); a null extension fails
+        // in openTab.
+        if !present {
+            return Err(Error::Null);
+        }
+        self.inner.open_weapon_tab_of(entity).map_err(bind)
     }
     fn attack(&mut self, entity: &P, victim: &P) -> Result<()> {
         cp::pulse::attack(self, entity, Some(victim))

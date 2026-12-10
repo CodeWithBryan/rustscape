@@ -4,7 +4,7 @@ Compiled unchanged: the player option handlers (AttackOptionPlugin, FollowOption
 RequestOption), the tab interfaces (Logout, Settings, Stats, Equipment, Combat, Magic, Prayer, Quest, Clan, Emote, Music),
 MainGameInterface, LoginInterface, DeathInterface, CharacterDesignInterface, WorldMapInterface, ExperienceInterface,
 FriendsListInterface, RulesAndInfo/RulesListener, ScrollInterface, GenericItemSelect, AutocastSelectPlugin,
-TeleotherInterface, RequestAssistInterface, BankDepositBoxInterface, BankChargeInterface, the bank booth, chest and
+MysticStaffEnchantInterface, TeleotherInterface, RequestAssistInterface, BankDepositBoxInterface, BankChargeInterface, the bank booth, chest and
 deposit-box listeners, LookAtOptionPlugin, SearchOptionPlugin, LadderManagingPlugin, NPCDepositListener and
 DummyAttackPlugin, with the unchanged OptionHandler, ComponentPlugin, CloseEvent, Pulse, Plugin, InterfaceListener,
 IntType, core.api.Container and IfaceSettingsBuilder. The members named in `markers` are original text inserted into the
@@ -67,6 +67,7 @@ UNCHANGED = [
     H + 'iface/ScrollInterface.kt',
     H + 'iface/GenericItemSelect.kt',
     H + 'iface/AutocastSelectPlugin.java',
+    H + 'iface/MysticStaffEnchantInterface.kt',
     H + 'iface/TeleotherInterface.kt',
     H + 'iface/RequestAssistInterface.java',
     H + 'iface/bank/BankDepositBoxInterface.kt',
@@ -100,7 +101,7 @@ SCOPE = (
     'IntType, core.api.Container, IfaceSettingsBuilder, ClimbActionHandler (with ClimbDialogue), SpecialLadders, '
     'LadderAchievementCheck and Direction. Original text inserted into adapters at generation time: the '
     'WeaponInterfaces constants with their component ids, SpellBook constants, PrayerType and DiaryType constant names, '
-    'the Skills ids, StringUtils.formatDisplayName and ContentAPI.restrictForIronman. Everything else is a recording '
+    'the Skills ids, StringUtils.formatDisplayName and isPlusN and ContentAPI.restrictForIronman. Everything else is a recording '
     'adapter answering from the case: the InterfaceListeners, InteractionListeners and ComponentDefinition registries '
     '(registration is recorded in order), Option.setHandler, SceneryDefinition.setOptionHandler and handler maps, every '
     'other ContentAPI function, the player managers (settings, interface manager, packet dispatch, locks, zone monitor, '
@@ -143,6 +144,7 @@ def markers():
         'ORIGINAL_DIARY_TYPES': ', '.join(diaries),
         'ORIGINAL_SKILL_IDS': lines(read('core/game/node/entity/skill/Skills.java'), 'public static final int ATTACK = 0,'),
         'ORIGINAL_FORMAT_DISPLAY_NAME': c.method(read('core/tools/StringUtils.java'), 'public static String formatDisplayName(String name) {'),
+        'ORIGINAL_IS_PLUS_N': c.method(read('core/tools/StringUtils.java'), 'public static boolean isPlusN(String word) {'),
         'ORIGINAL_RESTRICT_FOR_IRONMAN': c.method(read('core/api/ContentAPI.kt'),
                                                   'fun restrictForIronman(player: Player, restriction: IronmanMode, action: () -> Unit) {'),
     }

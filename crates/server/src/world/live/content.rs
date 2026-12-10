@@ -36,6 +36,11 @@ pub struct ContentWorld {
     /// handles the actor itself keeps (counted when it was made); reclaimed
     /// once only those are left ([`Live::reclaim_transient_npcs`]).
     pub transient_npcs: BTreeMap<Node, usize>,
+    /// `ChinchompaSwingHandler.getInstance()` and
+    /// `SalamanderSwingHandler.INSTANCE` by handler slot, each with its
+    /// subclass fields (world::equipment_registers), made when a player
+    /// first swings with one ([`Live::equipment_handler`]).
+    pub equipment_handlers: BTreeMap<usize, crate::world::equipment_registers::Subclass>,
 }
 
 impl ContentWorld {
@@ -48,7 +53,45 @@ impl ContentWorld {
             banshee_handler: None,
             familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
+            equipment_handlers: BTreeMap::new(),
         }
+    }
+}
+
+impl Live {
+    /// The singleton swing handler of an equipment register subclass
+    /// (`ChinchompaSwingHandler.getInstance()`,
+    /// `SalamanderSwingHandler.INSTANCE`): one handler slot each, made the
+    /// first time a player's `getSwingHandler` answers it.
+    pub fn equipment_handler(
+        &mut self,
+        singleton: crate::world::equipment_registers::Subclass,
+    ) -> usize {
+        use crate::world::equipment_registers::Subclass;
+        let same = |s: &Subclass| {
+            matches!(
+                (s, singleton),
+                (Subclass::Chinchompa, Subclass::Chinchompa)
+                    | (Subclass::Salamander { .. }, Subclass::Salamander { .. })
+            )
+        };
+        if let Some((handler, _)) = self
+            .content
+            .equipment_handlers
+            .iter()
+            .find(|(_, s)| same(s))
+        {
+            return *handler;
+        }
+        self.inner.combat.handlers.push(super::combat::HandlerSlot {
+            handler: singleton.instance(),
+            specials: crate::world::combat_pulse::Specials::default(),
+            class: singleton.class_name(),
+            special: None,
+        });
+        let handler = self.inner.combat.handlers.len() - 1;
+        self.content.equipment_handlers.insert(handler, singleton);
+        handler
     }
 }
 

@@ -689,6 +689,9 @@ impl gh::Host for Geometry<'_> {
     ) -> Result<bool> {
         refuse("add_item")
     }
+    fn in_inventory(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool> {
+        refuse("in_inventory")
+    }
     fn amount_in_inventory(&mut self, player: &Self::Node, id: i32) -> Result<i32> {
         refuse("amount_in_inventory")
     }

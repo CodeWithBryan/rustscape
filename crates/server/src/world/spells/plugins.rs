@@ -9,7 +9,8 @@
 //! Every outside call is one method of [`Host`] (which extends
 //! [`modern::Host`]), made in the original's order; the replay of
 //! `fixtures/modern-spells` records them as the original's recording world
-//! does. `TeleotherSpells` is not here (refused by name in the live world).
+//! does. `TeleotherSpells` (54, 59, 62) is here too; its accept interface
+//! (326) is `global_handlers::ifaces::teleother`.
 use super::SpellBook;
 use super::modern::{self as m, Animation, Attr, Error, Event, Graphics, ItemNode, Result};
 use super::runes::MagicStaff;
@@ -27,6 +28,8 @@ pub enum Class {
     Heal,
     StatBoost,
     StatRestore,
+    AncientTeleport,
+    Teleother,
 }
 
 impl Class {
@@ -43,6 +46,8 @@ impl Class {
             Self::Heal => "HealSpell",
             Self::StatBoost => "StatBoostSpell",
             Self::StatRestore => "StatRestoreSpell",
+            Self::AncientTeleport => "AncientTeleportPlugin",
+            Self::Teleother => "TeleotherSpells",
         }
     }
 }
@@ -151,11 +156,56 @@ const CHARGE_RUNES: &[(i32, i32)] = &[(FIRE, 3), (BLOOD, 3), (AIR, 3)];
 const GRAB_RUNES: &[(i32, i32)] = &[(AIR, 1), (LAW, 1)];
 const BOUNTY_RUNES: &[(i32, i32)] = &[(AIR, 1), (FIRE, 1), (LAW, 1)];
 
+/// One ancient teleport: button, level, experience, destination, runes.
+pub type AncientTeleport = (i32, i32, f64, [i32; 3], &'static [(i32, i32)]);
+
+/// `AncientTeleportPlugin.newInstance`'s registrations: button, level,
+/// experience, destination and runes (home, Paddewwa, Senntisten, Kharyrll,
+/// Lassar, Dareeyak, Carrallangar, Annakarl, Ghorrock).
+pub const ANCIENT_TELEPORTS: [AncientTeleport; 9] = [
+    (28, 0, 0.0, [3087, 3495, 0], &[]),
+    (
+        20,
+        54,
+        64.0,
+        [3098, 9882, 0],
+        &[(LAW, 2), (FIRE, 1), (AIR, 1)],
+    ),
+    (21, 60, 70.0, [3320, 3338, 0], &[(SOUL, 1), (LAW, 2)]),
+    (22, 66, 76.0, [3493, 3472, 0], &[(LAW, 2), (BLOOD, 1)]),
+    (23, 72, 82.0, [3003, 3470, 0], &[(LAW, 2), (WATER, 4)]),
+    (
+        24,
+        78,
+        88.0,
+        [2966, 3696, 0],
+        &[(LAW, 2), (FIRE, 3), (AIR, 2)],
+    ),
+    (25, 84, 82.0, [3217, 3676, 0], &[(SOUL, 2), (LAW, 2)]),
+    (26, 90, 100.0, [3287, 3883, 0], &[(BLOOD, 2), (LAW, 2)]),
+    (27, 96, 106.0, [2972, 3873, 0], &[(LAW, 2), (WATER, 8)]),
+];
+
 /// `book.getSpell(button)` for the plugins the original registers in the
-/// standard book (by their `newInstance`).
+/// standard and ancient books (by their `newInstance`).
 pub fn registered(book: SpellBook, button: i32) -> Option<Spell> {
     if book == SpellBook::Lunar {
         return super::lunar::registered_plugin(button);
+    }
+    if book == SpellBook::Ancient {
+        let (_, level, experience, _, runes) = *ANCIENT_TELEPORTS.iter().find(|t| t.0 == button)?;
+        // `new Item[0]` for the home teleport's varargs: an empty array.
+        return Some(Spell {
+            class: Class::AncientTeleport,
+            book,
+            spell_id: button,
+            level,
+            experience,
+            animation: None,
+            graphic: None,
+            audio: None,
+            runes: Some(runes),
+        });
     }
     if book != SpellBook::Modern {
         return None;
@@ -211,13 +261,58 @@ pub fn registered(book: SpellBook, button: i32) -> Option<Spell> {
             None,
             Some(BOUNTY_RUNES),
         ),
+        54 | 59 | 62 => {
+            let &(_, level, experience, _, _, runes) = TELEOTHERS.iter().find(|t| t.0 == button)?;
+            spell(
+                Class::Teleother,
+                level,
+                experience,
+                Some(anim(1818)),
+                Some(gfx(343, 0, 0)),
+                Some(199),
+                Some(runes),
+            )
+        }
         _ => return None,
     })
 }
 
+/// One teleother registration: button, level, experience, destination
+/// name, location and runes.
+pub type Teleother = (i32, i32, f64, &'static str, [i32; 3], &'static [(i32, i32)]);
+
+/// `TeleotherSpells.newInstance`'s registrations (Lumbridge, Falador,
+/// Camelot).
+pub const TELEOTHERS: [Teleother; 3] = [
+    (
+        54,
+        74,
+        84.0,
+        "Lumbridge",
+        [3222, 3217, 0],
+        &[(SOUL, 1), (LAW, 1), (EARTH, 1)],
+    ),
+    (
+        59,
+        82,
+        92.0,
+        "Falador",
+        [2965, 3378, 0],
+        &[(SOUL, 1), (LAW, 1), (WATER, 1)],
+    ),
+    (
+        62,
+        90,
+        100.0,
+        "Camelot",
+        [2758, 3478, 0],
+        &[(SOUL, 2), (LAW, 1)],
+    ),
+];
+
 /// Every registration, by book and button.
 pub fn registrations() -> Vec<Spell> {
-    [SpellBook::Modern, SpellBook::Lunar]
+    [SpellBook::Modern, SpellBook::Ancient, SpellBook::Lunar]
         .into_iter()
         .flat_map(|book| (0..64).filter_map(move |b| registered(book, b)))
         .collect()
@@ -336,6 +431,9 @@ pub trait Host: m::Host {
     fn autocast(&mut self) -> Result<Option<i32>>;
     /// `RandomFunction.getRandom(max)` ("random").
     fn random(&mut self, max: i32) -> Result<i32>;
+    /// `RandomFunction.random(max)` ("randomInt"): `RANDOM.nextInt(max)`,
+    /// 0 without a positive bound.
+    fn random_int(&mut self, max: i32) -> Result<i32>;
     /// `entity.graphics(graphics)` ("graphics").
     fn graphics(&mut self, graphics: Option<Graphics>) -> Result<()>;
     /// `entity.animate(animation)` ("animate").
@@ -603,7 +701,7 @@ pub fn cast_spell<H: super::lunar::Host>(
         CastTarget::Entity(n, _) => h.face_temporary(Some(n), target_id, 1)?,
         _ => {}
     }
-    if cast(h, &spell, target)? {
+    if cast(h, &spell, target, target_id)? {
         let xp = experience(h, &spell)?;
         h.add_experience_mod(MAGIC, xp, true)?;
         if m::attr_int(h, "magic-delay", 0)? <= h.ticks()? {
@@ -621,6 +719,7 @@ fn cast<H: super::lunar::Host>(
     h: &mut H,
     spell: &Spell,
     target: &CastTarget<H::Node, H::Ground>,
+    target_id: i32,
 ) -> Result<bool> {
     match spell.class {
         Class::Enchant => enchant(h, spell, target),
@@ -637,12 +736,113 @@ fn cast<H: super::lunar::Host>(
             _ => Ok(false),
         },
         Class::BountyLocate => bounty(h, spell),
+        Class::AncientTeleport => ancient_teleport(h, spell, target_id),
+        Class::Teleother => teleother(h, spell, target),
         Class::MagicImbue
         | Class::Vengeance
         | Class::Heal
         | Class::StatBoost
         | Class::StatRestore => super::lunar::cast(h, spell, target),
     }
+}
+
+// ------------------------------------------------------------- teleother
+
+/// `TeleotherSpells.cast(entity, target)`.
+fn teleother<H: super::lunar::Host>(
+    h: &mut H,
+    spell: &Spell,
+    target: &CastTarget<H::Node, H::Ground>,
+) -> Result<bool> {
+    use super::lunar::Who;
+    // `target instanceof Player`: the caster's own player from the magic
+    // tab, or another player's node.
+    let Some((o, _)) = super::lunar::player_target(h, target) else {
+        h.packet_message("You can only cast this spell on other players.")?;
+        return Ok(false);
+    };
+    if !h.zone_teleport(0)? {
+        return Ok(false);
+    }
+    if !h.active(o)? || h.tele_blocked_of(o)? || h.interface_opened_of(o)? {
+        h.packet_message("The other player is currently busy.")?;
+        return Ok(false);
+    }
+    if h.in_zone_of(o, "Wilderness")? && h.combat_pulse_in_combat(o)? {
+        h.message("The other player has their hands full at the moment!")?;
+        return Ok(true);
+    }
+    if !h.accept_aid(o)? {
+        h.packet_message("The player is not accepting any aid.")?;
+        return Ok(false);
+    }
+    if !meets_requirements(h, spell, true, true)? {
+        return Ok(false);
+    }
+    let &(_, _, _, destination, location, _) = TELEOTHERS
+        .iter()
+        .find(|t| t.0 == spell.spell_id)
+        .ok_or(Error::Null)?;
+    visualize(h, spell)?;
+    let there = h.location_of(o)?;
+    h.graphics_at(gfx(342, 0, 0), there)?;
+    let there = h.location_of(o)?;
+    h.face_location(Some(there))?;
+    h.set_attribute_of(o, "t-o_location", Attr::Location(location))?;
+    let caster = h.username(Who::Caster)?;
+    h.send_string_of(o, &caster, 326, 1)?;
+    h.send_string_of(o, destination, 326, 3)?;
+    h.open_interface_of(o, 326)?;
+    Ok(true)
+}
+
+// ------------------------------------------------------------- ancient teleports
+
+/// `AncientTeleportPlugin.cast(entity, target)`.
+fn ancient_teleport<H: super::lunar::Host>(
+    h: &mut H,
+    spell: &Spell,
+    target_id: i32,
+) -> Result<bool> {
+    if h.is_tele_blocked()? || !meets_requirements(h, spell, true, false)? {
+        h.message("A magical force has stopped you from teleporting.")?;
+        return Ok(false);
+    }
+    let &(_, _, _, location, _) = ANCIENT_TELEPORTS
+        .iter()
+        .find(|t| t.0 == spell.spell_id)
+        .ok_or(Error::Null)?;
+    if spell.spell_id == 28 {
+        // The caster is a player (the class's only caster here).
+        m::home_teleport(h, [3087, 3495, 0])?;
+        h.dispatch(Event::SpellCast(
+            SpellBook::Ancient,
+            spell.spell_id,
+            Some(target_id),
+        ))?;
+        return Ok(false);
+    }
+    let offset = h.random_int(3)?;
+    let destination = [
+        location[0],
+        location[1].wrapping_add(offset),
+        location[2] % 4,
+    ];
+    if h.teleport_as(destination, "ANCIENT")? {
+        if !meets_requirements(h, spell, true, true)? {
+            h.stop_teleport()?;
+            return Ok(false);
+        }
+        if location == [3087, 3495, 0] {
+            h.finish_task("VARROCK", 2, 11)?;
+        }
+        let runes = spell.runes.unwrap_or(&[]).to_vec();
+        h.set_attribute("teleport:items", Attr::Items(runes))?;
+        let delay = h.ticks()?.wrapping_add(5);
+        h.set_attribute("magic-delay", Attr::Int(delay))?;
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 // ------------------------------------------------------------- enchanting

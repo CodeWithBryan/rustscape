@@ -534,4 +534,29 @@ pub trait Host {
     fn inventory_add(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInterfaceManager().openInfoBars()`.
     fn open_info_bars(&mut self, player: Player) -> Result<()>;
+    /// ContentAPI `rewardXP(player, skill, amount)`, whose body is
+    /// `player.skills.addExperience(skill, amount)`.
+    fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()>;
+    /// `player.getInterfaceManager().closeChatbox()`.
+    fn close_chatbox(&mut self, player: Player) -> Result<()>;
+    /// ContentAPI `queueScript(player, delay, strength, persist) { ... }`:
+    /// the script is queued on the player's ScriptProcessor and run later by
+    /// the host (its body is the quest's, [`Queued`]).
+    fn queue_script(
+        &mut self,
+        player: Player,
+        delay: i32,
+        strength: crate::scripts::Strength,
+        persist: bool,
+        script: Queued,
+    ) -> Result<()>;
+}
+
+/// A script a quest class queues with `queueScript`, run by the host when
+/// the ScriptProcessor reaches it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Queued {
+    /// `DruidicRitual.questCloseEvent`'s script: Kaqemeex's Herblore lesson
+    /// (`world::content::taverley::druidic_ritual::close_script`).
+    DruidicRitualLesson,
 }

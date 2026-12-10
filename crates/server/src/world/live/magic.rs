@@ -25,10 +25,9 @@
 //!   take their targets from `findMultihitTargets`.
 //!
 //! What is refused by name (see docs/live-world.md): NPC casters'
-//! `DefaultCombatSpell`, the non-combat `MagicSpell` plugins (enchanting,
-//! charge, teleother, telekinetic grab, bounty locate, the ancient
-//! teleports, the lunar plugins), the listeners' house teleport and charge
-//! orbs and the lunar book (super::modern_spells), and the events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
+//! `DefaultCombatSpell` and the listeners' house teleport
+//! (super::modern_spells); the non-combat `MagicSpell` plugins (every
+//! book's) are cast through super::magic_plugins. The events (`SpellCastEvent`, `TeleportEvent`) are dispatched through
 //! super::events. An NPC's prayer points are not kept in its
 //! row, so Saradomin Strike's drain of an NPC is a named skip.
 use super::{P, host::Live, inner::Inner};
@@ -193,9 +192,7 @@ pub fn autocast_lookup(
         }));
     }
     Ok(
-        if refused_registration(book, id).is_some()
-            || crate::world::spells::plugins::registered(book, id).is_some()
-        {
+        if crate::world::spells::plugins::registered(book, id).is_some() {
             Lookup::Other
         } else {
             Lookup::None
@@ -1097,9 +1094,6 @@ pub fn cast_spell(
     if delay > live.inner.ticks || player_book != book.interface_id() {
         return Ok(false);
     }
-    if let Some(refused) = refused_registration(book, spell_id) {
-        return Err(format!("not ported in the live world: {refused}"));
-    }
     if crate::world::spells::plugins::registered(book, spell_id).is_some() {
         return live.cast_plugin(player, book, spell_id, &plugin_target);
     }
@@ -1117,18 +1111,6 @@ pub fn cast_spell(
             )
         }
     }
-}
-
-/// The non-combat `MagicSpell` plugins the original registers in the spell
-/// books (by plugin scan), by book and button, that are not ported here.
-/// The standard book's other plugins are cast through
-/// super::magic_plugins (`world::spells::plugins`).
-pub fn refused_registration(book: SpellBook, button: i32) -> Option<&'static str> {
-    Some(match (book, button) {
-        (SpellBook::Modern, 54 | 59 | 62) => "TeleotherSpells",
-        (SpellBook::Ancient, 20..=28) => "AncientTeleportPlugin (the ancient teleports)",
-        _ => return None,
-    })
 }
 
 // ------------------------------------------------------------------ listeners

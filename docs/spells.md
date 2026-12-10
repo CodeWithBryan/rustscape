@@ -37,14 +37,18 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   whatever the hit. The live world installs the library for every
   registered combat spell (world/live/magic.rs); the non-combat
   MagicSpell plugins run there through spells::plugins
-  (world/live/magic_plugins.rs), TeleotherSpells and the ancient
-  teleports stay refused by name. The lunar book is `spells::lunar`
+  (world/live/magic_plugins.rs, AncientTeleportPlugin's nine
+  teleports included; live_world `ancientteleports`), TeleotherSpells
+  too (live_world `teleother`; keep its checks' order: the player
+  target, the zone check, active/teleblocked/interface open, the
+  Wilderness-and-in-combat answer of `true` with no runes taken, accept
+  aid, then the requirements). The lunar book is `spells::lunar`
   (below); what of it is not bound live is refused by name.
 - For the standard book's listeners (`spells::modern`: SpellListeners.run,
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,113 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,207 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -161,9 +165,10 @@ and autocast selection. It is a library. The live world (`--world`)
 installs it for the registered combat spells, cast with the spell-on-entity
 packets and from the combat pulse, with each class's `fireEffect`
 (`spells::effects`, below), the standard book's listeners
-(`spells::modern`) and its non-combat plugins (`spells::plugins`);
-the lunar book's teleports (`spells::lunar`); TeleotherSpells, the
-ancient teleports and the lunar spells whose services are not bound are
+(`spells::modern`) and its non-combat plugins (`spells::plugins`,
+AncientTeleportPlugin and TeleotherSpells included);
+the lunar book's teleports (`spells::lunar`); the
+lunar spells whose services are not bound are
 refused there by name (docs/live-world.md). Nothing in the controlled
 sessions calls it.
 
@@ -362,7 +367,7 @@ orbs are all here.
 `runes::rune_cost` is `hasRunes` without the attribute write (its
 `RuneServices` are the staff and the inventory), shared with `has_runes`.
 
-The corpus (`oracle/modern-spells`, 1,113 cases in `fixtures/modern-spells`)
+The corpus (`oracle/modern-spells`, 1,207 cases in `fixtures/modern-spells`)
 compiles the unchanged sources over recording stand-ins; its scope is in
 `fixtures/modern-spells/provenance.json`. Not established there: the
 teleport, smelting, script processor, movement, container, dialogue and
@@ -685,6 +690,56 @@ graphic) and `bountylocate` (the craters message). The other enchant
 levels (emerald, ruby, diamond, onyx) and bolt types run the same code
 and are covered by the corpus only.
 
+`AncientTeleportPlugin` (the ancient book's buttons 28 for Edgeville
+home and 20 to 27 for Paddewwa to Ghorrock) is `ancient_teleport` in the
+same module, registered for the ancient book only. Keep its order: the
+teleblock and `meetsRequirements` without removal before anything ("A
+magical force has stopped you from teleporting." for a teleblock only),
+home teleport through `home_teleport` with `SpellCast` dispatched and
+`false` returned, otherwise `RandomFunction.random(3)` for the offset
+added to x and y, `send(dest, ANCIENT)`, then the requirements again with
+removal, `stopTeleport` when they fail, the Varrock diary task (2, 11)
+for the home teleport's location, `teleport:items` and the magic delay
+at tick + 5. The corpus has 49 cases for it (each of the eight
+destinations sent with an offset, refused by the teleporter,
+teleblocked, below its level and short of runes; the delay, another
+book, an item target; the home teleport with its teleblock timer,
+locks, restriction, teleblock and tutorial checks). The live world binds `random_int` to the world random
+and the ANCIENT teleport type; the live_world `ancientteleports`
+scenario casts Paddewwa (arriving within its offset, runes and
+experience taken) and refuses Ghorrock's level 96.
+
+`TeleotherSpells` (buttons 54, 59, 62: Lumbridge, Falador, Camelot) is
+`teleother` in the same module over `lunar::Host` (the other-player
+services), with six services of its own: `zone_teleport`
+(`zoneMonitor.teleport(0, null)`), `interface_opened_of`, `in_zone_of`,
+`combat_pulse_in_combat`, `send_string_of` and `graphics_at`
+(`Graphics.send` at the target's tile). A target that is not a player
+gets "You can only cast this spell on other players."; from the magic
+tab the target is the caster's own player, as in the original. The
+target's accept is `TeleotherInterface` (docs/global-handlers.md). The
+corpus has 27 cases (each spell sent, below its level, short of runes
+and with exact runes; each refusal; the Wilderness-in-combat `true`; the
+caster, an NPC and an item as targets; the distance and plane; the
+magic delay; another book). The live world binds the six services to
+the zone monitor, the interface manager, the combat pulse's attacker,
+the string packet and the region graphic (world/live/lunar_spells.rs);
+the live_world `teleother` scenario casts Teleother Falador on a player
+refusing aid, then on one accepting it, who accepts and arrives.
+
+`SpellTablets` (Bones to Bananas 8014 and Bones to Peaches 8015, "break")
+is `spells::modern::break_tablet`: playAudio 979, `force_animation(4069)`
+(a new `modern::Host` service), `lock(5)`, the `tablet-spell` attribute,
+then the spell's listener through `SpellListeners.run(spell, NONE,
+"modern")` with no node, and the tablet removed whatever the spell
+answered (so a tablet broken with no bones is still used up, as in the
+original). The corpus has 20 cases (the registrations; each tablet with
+bones, a stack, no bones, Bones to Peaches unlocked, the Creature
+Graveyard, another book, the magic delay and magic level 1; two breaks).
+The live world registers both on the item listeners
+(world/live/lunar_spells.rs `define_spell_tablets_listener`); the
+live_world `spelltablets` scenario breaks both tablets.
+
 ## Reference tests
 
 ```powershell
@@ -755,10 +810,7 @@ order, not `Container.remove` itself, which the inventory port covers.
 
 ## Not ported
 
-`TeleotherSpells` (refused by name in the live world: its PvP
-prerequisites, the accept interface and the target's teleport, are not
-ported); the SpellbookSwap timer's weapon tab after the autocast
-selection (`openAutocastSelect` is not ported; refused by name); the house teleport's player-owned house
+The house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
 registers one); the Mage Training Arena's parts of the plugins

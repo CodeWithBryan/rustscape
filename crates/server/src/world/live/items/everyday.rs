@@ -1129,6 +1129,7 @@ impl super::super::host::Live {
         let mut altar = false;
         let mut magic_altar = false;
         let mut hunter_kit = false;
+        let mut spell_tablets = false;
         let mut ruins = false;
         let mut abyss = false;
         let mut enchanting = false;
@@ -1235,6 +1236,9 @@ impl super::super::host::Live {
             }
             if name == super::super::lunar_spells::HUNTER_KIT_LISTENER {
                 hunter_kit = true;
+            }
+            if name == crate::world::spells::modern::TABLETS_LISTENER {
+                spell_tablets = true;
             }
             if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
                 enchanting = true;
@@ -1533,6 +1537,10 @@ impl super::super::host::Live {
             // MagicAltarListener.defineListeners (super::super::lunar_spells):
             // its two altars are no other listener's.
             self.define_magic_altar_listener()?;
+        }
+        if spell_tablets {
+            // SpellTablets.defineListeners (super::super::lunar_spells).
+            self.define_spell_tablets_listener()?;
         }
         if hunter_kit {
             // HunterKitInteraction.defineListeners (super::super::lunar_spells):

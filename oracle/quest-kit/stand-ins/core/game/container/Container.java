@@ -1,6 +1,8 @@
-// The quest kit's Container: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus two members the
-// quest content compiles against, not modelled (each fails if a case reaches it): containItems(ids...) and
-// remove(items...); and two it models: add(item, player) (the recorded add, then, when it fails,
+// The quest kit's Container: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus
+// containItems(ids...) (the original body: contains(id, 1) of each until one is missing), remove(item, fire)
+// (recorded "removeFire" with the kind, id, amount and the flag, as Mathias's overlay records it), remove(items...)
+// (the original body: remove(item, false) of each, then update(), recorded "update" with the kind), and two more it
+// models: add(item, player) (the recorded add, then, when it fails,
 // GroundItemManager.create(item, player), recorded "groundCreatePlayer") and add(items...) (the recorded add of
 // each non-null item in turn, stopping at the first that fails). The content kit's text follows.
 // Replaces the dialogue-dsl Container stand-in for content ports: the members content reaches on a player's
@@ -61,6 +63,8 @@ public class Container {
  public boolean hasSpaceFor(Item item){Rec.emit("hasSpaceFor",kind,item.getId(),item.getAmount());return need(item.getId(),item.getAmount())<=free();}
  public Item get(int slot){Rec.emit("get",kind,slot);if(!"equipment".equals(kind))throw new IllegalStateException("the case gives get(slot) only for the equipment");
   Object worn=oracle.Oracle.mapValue("worn",String.valueOf(slot));if(!(worn instanceof List))return null;List<?> w=(List<?>)worn;return new Item(Rec.n(w.get(0)),Rec.n(w.get(1)));}
- public boolean containItems(int... ids){throw new IllegalStateException("Container.containItems is not modelled by the kit");}
- public boolean remove(Item... items){throw new IllegalStateException("Container.remove(Item...) is not modelled by the kit");}
+ public boolean containItems(int... itemIds){for(int i=0;i<itemIds.length;i++){if(!contains(itemIds[i],1)){return false;}}return true;}
+ public boolean remove(Item item,boolean fire){Rec.emit("removeFire",kind,item.getId(),item.getAmount(),fire);return take(item.getId(),item.getAmount());}
+ public boolean remove(Item... items){boolean removedAll=true;for(Item item:items){if(!remove(item,false)){removedAll=false;}}update();return removedAll;}
+ public void update(){Rec.emit("update",kind);}
 }

@@ -73,6 +73,26 @@ pub trait Host: p::Host {
     fn tele_blocked_of(&mut self, who: Who<'_, Self::Node>) -> Result<bool>;
     /// `player.ironmanManager.isIronman` ("ironman").
     fn ironman(&mut self, who: Who<'_, Self::Node>) -> Result<bool>;
+    /// `entity.zoneMonitor.teleport(type, null)` of the caster
+    /// ("zoneTeleport"): whether its zones let it teleport.
+    fn zone_teleport(&mut self, kind: i32) -> Result<bool>;
+    /// `player.interfaceManager.isOpened` ("interfaceOpened").
+    fn interface_opened_of(&mut self, who: Who<'_, Self::Node>) -> Result<bool>;
+    /// `player.zoneMonitor.isInZone(name)` of an entity ("inZone").
+    fn in_zone_of(&mut self, who: Who<'_, Self::Node>, name: &str) -> Result<bool>;
+    /// `properties.combatPulse.isInCombat` ("combatPulseInCombat").
+    fn combat_pulse_in_combat(&mut self, who: Who<'_, Self::Node>) -> Result<bool>;
+    /// `packetDispatch.sendString(text, iface, child)` ("sendString").
+    fn send_string_of(
+        &mut self,
+        who: Who<'_, Self::Node>,
+        text: &str,
+        iface: i32,
+        child: i32,
+    ) -> Result<()>;
+    /// `Graphics.send(graphics, location)` ("graphicsAt"): the positioned
+    /// graphic for the players around it.
+    fn graphics_at(&mut self, graphics: Graphics, at: [i32; 3]) -> Result<()>;
     /// `entity.getAttribute(key, default)` ("getAttribute").
     fn attribute_of(&mut self, who: Who<'_, Self::Node>, key: &str) -> Result<Option<Attr>>;
     /// `entity.setAttribute(key, value)` ("setAttribute").
@@ -1622,7 +1642,7 @@ fn vengeance<H: Host>(
 
 /// A cast target that is a `Player`: the caster's own player (id 0 in the
 /// recording) or another player's node.
-fn player_target<'a, H: Host>(
+pub(crate) fn player_target<'a, H: Host>(
     h: &mut H,
     target: &'a CastTarget<H::Node, H::Ground>,
 ) -> Option<(Who<'a, H::Node>, i32)> {
