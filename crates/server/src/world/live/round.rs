@@ -94,6 +94,8 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// The Mage Training Arena's statics (super::items::mta).
+    pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).

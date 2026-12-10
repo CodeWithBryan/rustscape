@@ -19,7 +19,7 @@ SCOPE = (
     "step), the node's centre and face locations, and SmeltingPulse (its construction recorded). The driver calls "
     "SpellListeners.run with no node, an inventory slot's item or a scenery, then the movement pulse's update, a queued "
     "script at a stage, and the skill dialogue's callbacks. Not established: the teleport, smelting, script processor, "
-    "movement, container, dialogue or quest behaviour behind those services (each has its own port), MTAListeners, "
+    "movement, container, dialogue or quest behaviour behind those services (each has its own port), "
     "MagicTabInterface and PacketProcessor (read for provenance), and no injected failures. LunarListeners runs "
     "unchanged through the same SpellListeners.run (lunar- cases: its fifteen teleports with sendTeleport's LUNAR type "
     "and sendGroupTeleport over the case's local players, each another recording player answering from the case's "
@@ -50,7 +50,12 @@ SCOPE = (
     "cases) with the zone monitor's teleport check, the target's activity, teleblock, open interface, zones, combat "
     "pulse and accept-aid setting, the positioned graphic and the string packet recorded from the case. SpellTablets "
     "runs unchanged (tablet- cases: its two registrations and each \"break\") with forceAnimation recorded and the "
-    "spell through the same SpellListeners.run."
+    "spell through the same SpellListeners.run. MTAListeners.kt runs unchanged (mta- cases): MTASpellListeners' "
+    "playground alchemy, registered for the arena's five items under both alchemy buttons and run through the same "
+    "SpellListeners.run, over an AlchemistZone stand-in whose COINS, AlchemistItem (forItem) and freeConvert are the "
+    "original's members, freeConvert set from the case and each item's shuffled cost answered from it; MTAListeners' "
+    "maze guardian talk-to and setDest, invoked with an NPC at a declared tile (the dialogue it opens is its own port; "
+    "the playground's zone, pulse and cupboards are world::mta's corpus)."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -1069,11 +1074,79 @@ def swap_cases():
     return cases
 
 
+MTA_ITEMS = [6893, 6894, 6895, 6896, 6897]
+MTA_NAMES = ["LEATHER_BOOTS", "ADAMANT_KITESHIELD", "ADAMANT_HELM", "EMERALD", "RUNE_LONGSWORD"]
+MTA_COINS = 8890
+
+
+def mta_cases():
+    """MTAListeners.kt: MTASpellListeners' playground alchemy (each item's shuffled cost and the free convert are the
+    playground's statics, declared by the case) and MTAListeners' maze guardian talk-to with its destination."""
+    cases = []
+    costs = [1, 5, 8, 10, 30]
+    runes = ((FIRE, 10), (NATURE, 2))
+    for button in [13, 34]:
+        level = 21 if button == 13 else 55
+        mta = lambda **c: state(**dict(dict(costs=costs, free=None), **c))
+        for n, id in enumerate(MTA_ITEMS):
+            cases.append(dict(id=f"mta-{button}-{id}", state=mta(inv=inv((id, 1), *runes)),
+                              ops=[run(button, ITEM, item(0)), run(button, ITEM, item(0))]))
+            cases.append(dict(id=f"mta-{button}-{id}-free", state=mta(inv=inv((id, 1)), free=MTA_NAMES[n]),
+                              ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-free-other", state=mta(inv=inv((6894, 1)), free="EMERALD"),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-twice", state=mta(inv=inv((6893, 1), (6897, 1), *runes)),
+                          ops=[run(button, ITEM, item(0)), setop(ticks=104), run(button, ITEM, item(1))]))
+        cases.append(dict(id=f"mta-{button}-stack", state=mta(inv=inv((6896, 1), (MTA_COINS, 40), *runes)),
+                          ops=[run(button, ITEM, item(0))]))
+        for have in [9990, 9999, 10000, 12000]:
+            cases.append(dict(id=f"mta-{button}-deposit-{have}", state=mta(inv=inv((6896, 1), (MTA_COINS, have), *runes)),
+                              ops=[run(button, ITEM, item(0))]))
+        for id in [6893, 6894]:
+            cases.append(dict(id=f"mta-{button}-{id}-no-space", state=mta(inv=inv((id, 1), *runes), space=False),
+                              ops=[run(button, ITEM, item(0))]))
+            cases.append(dict(id=f"mta-{button}-{id}-no-space-free", state=mta(inv=inv((id, 1)), space=False, free=MTA_NAMES[id - 6893]),
+                              ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-level", state=mta(inv=inv((6893, 1), *runes), levels={"6": level - 1}),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-level-free", state=mta(inv=inv((6893, 1)), levels={"6": level - 1}, free="LEATHER_BOOTS"),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-no-nature", state=mta(inv=inv((6895, 1), (FIRE, 10))),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-no-runes", state=mta(inv=inv((6895, 1))),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-delay", state=mta(inv=inv((6895, 1), *runes), attr={"magic-delay": 101}),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-tablet", state=mta(inv=inv((6895, 1)), attr={"tablet-spell": True}),
+                          ops=[run(button, ITEM, item(0))]))
+        cases.append(dict(id=f"mta-{button}-staff", state=mta(inv=inv((6897, 1), (NATURE, 1)), equip={"3": FIRE_STAFF}),
+                          ops=[run(button, ITEM, item(0))]))
+        # The other books' and the other buttons' keys, and an ordinary item under the same buttons.
+        cases.append(dict(id=f"mta-{button}-lunar", state=mta(inv=inv((6893, 1), *runes)),
+                          ops=[run(button, ITEM, item(0), book="lunar")]))
+        cases.append(dict(id=f"mta-{button}-npc-type", state=mta(inv=inv((6893, 1), *runes)),
+                          ops=[run(button, NONE, None)]))
+    cases.append(dict(id="mta-25-item", state=state(inv=inv((6893, 1), *runes), costs=costs, free=None, names=dict(NAMES, **{"6893": "Leather boots"})),
+                      ops=[run(25, ITEM, item(0))]))
+    cases.append(dict(id="mta-maze-listeners", state=state(), ops=[dict(op="mazeListeners")]))
+    guardian = [3360, 3310, 0]
+    npc = dict(kind="npc", id=3102)
+    cases.append(dict(id="mta-maze-talk", state=state(npc=dict(at=guardian)), ops=[dict(op="mazeTalk", node=npc)]))
+    for dx in [-3, 0, 2]:
+        for dy in [-1, 0, 4]:
+            loc = [guardian[0] + dx, guardian[1] + dy, 0]
+            cases.append(dict(id=f"mta-maze-dest-{dx}-{dy}", state=state(npc=dict(at=guardian), loc=loc),
+                              ops=[dict(op="mazeDest", node=npc)]))
+    cases.append(dict(id="mta-maze-dest-plane", state=state(npc=dict(at=[3360, 3310, 1]), loc=[3358, 3310, 0]),
+                      ops=[dict(op="mazeDest", node=npc)]))
+    return cases
+
+
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
             + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases() + ancient_cases() + teleother_cases() + tablet_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
-            + altar_cases() + hunter_kit_cases() + contact_cases() + swap_cases())
+            + altar_cases() + hunter_kit_cases() + contact_cases() + swap_cases() + mta_cases())
 
 
 def census(out):

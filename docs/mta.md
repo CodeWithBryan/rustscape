@@ -32,7 +32,10 @@ the alchemist sessions) are `mta::Statics`, held by the host.
 ## Rules for changes
 
 - Run `cargo xtask mta-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::mta::`. Preserve the 169 cases.
+  rs09-server --test all suite::mta::`. Preserve the 169 cases. For
+  `listeners.rs` run `cargo xtask modern-spells-oracle --check` and
+  `suite::modern_spells::` (the 73 `mta-` cases) and live_world
+  `mtaalchemy`.
 - Keep the original's quirks: `RandomFunction.random(3) < 3` is always
   true, so a pulse with no free item always draws one and the next clears
   it; the alchemist session's indexer starts at 1 and cycles 0..7, with
@@ -66,11 +69,23 @@ the case and its draws recorded; `RandomFunction` draws are declared.
 Not established (the provenance's `scope`): the zone monitor's calls, the
 pulses' scheduling, the dynamic region's content, the statue's pathing
 (`Pathfinder.find` answers are declared), interfaces and packets in a
-world, `MTAListeners.kt` (the maze guardian's listener and the
-playground's alchemy, both Kotlin) and the guardian dialogues (their own
-corpora).
+world, and the guardian dialogues (their own corpora).
+
+`MTAListeners.kt` (`listeners.rs`: the maze guardian's "talk-to" and
+destination, MTASpellListeners' playground alchemy) is checked by the 73
+`mta-` cases of `fixtures/modern-spells` (`cargo xtask
+modern-spells-oracle`, `suite::modern_spells::`; docs/spells.md has its
+rules), because the alchemy runs through the standard book's
+`SpellListeners.run`.
 
 ## Not ported
 
-The live binding is not in this commit: `rs09-server --world` still
-refuses the arena's classes by name.
+Live (`world/live/items/mta.rs`, `MtaWorld`): the arena's statics, with
+the playground's prices shuffled at install when `MageTrainingArenaPlugin`
+is in the scan, and MTAListeners' playground alchemy over them (live_world
+`mtaalchemy`). The rest of the plugin, the zones, the shop, the pulses
+and the theatre are not bound yet: `rs09-server --world` refuses them by
+name; the playground's free convert stays unset while its pulse does not
+run. MTAListeners' maze guardian "talk-to" is not live (the guardian lives
+only in the theatre, and its destination reads the moving NPC's tile, see
+docs/content-porting.md).

@@ -97,13 +97,21 @@ pub fn configure<H: Host>(h: &mut H) -> Result<()> {
 /// `shufflePrices()`: `Collections.shuffle` of {1, 5, 8, 10, 15, 20, 30},
 /// the first five as the items' costs.
 pub fn shuffle_prices<H: Host>(h: &mut H) -> Result<()> {
+    st(h).costs = shuffled_costs(|bound| h.shuffle_draw(bound))?;
+    Ok(())
+}
+
+/// The costs `shufflePrices` draws, each `Collections.shuffle` draw
+/// answered by `draw(bound)`.
+pub fn shuffled_costs(mut draw: impl FnMut(i32) -> Result<i32>) -> Result<[i32; 5]> {
     let mut list = [1, 5, 8, 10, 15, 20, 30];
     for i in (2..=list.len()).rev() {
-        let other = h.shuffle_draw(i as i32)? as usize;
+        let other = draw(i as i32)? as usize;
         list.swap(i - 1, other);
     }
-    st(h).costs.copy_from_slice(&list[..5]);
-    Ok(())
+    let mut costs = [0; 5];
+    costs.copy_from_slice(&list[..5]);
+    Ok(costs)
 }
 
 /// The pulse's `pulse()`.

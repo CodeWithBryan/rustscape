@@ -86,6 +86,7 @@ pub mod ingredients;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;
+pub mod mta;
 pub mod otto;
 pub mod patch_zone;
 pub mod pick_doors;

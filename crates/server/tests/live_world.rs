@@ -2037,6 +2037,7 @@ async fn drive(
                 "lunarcontact" => lunar_contact_scenario(address, saves).await,
                 "lunarswap" => lunar_swap_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
+                "mtaalchemy" => mta_alchemy_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
@@ -2191,6 +2192,7 @@ async fn drive(
     lunar_contact_scenario(address, saves).await;
     lunar_swap_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
+    mta_alchemy_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
@@ -5170,6 +5172,61 @@ async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         1,
         "no nature rune used on coins"
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MTAListeners' playground alchemy through the standard book's listener
+/// (`world::mta::listeners`): `mtalch` (magic 70) low-alchs the arena's
+/// leather boots into one of the playground's shuffled prices in its own
+/// coins (8890) with three fire runes and a nature rune (31 experience),
+/// then high-alchs a rune longsword (five fire runes, 65 experience).
+async fn mta_alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const PRICES: [i32; 7] = [1, 5, 8, 10, 15, 20, 30];
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtalch",
+        [3222, 3218, 0],
+        &[(0, 554, 11), (1, 561, 3), (2, 6893, 1), (3, 6897, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mtalch", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 13, 2, 6893)).await;
+    one.until(
+        Duration::from_secs(5),
+        "the playground's low alchemy",
+        |c| {
+            c.slot_of(93, 6893).is_none()
+                && PRICES.contains(&inventory_amount(c, 8890))
+                && inventory_amount(c, 554) == 8
+                && inventory_amount(c, 561) == 2
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31)
+        },
+    )
+    .await;
+    let low = inventory_amount(&one, 8890);
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 34, 3, 6897)).await;
+    one.until(
+        Duration::from_secs(5),
+        "the playground's high alchemy",
+        |c| {
+            c.slot_of(93, 6897).is_none()
+                && PRICES.contains(&(inventory_amount(c, 8890) - low))
+                && inventory_amount(c, 554) == 3
+                && inventory_amount(c, 561) == 1
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31 + 65)
+        },
+    )
+    .await;
+    eprintln!(
+        "mtalch: the boots gave {low}, the longsword {} coins",
+        inventory_amount(&one, 8890) - low
+    );
+    assert_eq!(inventory_amount(&one, 995), 0, "no ordinary coins");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
