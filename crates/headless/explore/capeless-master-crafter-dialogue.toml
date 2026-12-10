@@ -1,0 +1,5 @@
+# The Crafting Guild's master crafter without a cape (docs/capeless-master-crafter-dialogue.md): one line, no state.
+[[target]]
+npc = 2732
+at = [2933, 3283, 0]
+reach = ["Hello, and welcome to the Crafting Guild."]

@@ -2043,6 +2043,13 @@ impl listeners::Context for Ctx<'_> {
             return self.0.burner_light(p, n).map_err(lerr);
         }
         // HouseTeleTabOptionListener's "break" (super::house_tablet).
+        if let Some(option) = f.value::<super::house_tablet::JewelleryOption>() {
+            let equipped = option.0;
+            return self.0.jewellery_option(p, n, equipped).map_err(lerr);
+        }
+        if f.value::<super::house_tablet::TeleTabBreak>().is_some() {
+            return self.0.teletab_break(p, n).map_err(lerr);
+        }
         if f.value::<super::house_tablet::Break>().is_some() {
             return self.0.house_tablet_break(p, n).map_err(lerr);
         }

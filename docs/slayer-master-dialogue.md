@@ -51,9 +51,8 @@ of its `getConfig` override at the stages used.
 - `AchievementDiary` statics: `Host::varrock_diary`.
 - `npc.openShop`, `freeSlots`, `add`, `containsItem`, `Skillcape.purchase`: the shared services.
 
-Live refusals, by name: the three AchievementDiary statics (Vannaka's diary option), `Skillcape.purchase` (the
-shared tutors refusal) and Animal Magnetism's `setStage` (a `NotPorted` quest: stage 8005's end of the "about the
-trees" talk is refused after its lines). `npc.openShop` opens the master's shop where the world has one.
+Live refusals, by name: the three AchievementDiary statics (Vannaka's diary option) and Animal Magnetism's `setStage` (a `NotPorted` quest: stage 8005's end of the "about the
+trees" talk is refused after its lines). `Skillcape.purchase` is world::skillcapes' (docs/skillcapes.md). `npc.openShop` opens the master's shop where the world has one.
 
 ## Not covered
 

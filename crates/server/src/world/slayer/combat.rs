@@ -221,12 +221,37 @@ pub fn is_slayer_equipment(id: i32) -> bool {
 }
 
 /// `SlayerEquipmentFlags.hasItem(player, id)`: the head slot's id.
-fn head_is<H: Host + ?Sized>(h: &mut H, player: &H::Node, id: i32) -> Result<bool> {
+/// What `updateFlags` reads and writes: a part of [`Host`] that an
+/// equipment container listener can answer by itself.
+pub trait Flags {
+    type Node: Clone;
+    fn set_equipment_flags(&mut self, player: &Self::Node, flags: i32) -> Result<()>;
+    fn tott_active(&mut self, player: &Self::Node) -> Result<bool>;
+    fn attribute(&mut self, node: &Self::Node, key: &str, default: bool) -> Result<bool>;
+    fn equipment(&mut self, player: &Self::Node, slot: i32) -> Result<Option<i32>>;
+}
+impl<H: Host + ?Sized> Flags for H {
+    type Node = H::Node;
+    fn set_equipment_flags(&mut self, player: &Self::Node, flags: i32) -> Result<()> {
+        Host::set_equipment_flags(self, player, flags)
+    }
+    fn tott_active(&mut self, player: &Self::Node) -> Result<bool> {
+        Host::tott_active(self, player)
+    }
+    fn attribute(&mut self, node: &Self::Node, key: &str, default: bool) -> Result<bool> {
+        Host::attribute(self, node, key, default)
+    }
+    fn equipment(&mut self, player: &Self::Node, slot: i32) -> Result<Option<i32>> {
+        Host::equipment(self, player, slot)
+    }
+}
+
+fn head_is<H: Flags + ?Sized>(h: &mut H, player: &H::Node, id: i32) -> Result<bool> {
     Ok(h.equipment(player, HEAD)?.unwrap_or(0) == id)
 }
 
 /// `SlayerEquipmentFlags.updateFlags(player)`.
-pub fn update_flags<H: Host + ?Sized>(h: &mut H, player: &H::Node) -> Result<()> {
+pub fn update_flags<H: Flags + ?Sized>(h: &mut H, player: &H::Node) -> Result<()> {
     let mut flags = 0;
     if h.tott_active(player)? && h.attribute(player, "cape_perks:tott:helmet-stored", false)? {
         flags = 0x3F;

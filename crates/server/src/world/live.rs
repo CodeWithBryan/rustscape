@@ -93,6 +93,7 @@ pub mod seats;
 pub mod servants;
 pub mod server;
 pub mod shopping;
+pub mod skillcapes;
 pub mod slayer;
 pub mod spellbook_swap;
 pub mod stairs;

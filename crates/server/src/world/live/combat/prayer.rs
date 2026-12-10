@@ -29,6 +29,7 @@ pub struct Recorded {
     summoning: i32,
     effects: Vec<Effect>,
     skipped: Vec<&'static str>,
+    damage_spong: std::result::Result<bool, String>,
 }
 impl skills::Context for Recorded {
     fn kind(&self) -> EntityKind {
@@ -53,9 +54,8 @@ impl skills::Context for Recorded {
         Err(skills::Error::Binding)
     }
     fn damage_spong_active(&mut self) -> skills::Result<bool> {
-        self.skipped
-            .push("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+        // SkillcapePerks.isActive(DAMAGE_SPONG), read when the call began.
+        self.damage_spong.clone().map_err(|_| skills::Error::Type)
     }
     fn assisted_level(&mut self, _: i32) -> skills::Result<Option<i32>> {
         self.skipped
@@ -138,6 +138,9 @@ pub fn with_prayer<T>(
         })
         .map_err(perr)?;
     let ticks = live.inner.ticks;
+    let damage_spong = live
+        .inner
+        .perk_active(player, crate::world::skillcapes::Perk::DamageSpong);
     let mut host = PrayerHost {
         live,
         player: player.clone(),
@@ -149,6 +152,7 @@ pub fn with_prayer<T>(
             summoning,
             effects: Vec::new(),
             skipped: Vec::new(),
+            damage_spong,
         },
     };
     let result = f(&mut host, player);
@@ -347,12 +351,12 @@ impl prayer::Host for PrayerHost<'_> {
             .with_profile(player, |p| Some(p.properties.bonuses.clone()))
             .map_err(perr)
     }
-    fn perk_active(&mut self, _: &P, _: Perk) -> Result<bool> {
-        self.live
-            .inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+    fn perk_active(&mut self, player: &P, perk: Perk) -> Result<bool> {
+        // SkillcapePerks.isActive (super::super::skillcapes).
+        let perk = match perk {
+            Perk::DivineFavor => crate::world::skillcapes::Perk::DivineFavor,
+        };
+        self.live.inner.perk_active(player, perk).map_err(perr)
     }
     fn next_int(&mut self, bound: i32) -> Result<i32> {
         self.live

@@ -571,7 +571,13 @@ impl level_up::Host for Tabs<'_> {
         refused("Repository.sendNews (level-up news)")
     }
     fn skillcape_trim(&mut self) -> player_tabs::Result<()> {
-        refused("Skillcape.trim (content)")
+        // Skillcape.trim (super::skillcapes).
+        let p = self.p.clone();
+        crate::world::skillcapes::trim(&mut super::skillcapes::TrimCapes {
+            inner: &mut *self.inner,
+            p,
+        })
+        .map_err(binding)
     }
     fn emote_unlock(&mut self, emote: tab_emotes::Emote) -> player_tabs::Result<bool> {
         self.emotes(|tabs, manager| tab_emotes::unlock(tabs, manager, emote))
@@ -682,11 +688,7 @@ impl level_up::Host for LevelUpTabs<'_, '_> {
         Ok(())
     }
     fn skillcape_trim(&mut self) -> player_tabs::Result<()> {
-        self.tabs
-            .inner
-            .not_ported
-            .skip("Skillcape.trim (content: a worn or carried skillcape is not trimmed)");
-        Ok(())
+        level_up::Host::skillcape_trim(&mut self.tabs)
     }
     fn emote_unlock(&mut self, emote: tab_emotes::Emote) -> player_tabs::Result<bool> {
         level_up::Host::emote_unlock(&mut self.tabs, emote)
