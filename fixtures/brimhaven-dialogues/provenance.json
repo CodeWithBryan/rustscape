@@ -1,0 +1,77 @@
+{
+  "caseCount": 42,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "a60a685d472c729d79d637cb78a616fb90170e2c46dcc8fd1f3fcd334533e572",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "handle": 377,
+    "open": 42
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged CapnIzzyDialogue, PirateJackieDialogue and DialogueConst, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. DialogueFile's npcl, playerl, options, sendNormalDialogue and end, ContentAPI's getAttribute, setAttribute, inInventory, removeItem, sendItemDialogue, sendMessage, freeSlots and openInterface, Skillcape.isMaster and purchase and AchievementDiary's reward calls are recording adapters whose answers come from declared case state; they are service inputs, not ports. The driver builds the file as BrimhavenListeners' openDialogue does (CapnIzzyDialogue(0), (1), (2) or PirateJackieDialogue()), then calls handle with the button each operation names and records the stage after it. No dialogue interpreter, line splitting, interface, container, attribute store, skillcape purchase or diary reward is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/brimhaven-dialogues/adapters/core/api/ContentAPI.kt": "a540eeaaca3937bb3021872a7ddead92d2e60d80099c654a6d6810510e82efb4",
+    "oracle/brimhaven-dialogues/adapters/core/game/dialogue/DialogueFile.kt": "cf38fb52e722abd1fd5370dbb3a64ea4db8990a0ffb459145fae41c32412ddac",
+    "oracle/brimhaven-dialogues/adapters/core/game/dialogue/FacialExpression.java": "684b57377baf64d329c6ed98b9361b0e9f7081fe49d5cf55d5ce2254c9bd3883",
+    "oracle/brimhaven-dialogues/adapters/core/game/global/Skillcape.java": "d87175617f2b535e2f835282d9d19b6510c7b2c78349410a1c8c53e8dd3d51be",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/Entity.java": "e350c120d872db1084dbabf848929421879065a041e20ea42536709c22c65ac6",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/npc/NPC.java": "0fcc12aa4d672a57d76a6e7a20b1bd32f5f3b7dcd34d07b6204d325eb265fe31",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/player/Player.java": "26b264aaa59f63701acd02b0870ee775a984f483b956d272edfd02b2f3c4b1f0",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/player/link/diary/AchievementDiary.java": "5918488a717893d450d1859a676d3cf8f23ae7281afb0fdfe57e07480c425294",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/player/link/diary/DiaryType.java": "3f15ee7ca3d0624937928490ce589aa960ec06fe8422923962937abdee6ac5ad",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/entity/skill/Skills.java": "f14f8e0517e4fb5182946e15f0531d93c7df5c26468a288607eee40d39a758ac",
+    "oracle/brimhaven-dialogues/adapters/core/game/node/item/Item.java": "c94d685031c2ab39fa10a93c46efa945e56d111cf74b8547a122cfb23c40ccc5",
+    "oracle/brimhaven-dialogues/adapters/oracle/Oracle.java": "ac1364550fec7d03225e511e372624b6dd3543c032ad3b9f51be303b8c83207c",
+    "oracle/brimhaven-dialogues/adapters/oracle/W.java": "fe0926fc96f1fbc0e80b5976cb788c98a93671c17ad33e543876126380b5b801",
+    "oracle/brimhaven-dialogues/cases.py": "a567f733813a085fd4a12c0e91abee9bae9cdbddc5e8f9a50f24fd94977743b2",
+    "oracle/brimhaven-dialogues/generate.py": "e34e52f04813f471fa1e3ee33a7dddd3f9fdbb821bd8dc8fc663aa9a95f2f4dd",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "reference/server/Server/src/main/content/region/karamja/brimhaven/dialogue/CapnIzzyDialogue.kt": "2e66caa59fa88b14bf184e0357e2d846950052098fa83ba9fe892d5b48e551c6",
+    "reference/server/Server/src/main/content/region/karamja/brimhaven/dialogue/PirateJackieDialogue.kt": "4923bf54be475155d811ae80b4fa13aa19ac16d2bc3e1d8ac8494a2feb934049",
+    "reference/server/Server/src/main/content/region/karamja/brimhaven/handlers/BrimhavenListeners.kt": "594846fe3e55838b548a7f946c4b8c0d4bff9a190935cce488a179211cd8feda",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/game/dialogue/DialogueFile.kt": "46d07760ad00ccc3001bb55d45113ca522c26783781d8f20b4c19a111c5dd5d1",
+    "reference/server/Server/src/main/core/game/dialogue/FacialExpression.java": "6209ae0111899e343dc3769c63ffe6ce802741748280bba23c7b3e292221db3c",
+    "reference/server/Server/src/main/core/game/global/Skillcape.java": "2a4a44b8b46317ed69e99a87f6578b762cd244bf407a844da7ce871296df6798",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPC.java": "94c42d1425150d5a231e9deb77ec247fc0ef6de03188a860f4b4cae48a73d3f5",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/diary/AchievementDiary.java": "38ef016ea00cc8c75a61f309281ccd0e3529ca5b0f785507fa53b70ed0c2ac74",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/diary/DiaryType.java": "12054d24f99b8919a4afeb616b67bfd933c5ef90f18153e61db5f2cffbedefd6",
+    "reference/server/Server/src/main/core/game/node/entity/skill/Skills.java": "b442b260cc591406dc903d46cd729db27976b9470413bc039d6766bd4fe1f0db",
+    "reference/server/Server/src/main/core/game/node/item/Item.java": "d43b95f9b6207e56f776c0a8b7817e04030e81cbe39bba7900cedbf67a6d8df8",
+    "reference/server/Server/src/main/core/tools/DialogueConst.kt": "1286c5c62c7433a1a0b6bd6dd2dcff30677fdb7bc29eb74eca1864b39de5940b",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

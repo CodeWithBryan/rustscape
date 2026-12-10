@@ -117,6 +117,7 @@ pub struct Round {
     pub milking: super::items::milking::MilkingWorld,
     /// ThievableChestPlugin and its trap pulse (super::items::chests).
     pub chests: super::items::chests::ChestWorld,
+    pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
     pub doors: super::items::doors::DoorWorld,
