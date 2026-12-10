@@ -1990,6 +1990,12 @@ reach with `dev = false`.
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
   actions (registered; the spade's dig option that would run them,
   SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  CapnIzzyDialogue and PirateJackieDialogue are installed
+  (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
+  docs/brimhaven-dialogues.md; the library is replayed against the JVM
+  corpus `fixtures/brimhaven-dialogues`, the live binding is not): native
+  DialogueFiles opened by BrimhavenListeners. Refused by name inside them:
+  `Skillcape.purchase` and the AchievementDiary reward calls.
   The guild doors are installed (`items/guild_doors.rs` over
   `world/guild_doors.rs`, docs/guild-doors.md; the library is replayed
   against the JVM corpus `fixtures/guild-doors`, the live binding is not):

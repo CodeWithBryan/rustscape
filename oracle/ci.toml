@@ -1446,3 +1446,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/slayer-entrances/**",
 ]
+
+[[check]]
+name = "Reproduce original CapnIzzyDialogue and PirateJackieDialogue (brimhaven-dialogues)"
+xtask = ["brimhaven-dialogues-oracle", "--check"]
+inputs = [
+  "oracle/brimhaven-dialogues/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/brimhaven-dialogues/**",
+]

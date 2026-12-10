@@ -1975,6 +1975,7 @@ async fn drive(
                 "groundfire" => ground_fire_scenario(address, saves).await,
                 "ourania" => ourania_scenario(address, saves).await,
                 "slayerentrances" => slayer_entrances_scenario(address, saves).await,
+                "brimdialogues" => brim_dialogues_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -28952,6 +28953,122 @@ async fn slayer_entrances_scenario(address: std::net::SocketAddr, saves: &std::p
     tower.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),
+/// opened by BrimhavenListeners. `izzyladder` climbs the arena's entrance
+/// ladder 3617 without the fee: the parrot and Cap'n Izzy turn him away
+/// (CapnIzzyDialogue(1)). `izzypay` talks to Cap'n Izzy (437) with 200
+/// coins: the greeting, the five options, "I'd like to use the Agility
+/// Arena, please.", the fee paid (the coins gone, the message), then the
+/// ladder takes him down to the arena (2805, 9589, 3). `jackietalk` asks
+/// Pirate Jackie (1055) to trade: her line, then the ticket exchange (6).
+async fn brim_dialogues_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let hut = [2808, 3193, 0];
+    let [lx, ly, _] = BRIM_ENTRANCE_LADDER;
+    // The ladder without the fee.
+    write_save(&players, "traceone", "izzyladder", hut, &[]);
+    let mut guest = enter(address, "izzyladder").await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        guest
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = guest.texts.len();
+    guest.send(scenery_option(1, 3617, lx, ly)).await;
+    tutor_says(&mut guest, from, "Clap him in irons!").await;
+    tutor_continue(&mut guest, "Ahoy there! Pay up first!").await;
+    assert!(guest.position()[1] < 6400, "izzyladder stays above");
+    eprintln!("izzyladder: turned away at the ladder");
+    guest.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The fee through the talk, then the ladder.
+    let (mut payer, izzy) = near_npc_of(
+        address,
+        saves,
+        "izzypay",
+        [2807, 3192, 0],
+        &[(0, 995, 200)],
+        |_| {},
+        &[437],
+    )
+    .await;
+    let from = payer.texts.len();
+    payer.send(npc_option1(izzy)).await;
+    assert_eq!(tutor_says(&mut payer, from, "Ahoy Cap'n!").await, 64);
+    assert_eq!(tutor_continue(&mut payer, "Ahoy there!").await, 241);
+    tutor_continue(&mut payer, "Avast ye scurvy swabs!").await;
+    tutor_continue(&mut payer, "Huh?").await;
+    tutor_continue(&mut payer, "Don't mind me parrot").await;
+    assert_eq!(tutor_continue(&mut payer, "What is this place?").await, 234);
+    tutor_choose(
+        &mut payer,
+        "I'd like to use the Agility Arena, please.",
+        "I'd like to use the Agility Arena, please.",
+    )
+    .await;
+    tutor_continue(&mut payer, "Aye, entrance be 200 coins.").await;
+    tutor_continue(&mut payer, "Pieces of eight!").await;
+    tutor_continue(&mut payer, "A word of warning me hearty!").await;
+    tutor_continue(&mut payer, "Ok, here's 200 coins.").await;
+    let messages = payer.messages.len();
+    tutor_choose(&mut payer, "Ok, here's 200 coins.", "Ok, here's 200 coins.").await;
+    tutor_continue(&mut payer, "May the wind be in ye sails!").await;
+    payer
+        .until_pinging(Duration::from_secs(15), "the fee taken", |c| {
+            c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "You give Cap'n Izzy 200 coins.")
+                && tutor_held(c, 995) == 0
+        })
+        .await;
+    eprintln!("izzypay paid the entrance fee");
+    payer.send(scenery_option(1, 3617, lx, ly)).await;
+    payer
+        .until_pinging(Duration::from_secs(20), "the arena below", |c| {
+            c.position() == [2805, 9589, 3]
+        })
+        .await;
+    eprintln!("izzypay climbed down to the arena");
+    payer.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Pirate Jackie's talk: the trade option opens the exchange.
+    let (mut trader, jackie) = near_npc_of(
+        address,
+        saves,
+        "jackietalk",
+        [2810, 3192, 0],
+        &[],
+        |_| {},
+        &[1055],
+    )
+    .await;
+    let from = trader.texts.len();
+    trader.send(npc_option1(jackie)).await;
+    tutor_says(&mut trader, from, "Ahoy there!").await;
+    tutor_continue(&mut trader, "Ahoy!").await;
+    tutor_continue(&mut trader, "What do you do?").await;
+    tutor_choose(
+        &mut trader,
+        "I'd like to trade in my tickets, please.",
+        "I'd like to trade in my tickets, please.",
+    )
+    .await;
+    tutor_continue(&mut trader, "Aye, ye be on the right track.").await;
+    trader
+        .until_pinging(Duration::from_secs(15), "the ticket exchange", |c| {
+            c.opened.iter().any(|(_, id)| *id == 6)
+        })
+        .await;
+    eprintln!("jackietalk opened the ticket exchange");
+    trader.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The Brimhaven Agility Arena's entrance ladder (3617).
+const BRIM_ENTRANCE_LADDER: [i32; 3] = [2809, 3194, 0];
+
 /// The Slayer Tower's front door (4487; 4490 is its other leaf) and its
 /// tile.
 const SLAYER_TOWER_DOOR_ID: i32 = 4487;

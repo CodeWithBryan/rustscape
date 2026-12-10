@@ -46,6 +46,7 @@ pub mod altar;
 pub mod barbarian;
 pub mod bones;
 pub mod brewing;
+pub mod brimhaven_dialogues;
 pub mod chests;
 mod component_use;
 pub mod cooking;

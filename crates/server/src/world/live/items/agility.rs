@@ -3289,17 +3289,48 @@ impl Live {
         &mut self,
         listener: BrimListener,
         player: &P,
-        _node: &super::Node,
+        node: &super::Node,
     ) -> Bound<bool> {
+        use crate::world::brimhaven_dialogues::Dialogue;
+        // `openDialogue(player, file, node)` for the NPC options;
+        // `openDialogue(player, CapnIzzyDialogue(1))` (no NPC) for the
+        // ladder without the fee (super::brimhaven_dialogues).
+        let file = match listener {
+            BrimListener::IzzyTalk => Some(Dialogue::Izzy(0)),
+            BrimListener::IzzyPay => Some(Dialogue::Izzy(2)),
+            BrimListener::JackieTalk => Some(Dialogue::Jackie),
+            _ => None,
+        };
+        if let Some(dialogue) = file {
+            let super::Node::Npc(npc) = node else {
+                return Err(bind(Error::Cast));
+            };
+            self.open_brimhaven_dialogue(player, dialogue, Some(&P(npc.clone())))
+                .map_err(|e| bind(Error::Binding(format!("{e:?}"))))?;
+            return Ok(true);
+        }
         let mut host = Agile::new(self, Some(player.clone()));
         let result = brim_listener(&mut host, listener);
         self.inner.drain(player);
-        result.map_err(bind)
+        if matches!(result, Ok(BrimEnd::IzzyLadder)) {
+            self.open_brimhaven_dialogue(player, Dialogue::Izzy(1), None)
+                .map_err(|e| bind(Error::Binding(format!("{e:?}"))))?;
+        }
+        result.map(|_| true).map_err(bind)
     }
 }
 
-/// A BrimhavenListeners lambda's body.
-fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
+/// How a BrimhavenListeners lambda's body ends: always `true`;
+/// `IzzyLadder` when it opens CapnIzzyDialogue(1), which the caller does
+/// once this host is gone.
+enum BrimEnd {
+    Done,
+    IzzyLadder,
+}
+
+/// A BrimhavenListeners lambda's body (the three NPC dialogue options open
+/// their file in `brim_listener_on`).
+fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<BrimEnd> {
     match listener {
         BrimListener::ExitLadder => {
             // ClimbActionHandler.climb(player, CLIMB_UP, AGILITY_ARENA_HUT).
@@ -3307,19 +3338,14 @@ fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
         }
         BrimListener::EntranceLadder => {
             if !h.attribute_bool("capn_izzy", false)? {
-                return unbound("CapnIzzyDialogue(1) (openDialogue of a dialogue file)");
+                return Ok(BrimEnd::IzzyLadder);
             }
             h.climb_animated(827, [2805, 9589, 3])?;
             BrimHost::remove_attribute(h, "capn_izzy")?;
         }
-        BrimListener::IzzyTalk => {
-            return unbound("CapnIzzyDialogue(0) (openDialogue of a dialogue file)");
-        }
-        BrimListener::IzzyPay => {
-            return unbound("CapnIzzyDialogue(2) (openDialogue of a dialogue file)");
-        }
-        BrimListener::JackieTalk => {
-            return unbound("PirateJackieDialogue (openDialogue of a dialogue file)");
+        BrimListener::IzzyTalk | BrimListener::IzzyPay | BrimListener::JackieTalk => {
+            // Opened in brim_listener_on, never here.
+            return Err(Error::Binding("a dialogue file's listener".into()));
         }
         BrimListener::JackieTrade => {
             // openInterface(player, Components.AGILITYARENA_TRADE_6).
@@ -3339,7 +3365,7 @@ fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
             return unbound("sendNPCDialogue(player, LUBUFU_1171, ..., FURIOUS)");
         }
     }
-    Ok(true)
+    Ok(BrimEnd::Done)
 }
 
 /// ContentAPI calls of another content port (super::puro) that the

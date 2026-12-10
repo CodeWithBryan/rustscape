@@ -257,6 +257,9 @@ fn main() -> Result<()> {
         Some("modern-spells-oracle") => profile_oracle::generate(root, &args, "modern-spells")?,
         Some("runecrafting-oracle") => profile_oracle::generate(root, &args, "runecrafting")?,
         Some("entrana-oracle") => profile_oracle::generate(root, &args, "entrana")?,
+        Some("brimhaven-dialogues-oracle") => {
+            profile_oracle::generate(root, &args, "brimhaven-dialogues")?
+        }
         Some("slayer-entrances-oracle") => {
             profile_oracle::generate(root, &args, "slayer-entrances")?
         }
