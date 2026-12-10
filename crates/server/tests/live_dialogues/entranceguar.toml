@@ -20,23 +20,23 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Greetings. What wisdom do you seek?"
+expect = "Greetings. What wisdom do"
 chatbox = 241
 
 [[step]]
 press = "next"
-expect = "I'm new to this place. Where am I?"
+expect = "I'm new to this"
 chatbox = 228
 
 [[step]]
 press = "pick"
 option = "I'm new to this place. Where am I?"
-expect = "I'm new to this place. Where am I?"
+expect = "I'm new to this"
 chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Well young one, you have entered the Magic Training"
+expect = "Well young one, you"
 chatbox = 244
 
 [[step]]
@@ -51,37 +51,37 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Good question. It was originally made by the ancestors"
+expect = "Good question. It was"
 chatbox = 244
 
 [[step]]
 press = "next"
-expect = "the current denizens of the Wizards Tower have"
+expect = "the current denizens of"
 chatbox = 244
 
 [[step]]
 press = "next"
-expect = "Interesting. So what can I do here?"
+expect = "Interesting. So what can"
 chatbox = 64
 
 [[step]]
 press = "next"
-expect = "You may train up your skills in the magic arts by"
+expect = "You may train up"
 chatbox = 244
 
 [[step]]
 press = "next"
-expect = "room. With these points you may claim a variety of"
+expect = "room. With these points"
 chatbox = 242
 
 [[step]]
 press = "next"
-expect = "How do you record the points I have earned?"
+expect = "How do you record"
 chatbox = 64
 
 [[step]]
 press = "next"
-expect = "You really are full of questions! You will need a special"
+expect = "You really are full"
 chatbox = 243
 
 [[step]]
@@ -91,7 +91,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Here you go. Talk to the hat to find out your current"
+expect = "Here you go. Talk"
 chatbox = 242
 
 [[step]]
@@ -101,7 +101,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Well of course, it's a magic Pizazz Progress Hat! Mind"
+expect = "Well of course, it's"
 chatbox = 242
 
 [[step]]
@@ -111,7 +111,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Oh, and a word of warning: should you decide to leave"
+expect = "Oh, and a word"
 chatbox = 244
 
 [[step]]

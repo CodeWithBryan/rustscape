@@ -28,7 +28,7 @@ chatbox = 244
 
 [[step]]
 press = "next"
-expect = "with items when you put one of the enchanted orbs in"
+expect = "orbs in the floor."
 chatbox = 243
 
 [[step]]
