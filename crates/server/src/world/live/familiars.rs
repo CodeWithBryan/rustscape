@@ -47,6 +47,7 @@
 //! creation are `world::summoning`, super::items::summoning; pet feeding and
 //! `FamiliarItemOptionPlugin` are [`pets`]).
 pub mod compost;
+pub mod dialogues;
 pub mod handlers;
 pub mod pets;
 pub mod pouches;
@@ -977,7 +978,16 @@ impl Live {
             53 => {
                 if manager.has_familiar() {
                     if opcode == 155 {
-                        return refuse("DismissDialoguePlugin (the \"dismiss_dial\" dialogue)");
+                        // player.getDialogueInterpreter().open("dismiss_dial")
+                        // (DismissDialoguePlugin, super::familiars::dialogues).
+                        let interpreter = self.interpreter_of(p);
+                        let name: Vec<u16> = "dismiss_dial".encode_utf16().collect();
+                        let opened = interpreter
+                            .open_named(self, Some(&name), &[])
+                            .map(|_| ())
+                            .map_err(bind);
+                        self.inner.drain(p);
+                        opened?;
                     } else if opcode == 196 {
                         // Dismiss now.
                         let familiar = manager.familiar().ok_or(Error::Null)?;

@@ -230,8 +230,10 @@ fn ids(plugin: Plugin) -> Vec<i32> {
     }
 }
 
+type Keys = &'static [(i32, &'static str)];
+
 fn registrations(world: &mut World, class: &str) {
-    let (name, npcs, scenery): (&str, &[(i32, &str)], &[(i32, &str)]) = match class {
+    let (name, npcs, scenery): (&str, Keys, Keys) = match class {
         "lavaOption" => (d::LAVA_TITAN_OPTION_CLASS, &d::LAVA_TITAN_OPTIONS, &[]),
         "graahkOption" => (d::GRAAHK_OPTION_CLASS, &d::GRAAHK_OPTIONS, &[]),
         "kyattOption" => (

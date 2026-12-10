@@ -110,6 +110,16 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // LavaTitanOptionPlugin, SpiritGraahkOptionPlugin,
+        // SpiritKyattOptionPlugin (super::super::familiars::dialogues).
+        if Live::is_familiar_option_plugin(class) {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.familiar_option_plugin(&p, &npc, class) {
+                self.inner.log_line(format!("{class} failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         if class == super::super::slayer::REWARDS_MASTER_CLASS {
             // SlayerMasterPlugin (super::super::slayer): always true.
             if let Err(e) = self.slayer_master_rewards(&p) {
