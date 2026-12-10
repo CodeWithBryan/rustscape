@@ -35,7 +35,10 @@ must be preserved.
   (Harlan, the slayer masters, Aubury, the estate agents and the other tutors).
 - `Skillcape.trim(player)` at a level-up past the first 99: the inventory,
   equipment and bank in turn, then the POH cape rack (StorableFamily's cape
-  rack container of the persisted house storage).
+  rack container of the persisted house storage). The worn cape is replaced
+  through the live equipment context (its listener's slot and appearance
+  update); live_world `skillcapes`' `capetrim` trims a worn cape at a second
+  99.
 - `SkillcapePerks` (`isActive`, `forSkillcape`, `activate`, `deactivate`,
   `operate`), `SkillcapeEquipmentPlugin` (`updateCapePerks` from the equipment
   container listener, `onEquip`/`onUnequip` from the equipment interaction)

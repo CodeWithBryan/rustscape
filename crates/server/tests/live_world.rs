@@ -3637,7 +3637,9 @@ async fn spell_tablets_scenario(address: std::net::SocketAddr, saves: &std::path
 /// EnchantedJewelleryListener's "rub": an amulet of glory(4) (1712) says
 /// "You rub the amulet..." and opens EnchantedJewelleryDialogueFile's
 /// destinations; "Edgeville" closes it and queues the teleport script,
-/// which takes the player to Edgeville and leaves a glory(3) (1710).
+/// which takes the player to Edgeville and leaves a glory(3) (1710). Worn,
+/// the glory's Operate opens the destinations too, and its teleport leaves
+/// a worn glory(2) (1708) through the equipment's listeners.
 async fn jewellery_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_spell_save(
@@ -3684,7 +3686,15 @@ async fn jewellery_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
         |c| c.texts[texts..].iter().any(|(_, _, t)| t == "Edgeville"),
     )
     .await;
-    one.send(close_interface()).await;
+    // "Draynor Village" from the worn glory: replaceSlot in the equipment
+    // (its listener's slot update) leaves a glory(2) (1708) worn.
+    choose_option(&mut one, "Draynor Village").await;
+    one.until(
+        Duration::from_secs(10),
+        "Draynor with a worn glory(2)",
+        |c| c.position() != [3087, 3495, 0] && c.slot_of(94, 1708) == Some(2),
+    )
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -3819,6 +3829,39 @@ async fn skillcapes_scenario(address: std::net::SocketAddr, saves: &std::path::P
     eprintln!(
         "skillcapes: Harlan sold the Defence cape; worn and removed, the old perks deactivated"
     );
+
+    // Skillcape.trim at a second 99: `capetrim` (Defence 99, Prayer one
+    // experience point below 99) wears the untrimmed Defence cape and buries
+    // bones; the level-up trims the worn cape (9754) through the
+    // equipment's listeners.
+    write_spell_save(
+        &players,
+        "capetrim",
+        [3222, 3218, 0],
+        &[(0, 526, 1)],
+        &[(1, 99)],
+        |save| {
+            save["skills"][5]["static"] = Value::String("98".into());
+            save["skills"][5]["dynamic"] = Value::String("98".into());
+            save["skills"][5]["experience"] =
+                Value::String(format!("{:.1}", experience_at(99) - 1.0));
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "1", "id": "9753", "amount": "1", "charge": "1000"}]);
+        },
+    );
+    let mut trim = enter_welcomed(address, "capetrim", 1).await;
+    trim.until(Duration::from_secs(5), "the cape worn", |c| {
+        c.slot_of(94, 9753) == Some(1)
+    })
+    .await;
+    trim.send(item_option1(526, 0)).await;
+    trim.until_pinging(Duration::from_secs(20), "the trimmed cape worn", |c| {
+        c.skills.get(&5).is_some_and(|s| s.0 >= 99) && c.slot_of(94, 9754) == Some(1)
+    })
+    .await;
+    eprintln!("capetrim: Prayer 99 trimmed the worn Defence cape");
+    trim.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// `TeleotherSpells` from the spell-on-player packet. `tocaster` (magic 82,

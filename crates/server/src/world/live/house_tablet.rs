@@ -63,6 +63,34 @@ impl std::fmt::Debug for TabNode {
     }
 }
 
+/// replaceSlot's container body (the removal of the current item, then the
+/// replacement), over either container's listener context.
+fn replace_slot_body(
+    c: &mut crate::inventory::container::Container,
+    defs: &crate::definitions::item::Registry,
+    ctx: &mut impl crate::inventory::container::Context,
+    item: &ItemHandle,
+    current: Option<&ItemHandle>,
+    slot: i32,
+) -> crate::inventory::Result<Option<ItemHandle>> {
+    let (id, amount) = {
+        let i = item.read();
+        (i.id(), i.amount())
+    };
+    if id == 65535 || amount <= 0 {
+        return c.replace(None, slot, true, defs, ctx);
+    }
+    let Some(current) = current else {
+        return c.replace(Some(item), slot, true, defs, ctx);
+    };
+    if c.remove(Some(current), Some(slot), true, defs, ctx)? {
+        return Ok(c
+            .replace(Some(item), slot, true, defs, ctx)?
+            .or_else(|| Some(current.clone())));
+    }
+    Ok(None)
+}
+
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(Some(format!("{e:?}")))
 }
@@ -180,12 +208,21 @@ impl crate::world::global_items::Host for Tablet<'_> {
             Store::Equipment => Container::Equipment,
             _ => return refused("removeItem from the bank"),
         };
-        let removed =
-            Ctx(self.live).with_container(&Node::Player(p.0.clone()), which, |c, defs, ctx| {
+        // The equipment's listeners are the live equipment context's.
+        let removed = if which == Container::Equipment {
+            super::equipment::with(self.live, &p, |c, defs, ctx| {
                 c.remove(Some(&item), None, true, defs, ctx)
-            });
+            })
+            .map_err(fail)
+        } else {
+            Ctx(self.live)
+                .with_container(&Node::Player(p.0.clone()), which, |c, defs, ctx| {
+                    c.remove(Some(&item), None, true, defs, ctx)
+                })
+                .map_err(fail)
+        };
         self.live.inner.drain(&p);
-        removed.map_err(fail)
+        removed
     }
     fn teleport_send(
         &mut self,
@@ -593,22 +630,22 @@ impl crate::world::global_items::Host for Tablet<'_> {
             let i = item.read();
             (i.id(), i.amount())
         };
-        let replaced = Ctx(self.live).with_container(&node, which, |c, defs, ctx| {
-            if id == 65535 || amount <= 0 {
-                return c.replace(None, slot, true, defs, ctx);
-            }
-            let Some(current) = current.as_ref() else {
-                return c.replace(Some(&item), slot, true, defs, ctx);
-            };
-            if c.remove(Some(current), Some(slot), true, defs, ctx)? {
-                return Ok(c
-                    .replace(Some(&item), slot, true, defs, ctx)?
-                    .or_else(|| Some(current.clone())));
-            }
-            Ok(None)
-        });
+        let current = current.as_ref();
+        // The equipment's listeners are the live equipment context's.
+        let replaced = if which == Container::Equipment {
+            super::equipment::with(self.live, &p, |c, defs, ctx| {
+                replace_slot_body(c, defs, ctx, &item, current, slot)
+            })
+            .map_err(fail)
+        } else {
+            Ctx(self.live)
+                .with_container(&node, which, |c, defs, ctx| {
+                    replace_slot_body(c, defs, ctx, &item, current, slot)
+                })
+                .map_err(fail)
+        };
         self.live.inner.drain(&p);
-        let replaced = replaced.map_err(fail)?;
+        let replaced = replaced?;
         if replaced.is_none() && current.is_some() && id != 65535 && amount > 0 {
             // The dupe-alert branch (PlayerMonitor.log, then the other
             // container's removal).

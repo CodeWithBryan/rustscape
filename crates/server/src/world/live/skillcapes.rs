@@ -343,6 +343,22 @@ impl capes::Host for TrimCapes<'_> {
         // container.replace(new Item(id, amount), slot): replace(item, slot, true).
         let item = Shared::new(Item::new(id, amount, 1000, &self.inner.items));
         let p = self.p.clone();
+        if let Holder::Equipment = holder {
+            // The equipment's listeners (the EquipmentListener's slot and
+            // appearance update) are the live equipment context's.
+            let mut equipment = self.inner.canonical(&p).player.equipment();
+            let definitions = self.inner.items.clone();
+            let mut ctx = EquipmentContext {
+                inner: &mut *self.inner,
+                p: p.clone(),
+                listeners: None,
+                in_falconry: None,
+                falconry_refused: false,
+            };
+            let result = equipment.replace(Some(&item), slot, true, &definitions, &mut ctx);
+            self.inner.drain(&p);
+            return result.map(|_| ()).map_err(bind);
+        }
         self.inner.cape_container(&p, holder, |c, defs, ctx| {
             c.replace(Some(&item), slot, true, defs, ctx).map(|_| ())
         })

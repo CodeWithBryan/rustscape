@@ -243,7 +243,9 @@ so no case can hold a time equal to it; the port keeps `>`.
   `scripts::Queued::GlobalItems`, with the script delay, locks, visualize,
   global audio, disabled ticks, the INSTANT teleport location, the reset
   animation, the TeleportEvent hooks, the Varrock diary task,
-  ContentAPI `replaceSlot` in the inventory or equipment, `addItemOrDrop`
+  ContentAPI `replaceSlot` in the inventory or equipment (the equipment's
+  through the live equipment context, so its listener updates the worn
+  slot; live_world `jewellery` teleports with a worn glory), `addItemOrDrop`
   and Haunted Mine through the quest framework; live_world `jewellery`).
   Its Host refuses every other call by name, and in particular: the
   jewellery's zone check while in the Wilderness (the zone's level-30
