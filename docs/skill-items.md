@@ -52,6 +52,69 @@ what must be preserved.
   ectoplasm and bonemeal in the original's order, and gives 4x the bones'
   experience with the three-argument `addExperience`, then counts the
   ectophial charge (`GlobalData` ecto charges).
+  SpiritShieldBlessListener's altar lambda sends the Prayer-level message
+  without returning (the shield is blessed anyway) and answers false when
+  a removal or the addition fails; the anvil lambda's dialogue action acts
+  on button 2 only (the options' first child), removes the event item with
+  its own amount, adds the shield whatever the addition answers, fails on a
+  sigil without a name and writes a missing product name as "null" in the
+  news. GhostDiscipleDialogue casts `args[0]` to the NPC first, gives the
+  tokens (charges x 5) through `hasSpaceFor` and `inventory.add` whatever
+  the addition answers, keeps stage 0 when "collect" finds no room (the
+  next Continue starts the fountain talk), and `npc()` with a null `npc`
+  field speaks as its key 1686. TokenCollectOption answers true for every
+  option and opens the dialogue with `(npc, true)` only for "collect".
+  Without the amulet of ghostspeak PhasmatysZone opens the dialogue by the
+  NPC's id with the NPC alone (docs/live-world-zones.md), so "Collect"
+  then reaches the dialogue's Talk-to branches, not TokenCollectOption.
+- CalquatKeg answers true whether or not the fruit is removed (the knife
+  stays); WatermelonOnSack checks the static Farming level 23 and stops at
+  the first failed removal or addition; HaySackOnSpear removes the spear
+  after the stabbed sack's message, whatever that removal answers;
+  OilFishingRodListener's two anonymous pulses run with delay 1 and always
+  answer false (the pulse manager keeps them until something stops them):
+  the oil's works on its second `pulse()` (removing the event's two items,
+  then adding the vial and the oily rod), the snail's (started only with a
+  sample bottle held) animates on its first and takes the snail and the
+  bottle on its fourth, adding the slime whatever that answers. GodswordHiltAttachPlugin answers false on a null used
+  item, on either item not held (`containsItem` with its amount) and when
+  the first slot's `replace(null, slot, false)` does not give back that
+  very item object (then `update()`), without trying the second slot; the
+  hilt id minus 8 is the godsword, "a"/"an" is `StringUtils.isPlusN` of
+  its name ("an Hilted sword"). GodswordDismantlePlugin answers true
+  always, ignores a negative slot or a slot holding another id
+  (`getNew(slot)`, which throws past the container), needs one free slot
+  and adds the blade and the hilt in one `add(...)` whatever it answers.
+- FirelighterPlugin takes the lighter from whichever item is not the logs
+  (`FireLighter.forLighter`'s null, a NullPointerException, for a pair
+  without a lighter), removes the lighter and the logs in one
+  `remove(...)` (each removal tried) and adds the coloured logs only when
+  both went. LavaScalePlugin adds `RandomFunction.random(3, 6)` shards (3
+  to 5) and answers true always; the AntifireMakePlugin its `newInstance`
+  defines (keyed by the shards, allowed nodes the four antifire doses)
+  upgrades every potion of the used-with dose at once (`getReq`: 4, 3, 2
+  or 1 shards a potion, 4 for any other id), removing shards and potions
+  whatever that answers, and gives 27.5 Herblore experience per shard.
+- PoisonedWeaponListeners poisons at most 5 of the base (`min(5,
+  amount)`), the product chosen by the poison's index (p, p+, p++);
+  only when that removal succeeds does it remove the poison (whatever
+  that answers), add the product and the vial with `addItemOrDrop` and
+  send "You poison the {name}." (the name lowercased; a null name throws
+  after the additions). The cleaning cloth turns at most 5 poisoned items
+  back into their base whatever the removal answers, and answers false
+  for an item of no set.
+- ImpJarCreatePlugin answers true always. On a scenery (its keys are the
+  children of the still's wrapper 5908, live from the scenery definition,
+  and the still 5909) only the lamps, swamp tar, imp repellent and the
+  butterfly jar do anything, by the still's varp 425 (0 empty, 32 lamp
+  oil, 64 repellent): the repellent and the jar replace the item in the
+  event item's slot (`replace(item, slot)`, fired; a slot outside the
+  inventory throws), the tar is removed, a lamp is filled only while any
+  of the four unlit lamps is held (not necessarily the used one). On an
+  item: a sieve (6097) as the used-with item makes anchovy oil from 8
+  paste and a vial; anchovy oil as the used item on a flower removes the
+  flower with the event's amount and puts the repellent in the oil's
+  slot. Every other pair does nothing.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -74,6 +137,13 @@ what must be preserved.
 | `content/region/morytania/phas/handlers/BoneGrinderListener.kt` | `ecto::{fill, wind, status, empty}`, `ecto::GrinderPulse` (the four pulses), `BONES` | `on(LOADER "fill", GRINDER "wind"/"status", BIN "empty")` and the inverted `onUseWith` in the listener registry (`GrinderOn`, `GrinderUse`), the pulses on the player's STANDARD or CUSTOM_1 slot or the world's pulser (`run_ecto_pulse`) |
 | `content/region/morytania/phas/handlers/EctoplasmFillPlugin.java` | `ecto::handle_fill`, `ecto::EctoplasmPulse` | `UseWithHandler` on the five slime objects (OBJECT_TYPE), allowed node the bucket, handler id 62 |
 | `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
+| `content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java`, `content/region/morytania/phas/handlers/TokenCollectOption.java` | `ghost::{open, handle, collect}` | the dialogue plugin `GhostDialogue` (key 1686, init in the scan's order), the handler put on NPC 1686's definition as "option:collect" (`run_content_npc_handler` -> `Live::token_collect`), PhasmatysZone's ghost branch (`Ctx::phasmatys_ghost`, items.rs, for Talk-to; `Deferred::PhasmatysGhost` from the legacy NPC arrival's zone check, ground_items.rs, for "Collect") |
+| `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
+| `content/global/handlers/item/withitem/CalquatKeg.kt`, `WatermelonOnSack.kt`, `HaySackOnSpear.kt`, `OilFishingRodListener.kt` | `withitem::{calquat, watermelon, hay_sack, oil_rod, snail}`, `withitem::ItemPulse` | each `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), the oil and snail pulses on the player's pulse manager (`run_ecto_pulse`, delay 1) |
+| `content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java`, `content/global/handlers/item/GodswordDismantlePlugin.java` | `godsword::{attach, dismantle}`, `HILTS`, `BLADE`, `GODSWORDS` | `UseWithHandler` on the blade 11690 (ITEM_TYPE), allowed nodes the four hilts, handler id 63, the event's item objects compared by identity; "option:dismantle" put on the four godswords' definitions (`GodswordDismantle`, items.rs) |
+| `content/global/handlers/item/withitem/FirelighterPlugin.java`, `LavaScalePlugin.java` (with its `AntifireMakePlugin`) | `usewith::{firelighter, lava_scale, antifire}`, `LIGHTERS`, `ANTIFIRES` | `UseWithHandler`s on the five lighters (allowed node the logs, handler id 64), the pestle and mortar 233 (allowed node the scale, 65) and the shards 14768 (allowed nodes the doses, 66), registered at LavaScalePlugin's place in the scan |
+| `content/global/handlers/item/withitem/PoisonedWeaponListeners.kt` | `withitem::{poison, clean}`, `POISON_SETS` | both `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), `addItemOrDrop` through the ported ContentAPI |
+| `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -86,7 +156,9 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
 - `fixtures/skill-items/oracle.jsonl` is recorded from the unmodified
   sources over a recording world (oracle/skill-items: Player, the inventory
   as a map of amounts with a declared `free` and `room`, the packet
-  dispatch, `playAudio` and `UseWithHandler.addHandler` are adapters). Its
+  dispatch, `playAudio` and `UseWithHandler.addHandler` are adapters; for
+  the godsword plugins the case's `slots` stand for the inventory's slots,
+  an event item being its slot's object when the slot holds its id). Its
   scope is in the provenance. It establishes each handler's calls and their
   order and what `newInstance` registers; it does not establish
   `UseWithHandler.run`, the original Container arithmetic or any live
@@ -122,6 +194,39 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   bones to grind.") and the grinder's "Status" afterwards; two buckets
   filled at the basement slime 17116 (3676, 9885, 0); a worship (bucket
   and pot back) and a refusal without ectoplasm at the Ectofuntus 5282.
+  At the Lumbridge church altar 36972 a holy elixir blesses the spirit
+  shield (Prayer 85); at the Varrock anvil 2783 an arcane sigil is refused
+  at Prayer 89, then (Prayer 90, Smithing 85) "Yes" attaches it with the
+  item dialogue.
+  A ghost disciple (1686) by the Ectofuntus, with the amulet of ghostspeak
+  and three ecto charges: Talk-to asks for the tokens and gives 15
+  ectotokens, then "Collect" answers that none were earned; without the
+  amulet Talk-to opens the fountain talk through PhasmatysZone, and so
+  does "Collect". The
+  dialogue explorer topic `ghost-disciple-dialogue`
+  (crates/headless/explore) walks every branch on the ground floor and
+  upstairs (22 paths, worst ok).
+  `withitems` makes the calquat keg (fruit on knife), the stabbed hay sack
+  (sack on bronze spear), the scarecrow (Farming 23, the watermelon on the
+  stabbed sack), the oily fishing rod (with the vial back) and the
+  blamish snail slime (thin snail on pestle and mortar), with their
+  messages. `hiltman` uses the Armadyl hilt on the godsword blade ("an
+  Armadyl godsword"), dismantles it (its third option) into blade and
+  hilt, and uses the blade on the hilt for the godsword again.
+  `lavaman` uses the red firelighter on logs (red logs) and logs on the
+  green firelighter (green logs). LavaScalePlugin and AntifireMakePlugin
+  are bound but not played live: the lava scale 14695, its shards 14768
+  and the extended antifires (14753-14759) are past this cache's item
+  definitions, so `Container.parse` drops them from a save (the part
+  checks the scale it saves is not held) and nothing in the world gives
+  them; their branches are the corpus's only.
+  `poisoner` uses weapon poison on ten bronze arrows (five poisoned, the
+  vial back, the message), then the cleaning cloth on them (the five
+  arrows back).
+  `impjarman` uses eight anchovy paste on the sieve with a vial (anchovy
+  oil), then the oil on flowers (the imp repellent in the oil's slot). The
+  lamp oil still is not played live (its object's place is not looked up
+  here): the still branches are the corpus's only.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).
@@ -131,10 +236,13 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
 
 ## Not ported
 
-- The Ectofuntus's TokenCollectOption (the ghost disciple's "collect", which
-  opens dialogue 1686) and the ectophial's use-withs
-  (`EctophialListener`, a library in world/global_items) are not bound;
-  the ectophial charge the worship counts is kept in the save.
+- The ectophial's "empty" teleport script is not played live:
+  `EctophialListener` is bound (world/live/ectophial.rs, docs/global-items.md)
+  but Ghosts Ahoy has no quest class in the original, so its requirement
+  never passes; the `skillitems` part `ectophial_part` plays the refill at
+  the Ectofuntus and the refusal.
+- The explorer cannot set the ecto charges, so the token branches are
+  covered by the corpus and the `skillitems` scenario only.
 
 Everything else of item 6 of the skills audit is listed in the progress
 report until it lands here.

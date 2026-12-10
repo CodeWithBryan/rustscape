@@ -166,7 +166,8 @@ Differences from the original, by name:
 ## Not ported
 
 - CalquatDecant's `decantCalquat` (its HashMap order is by identity
-  hash) and DecantListener, which is not installed (docs/equipment-registers.md).
+  hash); DecantListener is installed and refuses it by name while a keg is
+  held (docs/equipment-registers.md).
 - TutorialStage (above).
 - FireOptionPotteryPlugin: not bound. PotteryPlugin (docs/crafting-pottery.md)
   registers the same ovens' "fire" option, so the class has no observable

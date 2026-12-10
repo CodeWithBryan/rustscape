@@ -61,6 +61,7 @@ pub mod crafting_tanning;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
+pub mod decant;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
@@ -253,6 +254,63 @@ fn string(t: &[u16]) -> String {
 }
 
 impl Ctx<'_> {
+    /// PhasmatysZone's ghost branch for an NPC target (a ghost, and no
+    /// amulet of ghostspeak): `player.getDialogueInterpreter().open(
+    /// target.getId(), target)` and true, when the key has a dialogue plugin
+    /// (world::skill_items::ghost's disciple). `None` leaves the zones to
+    /// [`Self::content_zones`], which refuses a ghost without one by name.
+    fn phasmatys_ghost(
+        &mut self,
+        p: &P,
+        npc: &crate::world::player_walk::NodeHandle,
+        target: &super::content_zones::Target,
+        option: &Text,
+    ) -> listeners::Result<Option<bool>> {
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(lerr)?
+            .ok_or(listeners::Error::Null)?;
+        let [x, y, z] = location.coordinates();
+        let option = String::from_utf16_lossy(option);
+        let facts = super::content_zones::Facts {
+            ghostspeak: self
+                .0
+                .inner
+                .canonical(p)
+                .player
+                .equipment()
+                .contains(552, 1),
+            ..Default::default()
+        };
+        let decision = super::content_zones::decide_for(
+            x,
+            y,
+            z,
+            super::content_zones::Kind::Npc,
+            target,
+            &option,
+            &facts,
+            true,
+        );
+        if !matches!(decision, super::content_zones::Decision::Ghost(_)) {
+            return Ok(None);
+        }
+        let interpreter = self.0.interpreter_of(p);
+        if interpreter.registry().get(target.id).is_none() {
+            return Ok(None);
+        }
+        let opened = interpreter.open(
+            self.0,
+            target.id,
+            &[crate::world::dialogue::Arg::Npc(P(npc.clone()))],
+        );
+        self.0.inner.drain(p);
+        opened.map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+        Ok(Some(true))
+    }
     /// `ZoneMonitor.interact(target, option)` over the recorded zones at
     /// the player's location (super::content_zones) for an NPC, player or
     /// ground item target.
@@ -1185,6 +1243,16 @@ impl item_option::Context for Ctx<'_> {
                 .activate_enchanted_gem(&p)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_godsword_dismantle(&h) {
+            // GodswordDismantlePlugin.handle (super::skill_items): `(Item)
+            // node`.
+            let p = self.player_of(player)?;
+            let item = Self::item(node)?;
+            return self
+                .0
+                .godsword_dismantle(&p, item)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_lantern_extinguish(&h) {
             // BuglanternPlugin's anonymous "extinguish" (super::slayer).
             let p = self.player_of(player)?;
@@ -2053,6 +2121,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<super::house_tablet::Break>().is_some() {
             return self.0.house_tablet_break(p, n).map_err(lerr);
         }
+        // DecantListener's "decant" (super::decant).
+        if let Some(lambda) = f.value::<decant::DecantFn>() {
+            return self.0.decant_lambda(lambda.0, p, n, None).map_err(lerr);
+        }
+        // EctophialListener's "empty" (super::ectophial).
+        if f.value::<super::ectophial::Empty>().is_some() {
+            return self.0.ectophial_empty(p, n).map_err(lerr);
+        }
         // HerbCleanListener's "clean" (super::herblore).
         if f.value::<herblore::Clean>().is_some() {
             return self.0.herb_clean(p, n).map_err(lerr);
@@ -2250,6 +2326,11 @@ impl listeners::Context for Ctx<'_> {
             wrapper: None,
             name: name.as_deref(),
         };
+        if let Node::Npc(h) = n
+            && let Some(opened) = self.phasmatys_ghost(&p, h, &target, &text)?
+        {
+            return Ok(opened);
+        }
         self.content_zones(&p, kind, &target, &text, true)
     }
     fn as_item(&mut self, n: &Node) -> listeners::Result<Node> {

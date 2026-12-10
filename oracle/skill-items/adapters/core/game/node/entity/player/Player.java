@@ -9,6 +9,8 @@ public final class Player extends Entity {
     private final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills();
     private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
     public core.game.node.entity.skill.Skills getSkills() { return skills; }
+    private final core.game.node.entity.impl.Animator animator = new core.game.node.entity.impl.Animator();
+    public core.game.node.entity.impl.Animator getAnimator() { return animator; }
     public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
     public void lock(int ticks) { W.emit("playerLock", ticks); }
     public boolean animate(core.game.world.update.flag.context.Animation animation) {
@@ -42,9 +44,19 @@ public final class Player extends Entity {
         }
     }
     @Override public int getId() { return 0; }
+    /** The case's `username`, "oracle" without one. */
+    public String getUsername() { Object u = W.state.get("username"); return u == null ? "oracle" : (String) u; }
     public Inventory getInventory() { return inventory; }
+    /** The case's `z` (0 without one). */
+    public core.game.world.map.Location getLocation() { return new core.game.world.map.Location(0, 0, W.state.get("z") == null ? 0 : W.number("z")); }
     public PacketDispatch getPacketDispatch() { return packets; }
     public void sendMessage(String message) { W.emit("sendMessage", message); }
+    @SuppressWarnings("unchecked")
+    public void sendMessages(String... messages) {
+        org.json.simple.JSONArray list = new org.json.simple.JSONArray();
+        for (String m : messages) list.add(m);
+        W.emit("sendMessages", list);
+    }
     /** Adapter: the declared inventory, a map of amounts. */
     public static final class Inventory {
         /** At least the amount held. */
@@ -79,6 +91,57 @@ public final class Player extends Entity {
         public boolean add(Item... items) {
             for (Item item : items) if (!add(item)) return false;
             return true;
+        }
+        /** At least the item's amount held. */
+        public boolean containsItem(Item item) {
+            boolean held = W.amount(item.getId()) >= item.getAmount();
+            W.emit("containsItem", item.getId(), item.getAmount(), held);
+            return held;
+        }
+        /** replace(null, slot, false): the slot's object (an event item placed there, else a new one) and the slot emptied. */
+        public Item replace(Item item, int slot, boolean fire) {
+            Integer id = W.slotId(slot);
+            W.emit("replace", slot);
+            Item old = null;
+            if (id != null) {
+                Item event = W.eventAt.get(slot);
+                old = event != null && event.getId() == id ? event : new Item(id);
+            }
+            W.clearSlot(slot);
+            W.eventAt.remove(slot);
+            return old;
+        }
+        public void update() { W.emit("update"); }
+        /** The slot's item, or a new Item(0). */
+        public Item getNew(int slot) {
+            Integer id = W.slotId(slot);
+            W.emit("getNew", slot, id == null ? 0 : id);
+            return id == null ? new Item(0) : new Item(id);
+        }
+        /** The first empty slot of 28, or -1. */
+        public int freeSlot() {
+            int free = -1;
+            for (int i = 0; i < 28; i++) if (W.slotId(i) == null) { free = i; break; }
+            W.emit("freeSlot", free);
+            return free;
+        }
+        /** The case's `space` (true without one). */
+        public boolean hasSpaceFor(Item item) {
+            boolean space = !Boolean.FALSE.equals(W.state.get("space"));
+            W.emit("hasSpaceFor", item.getId(), item.getAmount(), space);
+            return space;
+        }
+        /** replace(item, slot): fired; a slot outside the 28 throws. */
+        public Item replace(Item item, int slot) {
+            if (slot < 0 || slot >= 28) throw new ArrayIndexOutOfBoundsException(slot);
+            W.emit("replaceSlot", item.getId(), slot);
+            return null;
+        }
+        /** The amount held of the item's id. */
+        public int getAmount(Item item) {
+            int amount = item == null ? 0 : W.amount(item.getId());
+            W.emit("getAmount", item == null ? 0 : item.getId(), amount);
+            return amount;
         }
         /** The case's declared answer. */
         public int freeSlots() { int free = W.number("free"); W.emit("freeSlots", free); return free; }

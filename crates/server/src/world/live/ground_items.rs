@@ -969,11 +969,29 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // branch ("drop") is not reached from this path.
             item_value: None,
         };
+        let node = target;
         let target = cz::Target {
             id,
             wrapper: None,
             name: name.as_deref(),
         };
+        if kind == Kind::Npc {
+            // PhasmatysZone's ghost branch opens the NPC's dialogue and
+            // answers true; the dialogue runs with the whole world.
+            let [x, y, z] = player.coordinates();
+            if let cz::Decision::Ghost(refusal) =
+                cz::decide_for(x, y, z, kind, &target, &option, &facts, false)
+            {
+                let npc = state.retain_node(node).map_err(lerror)?;
+                self.deferred.push(super::walk::Deferred::PhasmatysGhost {
+                    player: p,
+                    npc,
+                    id,
+                    refusal,
+                });
+                return Ok(true);
+            }
+        }
         cz::entity_interact(
             self.not_ported,
             &player,

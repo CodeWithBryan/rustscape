@@ -3,6 +3,7 @@ package oracle;
 import core.game.dialogue.SkillDialogueHandler;
 import core.game.node.Node;
 import core.game.node.entity.player.Player;
+import core.game.node.item.Item;
 import core.game.system.task.Pulse;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,12 @@ public final class W {
         return v == null ? 1 : ((Number) v).intValue();
     }
     public static JSONObject state;
+    /** The plugins ClassScanner.definePlugin defined. */
+    public static final List<Object> defined = new ArrayList<>();
+    /** The dialogue action added last. */
+    public static core.game.dialogue.DialogueAction action;
+    /** DialogueInterpreter.open(key, args): the driver opens the key's plugin. */
+    public static java.util.function.BiFunction<Integer, Object[], Boolean> opener;
     public static JSONArray trace;
     /** The skill dialogue the case opened last, and the pulse it submitted last. */
     public static SkillDialogueHandler handler;
@@ -88,6 +95,20 @@ public final class W {
     }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     public static int number(String key) { return ((Number) state.get(key)).intValue(); }
+    /** The event items in their slots (the case's `slots` holding their ids), by slot. */
+    public static final java.util.Map<Integer, Item> eventAt = new java.util.HashMap<>();
+    /** The case's `slots` padded to the inventory's 28 (null an empty slot). */
+    public static Integer slotId(int slot) {
+        if (slot < 0 || slot >= 28) throw new ArrayIndexOutOfBoundsException(slot);
+        JSONArray slots = (JSONArray) state.get("slots");
+        if (slots == null || slot >= slots.size() || slots.get(slot) == null) return null;
+        return ((Number) slots.get(slot)).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    public static void clearSlot(int slot) {
+        JSONArray slots = (JSONArray) state.get("slots");
+        if (slots != null && slot < slots.size()) slots.set(slot, null);
+    }
     public static int amount(int id) {
         Object v = ((JSONObject) state.get("held")).get(Integer.toString(id));
         return v == null ? 0 : ((Number) v).intValue();

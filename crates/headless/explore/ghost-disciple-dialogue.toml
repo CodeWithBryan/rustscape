@@ -1,0 +1,15 @@
+# The ghost disciple at the Ectofuntus (GhostDiscipleDialogue, docs/skill-items.md).
+# A new character has no amulet of ghostspeak, so PhasmatysZone opens the dialogue
+# itself; with no ecto charges it asks about the fountain on the ground floor and
+# about the bone grinder upstairs.
+[[target]]
+npc = 1686
+at = [3659, 3517, 0]
+label = "ground floor"
+reach = ["What is this strange fountain?", "find it by using the trapdoor over there.", "Thanks for your time."]
+
+[[target]]
+npc = 1686
+at = [3655, 3519, 1]
+label = "upstairs"
+reach = ["How do I use the bone grinder?"]

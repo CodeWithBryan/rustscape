@@ -19,8 +19,10 @@
 //! (super::agility), `unlock` and `stopWalk` on the player's locks and
 //! walking queue, `sendGraphics` on the location's chunk.
 //! `removeItem`/`addItem` are the canonical inventory's; `getScenery` and
-//! `replaceScenery` the scene's objects. CalquatDecant's `replaceSlot` and
-//! `playAudio` are not reached (DecantListener is not installed).
+//! `replaceScenery` the scene's objects. CalquatDecant's `replaceSlot` is
+//! the canonical inventory's (house_tablet's replaceSlot body; the
+//! dupe-alert branch refused by name) and `playAudio` the synth sound, for
+//! DecantListener (super::decant).
 use super::{
     super::{
         farming::{Farmed, LiveFarm, SavingFarm, growth_timer, kelda_timer, put_any, take_any},
@@ -348,17 +350,44 @@ impl Actions for Brewer<'_> {
         )
         .map_err(binding)
     }
-    fn replace_slot(&mut self, _: i32, _: i32, _: i32) -> Result<()> {
-        Err(Error::Binding(
-            "not ported in the live world: CalquatDecant's replaceSlot (DecantListener is not installed)"
-                .into(),
-        ))
+    fn replace_slot(&mut self, slot: i32, with: i32, old: i32) -> Result<()> {
+        // ContentAPI replaceSlot(player, slot, Item(with), Item(old),
+        // INVENTORY) on the canonical inventory; its dupe-alert branch (the
+        // old item not at the slot: PlayerMonitor.log, then the equipment's
+        // removal) is refused by name.
+        let node = Node::Player(self.farm.p.0.clone());
+        let items = self.farm.live.inner.items.clone();
+        let item = Shared::new(NativeItem::new(with, 1, 1000, &items));
+        let current = Shared::new(NativeItem::new(old, 1, 1000, &items));
+        let replaced = Ctx(self.farm.live)
+            .with_container(&node, Held::Inventory, |c, defs, ctx| {
+                super::super::house_tablet::replace_slot_body(
+                    c,
+                    defs,
+                    ctx,
+                    &item,
+                    Some(&current),
+                    slot,
+                )
+            })
+            .map_err(binding)?;
+        if replaced.is_none() && with != 65535 {
+            return Err(Error::Binding(
+                "not ported in the live world: CalquatDecant's replaceSlot dupe-alert branch (PlayerMonitor.log)"
+                    .into(),
+            ));
+        }
+        Ok(())
     }
-    fn play_audio(&mut self, _: i32) -> Result<()> {
-        Err(Error::Binding(
-            "not ported in the live world: CalquatDecant's playAudio (DecantListener is not installed)"
-                .into(),
-        ))
+    fn play_audio(&mut self, id: i32) -> Result<()> {
+        // ContentAPI playAudio(player, id): delay 0, one loop, no location
+        // (the synth sound).
+        let p = self.farm.p.clone();
+        self.farm
+            .live
+            .inner
+            .queue_native(&p, rs09_protocol::game::updates::synth_sound(id, 1, 0));
+        Ok(())
     }
 }
 
@@ -474,6 +503,31 @@ impl Live {
             b::handle(h, slot, handler, used, id, at)
         })
         .map_err(|e| format!("{}: {e:?}", handler.class()))
+    }
+
+    /// CalquatDecant `combineKegs` (`pour` false) or `pourIntoGlass` (the
+    /// first item the glass) for DecantListener (super::decant).
+    pub fn calquat_decant(
+        &mut self,
+        p: &P,
+        pour: bool,
+        first: b::Held,
+        second: b::Held,
+    ) -> std::result::Result<bool, String> {
+        let mut host = Brewer {
+            farm: LiveFarm {
+                live: self,
+                p: p.clone(),
+            },
+            started: None,
+        };
+        let result = if pour {
+            b::pour_into_glass(&mut host, first, second)
+        } else {
+            b::combine_kegs(&mut host, first, second)
+        };
+        self.inner.drain(p);
+        result.map_err(|e| format!("{e:?}"))
     }
 
     /// A brewing script's run at `stage`.
