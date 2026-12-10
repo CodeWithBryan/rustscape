@@ -1820,7 +1820,8 @@ reach with `dev = false`.
   docs/smithing.md; the two herblore plugins are docs/herblore-tools.md
   and the three crafting plugins docs/crafting-tools.md),
   the
-  enchanted-tablet and ectophial use-withs of `world::global_items`, and
+  enchanted-tablet use-withs of `world::global_items` (the ectophial's
+  are installed: docs/global-items.md), and
   everything not ported at all: the cooking package's tutorial branches
   (docs/cooking.md, docs/cooking-recipes.md),
   the rest of `withobject` (AmmoMouldOnFurnace and SpiritShieldBless are

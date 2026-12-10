@@ -27,8 +27,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   slayer, construction, runecrafting, alchemy and quest tables are named
   content services. The everyday item options and item-on-object basics of
   the slice are world/global_items2 (docs/global-items2.md); nothing installs the
-  library in `--world` but the house tablet (world/live/house_tablet.rs; the
-  binding is described in docs/global-items.md).
+  library in `--world` but the house tablet (world/live/house_tablet.rs) and
+  the ectophial (world/live/ectophial.rs over the same host; both bindings
+  are described below).
 
 ## Overview
 
@@ -230,8 +231,21 @@ so no case can hold a time equal to it; the port keeps `>`.
 - The content services named above (slayer, construction, runecrafting,
   magic alchemy, quest requirement tables).
 - Nothing installs the library in `rs09-server --world` yet (see above for
-  how), except HouseTeleTabOptionListener: world/live/house_tablet.rs
+  how), except HouseTeleTabOptionListener and EctophialListener: world/live/house_tablet.rs
   registers its "break" lambda and runs `tablets::house_tablet` over a Host
   that answers the calls the tablet makes (the house through
   `construction::visit`, the TELETABS teleport, the inventory) and refuses
-  every other Host call by name (docs/construction.md).
+  every other Host call by name (docs/construction.md). The same host
+  binds EctophialListener (world/live/ectophial.rs): the empty ectophial on
+  the Ectofuntus (listener registry, SCENERY) and the full one's "empty"
+  with its queued script (`scripts::Queued::Ectophial`, the item the lambda
+  captured). The host answers those calls through the quest registry
+  (hasRequirement), the zones' tele-block, the script processor (queue,
+  delay, stop, the script delay), the animator, the synth sound,
+  `content_face_location`, the TELETABS-style teleport send and the
+  inventory (`replaceSlot` without its dupe-alert branch, which is refused
+  by name). Ghosts Ahoy has no quest class in the original, so
+  `hasRequirement(GHOSTS_AHOY)` never passes and "empty" always answers
+  the pre-reqs refusal: the queued teleport script is bound but reached
+  only by the corpus. live_world `skillitems` part `ectophial_part`
+  plays the refill and the refusal.

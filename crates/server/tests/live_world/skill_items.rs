@@ -17,6 +17,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     lava_firelighter_part(address, saves).await;
     poison_part(address, saves).await;
     imp_jar_part(address, saves).await;
+    ectophial_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1060,5 +1061,82 @@ async fn imp_jar_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     );
     eprintln!("impjarman: anchovy oil, then imp repellent");
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// EctophialListener (world::global_items::items, bound by
+/// world::live::ectophial): `ectorefill` uses the empty ectophial on the
+/// Ectofuntus (the full ectophial and the message); `ectoempty` empties
+/// the full one and is refused: Ghosts Ahoy has no quest class in the
+/// original, so `hasRequirement(GHOSTS_AHOY)` never passes and the
+/// ectophial stays held (the teleport script is the corpus's only).
+async fn ectophial_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "ectorefill",
+        WORSHIP_STAND,
+        &[(0, 4252, 1)],
+    );
+    let mut one = enter(address, "ectorefill").await;
+    one.until_pinging(Duration::from_secs(10), "the empty ectophial", |c| {
+        count(c, 4252) == 1
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_with_scenery(
+        4252,
+        0,
+        ECTOFUNTUS,
+        ECTOFUNTUS_AT[0],
+        ECTOFUNTUS_AT[1],
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(20), "the refilled ectophial", |c| {
+        count(c, 4251) == 1 && count(c, 4252) == 0
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the refill message", |c| {
+        said(c, from, "You refill the ectophial from the Ectofuntus.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "ectoempty",
+        [3222, 3218, 0],
+        &[(0, 4251, 1)],
+    );
+    let mut two = enter(address, "ectoempty").await;
+    two.until_pinging(Duration::from_secs(10), "the ectophial", |c| {
+        count(c, 4251) == 1
+    })
+    .await;
+    let from = two.messages.len();
+    two.send(item_option1(4251, 0)).await;
+    two.until_pinging(Duration::from_secs(10), "the Ghosts Ahoy refusal", |c| {
+        said(
+            c,
+            from,
+            "You need the pre-reqs for Ghosts Ahoy to access this.",
+        )
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(count(&two, 4251), 1, "ectoempty keeps the ectophial");
+    assert!(
+        !said(
+            &two,
+            from,
+            "You empty the ectoplasm onto the ground around your feet..."
+        ),
+        "ectoempty: not emptied"
+    );
+    eprintln!("ectophial: refilled at the Ectofuntus; emptying refused without Ghosts Ahoy");
+    two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

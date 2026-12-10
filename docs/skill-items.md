@@ -235,9 +235,11 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
 
 ## Not ported
 
-- The ectophial's use-withs (`EctophialListener`, a library in
-  world/global_items) are not bound; the ectophial charge the worship
-  counts is kept in the save.
+- The ectophial's "empty" teleport script is not played live:
+  `EctophialListener` is bound (world/live/ectophial.rs, docs/global-items.md)
+  but Ghosts Ahoy has no quest class in the original, so its requirement
+  never passes; the `skillitems` part `ectophial_part` plays the refill at
+  the Ectofuntus and the refusal.
 - The explorer cannot set the ecto charges, so the token branches are
   covered by the corpus and the `skillitems` scenario only.
 

@@ -184,7 +184,7 @@ list of what else to run.
 | Bank, bank runtime, bank interface, bank PIN | `inventory/bank.rs`, `world/bank_interface.rs`, `player/bank_pin.rs` | [docs/bank.md](docs/bank.md), [docs/bank-runtime.md](docs/bank-runtime.md), [docs/bank-interface.md](docs/bank-interface.md), [docs/bank-pin.md](docs/bank-pin.md) | `suite::bank::`, `suite::bank_interface::`, `suite::bank_pin::`, `bank-oracle`, `bank-interface-oracle`, `bank-pin-oracle` |
 | Item option registry | `definitions/option_handler.rs` | [docs/item-option-registry.md](docs/item-option-registry.md) | `suite::item_option_registry::`, `item-option-registry-oracle` |
 | Consumables | `world/consumables` | [docs/consumables.md](docs/consumables.md) | `suite::consumables::`, `suite::consumables_timers::`, `consumables-oracle` |
-| Global item handlers | `world/global_items` | [docs/global-items.md](docs/global-items.md) | `suite::global_items::`, `global-items-oracle` |
+| Global item handlers | `world/global_items`, `world/live/ectophial.rs` | [docs/global-items.md](docs/global-items.md) | `suite::global_items::`, `global-items-oracle`, live_world `skillitems` (the ectophial) |
 | Everyday item handlers | `world/global_items2` | [docs/global-items2.md](docs/global-items2.md) | `suite::global_items2::`, `global-items2-oracle` |
 | Item on NPC | `world/item_on_npc.rs` | [docs/item-on-npc.md](docs/item-on-npc.md) | `suite::item_on_npc::` (no corpus) |
 | Item on object | `world/item_on_object.rs` | [docs/item-on-object.md](docs/item-on-object.md) | `suite::item_on_object::` (no corpus) |

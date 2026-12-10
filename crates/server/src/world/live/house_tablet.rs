@@ -1,7 +1,8 @@
 //! HouseTeleTabOptionListener (the house teleport tablet 8013's "break") in
 //! the live world: `world::global_items::tablets::house_tablet` over
 //! [`Tablet`], a `global_items::Host` that answers the calls the tablet
-//! makes and refuses every other by name. The rest of the global-items
+//! makes and refuses every other by name. The same host answers the calls of
+//! EctophialListener (super::ectophial). The rest of the global-items
 //! library is not installed in `--world` (docs/global-items.md).
 use super::{
     P,
@@ -13,6 +14,7 @@ use crate::{
     inventory::item::Handle as ItemHandle,
     world::{
         action_locks,
+        animation::{Animation as AnimNative, Graphics as AnimGraphics, Priority as AnimPriority},
         construction::visit,
         doors::Location,
         global_items::{
@@ -37,7 +39,7 @@ impl crate::world::component_objects::NativeObject for Break {}
 
 /// A node of the tablet's calls (`==` is identity).
 #[derive(Clone, PartialEq)]
-pub struct TabNode(Node);
+pub struct TabNode(pub(super) Node);
 impl std::fmt::Debug for TabNode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.0 {
@@ -50,12 +52,23 @@ impl std::fmt::Debug for TabNode {
     }
 }
 
+/// A global-items animation as the animator's.
+fn native_anim(a: Anim) -> AnimNative {
+    let priority = match a.priority {
+        crate::world::global_items::Priority::Low => AnimPriority::Low,
+        crate::world::global_items::Priority::Mid => AnimPriority::Mid,
+        crate::world::global_items::Priority::High => AnimPriority::High,
+        crate::world::global_items::Priority::VeryHigh => AnimPriority::VeryHigh,
+    };
+    AnimNative::with(a.id, a.delay, Some(priority))
+}
+
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(Some(format!("{e:?}")))
 }
 fn refused<T>(what: &str) -> Result<T> {
     Err(Error::Binding(Some(format!(
-        "not ported in the live world: global_items::Host::{what} outside HouseTeleTabOptionListener"
+        "not ported in the live world: global_items::Host::{what} outside HouseTeleTabOptionListener and EctophialListener"
     ))))
 }
 fn house_error(e: crate::world::construction::Error) -> Error {
@@ -68,13 +81,13 @@ fn house_error(e: crate::world::construction::Error) -> Error {
     }
 }
 
-/// The tablet's host: the player breaking it.
-struct Tablet<'a> {
-    live: &'a mut Live,
-    p: P,
+/// The tablet's host: the player breaking it (or using the ectophial).
+pub(super) struct Tablet<'a> {
+    pub(super) live: &'a mut Live,
+    pub(super) p: P,
 }
 impl Tablet<'_> {
-    fn player(&self, node: &TabNode) -> Result<P> {
+    pub(super) fn player(&self, node: &TabNode) -> Result<P> {
         match &node.0 {
             Node::Player(p) if p.node == self.p.node() => Ok(self.p.clone()),
             Node::Player(_) => refused("a player other than the tablet's"),
@@ -222,8 +235,9 @@ impl crate::world::global_items::Host for Tablet<'_> {
     fn amount(&mut self, _: &TabNode) -> Result<i32> {
         refused("amount")
     }
-    fn slot(&mut self, _: &TabNode) -> Result<i32> {
-        refused("slot")
+    fn slot(&mut self, node: &TabNode) -> Result<i32> {
+        // `Item.slot`: the node's index.
+        Ok(Self::item(node)?.read().index)
     }
     fn location(&mut self, _: &TabNode) -> Result<Option<[i32; 3]>> {
         refused("location")
@@ -276,8 +290,20 @@ impl crate::world::global_items::Host for Tablet<'_> {
     fn set_varp(&mut self, _: &TabNode, _: i32, _: i32, _: bool) -> Result<()> {
         refused("set_varp")
     }
-    fn has_requirement(&mut self, _: &TabNode, _: Quest, _: bool) -> Result<bool> {
-        refused("has_requirement")
+    fn has_requirement(&mut self, player: &TabNode, quest: Quest, message: bool) -> Result<bool> {
+        // ContentAPI hasRequirement over the world's quest registry
+        // (super::quests).
+        let p = self.player(player)?;
+        let out = self.live.inner.quest_call(&p, |h, me| {
+            crate::world::quests::api::has_requirement(
+                h,
+                me,
+                super::quests::ordinal(quest.name())?,
+                message,
+            )
+        });
+        self.live.inner.drain(&p);
+        out.map_err(fail)
     }
     fn is_quest_complete(&mut self, _: &TabNode, _: Quest) -> Result<bool> {
         refused("is_quest_complete")
@@ -294,27 +320,59 @@ impl crate::world::global_items::Host for Tablet<'_> {
     fn zone_teleport(&mut self, _: &TabNode, _: i32, _: &TabNode) -> Result<bool> {
         refused("zone_teleport")
     }
-    fn is_tele_blocked(&mut self, _: &TabNode) -> Result<bool> {
-        refused("is_tele_blocked")
+    fn is_tele_blocked(&mut self, entity: &TabNode) -> Result<bool> {
+        let p = self.player(entity)?;
+        crate::world::zones::is_tele_blocked(self.live, &p.0).map_err(fail)
     }
     fn queue_script(
         &mut self,
-        _: &TabNode,
-        _: i32,
-        _: QueueStrength,
-        _: bool,
-        _: Task<TabNode>,
+        player: &TabNode,
+        delay: i32,
+        strength: QueueStrength,
+        persist: bool,
+        task: Task<TabNode>,
     ) -> Result<()> {
-        refused("queue_script")
+        let p = self.player(player)?;
+        let Task::Ectophial { node, .. } = task else {
+            return refused("queue_script of a task other than the ectophial's");
+        };
+        let item = Self::item(&node)?.clone();
+        let strength = match strength {
+            QueueStrength::Weak => crate::scripts::Strength::Weak,
+            QueueStrength::Normal => crate::scripts::Strength::Normal,
+            QueueStrength::Strong => crate::scripts::Strength::Strong,
+            QueueStrength::Soft => crate::scripts::Strength::Soft,
+        };
+        let function = Function::new(
+            FunctionKind::Void,
+            super::ectophial::SCRIPT_LAMBDA,
+            super::scripts::Queued::Ectophial(item),
+        );
+        let call = super::scripts::ScriptCall::Queue(function, delay, strength, persist);
+        self.live.script_call(&p, call).map(|_| ()).map_err(fail)
     }
-    fn delay_script(&mut self, _: &TabNode, _: i32) -> Result<bool> {
-        refused("delay_script")
+    fn delay_script(&mut self, player: &TabNode, ticks: i32) -> Result<bool> {
+        let p = self.player(player)?;
+        self.live
+            .script_call(&p, super::scripts::ScriptCall::Delay(ticks))
+            .map_err(fail)
     }
-    fn stop_executing(&mut self, _: &TabNode) -> Result<bool> {
-        refused("stop_executing")
+    fn stop_executing(&mut self, player: &TabNode) -> Result<bool> {
+        let p = self.player(player)?;
+        self.live
+            .script_call(&p, super::scripts::ScriptCall::Stop)
+            .map_err(fail)
     }
-    fn set_script_delay(&mut self, _: &TabNode, _: i32) -> Result<()> {
-        refused("set_script_delay")
+    fn set_script_delay(&mut self, player: &TabNode, value: i32) -> Result<()> {
+        // `player.scripts.delay = value`.
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .canonical(&p)
+            .player
+            .scripts()
+            .set_delay(value);
+        Ok(())
     }
     fn lock_all(&mut self, _: &TabNode) -> Result<()> {
         refused("lock_all")
@@ -328,37 +386,65 @@ impl crate::world::global_items::Host for Tablet<'_> {
     fn submit_world(&mut self, _: Task<TabNode>) -> Result<()> {
         refused("submit_world")
     }
-    fn animate(&mut self, _: &TabNode, _: Anim) -> Result<bool> {
-        refused("animate")
+    fn animate(&mut self, entity: &TabNode, animation: Anim) -> Result<bool> {
+        let p = self.player(entity)?;
+        let animator = self.live.inner.canonical(&p).animator.clone();
+        animator
+            .animate(
+                &mut self.live.walk.animations,
+                Some(native_anim(animation)),
+                None,
+            )
+            .map_err(fail)
     }
     fn force_animation(&mut self, _: &TabNode, _: Anim) -> Result<bool> {
         refused("force_animation")
     }
-    fn visualize(&mut self, _: &TabNode, _: Anim, _: Gfx) -> Result<bool> {
-        refused("visualize")
+    fn visualize(&mut self, entity: &TabNode, animation: Anim, graphics: Gfx) -> Result<bool> {
+        // `Entity.visualize(anim, gfx)`: `animator.animate(anim, gfx)`.
+        let p = self.player(entity)?;
+        let animator = self.live.inner.canonical(&p).animator.clone();
+        let graphics = AnimGraphics::new(graphics.id, graphics.height, graphics.delay);
+        animator
+            .animate(
+                &mut self.live.walk.animations,
+                Some(native_anim(animation)),
+                Some(graphics),
+            )
+            .map_err(fail)
     }
     fn graphics(&mut self, _: &TabNode, _: Gfx) -> Result<bool> {
         refused("graphics")
     }
-    fn animation_duration(&mut self, _: i32) -> Result<i32> {
-        refused("animation_duration")
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(AnimNative::new(id).duration(&mut self.live.walk.animations))
     }
     fn play_audio(
         &mut self,
-        _: &TabNode,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: Option<[i32; 3]>,
+        player: &TabNode,
+        id: i32,
+        delay: i32,
+        loops: i32,
+        location: Option<[i32; 3]>,
         _: i32,
     ) -> Result<()> {
-        refused("play_audio")
+        // ContentAPI playAudio without a location: the synth sound.
+        if location.is_some() {
+            return refused("play_audio with a location");
+        }
+        let p = self.player(player)?;
+        self.live.inner.queue_native(
+            &p,
+            rs09_protocol::game::updates::synth_sound(id, loops, delay),
+        );
+        Ok(())
     }
     fn play_global_audio(&mut self, _: [i32; 3], _: i32, _: i32, _: i32, _: i32) -> Result<()> {
         refused("play_global_audio")
     }
-    fn face_location(&mut self, _: &TabNode, _: [i32; 3]) -> Result<()> {
-        refused("face_location")
+    fn face_location(&mut self, entity: &TabNode, at: [i32; 3]) -> Result<()> {
+        let p = self.player(entity)?;
+        self.live.content_face_location(&p, at).map_err(fail)
     }
     fn set_teleport_location(&mut self, _: &TabNode, _: [i32; 3]) -> Result<()> {
         refused("set_teleport_location")
@@ -376,24 +462,80 @@ impl crate::world::global_items::Host for Tablet<'_> {
     ) -> Result<()> {
         refused("teleport_event")
     }
-    fn close_all_interfaces(&mut self, _: &TabNode) -> Result<()> {
-        refused("close_all_interfaces")
+    fn close_all_interfaces(&mut self, player: &TabNode) -> Result<()> {
+        // ContentAPI closeAllInterfaces: interfaceManager.close() with the
+        // world's interface context, closeChatbox(), then the dialogue
+        // interpreter's close().
+        let p = self.player(player)?;
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)?;
+        self.live.inner.current = Some(p.clone());
+        let manager = self.live.inner.canonical(&p).player.manager();
+        crate::world::interfaces::close_chatbox(&mut self.live.inner, &manager).map_err(fail)?;
+        let interpreter = self.live.interpreter_of(&p);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(&p);
+        closed.map(|_| ()).map_err(fail)
     }
     fn finish_diary_task(&mut self, _: &TabNode, _: Diary, _: i32, _: i32) -> Result<()> {
         refused("finish_diary_task")
     }
     fn replace_slot(
         &mut self,
-        _: &TabNode,
-        _: i32,
-        _: &TabNode,
-        _: Option<&TabNode>,
-        _: Store,
+        player: &TabNode,
+        slot: i32,
+        item: &TabNode,
+        current: Option<&TabNode>,
+        store: Store,
     ) -> Result<Option<TabNode>> {
-        refused("replace_slot")
+        // ContentAPI replaceSlot on the inventory; the dupe-alert branch (the
+        // current item not at the slot) is refused by name.
+        let p = self.player(player)?;
+        if store != Store::Inventory {
+            return refused("replaceSlot on a container other than the inventory");
+        }
+        let item = Self::item(item)?.clone();
+        let current = current.map(Self::item).transpose()?.cloned();
+        let (id, amount) = {
+            let i = item.read();
+            (i.id(), i.amount())
+        };
+        let node = Node::Player(p.0.clone());
+        let out = Ctx(self.live).with_container(&node, Container::Inventory, |c, defs, ctx| {
+            if id == 65535 || amount <= 0 {
+                return c.replace(None, slot, true, defs, ctx).map(|o| Ok(o));
+            }
+            let Some(current) = current else {
+                return c.replace(Some(&item), slot, true, defs, ctx).map(|o| Ok(o));
+            };
+            if c.remove(Some(&current), Some(slot), true, defs, ctx)? {
+                let old = c.replace(Some(&item), slot, true, defs, ctx)?;
+                return Ok(Ok(old.or(Some(current))));
+            }
+            Ok(Err(()))
+        });
+        self.live.inner.drain(&p);
+        match out.map_err(fail)? {
+            Ok(old) => Ok(old.map(|i| TabNode(Node::Item(i)))),
+            Err(()) => refused("replaceSlot's dupe-alert branch"),
+        }
     }
-    fn add_item(&mut self, _: &TabNode, _: i32, _: i32, _: Store) -> Result<bool> {
-        refused("add_item")
+    fn add_item(&mut self, player: &TabNode, id: i32, amount: i32, store: Store) -> Result<bool> {
+        // ContentAPI addItem: `container.add(Item(id, amount))`.
+        let p = self.player(player)?;
+        if store != Store::Inventory {
+            return refused("addItem to a container other than the inventory");
+        }
+        let item = Visitor { live: self.live }.native(id, amount);
+        let node = Node::Player(p.0.clone());
+        let added = Ctx(self.live).with_container(&node, Container::Inventory, |c, defs, ctx| {
+            c.add(Some(&item), true, -1, defs, ctx)
+        });
+        self.live.inner.drain(&p);
+        added.map_err(fail)
     }
     fn add_item_or_drop(&mut self, _: &TabNode, _: i32, _: i32) -> Result<()> {
         refused("add_item_or_drop")

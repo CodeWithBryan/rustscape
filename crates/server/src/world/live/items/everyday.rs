@@ -1170,6 +1170,7 @@ impl super::super::host::Live {
         let mut firemaking = false;
         let mut bones = false;
         let mut house_tablet = false;
+        let mut ectophial = false;
         let mut burner = false;
         let mut altar = false;
         let mut magic_altar = false;
@@ -1330,6 +1331,9 @@ impl super::super::host::Live {
             }
             if name == super::super::house_tablet::CLASS {
                 house_tablet = true;
+            }
+            if name == super::super::ectophial::CLASS {
+                ectophial = true;
             }
             if name == super::super::chapel::BURNER_CLASS {
                 burner = true;
@@ -1664,6 +1668,10 @@ impl super::super::host::Live {
             // HouseTeleTabOptionListener.defineListeners (super::super::house_tablet).
             self.define_house_tablet_listener()?;
         }
+        if ectophial {
+            // EctophialListener.defineListeners (super::super::ectophial).
+            self.define_ectophial_listener()?;
+        }
         if burner {
             // BurnerListener.defineListeners (super::super::chapel).
             self.define_burner_listener()?;
@@ -1836,6 +1844,9 @@ impl super::super::host::Live {
         }
         if let Some(w) = f.value::<super::skill_items::WithItemUse>() {
             return Some(self.withitem_use(w.0, player, used, with).map_err(bind));
+        }
+        if f.value::<super::super::ectophial::Refill>().is_some() {
+            return Some(self.ectophial_refill(player).map_err(bind));
         }
         if f.value::<super::skill_items::ShieldBless>().is_some() {
             return Some(self.spirit_shield_use(player, used, false).map_err(bind));
