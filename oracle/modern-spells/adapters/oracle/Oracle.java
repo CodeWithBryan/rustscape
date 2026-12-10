@@ -37,6 +37,8 @@ public final class Oracle {
         new content.minigame.bountyhunter.BountyLocateSpell().newInstance(null);
         // The ancient book's teleports (AncientTeleportPlugin.newInstance).
         new content.global.skill.magic.ancient.AncientTeleportPlugin().newInstance(null);
+        // The standard book's teleother spells (TeleotherSpells.newInstance).
+        new content.global.skill.magic.modern.TeleotherSpells().newInstance(null);
         new content.global.handlers.iface.BoltEnchantingInterface().newInstance(null);
         // The lunar book's MagicSpell plugins (their newInstance).
         new content.global.skill.magic.lunar.MagicImbueSpell().newInstance(null);
@@ -143,6 +145,16 @@ public final class Oracle {
                 // HunterKitInteraction.defineListeners: its one registration.
                 new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
                 return W.registration;
+            case "tablets":
+                // SpellTablets.defineListeners: its two registrations.
+                W.registrations = new JSONArray();
+                new content.global.skill.magic.SpellTablets().defineListeners();
+                return W.registrations;
+            case "tablet": {
+                new content.global.skill.magic.SpellTablets().defineListeners();
+                Node tablet = node(op.get("node"));
+                return W.interactions.get(tablet.getId()).invoke(PLAYER, tablet);
+            }
             case "kit":
                 new content.global.skill.magic.lunar.HunterKitInteraction().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));

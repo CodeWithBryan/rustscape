@@ -1944,6 +1944,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);
         }
+        // SpellTablets' "break" (super::super::lunar_spells).
+        if f.value::<super::lunar_spells::SpellTabletBreak>().is_some() {
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let tablet = item.read().id();
+            return self.0.spell_tablet_break(p, tablet).map_err(lerr);
+        }
         // HunterKitInteraction's "open" (super::super::lunar_spells).
         if f.value::<super::lunar_spells::HunterKitOpen>().is_some() {
             return self.0.hunter_kit_open(p).map_err(lerr);

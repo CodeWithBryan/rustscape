@@ -93,7 +93,10 @@ public abstract class Entity extends Node {
     public Skills getSkills() { return new Skills(this); }
     public ActionLocks getLocks() { return new ActionLocks(this); }
     public TeleportManager getTeleporter() { return new TeleportManager(); }
-    public Properties getProperties() { return new Properties(); }
+    public Properties getProperties() { return new Properties(this); }
+    public core.game.node.entity.impl.Animator getAnimator() { return new core.game.node.entity.impl.Animator(this); }
+    /** getZoneMonitor() as an Entity (TeleotherSpells' receiver): the player's monitor. */
+    public core.game.node.entity.player.Player.ZoneMonitor getZoneMonitor() { return new core.game.node.entity.player.Player.ZoneMonitor((core.game.node.entity.player.Player) this); }
     public core.game.node.entity.combat.ImpactHandler getImpactHandler() { return new core.game.node.entity.combat.ImpactHandler(this); }
     /** getExtension(clazz): the case's bounty hunter activity, the only extension the sources ask for. */
     @SuppressWarnings("unchecked")

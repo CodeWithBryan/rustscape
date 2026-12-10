@@ -909,7 +909,20 @@ impl gh::Host for GHost<'_> {
             .map_err(bind)
     }
     fn visualize(&mut self, entity: &Self::Node, animation: i32, graphics: i32) -> Result<()> {
-        refuse("visualize")
+        // entity.visualize(Animation.create(id), Graphics.create(id)): MID
+        // priority, height and delay 0.
+        use crate::world::animation::{Animation, Graphics, Priority};
+        let p = self.player(entity)?;
+        let shown = self
+            .live
+            .entity_visualize(
+                &p,
+                Some(Animation::with(animation, 0, Some(Priority::Mid))),
+                Some(Graphics::new(graphics, 0, 0)),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        shown
     }
     fn lock_key(&mut self, player: &Self::Node, key: &str, ticks: i32) -> Result<()> {
         // player.locks.lock(key, ticks): the canonical actor's keyed locks.
@@ -952,7 +965,20 @@ impl gh::Host for GHost<'_> {
         location: Option<[i32; 3]>,
         kind: TeleportType,
     ) -> Result<bool> {
-        refuse("teleport")
+        // TeleotherInterface: player.teleporter.send(location, TELE_OTHER).
+        use crate::world::teleport as tp;
+        let TeleportType::TeleOther = kind;
+        let p = self.player(player)?;
+        let location = location.map(|[x, y, z]| crate::world::doors::Location::new(x, y, z));
+        let sent = self
+            .live
+            .with_teleports(|h| {
+                let manager = tp::Host::teleporter(h, &p)?;
+                manager.send_type(h, location.as_ref(), Some(tp::TeleportType::TeleOther))
+            })
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        sent
     }
     fn play_audio(&mut self, player: &Self::Node, id: i32, delay: i32, loops: i32) -> Result<()> {
         refuse("play_audio")

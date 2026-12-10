@@ -473,6 +473,10 @@ impl Host for World {
         self.emit(json!(["lock", ticks]));
         Ok(())
     }
+    fn force_animation(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["forceAnimation", id, "MID"]));
+        Ok(())
+    }
     fn viewed_tab(&mut self, tab: i32) -> Result<()> {
         self.emit(json!(["viewedTab", tab]));
         Ok(())
@@ -899,6 +903,14 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             l::ALTAR_OPTIONS
         ])),
         "kits" => Ok(json!([[l::HUNTER_KIT], "ITEM", [l::HUNTER_KIT_OPTION]])),
+        "tablets" => Ok(json!([
+            [[m::B2B_TABLET], "ITEM", [m::TABLET_OPTION]],
+            [[m::B2P_TABLET], "ITEM", [m::TABLET_OPTION]]
+        ])),
+        "tablet" => {
+            let target = node(world, &op["node"]);
+            Ok(json!(m::break_tablet(world, target.id())?))
+        }
         "kit" => Ok(json!(l::hunter_kit_open(world)?)),
         "contactListeners" => Ok(json!([
             ["onOpen", nc::INTERFACE],
@@ -1153,6 +1165,40 @@ impl l::Host for World {
     fn ironman(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
         self.emit_as(who, json!(["ironman"]));
         Ok(self.flag_of(who, "ironman"))
+    }
+    fn zone_teleport(&mut self, kind: i32) -> Result<bool> {
+        self.emit(json!(["zoneTeleport", kind]));
+        Ok(!self.flag("zoneBlocked"))
+    }
+    fn interface_opened_of(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["interfaceOpened"]));
+        Ok(self.flag_of(who, "interfaceOpened"))
+    }
+    fn in_zone_of(&mut self, who: Who<'_, Scenery>, name: &str) -> Result<bool> {
+        self.emit_as(who, json!(["inZone", name]));
+        Ok(self
+            .st(who)
+            .get("zones")
+            .and_then(Value::as_array)
+            .is_some_and(|z| z.iter().any(|v| v == name)))
+    }
+    fn combat_pulse_in_combat(&mut self, who: Who<'_, Scenery>) -> Result<bool> {
+        self.emit_as(who, json!(["combatPulseInCombat"]));
+        Ok(self.flag_of(who, "inCombat"))
+    }
+    fn send_string_of(
+        &mut self,
+        who: Who<'_, Scenery>,
+        text: &str,
+        iface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit_as(who, json!(["sendString", text, iface, child]));
+        Ok(())
+    }
+    fn graphics_at(&mut self, g: m::Graphics, at: [i32; 3]) -> Result<()> {
+        self.emit(json!(["graphicsAt", g.id, g.height, g.delay, at]));
+        Ok(())
     }
     fn attribute_of(&mut self, who: Who<'_, Scenery>, key: &str) -> Result<Option<Attr>> {
         self.emit_as(who, json!(["getAttribute", key]));

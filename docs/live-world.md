@@ -101,13 +101,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   non-combat MagicSpell plugins (world/live/magic_plugins.rs over
   spells::plugins: enchanting, bolt enchanting with interface 432, Charge
   with its SpellCharge timer, Telekinetic grab, Bounty locate); the
-  live_world magic, autocast, effects, teleport, modernteleports, ancientteleports, alchemy,
+  live_world magic, autocast, effects, teleport, modernteleports, ancientteleports, teleother, spelltablets, alchemy,
   superheat, bonesto, chargeorb, enchant, bolts, charge, telegrab and
   bountylocate scenarios cover them. A listener movement pulse runs on the
   walk: keep `player_walk::Services::movement_update` answering only an
   approach whose option is in `walk.spell_motions`, the range before the
   line of sight, and the step (`Deferred::SpellMotion`) run with the whole
-  world. Content, NPC spells, TeleotherSpells, the Mage
+  world. Content, NPC spells, the Mage
   Training Arena (MTAListeners and the plugins' MTA parts), Bounty Hunter,
   NPC Contact's Bert and Larry, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands
@@ -1290,8 +1290,9 @@ covered by the recording-host test only.
 
 Spells and teleports refused by name (`magic.rs`): NPC casters'
 `DefaultCombatSpell` (`Projectile.magic`); the
-non-combat `MagicSpell` plugin TeleotherSpells (its PvP prerequisites are
-not ported; AncientTeleportPlugin is bound, live_world `ancientteleports`); in `magic_plugins.rs`,
+(every non-combat `MagicSpell` plugin is bound: AncientTeleportPlugin,
+live_world `ancientteleports`, and TeleotherSpells, live_world
+`teleother`); in `magic_plugins.rs`,
 `PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
 Ahab's dialogue and the bounty services after the extension; in
 `modern_spells.rs`, a listener's

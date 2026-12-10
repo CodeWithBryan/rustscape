@@ -9,7 +9,8 @@
 //! Every outside call is one method of [`Host`] (which extends
 //! [`modern::Host`]), made in the original's order; the replay of
 //! `fixtures/modern-spells` records them as the original's recording world
-//! does. `TeleotherSpells` is not here (refused by name in the live world).
+//! does. `TeleotherSpells` (54, 59, 62) is here too; its accept interface
+//! (326) is `global_handlers::ifaces::teleother`.
 use super::SpellBook;
 use super::modern::{self as m, Animation, Attr, Error, Event, Graphics, ItemNode, Result};
 use super::runes::MagicStaff;
@@ -28,6 +29,7 @@ pub enum Class {
     StatBoost,
     StatRestore,
     AncientTeleport,
+    Teleother,
 }
 
 impl Class {
@@ -45,6 +47,7 @@ impl Class {
             Self::StatBoost => "StatBoostSpell",
             Self::StatRestore => "StatRestoreSpell",
             Self::AncientTeleport => "AncientTeleportPlugin",
+            Self::Teleother => "TeleotherSpells",
         }
     }
 }
@@ -258,9 +261,54 @@ pub fn registered(book: SpellBook, button: i32) -> Option<Spell> {
             None,
             Some(BOUNTY_RUNES),
         ),
+        54 | 59 | 62 => {
+            let &(_, level, experience, _, _, runes) = TELEOTHERS.iter().find(|t| t.0 == button)?;
+            spell(
+                Class::Teleother,
+                level,
+                experience,
+                Some(anim(1818)),
+                Some(gfx(343, 0, 0)),
+                Some(199),
+                Some(runes),
+            )
+        }
         _ => return None,
     })
 }
+
+/// One teleother registration: button, level, experience, destination
+/// name, location and runes.
+pub type Teleother = (i32, i32, f64, &'static str, [i32; 3], &'static [(i32, i32)]);
+
+/// `TeleotherSpells.newInstance`'s registrations (Lumbridge, Falador,
+/// Camelot).
+pub const TELEOTHERS: [Teleother; 3] = [
+    (
+        54,
+        74,
+        84.0,
+        "Lumbridge",
+        [3222, 3217, 0],
+        &[(SOUL, 1), (LAW, 1), (EARTH, 1)],
+    ),
+    (
+        59,
+        82,
+        92.0,
+        "Falador",
+        [2965, 3378, 0],
+        &[(SOUL, 1), (LAW, 1), (WATER, 1)],
+    ),
+    (
+        62,
+        90,
+        100.0,
+        "Camelot",
+        [2758, 3478, 0],
+        &[(SOUL, 2), (LAW, 1)],
+    ),
+];
 
 /// Every registration, by book and button.
 pub fn registrations() -> Vec<Spell> {
@@ -689,12 +737,63 @@ fn cast<H: super::lunar::Host>(
         },
         Class::BountyLocate => bounty(h, spell),
         Class::AncientTeleport => ancient_teleport(h, spell, target_id),
+        Class::Teleother => teleother(h, spell, target),
         Class::MagicImbue
         | Class::Vengeance
         | Class::Heal
         | Class::StatBoost
         | Class::StatRestore => super::lunar::cast(h, spell, target),
     }
+}
+
+// ------------------------------------------------------------- teleother
+
+/// `TeleotherSpells.cast(entity, target)`.
+fn teleother<H: super::lunar::Host>(
+    h: &mut H,
+    spell: &Spell,
+    target: &CastTarget<H::Node, H::Ground>,
+) -> Result<bool> {
+    use super::lunar::Who;
+    // `target instanceof Player`: the caster's own player from the magic
+    // tab, or another player's node.
+    let Some((o, _)) = super::lunar::player_target(h, target) else {
+        h.packet_message("You can only cast this spell on other players.")?;
+        return Ok(false);
+    };
+    if !h.zone_teleport(0)? {
+        return Ok(false);
+    }
+    if !h.active(o)? || h.tele_blocked_of(o)? || h.interface_opened_of(o)? {
+        h.packet_message("The other player is currently busy.")?;
+        return Ok(false);
+    }
+    if h.in_zone_of(o, "Wilderness")? && h.combat_pulse_in_combat(o)? {
+        h.message("The other player has their hands full at the moment!")?;
+        return Ok(true);
+    }
+    if !h.accept_aid(o)? {
+        h.packet_message("The player is not accepting any aid.")?;
+        return Ok(false);
+    }
+    if !meets_requirements(h, spell, true, true)? {
+        return Ok(false);
+    }
+    let &(_, _, _, destination, location, _) = TELEOTHERS
+        .iter()
+        .find(|t| t.0 == spell.spell_id)
+        .ok_or(Error::Null)?;
+    visualize(h, spell)?;
+    let there = h.location_of(o)?;
+    h.graphics_at(gfx(342, 0, 0), there)?;
+    let there = h.location_of(o)?;
+    h.face_location(Some(there))?;
+    h.set_attribute_of(o, "t-o_location", Attr::Location(location))?;
+    let caster = h.username(Who::Caster)?;
+    h.send_string_of(o, &caster, 326, 1)?;
+    h.send_string_of(o, destination, 326, 3)?;
+    h.open_interface_of(o, 326)?;
+    Ok(true)
 }
 
 // ------------------------------------------------------------- ancient teleports

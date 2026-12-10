@@ -2006,6 +2006,8 @@ async fn drive(
                 "autocast" => autocast_scenario(address, saves).await,
                 "chinchompa" => chinchompa_scenario(address, saves).await,
                 "ancientteleports" => ancient_teleports_scenario(address, saves).await,
+                "teleother" => teleother_scenario(address, saves).await,
+                "spelltablets" => spell_tablets_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2157,6 +2159,8 @@ async fn drive(
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
     ancient_teleports_scenario(address, saves).await;
+    teleother_scenario(address, saves).await;
+    spell_tablets_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
@@ -3568,6 +3572,130 @@ fn lunar_book(save: &mut Value) {
             None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
         }
     }
+}
+
+/// `SpellTablets`: "Break" on a Bones to Bananas tablet (8014) with two
+/// bones converts both into bananas through the listener (25 magic
+/// experience, the tablet gone, no runes asked); "Break" on a Bones to
+/// Peaches tablet (8015) without bones converts nothing but, as in the
+/// original, still gives the spell's 65 experience and takes the tablet.
+async fn spell_tablets_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "tabletone",
+        [3222, 3218, 0],
+        &[(0, 8014, 1), (1, 526, 1), (2, 526, 1), (3, 8015, 1)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "tabletone", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(item_option1(8014, 0)).await;
+    one.until(Duration::from_secs(5), "the bananas", |c| {
+        inventory_amount(c, 8014) == 0
+            && inventory_amount(c, 526) == 0
+            && inventory_amount(c, 1963) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
+    })
+    .await;
+    // The tablet's lock(5) and the magic delay pass.
+    one.pump(Duration::from_secs(4)).await;
+    one.send(item_option1(8015, 3)).await;
+    one.until(Duration::from_secs(5), "the peaches tablet broken", |c| {
+        inventory_amount(c, 8015) == 0 && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25 + 65)
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 6883), 0, "no peaches without bones");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// `TeleotherSpells` from the spell-on-player packet. `tocaster` (magic 82,
+/// one soul, law and water rune) casts Teleother Falador on `tonoaid`, who
+/// does not accept aid ("The player is not accepting any aid.", the runes
+/// kept), then on `topal`, who does: the teleother interface (326) opens
+/// for the pal with the caster's name and "Falador", the runes go and 92
+/// experience comes; the pal's accept (326, button 5) takes it to Falador
+/// (TeleotherInterface).
+async fn teleother_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "tocaster",
+        lumbridge,
+        &[(0, 566, 1), (1, 563, 1), (2, 555, 1)],
+        &[(6, 82)],
+        |_| {},
+    );
+    write_spell_save(&players, "tonoaid", [3223, 3218, 0], &[], &[], |_| {});
+    write_spell_save(&players, "topal", [3221, 3218, 0], &[], &[], |save| {
+        save["settings"]["acceptAid"] = Value::Bool(true);
+    });
+    let mut noaid = enter_welcomed(address, "tonoaid", 0).await;
+    let mut pal = enter_welcomed(address, "topal", 0).await;
+    let mut caster = enter_welcomed(address, "tocaster", 3).await;
+    let magic = caster.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let (noaid_index, pal_index) = (noaid.index, pal.index);
+    caster
+        .until(Duration::from_secs(10), "both targets in view", |c| {
+            c.players.players[noaid_index as usize].is_some()
+                && c.players.players[pal_index as usize].is_some()
+        })
+        .await;
+    let from = caster.messages.len();
+    caster.send(spell_on_player(192, 59, noaid_index)).await;
+    caster
+        .until(Duration::from_secs(5), "the aid refusal", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "The player is not accepting any aid.")
+        })
+        .await;
+    caster.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&caster, 555), 1, "the water rune kept");
+    noaid.pump(Duration::from_millis(200)).await;
+    assert!(
+        !noaid.opened.iter().any(|(_, id)| *id == 326),
+        "no request for tonoaid"
+    );
+    let opened = pal.opened.len();
+    let texts = pal.texts.len();
+    caster.send(spell_on_player(192, 59, pal_index)).await;
+    pal.until(Duration::from_secs(5), "the teleother request", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 326)
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 1 && t == "tocaster")
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 3 && t == "Falador")
+    })
+    .await;
+    caster
+        .until(Duration::from_secs(5), "the runes and experience", |c| {
+            inventory_amount(c, 566) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 555) == 0
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 92)
+        })
+        .await;
+    assert_eq!(
+        pal.position(),
+        [3221, 3218, 0],
+        "the pal waits for an answer"
+    );
+    pal.send(button(326, 5)).await;
+    pal.until(Duration::from_secs(10), "the pal in Falador", |c| {
+        c.position() == [2965, 3378, 0]
+    })
+    .await;
+    assert_eq!(caster.position(), lumbridge, "the caster stays");
+    caster.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    noaid.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The ancient book's teleports (`AncientTeleportPlugin` through

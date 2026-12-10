@@ -648,6 +648,14 @@ impl m::Host for ModernHost<'_> {
             )
             .map_err(bind)
     }
+    fn force_animation(&mut self, id: i32) -> Result<()> {
+        let animation = NativeAnimation::with(id, 0, Some(Priority::Mid));
+        let animator = self.live.inner.canonical(&self.p).animator.clone();
+        animator
+            .force_animation(&mut self.live.walk.animations, Some(animation))
+            .map(|_| ())
+            .map_err(bind)
+    }
     fn lock(&mut self, ticks: i32) -> Result<()> {
         let state = &mut self.live.inner.state;
         let locks = state.locks(&self.p.0).map_err(bind)?;
