@@ -2039,6 +2039,9 @@ async fn drive(
                 "ancientteleports" => ancient_teleports_scenario(address, saves).await,
                 "teleother" => teleother_scenario(address, saves).await,
                 "spelltablets" => spell_tablets_scenario(address, saves).await,
+                "teletabs" => teletabs_scenario(address, saves).await,
+                "skillcapes" => skillcapes_scenario(address, saves).await,
+                "jewellery" => jewellery_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2196,6 +2199,8 @@ async fn drive(
     ancient_teleports_scenario(address, saves).await;
     teleother_scenario(address, saves).await;
     spell_tablets_scenario(address, saves).await;
+    teletabs_scenario(address, saves).await;
+    jewellery_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
@@ -3644,6 +3649,241 @@ async fn spell_tablets_scenario(address: std::net::SocketAddr, saves: &std::path
     .await;
     assert_eq!(inventory_amount(&one, 6883), 0, "no peaches without bones");
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// EnchantedJewelleryListener's "rub": an amulet of glory(4) (1712) says
+/// "You rub the amulet..." and opens EnchantedJewelleryDialogueFile's
+/// destinations; "Edgeville" closes it and queues the teleport script,
+/// which takes the player to Edgeville and leaves a glory(3) (1710). Worn,
+/// the glory's Operate opens the destinations too, and its teleport leaves
+/// a worn glory(2) (1708) through the equipment's listeners.
+async fn jewellery_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "glorygo",
+        [3222, 3218, 0],
+        &[(0, 1712, 1)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "glorygo", 1).await;
+    let from = one.messages.len();
+    let texts = one.texts.len();
+    one.send(item_option4(1712, 0)).await;
+    one.until(Duration::from_secs(5), "the glory's destinations", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You rub the amulet...")
+            && c.texts[texts..].iter().any(|(_, _, t)| t == "Edgeville")
+    })
+    .await;
+    choose_option(&mut one, "Edgeville").await;
+    one.until(Duration::from_secs(10), "Edgeville", |c| {
+        c.position() == [3087, 3495, 0]
+            && inventory_amount(c, 1712) == 0
+            && inventory_amount(c, 1710) == 1
+    })
+    .await;
+    // Worn, the glory(3) operates from the worn items (206 on 387:28, the
+    // amulet slot 2): InteractionListeners.run reaches the "operate" lambda.
+    one.pump(Duration::from_millis(1200)).await;
+    let slot = one.slot_of(93, 1710).expect("the glory(3)");
+    one.send(item_option2(1710, slot)).await;
+    one.until(Duration::from_secs(5), "the glory worn", |c| {
+        c.slot_of(94, 1710) == Some(2)
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(frame(206, &[&sa16(1710), &le16(2), &li32(387 << 16 | 28)]))
+        .await;
+    one.until(
+        Duration::from_secs(5),
+        "the worn glory's destinations",
+        |c| c.texts[texts..].iter().any(|(_, _, t)| t == "Edgeville"),
+    )
+    .await;
+    // "Draynor Village" from the worn glory: replaceSlot in the equipment
+    // (its listener's slot update) leaves a glory(2) (1708) worn.
+    choose_option(&mut one, "Draynor Village").await;
+    one.until(
+        Duration::from_secs(10),
+        "Draynor with a worn glory(2)",
+        |c| c.position() != [3087, 3495, 0] && c.slot_of(94, 1708) == Some(2),
+    )
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// `TeleTabsListener`'s "break": the Ardougne tablet (8011) without
+/// Plague City's attribute answers "You need to complete Plague City to use
+/// this tablet.", the air altar tablet (13599) without Rune Mysteries gets
+/// checkReq's message and "A strange power blocks your teleport." (both kept),
+/// then the Varrock tablet (8007) takes the player to Varrock and is used up.
+async fn teletabs_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "tabtele",
+        [3222, 3218, 0],
+        &[(0, 8011, 1), (1, 13599, 1), (2, 8007, 2)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "tabtele", 3).await;
+    let from = one.messages.len();
+    one.send(item_option1(8011, 0)).await;
+    one.until(Duration::from_secs(5), "the Plague City refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need to complete Plague City to use this tablet.")
+    })
+    .await;
+    one.pump(Duration::from_millis(600)).await;
+    let from = one.messages.len();
+    one.send(item_option1(13599, 1)).await;
+    one.until(Duration::from_secs(5), "the altar refusal", |c| {
+        let m: Vec<&str> = c.messages[from..].iter().map(|(_, m)| m.as_str()).collect();
+        m.contains(&"You need to finish the Rune Mysteries Quest in order to do this.")
+            && m.contains(&"A strange power blocks your teleport.")
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 8011), 1, "the Ardougne tablet kept");
+    assert_eq!(inventory_amount(&one, 13599), 1, "the air tablet kept");
+    one.pump(Duration::from_millis(600)).await;
+    one.send(item_option1(8007, 2)).await;
+    one.until(Duration::from_secs(10), "Varrock", |c| {
+        c.position() == [3212, 3423, 0] && inventory_amount(c, 8007) == 1
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Skillcapes (world::skillcapes). `capebuyer` (Defence 99, 99,000 coins,
+/// two perk attributes from an older save) asks Harlan (705) about
+/// skillcapes and buys the Defence cape (`Skillcape.purchase`): the cape
+/// (9753, untrimmed with one mastered skill) and the hood (9755) for the
+/// coins. Wearing it runs `updateCapePerks` from the equipment listener
+/// (every active perk deactivated; perks are off, so none is activated) and
+/// the plugin's `onEquip`; Remove runs its `onUnequip`. The logout save no
+/// longer holds either perk attribute.
+async fn skillcapes_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "capebuyer",
+        [3209, 3253, 0],
+        &[(0, 995, 99000)],
+        &[(1, 99)],
+        |save| {
+            let attributes = save["attributes"].as_array_mut().unwrap();
+            for key in ["cape_perks:grand-bullwark", "cape_perks:damage-sponge"] {
+                attributes.push(serde_json::json!({"key": key, "type": "bool", "value": true}));
+            }
+        },
+    );
+    let before = save_stamp(&players, "capebuyer");
+    let mut one = enter_welcomed(address, "capebuyer", 1).await;
+    let harlan = Tutor { id: 705 };
+    let index = harlan.in_view(&mut one).await;
+    let from = one.texts.len();
+    one.send(npc_option1(index)).await;
+    tutor_says(&mut one, from, "Please tell me about skillcapes.").await;
+    let ask = "Please tell me about skillcapes.";
+    tutor_choose(&mut one, ask, ask).await;
+    tutor_continue(&mut one, "Of course. Skillcapes").await;
+    tutor_continue(&mut one, "perhaps?").await;
+    tutor_continue(&mut one, "Can I purchase a defence cape?").await;
+    tutor_choose(&mut one, "Can I purchase a defence cape?", "99,000 gp").await;
+    tutor_continue(&mut one, "No, thanks.").await;
+    tutor_choose(&mut one, "Okay.", "Okay.").await;
+    tutor_continue(&mut one, "There you go! Enjoy.").await;
+    one.until(Duration::from_secs(10), "the cape and hood", |c| {
+        tutor_held(c, 9753) == 1 && tutor_held(c, 9755) == 1 && tutor_held(c, 995) == 0
+    })
+    .await;
+    tutor_ends(&mut one).await;
+
+    let slot = one.slot_of(93, 9753).expect("the cape");
+    one.send(item_option2(9753, slot)).await;
+    one.until(Duration::from_secs(10), "the cape worn", |c| {
+        c.slot_of(94, 9753) == Some(1) && tutor_held(c, 9753) == 0
+    })
+    .await;
+    // IF_ITEM_OPT_2 (206, Operate) on the worn cape: EquipmentTabInterface's
+    // operateItem reaches SkillcapeOperatePlugin, and with skillcape_perks
+    // off the perk's operate refuses.
+    let from = one.messages.len();
+    one.send(frame(206, &[&sa16(9753), &le16(1), &li32(387 << 16 | 28)]))
+        .await;
+    one.until(Duration::from_secs(5), "the operate refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "This item can not be operated.")
+    })
+    .await;
+    // IF_ACTION 81 (Remove) on the worn items 387:28, the cape slot (1).
+    one.send(frame(81, &[&sa16(1), &be16(9753), &be16(28), &be16(387)]))
+        .await;
+    one.until(Duration::from_secs(10), "the cape removed", |c| {
+        c.slot_of(94, 9753).is_none() && tutor_held(c, 9753) == 1
+    })
+    .await;
+    tutor_logout(one).await;
+    let save = logout_save(&players, "capebuyer", before, "the cape", None, |s| {
+        s["core_data"]["inventory"].to_string().contains("9753")
+    })
+    .await;
+    let saved: Vec<&str> = save["attributes"].as_array().map_or(Vec::new(), |a| {
+        a.iter().filter_map(|e| e["key"].as_str()).collect()
+    });
+    assert!(
+        saved.contains(&"tutorial:complete") && !saved.iter().any(|k| k.starts_with("cape_perks:")),
+        "the perks were deactivated: {saved:?}"
+    );
+    eprintln!(
+        "skillcapes: Harlan sold the Defence cape; worn and removed, the old perks deactivated"
+    );
+
+    // Skillcape.trim at a second 99: `capetrim` (Defence 99, Prayer one
+    // experience point below 99) wears the untrimmed Defence cape and buries
+    // bones; the level-up trims the worn cape (9754) through the
+    // equipment's listeners.
+    write_spell_save(
+        &players,
+        "capetrim",
+        [3222, 3218, 0],
+        &[(0, 526, 1)],
+        &[(1, 99)],
+        |save| {
+            save["skills"][5]["static"] = Value::String("98".into());
+            save["skills"][5]["dynamic"] = Value::String("98".into());
+            save["skills"][5]["experience"] =
+                Value::String(format!("{:.1}", experience_at(99) - 1.0));
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "1", "id": "9753", "amount": "1", "charge": "1000"}]);
+        },
+    );
+    let mut trim = enter_welcomed(address, "capetrim", 1).await;
+    trim.until(Duration::from_secs(5), "the cape worn", |c| {
+        c.slot_of(94, 9753) == Some(1)
+    })
+    .await;
+    trim.send(item_option1(526, 0)).await;
+    trim.until_pinging(Duration::from_secs(20), "the trimmed cape worn", |c| {
+        // Prayer's boosted level is the prayer points (the save's 98 static
+        // level keeps them low), so the level-up shows in the message.
+        c.messages
+            .iter()
+            .any(|(_, m)| m.contains("You have reached level 99"))
+            && c.slot_of(94, 9754) == Some(1)
+    })
+    .await;
+    eprintln!("capetrim: Prayer 99 trimmed the worn Defence cape");
+    trim.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
@@ -5522,13 +5762,18 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
 /// Attacks the nearest NPC of `ids` (option 2, Attack) until one takes a
 /// hit, trying up to four; answers its index.
 async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
+    attack_nearest_except(one, ids, &[], what).await
+}
+
+/// `attack_nearest`, passing over the NPC indices in `skip`.
+async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], what: &str) -> usize {
     let base = one.base.unwrap();
     let here = one.position();
     let mut found: Vec<(usize, [i32; 3])> = one
         .npcs
         .actors
         .iter()
-        .filter(|(_, n)| ids.contains(&n.type_id))
+        .filter(|(i, n)| ids.contains(&n.type_id) && !skip.contains(i))
         .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
         .collect();
     found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
@@ -30086,9 +30331,9 @@ async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::p
 /// or the player next to the other with graphic 409 (`random(8) <= 2` a
 /// swing). `demonone` attacks an abyssal demon (1615) on the Slayer Tower's
 /// top floor and waits for the graphic on either. `demonkill` wields an
-/// abyssal whip (4151) and fights one until it dies (the NPC update drops
-/// it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook (such as
-/// DezertLizardNPC's two-lifepoint floor) keeps it alive.
+/// abyssal whip (4151) and fights another demon until it dies (the NPC
+/// update drops it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook
+/// (such as DezertLizardNPC's two-lifepoint floor) keeps it alive.
 async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
@@ -30113,6 +30358,7 @@ async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path
     let before = self_spot(&one);
     let started = Instant::now();
     let index = attack_nearest(&mut one, &[1615], "abyssal demon").await;
+    let fought = index;
     one.until_pinging(Duration::from_secs(120), "graphic 409", |c| {
         (!before && self_spot(c))
             || c.npc_masks[masks_from..]
@@ -30148,12 +30394,31 @@ async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path
         .await;
     let hits_from = killer.npc_hits.len();
     let started = Instant::now();
-    let index = attack_nearest(&mut killer, &[1615], "abyssal demon").await;
-    killer
-        .until_pinging(Duration::from_secs(240), "the abyssal demon's death", |c| {
-            !c.npcs.actors.contains_key(&index)
-        })
-        .await;
+    // Not demonone's demon: a player who logs out in combat stays in the
+    // world for a while, so that demon is still his ("Someone else is
+    // already fighting this.").
+    let index = attack_nearest_except(&mut killer, &[1615], &[fought], "abyssal demon").await;
+    // Dead once it stays out of the NPC update for 5 s (its own teleports
+    // drop it from the update for a moment only).
+    let end = Instant::now() + Duration::from_secs(240);
+    let mut ping = Instant::now();
+    let mut gone_since: Option<Instant> = None;
+    loop {
+        if killer.npcs.actors.contains_key(&index) {
+            gone_since = None;
+        } else if gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(5)) {
+            break;
+        } else if gone_since.is_none() {
+            gone_since = Some(Instant::now());
+        }
+        assert!(
+            Instant::now() < end && !killer.closed,
+            "demonkill: the abyssal demon {index} did not die in 240 s"
+        );
+        killer
+            .pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
     let dealt: i32 = killer.npc_hits[hits_from..]
         .iter()
         .filter(|(i, _, _)| *i == index)

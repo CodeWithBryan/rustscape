@@ -55,6 +55,10 @@ pub struct MilkingWorld {
     pub pulses: Vec<(pulses::Handle, CreaturePulse<Live>)>,
     /// CowMilkingPlugin was registered at boot.
     pub registered: bool,
+    /// DecantListener's use-with registrations made so far (super::decant).
+    pub decant_uses: u8,
+    /// The DecantingDialogue being handled (super::decant).
+    pub decant_file: Option<crate::world::dialogue::File<Live>>,
 }
 
 fn refuse<T>(what: &str) -> Result<T> {
@@ -137,7 +141,12 @@ impl Live {
             // (super::skill_items).
             super::skill_items::PICKAXE_REPAIR_HANDLER
             | super::skill_items::GRANITE_HANDLER
-            | super::skill_items::ECTOPLASM_HANDLER => {
+            | super::skill_items::ECTOPLASM_HANDLER
+            | super::skill_items::GODSWORD_HILT_HANDLER
+            | super::skill_items::FIRELIGHTER_HANDLER
+            | super::skill_items::LAVA_SCALE_HANDLER
+            | super::skill_items::ANTIFIRE_HANDLER
+            | super::skill_items::IMP_JAR_HANDLER => {
                 Some(self.skill_item_handle(handler, player, event).map_err(bind))
             }
             // SmithingPlugin.handle.
@@ -444,8 +453,14 @@ impl er::Host for Live {
     fn add_item_or_drop(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
         refuse("the equipment registers' addItemOrDrop")
     }
-    fn attribute_int(&mut self, _: &P, _: &str, _: i32) -> Result<i32> {
-        refuse("the equipment registers' attributes (chinchompas)")
+    fn attribute_int(&mut self, player: &P, key: &str, default: i32) -> Result<i32> {
+        // `getAttribute(player, key, default)` of an Int (DecantListener's
+        // barbarian training); another type is the generic read's
+        // ClassCastException.
+        let attributes = self.inner.canonical(player).player.attributes();
+        attributes
+            .integer(key, default)
+            .map_err(|_| bind("ClassCastException: the attribute"))
     }
     fn send_dialogue(&mut self, _: &P, _: &str) -> Result<()> {
         refuse("the equipment registers' sendDialogue (HastaEquipListener)")
@@ -456,16 +471,26 @@ impl er::Host for Live {
 }
 
 impl cr::Host for Live {
-    fn potion(&self, _: i32) -> Option<cr::Potion> {
-        // DecantListener is not installed (`on_use_with` refuses): nothing
-        // asks.
-        None
+    fn potion(&self, id: i32) -> Option<cr::Potion> {
+        // `Consumables.getConsumableById(id).consumable as? Potion`: the
+        // row is the object's identity.
+        let table = &self.round.eat.table;
+        let row = table.lookup(id)?;
+        let consumable = &table.rows[row].consumable;
+        matches!(
+            consumable.kind,
+            crate::world::consumables::Kind::Potion | crate::world::consumables::Kind::BarbarianMix
+        )
+        .then(|| cr::Potion {
+            identity: row,
+            ids: consumable.ids.clone(),
+        })
     }
     fn potion_ids(&self) -> Vec<i32> {
-        Vec::new()
+        self.round.eat.table.potions.clone()
     }
     fn keg_ids(&self) -> Vec<i32> {
-        Vec::new()
+        crate::world::brewing::all_keg_ids()
     }
     fn api_chat(&mut self, _: &P, _: &str) -> Result<()> {
         refuse("world::creatures' sendChat (sheep, the stray dog)")
@@ -532,11 +557,13 @@ impl cr::Host for Live {
     fn npc_re_transform(&mut self, _: &P) -> Result<()> {
         refuse("world::creatures' NPC.reTransform (sheep)")
     }
-    fn api_add_item(&mut self, _: &P, _: i32, _: i32) -> Result<bool> {
-        refuse("world::creatures' addItem (sheep, decanting)")
+    fn api_add_item(&mut self, player: &P, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI addItem: `inventory.add(Item(id, amount))`.
+        cr::Host::inventory_add(self, player, (id, amount, 1000))
     }
-    fn api_remove_item(&mut self, _: &P, _: ItemValue) -> Result<bool> {
-        refuse("world::creatures' removeItem (decanting)")
+    fn api_remove_item(&mut self, player: &P, item: ItemValue) -> Result<bool> {
+        // ContentAPI removeItem(player, item): `inventory.remove(item)`.
+        cr::Host::inventory_remove(self, player, item)
     }
     fn send_graphics(&mut self, _: Graphics, _: [i32; 3]) -> Result<()> {
         refuse("world::creatures' sendGraphics (chinchompa deaths)")
@@ -595,35 +622,56 @@ impl cr::Host for Live {
             }
         }
     }
-    fn open_decanting_dialogue(&mut self, _: &P, _: &P) -> Result<()> {
-        refuse("DecantingDialogue")
+    fn open_decanting_dialogue(&mut self, player: &P, npc: &P) -> Result<()> {
+        self.open_decanting(player, npc)
     }
-    fn dialogue_npc(&mut self, _: &P, _: &str) -> Result<()> {
-        refuse("DecantingDialogue")
+    fn dialogue_npc(&mut self, _: &P, text: &str) -> Result<()> {
+        self.decanting_line(true, text)
     }
-    fn dialogue_player(&mut self, _: &P, _: &str) -> Result<()> {
-        refuse("DecantingDialogue")
+    fn dialogue_player(&mut self, _: &P, text: &str) -> Result<()> {
+        self.decanting_line(false, text)
     }
-    fn decant_container(&mut self, _: &P) -> Result<(Vec<ItemValue>, Vec<ItemValue>)> {
-        refuse("decantContainer")
+    fn decant_container(&mut self, player: &P) -> Result<(Vec<ItemValue>, Vec<ItemValue>)> {
+        self.decant_inventory(player)
     }
-    fn decant_calquat(&mut self, _: &P) -> Result<(Vec<ItemValue>, Vec<ItemValue>)> {
-        refuse("CalquatDecant.decantCalquat")
+    fn decant_calquat(&mut self, player: &P) -> Result<(Vec<ItemValue>, Vec<ItemValue>)> {
+        self.decant_kegs(player)
     }
-    fn is_keg(&mut self, _: i32) -> Result<bool> {
-        refuse("CalquatDecant.isKeg")
+    fn is_keg(&mut self, id: i32) -> Result<bool> {
+        Ok(crate::world::brewing::is_keg(id))
     }
-    fn combine_kegs(&mut self, _: &P, _: &Self::Item, _: &Self::Item) -> Result<bool> {
-        refuse("CalquatDecant.combineKegs")
+    fn combine_kegs(&mut self, player: &P, used: &Self::Item, with: &Self::Item) -> Result<bool> {
+        let held = |i: &Self::Item| {
+            let i = i.read();
+            crate::world::brewing::Held {
+                id: i.id(),
+                slot: i.index,
+            }
+        };
+        self.calquat_decant(player, false, held(used), held(with))
+            .map_err(Error::Binding)
     }
-    fn pour_into_glass(&mut self, _: &P, _: &Self::Item, _: &Self::Item) -> Result<bool> {
-        refuse("CalquatDecant.pourIntoGlass")
+    fn pour_into_glass(
+        &mut self,
+        player: &P,
+        glass: &Self::Item,
+        keg: &Self::Item,
+    ) -> Result<bool> {
+        let held = |i: &Self::Item| {
+            let i = i.read();
+            crate::world::brewing::Held {
+                id: i.id(),
+                slot: i.index,
+            }
+        };
+        self.calquat_decant(player, true, held(glass), held(keg))
+            .map_err(Error::Binding)
     }
-    fn on_npc(&mut self, _: Option<&[i32]>, _: &[&str]) -> Result<()> {
-        refuse("world::creatures' NPC listeners (sheep, decanting)")
+    fn on_npc(&mut self, ids: Option<&[i32]>, options: &[&str]) -> Result<()> {
+        self.decant_on_npc(ids, options)
     }
-    fn on_use_with(&mut self, _: &[i32], _: &[i32]) -> Result<()> {
-        refuse("DecantListener.defineListeners")
+    fn on_use_with(&mut self, used: &[i32], with: &[i32]) -> Result<()> {
+        self.decant_on_use_with(used, with)
     }
     fn put_scenery_handler(&mut self, id: i32, key: &str) -> Result<()> {
         // SceneryDefinition.forId(id).getHandlers().put(key, this).

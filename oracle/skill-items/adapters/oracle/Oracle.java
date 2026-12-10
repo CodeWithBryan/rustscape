@@ -28,12 +28,20 @@ public final class Oracle {
     private static final java.util.Map<String, DialoguePlugin> DIALOGUES = new java.util.LinkedHashMap<>();
     /** The dialogue the case opened last. */
     private static DialoguePlugin dialogue;
+    private static final content.global.handlers.item.GodswordDismantlePlugin DISMANTLE =
+        new content.global.handlers.item.GodswordDismantlePlugin();
+    private static final content.region.morytania.phas.handlers.TokenCollectOption TOKEN =
+        new content.region.morytania.phas.handlers.TokenCollectOption();
 
     @SuppressWarnings("unchecked")
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
         PLUGINS.put("pickaxe", new PickaxeRepairPlugin());
         PLUGINS.put("granite", new GraniteSplittingPlugin());
+        PLUGINS.put("hilt", new content.global.handlers.item.withitem.GodswordHiltAttachPlugin());
+        PLUGINS.put("firelighter", new content.global.handlers.item.withitem.FirelighterPlugin());
+        PLUGINS.put("lava", new content.global.handlers.item.withitem.LavaScalePlugin());
+        PLUGINS.put("impjar", new content.global.handlers.item.withitem.ImpJarCreatePlugin());
         for (java.util.Map.Entry<String, UseWithHandler> e : PLUGINS.entrySet()) {
             W.trace = new JSONArray();
             Object instance = e.getValue().newInstance(null);
@@ -44,17 +52,65 @@ public final class Oracle {
             row.add(W.trace);
             REGISTERED.add(row);
         }
+        {
+            // LavaScalePlugin.newInstance's ClassScanner.definePlugin(new AntifireMakePlugin()).
+            UseWithHandler antifire = (UseWithHandler) W.defined.get(0);
+            PLUGINS.put("antifire", antifire);
+            JSONArray row = new JSONArray();
+            row.add("antifire");
+            row.add(ints(antifire.allowedNodes));
+            REGISTERED.add(row);
+        }
         DIALOGUES.put("shield", new DragonShieldDialogue());
         DIALOGUES.put("godsword", new GodswordDialogue());
+        DIALOGUES.put("ghost", new content.region.morytania.phas.dialogue.GhostDiscipleDialogue());
         for (java.util.Map.Entry<String, DialoguePlugin> e : DIALOGUES.entrySet()) {
             JSONArray row = new JSONArray();
             row.add(e.getKey());
             row.add(ints(e.getValue().getIds()));
             REGISTERED.add(row);
         }
+        {
+            // TokenCollectOption.newInstance(null): its handler put on the NPC definition.
+            W.trace = new JSONArray();
+            Object instance = TOKEN.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("token");
+            row.add(instance == TOKEN);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        // DialogueInterpreter.open(key, args): PLUGINS.get(key), newInstance(player), open(args); a false open drops it.
+        W.opener = (key, given) -> {
+            DialoguePlugin found = null;
+            for (DialoguePlugin d : DIALOGUES.values()) for (int id : d.getIds()) if (id == key) found = d;
+            if (found == null) return false;
+            dialogue = found.newInstance(PLAYER);
+            if (!dialogue.open(given)) {
+                dialogue = null;
+                return false;
+            }
+            return true;
+        };
+        {
+            // GodswordDismantlePlugin.newInstance(null): its handler put on the four godswords.
+            W.trace = new JSONArray();
+            Object instance = DISMANTLE.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("dismantle");
+            row.add(instance == DISMANTLE);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
         new AmmoMouldOnFurnace().defineListeners();
         new content.global.skill.smithing.BarbSpearListener().defineListeners();
         new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
+        new content.global.handlers.item.withobject.SpiritShieldBlessListener().defineListeners();
+        new content.global.handlers.item.withitem.CalquatKeg().defineListeners();
+        new content.global.handlers.item.withitem.WatermelonOnSack().defineListeners();
+        new content.global.handlers.item.withitem.HaySackOnSpear().defineListeners();
+        new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
+        new content.global.handlers.item.withitem.PoisonedWeaponListeners().defineListeners();
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -103,6 +159,7 @@ public final class Oracle {
         W.handler = null;
         W.pulse = null;
         W.pulses.clear();
+        W.action = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -119,6 +176,18 @@ public final class Oracle {
         return results;
     }
 
+    private static Item slotted(JSONArray a) {
+        if (a == null) return null;
+        Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+        int slot = ((Number) a.get(2)).intValue();
+        item.setSlot(slot);
+        if (slot >= 0 && slot < 28) {
+            Integer id = W.slotId(slot);
+            if (id != null && id == item.getId()) W.eventAt.put(slot, item);
+        }
+        return item;
+    }
+
     private static String failure(RuntimeException e) {
         if (e instanceof NullPointerException) return "Null";
         if (e instanceof ClassCastException) return "Cast";
@@ -132,6 +201,13 @@ public final class Oracle {
         JSONArray row = new JSONArray();
         for (int v : values) row.add(v);
         return row;
+    }
+
+    /** An [id, amount, slot] item. */
+    private static Item item3(JSONArray a) {
+        Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+        item.setSlot(((Number) a.get(2)).intValue());
+        return item;
     }
 
     @SuppressWarnings("unchecked")
@@ -151,7 +227,12 @@ public final class Oracle {
                 dialogue = DIALOGUES.get((String) op.get("dialogue")).newInstance(PLAYER);
                 JSONArray given = (JSONArray) op.get("args");
                 Object[] args = new Object[given.size()];
-                for (int i = 0; i < args.length; i++) args[i] = given.get(i) == null ? null : ((Number) given.get(i)).intValue();
+                for (int i = 0; i < args.length; i++) {
+                    Object a = given.get(i);
+                    // "npc" is the ghost disciple, a boolean a Boolean, a number an Integer.
+                    args[i] = a == null ? null : "npc".equals(a) ? new core.game.node.entity.npc.NPC()
+                        : a instanceof Boolean ? a : (Object) ((Number) a).intValue();
+                }
                 boolean opened = dialogue.open(args);
                 JSONArray row = new JSONArray();
                 row.add(opened);
@@ -172,6 +253,44 @@ public final class Oracle {
                     if (u && w) return r.use.invoke(PLAYER, new Item(used), with);
                 }
                 return "unhandled";
+            }
+            case "useItem": {
+                // InteractionListeners.run with two items: get(used, with), else flipped (an item's amount second).
+                JSONArray a = (JSONArray) op.get("used"), b = (JSONArray) op.get("with");
+                Item ua = new Item(((Number) a.get(0)).intValue(), a.size() > 1 ? ((Number) a.get(1)).intValue() : 1);
+                Item ub = new Item(((Number) b.get(0)).intValue(), b.size() > 1 ? ((Number) b.get(1)).intValue() : 1);
+                Item[][] orders = { { ua, ub }, { ub, ua } };
+                for (Item[] pair : orders) {
+                    for (W.Registration r : W.registrations) {
+                        if (!r.type.equals("ITEM")) continue;
+                        boolean u = false, w = false;
+                        for (int i : r.used) u |= i == pair[0].getId();
+                        for (int i : r.with) w |= i == pair[1].getId();
+                        if (u && w) return r.use.invoke(PLAYER, pair[0], pair[1]);
+                    }
+                }
+                return "unhandled";
+            }
+            case "slotted": {
+                // UseWithHandler.handle of the named plugin with two slotted items ([id, amount, slot]; used may be null);
+                // an item whose slot holds its id is that slot's object.
+                W.eventAt.clear();
+                Item used = slotted((JSONArray) op.get("used"));
+                Item base = slotted((JSONArray) op.get("with"));
+                return PLUGINS.get((String) op.get("plugin")).handle(new NodeUsageEvent(PLAYER, 0, used, base));
+            }
+            case "impjar": {
+                // ImpJarCreatePlugin.handle with a slotted used item ([id, amount, slot]) and a slotted item or "scenery"
+                // (the still 5909).
+                Item used = item3((JSONArray) op.get("used"));
+                Object w = op.get("with");
+                core.game.node.Node with = "scenery".equals(w) ? new Scenery(5909, new Location(0, 0, 0)) : item3((JSONArray) w);
+                return PLUGINS.get("impjar").handle(new NodeUsageEvent(PLAYER, 0, used, with));
+            }
+            case "dismantle": {
+                W.eventAt.clear();
+                Item item = slotted((JSONArray) op.get("item"));
+                return DISMANTLE.handle(PLAYER, item, (String) op.get("option"));
             }
             case "create":
                 if (W.handler == null) return "no handler";
@@ -207,6 +326,19 @@ public final class Oracle {
                     }
                 }
                 return "unhandled";
+            }
+            case "action":
+                // A click on the options the case opened: the dialogue action added last.
+                if (W.action == null) return "no action";
+                W.action.handle(PLAYER, number(op, "button"));
+                return null;
+            case "option": {
+                // TokenCollectOption.handle(player, the disciple, option), then the stage of the dialogue it opened.
+                boolean handled = TOKEN.handle(PLAYER, new core.game.node.entity.npc.NPC(), (String) op.get("option"));
+                JSONArray row = new JSONArray();
+                row.add(handled);
+                row.add(dialogue == null ? null : (Object) dialogue.getStage());
+                return row;
             }
             case "worship":
                 new Worship().run(PLAYER);

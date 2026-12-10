@@ -366,6 +366,11 @@ pub enum Decision {
     /// runs with the whole world (super::items::skill_items), right after
     /// the caller, and the zone answers true.
     Worship,
+    /// PhasmatysZone takes a ghost NPC (every option) from a player without
+    /// the amulet of ghostspeak: `getDialogueInterpreter().open(target.getId(),
+    /// target)` and true. The caller opens it when the key has a dialogue
+    /// plugin and refuses it by this name otherwise.
+    Ghost(String),
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -553,7 +558,7 @@ pub fn decide_for(
                         || n.eq_ignore_ascii_case("velorina")
                         || n.contains("husband");
                     if ghost && !facts.ghostspeak {
-                        return Decision::Refused(refusal(row, kind, target.id, option));
+                        return Decision::Ghost(refusal(row, kind, target.id, option));
                     }
                 }
                 let trapdoor = match target.id {
@@ -657,6 +662,7 @@ pub fn scenery_interact(
                     .into(),
             ),
         },
+        Decision::Ghost(what) => Err(what),
         Decision::Worship => match arena {
             Some((deferred, player)) => {
                 deferred.push(super::walk::Deferred::EctoWorship(player));
@@ -734,6 +740,10 @@ pub fn entity_interact(
         Decision::Worship => Err(format!(
             "unexpected PhasmatysZone worship of a {kind:?} target"
         )),
+        // The callers that can open the ghost's dialogue ask `decide_for`
+        // first (super::items, super::ground_items' legacy NPC path); here
+        // it stays refused.
+        Decision::Ghost(what) => Err(what),
     }
 }
 

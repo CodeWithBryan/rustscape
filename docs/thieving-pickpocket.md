@@ -106,8 +106,8 @@ world, so an easy clue slot rolls nothing.
 `TreasureTrailManager.hasClue()` is answered from the containers: a casket
 in the inventory, the bank in use or the equipment, or one of the
 manager's 329 clue ids in the inventory or that bank. The manager itself is
-not ported. `SkillcapePerks` is not ported either: the binding reads the
-`cape_perks:smooth-hands` attribute, which nothing here sets. `stun` is
+not ported. `SkillcapePerks.isActive` reads the `cape_perks:smooth-hands`
+attribute (docs/skillcapes.md), set only with `skillcape_perks` on. `stun` is
 composed in the binding (walking reset, pulses cleared, movement lock, the
 STUN clock, graphics 80, sound 2727, animation 424 and the message). The
 binding has no JVM corpus.

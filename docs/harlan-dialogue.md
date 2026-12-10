@@ -53,7 +53,7 @@ The class is marked live (its `PORT`, `live: true`): `Live::install_ported` regi
 branch, in scan order among the listed classes), so Talk-to (NPCTalkListener's `DialogueInterpreter.open(705, npc)`)
 opens it. Its outside calls are answered by `world/live/ported/tutors.rs`: the canonical inventory, bank and equipment
 (an add goes through the inventory's listeners, which send the container update), and the canonical skills.
-`Skillcape.purchase` is refused by name (no skillcape content is ported), so the 99 Defence purchase fails live.
+`Skillcape.purchase` is world::skillcapes' (docs/skillcapes.md): the live_world `skillcapes` scenario buys the Defence cape.
 
 The live_world `harlan` scenario talks to Harlan over the protocol: the options (230), the weapon types (65, 244, 241,
 244, 241), the second options (228), the request (64), the sword's and the shield's item messages (241) with 9703 and

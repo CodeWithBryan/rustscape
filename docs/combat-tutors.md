@@ -27,7 +27,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   logic over the kit's stand-in containers, skills and GlobalData, not
   those services' original bodies; live container behaviour is covered
   only by the three live_world scenarios.
-  Skillcape.purchase stays a refusal by name live. See docs/combat-tutors.md.
+  Skillcape.purchase is world::skillcapes' live (docs/skillcapes.md, live_world `skillcapes`).
 
 ## Overview
 
@@ -65,7 +65,7 @@ required with no default:
 | `constant_item` | a static `new Item(id)` | not recorded (below) | a new item |
 | `contains_item`, `add_item`, `free_slots` | `containsItem`, `add(item)`, `freeSlots()` on `getInventory()`, `getBank()`, `getEquipment()` | the case's containers, changed by adds; `room` successful adds | the canonical containers through the items host's `with_container` (the InventoryListeners send the update); the active bank |
 | `static_level` | `getSkills().getStaticLevel` | the case's `levels` | the canonical skills |
-| `skillcape_purchase` | `Skillcape.purchase` | the case's flag | refused by name: no skillcape content is ported |
+| `skillcape_purchase` | `Skillcape.purchase` | the case's flag | `world::skillcapes::purchase` over the live player (docs/skillcapes.md) |
 | `tutor_claim`, `set_tutor_claim` | GlobalData's tutorClaim | the case's, changed by sets | the saved `GlobalData.tutor_claim` (written with the save) |
 | `current_time_millis` | `System.currentTimeMillis()` | the case's `now` | the wall clock |
 | `transform` | `Location.transform` | coordinate sums | `Location::new` of the sums |

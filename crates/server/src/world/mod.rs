@@ -153,6 +153,7 @@ pub mod session;
 pub mod shooting_star;
 pub mod shops;
 pub mod skill_items;
+pub mod skillcapes;
 pub mod slayer;
 pub mod slayer_entrances;
 pub mod slayer_tasks;

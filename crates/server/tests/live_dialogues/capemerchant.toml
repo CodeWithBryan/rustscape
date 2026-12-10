@@ -1,0 +1,31 @@
+# Richard (1783), the Edgeville team cape merchant (CapeMerchantDialogue in world/content/wilderness,
+# docs/cape-merchant-dialogue.md): the greeting, "What's so special about your capes?" and its two pages.
+npc = 1783
+at = [3080, 3514, 0]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello there, are you interested in buying one of my"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What's so special about your capes?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "What's so special about your capes?"
+expect = "What's so special about your capes?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ahh well they make it less likely"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "from everyone else."
+chatbox = 243

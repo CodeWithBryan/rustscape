@@ -227,6 +227,26 @@ impl Live {
                     self.run_familiar_npc_handler(call);
                     None
                 }
+                Deferred::PhasmatysGhost {
+                    player,
+                    npc,
+                    id,
+                    refusal,
+                } => self.player_of(player).map(|p| {
+                    let interpreter = self.interpreter_of(&p);
+                    if interpreter.registry().get(id).is_none() {
+                        return Err(interfaces::Error::Binding(refusal));
+                    }
+                    let opened = interpreter.open(
+                        self,
+                        id,
+                        &[crate::world::dialogue::Arg::Npc(super::P(npc))],
+                    );
+                    self.inner.drain(&p);
+                    opened
+                        .map(|_| ())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
+                }),
                 Deferred::ContentNpcHandler(call, class) => {
                     self.run_content_npc_handler(call, class);
                     None
