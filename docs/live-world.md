@@ -1082,7 +1082,9 @@ target is take an NPC or ground item with a listed id (Thakkrad's
 arena items 6893-6897 under any option but "drop"/"take"), the
 `instanceof Scenery` branches do not, PhasmatysZone takes an NPC named
 like a ghost (or Velorina, or a "husband") unless the player wears the
-amulet of ghostspeak (552) and never the ghost banker (1702), a duel area
+amulet of ghostspeak (552) and never the ghost banker (1702) (its dialogue
+is opened when the NPC's id has a dialogue plugin here: the ghost disciple
+1686, docs/skill-items.md), a duel area
 every target, BountyHunterActivity a ground item's "take" and an item's "drop"
 worth more than 1000 (both case sensitive), GnomeCopterActivity any item
 while "gc:flying" is set (never in this world); a branch reading a null

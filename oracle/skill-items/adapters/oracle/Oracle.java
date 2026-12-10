@@ -28,6 +28,8 @@ public final class Oracle {
     private static final java.util.Map<String, DialoguePlugin> DIALOGUES = new java.util.LinkedHashMap<>();
     /** The dialogue the case opened last. */
     private static DialoguePlugin dialogue;
+    private static final content.region.morytania.phas.handlers.TokenCollectOption TOKEN =
+        new content.region.morytania.phas.handlers.TokenCollectOption();
 
     @SuppressWarnings("unchecked")
     public static void main(String[] args) throws Throwable {
@@ -46,12 +48,35 @@ public final class Oracle {
         }
         DIALOGUES.put("shield", new DragonShieldDialogue());
         DIALOGUES.put("godsword", new GodswordDialogue());
+        DIALOGUES.put("ghost", new content.region.morytania.phas.dialogue.GhostDiscipleDialogue());
         for (java.util.Map.Entry<String, DialoguePlugin> e : DIALOGUES.entrySet()) {
             JSONArray row = new JSONArray();
             row.add(e.getKey());
             row.add(ints(e.getValue().getIds()));
             REGISTERED.add(row);
         }
+        {
+            // TokenCollectOption.newInstance(null): its handler put on the NPC definition.
+            W.trace = new JSONArray();
+            Object instance = TOKEN.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("token");
+            row.add(instance == TOKEN);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        // DialogueInterpreter.open(key, args): PLUGINS.get(key), newInstance(player), open(args); a false open drops it.
+        W.opener = (key, given) -> {
+            DialoguePlugin found = null;
+            for (DialoguePlugin d : DIALOGUES.values()) for (int id : d.getIds()) if (id == key) found = d;
+            if (found == null) return false;
+            dialogue = found.newInstance(PLAYER);
+            if (!dialogue.open(given)) {
+                dialogue = null;
+                return false;
+            }
+            return true;
+        };
         new AmmoMouldOnFurnace().defineListeners();
         new content.global.skill.smithing.BarbSpearListener().defineListeners();
         new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
@@ -153,7 +178,12 @@ public final class Oracle {
                 dialogue = DIALOGUES.get((String) op.get("dialogue")).newInstance(PLAYER);
                 JSONArray given = (JSONArray) op.get("args");
                 Object[] args = new Object[given.size()];
-                for (int i = 0; i < args.length; i++) args[i] = given.get(i) == null ? null : ((Number) given.get(i)).intValue();
+                for (int i = 0; i < args.length; i++) {
+                    Object a = given.get(i);
+                    // "npc" is the ghost disciple, a boolean a Boolean, a number an Integer.
+                    args[i] = a == null ? null : "npc".equals(a) ? new core.game.node.entity.npc.NPC()
+                        : a instanceof Boolean ? a : (Object) ((Number) a).intValue();
+                }
                 boolean opened = dialogue.open(args);
                 JSONArray row = new JSONArray();
                 row.add(opened);
@@ -215,6 +245,14 @@ public final class Oracle {
                 if (W.action == null) return "no action";
                 W.action.handle(PLAYER, number(op, "button"));
                 return null;
+            case "option": {
+                // TokenCollectOption.handle(player, the disciple, option), then the stage of the dialogue it opened.
+                boolean handled = TOKEN.handle(PLAYER, new core.game.node.entity.npc.NPC(), (String) op.get("option"));
+                JSONArray row = new JSONArray();
+                row.add(handled);
+                row.add(dialogue == null ? null : (Object) dialogue.getStage());
+                return row;
+            }
             case "worship":
                 new Worship().run(PLAYER);
                 return null;

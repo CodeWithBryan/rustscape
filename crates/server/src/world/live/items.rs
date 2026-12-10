@@ -248,6 +248,63 @@ fn string(t: &[u16]) -> String {
 }
 
 impl Ctx<'_> {
+    /// PhasmatysZone's ghost branch for an NPC target (a ghost, and no
+    /// amulet of ghostspeak): `player.getDialogueInterpreter().open(
+    /// target.getId(), target)` and true, when the key has a dialogue plugin
+    /// (world::skill_items::ghost's disciple). `None` leaves the zones to
+    /// [`Self::content_zones`], which refuses a ghost without one by name.
+    fn phasmatys_ghost(
+        &mut self,
+        p: &P,
+        npc: &crate::world::player_walk::NodeHandle,
+        target: &super::content_zones::Target,
+        option: &Text,
+    ) -> listeners::Result<Option<bool>> {
+        let location = self
+            .0
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(lerr)?
+            .ok_or(listeners::Error::Null)?;
+        let [x, y, z] = location.coordinates();
+        let option = String::from_utf16_lossy(option);
+        let facts = super::content_zones::Facts {
+            ghostspeak: self
+                .0
+                .inner
+                .canonical(p)
+                .player
+                .equipment()
+                .contains(552, 1),
+            ..Default::default()
+        };
+        let decision = super::content_zones::decide_for(
+            x,
+            y,
+            z,
+            super::content_zones::Kind::Npc,
+            target,
+            &option,
+            &facts,
+            true,
+        );
+        if !matches!(decision, super::content_zones::Decision::Ghost(_)) {
+            return Ok(None);
+        }
+        let interpreter = self.0.interpreter_of(p);
+        if interpreter.registry().get(target.id).is_none() {
+            return Ok(None);
+        }
+        let opened = interpreter.open(
+            self.0,
+            target.id,
+            &[crate::world::dialogue::Arg::Npc(P(npc.clone()))],
+        );
+        self.0.inner.drain(p);
+        opened.map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+        Ok(Some(true))
+    }
     /// `ZoneMonitor.interact(target, option)` over the recorded zones at
     /// the player's location (super::content_zones) for an NPC, player or
     /// ground item target.
@@ -2177,6 +2234,11 @@ impl listeners::Context for Ctx<'_> {
             wrapper: None,
             name: name.as_deref(),
         };
+        if let Node::Npc(h) = n
+            && let Some(opened) = self.phasmatys_ghost(&p, h, &target, &text)?
+        {
+            return Ok(opened);
+        }
         self.content_zones(&p, kind, &target, &text, true)
     }
     fn as_item(&mut self, n: &Node) -> listeners::Result<Node> {

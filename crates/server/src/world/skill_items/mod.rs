@@ -7,8 +7,9 @@
 //! and `content.global.skill.smithing.BarbSpearListener` with its
 //! `BarbSpearPulse` ([`barb_spear`]), and the Ectofuntus's
 //! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
-//! worship ([`ecto`]), and `SpiritShieldBlessListener`
-//! ([`spirit_shield`]).
+//! worship ([`ecto`]), `SpiritShieldBlessListener` ([`spirit_shield`]),
+//! and the ghost disciple's `GhostDiscipleDialogue` and
+//! `TokenCollectOption` ([`ghost`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -19,6 +20,7 @@ pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
 pub mod ecto;
+pub mod ghost;
 pub mod granite;
 pub mod pickaxe;
 pub mod spirit_shield;
@@ -174,6 +176,18 @@ pub trait Host {
     fn username(&mut self) -> Result<String>;
     /// `Repository.sendNews(message)` (icon 12, colour CC6600).
     fn send_news(&mut self, message: &str) -> Result<()>;
+    /// `player.inventory.hasSpaceFor(new Item(id, amount))`.
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool>;
+    /// `player.location.z`.
+    fn plane(&mut self) -> Result<i32>;
+    /// GhostDiscipleDialogue's `npc(messages...)`: the plugin's `npc` field
+    /// speaking (`sendDialogues(npc, FRIENDLY, ...)`), or the key 1686 when
+    /// the field is null.
+    fn disciple_npc(&mut self, lines: &[&str]) -> Result<()>;
+    /// GhostDiscipleDialogue's `player(messages...)` (a null expression).
+    fn disciple_player(&mut self, lines: &[&str]) -> Result<()>;
+    /// TokenCollectOption's `interpreter.open(1686, npc, true)`.
+    fn open_disciple_collect(&mut self) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

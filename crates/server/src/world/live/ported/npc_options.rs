@@ -68,6 +68,18 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        if class == crate::world::skill_items::ghost::OPTION_CLASS {
+            // TokenCollectOption (super::super::items::skill_items).
+            let npc = P(call.npc.clone());
+            match self.token_collect(&p, &npc, &call.option) {
+                Ok(_) => {}
+                Err(e) => self
+                    .inner
+                    .log_line(format!("TokenCollectOption failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // HunterNetPlugin's "catch" (super::super::items::hunter).
         if class == crate::world::hunter::bnet::NET_PLUGIN_CLASS {
             if let Err(e) = self.hunter_catch(&p, call.npc.node) {

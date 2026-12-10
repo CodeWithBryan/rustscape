@@ -46,6 +46,8 @@ public final class W {
     public static JSONObject state;
     /** The dialogue action added last. */
     public static core.game.dialogue.DialogueAction action;
+    /** DialogueInterpreter.open(key, args): the driver opens the key's plugin. */
+    public static java.util.function.BiFunction<Integer, Object[], Boolean> opener;
     public static JSONArray trace;
     /** The skill dialogue the case opened last, and the pulse it submitted last. */
     public static SkillDialogueHandler handler;

@@ -43,6 +43,8 @@ UNMODIFIED = [
     "content/region/morytania/phas/handlers/EctoplasmFillPlugin.java",
     "content/global/skill/prayer/Bones.kt",
     "content/global/handlers/item/withobject/SpiritShieldBlessListener.kt",
+    "content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java",
+    "content/region/morytania/phas/handlers/TokenCollectOption.java",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -74,6 +76,9 @@ OBSERVED = [
     "content/region/morytania/phas/handlers/PhasmatysZone.java",
     "core/game/world/repository/Repository.kt",
     "core/game/dialogue/DialogueAction.java",
+    "core/game/interaction/OptionHandler.java",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/node/entity/npc/NPC.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -105,7 +110,11 @@ SCOPE = (
     "pulse type, the world's pulser (recorded, kept for the driver), forceWalk/stopWalk, the inventory's slots (the "
     "case's `slots`), the ecto charges (the case's `ecto`), hasLevelDyn (the case's `levels`), sendDialogueOptions, "
     "addDialogueAction (kept: the driver's `action` op clicks it), sendItemDialogue, the username (the case's "
-    "`username`) and Repository.sendNews are adapters."
+    "`username`) and Repository.sendNews are adapters. "
+    "GhostDiscipleDialogue and TokenCollectOption are compiled unchanged; the plugin's npc/player/options (recorded, "
+    "the npc's null field marked), DialogueInterpreter.open (recorded, then the key's plugin opened as the original "
+    "interpreter does), hasSpaceFor (the case's `space`), the player's plane (the case's `z`), NPCDefinition's "
+    "handler map, OptionHandler and the NPC are adapters."
 )
 
 

@@ -4,8 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe,
-    spirit_shield,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, granite,
+    pickaxe, spirit_shield,
 };
 use serde_json::{Map, Value, json};
 
@@ -22,6 +22,8 @@ pub struct World {
     pulses: Vec<Pulse>,
     /// The dialogue action added last (the sigil lambda's `used`).
     action: Option<(i32, i32)>,
+    /// Whether the ghost disciple's `npc` field holds the NPC.
+    ghost_npc: bool,
 }
 
 #[derive(Clone)]
@@ -440,6 +442,35 @@ impl items::Host for World {
         self.emit(json!(["sendNews", message]));
         Ok(())
     }
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let space = self.state.get("space") != Some(&Value::Bool(false));
+        self.emit(json!(["hasSpaceFor", id, amount, space]));
+        Ok(space)
+    }
+    fn plane(&mut self) -> Result<i32> {
+        Ok(self.state.get("z").and_then(Value::as_i64).unwrap_or(0) as i32)
+    }
+    fn disciple_npc(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["npc", !self.ghost_npc, lines]));
+        Ok(())
+    }
+    fn disciple_player(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["player", lines]));
+        Ok(())
+    }
+    fn open_disciple_collect(&mut self) -> Result<()> {
+        // interpreter.open(1686, npc, true): newInstance, then open.
+        self.emit(json!(["open", ghost::NPC, 2]));
+        self.dialogue = Some(("ghost".into(), 0, 0));
+        self.ghost_npc = true;
+        let mut stage = 0;
+        let opened = ghost::open(self, &[ghost::Arg::Npc, ghost::Arg::Other], &mut stage);
+        self.dialogue = Some(("ghost".into(), stage, 0));
+        if !opened? {
+            self.dialogue = None;
+        }
+        Ok(())
+    }
 }
 
 fn int(op: &Value, key: &str) -> i32 {
@@ -473,6 +504,17 @@ fn registrations() -> Value {
         granite,
         ["shield", [anvil::SHIELD_KEY]],
         ["godsword", [anvil::GODSWORD_KEY]],
+        ["ghost", [ghost::NPC]],
+        [
+            "token",
+            true,
+            [[
+                "npcHandler",
+                ghost::NPC,
+                ghost::HANDLER_KEY,
+                "TokenCollectOption"
+            ]]
+        ],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
         ["on", "SCENERY", ecto::GRINDER, ["wind"]],
         ["on", "SCENERY", ecto::GRINDER, ["status"]],
@@ -661,6 +703,11 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             }
             None => Ok(json!("no action")),
         },
+        "option" => {
+            let handled = ghost::collect(world, op["option"].as_str().unwrap())?;
+            let stage = world.dialogue.as_ref().map(|d| d.1);
+            Ok(json!([handled, stage]))
+        }
         "worship" => {
             ecto::worship(world)?;
             Ok(Value::Null)
@@ -673,6 +720,24 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         }
         "open" => {
             let name = op["dialogue"].as_str().unwrap().to_owned();
+            if name == "ghost" {
+                let args: Vec<ghost::Arg> = op["args"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| match a {
+                        Value::Null => ghost::Arg::Null,
+                        Value::String(s) if s == "npc" => ghost::Arg::Npc,
+                        _ => ghost::Arg::Other,
+                    })
+                    .collect();
+                world.dialogue = Some((name.clone(), 0, 0));
+                world.ghost_npc = args.first() == Some(&ghost::Arg::Npc);
+                let mut stage = 0;
+                let opened = ghost::open(world, &args, &mut stage);
+                world.dialogue = Some((name, stage, 0));
+                return Ok(json!([opened?, stage]));
+            }
             let args: Vec<Option<i32>> = op["args"]
                 .as_array()
                 .unwrap()
@@ -695,6 +760,7 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             };
             let handled = match name.as_str() {
                 "shield" => anvil::shield_handle(world, &mut stage),
+                "ghost" => ghost::handle(world, int(op, "button"), &mut stage),
                 _ => anvil::godsword_handle(world, used, &mut stage),
             };
             world.dialogue = Some((name, stage, used));
@@ -715,6 +781,7 @@ pub fn replay(case: &Value) -> Value {
         pulse: None,
         pulses: Vec::new(),
         action: None,
+        ghost_npc: false,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

@@ -58,7 +58,15 @@ what must be preserved.
   on button 2 only (the options' first child), removes the event item with
   its own amount, adds the shield whatever the addition answers, fails on a
   sigil without a name and writes a missing product name as "null" in the
-  news.
+  news. GhostDiscipleDialogue casts `args[0]` to the NPC first, gives the
+  tokens (charges x 5) through `hasSpaceFor` and `inventory.add` whatever
+  the addition answers, keeps stage 0 when "collect" finds no room (the
+  next Continue starts the fountain talk), and `npc()` with a null `npc`
+  field speaks as its key 1686. TokenCollectOption answers true for every
+  option and opens the dialogue with `(npc, true)` only for "collect".
+  Without the amulet of ghostspeak PhasmatysZone opens the dialogue by the
+  NPC's id with the NPC alone (docs/live-world-zones.md), so "Collect"
+  then reaches the dialogue's Talk-to branches, not TokenCollectOption.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -81,6 +89,7 @@ what must be preserved.
 | `content/region/morytania/phas/handlers/BoneGrinderListener.kt` | `ecto::{fill, wind, status, empty}`, `ecto::GrinderPulse` (the four pulses), `BONES` | `on(LOADER "fill", GRINDER "wind"/"status", BIN "empty")` and the inverted `onUseWith` in the listener registry (`GrinderOn`, `GrinderUse`), the pulses on the player's STANDARD or CUSTOM_1 slot or the world's pulser (`run_ecto_pulse`) |
 | `content/region/morytania/phas/handlers/EctoplasmFillPlugin.java` | `ecto::handle_fill`, `ecto::EctoplasmPulse` | `UseWithHandler` on the five slime objects (OBJECT_TYPE), allowed node the bucket, handler id 62 |
 | `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
+| `content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java`, `content/region/morytania/phas/handlers/TokenCollectOption.java` | `ghost::{open, handle, collect}` | the dialogue plugin `GhostDialogue` (key 1686, init in the scan's order), the handler put on NPC 1686's definition as "option:collect" (`run_content_npc_handler` -> `Live::token_collect`), PhasmatysZone's ghost branch (`Ctx::phasmatys_ghost`, items.rs) |
 | `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
@@ -134,6 +143,13 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   shield (Prayer 85); at the Varrock anvil 2783 an arcane sigil is refused
   at Prayer 89, then (Prayer 90, Smithing 85) "Yes" attaches it with the
   item dialogue.
+  A ghost disciple (1686) by the Ectofuntus, with the amulet of ghostspeak
+  and three ecto charges: Talk-to asks for the tokens and gives 15
+  ectotokens, then "Collect" answers that none were earned; without the
+  amulet Talk-to opens the fountain talk through PhasmatysZone. The
+  dialogue explorer topic `ghost-disciple-dialogue`
+  (crates/headless/explore) walks every branch on the ground floor and
+  upstairs (22 paths, worst ok).
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).
@@ -143,10 +159,11 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
 
 ## Not ported
 
-- The Ectofuntus's TokenCollectOption (the ghost disciple's "collect", which
-  opens dialogue 1686) and the ectophial's use-withs
-  (`EctophialListener`, a library in world/global_items) are not bound;
-  the ectophial charge the worship counts is kept in the save.
+- The ectophial's use-withs (`EctophialListener`, a library in
+  world/global_items) are not bound; the ectophial charge the worship
+  counts is kept in the save.
+- The explorer cannot set the ecto charges, so the token branches are
+  covered by the corpus and the `skillitems` scenario only.
 
 Everything else of item 6 of the skills audit is listed in the progress
 report until it lands here.

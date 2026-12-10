@@ -80,6 +80,7 @@ def requests():
     cases += barb_cases()
     cases += ecto_cases()
     cases += spirit_cases()
+    cases += ghost_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -373,4 +374,47 @@ def spirit_cases():
     out.append(dict(state=spirit_state(held((13752, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, names={"13752": "Spectral sigil"}),
                     ops=[use_scenery(13752, 22725), dict(op="action", button=2)]))
     out.append(dict(state=spirit_state({}, 99), ops=[dict(op="action", button=2)]))
+    return out
+
+
+# ---------------------------------------------------------------------- GhostDiscipleDialogue, TokenCollectOption
+TOKENS = 4278
+
+
+def ghost_state(ecto=0, z=0, space=True, room=28):
+    return state(ecto=ecto, z=z, space=space, room=room)
+
+
+def ghost_open(*args):
+    return dict(op="open", dialogue="ghost", args=list(args))
+
+
+def nexts(*buttons):
+    return [dict(op="next", iface=228, button=b) for b in buttons]
+
+
+def ghost_cases():
+    out = []
+    # Talk-to: the fountain conversation through every option and back, on the ground floor and upstairs.
+    for button in [1, 2, 3, 4, 5, 6]:
+        out.append(dict(state=ghost_state(), ops=[ghost_open("npc")] + nexts(1, 1, button, 1, 1, 1, 1, 1)))
+    for z in [1, 2]:
+        out.append(dict(state=ghost_state(z=z), ops=[ghost_open("npc")] + nexts(1, 1, 1)))
+    # Talk-to with charges: the tokens (stage 80), without room in the inventory, and an addition failing.
+    for ecto, space, room in [(1, True, 28), (7, True, 28), (3, False, 28), (2, True, 0), (-1, True, 28)]:
+        out.append(dict(state=ghost_state(ecto=ecto, space=space, room=room), ops=[ghost_open("npc")] + nexts(1, 1, 1)))
+    # "collect" (TokenCollectOption): with charges, none, no room (stage stays 0), and its other options.
+    for ecto, space in [(4, True), (0, True), (5, False), (0, False)]:
+        for z in [0, 1]:
+            out.append(dict(state=ghost_state(ecto=ecto, z=z, space=space), ops=[dict(op="option", option="collect")] + nexts(1, 1, 1)))
+    for option in ["Collect", "talk-to", ""]:
+        out.append(dict(state=ghost_state(ecto=2), ops=[dict(op="option", option=option), dict(op="next", iface=228, button=1)]))
+    # The open's arguments: a null npc (npc() then speaks as the key), two arguments, none, a number first.
+    out.append(dict(state=ghost_state(), ops=[ghost_open(None)] + nexts(1, 1, 1, 1)))
+    out.append(dict(state=ghost_state(ecto=2), ops=[ghost_open(None, True)] + nexts(1)))
+    out.append(dict(state=ghost_state(ecto=2), ops=[ghost_open("npc", 1)]))
+    out.append(dict(state=ghost_state(), ops=[ghost_open()]))
+    out.append(dict(state=ghost_state(), ops=[ghost_open(1686)]))
+    # Continue after the end.
+    out.append(dict(state=ghost_state(), ops=[ghost_open("npc")] + nexts(1, 1, 5, 1, 1)))
     return out

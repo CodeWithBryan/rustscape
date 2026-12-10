@@ -36,7 +36,8 @@ use crate::{
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
         skill_items::{
-            Error, Host, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe, spirit_shield,
+            Error, Host, Result, ammo, anvil, barb_spear, ecto, ghost, granite, pickaxe,
+            spirit_shield,
         },
     },
 };
@@ -119,6 +120,7 @@ impl crate::world::dialogue::DialogueAction<Live> for SigilAction {
             live,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = spirit_shield::attach_action(&mut host, self.0, button);
         host.live.inner.drain(&p);
@@ -150,6 +152,8 @@ pub(super) struct ItemHost<'a> {
     pub(super) p: P,
     /// The dialogue plugin being handled (its `end()`).
     pub(super) plugin: Option<Plugin<Live>>,
+    /// The NPC of an NPC option handler (TokenCollectOption's).
+    pub(super) npc: Option<P>,
 }
 impl ItemHost<'_> {
     fn node(&self) -> Node {
@@ -580,6 +584,60 @@ impl Host for ItemHost<'_> {
             .send_news(self.live, message, 12, "CC6600", false)
             .map_err(fail)
     }
+    fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let item = Everyday(Ctx(self.live)).native(id, amount);
+        let inventory = self.live.inner.canonical(&self.p).player.inventory();
+        inventory.has_space_for(Some(&item)).map_err(fail)
+    }
+    fn plane(&mut self) -> Result<i32> {
+        self.live
+            .cloc(&self.p)
+            .map(|l| l.coordinates()[2])
+            .ok_or(Error::Null)
+    }
+    fn disciple_npc(&mut self, lines: &[&str]) -> Result<()> {
+        use crate::world::{content::java_plugin, dialogue::FacialExpression};
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        // `npc.getId() > 8591 ? OLD_NORMAL : FRIENDLY`: 1686 is FRIENDLY.
+        let expression = FacialExpression::Friendly;
+        let lines = java_plugin::lines(lines);
+        let sent = if plugin.npc().is_some() {
+            java_plugin::npc(self.live, &plugin, Some(expression), &lines)
+        } else {
+            // `interpreter.sendDialogues(getIds()[0], expression, ...)`.
+            let interpreter = plugin.interpreter().ok_or(Error::Null)?;
+            interpreter
+                .send_dialogues(
+                    self.live,
+                    ghost::NPC,
+                    FacialExpression::or_unset(Some(expression)),
+                    false,
+                    &lines,
+                )
+                .map(|_| ())
+        };
+        self.live.inner.drain(&self.p);
+        sent.map_err(fail)
+    }
+    fn disciple_player(&mut self, lines: &[&str]) -> Result<()> {
+        use crate::world::content::java_plugin;
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        let sent = java_plugin::player(self.live, &plugin, None, &java_plugin::lines(lines));
+        self.live.inner.drain(&self.p);
+        sent.map_err(fail)
+    }
+    fn open_disciple_collect(&mut self) -> Result<()> {
+        // `player.getDialogueInterpreter().open(1686, node.asNpc(), true)`.
+        let npc = self.npc.clone().ok_or(Error::Null)?;
+        let interpreter = self.live.interpreter_of(&self.p);
+        let opened = interpreter.open(
+            self.live,
+            ghost::NPC,
+            &[d::Arg::Npc(npc), d::Arg::Bool(true)],
+        );
+        self.live.inner.drain(&self.p);
+        opened.map(|_| ()).map_err(fail)
+    }
     fn end(&mut self) -> Result<()> {
         let plugin = self.plugin.clone().ok_or(Error::Null)?;
         let ended = plugin.end(self.live).map_err(fail);
@@ -622,6 +680,7 @@ impl CannonballHandler {
             live,
             p: P(player.clone()),
             plugin: None,
+            npc: None,
         })
     }
 }
@@ -695,6 +754,7 @@ impl AnvilDialogue {
             live,
             p: P(player),
             plugin: Some(this.clone()),
+            npc: None,
         })
     }
     fn used(&self) -> std::sync::MutexGuard<'_, i32> {
@@ -773,6 +833,63 @@ impl PluginBody<Live> for AnvilDialogue {
     }
 }
 
+/// GhostDiscipleDialogue as a dialogue plugin of the native interpreter;
+/// its `npc` field is the plugin's.
+pub struct GhostDialogue;
+impl PluginBody<Live> for GhostDialogue {
+    fn class_name(&self) -> &str {
+        "GhostDiscipleDialogue"
+    }
+    fn ids(&self, _host: &mut Live, _this: &Plugin<Live>) -> d::Result<Vec<i32>> {
+        Ok(vec![ghost::NPC])
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _this: &Plugin<Live>,
+        player: Option<NodeHandle>,
+    ) -> d::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, GhostDialogue).map(Some)
+    }
+    fn open(&self, host: &mut Live, this: &Plugin<Live>, args: &[d::Arg<Live>]) -> d::Result<bool> {
+        // `npc = (NPC) args[0]`.
+        crate::world::content::java_plugin::npc_arg(this, args)?;
+        let kinds: Vec<ghost::Arg> = args
+            .iter()
+            .map(|a| match a {
+                d::Arg::Npc(_) => ghost::Arg::Npc,
+                d::Arg::Null => ghost::Arg::Null,
+                _ => ghost::Arg::Other,
+            })
+            .collect();
+        let mut items = AnvilDialogue::host(host, this)?;
+        let p = items.p.clone();
+        let mut stage = this.stage();
+        let result = ghost::open(&mut items, &kinds, &mut stage);
+        this.set_stage(stage);
+        host.inner.drain(&p);
+        result.map_err(dialogue_error)
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _interface: i32,
+        button: i32,
+    ) -> d::Result<bool> {
+        let mut items = AnvilDialogue::host(host, this)?;
+        let p = items.p.clone();
+        let mut stage = this.stage();
+        let result = ghost::handle(&mut items, button, &mut stage);
+        this.set_stage(stage);
+        host.inner.drain(&p);
+        result.map_err(dialogue_error)
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
 impl Live {
     /// `DragonShieldDialogue.init()` and `GodswordDialogue.init()`, then
     /// `PickaxeRepairPlugin.newInstance(null)` and
@@ -813,14 +930,33 @@ impl Live {
             .filter_map(|p| scanned.iter().position(|c| *c == p.0).map(|at| (at, p)))
             .collect();
         ordered.sort_by_key(|(at, _)| *at);
-        for (class, godsword) in [(anvil::SHIELD_CLASS, false), (anvil::GODSWORD_CLASS, true)] {
-            // ClassScanner's DIALOGUE branch: init() registers the ids.
-            if scanned.contains(&class) {
-                let registry = self.round.talk.registry.clone();
-                Plugin::prototype(AnvilDialogue::new(godsword))
-                    .init(self, &registry)
-                    .map_err(|e| format!("{class}: {e:?}"))?;
+        // ClassScanner's DIALOGUE and OPTION_HANDLER branches in the scan's
+        // order: init() registers the ids; TokenCollectOption's
+        // newInstance puts its handler on the disciple's definition.
+        let mut dialogues: Vec<(usize, &str)> = [
+            anvil::SHIELD_CLASS,
+            anvil::GODSWORD_CLASS,
+            ghost::DIALOGUE_CLASS,
+            ghost::OPTION_CLASS,
+        ]
+        .into_iter()
+        .filter_map(|c| scanned.iter().position(|s| *s == c).map(|at| (at, c)))
+        .collect();
+        dialogues.sort_by_key(|(at, _)| *at);
+        for (_, class) in dialogues {
+            if class == ghost::OPTION_CLASS {
+                self.put_content_npc_handler(ghost::NPC, ghost::HANDLER_KEY, ghost::OPTION_CLASS);
+                continue;
             }
+            let registry = self.round.talk.registry.clone();
+            let prototype = if class == ghost::DIALOGUE_CLASS {
+                Plugin::prototype(GhostDialogue)
+            } else {
+                Plugin::prototype(AnvilDialogue::new(class == anvil::GODSWORD_CLASS))
+            };
+            prototype
+                .init(self, &registry)
+                .map_err(|e| format!("{class}: {e:?}"))?;
         }
         for (_, (_, name, allowed, keys, kind, handler)) in ordered {
             let handler = Shared::new(HandlerData {
@@ -919,6 +1055,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = if attach {
             spirit_shield::attach(&mut host, used)
@@ -926,6 +1063,19 @@ impl Live {
             spirit_shield::bless(&mut host)
         };
         self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// TokenCollectOption's `handle(player, node, option)`.
+    pub fn token_collect(&mut self, p: &P, npc: &P, option: &str) -> Bound<bool> {
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: Some(npc.clone()),
+        };
+        let result = ghost::collect(&mut host, option);
+        self.inner.drain(p);
         result.map_err(bind)
     }
 
@@ -943,6 +1093,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = barb_spear::use_with(&mut host, used);
         self.inner.drain(&p);
@@ -971,6 +1122,7 @@ impl Live {
                     live,
                     p: p.clone(),
                     plugin: None,
+                    npc: None,
                 };
                 started = pulse.start(&mut host);
                 started.is_ok() && pulse.running
@@ -1016,6 +1168,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = ammo::use_with(&mut host, used, center);
         self.inner.drain(&p);
@@ -1071,6 +1224,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = task.pulse(&mut host);
         self.inner.drain(&p);
@@ -1103,6 +1257,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = task.pulse(&mut host);
         handle.write().delay = task.delay;
@@ -1118,6 +1273,7 @@ impl Live {
                     live: self,
                     p: p.clone(),
                     plugin: None,
+                    npc: None,
                 };
                 let stopped = task.stop(&mut host);
                 self.inner.drain(&p);
@@ -1155,6 +1311,7 @@ impl Live {
                 live: self,
                 p: p.clone(),
                 plugin: None,
+                npc: None,
             };
             let result = task.stop(&mut host);
             self.inner.drain(&p);
@@ -1216,6 +1373,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = match which {
             0 => ecto::fill(&mut host),
@@ -1234,6 +1392,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = ecto::worship(&mut host);
         self.inner.drain(&p);
@@ -1295,6 +1454,7 @@ impl Live {
             live: self,
             p: p.clone(),
             plugin: None,
+            npc: None,
         };
         let result = match &mut task {
             EctoTask::Grinder(g) => {
@@ -1337,6 +1497,7 @@ impl Live {
             live: self,
             p: player.clone(),
             plugin: None,
+            npc: None,
         };
         let result = match handler {
             PICKAXE_REPAIR_HANDLER => pickaxe::handle(&mut host, id, amount),

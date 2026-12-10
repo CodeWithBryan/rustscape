@@ -11,6 +11,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     barb_spear_part(address, saves).await;
     ectofuntus_part(address, saves).await;
     spirit_shield_part(address, saves).await;
+    ghost_disciple_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -697,3 +698,111 @@ async fn spirit_shield_part(address: std::net::SocketAddr, saves: &std::path::Pa
 
 const ALTAR_AT: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 3] = [3243, 3208, 0];
+
+/// GhostDiscipleDialogue and TokenCollectOption
+/// (world::skill_items::ghost): wearing the amulet of ghostspeak, with
+/// three ecto charges in the save,
+/// Talk-to on a ghost disciple (1686) by the Ectofuntus asks for the tokens
+/// and Continue gives 15 ectotokens; then "Collect" (option 3) with none
+/// left answers that none were earned. Without the amulet, Talk-to reaches
+/// the dialogue through PhasmatysZone's ghost branch: the fountain and its
+/// options.
+async fn ghost_disciple_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let (mut one, npc) = near_npc(
+        address,
+        saves,
+        "ghosttokens",
+        WORSHIP_STAND,
+        &[],
+        |save| {
+            save["globalData"]["ectoCharges"] = Value::String("3".into());
+            // The amulet of ghostspeak: without it PhasmatysZone takes
+            // every option on a ghost (its branch is not ported).
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "2", "id": "552", "amount": "1", "charge": "1000"}
+            ]);
+        },
+        1686,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Press::Talk,
+        "Can I have the tokens I have earned?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        npc,
+        Press::Next,
+        "Certainly, mortal. Here's 15 ectotokens.",
+        241,
+    )
+    .await;
+    assert_eq!(amount(&one, 4278), 15, "ghosttokens: the ectotokens");
+    let from = one.texts.len();
+    one.send(continue_option(241, 5)).await;
+    let line = "I'm sorry, but you haven't earned any.";
+    npc_action_until(
+        &mut one,
+        "Collect's answer",
+        |_| Some(npc),
+        |index| npc_option(3, index),
+        |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(line)),
+    )
+    .await;
+    assert_eq!(amount(&one, 4278), 15, "ghosttokens: no more tokens");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Without the amulet PhasmatysZone opens the disciple's dialogue itself.
+    let (mut two, npc) = near_npc(
+        address,
+        saves,
+        "ghostfount",
+        WORSHIP_STAND,
+        &[],
+        |_| {},
+        1686,
+    )
+    .await;
+    converse(
+        &mut two,
+        npc,
+        Press::Talk,
+        "What is this strange fountain?",
+        64,
+    )
+    .await;
+    converse(
+        &mut two,
+        npc,
+        Press::Next,
+        "This is the Ectofuntus, the most marvellous creation",
+        242,
+    )
+    .await;
+    converse(
+        &mut two,
+        npc,
+        Press::Next,
+        "Where do I get ectoplasm from?",
+        234,
+    )
+    .await;
+    converse(
+        &mut two,
+        npc,
+        Press::Pick("Thanks for your time."),
+        "Thanks for your time.",
+        64,
+    )
+    .await;
+    eprintln!(
+        "ghost disciple: 15 tokens for three charges, none on Collect after, the fountain without the amulet"
+    );
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}

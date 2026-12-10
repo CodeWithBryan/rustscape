@@ -9,4 +9,9 @@ public final class DialogueInterpreter {
         W.emit("sendDialogue", lines);
         return null;
     }
+    /** open(key, args): recorded, then the driver's opener (newInstance and open of the key's plugin). */
+    public boolean open(int key, Object... args) {
+        W.emit("open", key, args.length);
+        return W.opener.apply(key, args);
+    }
 }

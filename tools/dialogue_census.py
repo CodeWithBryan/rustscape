@@ -49,6 +49,7 @@ PORTED_ELSEWHERE = {
     'content.region.kandarin.quest.barbariantraining.OttoGodblessedDialogueFile': 'dialogue_dsl::otto (live)',
     'content.global.skill.smithing.DragonShieldDialogue': 'skill_items::anvil (live)',
     'content.region.asgarnia.trollheim.handlers.gwd.GodswordDialogue': 'skill_items::anvil (live)',
+    'content.region.morytania.phas.dialogue.GhostDiscipleDialogue': 'skill_items::ghost (live)',
 }
 # Ports in flight (open PRs) when the census was last generated: left out of the waves. An entry that has landed
 # is ported (its PORT) and this note no longer shows; remove it then.

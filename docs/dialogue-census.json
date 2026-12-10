@@ -21,7 +21,9 @@
   "content.minigame.puropuro.FairyAerykaDialogue": "kit: content::minigame::fairy_aeryka_dialogue",
   "content.minigame.puropuro.WanderingImplingDialogue": "kit: content::minigame::wandering_impling_dialogue",
   "content.region.asgarnia.dialogue.TannerDialogue": "kit: content::asgarnia::tanner_dialogue",
+  "content.region.asgarnia.taverley.dialogue.KaqemeexDialogue": "kit: content::taverley::kaqemeex_dialogue",
   "content.region.asgarnia.taverley.dialogue.PikkupstixDialogue": "kit: content::taverley::pikkupstix_dialogue",
+  "content.region.asgarnia.taverley.dialogue.SanfewDialogue": "kit: content::taverley::sanfew_dialogue",
   "content.region.asgarnia.trollheim.handlers.gwd.GodswordDialogue": "skill_items::anvil (live)",
   "content.region.desert.alkharid.dialogue.EllisDialogue": "kit: content::alkharid::ellis_dialogue",
   "content.region.kandarin.pisc.dialogue.MathiasFlaconryDialogue": "kit: content::pisc::mathias_flaconry_dialogue",
@@ -52,19 +54,20 @@
   "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue": "kit: content::varrock::smithing_apparentice_dialogue",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$AuburyDialoguePlugin": "kit: content::wiztower::aubury_dialogue_plugin",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$SedridorDialogue": "kit: content::wiztower::sedridor_dialogue",
-  "content.region.morytania.canifis.dialogue.SbottDialogue": "kit: content::canifis::sbott_dialogue"
+  "content.region.morytania.canifis.dialogue.SbottDialogue": "kit: content::canifis::sbott_dialogue",
+  "content.region.morytania.phas.dialogue.GhostDiscipleDialogue": "skill_items::ghost (live)"
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1202,
+  "not_ported": 1199,
   "status": {
-   "other": 283,
+   "other": 282,
    "plain": 417,
-   "quest": 502
+   "quest": 500
   },
   "reach": {
-   "kit": 722,
-   "kit (args)": 66,
+   "kit": 721,
+   "kit (args)": 64,
    "kit (from a plugin)": 153,
    "kit (key)": 50,
    "listener-layer": 70,
@@ -82,17 +85,17 @@
    "batch": "Quests",
    "alone": 218,
    "with_quests": 0,
-   "partly": 284,
-   "total": 502,
+   "partly": 282,
+   "total": 500,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
    "group": "containers",
    "batch": "Everyday verbs",
    "alone": 22,
-   "with_quests": 28,
-   "partly": 127,
-   "total": 149,
+   "with_quests": 27,
+   "partly": 125,
+   "total": 147,
    "note": "inventory/bank/equipment reads and changes (ContentAPI inInventory/addItem/removeItem/...; the Java getInventory() chains beyond the tutors' five)"
   },
   {
@@ -117,9 +120,9 @@
    "group": "skillcapes",
    "batch": "Shops, banks and capes",
    "alone": 9,
-   "with_quests": 1,
-   "partly": 6,
-   "total": 15,
+   "with_quests": 0,
+   "partly": 5,
+   "total": 14,
    "note": "Skillcape.purchase/isMaster and trimming (Harlan's purchase is a named refusal today)"
   },
   {
@@ -217,8 +220,8 @@
    "batch": "Everyday verbs",
    "alone": 3,
    "with_quests": 0,
-   "partly": 23,
-   "total": 26,
+   "partly": 22,
+   "total": 25,
    "note": "saved activity/global data (getSavedData, getGlobalData)"
   },
   {
@@ -808,7 +811,7 @@
    "alone": 218,
    "unlocked_in_order": 218,
    "cumulative": 218,
-   "touches": 502
+   "touches": 500
   },
   {
    "batch": "Everyday verbs",
@@ -835,10 +838,10 @@
     "varps"
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
-   "alone": 60,
-   "unlocked_in_order": 151,
-   "cumulative": 369,
-   "touches": 369
+   "alone": 59,
+   "unlocked_in_order": 149,
+   "cumulative": 367,
+   "touches": 367
   },
   {
    "batch": "NPCs and the world",
@@ -853,7 +856,7 @@
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 15,
    "unlocked_in_order": 108,
-   "cumulative": 477,
+   "cumulative": 475,
    "touches": 194
   },
   {
@@ -862,7 +865,7 @@
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
    "unlocked_in_order": 78,
-   "cumulative": 555,
+   "cumulative": 553,
    "touches": 133
   },
   {
@@ -873,7 +876,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 12,
    "unlocked_in_order": 63,
-   "cumulative": 618,
+   "cumulative": 616,
    "touches": 74
   },
   {
@@ -888,7 +891,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
    "unlocked_in_order": 52,
-   "cumulative": 670,
+   "cumulative": 668,
    "touches": 60
   },
   {
@@ -900,7 +903,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 8,
    "unlocked_in_order": 49,
-   "cumulative": 719,
+   "cumulative": 717,
    "touches": 50
   },
   {
@@ -913,9 +916,9 @@
    ],
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 23,
-   "unlocked_in_order": 38,
-   "cumulative": 757,
-   "touches": 40
+   "unlocked_in_order": 37,
+   "cumulative": 754,
+   "touches": 39
   },
   {
    "batch": "Skills and systems",
@@ -930,7 +933,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 5,
    "unlocked_in_order": 28,
-   "cumulative": 785,
+   "cumulative": 782,
    "touches": 28
   }
  ],
@@ -25083,7 +25086,7 @@
     "DRUIDIC_RITUAL"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::taverley::kaqemeex_dialogue",
    "kit": "kit (args)",
    "in_flight": ""
   },
@@ -25358,7 +25361,7 @@
     "DRUIDIC_RITUAL"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::taverley::sanfew_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -75733,7 +75736,7 @@
    ],
    "quests": [],
    "status": "other:containers+saved-data",
-   "ported": "",
+   "ported": "skill_items::ghost (live)",
    "kit": "kit (args)",
    "in_flight": ""
   },
@@ -87067,7 +87070,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 455,
@@ -87092,7 +87095,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 456,
@@ -107390,7 +107393,7 @@
    "option_handlers": [
     "collect: content/region/morytania/phas/handlers/TokenCollectOption.java"
    ],
-   "status": "other:containers+saved-data"
+   "status": "ported"
   },
   {
    "id": 1688,
