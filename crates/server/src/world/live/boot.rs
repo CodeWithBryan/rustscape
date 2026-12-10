@@ -293,6 +293,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .as_bool()
             .ok_or("configuration has no ENABLE_GLOBAL_CHAT")?,
         ms_secret_key: text_constant(&configuration, "MS_SECRET_KEY")?,
+        skillcape_perks: value_bool("skillcape_perks")?,
     };
     let start = constant_location(&configuration, "START_LOCATION")?;
     let save_path = {
@@ -679,6 +680,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.define_champions_guild_door()?;
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
+    live.install_smoke_dungeon()?;
     live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;

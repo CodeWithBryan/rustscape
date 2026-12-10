@@ -7,7 +7,9 @@ assignment, `pluralise`, `hasBroadWeaponEquipped`), `Master` and `Tasks`;
 and its combat members (`combat`): `SlayerEquipmentFlags`, `BansheeNPC`,
 `GargoyleNPC` with its `RockHammerHandler`, `KuraskNPC`,
 `DesertLizardPlugin` (`DezertLizardNPC`, `IcecoolerPlugin`),
-`TurothBehavior` and `RockSlug`; and its rewards (`rewards`):
+`TurothBehavior`, `RockSlug`, `AberrantSpectreNPC`, `MirrorShieldHandler`
+with `BasiliskNPC` and `CockatriceNPC`, `BugSwarmNPC`, `CaveHorrorNPC`,
+`DustDevilNPC`, `BuglanternPlugin` and `AbyssalDemonNPC`; and its rewards (`rewards`):
 `SlayerRewardPlugin` with `SlayerMasterPlugin` (the masters' "rewards")
 and `SlayerHelmCraftPlugin` (the helm from its parts, and "disassemble").
 
@@ -20,7 +22,7 @@ and `SlayerHelmCraftPlugin` (the helm from its parts, and "disassemble").
 | `SlayerUtils.generate`, `canBeAssigned`, `assign`, `pluralise`, `hasBroadWeaponEquipped` | `manager::generate`, `can_be_assigned`, `assign`, `pluralise`, `has_broad_weapon_equipped` |
 | `SlayerEquipmentFlags` (`updateFlags`, `has*`, `getDamAccBonus`, `isSlayerEq`) | `combat::update_flags`, `has_flag`, `dam_acc_bonus`, `is_slayer_equipment` |
 | `SlayerRewardPlugin` (`newInstance`, `open`, `handle`, `purchase`, `openTab`, `updateInterface`), `SlayerMasterPlugin.handle`, `SlayerHelmCraftPlugin.handle` and the helm's "disassemble" | `rewards::define`, `open`, `handle`, `purchase`, `open_tab`, `update_interface`, `master_rewards`, `craft_helm`, `disassemble` (its own `rewards::Host` and `Registrar`) |
-| the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler` |
+| the slayer NPC classes' bodies (the table in `combat`'s module comment) | `combat::banshee_impact`, `banshee_on_impact`, `gargoyle_check_impact`, `rock_hammer`, `kurask_check_impact`, `turoth_before_damage`, `rockslug_before_damage`, `rockslug_tick`, `salt`, `lizard_check_impact`, `ice_cooler`, `aberrant_impact`, `aberrant_check_impact`, `mirror_impact`, `mirror_check_impact`, `bug_swarm_check_impact`, `cave_horror_impact`, `dust_devil_impact`, `dust_devil_check_impact`, `lantern_light`, `lantern_extinguish`, `abyssal_swing` |
 
 Every call the original makes outside these classes is a method of
 `slayer::Host` with no default, called in the original's order;
@@ -29,12 +31,15 @@ manager itself is the caller's argument).
 
 ## Evidence, and what it does not show
 
-- `fixtures/slayer/oracle.jsonl` (1,282 cases, 7,943 operations, 132 of them throws) is
+- `fixtures/slayer/oracle.jsonl` (1,479 cases, 9,294 operations, 132 of them throws) is
   recorded from the unmodified `SlayerFlags.kt`, `SlayerManager.kt`,
   `SlayerUtils.kt`, `Master.java`, `Tasks.java`, `Quests.kt`,
   `SlayerEquipmentFlags.kt`, `BansheeNPC.java`, `GargoyleNPC.java`,
   `KuraskNPC.java`, `DesertLizardPlugin.java`, `RockSlug.kt`,
-  `TurothBehavior.kt`, `SlayerRewardPlugin.java` and
+  `TurothBehavior.kt`, `SlayerRewardPlugin.java`, `AberrantSpectreNPC.java`,
+  `BasiliskNPC.java`, `CockatriceNPC.java`, `MirrorShieldHandler.java`,
+  `BugSwarmNPC.java`, `CaveHorrorNPC.java`, `DustDevilNPC.java`,
+  `BuglanternPlugin.java`, `AbyssalDemonNPC.java` and
   `core/api/EquipmentSlot.kt`, compiled
   with Kotlin 1.8.20/JDK 11 over recording adapters
   (`oracle/slayer/generate.py`, `cargo xtask slayer-oracle`; CI:
@@ -52,7 +57,21 @@ manager itself is the caller's argument).
   combat/slayer/quest profiles (three draws each), with removed tasks, too
   few draws and a re-roll; `assign` of every master's tasks; and the
   queries.
-- The combat cases (the last 164): `updateFlags` for every head-slot
+- The monster cases (the last 197, after the rewards): every class's
+  `getIds`, the abyssal demon's swing against a player at each side of
+  both draws' bounds (`random(8) <= 2`, `random(100) <= 50`) and against
+  an NPC or no victim (the pathfinder answer is the adapter's: the centre
+  moved east by the radius), the basilisk's and cockatrice's one `MirrorShieldHandler`,
+  DustDevilNPC's id constructor (its `setHandler` on the combat pulse),
+  each class's `checkImpact` and its handler's `impact` and `isAttackable`
+  for every protection (none, nose peg, face mask, slayer helmet, mirror
+  shield, witchwood icon, earmuffs) over player, NPC and no attackers and
+  seven hit pairs, the cave horror's draw and lifepoints, NPC victims, no
+  login and no levels; the bug swarm over the lit and unlit lanterns in the
+  equipment; the lantern's registration, its lighting at Firemaking 1, 32,
+  33 and 99 in three slots and its extinguishing with every remove/add
+  answer.
+- The combat cases (the 164 before the rewards): `updateFlags` for every head-slot
   branch (the helmet, nose peg, earmuffs, face mask, every black mask id
   and the ids around them, the spiny helmet, none) with and without the
   witchwood icon and mirror shield, the cape perk with and without its
@@ -153,12 +172,23 @@ manager itself is the caller's argument).
   (`Tasks.forId(id)`) for the combat handlers, the spells (`undead`), the
   familiars, the NPC classes and the NPC's AI (`NPC.isAttackable`'s
   message and `checkImpact`'s neutralization below the task's Slayer
-  level). BansheeNPC's swing handler is one handler slot (like MonkNPC's)
-  whose `impact` and `isAttackable` override the melee ones
-  (`combat_pulse::Overrides::is_attackable` is new for it); its `onImpact`
-  follows `NPC.onImpact`. The gargoyle's, kurask's and lizard's
-  `checkImpact` follows `NPC.checkImpact` in the combat host's
-  `check_impact`. TurothBehavior and RockSlug are the live AI's behaviours
+  level). Each class's static swing handler object (BansheeNPC's,
+  AberrantSpectreNPC's (a MagicSwingHandler), `MirrorShieldHandler.SINGLETON`
+  (shared by the basilisks and cockatrices), CaveHorrorNPC's,
+  DustDevilNPC's, AbyssalDemonNPC's, whose `swing` teleports and then runs
+  the melee body over its own instance) is one handler slot (like MonkNPC's), made the first time
+  an NPC of the class is asked (`SlayerHandler`, `ContentWorld.slayer_handlers`),
+  whose `impact` (and, where the class overrides it, `isAttackable`)
+  overrides the base one; BansheeNPC's `onImpact` follows `NPC.onImpact`.
+  The gargoyle's, kurask's, lizard's, aberrant spectre's, basilisk's,
+  cockatrice's, bug swarm's and dust devil's `checkImpact` follows
+  `NPC.checkImpact` in the combat host's `check_impact`; the banshee, the
+  cave horror and the abyssal demon keep `NPC.checkImpact` (live_world
+  `abyssaldemon`'s `demonkill` kills a demon). BuglanternPlugin
+  (when scanned) is use-with handler 37 keyed by the unlit lantern
+  (ITEM_TYPE, the tinderbox allowed) and the lit lantern's
+  "option:extinguish" definition handler (run by the item option
+  dispatch, super::items). TurothBehavior and RockSlug are the live AI's behaviours
   for their ids; the rockslug's `tick` runs from `Live::npc_tick_of` (as
   FishingNPC's does), its `shouldRun` attribute kept in
   `SlayerWorld.npc_attributes` (the live world has no other NPC attribute
@@ -218,9 +248,9 @@ manager itself is the caller's argument).
   NPC store holds no task, the live AI does.
 - `player.getInventory().remove(new Item(6696))` (the ice cooler) runs as
   ContentAPI `removeItem` of the id, which is that call.
-- `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE)` answers false (skillcape
-  perks are not ported, as for the combat handlers' perks), so the cape's
-  stored helmet never sets the flags to 0x3F live.
+- `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE)` reads the perk's attribute
+  (docs/skillcapes.md); with `skillcape_perks` off (the shipped world) nothing
+  sets it, so the cape's stored helmet does not set the flags to 0x3F live.
 
 - `SlayerRewardPlugin.open` (`updateInterface`) runs from the plugin's
   own `openTab` after the open (`rewards::Host::open` answers whether the
@@ -249,15 +279,23 @@ manager itself is the caller's argument).
 - The slayer master shops: the package has no shop code; a master's
   "Trade" is the shop system's (`shops.json` rows by NPC id,
   docs/shops.md), not checked here.
-- The other slayer NPC classes and handlers: `AberrantSpectreNPC`,
-  `AbyssalDemonNPC`, `BasiliskNPC`, `BrutalDragonNPC`, `BugSwarmNPC`,
-  `CaveBugNPC`, `CaveHorrorNPC`, `CockatriceNPC`, `DustDevilNPC`,
-  `InfernalMageNPC`, `MithrilDragonNPC`, `MogreNPC`, `NechryaelBehavior`,
-  `SkeletalWyvernBehavior`, `WaterfiendBehavior`, `KillerwattBehavior`,
-  `BuglanternPlugin`, `MirrorShieldHandler`, `SlayerTowerZone` and the
-  slayer dungeons: their NPCs are plain NPCs (with the task's Slayer level)
-  in the live world. `SlayerTowerPlugin` and `SlayerPlugin` are ported in
-  docs/slayer-entrances.md.
+- The other slayer NPC classes and behaviours:
+  `InfernalMageNPC`, `NechryaelBehavior` (with `DeathspawnBehavior`),
+  `KillerwattBehavior`, `SlayerTowerZone` and the
+  slayer dungeons other than SmokeDungeon (docs/smoke-dungeon.md): their
+  NPCs are plain NPCs (with the task's Slayer level) in the live world.
+  `CaveBugNPC` has nothing to port (its `finalizeDeath` body is commented
+  out, so it is the base death) and `MogreNPC` is not scanned (no
+  `@Initializable`; only MudSkipperPointListeners' fishing explosive, not
+  ported, makes one). `BrutalDragonNPC`, `MithrilDragonNPC`,
+  `SkeletalWyvernBehavior` and `WaterfiendBehavior` are in the dragonfire
+  library (docs/dragonfire.md). `SlayerTowerPlugin` and `SlayerPlugin` are ported
+  in docs/slayer-entrances.md.
+- `BugSwarmNPC`'s constructor passes `autowalk = true` and DustDevilNPC's
+  id constructor sets its handler on the combat pulse: the live NPCs keep
+  the start-up's walk flag, and the pulse's `handler` field is never read
+  by `CombatPulse` (it swings with `getSwingHandler`), so neither is
+  bound.
 - `Tasks`' `combatCheck` outside assignment.
 - The diary tasks of an assignment (refused by name, above) and the Fist of
   Guthix glove charges.
@@ -267,7 +305,8 @@ manager itself is the caller's argument).
 - Run `cargo xtask slayer-oracle --check` (JDK 11) and `cargo test -p
   rs09-server --test all suite::slayer::`, and live_world's `slayer` (it
   includes the gem and the rewards) and
-  `slayercombat` scenarios (`RS09_LIVE_SCENARIOS=slayer,slayercombat`)
+  `slayercombat`, `slayermonsters` and `abyssaldemon` scenarios
+  (`RS09_LIVE_SCENARIOS=slayer,slayercombat,slayermonsters,abyssaldemon`)
   for any change to the live binding (the helm's "disassemble" also runs
   `slayerhelm`); a change to the combat hooks also
   runs `suite::combat_pulse::` and `suite::npc_behaviour::`.

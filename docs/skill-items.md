@@ -168,7 +168,7 @@ what must be preserved.
 | `content/region/morytania/phas/handlers/BoneGrinderListener.kt` | `ecto::{fill, wind, status, empty}`, `ecto::GrinderPulse` (the four pulses), `BONES` | `on(LOADER "fill", GRINDER "wind"/"status", BIN "empty")` and the inverted `onUseWith` in the listener registry (`GrinderOn`, `GrinderUse`), the pulses on the player's STANDARD or CUSTOM_1 slot or the world's pulser (`run_ecto_pulse`) |
 | `content/region/morytania/phas/handlers/EctoplasmFillPlugin.java` | `ecto::handle_fill`, `ecto::EctoplasmPulse` | `UseWithHandler` on the five slime objects (OBJECT_TYPE), allowed node the bucket, handler id 62 |
 | `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
-| `content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java`, `content/region/morytania/phas/handlers/TokenCollectOption.java` | `ghost::{open, handle, collect}` | the dialogue plugin `GhostDialogue` (key 1686, init in the scan's order), the handler put on NPC 1686's definition as "option:collect" (`run_content_npc_handler` -> `Live::token_collect`), PhasmatysZone's ghost branch (`Ctx::phasmatys_ghost`, items.rs) |
+| `content/region/morytania/phas/dialogue/GhostDiscipleDialogue.java`, `content/region/morytania/phas/handlers/TokenCollectOption.java` | `ghost::{open, handle, collect}` | the dialogue plugin `GhostDialogue` (key 1686, init in the scan's order), the handler put on NPC 1686's definition as "option:collect" (`run_content_npc_handler` -> `Live::token_collect`), PhasmatysZone's ghost branch (`Ctx::phasmatys_ghost`, items.rs, for Talk-to; `Deferred::PhasmatysGhost` from the legacy NPC arrival's zone check, ground_items.rs, for "Collect") |
 | `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
 | `content/global/handlers/item/withitem/CalquatKeg.kt`, `WatermelonOnSack.kt`, `HaySackOnSpear.kt`, `OilFishingRodListener.kt` | `withitem::{calquat, watermelon, hay_sack, oil_rod, snail}`, `withitem::ItemPulse` | each `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), the oil and snail pulses on the player's pulse manager (`run_ecto_pulse`, delay 1) |
 | `content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java`, `content/global/handlers/item/GodswordDismantlePlugin.java` | `godsword::{attach, dismantle}`, `HILTS`, `BLADE`, `GODSWORDS` | `UseWithHandler` on the blade 11690 (ITEM_TYPE), allowed nodes the four hilts, handler id 63, the event's item objects compared by identity; "option:dismantle" put on the four godswords' definitions (`GodswordDismantle`, items.rs) |
@@ -241,7 +241,8 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   A ghost disciple (1686) by the Ectofuntus, with the amulet of ghostspeak
   and three ecto charges: Talk-to asks for the tokens and gives 15
   ectotokens, then "Collect" answers that none were earned; without the
-  amulet Talk-to opens the fountain talk through PhasmatysZone. The
+  amulet Talk-to opens the fountain talk through PhasmatysZone, and so
+  does "Collect". The
   dialogue explorer topic `ghost-disciple-dialogue`
   (crates/headless/explore) walks every branch on the ground floor and
   upstairs (22 paths, worst ok).

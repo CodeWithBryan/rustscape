@@ -1712,11 +1712,10 @@ impl fm::Host for Live {
         Ok(self.wolf_whistle_stage(player)? >= 100)
     }
     fn pet_mastery(&mut self, player: &P) -> Result<bool> {
-        // SkillcapePerks is not ported: no perk is active.
+        // SkillcapePerks.isActive(PET_MASTERY) (super::skillcapes).
         self.inner
-            .not_ported
-            .default_answer("SkillcapePerks.isActive(PET_MASTERY) (perks not ported: false)");
-        Ok(false)
+            .perk_active(player, crate::world::skillcapes::Perk::PetMastery)
+            .map_err(bind)
     }
     fn open_tab(&mut self, player: &P, component: i32) -> Result<()> {
         self.familiar_ui(player, |inner, m| {

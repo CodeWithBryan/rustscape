@@ -6,5 +6,6 @@
 //! world/content/mod.rs.
 
 pub mod burthorpe_busy_soldier_listener;
+pub mod capeless_master_crafter_dialogue;
 pub mod crafting_guild_listeners;
 pub mod tanner_dialogue;

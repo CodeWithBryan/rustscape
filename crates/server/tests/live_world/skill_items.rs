@@ -715,7 +715,8 @@ const ALTAR_STAND: [i32; 3] = [3243, 3208, 0];
 /// and Continue gives 15 ectotokens; then "Collect" (option 3) with none
 /// left answers that none were earned. Without the amulet, Talk-to reaches
 /// the dialogue through PhasmatysZone's ghost branch: the fountain and its
-/// options.
+/// options, and "Collect" opens the same dialogue (the legacy NPC arrival's
+/// zone check).
 async fn ghost_disciple_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     let (mut one, npc) = near_npc(
         address,
@@ -809,8 +810,24 @@ async fn ghost_disciple_part(address: std::net::SocketAddr, saves: &std::path::P
         64,
     )
     .await;
+    // "Collect" without the amulet: the legacy NPC arrival's zone check
+    // takes PhasmatysZone's ghost branch too (the dialogue, not the option).
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let from = two.texts.len();
+    npc_action_until(
+        &mut two,
+        "Collect without the amulet",
+        |_| Some(npc),
+        |index| npc_option(3, index),
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("What is this strange fountain?"))
+        },
+    )
+    .await;
     eprintln!(
-        "ghost disciple: 15 tokens for three charges, none on Collect after, the fountain without the amulet"
+        "ghost disciple: 15 tokens for three charges, none on Collect after, the fountain without the amulet (Talk-to and Collect)"
     );
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -1149,7 +1166,8 @@ async fn ectophial_part(address: std::net::SocketAddr, saves: &std::path::Path) 
 /// another (an attack potion(4) and a vial, "four doses"); `decantbob` asks
 /// Bob Barter (6524, the Grand Exchange; "Decant" is his fourth option) to
 /// "decant" three attack
-/// potion(1)s: one attack potion(3), two vials and his "There you go!".
+/// potion(1)s: one attack potion(3), two vials and his "There you go!";
+/// `decantkeg` pours an ale keg into a beer glass and combines two kegs.
 async fn decant_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_save(
@@ -1205,6 +1223,45 @@ async fn decant_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     assert_eq!(count(&two, 125), 0, "decantbob: the doses taken");
     eprintln!("decant: combined by hand, decanted by Bob Barter");
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // CalquatDecant through DecantListener: `decantkeg` pours an Asgarnian
+    // ale keg(4) into a beer glass (an Asgarnian ale, the keg(3)), then
+    // combines the keg(3) with a keg(1) (a keg(4), an empty calquat keg and
+    // "You have combined the kegs into four pints.").
+    write_save(
+        &players,
+        "traceone",
+        "decantkeg",
+        [3222, 3218, 0],
+        &[(0, 5785, 1), (1, 1919, 1), (2, 5779, 1)],
+    );
+    let mut three = enter(address, "decantkeg").await;
+    three
+        .until_pinging(Duration::from_secs(10), "the kegs", |c| {
+            count(c, 5785) == 1 && count(c, 1919) == 1 && count(c, 5779) == 1
+        })
+        .await;
+    three.send(use_item_on_item(5785, 0, 1919, 1)).await;
+    three
+        .until_pinging(Duration::from_secs(10), "the poured ale", |c| {
+            count(c, 1905) == 1 && count(c, 5783) == 1 && count(c, 1919) == 0 && count(c, 5785) == 0
+        })
+        .await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let from = three.messages.len();
+    three.send(use_item_on_item(5783, 0, 5779, 2)).await;
+    three
+        .until_pinging(Duration::from_secs(10), "the combined kegs", |c| {
+            count(c, 5785) == 1
+                && count(c, 5769) == 1
+                && count(c, 5783) == 0
+                && count(c, 5779) == 0
+                && said(c, from, "You have combined the kegs into four pints.")
+        })
+        .await;
+    eprintln!("decant: poured a keg into a beer glass and combined two kegs");
+    three.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

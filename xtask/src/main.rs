@@ -250,6 +250,7 @@ fn main() -> Result<()> {
         Some("herblore-tools-oracle") => profile_oracle::generate(root, &args, "herblore-tools")?,
         Some("thieving-chests-oracle") => profile_oracle::generate(root, &args, "thieving-chests")?,
         Some("thieving-stalls-oracle") => profile_oracle::generate(root, &args, "thieving-stalls")?,
+        Some("skillcapes-oracle") => profile_oracle::generate(root, &args, "skillcapes")?,
         Some("prayer-altar-oracle") => profile_oracle::generate(root, &args, "prayer-altar")?,
         Some("brewing-oracle") => profile_oracle::generate(root, &args, "brewing")?,
         Some("farming-oracle") => profile_oracle::generate(root, &args, "farming")?,
@@ -262,6 +263,7 @@ fn main() -> Result<()> {
         Some("brimhaven-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "brimhaven-dialogues")?
         }
+        Some("smoke-dungeon-oracle") => profile_oracle::generate(root, &args, "smoke-dungeon")?,
         Some("slayer-entrances-oracle") => {
             profile_oracle::generate(root, &args, "slayer-entrances")?
         }

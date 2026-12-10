@@ -8,8 +8,9 @@
 //! stage, `npcl`, `playerl`, `options`, `end`), the interpreter's
 //! `sendDialogues` for `sendNormalDialogue(NPC(id), ...)` and ContentAPI over
 //! this world (attributes, the inventory, `sendItemDialogue`, `sendMessage`,
-//! `openInterface`). Refused by name: `Skillcape.purchase` and the
-//! AchievementDiary reward calls (not ported in this world). The binding has
+//! `openInterface`), `Skillcape.purchase` (super::super::skillcapes).
+//! Refused by name: the AchievementDiary reward calls (not ported in this
+//! world). The binding has
 //! no JVM corpus of its own.
 use super::super::{
     P,
@@ -163,8 +164,13 @@ impl Host for Talk<'_> {
             crate::world::combat_swing::Host::static_level(self.live, &p, skill).map_err(fail)?;
         Ok(level == 99)
     }
-    fn purchase(&mut self, _: i32) -> Result<()> {
-        refuse("Skillcape.purchase (skillcape content)")
+    fn purchase(&mut self, skill: i32) -> Result<()> {
+        // Skillcape.purchase (super::super::skillcapes); its answer is not read.
+        let p = self.p.clone();
+        self.live
+            .purchase_skillcape(&p, skill)
+            .map(drop)
+            .map_err(fail)
     }
     fn open_interface(&mut self, id: i32) -> Result<()> {
         self.api(|h, p| api::ui::open_interface(h, p, id))

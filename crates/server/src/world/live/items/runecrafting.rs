@@ -1540,6 +1540,21 @@ impl Live {
     }
 }
 
+impl Live {
+    /// `MysteriousRuinListener.checkReq(player, altar)` for the altar named
+    /// `name` (TeleTabs' runecrafting tablets, super::super::house_tablet).
+    pub fn ruin_check_req(&mut self, p: &P, name: &str) -> std::result::Result<bool, String> {
+        let altar = crate::world::runecrafting::data::altar_named(name)
+            .ok_or_else(|| format!("no runecrafting altar {name}"))?;
+        let mut host = Crafter {
+            live: self,
+            p: p.clone(),
+        };
+        crate::world::runecrafting::ruins::check_req(&mut host, altar)
+            .map_err(|e| format!("MysteriousRuinListener.checkReq: {e:?}"))
+    }
+}
+
 /// `ItemDefinition.canEnterEntrana`'s services over the live world: the
 /// familiar manager, the canonical inventory and equipment, the definitions'
 /// `equipment_slot` and `bonuses` and their inventory options.
@@ -1579,11 +1594,8 @@ impl crate::world::entrana::Host for EntranaHost<'_> {
             .collect())
     }
     fn skillcape_perks(&mut self) -> crate::world::entrana::Result<bool> {
-        self.live
-            .inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+        // GameWorld.settings.skillcape_perks: the world configuration's.
+        Ok(self.live.inner.settings.skillcape_perks)
     }
     fn equip_slot(&mut self, id: i32) -> crate::world::entrana::Result<i32> {
         let definition = self.definition(id);

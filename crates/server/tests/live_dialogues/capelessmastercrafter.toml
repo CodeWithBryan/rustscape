@@ -1,0 +1,13 @@
+# The Crafting Guild's master crafter without a cape (2732,
+# CapelessMasterCrafterDialogue in world/content/asgarnia,
+# docs/capeless-master-crafter-dialogue.md): one welcome line, then the
+# Continue ends the dialogue.
+npc = 2732
+at = [2933, 3283, 0]
+character = "capelessmc"
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello, and welcome to the Crafting Guild."
+chatbox = 243

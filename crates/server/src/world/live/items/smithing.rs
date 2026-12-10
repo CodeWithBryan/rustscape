@@ -16,9 +16,9 @@
 //! in the original; here they are kept per player in `SmithingWorld` and
 //! dropped at logout (they are not saved attributes). Quests answer false
 //! by name (none is ported): Doric's anvil 2782 always refuses and dart
-//! tips and claws are never smithed. The skillcape perk answers false by
-//! name. The two dialogue plugins the plugin opens (the shields' 82127843
-//! and the godsword's 62362) are super::skill_items'.
+//! tips and claws are never smithed. The skillcape perk is its attribute
+//! (super::super::skillcapes). The two dialogue plugins the plugin opens (the
+//! shields' 82127843 and the godsword's 62362) are super::skill_items'.
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -177,11 +177,14 @@ impl smithing::Host for Smith<'_> {
             })
             .map_err(bind)
     }
-    fn barefisted(&mut self, _: &Node) -> Result<bool> {
-        self.0.0.inner.not_ported.default_answer(
-            "SkillcapePerks.isActive(BAREFISTED_SMITHING) (skillcape perks off: false)",
-        );
-        Ok(false)
+    fn barefisted(&mut self, player: &Node) -> Result<bool> {
+        // SkillcapePerks.isActive(BAREFISTED_SMITHING) (super::super::skillcapes).
+        let p = self.player(player)?;
+        self.0
+            .0
+            .inner
+            .perk_active(&p, crate::world::skillcapes::Perk::BarefistedSmithing)
+            .map_err(bind)
     }
     fn send_dialogue(&mut self, player: &Node, text: &str) -> Result<()> {
         // `sendDialogue(String...)` with one line.

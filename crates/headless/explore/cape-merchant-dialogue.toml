@@ -1,0 +1,6 @@
+# The team cape merchants (docs/cape-merchant-dialogue.md): Richard (1783) in Edgeville; the dialogue reads no
+# state, its "Yes please!" opens the shop.
+[[target]]
+npc = 1783
+at = [3080, 3514, 0]
+reach = ["from everyone else. They're very useful when out in"]

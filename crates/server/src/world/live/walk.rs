@@ -222,6 +222,16 @@ pub enum Deferred {
     /// FamiliarNPCOptionPlugin reached by the legacy arrival
     /// (super::familiars).
     NpcHandler(super::familiars::NpcHandlerCall),
+    /// PhasmatysZone's ghost branch reached by the legacy NPC arrival (a
+    /// ghost, no amulet of ghostspeak): `getDialogueInterpreter().open(
+    /// target.getId(), target)`, run with the whole world (the dialogue
+    /// registry); a key without a dialogue plugin is refused by name.
+    PhasmatysGhost {
+        player: Node,
+        npc: NodeHandle,
+        id: i32,
+        refusal: String,
+    },
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
@@ -538,10 +548,20 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(binding_debug)?
                     .map_err(binding_debug)?
             }
-            Query::Marathon(_) => {
-                self.not_ported
-                    .default_answer("Marathon perk query (perks not ported: false)");
-                false
+            Query::Marathon(n) => {
+                // SkillcapePerks.isActive(MARATHON_RUNNER, player)
+                // (super::skillcapes): only a player's run energy drains.
+                let slot = self.players.get(&n).ok_or_else(|| {
+                    player_walk::Error::Binding(format!("marathon query of node {n}: not a player"))
+                })?;
+                slot.canonical
+                    .player
+                    .attributes()
+                    .boolean(
+                        crate::world::skillcapes::Perk::MarathonRunner.attribute(),
+                        false,
+                    )
+                    .map_err(binding_debug)?
             }
             Query::CloseDialogue(n) => {
                 // DialogueInterpreter.close() runs right after the walk

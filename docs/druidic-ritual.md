@@ -38,8 +38,7 @@ The quest's close-event script goes through `quests::Host::queue_script` (docs/q
 
 ## Refused by name in the live world
 
-- `Skillcape.purchase(player, HERBLORE)` (Kaqemeex at Herblore 99): the shared tutors service refuses it (no
-  skillcape content); the dialogue closes before the cape, as Harlan's, Aubury's and the others' do.
+Nothing of these dialogues: Kaqemeex's `Skillcape.purchase(player, HERBLORE)` is world::skillcapes' (docs/skillcapes.md).
 
 ## Not ported
 
