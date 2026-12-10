@@ -122,6 +122,8 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// StarChartPlugin's StarChartOptions (super::items::shooting_star).
+    StarChart,
     /// DairyChurnOptionPlugin (super::items::cooking_recipes).
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
@@ -180,6 +182,9 @@ impl SceneryPlugin {
             Self::SlayerEntrance(class) => class.class(),
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::StarChart => {
+                "content.global.activity.shootingstar.StarChartPlugin$StarChartOptions"
+            }
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Patch(plugin) => plugin.class(),
@@ -218,6 +223,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -258,6 +264,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -298,6 +305,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
             | Self::Churn
             | Self::Loom
             | Self::Patch(_)
@@ -404,6 +412,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Oven);
+        }
+        if handler
+            .value::<super::items::shooting_star::StarChartOptions>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::StarChart);
         }
         if handler
             .value::<super::items::cooking_recipes::ChurnPlugin>()

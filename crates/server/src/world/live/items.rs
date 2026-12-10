@@ -94,6 +94,7 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod shooting_star;
 pub mod skill_items;
 pub mod slayer_entrances;
 mod slots;
@@ -2052,6 +2053,10 @@ impl listeners::Context for Ctx<'_> {
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {
             return self.0.pickpocket_option(p, n).map_err(lerr);
+        }
+        // ShootingStarPlugin's listeners (super::shooting_star).
+        if let Some(on) = f.value::<shooting_star::StarOn>() {
+            return self.0.shooting_star_on(*on, p, n).map_err(lerr);
         }
         // ProspectListener's "prospect" (super::mining).
         if f.value::<mining::Prospect>().is_some() {

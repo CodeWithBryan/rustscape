@@ -1170,6 +1170,10 @@ impl login::Host<P> for Live {
             self.barcrawl_login(p);
             return Ok(());
         }
+        if class == super::items::shooting_star::PLUGIN_CLASS {
+            // ShootingStarPlugin.login (super::items::shooting_star).
+            return self.shooting_star_login(p).map_err(login::Error::Exception);
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
@@ -1912,6 +1916,10 @@ impl driver::Host<P> for Live {
             }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ShootingStarMiningPulse (super::items::shooting_star).
+            if let Some(result) = self.star_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // WoodcuttingSkillPulse (super::items::woodcutting).

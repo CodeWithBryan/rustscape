@@ -18,6 +18,59 @@ the star's "mine" and "prospect", the ring of the star sprite's "rub" and
 | `StarSpriteDialogue.open`, `handle` | `sprite::open`, `sprite::handle` |
 | every outside call (draws, ServerStore, SceneryBuilder, the NPC, the bots, news, the player) | `Host` |
 
+## In the live world
+
+`world/live/items/shooting_star.rs` binds the library in `rs09-server
+--world`: the library's `Host` is the live world itself. Installed when the
+class scans name the classes: ShootingStarPlugin's companion (the star made
+at boot with Kotlin's `Random.Default` stand-in) and StartupListener, its
+tick listener (the first of the scan's tick listeners, before
+FarmingPatchZone), its login listener, its four `on` listeners (the
+noticeboard's "read", the stars' "mine" and "prospect", the ring's "rub" and
+"operate") and its three commands (`::tostar`, `::submit`, `::resetsprite`,
+admin or dev mode); ShootingStarMiningPulse on the player's pulse manager
+(the star's active flag checked before each body, `stop()` when a manager
+stops it); StarSpriteDialogue on the native interpreter (key 8091); the
+ring's DialogueFile; the StarBonus content timer
+(`timers::content::Kind::StarBonus`, docs/content-timers.md), which the
+mining bodies read (docs/gathering.md); StarChartOptions ("look-at" on the
+six charts, interface 104). The telescope (docs/construction.md) reads the
+star's ticks. News goes through `Repository.sendNews` (nothing when
+`enable_global_chat` is off, as in the shipped development configuration).
+
+Answered differently, by name:
+
+- ServerStore: the three archives the classes use (`shooting-star`,
+  `daily-star-ring`, `daily-shooting-star`) are the live world's, in memory:
+  they start empty (the live world reads no start-up store) and are never
+  saved (archive writes are not ported). A restarted world fires a new
+  first star and forgets who took the day's reward and the ring's
+  teleport.
+- The star sprite: the original's one `NPC(8091)` is moved and
+  re-initialised for every star; here each spawn makes a new runtime NPC at
+  the star's location and each clear removes it.
+- ShootingStarBot (bots are not ported): `ShootingStarBot.new()` is a named
+  skip, and a star's three bots are placeholders that are never idle and
+  never mining, so nothing activates or sleeps them.
+- StarChartPlugin's ComponentPlugin on interface 104 (its `handle` answers
+  true for every button and does nothing) is not installed (a named skip at
+  boot).
+
+The live_world scenario `shootingstar` (crates/server/tests/live_world/
+shooting_star.rs) plays it: a saved level 99 miner with a rune pickaxe gets
+the login news of the star the timer dropped at the world's first tick,
+then, as a test hook, uses the original's admin commands `::submit` and
+`::tostar` until a star of level 4 or less lands outside the wilderness
+(the dev delay is 200 ticks, but the location and level are random);
+prospects it, mines every layer (one stardust each in dev mode, the
+discovery bonus of 75 x 99), sees the star removed and the sprite appear,
+and takes the sprite's reward (the stardust for cosmic and astral runes,
+gold ore and coins). The live_world drive's login-tick comparison takes
+the star's login message out of the native entries: the trace's new
+character logs in before the world's first tick. The explorer targets are
+crates/headless/explore/star-sprite.toml (the sprite has no spawn: a run
+finds it only where a star was mined).
+
 ## Rules for changes
 
 - Run `cargo xtask shooting-star-oracle --check` (JDK 11) and `cargo test
@@ -36,6 +89,10 @@ the star's "mine" and "prospect", the ring of the star sprite's "rub" and
   experience; each layer replaces the scenery object, so the pulse's node
   check stops the miner at every layer; the sprite's reward reads the
   inventory amount twice when it is 200 or less.
+- Live: run the live_world scenario `shootingstar` and the full
+  `--test live_world` (the star fires at the world's first tick and every
+  200 ticks in dev mode, in every scenario's world). Keep the drive's
+  login-tick filter of the star's login message.
 
 ## Evidence, and what it does not show
 
@@ -69,3 +126,7 @@ the star's "mine" and "prospect", the ring of the star sprite's "rub" and
 ## Not ported
 
 - `ShootingStarBot` (the bot scripts are not ported).
+- The ServerStore archives' persistence across restarts and the daily
+  clears of `daily-star-ring` and `daily-shooting-star` (in the live world
+  the archives live in memory only).
+- StarChartPlugin's ComponentPlugin on interface 104 in the live world.

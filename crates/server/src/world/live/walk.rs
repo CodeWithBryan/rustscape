@@ -988,6 +988,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // StarChartOptions has no getDestination override.
+                super::scenery::SceneryPlugin::StarChart => return Ok(None),
                 // DairyChurnOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.

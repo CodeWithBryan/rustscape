@@ -2197,6 +2197,10 @@ impl Live {
                 super::scenery::SceneryPlugin::Oven => self
                     .pottery_oven_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // StarChartOptions.handle(player, node, option).
+                super::scenery::SceneryPlugin::StarChart => self
+                    .star_chart_handle(&p)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // DairyChurnOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Churn => self
                     .churn_handle(&p)

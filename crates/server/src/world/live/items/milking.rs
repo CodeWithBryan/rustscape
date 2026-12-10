@@ -367,6 +367,10 @@ impl Live {
             if let Some(result) = self.herblore_tool_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // ShootingStarMiningPulse.stop().
+            if let Some(result) = self.star_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // WoodcuttingSkillPulse.stop().
             return match self.woodcutting_pulse_stopped(pulse) {
                 Some(result) => result.map_err(bind),
