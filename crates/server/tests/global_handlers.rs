@@ -1253,6 +1253,10 @@ impl Host for World {
         self.emit(json!(["addItem", id, amount, store.name()]))?;
         Ok(self.answer_bool(&format!("addItem:{}", store.name()), true))
     }
+    fn in_inventory(&mut self, _: &N, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inInventory", id, amount]))?;
+        Ok(self.answer_bool("inInventory", false))
+    }
     fn amount_in_inventory(&mut self, _: &N, id: i32) -> Result<i32> {
         self.emit(json!(["amountInInventory", id]))?;
         Ok(self.answer_int("amountInInventory", 0))

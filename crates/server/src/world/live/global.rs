@@ -122,6 +122,39 @@ impl GHost<'_> {
             _ => Err(Error::Cast),
         }
     }
+    /// The inventory's add or remove of `Item(id, amount)`.
+    fn inventory_change(
+        &mut self,
+        player: &GNode,
+        id: i32,
+        amount: i32,
+        add: bool,
+    ) -> Result<bool> {
+        use super::items::{Ctx, Node};
+        use crate::world::packet_handlers::Container;
+        let p = self.player(player)?;
+        let item = Shared::new(crate::inventory::item::Item::new(
+            id,
+            amount,
+            1000,
+            &self.live.inner.items,
+        ));
+        let changed = Ctx(self.live)
+            .with_container(
+                &Node::Player(p.0.clone()),
+                Container::Inventory,
+                |c, defs, ctx| {
+                    if add {
+                        c.add(Some(&item), true, -1, defs, ctx)
+                    } else {
+                        c.remove(Some(&item), None, true, defs, ctx)
+                    }
+                },
+            )
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        changed
+    }
     fn tabs(&mut self, p: &P) -> Tabs<'_> {
         let live = &mut *self.live;
         Tabs {
@@ -1405,7 +1438,12 @@ impl gh::Host for GHost<'_> {
         amount: i32,
         store: Store,
     ) -> Result<bool> {
-        refuse("remove_item")
+        // ContentAPI removeItem(player, Item(id, amount), container): the
+        // inventory's remove(item).
+        let Store::Inventory = store else {
+            return refuse("removeItem from a container other than the inventory");
+        };
+        self.inventory_change(player, id, amount, false)
     }
     fn add_item(
         &mut self,
@@ -1414,7 +1452,22 @@ impl gh::Host for GHost<'_> {
         amount: i32,
         store: Store,
     ) -> Result<bool> {
-        refuse("add_item")
+        // ContentAPI addItem: the inventory's add(Item(id, amount)).
+        let Store::Inventory = store else {
+            return refuse("addItem to a container other than the inventory");
+        };
+        self.inventory_change(player, id, amount, true)
+    }
+    fn in_inventory(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI inInventory: inventory.contains(id, amount).
+        let p = self.player(player)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
     }
     fn amount_in_inventory(&mut self, player: &Self::Node, id: i32) -> Result<i32> {
         refuse("amount_in_inventory")
@@ -1423,7 +1476,16 @@ impl gh::Host for GHost<'_> {
         refuse("free_slots")
     }
     fn item_name(&mut self, id: i32) -> Result<String> {
-        refuse("item_name")
+        // ItemDefinition.forId(id).name.
+        Ok(self
+            .live
+            .inner
+            .items
+            .for_id(id)
+            .read()
+            .name
+            .clone()
+            .unwrap_or_else(|| "null".into()))
     }
     fn has_option(&mut self, node: &Self::Node, option: &str) -> Result<bool> {
         refuse("has_option")

@@ -188,7 +188,8 @@ file, the entity event hooks and the timer queries of the walking queue,
 the zones and the SkullManager), the global handlers
 (`world::global_handlers`, registered by `register_scanned`: the tab
 interfaces, the game-frame interfaces, the ladder, look-at and search option
-handlers), the scenery option packet (`world::scenery_action` through
+handlers; MysticStaffEnchantInterface (332) is registered but nothing opens
+it: ThormacDialogue and `::iface` are not ported, docs/global-handlers.md), the scenery option packet (`world::scenery_action` through
 `world::scenery_runtime`), use-with (`processUseWith`) and the slot switch
 (`processSlotSwitch`), the first content use-with listeners (water sources,
 sand pits, the hay sack and the hat stand of `world::global_items2`, the

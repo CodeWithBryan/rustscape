@@ -55,6 +55,7 @@ pub enum Listener {
     ItemSelect,
     ItemSelectClose,
     Teleother,
+    MysticStaff,
     DepositBoxOpen,
     DepositBoxMenu,
     DepositBoxBeast,
@@ -101,6 +102,7 @@ impl Listener {
             Self::ItemSelect => ("GenericItemSelect", "2"),
             Self::ItemSelectClose => ("GenericItemSelect", "3"),
             Self::Teleother => ("TeleotherInterface", "1"),
+            Self::MysticStaff => ("MysticStaffEnchantInterface", "1"),
             Self::DepositBoxOpen => ("bank.BankDepositBoxInterface", "1"),
             Self::DepositBoxMenu => ("bank.BankDepositBoxInterface", "2"),
             Self::DepositBoxBeast => ("bank.BankDepositBoxInterface", "3"),
@@ -251,6 +253,7 @@ pub enum Class {
     Rules,
     ItemSelect,
     AutocastSelect,
+    MysticStaffEnchant,
     Teleother,
     RequestAssist,
     DepositBoxInterface,
@@ -265,7 +268,7 @@ pub enum Class {
     DummyAttack,
 }
 impl Class {
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::AttackOption,
         Self::FollowOption,
         Self::LoginValidation,
@@ -290,6 +293,7 @@ impl Class {
         Self::Rules,
         Self::ItemSelect,
         Self::AutocastSelect,
+        Self::MysticStaffEnchant,
         Self::Teleother,
         Self::RequestAssist,
         Self::DepositBoxInterface,
@@ -329,6 +333,7 @@ impl Class {
             Self::Rules => "content.global.handlers.iface.RulesListener",
             Self::ItemSelect => "content.global.handlers.iface.GenericItemSelect",
             Self::AutocastSelect => "content.global.handlers.iface.AutocastSelectPlugin",
+            Self::MysticStaffEnchant => "content.global.handlers.iface.MysticStaffEnchantInterface",
             Self::Teleother => "content.global.handlers.iface.TeleotherInterface",
             Self::RequestAssist => "content.global.handlers.iface.RequestAssistInterface",
             Self::DepositBoxInterface => {
@@ -494,6 +499,7 @@ pub fn define<R: Registrar + ?Sized>(r: &mut R, class: Class) -> Result<()> {
             }
             Ok(())
         }
+        Class::MysticStaffEnchant => r.on_button(332, None, L::MysticStaff),
         Class::Teleother => r.on_button(326, None, L::Teleother),
         Class::RequestAssist => {
             let plugin = r.plugin_object(ComponentPlugin::RequestAssist);
@@ -647,6 +653,7 @@ pub fn run_button<H: Host + ?Sized>(
         L::WorldMap => ifaces::world_map(h, p, b),
         L::ItemSelect => ifaces::item_select(h, p, b),
         L::Teleother => ifaces::teleother(h, p, b),
+        L::MysticStaff => ifaces::mystic_staff_enchant(h, p, b),
         L::DepositBoxMenu => ifaces::deposit_box_menu(h, p, b),
         L::DepositBoxBeast => ifaces::deposit_box_beast(h, p, b),
         L::BankCharge => ifaces::bank_charge(h, p, b),
