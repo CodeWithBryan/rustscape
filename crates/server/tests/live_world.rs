@@ -1979,6 +1979,11 @@ async fn drive(
                 "ourania" => ourania_scenario(address, saves).await,
                 "slayerentrances" => slayer_entrances_scenario(address, saves).await,
                 "brimdialogues" => brim_dialogues_scenario(address, saves).await,
+                "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
+                "slayermonsters" => slayer_monsters_scenario(address, saves).await,
+                "slayerdragons" => slayer_dragons_scenario(address, saves).await,
+                "slayerswitching" => slayer_switching_scenario(address, saves).await,
+                "abyssaldemon" => abyssal_demon_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -29743,6 +29748,407 @@ async fn slayer_entrances_scenario(address: std::net::SocketAddr, saves: &std::p
     tower.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// SmokeDungeon (docs/smoke-dungeon.md): `smokeone` (Hitpoints 99, the
+/// tutorial complete, no face mask) climbs down the Pollnivneach well
+/// 36002: the message, the dungeon at (3206, 9379), the smoke overlay 118;
+/// once the zone's delay of 20 ticks has passed the smoke hits for 10.
+async fn smoke_dungeon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let [wx, wy, _] = SMOKE_WELL;
+    write_save_with(
+        &players,
+        "traceone",
+        "smokeone",
+        [wx, wy + 1, 0],
+        &[],
+        |save| {
+            save["skills"][3]["static"] = Value::String("99".into());
+            save["skills"][3]["dynamic"] = Value::String("99".into());
+            save["skills"][3]["experience"] = Value::String(format!("{:.1}", experience_at(99)));
+            save["skills"][3]["lifepoints"] = Value::String("99".into());
+            // ImpactHandler.handleImpact turns a hit on a player who has not
+            // finished the tutorial into a miss.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        },
+    );
+    let mut one = enter_welcomed(address, "smokeone", 0).await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let messages = one.messages.len();
+    one.send(scenery_option(1, 36002, wx, wy)).await;
+    one.until_pinging(Duration::from_secs(20), "down the well", |c| {
+        c.position() == [3206, 9379, 0]
+            && c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "You climb down the well.")
+            && c.opened.iter().any(|(_, id)| *id == 118)
+    })
+    .await;
+    eprintln!("smokeone climbed down the well into the smoke");
+    one.until_pinging(Duration::from_secs(40), "the smoke's hit", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 89)
+    })
+    .await;
+    eprintln!("smokeone choked for 10 ({:?})", one.skills.get(&3));
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The Pollnivneach well into the Smoke Dungeon (36002).
+const SMOKE_WELL: [i32; 3] = [3310, 2962, 0];
+
+/// A save for the slayer monster scenario: `levels` (skill, level) with
+/// their experience, the tutorial complete (ImpactHandler misses every hit
+/// on a player who has not finished it) and full hitpoints.
+fn write_slayer_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+) {
+    write_slayer_save_with(players, name, at, inventory, levels, |_| {});
+}
+
+/// `write_slayer_save`, then `edit` on the save.
+fn write_slayer_save_with(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+    edit: impl FnOnce(&mut Value),
+) {
+    write_save_with(players, "traceone", name, at, inventory, |save| {
+        for (skill, level) in levels {
+            save["skills"][*skill]["static"] = Value::String(level.to_string());
+            save["skills"][*skill]["dynamic"] = Value::String(level.to_string());
+            save["skills"][*skill]["experience"] =
+                Value::String(format!("{:.1}", experience_at(*level)));
+            if *skill == 3 {
+                save["skills"][3]["lifepoints"] = Value::String(level.to_string());
+            }
+        }
+        save.as_object_mut()
+            .unwrap()
+            .entry("attributes")
+            .or_insert_with(|| Value::Array(vec![]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+        edit(save);
+    });
+}
+
+/// The slayer monster mechanics (docs/slayer.md, `world::slayer::combat`).
+/// `lanternlow` (Firemaking 1) uses the tinderbox on the unlit bug lantern
+/// (BuglanternPlugin's LightLanternPlugin): the level message, nothing
+/// lit. `lanternlit` (Firemaking 33) lights it (7051 becomes 7053 in its
+/// slot), then extinguishes it (the lit lantern's "extinguish" handler: 7051
+/// back). In the Smoke Dungeon, `devilbare` (no face mask, Slayer 70)
+/// attacks a dust devil (1624): DustDevilNPC.checkImpact neutralises every
+/// hit (only zero hit marks on the devil) and its handler's impact drains
+/// Attack to 0. `devilmask` wears a face mask and attacks one: a hit mark
+/// above zero and Attack untouched.
+async fn slayer_monsters_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    let lantern = [(0, 590, 1), (1, 7051, 1)];
+    write_slayer_save(&players, "lanternlow", lumbridge, &lantern, &[(11, 1)]);
+    write_slayer_save(&players, "lanternlit", lumbridge, &lantern, &[(11, 33)]);
+    let mut low = enter_welcomed(address, "lanternlow", 2).await;
+    let messages = low.messages.len();
+    low.send(use_item_on_item(7051, 1, 590, 0)).await;
+    low.until_pinging(Duration::from_secs(10), "the firemaking message", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m == "You need a Firemaking level of at least 33 in order to do this.")
+    })
+    .await;
+    assert_eq!(low.slot_of(93, 7051), Some(1), "the lantern stays unlit");
+    eprintln!("lanternlow: too low to light the bug lantern");
+    low.writer.close(1000, "logout").await.unwrap();
+    let mut lit = enter_welcomed(address, "lanternlit", 2).await;
+    lit.send(use_item_on_item(7051, 1, 590, 0)).await;
+    lit.until_pinging(Duration::from_secs(10), "the lit lantern in slot 1", |c| {
+        c.slot_of(93, 7053) == Some(1) && c.slot_of(93, 7051).is_none()
+    })
+    .await;
+    eprintln!("lanternlit: lit the bug lantern");
+    lit.send(item_option3(7053, 1)).await;
+    lit.until_pinging(Duration::from_secs(10), "the unlit lantern back", |c| {
+        c.slot_of(93, 7051).is_some() && c.slot_of(93, 7053).is_none()
+    })
+    .await;
+    eprintln!("lanternlit: extinguished it");
+    lit.writer.close(1000, "logout").await.unwrap();
+
+    // Dust devils in the Smoke Dungeon.
+    let at = [3206, 9379, 0];
+    let levels = [(0, 70), (1, 70), (2, 70), (3, 99), (18, 70)];
+    write_slayer_save(&players, "devilbare", at, &[], &levels);
+    write_slayer_save(&players, "devilmask", at, &[(0, 4164, 1)], &levels);
+    let mut bare = enter_welcomed(address, "devilbare", 0).await;
+    let mut ping = Instant::now();
+    bare.until_pinging(Duration::from_secs(10), "a dust devil in view", |c| {
+        !nearest_npcs(c, &[1624]).is_empty()
+    })
+    .await;
+    let from = bare.npc_hits.len();
+    let devil = attack_nearest(&mut bare, &[1624], "dust devil").await;
+    bare.until_pinging(Duration::from_secs(60), "attack drained to 0", |c| {
+        c.skills.get(&0).is_some_and(|s| s.0 == 0)
+    })
+    .await;
+    for _ in 0..10 {
+        bare.pump_pinging(&mut ping, Duration::from_millis(500))
+            .await;
+    }
+    let marks: Vec<i32> = bare.npc_hits[from..]
+        .iter()
+        .filter(|(i, _, _)| *i == devil)
+        .map(|(_, d, _)| *d)
+        .collect();
+    eprintln!("devilbare: attack drained to 0; hit marks on the devil {marks:?}");
+    assert!(
+        !marks.is_empty() && marks.iter().all(|d| *d == 0),
+        "{marks:?}"
+    );
+    bare.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut mask = enter_welcomed(address, "devilmask", 1).await;
+    mask.send(item_option2(4164, 0)).await;
+    mask.until_pinging(Duration::from_secs(10), "the face mask worn", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&0)) == Some(&(4164, 1))
+    })
+    .await;
+    mask.until_pinging(Duration::from_secs(10), "a dust devil in view", |c| {
+        !nearest_npcs(c, &[1624]).is_empty()
+    })
+    .await;
+    let from = mask.npc_hits.len();
+    let devil = attack_nearest(&mut mask, &[1624], "dust devil").await;
+    mask.until_pinging(Duration::from_secs(60), "a hit on the devil", |c| {
+        c.npc_hits[from..]
+            .iter()
+            .any(|(i, d, _)| *i == devil && *d > 0)
+    })
+    .await;
+    assert_eq!(
+        mask.skills.get(&0).map(|s| s.0),
+        Some(70),
+        "the masked player's attack"
+    );
+    eprintln!("devilmask: hit the dust devil, attack still 70");
+    mask.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BrutalDragonNPC and MithrilDragonNPC (docs/dragonfire.md) in the Ancient
+/// Cavern, both players with an anti-dragon shield. `brutalone` attacks a
+/// brutal dragon (5362, plane 0) and waits for its magic attack's
+/// projectile 500 (a switching attack's `Projectile.transform`; a plain NPC
+/// only swings its melee).
+/// `mithrilone` attacks a mithril dragon (5363, plane 1): the projectile 500
+/// again, and every hit it lands is at most 28 (`sendImpact`'s caps).
+async fn slayer_dragons_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    let me = players::SELF;
+    let self_hits = |c: &Client| -> Vec<i32> {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == me)
+            .flat_map(|e| &e.fields)
+            .filter_map(|f| match f {
+                players::Field::Hit { damage, .. } => Some(*damage),
+                _ => None,
+            })
+            .collect()
+    };
+    for (name, at, id, what) in [
+        ("brutalone", [1772, 5338, 0], 5362, "brutal dragon"),
+        ("mithrilone", [1767, 5340, 1], 5363, "mithril dragon"),
+    ] {
+        write_slayer_save(&players, name, at, &[(0, 1540, 1)], &levels);
+        let mut one = enter_welcomed(address, name, 1).await;
+        // The anti-dragon shield, so the dragonfire does not kill him first.
+        one.send(item_option2(1540, 0)).await;
+        one.until_pinging(Duration::from_secs(10), "the shield worn", |c| {
+            c.containers.get(&94).and_then(|e| e.get(&5)) == Some(&(1540, 1))
+        })
+        .await;
+        one.until_pinging(Duration::from_secs(10), "a dragon in view", |c| {
+            !nearest_npcs(c, &[id]).is_empty()
+        })
+        .await;
+        let shots_from = one.projectiles.len();
+        let hits_from = self_hits(&one).len();
+        let started = Instant::now();
+        attack_nearest(&mut one, &[id], what).await;
+        one.until_pinging(Duration::from_secs(120), "the magic projectile 500", |c| {
+            c.projectiles[shots_from..]
+                .iter()
+                .any(|(_, p)| p.spot == 500)
+        })
+        .await;
+        let hits = self_hits(&one)[hits_from..].to_vec();
+        eprintln!(
+            "{name}: the {what}'s magic projectile after {:.1} s; hits on {name} {hits:?}",
+            started.elapsed().as_secs_f64()
+        );
+        if id == 5363 {
+            assert!(hits.iter().all(|d| *d <= 28), "{hits:?}");
+        }
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+/// SkeletalWyvernBehavior and WaterfiendBehavior (docs/dragonfire.md): their
+/// `getSwingHandlerOverride` answers the behaviour's switching handler.
+/// `wyvernone` attacks a skeletal wyvern (3068, Asgarnian Ice Dungeon) and
+/// waits for its ranged graphic 499 or icy breath graphic 501 (a plain NPC
+/// swings melee without a graphic). `fiendone` attacks a waterfiend (5361)
+/// and waits for its magic (500) or ranged (16) projectile.
+async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    for (name, at, id, what) in [
+        ("wyvernone", [3062, 9547, 0], 3068, "skeletal wyvern"),
+        ("fiendone", [3176, 5540, 0], 5361, "waterfiend"),
+    ] {
+        write_slayer_save(&players, name, at, &[], &levels);
+        let mut one = enter_welcomed(address, name, 0).await;
+        one.until_pinging(Duration::from_secs(10), "the NPC in view", |c| {
+            !nearest_npcs(c, &[id]).is_empty()
+        })
+        .await;
+        let shots_from = one.projectiles.len();
+        let masks_from = one.npc_masks.len();
+        let started = Instant::now();
+        let index = attack_nearest(&mut one, &[id], what).await;
+        if id == 3068 {
+            one.until_pinging(Duration::from_secs(120), "graphic 499 or 501", |c| {
+                c.npc_masks[masks_from..]
+                    .iter()
+                    .any(|(i, m)| *i == index && m.spot.is_some_and(|s| s[0] == 499 || s[0] == 501))
+            })
+            .await;
+        } else {
+            one.until_pinging(Duration::from_secs(120), "projectile 500 or 16", |c| {
+                c.projectiles[shots_from..]
+                    .iter()
+                    .any(|(_, p)| p.spot == 500 || p.spot == 16)
+            })
+            .await;
+        }
+        eprintln!(
+            "{name}: the {what}'s switching attack after {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+/// AbyssalDemonNPC (docs/slayer.md): its swing handler teleports the demon
+/// or the player next to the other with graphic 409 (`random(8) <= 2` a
+/// swing). `demonone` attacks an abyssal demon (1615) on the Slayer Tower's
+/// top floor and waits for the graphic on either. `demonkill` wields an
+/// abyssal whip (4151) and fights one until it dies (the NPC update drops
+/// it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook (such as
+/// DezertLizardNPC's two-lifepoint floor) keeps it alive.
+async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    write_slayer_save(&players, "demonone", [3420, 3566, 2], &[], &levels);
+    let mut one = enter_welcomed(address, "demonone", 0).await;
+    one.until_pinging(Duration::from_secs(10), "an abyssal demon in view", |c| {
+        !nearest_npcs(c, &[1615]).is_empty()
+    })
+    .await;
+    let masks_from = one.npc_masks.len();
+    let me = players::SELF;
+    let self_spot = |c: &Client| -> bool {
+        c.updates.iter().any(|(_, u)| {
+            u.extended.iter().any(|e| {
+                e.index == me
+                    && e.fields
+                        .iter()
+                        .any(|f| matches!(f, players::Field::SpotAnimation { id: 409, .. }))
+            })
+        })
+    };
+    let before = self_spot(&one);
+    let started = Instant::now();
+    let index = attack_nearest(&mut one, &[1615], "abyssal demon").await;
+    one.until_pinging(Duration::from_secs(120), "graphic 409", |c| {
+        (!before && self_spot(c))
+            || c.npc_masks[masks_from..]
+                .iter()
+                .any(|(i, m)| *i == index && m.spot.is_some_and(|s| s[0] == 409))
+    })
+    .await;
+    eprintln!(
+        "demonone: a teleport graphic after {:.1} s (on the player: {})",
+        started.elapsed().as_secs_f64(),
+        self_spot(&one)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The kill: the demon leaves the NPC update when it dies.
+    write_slayer_save_with(
+        &players,
+        "demonkill",
+        [3420, 3566, 2],
+        &[],
+        &levels,
+        |save| {
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "3", "id": "4151", "amount": "1", "charge": "1000"}]);
+        },
+    );
+    let mut killer = enter_welcomed(address, "demonkill", 0).await;
+    killer
+        .until_pinging(Duration::from_secs(10), "an abyssal demon in view", |c| {
+            !nearest_npcs(c, &[1615]).is_empty()
+        })
+        .await;
+    let hits_from = killer.npc_hits.len();
+    let started = Instant::now();
+    let index = attack_nearest(&mut killer, &[1615], "abyssal demon").await;
+    killer
+        .until_pinging(Duration::from_secs(240), "the abyssal demon's death", |c| {
+            !c.npcs.actors.contains_key(&index)
+        })
+        .await;
+    let dealt: i32 = killer.npc_hits[hits_from..]
+        .iter()
+        .filter(|(i, _, _)| *i == index)
+        .map(|(_, d, _)| *d)
+        .sum();
+    eprintln!(
+        "demonkill: the abyssal demon died after {:.1} s ({dealt} damage in hit marks)",
+        started.elapsed().as_secs_f64()
+    );
+    killer.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),
 /// opened by BrimhavenListeners. `izzyladder` climbs the arena's entrance
 /// ladder 3617 without the fee: the parrot and Cap'n Izzy turn him away

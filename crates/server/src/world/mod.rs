@@ -157,6 +157,7 @@ pub mod slayer_entrances;
 pub mod slayer_tasks;
 pub mod smelting;
 pub mod smithing;
+pub mod smoke_dungeon;
 pub mod social;
 pub mod special_attacks;
 pub mod spells;

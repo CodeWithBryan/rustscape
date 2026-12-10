@@ -127,9 +127,19 @@ fn virtual_swing<H: Host>(
 
 /// `getNext(entity, victim, state, index)`: the attack at the drawn index,
 /// drawing again while it cannot be selected.
-fn next_index<H: Host>(h: &mut H, attacks: &[SwitchAttack<H>], index: i32) -> Result<usize> {
+fn next_index<H: Host>(
+    h: &mut H,
+    attacks: &[SwitchAttack<H>],
+    index: i32,
+    entity: Option<&H::Entity>,
+    victim: Option<&H::Entity>,
+) -> Result<usize> {
     let mut at = usize::try_from(index).map_err(|_| Error::Index)?;
-    while !attacks.get(at).ok_or(Error::Index)?.can_select() {
+    while !attacks
+        .get(at)
+        .ok_or(Error::Index)?
+        .can_select(h, entity, victim)?
+    {
         let size = i32::try_from(attacks.len()).map_err(|_| Error::Index)?;
         at = usize::try_from(randomize(h, size)?).map_err(|_| Error::Index)?;
     }
@@ -169,7 +179,7 @@ pub fn swing<H: Host>(
     h.handler(r).style = style;
     let size = i32::try_from(m.attacks.len()).map_err(|_| Error::Index)?;
     let index = randomize(h, size)?;
-    let pick = next_index(h, &m.attacks, index)?;
+    let pick = next_index(h, &m.attacks, index, entity, victim)?;
     fields_mut(h, r)?.next = pick;
     if current.use_handler {
         let handler = current.handler.clone().ok_or(Error::Null)?;

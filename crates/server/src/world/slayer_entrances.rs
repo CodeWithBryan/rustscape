@@ -9,19 +9,30 @@
 //! these functions with the oracle's declared state. Every outside call is
 //! a [`Host`] method.
 
-/// The two classes.
+/// The two classes, and SmokeDungeon's well and rope handler
+/// (`SmokeDungeon$2`, world::smoke_dungeon), which its `newInstance`
+/// defines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
     Tower,
     Slayer,
+    Smoke,
 }
 impl Class {
-    pub const ALL: [Class; 2] = [Class::Tower, Class::Slayer];
-    /// The scanned class name.
+    pub const ALL: [Class; 3] = [Class::Tower, Class::Slayer, Class::Smoke];
+    /// The handler's class name.
     pub fn class(self) -> &'static str {
         match self {
             Class::Tower => "content.global.skill.slayer.SlayerTowerPlugin",
             Class::Slayer => "content.global.skill.slayer.SlayerPlugin",
+            Class::Smoke => crate::world::smoke_dungeon::HANDLER_CLASS,
+        }
+    }
+    /// The scanned class whose `newInstance` registers the handler.
+    pub fn scanned(self) -> &'static str {
+        match self {
+            Class::Smoke => crate::world::smoke_dungeon::CLASS,
+            other => other.class(),
         }
     }
     /// `newInstance`'s `SceneryDefinition.forId(id).getHandlers().put(key,
@@ -43,6 +54,7 @@ impl Class {
                 (15811, "option:exit"),
                 (15812, "option:exit"),
             ],
+            Class::Smoke => &crate::world::smoke_dungeon::KEYS,
         }
     }
     /// The class by its scanned name.
@@ -131,6 +143,13 @@ pub fn handle<H: Host + ?Sized>(h: &mut H, class: Class, node: &Node) -> Result<
             15811 | 15812 => h.teleport([3749, 2973, 0])?,
             _ => {}
         },
+        // SmokeDungeon$2.handle: `setTeleportLocation`, then one message.
+        Class::Smoke => {
+            if let Some((to, message)) = crate::world::smoke_dungeon::climb(node.id) {
+                h.teleport(to)?;
+                h.messages(&[message])?;
+            }
+        }
     }
     Ok(true)
 }

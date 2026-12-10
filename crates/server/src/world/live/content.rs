@@ -26,8 +26,9 @@ pub struct ContentWorld {
     pub hint_icons: BTreeMap<Node, HintIconManager<P>>,
     /// The dragons' and MonkNPC's swing handler instances.
     pub dragons: super::dragons::Dragons,
-    /// `BansheeNPC.COMBAT_HANDLER` (super::slayer).
-    pub banshee_handler: Option<usize>,
+    /// The slayer classes' swing handler objects (`BansheeNPC.COMBAT_HANDLER`,
+    /// `MirrorShieldHandler.SINGLETON`, ...; super::slayer), by handler slot.
+    pub slayer_handlers: BTreeMap<usize, super::slayer::SlayerHandler>,
     /// The dreadfowl's and the titans' own swing handlers.
     pub familiar_handlers: super::familiars::handlers::FamiliarHandlers,
     /// The NPCs content made that only their makers hold
@@ -50,7 +51,7 @@ impl ContentWorld {
             graves: BTreeMap::new(),
             hint_icons: BTreeMap::new(),
             dragons: Default::default(),
-            banshee_handler: None,
+            slayer_handlers: BTreeMap::new(),
             familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
             equipment_handlers: BTreeMap::new(),
@@ -147,6 +148,8 @@ impl Live {
         self.firemaking_tick()?;
         self.graves_tick()
             .map_err(|e| format!("GraveController.tick: {e:?}"))?;
+        // SmokeDungeon's world pulse (super::items::smoke_dungeon).
+        self.smoke_tick()?;
         Ok(())
     }
 
