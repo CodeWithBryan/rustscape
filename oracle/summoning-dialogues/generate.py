@@ -2,7 +2,8 @@
 
 FamiliarDialoguePlugin, DismissDialoguePlugin, LavaTitanDialogue, LavaTitanOptionPlugin, SpiritKyattDialogue,
 SpiritKyattOptionPlugin, SpiritGraahkDialogue (with SpiritGraahkDialogueFile), SpiritGraahkOptionPlugin,
-BeaverDialogue and FacialExpression are compiled unchanged. Java/Kotlin are the test oracle only. --check never
+BeaverDialogue, MacawNPC (with MacawDialogue), RemoteViewDialogue, RemoteViewer, KittenInteractDialogue and
+FacialExpression are compiled unchanged. Java/Kotlin are the test oracle only. --check never
 rewrites the fixture.
 """
 import argparse
@@ -38,6 +39,10 @@ UNMODIFIED = [
     F + "SpiritGraahkDialogue.kt",
     F + "SpiritGraahkOptionPlugin.kt",
     F + "BeaverDialogue.java",
+    F + "MacawNPC.java",
+    F + "RemoteViewDialogue.java",
+    F + "RemoteViewer.java",
+    "content/global/skill/summoning/pet/KittenInteractDialogue.java",
     "core/game/dialogue/FacialExpression.java",
 ]
 # Read for provenance only: adapters stand in for these.
@@ -58,22 +63,50 @@ OBSERVED = [
     F + "FamiliarManager.java",
     "content/global/skill/summoning/pet/Pet.java",
     "core/tools/RandomFunction.java",
+    "core/game/node/entity/Entity.java",
+    "core/game/node/entity/npc/NPC.java",
+    "core/game/system/task/Pulse.java",
+    "core/game/world/GameWorld.kt",
+    "core/game/world/map/Location.kt",
+    "core/game/world/map/RegionManager.kt",
+    "core/game/world/map/path/Path.java",
+    "core/game/world/map/path/Pathfinder.java",
+    F + "BurdenBeast.java",
+    F + "Forager.java",
+    F + "FamiliarSpecial.java",
+    "core/game/node/item/GroundItemManager.java",
+    "core/game/node/item/Item.java",
+    "core/game/world/map/Direction.java",
+    "core/game/world/update/flag/context/Graphics.java",
+    "core/net/packet/Context.java",
+    "core/net/packet/PacketRepository.java",
+    "core/net/packet/context/CameraContext.java",
+    "core/net/packet/out/CameraViewPacket.java",
+    "core/plugin/ClassScanner.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8",
              "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Unchanged FamiliarDialoguePlugin, DismissDialoguePlugin, LavaTitanDialogue, LavaTitanOptionPlugin, "
     "SpiritKyattDialogue, SpiritKyattOptionPlugin, SpiritGraahkDialogue.kt (SpiritGraahkDialogue and "
-    "SpiritGraahkDialogueFile), SpiritGraahkOptionPlugin, BeaverDialogue and FacialExpression, compiled with Kotlin "
+    "SpiritGraahkDialogueFile), SpiritGraahkOptionPlugin, BeaverDialogue, MacawNPC (with MacawDialogue), "
+    "RemoteViewDialogue, RemoteViewer, KittenInteractDialogue and FacialExpression, "
+    "compiled with Kotlin "
     "1.8.20/JDK 11 against ConstLib 1.4.28. The dialogue interpreter's sendDialogues/sendOptions/open, the plugin's "
     "end, PacketDispatch and Player.sendMessage, the familiar manager (getFamiliar, removeDetails, dismiss), "
     "Familiar.getOwner/startFollowing, Pet.getItemId, WildernessZone.checkTeleport, the teleporter's send, "
     "Player.teleport/animate, the inventory's add, SceneryBuilder.replace, the definitions' handler maps, "
-    "RandomFunction (declared draws), Skills.getStaticLevel and openDialogue are recording adapters answering from "
+    "RandomFunction (declared draws), Skills.getStaticLevel, openDialogue, Entity.face/animate/sendChat/getLocation, "
+    "NPC.getName, Familiar.call/dismiss, FamiliarManager.hasFamiliar, RegionManager.getLocalNPCs (declared NPCs in "
+    "order), Pathfinder.find with Path.walk and GameWorld.getPulser().submit (the driver runs a kept pulse on its "
+    "\"pulse\" operation), Entity.graphics/lock/unlock, Familiar.isActive, BurdenBeast.openInterface, "
+    "GroundItemManager.create, ClassScanner.definePlugin, GameWorld.getTicks (declared) and "
+    "PacketRepository.send of the camera context are recording adapters answering from "
     "declared case state; DialogueLabeller is a recording stand-in that lists the file's declarations in order with "
     "exec run once (the labeller's paging is the dialogue-dsl corpus's). The driver opens and handles each plugin "
-    "and calls each option plugin's newInstance and handle as the interpreter and option dispatch would. No "
-    "dialogue paging, teleport, dismissal or scenery replacement in a world is established by this corpus."
+    "and calls each option plugin's newInstance and handle as the interpreter and option dispatch would. Location.getDistance, "
+    "Location.transform(direction, steps), Direction's steps and DialoguePlugin.options/npc/player are copied. No dialogue paging, teleport, dismissal, path search, pulse timing or scenery replacement in a world is "
+    "established by this corpus."
 )
 
 def artifact(lock, name, candidates):

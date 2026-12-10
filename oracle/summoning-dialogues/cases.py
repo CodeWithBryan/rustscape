@@ -85,4 +85,62 @@ def requests():
                                                                           "other", "npc", "lava"]])
     full = {**nodes, "p": player(room=False)}
     case("kyatt-take-full", full, [option("kyattOption", "axe", "take"), option("kyattOption", "pick", "take")])
+
+    # KittenInteractDialogue: stroke, the vermin chase (its scan, the chase and its pulse) and shoo.
+    def kitten(local=(), familiar="k", kind="pet", **more):
+        nodes = {"p": player(familiar=familiar, at=[3200, 3200, 0], local=list(local)) if familiar
+                 else player(at=[3200, 3200, 0], local=list(local)),
+                 "k": dict(kind=kind, id=761, owner="p", itemId=1555, name="Kitten", at=[3201, 3200, 0])}
+        nodes.update(more)
+        return nodes
+    rat = lambda x, name="Giant rat": dict(kind="npc", id=86, name=name, at=[x, 3200, 0])
+    k = [new("kitten"), open_()]
+    case("kitten-ids", kitten(), [dict(op="ids", **{"class": "kitten"})])
+    case("kitten-stroke", kitten(), k + [handle(1), handle(1), handle(1)])
+    case("kitten-stroke-familiar", kitten(kind="familiar"), k + [handle(1), handle(1)])
+    case("kitten-stroke-nobody", kitten(familiar=None), k + [handle(1)])
+    case("kitten-chase", kitten(["k", "r"], r=rat(3203)), k + [handle(2), dict(op="pulse")])
+    case("kitten-chase-rat-first", kitten(["r", "k"], r=rat(3203)), k + [handle(2), dict(op="pulse")])
+    case("kitten-chase-far", kitten(["k", "r"], r=rat(3210)), k + [handle(2)])
+    case("kitten-chase-eight", kitten(["r"], r=rat(3209)), k + [handle(2)])
+    case("kitten-chase-seven", kitten(["r"], r=rat(3208)), k + [handle(2)])
+    case("kitten-chase-far-then-near", kitten(["r", "s"], r=rat(3220), s=rat(3202)), k + [handle(2)])
+    case("kitten-chase-near-then-other", kitten(["s", "k"], s=rat(3202)), k + [handle(2)])
+    case("kitten-chase-capital-rat", kitten(["r"], r=rat(3202, "Rat")), k + [handle(2)])
+    case("kitten-chase-pirate", kitten(["k", "r"], r=rat(3202, "Pirate")), k + [handle(2), dict(op="pulse")])
+    case("kitten-chase-nothing", kitten(), k + [handle(2)])
+    case("kitten-chase-nobody", kitten(["r"], familiar=None, r=rat(3202)), k + [handle(2)])
+    case("kitten-chase-nobody-no-rat", kitten(["k"], familiar=None), k + [handle(2)])
+    case("kitten-chase-gone-before-pulse", kitten(["r"], r=rat(3202)),
+         k + [handle(2)] + k + [handle(3), handle(1), dict(op="pulse")])
+    case("kitten-shoo-yes", kitten(), k + [handle(3), handle(1)])
+    case("kitten-shoo-no", kitten(), k + [handle(3), handle(2)])
+    case("kitten-shoo-other", kitten(), k + [handle(3), handle(3), handle(1)])
+    case("kitten-shoo-familiar", kitten(kind="familiar"), k + [handle(3), handle(1)])
+    case("kitten-shoo-nobody", kitten(familiar=None), k + [handle(3), handle(1)])
+    case("kitten-other-button", kitten(), k + [handle(4), handle(0)])
+
+    # MacawNPC's MacawDialogue, RemoteViewDialogue and RemoteViewer.
+    macaw = {"p": player(familiar="m", at=[3200, 3200, 0]),
+             "m": dict(kind="macaw", id=6851, owner="p", name="Macaw", at=[3201, 3200, 0])}
+    pulse = dict(op="pulse")
+    case("macaw-ids", macaw, [dict(op="ids", **{"class": "macaw"}), dict(op="ids", **{"class": "remoteView"})])
+    case("macaw-register", macaw, [dict(op="register", **{"class": "macawNpc"})])
+    case("macaw-chat", macaw, [new("macaw"), open_("m"), handle(1), handle(1), handle(1), handle(1)])
+    case("macaw-chat-6852", {**macaw, "m": {**macaw["m"], "id": 6852}}, [new("macaw"), open_("m"), handle(1)])
+    case("macaw-remote-view", macaw, [new("macaw"), open_("m"), handle(2)])
+    case("macaw-withdraw", macaw, [new("macaw"), open_("m"), handle(3)])
+    case("macaw-withdraw-not-burden", {"p": player(familiar="f"), "f": mine(id=7341)},
+         [new("macaw"), open_("f"), handle(3)])
+    case("macaw-other-button", macaw, [new("macaw"), open_("m"), handle(4), handle(0)])
+    case("macaw-no-args", macaw, [new("macaw"), open_()])
+    case("macaw-not-familiar", {"p": player(), "n": dict(kind="npc", id=6851)}, [new("macaw"), open_("n")])
+    for button in [1, 2, 3, 4, 5]:
+        case(f"remote-view-{button}", macaw, [new("remoteView"), open_("m"), handle(button), pulse, pulse])
+    case("remote-view-6", macaw, [new("remoteView"), open_("m"), handle(6)])
+    case("remote-view-0", macaw, [new("remoteView"), open_("m"), handle(0)])
+    case("remote-view-inactive", {**macaw, "m": {**macaw["m"], "active": False}},
+         [new("remoteView"), open_("m"), handle(1), pulse])
+    case("remote-view-no-args", macaw, [new("remoteView"), open_()])
+    case("remote-view-not-familiar", {"p": player(), "n": dict(kind="npc", id=6851)}, [new("remoteView"), open_("n")])
     return cases

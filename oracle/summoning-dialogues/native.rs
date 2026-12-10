@@ -14,6 +14,10 @@ struct Node {
     room: bool,
     teleport: bool,
     familiar: Option<String>,
+    active: bool,
+    name: String,
+    at: [i32; 3],
+    local: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -22,6 +26,15 @@ enum Plugin {
     Dismiss,
     Teleporter(d::Teleporter),
     Beaver,
+    Kitten,
+    Macaw,
+    RemoteView,
+}
+
+/// A submitted pulse the driver runs on its "pulse" operation.
+enum Pending {
+    Vermin,
+    View(d::ViewPulse<String>),
 }
 
 struct World {
@@ -30,6 +43,10 @@ struct World {
     trace: Vec<Value>,
     stage: i32,
     npc: Option<String>,
+    /// The plugin's own `familiar` field (MacawDialogue, RemoteViewDialogue).
+    held: Option<String>,
+    /// The pulses submitted and not run yet, in order.
+    pulses: Vec<Pending>,
 }
 
 impl World {
@@ -65,7 +82,10 @@ impl d::Host for World {
         self.npc = npc;
     }
     fn is_familiar(&mut self, node: &String) -> Result<bool> {
-        Ok(matches!(self.nodes[node].kind.as_str(), "familiar" | "pet"))
+        Ok(matches!(
+            self.nodes[node].kind.as_str(),
+            "familiar" | "pet" | "macaw"
+        ))
     }
     fn owner(&mut self, familiar: &String) -> Result<Option<String>> {
         Ok(self.nodes[familiar].owner.clone())
@@ -170,6 +190,136 @@ impl d::Host for World {
     }
 }
 
+impl d::KittenHost for World {
+    fn face(&mut self, entity: &String, target: &String) -> Result<()> {
+        self.emit(json!(["face", format!("@{entity}"), format!("@{target}")]));
+        Ok(())
+    }
+    fn animate(&mut self, entity: &String, id: i32) -> Result<()> {
+        // Player.animate is the adapter's own recording.
+        if self.nodes[entity].kind == "player" {
+            self.emit(json!(["animate", id]));
+        } else {
+            self.emit(json!(["animateEntity", format!("@{entity}"), id]));
+        }
+        Ok(())
+    }
+    fn send_chat(&mut self, entity: &String, text: &str) -> Result<()> {
+        self.emit(json!(["sendChat", format!("@{entity}"), text]));
+        Ok(())
+    }
+    fn location(&mut self, entity: &String) -> Result<[i32; 3]> {
+        Ok(self.nodes[entity].at)
+    }
+    fn local_npcs(&mut self, location: [i32; 3], distance: i32) -> Result<Vec<String>> {
+        self.emit(json!(["localNPCs", location, distance]));
+        Ok(self.me().local.clone())
+    }
+    fn name(&mut self, npc: &String) -> Result<String> {
+        Ok(self.nodes[npc].name.clone())
+    }
+    fn walk_to(&mut self, mover: &String, destination: &String) -> Result<()> {
+        self.emit(json!([
+            "find",
+            format!("@{mover}"),
+            format!("@{destination}")
+        ]));
+        self.emit(json!(["walk", format!("@{mover}")]));
+        Ok(())
+    }
+    fn submit_vermin_pulse(&mut self) -> Result<()> {
+        self.emit(json!(["submit", d::VERMIN_DELAY]));
+        self.pulses.push(Pending::Vermin);
+        Ok(())
+    }
+    fn dismiss_familiar(&mut self, familiar: &String) -> Result<()> {
+        self.emit(json!(["familiarDismiss", format!("@{familiar}")]));
+        // owner.getFamiliarManager().setFamiliar(null).
+        let owner = self.nodes[familiar].owner.clone().ok_or(Error::Null)?;
+        self.nodes.get_mut(&owner).unwrap().familiar = None;
+        Ok(())
+    }
+    fn call(&mut self, familiar: &String) -> Result<bool> {
+        self.emit(json!(["call", format!("@{familiar}")]));
+        Ok(true)
+    }
+}
+
+impl d::ViewHost for World {
+    fn held(&mut self) -> Option<String> {
+        self.held.clone()
+    }
+    fn set_held(&mut self, familiar: Option<String>) {
+        self.held = familiar;
+    }
+    fn send_npc_id_dialogue(
+        &mut self,
+        npc_id: i32,
+        expression: rs09_server::world::dialogue::FacialExpression,
+        lines: &[&str],
+    ) -> Result<()> {
+        self.emit(json!(["dialogueId", npc_id, expression.name(), lines]));
+        Ok(())
+    }
+    fn open_named(&mut self, name: &str, familiar: &String) -> Result<()> {
+        self.emit(json!(["openNamed", name, [format!("@{familiar}")]]));
+        Ok(())
+    }
+    fn is_burden_beast(&mut self, familiar: &String) -> Result<bool> {
+        Ok(self.nodes[familiar].kind == "macaw")
+    }
+    fn open_interface(&mut self, familiar: &String) -> Result<()> {
+        self.emit(json!(["openInterface", format!("@{familiar}")]));
+        Ok(())
+    }
+    fn view_animation(&mut self, familiar: &String) -> Result<Option<i32>> {
+        Ok((self.nodes[familiar].kind == "macaw").then_some(d::MACAW_VIEW_ANIMATION))
+    }
+    fn lock(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["lock", format!("@{entity}")]));
+        Ok(())
+    }
+    fn unlock(&mut self, entity: &String) -> Result<()> {
+        self.emit(json!(["unlock", format!("@{entity}")]));
+        Ok(())
+    }
+    fn is_active(&mut self, familiar: &String) -> Result<bool> {
+        Ok(self.nodes[familiar].active)
+    }
+    fn camera(
+        &mut self,
+        player: &String,
+        kind: d::Camera,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+        zoom_speed: i32,
+    ) -> Result<()> {
+        let kind = match kind {
+            d::Camera::Position => "POSITION",
+            d::Camera::Rotation => "ROTATION",
+            d::Camera::Reset => "RESET",
+        };
+        self.emit(json!([
+            "camera",
+            format!("@{player}"),
+            kind,
+            x,
+            y,
+            height,
+            speed,
+            zoom_speed
+        ]));
+        Ok(())
+    }
+    fn submit_view_pulse(&mut self, delay: i32, pulse: d::ViewPulse<String>) -> Result<()> {
+        self.emit(json!(["submit", delay]));
+        self.pulses.push(Pending::View(pulse));
+        Ok(())
+    }
+}
+
 impl d::OptionHost for World {
     type Node = String;
     fn open_dialogue(&mut self, id: i32, npc: &String) -> Result<bool> {
@@ -215,6 +365,9 @@ fn plugin(name: &str) -> Plugin {
         "kyatt" => Plugin::Teleporter(d::Teleporter::Kyatt),
         "graahk" => Plugin::Teleporter(d::Teleporter::Graahk),
         "beaver" => Plugin::Beaver,
+        "kitten" => Plugin::Kitten,
+        "macaw" => Plugin::Macaw,
+        "remoteView" => Plugin::RemoteView,
         other => panic!("{other}"),
     }
 }
@@ -227,12 +380,22 @@ fn ids(plugin: Plugin) -> Vec<i32> {
         Plugin::Teleporter(d::Teleporter::Kyatt) => d::KYATT_DIALOGUE.to_vec(),
         Plugin::Teleporter(d::Teleporter::Graahk) => d::GRAAHK_DIALOGUE.to_vec(),
         Plugin::Beaver => d::BEAVER_DIALOGUE.to_vec(),
+        Plugin::Kitten => d::KITTEN_DIALOGUE.to_vec(),
+        Plugin::Macaw => d::MACAW_DIALOGUE.to_vec(),
+        Plugin::RemoteView => vec![d::dialogue_key(d::REMOTE_VIEW_DIALOGUE)],
     }
 }
 
 type Keys = &'static [(i32, &'static str)];
 
 fn registrations(world: &mut World, class: &str) {
+    if class == "macawNpc" {
+        // MacawNPC.newInstance: definePlugin(new MacawDialogue()), then
+        // the familiar's own newInstance.
+        world.emit(json!(["definePlugin", d::MACAW_CLASS]));
+        world.emit(json!(["familiarNewInstance", "MacawNPC"]));
+        return;
+    }
     let (name, npcs, scenery): (&str, Keys, Keys) = match class {
         "lavaOption" => (d::LAVA_TITAN_OPTION_CLASS, &d::LAVA_TITAN_OPTIONS, &[]),
         "graahkOption" => (d::GRAAHK_OPTION_CLASS, &d::GRAAHK_OPTIONS, &[]),
@@ -278,6 +441,19 @@ pub fn replay(case: &Value) -> Value {
                 room: b("room", false),
                 teleport: b("teleport", true),
                 familiar: s("familiar"),
+                active: b("active", true),
+                name: s("name").unwrap_or_else(|| "null".into()),
+                at: n.get("at").map_or([0, 0, 0], |a| {
+                    let v = |i: usize| a[i].as_i64().unwrap() as i32;
+                    [v(0), v(1), v(2)]
+                }),
+                local: n.get("local").map_or(vec![], |l| {
+                    l.as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_owned())
+                        .collect()
+                }),
             },
         );
     }
@@ -292,6 +468,8 @@ pub fn replay(case: &Value) -> Value {
         trace: vec![],
         stage: 0,
         npc: None,
+        held: None,
+        pulses: vec![],
     };
     let mut current: Option<Plugin> = None;
     let mut out = vec![];
@@ -304,6 +482,7 @@ pub fn replay(case: &Value) -> Value {
                 current = Some(plugin(class));
                 world.stage = 0;
                 world.npc = None;
+                world.held = None;
                 Ok(Value::Null)
             }
             "open" => {
@@ -318,6 +497,9 @@ pub fn replay(case: &Value) -> Value {
                     Plugin::Dismiss => d::dismiss_open(&mut world),
                     Plugin::Teleporter(t) => d::teleporter_open(&mut world, t, &args),
                     Plugin::Beaver => d::beaver_open(&mut world, &args),
+                    Plugin::Kitten => d::kitten_open(&mut world),
+                    Plugin::Macaw => d::macaw_open(&mut world, &args),
+                    Plugin::RemoteView => d::remote_view_open(&mut world, &args),
                 }
                 .map(Value::Bool)
             }
@@ -328,6 +510,9 @@ pub fn replay(case: &Value) -> Value {
                     Plugin::Dismiss => d::dismiss_handle(&mut world, button),
                     Plugin::Teleporter(t) => d::teleporter_handle(&mut world, t, button),
                     Plugin::Beaver => d::beaver_handle(&mut world),
+                    Plugin::Kitten => d::kitten_handle(&mut world, button),
+                    Plugin::Macaw => d::macaw_handle(&mut world, button),
+                    Plugin::RemoteView => d::remote_view_handle(&mut world, button),
                 }
                 .map(Value::Bool)
             }
@@ -346,6 +531,10 @@ pub fn replay(case: &Value) -> Value {
                 }
                 .map(Value::Bool)
             }
+            "pulse" => match world.pulses.remove(0) {
+                Pending::Vermin => d::kitten_vermin_pulse(&mut world).map(Value::Bool),
+                Pending::View(pulse) => d::view_pulse(&mut world, pulse).map(Value::Bool),
+            },
             "key" => Ok(json!(d::dialogue_key(op["name"].as_str().unwrap()))),
             other => panic!("{other}"),
         };

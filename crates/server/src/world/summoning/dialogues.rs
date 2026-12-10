@@ -5,7 +5,9 @@
 //! `LavaTitanOptionPlugin`, `SpiritKyattDialogue` with
 //! `SpiritKyattOptionPlugin` (its scenery options too),
 //! `SpiritGraahkDialogue` with `SpiritGraahkOptionPlugin` and
-//! `SpiritGraahkDialogueFile`, and `BeaverDialogue`.
+//! `SpiritGraahkDialogueFile`, `BeaverDialogue`, and
+//! `content/global/skill/summoning/pet/KittenInteractDialogue` (the pets'
+//! "interact-with", with its chase pulse).
 //!
 //! Each dialogue is its `open(args)` and `handle(interfaceId, buttonId)`
 //! over a [`Host`] that answers for one dialogue plugin instance (its
@@ -619,4 +621,440 @@ pub fn dialogue_key(name: &str) -> i32 {
         .encode_utf16()
         .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
     (1 << 16) | hash
+}
+
+/// `KittenInteractDialogue.getIds()`: the pets' "interact-with".
+pub const KITTEN_DIALOGUE: [i32; 1] = [343823];
+pub const KITTEN_CLASS: &str = "content.global.skill.summoning.pet.KittenInteractDialogue";
+/// `PLAYER_STROKE_ANIMATION`, `KITTEN_STROKE_ANIMATION`.
+pub const PLAYER_STROKE: i32 = 9224;
+pub const KITTEN_STROKE: i32 = 9173;
+/// `new Pulse(5)`: the chase's delay.
+pub const VERMIN_DELAY: i32 = 5;
+
+/// The calls `KittenInteractDialogue` makes beyond the other dialogues'.
+pub trait KittenHost: Host {
+    /// `entity.face(target)`.
+    fn face(&mut self, entity: &Self::Node, target: &Self::Node) -> Result<()>;
+    /// `entity.animate(new Animation(id))`.
+    fn animate(&mut self, entity: &Self::Node, id: i32) -> Result<()>;
+    /// `entity.sendChat(text)`.
+    fn send_chat(&mut self, entity: &Self::Node, text: &str) -> Result<()>;
+    /// `entity.getLocation()`.
+    fn location(&mut self, entity: &Self::Node) -> Result<[i32; 3]>;
+    /// `RegionManager.getLocalNPCs(location, distance)`, in its order.
+    fn local_npcs(&mut self, location: [i32; 3], distance: i32) -> Result<Vec<Self::Node>>;
+    /// `npc.getName()`.
+    fn name(&mut self, npc: &Self::Node) -> Result<String>;
+    /// `Pathfinder.find(mover, destination).walk(mover)`.
+    fn walk_to(&mut self, mover: &Self::Node, destination: &Self::Node) -> Result<()>;
+    /// `GameWorld.getPulser().submit(new Pulse(5) {...})`: the pulse's body
+    /// is [`kitten_vermin_pulse`].
+    fn submit_vermin_pulse(&mut self) -> Result<()>;
+    /// `familiar.dismiss()` (the familiar's own, not the manager's).
+    fn dismiss_familiar(&mut self, familiar: &Self::Node) -> Result<()>;
+    /// `familiar.call()`.
+    fn call(&mut self, familiar: &Self::Node) -> Result<bool>;
+}
+
+/// `Location.getDistance(first, second)`: x and y only.
+pub fn distance(first: [i32; 3], second: [i32; 3]) -> f64 {
+    let dx = first[0].wrapping_sub(second[0]);
+    let dy = first[1].wrapping_sub(second[1]);
+    f64::from(dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy))).sqrt()
+}
+
+/// `player.getFamiliarManager().getFamiliar()` dereferenced.
+fn the_familiar<H: Host>(h: &mut H) -> Result<H::Node> {
+    h.familiar()?.ok_or(Error::Null)
+}
+
+/// `KittenInteractDialogue.open(args)`.
+pub fn kitten_open<H: KittenHost>(h: &mut H) -> Result<bool> {
+    h.send_options(
+        "Interact with Kitten",
+        &["Stroke", "Chase vermin", "Shoo away"],
+    )?;
+    h.set_stage(0);
+    Ok(true)
+}
+
+/// `KittenInteractDialogue.handle(interfaceId, buttonId)`.
+pub fn kitten_handle<H: KittenHost>(h: &mut H, button: i32) -> Result<bool> {
+    match h.stage() {
+        0 => match button {
+            1 => {
+                let player = h.player()?;
+                let familiar = the_familiar(h)?;
+                h.face(&familiar, &player)?;
+                h.animate(&player, PLAYER_STROKE)?;
+                let familiar = the_familiar(h)?;
+                h.animate(&familiar, KITTEN_STROKE)?;
+                let familiar = the_familiar(h)?;
+                h.send_chat(&familiar, "Purr...purr...")?;
+                player_says(h, &["That cat sure loves to be stroked."])?;
+                h.set_stage(99);
+            }
+            2 => chase_vermin(h)?,
+            3 => {
+                h.send_options("Are you sure?", &["Yes I am.", "No I'm not."])?;
+                h.set_stage(560);
+            }
+            _ => {}
+        },
+        560 => match button {
+            1 => {
+                if h.familiar()?.is_some() {
+                    let player = h.player()?;
+                    h.send_chat(&player, "Shoo cat!")?;
+                    // (Pet) player.getFamiliarManager().getFamiliar().
+                    let pet = the_familiar(h)?;
+                    if !h.is_pet(&pet)? {
+                        return Err(Error::Cast);
+                    }
+                    // currentPet.getItemId() is a field of the object the
+                    // cast kept: read before the dismiss, which unbinds it.
+                    let item = h.pet_item_id(&pet)?;
+                    let familiar = the_familiar(h)?;
+                    h.send_chat(&familiar, "Miaow!")?;
+                    let familiar = the_familiar(h)?;
+                    h.dismiss_familiar(&familiar)?;
+                    h.remove_details(item)?;
+                    h.packet_message("The cat has run away.")?;
+                }
+                h.end()?;
+            }
+            2 => h.end()?,
+            _ => {}
+        },
+        99 => {
+            if let Some(familiar) = h.familiar()? {
+                h.send_chat(&familiar, "Miaow!")?;
+            }
+            h.end()?;
+        }
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// "Chase vermin": the local NPC scan, then the chase or the refusal.
+fn chase_vermin<H: KittenHost>(h: &mut H) -> Result<()> {
+    h.end()?;
+    let player = h.player()?;
+    h.send_chat(&player, "Go on puss...kill that rat!")?;
+    let mut cant = true;
+    let mut rat = None;
+    let at = h.location(&player)?;
+    for n in h.local_npcs(at, 10)? {
+        // A name without "rat" clears the flag and the scan goes on.
+        if !h.name(&n)?.contains("rat") {
+            cant = false;
+            continue;
+        }
+        let familiar = the_familiar(h)?;
+        let from = h.location(&familiar)?;
+        if distance(h.location(&n)?, from) < 8.0 {
+            cant = true;
+            rat = Some(n);
+            break;
+        }
+        cant = false;
+    }
+    if !cant {
+        return h.packet_message("Your cat cannot get to its prey.");
+    }
+    let familiar = the_familiar(h)?;
+    h.send_chat(&familiar, "Meeeoooooowwww!")?;
+    let familiar = the_familiar(h)?;
+    // No NPC in the scan leaves `rat` null: `Pathfinder.find` throws on its
+    // location before any search.
+    let rat = rat.ok_or(Error::Null)?;
+    h.walk_to(&familiar, &rat)?;
+    h.send_chat(&rat, "Eeek!")?;
+    h.submit_vermin_pulse()
+}
+
+/// The chase's `Pulse(5).pulse()`: the familiar is called back and the rat
+/// gets away; true (the pulse stops).
+pub fn kitten_vermin_pulse<H: KittenHost>(h: &mut H) -> Result<bool> {
+    let familiar = the_familiar(h)?;
+    h.call(&familiar)?;
+    h.packet_message("The rat manages to get away!")?;
+    Ok(true)
+}
+
+/// `MacawNPC.getIds()`: `MacawDialogue`'s ids (`MacawNPC.this.getIds()`).
+pub const MACAW_DIALOGUE: [i32; 2] = [6851, 6852];
+pub const MACAW_NPC_CLASS: &str = "content.global.skill.summoning.familiar.MacawNPC";
+pub const MACAW_CLASS: &str = "content.global.skill.summoning.familiar.MacawNPC$MacawDialogue";
+pub const REMOTE_VIEW_CLASS: &str = "content.global.skill.summoning.familiar.RemoteViewDialogue";
+/// `RemoteViewer.DIALOGUE_NAME`.
+pub const REMOTE_VIEW_DIALOGUE: &str = "remote-view";
+/// `RemoteViewer.HEIGHT`.
+pub const VIEW_HEIGHT: i32 = 1000;
+/// `MacawNPC.getViewAnimation()`: `Animation.create(8013)`.
+pub const MACAW_VIEW_ANIMATION: i32 = 8013;
+/// `new Pulse(5)` before the view, `new Pulse(13)` before the reset.
+pub const VIEW_DELAY: i32 = 5;
+pub const RESET_DELAY: i32 = 13;
+
+/// `RemoteViewer.ViewType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewType {
+    North,
+    East,
+    South,
+    West,
+    StraightUp,
+}
+impl ViewType {
+    /// `ViewType.values()`.
+    pub const VALUES: [ViewType; 5] = [
+        ViewType::North,
+        ViewType::East,
+        ViewType::South,
+        ViewType::West,
+        ViewType::StraightUp,
+    ];
+    /// `name().toLowerCase()`.
+    pub fn lower_name(self) -> &'static str {
+        match self {
+            ViewType::North => "north",
+            ViewType::East => "east",
+            ViewType::South => "south",
+            ViewType::West => "west",
+            ViewType::StraightUp => "straight_up",
+        }
+    }
+    /// The step of the type's `Direction`: EAST is built with
+    /// `Direction.WEST` and WEST with `Direction.EAST`, as the original
+    /// declares them; STRAIGHT_UP has none.
+    pub fn step(self) -> Option<(i32, i32)> {
+        match self {
+            ViewType::North => Some((0, 1)),
+            ViewType::East => Some((-1, 0)),
+            ViewType::South => Some((0, -1)),
+            ViewType::West => Some((1, 0)),
+            ViewType::StraightUp => None,
+        }
+    }
+    /// `getLocationTransform(player)`: ten steps of the direction from the
+    /// player's location, or the location itself.
+    pub fn location_transform(self, [x, y, z]: [i32; 3]) -> [i32; 3] {
+        match self.step() {
+            Some((dx, dy)) => [x + dx * 10, y + dy * 10, z],
+            None => [x, y, z],
+        }
+    }
+}
+
+/// `CameraContext.CameraType` of the three packets the viewer sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Camera {
+    Position,
+    Rotation,
+    Reset,
+}
+
+/// One `RemoteViewer`: its player, familiar, animation and type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Viewer<N> {
+    pub player: N,
+    pub familiar: N,
+    pub animation: Option<i32>,
+    pub kind: ViewType,
+}
+
+/// Which of the viewer's pulses a submitted pulse runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ViewPulse<N> {
+    /// `startViewing`'s `Pulse(5)`: `view()`.
+    View(Viewer<N>),
+    /// `view`'s `Pulse(13)`: `reset()`.
+    Reset(Viewer<N>),
+}
+
+/// The calls `MacawDialogue`, `RemoteViewDialogue` and `RemoteViewer` make
+/// beyond the kitten's.
+pub trait ViewHost: KittenHost {
+    /// The dialogue's own `familiar` field (not `npc`).
+    fn held(&mut self) -> Option<Self::Node>;
+    fn set_held(&mut self, familiar: Option<Self::Node>);
+    /// `interpreter.sendDialogues(npcId, expression, messages)`.
+    fn send_npc_id_dialogue(
+        &mut self,
+        npc_id: i32,
+        expression: FacialExpression,
+        lines: &[&str],
+    ) -> Result<()>;
+    /// `player.getDialogueInterpreter().open(name, familiar)`.
+    fn open_named(&mut self, name: &str, familiar: &Self::Node) -> Result<()>;
+    /// `familiar instanceof BurdenBeast`.
+    fn is_burden_beast(&mut self, familiar: &Self::Node) -> Result<bool>;
+    /// `BurdenBeast.openInterface()`.
+    fn open_interface(&mut self, familiar: &Self::Node) -> Result<()>;
+    /// `Familiar.getViewAnimation()` (`None`: null).
+    fn view_animation(&mut self, familiar: &Self::Node) -> Result<Option<i32>>;
+    /// `entity.lock()` and `entity.unlock()`.
+    fn lock(&mut self, entity: &Self::Node) -> Result<()>;
+    fn unlock(&mut self, entity: &Self::Node) -> Result<()>;
+    /// `familiar.isActive()`.
+    fn is_active(&mut self, familiar: &Self::Node) -> Result<bool>;
+    /// `PacketRepository.send(CameraViewPacket.class, new CameraContext(player,
+    /// type, x, y, height, speed, zoomSpeed))`.
+    #[allow(clippy::too_many_arguments)]
+    fn camera(
+        &mut self,
+        player: &Self::Node,
+        kind: Camera,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+        zoom_speed: i32,
+    ) -> Result<()>;
+    /// `GameWorld.getPulser().submit(new Pulse(delay) {...})`: the pulse's
+    /// body is [`view_pulse`].
+    fn submit_view_pulse(&mut self, delay: i32, pulse: ViewPulse<Self::Node>) -> Result<()>;
+}
+
+/// `familiar = (Familiar) args[0]`.
+fn take_familiar<H: ViewHost>(h: &mut H, args: &[H::Node]) -> Result<H::Node> {
+    let familiar = args.first().cloned().ok_or(Error::Index)?;
+    if !h.is_familiar(&familiar)? {
+        return Err(Error::Cast);
+    }
+    h.set_held(Some(familiar.clone()));
+    Ok(familiar)
+}
+
+/// `MacawDialogue.open(args)`.
+pub fn macaw_open<H: ViewHost>(h: &mut H, args: &[H::Node]) -> Result<bool> {
+    take_familiar(h, args)?;
+    h.send_options("Select an Option", &["Chat", "Remote view", "Withdraw"])?;
+    Ok(true)
+}
+
+/// `MacawDialogue.handle(interfaceId, buttonId)`.
+pub fn macaw_handle<H: ViewHost>(h: &mut H, button: i32) -> Result<bool> {
+    match h.stage() {
+        0 => match button {
+            1 => {
+                // npc(...) with a null `npc` field: getIds()[0], 6851
+                // (FRIENDLY, under 8591).
+                h.send_npc_id_dialogue(
+                    MACAW_DIALOGUE[0],
+                    FacialExpression::Friendly,
+                    &["Awh! Gimme the rum! Gimme the rum!"],
+                )?;
+                h.set_stage(1);
+            }
+            2 => {
+                h.end()?;
+                // RemoteViewer.openDialogue(player, familiar).
+                let familiar = h.held().ok_or(Error::Null)?;
+                h.open_named(REMOTE_VIEW_DIALOGUE, &familiar)?;
+            }
+            3 => {
+                h.end()?;
+                let familiar = h.held().ok_or(Error::Null)?;
+                if !h.is_burden_beast(&familiar)? {
+                    return Err(Error::Cast);
+                }
+                h.open_interface(&familiar)?;
+            }
+            _ => {}
+        },
+        1 => {
+            player_says(
+                h,
+                &[
+                    " I don't think you'll like the stuff. Besides, I think there",
+                    "is a law about feeding birds alcohol.",
+                ],
+            )?;
+            h.set_stage(2);
+        }
+        2 => h.end()?,
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// `RemoteViewDialogue.open(args)`.
+pub fn remote_view_open<H: ViewHost>(h: &mut H, args: &[H::Node]) -> Result<bool> {
+    take_familiar(h, args)?;
+    h.send_options(
+        "Select an Option",
+        &["North", "East", "South", "West", "Straight up"],
+    )?;
+    Ok(true)
+}
+
+/// `RemoteViewDialogue.handle(interfaceId, buttonId)`: `end()`, then
+/// `RemoteViewer.create(player, familiar, familiar.getViewAnimation(),
+/// ViewType.values()[-1 + buttonId]).startViewing()`.
+pub fn remote_view_handle<H: ViewHost>(h: &mut H, button: i32) -> Result<bool> {
+    h.end()?;
+    let player = h.player()?;
+    let familiar = h.held().ok_or(Error::Null)?;
+    let animation = h.view_animation(&familiar)?;
+    let kind = usize::try_from(button - 1)
+        .ok()
+        .and_then(|i| ViewType::VALUES.get(i).copied())
+        .ok_or(Error::Index)?;
+    start_viewing(
+        h,
+        Viewer {
+            player,
+            familiar,
+            animation,
+            kind,
+        },
+    )?;
+    Ok(true)
+}
+
+/// `RemoteViewer.startViewing()`.
+pub fn start_viewing<H: ViewHost>(h: &mut H, viewer: Viewer<H::Node>) -> Result<()> {
+    h.lock(&viewer.player)?;
+    // familiar.animate(animation): a null animation is the binding's to
+    // refuse (no ported familiar but the macaw reaches this).
+    let animation = viewer.animation.ok_or_else(|| {
+        Error::Binding("RemoteViewer with a null view animation (Entity.animate(null))".into())
+    })?;
+    h.animate(&viewer.familiar, animation)?;
+    let name = h.name(&viewer.familiar)?.to_lowercase();
+    let whither = if viewer.kind == ViewType::StraightUp {
+        "directly up".to_owned()
+    } else {
+        format!("to the {}", viewer.kind.lower_name())
+    };
+    h.packet_message(&format!("You send the {name} to fly {whither}..."))?;
+    h.submit_view_pulse(VIEW_DELAY, ViewPulse::View(viewer))
+}
+
+/// A viewer pulse's body: `view()` or `reset()`; true (the pulse stops).
+pub fn view_pulse<H: ViewHost>(h: &mut H, pulse: ViewPulse<H::Node>) -> Result<bool> {
+    match pulse {
+        ViewPulse::View(viewer) => {
+            // canView(): the familiar is active.
+            if !h.is_active(&viewer.familiar)? {
+                return Ok(true);
+            }
+            // sendCamera(0, 0, 0, 0): every type's offsets are zero.
+            let at = h.location(&viewer.player)?;
+            let [x, y, _] = viewer.kind.location_transform(at);
+            h.camera(&viewer.player, Camera::Position, x, y, VIEW_HEIGHT, 1, 100)?;
+            h.camera(&viewer.player, Camera::Rotation, x, y, VIEW_HEIGHT, 1, 90)?;
+            h.submit_view_pulse(RESET_DELAY, ViewPulse::Reset(viewer))?;
+        }
+        ViewPulse::Reset(viewer) => {
+            h.call(&viewer.familiar)?;
+            h.unlock(&viewer.player)?;
+            h.camera(&viewer.player, Camera::Reset, 0, 0, VIEW_HEIGHT, 1, 100)?;
+        }
+    }
+    Ok(true)
 }

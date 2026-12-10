@@ -6,10 +6,13 @@ import content.global.skill.summoning.familiar.Familiar;
 import content.global.skill.summoning.familiar.FamiliarDialoguePlugin;
 import content.global.skill.summoning.familiar.LavaTitanDialogue;
 import content.global.skill.summoning.familiar.LavaTitanOptionPlugin;
+import content.global.skill.summoning.familiar.MacawNPC;
+import content.global.skill.summoning.familiar.RemoteViewDialogue;
 import content.global.skill.summoning.familiar.SpiritGraahkDialogue;
 import content.global.skill.summoning.familiar.SpiritGraahkOptionPlugin;
 import content.global.skill.summoning.familiar.SpiritKyattDialogue;
 import content.global.skill.summoning.familiar.SpiritKyattOptionPlugin;
+import content.global.skill.summoning.pet.KittenInteractDialogue;
 import content.global.skill.summoning.pet.Pet;
 import core.game.dialogue.DialogueInterpreter;
 import core.game.dialogue.DialoguePlugin;
@@ -56,6 +59,9 @@ public final class Oracle {
             case "kyatt": return new SpiritKyattDialogue(player);
             case "graahk": return new SpiritGraahkDialogue(player);
             case "beaver": return new BeaverDialogue(player);
+            case "kitten": return new KittenInteractDialogue(player);
+            case "macaw": return new MacawNPC().new MacawDialogue(player);
+            case "remoteView": return new RemoteViewDialogue(player);
             default: throw new IllegalArgumentException(name);
         }
     }
@@ -75,6 +81,9 @@ public final class Oracle {
         nodes.clear();
         W.draws = new JSONArray();
         W.draws.addAll((JSONArray) state.get("draws"));
+        W.local.clear();
+        W.pulses.clear();
+        W.ticks = state.get("ticks") == null ? 0 : num(state.get("ticks"));
         JSONObject declared = (JSONObject) state.get("nodes");
         for (Object k : new TreeMap<>(declared).keySet()) {
             JSONObject n = (JSONObject) declared.get(k);
@@ -92,6 +101,12 @@ public final class Oracle {
                     break;
                 }
                 case "npc": node = new NPC(key, id); break;
+                case "macaw": {
+                    MacawNPC macaw = new MacawNPC(null, id);
+                    macaw.key = key;
+                    node = macaw;
+                    break;
+                }
                 case "scenery": node = new Scenery(key, id); break;
                 default: throw new IllegalArgumentException(kind);
             }
@@ -107,6 +122,15 @@ public final class Oracle {
                 if (n.get("teleport") != null) p.teleportAllowed = (Boolean) n.get("teleport");
                 if (n.get("familiar") != null) p.getFamiliarManager().familiar = (Familiar) nodes.get((String) n.get("familiar"));
             }
+            if (node instanceof NPC && n.get("name") != null) ((NPC) node).name = (String) n.get("name");
+            if (node instanceof core.game.node.entity.Entity && n.get("at") != null) {
+                JSONArray at = (JSONArray) n.get("at");
+                ((core.game.node.entity.Entity) node).location = new core.game.world.map.Location(num(at.get(0)), num(at.get(1)), num(at.get(2)));
+            }
+            if (node instanceof Player && n.get("local") != null) {
+                for (Object l : (JSONArray) n.get("local")) W.local.add((NPC) nodes.get((String) l));
+            }
+            if (node instanceof Familiar && n.get("active") != null) ((Familiar) node).active = (Boolean) n.get("active");
             if (node instanceof Familiar && n.get("owner") != null) ((Familiar) node).owner = (Player) nodes.get((String) n.get("owner"));
         }
         Player player = (Player) nodes.get("p");
@@ -140,10 +164,14 @@ public final class Oracle {
                         break;
                     }
                     case "register":
-                        handler((String) op.get("class")).newInstance(null);
+                        if ("macawNpc".equals(op.get("class"))) new MacawNPC().newInstance(null);
+                        else handler((String) op.get("class")).newInstance(null);
                         break;
                     case "option":
                         value = handler((String) op.get("class")).handle(player, nodes.get((String) op.get("node")), (String) op.get("option"));
+                        break;
+                    case "pulse":
+                        value = W.pulses.remove(0).pulse();
                         break;
                     case "key":
                         value = DialogueInterpreter.getDialogueKey((String) op.get("name"));

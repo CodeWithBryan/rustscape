@@ -33,3 +33,13 @@ label = "spirit graahk, Summoning 60"
 familiar = true
 skills = [[23, 60]]
 reach = ["Teleport"]
+
+# MacawNPC's MacawDialogue (opened by the macaw's "Interact"): Chat, Remote view (RemoteViewDialogue's five directions,
+# each a RemoteViewer that locks the player for 18 ticks) and Withdraw (the beast of burden's interface).
+[[target]]
+npc = 6851
+at = [3226, 3146, 0]
+label = "macaw"
+familiar = true
+skills = [[23, 99]]
+reach = ["Gimme the rum!", "Straight up"]

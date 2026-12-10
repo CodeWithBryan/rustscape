@@ -2,7 +2,9 @@
 //! (`world::summoning::dialogues`, corpus `fixtures/summoning-dialogues`):
 //! native DialoguePlugins whose bodies are the library's
 //! (`FamiliarDialoguePlugin`, `DismissDialoguePlugin`, `LavaTitanDialogue`,
-//! `SpiritKyattDialogue`, `SpiritGraahkDialogue`, `BeaverDialogue`),
+//! `SpiritKyattDialogue`, `SpiritGraahkDialogue`, `BeaverDialogue`,
+//! `KittenInteractDialogue` with its chase pulse, `MacawNPC$MacawDialogue`,
+//! `RemoteViewDialogue` with `RemoteViewer`'s pulses: [`Live::familiar_dialogue_pulses`]),
 //! `SpiritGraahkDialogueFile` on the native DialogueLabeller, and the
 //! option plugins' handlers on the NPC and scenery definitions
 //! (`LavaTitanOptionPlugin`, `SpiritGraahkOptionPlugin`,
@@ -41,6 +43,8 @@ fn dialogue_error(e: Error) -> d::Error {
 struct Talk<'a> {
     live: &'a mut Live,
     this: &'a Plugin<Live>,
+    /// The plugin's own `familiar` field (MacawDialogue, RemoteViewDialogue).
+    held: &'a std::sync::Mutex<Option<P>>,
 }
 impl Talk<'_> {
     fn me(&self) -> Result<P> {
@@ -179,6 +183,245 @@ impl sd::Host for Talk<'_> {
     }
 }
 
+impl sd::KittenHost for Talk<'_> {
+    fn face(&mut self, entity: &P, target: &P) -> Result<()> {
+        fm::Host::face(self.live, entity, Some(target)).map_err(fail)
+    }
+    fn animate(&mut self, entity: &P, id: i32) -> Result<()> {
+        fm::Host::animate(self.live, entity, id).map_err(fail)
+    }
+    fn send_chat(&mut self, entity: &P, text: &str) -> Result<()> {
+        if self.live.inner.players.contains_key(&entity.node()) {
+            // `player.sendChat(text)`: the ForceChat mask.
+            return self
+                .live
+                .inner
+                .canonical(entity)
+                .player
+                .masks()
+                .force_chat(text)
+                .map(|_| ())
+                .map_err(fail);
+        }
+        self.live
+            .npc_chat(entity.node(), text.to_owned())
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn location(&mut self, entity: &P) -> Result<[i32; 3]> {
+        let at = self
+            .live
+            .inner
+            .state
+            .node_location(entity.node())
+            .map_err(fail)?
+            .ok_or(Error::Null)?;
+        Ok(at.coordinates())
+    }
+    fn local_npcs(&mut self, [x, y, z]: [i32; 3], distance: i32) -> Result<Vec<P>> {
+        let nodes = self
+            .live
+            .local(
+                doors::Location::new(x, y, z),
+                distance,
+                crate::world::entity_regions::Select::Npcs,
+            )
+            .map_err(fail)?;
+        Ok(nodes.into_iter().map(P).collect())
+    }
+    fn name(&mut self, npc: &P) -> Result<String> {
+        fm::Host::name(self.live, npc)
+            .map_err(fail)?
+            .ok_or(Error::Null)
+    }
+    fn walk_to(&mut self, mover: &P, destination: &P) -> Result<()> {
+        // Pathfinder.find(mover, destination) (SMART, near), then walk.
+        let (from, to) = (mover.node(), destination.node());
+        self.live
+            .with_walk(|world| {
+                let path = world.find_node_path(from, to)?;
+                world.walk_path(from, path)
+            })
+            .map_err(fail)
+    }
+    fn submit_vermin_pulse(&mut self) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(5) {...}): due five ticks on.
+        let p = self.me()?;
+        let due = self.live.inner.ticks + sd::VERMIN_DELAY;
+        self.live
+            .inner
+            .familiars
+            .dialogue_pulses
+            .push((p, due, Pending::Vermin));
+        Ok(())
+    }
+    fn dismiss_familiar(&mut self, familiar: &P) -> Result<()> {
+        let familiar = self
+            .live
+            .familiar_of_npc(familiar.node())
+            .ok_or(Error::Null)?;
+        familiar.dismiss(self.live).map_err(fail)
+    }
+    fn call(&mut self, familiar: &P) -> Result<bool> {
+        let familiar = self
+            .live
+            .familiar_of_npc(familiar.node())
+            .ok_or(Error::Null)?;
+        familiar.call(self.live).map_err(fail)
+    }
+}
+
+impl sd::ViewHost for Talk<'_> {
+    fn held(&mut self) -> Option<P> {
+        self.held.lock().map(|h| h.clone()).unwrap_or(None)
+    }
+    fn set_held(&mut self, familiar: Option<P>) {
+        if let Ok(mut held) = self.held.lock() {
+            *held = familiar;
+        }
+    }
+    fn send_npc_id_dialogue(
+        &mut self,
+        npc_id: i32,
+        expression: d::FacialExpression,
+        lines: &[&str],
+    ) -> Result<()> {
+        // interpreter.sendDialogues(npcId, expression, messages).
+        let lines = crate::world::content::java_plugin::lines(lines);
+        let interpreter = self.this.interpreter().ok_or(Error::Null)?;
+        interpreter
+            .send_dialogues(
+                self.live,
+                npc_id,
+                d::FacialExpression::or_unset(Some(expression)),
+                false,
+                &lines,
+            )
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn open_named(&mut self, name: &str, familiar: &P) -> Result<()> {
+        let p = self.me()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let name: Vec<u16> = name.encode_utf16().collect();
+        let opened = interpreter.open_named(self.live, Some(&name), &[Arg::Npc(familiar.clone())]);
+        self.live.inner.drain(&p);
+        opened.map(|_| ()).map_err(fail)
+    }
+    fn is_burden_beast(&mut self, familiar: &P) -> Result<bool> {
+        Ok(self
+            .live
+            .familiar_of_npc(familiar.node())
+            .is_some_and(|f| f.is_burden_beast()))
+    }
+    fn open_interface(&mut self, familiar: &P) -> Result<()> {
+        let familiar = self
+            .live
+            .familiar_of_npc(familiar.node())
+            .ok_or(Error::Null)?;
+        familiar.open_interface(self.live).map_err(fail)
+    }
+    fn view_animation(&mut self, familiar: &P) -> Result<Option<i32>> {
+        // Familiar.getViewAnimation(): null but for MacawNPC's override.
+        let familiar = self
+            .live
+            .familiar_of_npc(familiar.node())
+            .ok_or(Error::Null)?;
+        let macaw = matches!(
+            familiar.class(),
+            super::Class::Content(crate::world::summoning::specials::Class::Macaw)
+        );
+        Ok(macaw.then_some(sd::MACAW_VIEW_ANIMATION))
+    }
+    fn lock(&mut self, entity: &P) -> Result<()> {
+        // Entity.lock(): locks.lock() (Integer.MAX_VALUE - ticks).
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&entity.0).map_err(fail)?;
+        locks
+            .lock_forever(state, &mut crate::world::action_locks::Clock)
+            .map_err(fail)
+    }
+    fn unlock(&mut self, entity: &P) -> Result<()> {
+        let state = &mut self.live.inner.state;
+        state.locks(&entity.0).map_err(fail)?.unlock();
+        Ok(())
+    }
+    fn is_active(&mut self, familiar: &P) -> Result<bool> {
+        Ok(self.live.inner.node_active(familiar.node()))
+    }
+    fn camera(
+        &mut self,
+        player: &P,
+        kind: sd::Camera,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+        zoom_speed: i32,
+    ) -> Result<()> {
+        use crate::world::command_packets as packets;
+        let kind = match kind {
+            sd::Camera::Position => packets::CameraType::Position,
+            sd::Camera::Rotation => packets::CameraType::Rotation,
+            sd::Camera::Reset => packets::CameraType::Reset,
+        };
+        let counter = self
+            .live
+            .inner
+            .canonical(player)
+            .player
+            .manager()
+            .packet_count(1);
+        let last_scene = self
+            .live
+            .inner
+            .state
+            .actor(player.node())
+            .map_err(fail)?
+            .queue
+            .state
+            .read()
+            .entity
+            .last_scene
+            .as_ref()
+            .map(doors::Location::coordinates);
+        let frame = packets::camera(
+            packets::Camera {
+                kind,
+                x,
+                y,
+                height,
+                speed,
+                zoom_speed,
+            },
+            counter,
+            last_scene,
+        )
+        .map_err(fail)?;
+        self.live.inner.queue_native(player, frame);
+        Ok(())
+    }
+    fn submit_view_pulse(&mut self, delay: i32, pulse: sd::ViewPulse<P>) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(delay) {...}).
+        let p = self.me()?;
+        let due = self.live.inner.ticks + delay;
+        self.live
+            .inner
+            .familiars
+            .dialogue_pulses
+            .push((p, due, Pending::View(pulse)));
+        Ok(())
+    }
+}
+
+/// A world pulse a familiar dialogue submitted.
+pub enum Pending {
+    /// KittenInteractDialogue's chase `Pulse(5)`.
+    Vermin,
+    /// RemoteViewer's `Pulse(5)` (view) or `Pulse(13)` (reset).
+    View(sd::ViewPulse<P>),
+}
+
 /// `SpiritGraahkDialogueFile` on the native DialogueLabeller.
 pub struct GraahkFile;
 impl Conversation<Live> for GraahkFile {
@@ -217,15 +460,21 @@ pub enum Kind {
     Dismiss,
     Teleporter(Teleporter),
     Beaver,
+    Kitten,
+    Macaw,
+    RemoteView,
 }
 impl Kind {
-    pub const ALL: [Kind; 6] = [
+    pub const ALL: [Kind; 9] = [
         Kind::Familiar,
         Kind::Dismiss,
         Kind::Teleporter(Teleporter::LavaTitan),
         Kind::Teleporter(Teleporter::Kyatt),
         Kind::Teleporter(Teleporter::Graahk),
         Kind::Beaver,
+        Kind::Kitten,
+        Kind::Macaw,
+        Kind::RemoteView,
     ];
     pub fn class(self) -> &'static str {
         match self {
@@ -235,10 +484,23 @@ impl Kind {
             Kind::Teleporter(Teleporter::Kyatt) => sd::KYATT_CLASS,
             Kind::Teleporter(Teleporter::Graahk) => sd::GRAAHK_CLASS,
             Kind::Beaver => sd::BEAVER_CLASS,
+            Kind::Kitten => sd::KITTEN_CLASS,
+            Kind::Macaw => sd::MACAW_CLASS,
+            Kind::RemoteView => sd::REMOTE_VIEW_CLASS,
         }
     }
     fn simple(self) -> &'static str {
-        self.class().rsplit('.').next().unwrap_or("")
+        // getSimpleName(): an inner class's own name.
+        let name = self.class().rsplit('.').next().unwrap_or("");
+        name.rsplit('$').next().unwrap_or(name)
+    }
+    /// The class whose scan entry registers the dialogue: MacawDialogue is
+    /// defined by `MacawNPC.newInstance`.
+    fn scanned(self) -> &'static str {
+        match self {
+            Kind::Macaw => sd::MACAW_NPC_CLASS,
+            other => other.class(),
+        }
     }
     fn ids(self) -> Vec<i32> {
         match self {
@@ -248,12 +510,20 @@ impl Kind {
             Kind::Teleporter(Teleporter::Kyatt) => sd::KYATT_DIALOGUE.to_vec(),
             Kind::Teleporter(Teleporter::Graahk) => sd::GRAAHK_DIALOGUE.to_vec(),
             Kind::Beaver => sd::BEAVER_DIALOGUE.to_vec(),
+            Kind::Kitten => sd::KITTEN_DIALOGUE.to_vec(),
+            Kind::Macaw => sd::MACAW_DIALOGUE.to_vec(),
+            Kind::RemoteView => vec![sd::dialogue_key(sd::REMOTE_VIEW_DIALOGUE)],
         }
     }
 }
 
-/// A familiar dialogue plugin.
-pub struct FamiliarTalk(pub Kind);
+/// A familiar dialogue plugin: its kind and its own `familiar` field.
+pub struct FamiliarTalk(pub Kind, pub std::sync::Mutex<Option<P>>);
+impl FamiliarTalk {
+    pub fn new(kind: Kind) -> Self {
+        FamiliarTalk(kind, std::sync::Mutex::new(None))
+    }
+}
 impl PluginBody<Live> for FamiliarTalk {
     fn class_name(&self) -> &str {
         self.0.simple()
@@ -267,9 +537,24 @@ impl PluginBody<Live> for FamiliarTalk {
         _: &Plugin<Live>,
         player: Option<d::NodeHandle>,
     ) -> d::Result<Option<Plugin<Live>>> {
-        Plugin::new(host, player, FamiliarTalk(self.0)).map(Some)
+        Plugin::new(host, player, FamiliarTalk::new(self.0)).map(Some)
     }
     fn open(&self, host: &mut Live, this: &Plugin<Live>, args: &[Arg<Live>]) -> d::Result<bool> {
+        if matches!(self.0, Kind::Kitten | Kind::Dismiss) {
+            // KittenInteractDialogue and DismissDialoguePlugin read no
+            // argument (opened without one, the interpreter hands them the
+            // key).
+            let mut talk = Talk {
+                live: host,
+                this,
+                held: &self.1,
+            };
+            return match self.0 {
+                Kind::Kitten => sd::kitten_open(&mut talk),
+                _ => sd::dismiss_open(&mut talk),
+            }
+            .map_err(dialogue_error);
+        }
         // `(NPC) args[i]`: an NPC argument (another kind is the cast's
         // ClassCastException; a null one is not passed by this world).
         let mut npcs = vec![];
@@ -284,22 +569,36 @@ impl PluginBody<Live> for FamiliarTalk {
                 _ => return Err(d::Error::Cast),
             }
         }
-        let mut talk = Talk { live: host, this };
+        let mut talk = Talk {
+            live: host,
+            this,
+            held: &self.1,
+        };
         match self.0 {
             Kind::Familiar => sd::familiar_open(&mut talk, &npcs),
             Kind::Dismiss => sd::dismiss_open(&mut talk),
             Kind::Teleporter(t) => sd::teleporter_open(&mut talk, t, &npcs),
             Kind::Beaver => sd::beaver_open(&mut talk, &npcs),
+            Kind::Kitten => sd::kitten_open(&mut talk),
+            Kind::Macaw => sd::macaw_open(&mut talk, &npcs),
+            Kind::RemoteView => sd::remote_view_open(&mut talk, &npcs),
         }
         .map_err(dialogue_error)
     }
     fn handle(&self, host: &mut Live, this: &Plugin<Live>, _: i32, button: i32) -> d::Result<bool> {
-        let mut talk = Talk { live: host, this };
+        let mut talk = Talk {
+            live: host,
+            this,
+            held: &self.1,
+        };
         match self.0 {
             Kind::Familiar => sd::familiar_handle(&mut talk),
             Kind::Dismiss => sd::dismiss_handle(&mut talk, button),
             Kind::Teleporter(t) => sd::teleporter_handle(&mut talk, t, button),
             Kind::Beaver => sd::beaver_handle(&mut talk),
+            Kind::Kitten => sd::kitten_handle(&mut talk, button),
+            Kind::Macaw => sd::macaw_handle(&mut talk, button),
+            Kind::RemoteView => sd::remote_view_handle(&mut talk, button),
         }
         .map_err(dialogue_error)
     }
@@ -411,10 +710,10 @@ impl Live {
         let scanned = crate::startup::scan::section("scan.initializable");
         let registry = self.round.talk.registry.clone();
         for kind in Kind::ALL {
-            if !scanned.contains(&kind.class()) {
+            if !scanned.contains(&kind.scanned()) {
                 continue;
             }
-            Plugin::prototype(FamiliarTalk(kind))
+            Plugin::prototype(FamiliarTalk::new(kind))
                 .init(self, &registry)
                 .map_err(|e| format!("{}: {e:?}", kind.class()))?;
         }
@@ -442,6 +741,48 @@ impl Live {
             }
         }
         Ok(())
+    }
+
+    /// The familiar dialogues' world pulses due this tick:
+    /// KittenInteractDialogue's chase `Pulse(5)` (the familiar is called
+    /// back and the rat gets away) and RemoteViewer's view and reset. A
+    /// player gone drops the pulse; a failing body is logged.
+    pub fn familiar_dialogue_pulses(&mut self) {
+        let now = self.inner.ticks;
+        let (due, later): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.inner.familiars.dialogue_pulses)
+                .into_iter()
+                .partition(|(_, at, _)| *at <= now);
+        self.inner.familiars.dialogue_pulses.extend(later);
+        for (p, _, pending) in due {
+            if !self.inner.players.contains_key(&p.node()) {
+                continue;
+            }
+            let kind = match pending {
+                Pending::Vermin => Kind::Kitten,
+                Pending::View(_) => Kind::RemoteView,
+            };
+            let held = std::sync::Mutex::new(None);
+            let result = match Plugin::new(self, Some(p.0.clone()), FamiliarTalk::new(kind)) {
+                Ok(this) => {
+                    let mut talk = Talk {
+                        live: self,
+                        this: &this,
+                        held: &held,
+                    };
+                    match pending {
+                        Pending::Vermin => sd::kitten_vermin_pulse(&mut talk).map(|_| ()),
+                        Pending::View(pulse) => sd::view_pulse(&mut talk, pulse).map(|_| ()),
+                    }
+                }
+                Err(e) => Err(fail(e)),
+            };
+            self.inner.drain(&p);
+            if let Err(e) = result {
+                self.inner
+                    .log_line(format!("{} pulse: {e:?}", kind.simple()));
+            }
+        }
     }
 
     /// Whether a content NPC handler class is one of these option plugins.

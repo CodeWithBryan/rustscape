@@ -9,6 +9,14 @@ public final class DialogueInterpreter {
         W.emit("dialogue", who, expression == null ? null : expression.name(), W.list((Object[]) messages));
         return null;
     }
+    public Object sendDialogues(int npcId, FacialExpression expression, String... messages) {
+        W.emit("dialogueId", npcId, expression == null ? null : expression.name(), W.list((Object[]) messages));
+        return null;
+    }
+    public boolean open(String name, Object... args) {
+        W.emit("openNamed", name, W.keys(args));
+        return true;
+    }
     public Object sendOptions(Object title, String... options) {
         W.emit("options", title, W.list((Object[]) options));
         return null;

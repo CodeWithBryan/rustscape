@@ -4,6 +4,7 @@ import oracle.W;
 public final class FamiliarManager {
     public Familiar familiar;
     public Familiar getFamiliar() { return familiar; }
+    public boolean hasFamiliar() { return familiar != null; }
     public void removeDetails(int itemId) { W.emit("removeDetails", itemId); }
     public void dismiss() { W.emit("dismiss"); }
 }

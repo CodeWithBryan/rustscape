@@ -5,6 +5,12 @@ import org.json.simple.JSONArray;
 public final class W {
     public static JSONArray trace;
     public static JSONArray draws;
+    /** RegionManager.getLocalNPCs's answer. */
+    public static java.util.List<core.game.node.entity.npc.NPC> local = new java.util.ArrayList<>();
+    /** The pulses submitted, in order. */
+    public static java.util.List<core.game.system.task.Pulse> pulses = new java.util.ArrayList<>();
+    /** GameWorld.getTicks's answer. */
+    public static int ticks;
     @SuppressWarnings("unchecked")
     public static void emit(String name, Object... args) {
         JSONArray row = new JSONArray();

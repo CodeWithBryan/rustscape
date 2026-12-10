@@ -192,3 +192,197 @@ pub(super) async fn carved_turnip_scenario(address: std::net::SocketAddr, saves:
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// KittenInteractDialogue (`kittentalk`, docs/summoning-dialogues.md): a
+/// kitten dropped in Lumbridge's courtyard; its "Interact-with" (the
+/// fourth option) opens the three options. "Stroke" sends the player's line
+/// and its continue ends the dialogue; "Chase vermin" with no NPC named
+/// "...rat..." in reach answers "Your cat cannot get to its prey."; "Shoo
+/// away", "Yes I am." dismisses the kitten for good ("The cat has run
+/// away.").
+pub(super) async fn kitten_talk_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "kittentalk",
+        [3222, 3218, 0],
+        &[(0, 1555, 1)],
+    );
+    let mut one = enter(address, "kittentalk").await;
+    let shown = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let slot = one.slot_of(93, 1555).expect("the kitten in the inventory");
+    one.send(item_option5(1555, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the kitten dropped", |c| {
+        c.slot_of(93, 1555).is_none() && !nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    async fn interact(one: &mut Client, shown: impl Fn(&Client, usize, &str) -> bool) {
+        let kitten = nearest_npcs(one, &[761])[0].0;
+        let from = one.texts.len();
+        one.send(rs09_protocol::game::menu::npc_option(3, kitten as i32).unwrap())
+            .await;
+        one.until_pinging(Duration::from_secs(15), "the kitten's options", |c| {
+            shown(c, from, "Chase vermin")
+        })
+        .await;
+    }
+
+    // Stroke.
+    interact(&mut one, shown).await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the stroke line", |c| {
+        shown(c, from, "That cat sure loves to be stroked.")
+    })
+    .await;
+    one.send(continue_option(64, 5)).await;
+    one.pump(Duration::from_secs(2)).await;
+    eprintln!("kittentalk: the kitten was stroked");
+
+    // Chase vermin, with no rat in reach.
+    interact(&mut one, shown).await;
+    let from = one.messages.len();
+    one.send(continue_option(230, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the chase refused", |c| {
+        said(c, from, "Your cat cannot get to its prey.")
+    })
+    .await;
+    eprintln!("kittentalk: the kitten cannot get to its prey");
+
+    // Shoo away: Yes.
+    interact(&mut one, shown).await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 4)).await;
+    one.until_pinging(Duration::from_secs(10), "the shoo question", |c| {
+        shown(c, from, "Yes I am.")
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(continue_option(228, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the kitten gone", |c| {
+        said(c, from, "The cat has run away.") && nearest_npcs(c, &[761]).is_empty()
+    })
+    .await;
+    assert!(
+        one.slot_of(93, 1555).is_none(),
+        "the kitten is not given back"
+    );
+    eprintln!("kittentalk: the kitten ran away");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MacawNPC's MacawDialogue, RemoteViewDialogue and RemoteViewer
+/// (`macawview`, docs/summoning-dialogues.md): a summoned macaw's
+/// "Interact": "Chat" (the macaw's line, the player's answer, the end);
+/// "Remote view", "East": "You send the macaw to fly to the east...", the
+/// camera's POSITION and ROTATION five ticks on, its RESET thirteen ticks
+/// later; "Withdraw" from an empty macaw: "Your familiar is not carrying
+/// any items that you can withdraw.".
+pub(super) async fn macaw_view_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "macawview",
+        [3222, 3218, 0],
+        &[(0, 12071, 1)],
+        |save| {
+            // Wolf Whistle done (summoning needs it).
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+        },
+    );
+    let mut one = enter(address, "macawview").await;
+    let shown = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let said =
+        |c: &Client, from: usize, what: &str| c.messages[from..].iter().any(|(_, m)| m == what);
+    let slot = one.slot_of(93, 12071).expect("the macaw pouch");
+    one.send(item_option4(12071, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the macaw summoned", |c| {
+        c.slot_of(93, 12071).is_none() && !nearest_npcs(c, &[6851]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    async fn interact(one: &mut Client, shown: impl Fn(&Client, usize, &str) -> bool) {
+        let macaw = nearest_npcs(one, &[6851])[0].0;
+        let from = one.texts.len();
+        one.send(npc_option1(macaw as i32)).await;
+        one.until_pinging(Duration::from_secs(15), "the macaw's options", |c| {
+            shown(c, from, "Remote view")
+        })
+        .await;
+    }
+
+    // Chat.
+    interact(&mut one, shown).await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the macaw's line", |c| {
+        shown(c, from, "Gimme the rum!")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(241, 5)).await;
+    one.until_pinging(Duration::from_secs(10), "the player's answer", |c| {
+        shown(c, from, "is a law about feeding birds alcohol.")
+    })
+    .await;
+    one.send(continue_option(65, 6)).await;
+    one.pump(Duration::from_secs(2)).await;
+    eprintln!("macawview: the macaw wants the rum");
+
+    // Remote view, East.
+    interact(&mut one, shown).await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the view directions", |c| {
+        shown(c, from, "Straight up")
+    })
+    .await;
+    let (messages, frames) = (one.messages.len(), one.frames.len());
+    one.send(continue_option(234, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the macaw sent east", |c| {
+        said(c, messages, "You send the macaw to fly to the east...")
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the camera moved", |c| {
+        let ops: Vec<u8> = c.frames[frames..].iter().map(|f| f.opcode).collect();
+        ops.contains(&154) && ops.contains(&125)
+    })
+    .await;
+    let moved = one.frames.len();
+    one.until_pinging(Duration::from_secs(20), "the camera reset", |c| {
+        c.frames[moved..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("macawview: the remote view moved the camera and reset it");
+
+    // Withdraw from an empty macaw.
+    interact(&mut one, shown).await;
+    let from = one.messages.len();
+    one.send(continue_option(230, 4)).await;
+    one.until_pinging(Duration::from_secs(10), "the withdraw refusal", |c| {
+        said(
+            c,
+            from,
+            "Your familiar is not carrying any items that you can withdraw.",
+        )
+    })
+    .await;
+    eprintln!("macawview: an empty macaw has nothing to withdraw");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
