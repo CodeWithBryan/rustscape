@@ -311,9 +311,29 @@ content/global/handlers/item/equipment class not listed above; repairing
 (`BobRepairItem`, `ArmourStand`, `BobDialogue`) beyond the repair cost;
 `CalquatDecant` and the consumables effects; the dragon classes elsewhere
 (KBD, Elvarg, wyverns, brutal and mithril dragons); every binding to a live
-session except CowMilkingPlugin's (`world/live/items/milking.rs`) and the
+session except CowMilkingPlugin's (`world/live/items/milking.rs`),
+DecantListener's (below) and the
 chinchompa and salamander swing handlers (world/live/content.rs; the
 degrader, BarrowsEquipment's registers and HastaEquipListener stay
 unbound: `equipment_add`, `equipment_refresh`, `add_item_or_drop`,
 `attribute_int`, `send_dialogue` and `on_equip` are refused by name;
 docs/live-world.md).
+
+## DecantListener in the live world
+
+DecantListener is installed in `rs09-server --world` (world/live/items/decant.rs
+over the live `creatures::Host` of world/live/items/milking.rs): the
+catch-all NPC "decant" (a generic NPC listener), the three use-with
+listeners (the arrays overload, overwriting) and DecantingDialogue as a
+native DialogueFile. The live host answers the potion rows from the
+consumables table, `decantContainer` over the inventory (its HashMap of
+potion objects iterated in `java_hash_order` of the table rows as stand-in
+identity hash codes, one of the orders the original can give),
+`combineKegs` and `pourIntoGlass` through the brewing host, ContentAPI
+`replaceSlot` on the inventory (its dupe-alert branch refused by name),
+`getAttribute` of an Int and `addItem`/`removeItem`. `decantCalquat` is
+refused by name while a keg is held (its HashMap order is not ported;
+docs/cooking-recipes.md) and answers empty lists otherwise, as the
+original does. live_world `skillitems` part `decant_part` combines two
+attack potion(2)s by hand and has Bob Barter (6524) decant three attack
+potion(1)s; barbarian decanting and the kegs are the corpus's only.

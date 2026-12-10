@@ -1171,6 +1171,7 @@ impl super::super::host::Live {
         let mut bones = false;
         let mut house_tablet = false;
         let mut ectophial = false;
+        let mut decant = false;
         let mut burner = false;
         let mut altar = false;
         let mut magic_altar = false;
@@ -1334,6 +1335,9 @@ impl super::super::host::Live {
             }
             if name == super::super::ectophial::CLASS {
                 ectophial = true;
+            }
+            if name == super::decant::CLASS {
+                decant = true;
             }
             if name == super::super::chapel::BURNER_CLASS {
                 burner = true;
@@ -1672,6 +1676,10 @@ impl super::super::host::Live {
             // EctophialListener.defineListeners (super::super::ectophial).
             self.define_ectophial_listener()?;
         }
+        if decant {
+            // DecantListener.defineListeners (super::decant).
+            self.define_decant_listener()?;
+        }
         if burner {
             // BurnerListener.defineListeners (super::super::chapel).
             self.define_burner_listener()?;
@@ -1844,6 +1852,12 @@ impl super::super::host::Live {
         }
         if let Some(w) = f.value::<super::skill_items::WithItemUse>() {
             return Some(self.withitem_use(w.0, player, used, with).map_err(bind));
+        }
+        if let Some(lambda) = f.value::<super::decant::DecantFn>() {
+            return Some(
+                self.decant_lambda(lambda.0, player, used, Some(with))
+                    .map_err(bind),
+            );
         }
         if f.value::<super::super::ectophial::Refill>().is_some() {
             return Some(self.ectophial_refill(player).map_err(bind));

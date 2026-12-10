@@ -266,13 +266,51 @@ impl df::Host for Live {
     }
     fn replace_slot(
         &mut self,
-        _: &P,
-        _: i32,
-        _: ItemValue,
-        _: Option<ItemValue>,
-        _: Container,
+        player: &P,
+        slot: i32,
+        item: ItemValue,
+        current: Option<ItemValue>,
+        container: Container,
     ) -> Result<()> {
-        refuse("replaceSlot from the dragonfire shield (not installed)")
+        // ContentAPI replaceSlot on the inventory (DecantListener's
+        // calls); the dupe-alert branch (the current item not removed) is
+        // refused by name, as is another container.
+        if !matches!(container, Container::Inventory) {
+            return refuse("replaceSlot on a container other than the inventory");
+        }
+        let native = |live: &Live, (id, amount, charge): ItemValue| {
+            crate::definitions::item::Shared::new(crate::inventory::item::Item::new(
+                id,
+                amount,
+                charge,
+                &live.inner.items,
+            ))
+        };
+        let new = native(self, item);
+        let current = current.map(|c| native(self, c));
+        let node = super::items::Node::Player(player.0.clone());
+        let out = super::items::Ctx(self).with_container(
+            &node,
+            crate::world::packet_handlers::Container::Inventory,
+            |c, defs, ctx| {
+                if item.0 == 65535 || item.1 <= 0 {
+                    return c.replace(None, slot, true, defs, ctx).map(|_| true);
+                }
+                let Some(current) = current else {
+                    return c.replace(Some(&new), slot, true, defs, ctx).map(|_| true);
+                };
+                if c.remove(Some(&current), Some(slot), true, defs, ctx)? {
+                    c.replace(Some(&new), slot, true, defs, ctx)?;
+                    return Ok(true);
+                }
+                Ok(false)
+            },
+        );
+        self.inner.drain(player);
+        if !out.map_err(bind)? {
+            return refuse("replaceSlot's dupe-alert branch");
+        }
+        Ok(())
     }
     fn inventory_item(&mut self, _: &P, _: i32) -> Result<Option<Self::Item>> {
         refuse("the dragonfire shield's item plugin (not installed)")

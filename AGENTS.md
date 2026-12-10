@@ -204,7 +204,7 @@ list of what else to run.
 | Cooking recipes, dough, wine, churns, brewing | `world/cooking_recipes.rs`, `world/live/items/cooking_recipes.rs`, `world/brewing.rs`, `world/live/items/brewing.rs` | [docs/cooking-recipes.md](docs/cooking-recipes.md) | `suite::cooking_recipes::`, `cooking-recipes-oracle`, `suite::brewing::`, `brewing-oracle`, live_world `cookrecipes` and `brewing` |
 | Smelting | `world/smelting.rs` | [docs/smelting.md](docs/smelting.md) | `suite::smelting::` (no corpus) |
 | Smithing | `world/smithing.rs` | [docs/smithing.md](docs/smithing.md) | `suite::smithing::` (no corpus) |
-| Equipment registers, creatures, cow milking | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle` |
+| Equipment registers, creatures, cow milking, decanting | `world/equipment_registers`, `world/creatures`, `world/live/items/milking.rs`, `world/live/items/decant.rs` | [docs/equipment-registers.md](docs/equipment-registers.md) | `suite::equipment_registers::`, `equipment-registers-oracle`, live_world `skillitems` (decanting) |
 | Combat swing | `world/combat_swing.rs` | [docs/combat-swing.md](docs/combat-swing.md) | `suite::combat_swing::`, `combat-swing-oracle` |
 | Combat pulse and impact | `world/combat_pulse` | [docs/combat-pulse.md](docs/combat-pulse.md) | `suite::combat_pulse::`, `combat-pulse-oracle` |
 | Combat chase | `world/combat_chase.rs` | [docs/attack-chase.md](docs/attack-chase.md) | `suite::attack_chase::`, `attack-chase-oracle` |

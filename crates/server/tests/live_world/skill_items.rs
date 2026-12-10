@@ -18,6 +18,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     poison_part(address, saves).await;
     imp_jar_part(address, saves).await;
     ectophial_part(address, saves).await;
+    decant_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1137,6 +1138,70 @@ async fn ectophial_part(address: std::net::SocketAddr, saves: &std::path::Path) 
         "ectoempty: not emptied"
     );
     eprintln!("ectophial: refilled at the Ectofuntus; emptying refused without Ghosts Ahoy");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// DecantListener (world::creatures::decant, bound by
+/// world::live::items::decant): `decanthand` uses an attack potion(2) on
+/// another (an attack potion(4) and a vial, "four doses"); `decantbob` asks
+/// Bob Barter (6524, the Grand Exchange; "Decant" is his fourth option) to
+/// "decant" three attack
+/// potion(1)s: one attack potion(3), two vials and his "There you go!".
+async fn decant_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "decanthand",
+        [3222, 3218, 0],
+        &[(0, 123, 1), (1, 123, 1)],
+    );
+    let mut one = enter(address, "decanthand").await;
+    one.until_pinging(Duration::from_secs(10), "the potions", |c| {
+        count(c, 123) == 2
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(123, 0, 123, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the combined potion", |c| {
+        count(c, 2428) == 1 && count(c, 229) == 1 && count(c, 123) == 0
+    })
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the message", |c| {
+        said(c, from, "You have combined the liquid into four doses.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let (mut two, npc) = near_npc(
+        address,
+        saves,
+        "decantbob",
+        [3157, 3483, 0],
+        &[(0, 125, 1), (1, 125, 1), (2, 125, 1)],
+        |_| {},
+        6524,
+    )
+    .await;
+    let from = two.texts.len();
+    npc_action_until(
+        &mut two,
+        "Bob's decant",
+        |_| Some(npc),
+        |index| npc_option(4, index),
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("There you go!"))
+        },
+    )
+    .await;
+    assert_eq!(count(&two, 121), 1, "decantbob: the attack potion(3)");
+    assert_eq!(count(&two, 229), 2, "decantbob: the vials");
+    assert_eq!(count(&two, 125), 0, "decantbob: the doses taken");
+    eprintln!("decant: combined by hand, decanted by Bob Barter");
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

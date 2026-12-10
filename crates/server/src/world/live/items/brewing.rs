@@ -476,6 +476,31 @@ impl Live {
         .map_err(|e| format!("{}: {e:?}", handler.class()))
     }
 
+    /// CalquatDecant `combineKegs` (`pour` false) or `pourIntoGlass` (the
+    /// first item the glass) for DecantListener (super::decant).
+    pub fn calquat_decant(
+        &mut self,
+        p: &P,
+        pour: bool,
+        first: b::Held,
+        second: b::Held,
+    ) -> std::result::Result<bool, String> {
+        let mut host = Brewer {
+            farm: LiveFarm {
+                live: self,
+                p: p.clone(),
+            },
+            started: None,
+        };
+        let result = if pour {
+            b::pour_into_glass(&mut host, first, second)
+        } else {
+            b::combine_kegs(&mut host, first, second)
+        };
+        self.inner.drain(p);
+        result.map_err(|e| format!("{e:?}"))
+    }
+
     /// A brewing script's run at `stage`.
     pub fn brewing_queued(&mut self, p: &P, script: Script, stage: i32) -> sc::Result<bool> {
         self.with_brewing(p, |slot, h| b::run_script(h, slot, script, stage))

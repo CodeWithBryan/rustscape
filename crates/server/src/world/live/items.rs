@@ -61,6 +61,7 @@ pub mod crafting_tanning;
 pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
+pub mod decant;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
@@ -2103,6 +2104,10 @@ impl listeners::Context for Ctx<'_> {
         // HouseTeleTabOptionListener's "break" (super::house_tablet).
         if f.value::<super::house_tablet::Break>().is_some() {
             return self.0.house_tablet_break(p, n).map_err(lerr);
+        }
+        // DecantListener's "decant" (super::decant).
+        if let Some(lambda) = f.value::<decant::DecantFn>() {
+            return self.0.decant_lambda(lambda.0, p, n, None).map_err(lerr);
         }
         // EctophialListener's "empty" (super::ectophial).
         if f.value::<super::ectophial::Empty>().is_some() {
