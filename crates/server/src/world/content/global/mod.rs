@@ -1,5 +1,6 @@
 //! Ported content of `content/global` (its `dialogue` folder and the farming
 //! skill's tool leprechauns).
+pub mod carved_evil_turnip_listener;
 pub mod dark_mage_dialogue;
 pub mod estate_agent_dialogue;
 pub mod man_dialogue_plugin;
