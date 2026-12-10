@@ -1702,4 +1702,15 @@ impl content::minigame::elnock_inquisitor_dialogue::Host for Model {
     }
 }
 
+impl content::varrock::asyff_dialogue::Host for Model {
+    fn open_fur_component(&mut self, player: &NodeHandle, id: i32) -> Result<()> {
+        // player.getInterfaceManager().open(new Component(id)), as the
+        // port's overlay InterfaceManager records it.
+        d::Host::manager(self, player)?;
+        let component = self.new_component(id);
+        let args = vec![json!(0), json!(id), json!(component), json!(false)];
+        self.emit("openComponent", args)
+    }
+}
+
 // content-scaffold: recording hosts

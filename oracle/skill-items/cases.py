@@ -86,6 +86,9 @@ def requests():
     cases += lava_firelighter_cases()
     cases += poison_cases()
     cases += impjar_cases()
+    cases += fruit_cases()
+    cases += bolt_pouch_cases()
+    cases += fur_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -629,4 +632,197 @@ def impjar_cases():
     out.append(dict(state=state(held=held((11264, 1))), ops=[impjar([11264, 1, 0], [2460, 1, 5])]))
     out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([2460, 1, 5], [11264, 1, 0])]))
     out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([11264, 1, 30], [2460, 1, 5])]))
+    return out
+
+
+# ---------------------------------------------------------------------- FruitCutting
+KNIFE = 946
+
+
+def fruits():
+    source = text("global/handlers/item/withitem/FruitCutting.kt")
+    rows = []
+    for m in re.finditer(r"[A-Z]+\(Items\.\w+?_(\d+), (?:Items\.\w+?_(\d+)|-1), Item\(Items\.\w+?_(\d+)(?:, (\d+))?\)\)", source):
+        fruit, chunk, slice_, amount = m.groups()
+        rows.append((int(fruit), int(chunk) if chunk else -1, int(slice_), int(amount) if amount else 1))
+    if len(rows) != 5:
+        raise RuntimeError("FruitCutting differs from the 5 fruits this corpus expects")
+    return rows
+
+
+def fruit_use(used, with_):
+    return dict(op="useItem", used=used, **{"with": with_})
+
+
+def file_next(button, iface=140):
+    return dict(op="fileNext", iface=iface, button=button)
+
+
+def fruit_cases():
+    out = []
+    rows = fruits()
+    names = {}
+    for fruit, chunk, slice_, _ in rows:
+        names[str(fruit)] = {2114: "Pineapple", 1963: "Banana", 2102: "Lemon", 2120: "Lime", 2108: "Orange"}[fruit]
+    # Each fruit on the knife (and flipped), then each button of interface 140 (twice: the stage stays).
+    for fruit, chunk, slice_, amount in rows:
+        for flipped in [False, True]:
+            for button in [1, 2, 0, 3]:
+                st = state(held=held((fruit, 2), (KNIFE, 1)), names=names)
+                use = fruit_use([KNIFE, 1], [fruit, 1]) if flipped else fruit_use([fruit, 1], [KNIFE, 1])
+                out.append(dict(state=st, ops=[use, file_next(button), file_next(button), file_next(button)]))
+        # Not held, no room, no name (a null name throws), another interface's button, no file opened.
+        for st in [state(held=held((KNIFE, 1)), names=names), state(held=held((fruit, 1), (KNIFE, 1)), names=names, room=0),
+                   state(held=held((fruit, 1), (KNIFE, 1)))]:
+            out.append(dict(state=st, ops=[fruit_use([fruit, 1], [KNIFE, 1]), file_next(1), file_next(2)]))
+        out.append(dict(state=state(held=held((fruit, 1), (KNIFE, 1)), names=names),
+                        ops=[fruit_use([fruit, 1], [KNIFE, 1]), file_next(1, 210), file_next(2, 0)]))
+    out.append(dict(state=state(held=held((2114, 1)), names=names), ops=[file_next(1)]))
+    # The knife on something else; a fruit on something else.
+    out.append(dict(state=state(held=held((KNIFE, 1), (995, 1))), ops=[fruit_use([KNIFE, 1], [995, 1])]))
+    out.append(dict(state=state(held=held((2114, 1), (1755, 1))), ops=[fruit_use([2114, 1], [1755, 1])]))
+    return out
+
+
+# ---------------------------------------------------------------------- BoltPouchListener, BoltPouchInterface
+POUCH = 9433
+POUCH_SLOTS = ["/save:boltpouch-slot1", "/save:boltpouch-slot2", "/save:boltpouch-slot3", "/save:boltpouch-slot4"]
+POUCH_QTY = [2469, 2470, 2471, 2472]
+
+
+def pouch_allowed():
+    source = text("global/handlers/item/BoltPouchListener.kt")
+    body = source[source.index("BOLT_POUCH_ALLOWED_ITEMS"):source.index("// helper function")]
+    ids = [int(n) for n in re.findall(r"Items\.\w+?_(\d+)\b", body)]
+    if len(ids) != 61:
+        raise RuntimeError("BoltPouchListener differs from the 61 bolts this corpus expects")
+    return ids
+
+
+def pouch_state(slots=(), **changes):
+    """slots: (id or None, qty) per pouch slot, in order."""
+    attrs, varbits = {}, {}
+    for (id_, qty), key, varbit in zip(slots, POUCH_SLOTS, POUCH_QTY):
+        if id_ is not None:
+            attrs[key] = id_
+        varbits[str(varbit)] = qty
+    return state(attrs=attrs, varbits=varbits, **changes)
+
+
+def pouch_button(button, opcode=155, slot=-1):
+    return dict(op="ifaceButton", iface=433, button=button, opcode=opcode, slot=slot)
+
+
+BOLT_NAMES = {"877": "Bronze bolts", "9140": "Iron bolts", "9144": "Rune bolts", "9245": "Onyx bolts (e)",
+              "8882": "Bone bolts", "9433": "Bolt pouch"}
+
+
+def bolt_pouch_cases():
+    out = []
+    allowed = pouch_allowed()
+    # Each bolt used on the empty pouch (and the pair flipped for every other one).
+    for i, bolt in enumerate(allowed):
+        use = dict(op="useItem", used=[POUCH, 1], **{"with": [bolt, 7]})
+        if i % 2:
+            use = dict(op="useItem", used=[bolt, 7], **{"with": [POUCH, 1]})
+        out.append(dict(state=pouch_state(held=held((POUCH, 1), (bolt, 7 + i))), ops=[use]))
+    b, c = 877, 9140
+    use = dict(op="useItem", used=[POUCH, 1], **{"with": [b, 1]})
+    # The slot choice: the same bolt with room, full (255), another bolt in each slot, all slots taken, an
+    # empty slot after taken ones, the same bolt in a later slot, nothing held (toAdd 0), a stale id with qty 0.
+    for slots in [[(b, 250)], [(b, 255)], [(c, 3)], [(c, 3), (b, 254)], [(c, 3), (c, 4), (c, 5), (c, 6)],
+                  [(c, 3), (c, 4), (c, 5), (b, 255)], [(c, 3), (c, 4), (c, 5), (b, 200)], [(c, 3), (None, 0), (b, 9)],
+                  [(c, 0)], [(None, 5)], [(b, 255), (b, 255), (b, 255), (b, 255)]]:
+        for amount in [10, 0, 300]:
+            out.append(dict(state=pouch_state(slots, held=held((POUCH, 1), (b, amount))), ops=[use, use]))
+    # Open, and destroy: the options' action with each button (3 destroys and drops every stored slot).
+    for slots in [[], [(b, 20)], [(b, 20), (None, 0), (c, 255), (9245, 1)], [(None, 4)]]:
+        out.append(dict(state=pouch_state(slots, held=held((POUCH, 1))),
+                        ops=[dict(op="itemOn", id=POUCH, option="open", item=[POUCH, 1])]))
+        for button in [3, 2, 4]:
+            for holding in [held((POUCH, 1)), {}]:
+                out.append(dict(state=pouch_state(slots, held=holding, z=1), ops=[
+                    dict(op="itemOn", id=POUCH, option="destroy", item=[POUCH, 1]), dict(op="action", button=button),
+                    dict(op="action", button=button)]))
+    out.append(dict(state=pouch_state(), ops=[dict(op="itemOn", id=POUCH, option="empty", item=[POUCH, 1]),
+                                             dict(op="itemOn", id=877, option="open", item=[877, 1])]))
+    # The interface: onOpen's update over each equipment and slot state.
+    for ammo in [None, [b, 40], [8882, 1], [12345, 3]]:
+        for slots in [[], [(b, 20)], [(b, 20), (c, 5), (9144, 255), (9245, 1)], [(None, 0), (4, 2)], [(12345, 1)],
+                      [(b, 1), (12345, 1)]]:
+            st = pouch_state(slots, names=BOLT_NAMES)
+            if ammo:
+                st["ammo"] = ammo
+            out.append(dict(state=st, ops=[dict(op="ifaceOpen", iface=433)]))
+    out.append(dict(state=pouch_state(), ops=[dict(op="ifaceOpen", iface=434),
+                                              dict(op="ifaceButton", iface=434, button=4, opcode=155, slot=-1)]))
+    # The buttons: remove (4, 8, 12, 16), wield (3, 7, 11, 15), unwield (19), others.
+    for button in [4, 8, 12, 16, 3, 7, 11, 15, 19, 0, 5, 18]:
+        for slots in [[(b, 20), (c, 5), (9144, 255), (9245, 1)], [], [(None, 3), (None, 3), (None, 3), (None, 3)]]:
+            for ammo in [None, [b, 40], [c, 2]]:
+                st = pouch_state(slots, names=BOLT_NAMES, held=held((POUCH, 1)))
+                if ammo:
+                    st["ammo"] = ammo
+                out.append(dict(state=st, ops=[pouch_button(button), pouch_button(button)]))
+    slots = [(b, 20), (c, 5), (9144, 255), (9245, 1)]
+    # No room to remove; no free slot to swap the ammo; the requirement unmet; the equipment's add failing; the
+    # unequip leaving the ammo; the stack overflowing Int; no names; another opcode.
+    for changes in [dict(room=0), dict(free=0), dict(req=False), dict(equip=False), dict(unequip=False),
+                    dict(ammo=[b, 2147483600]), dict(names={}), dict(free=0, ammo=None)]:
+        for button in [4, 3, 7, 19]:
+            st = pouch_state(slots, names=BOLT_NAMES, held=held((POUCH, 1)), ammo=[c, 2])
+            st.update(changes)
+            if st.get("ammo") is None:
+                st.pop("ammo")
+            out.append(dict(state=st, ops=[pouch_button(button), dict(op="ifaceOpen", iface=433)]))
+    out.append(dict(state=pouch_state(slots, names=BOLT_NAMES), ops=[pouch_button(4, opcode=196, slot=7)]))
+    return out
+
+
+FUR_SLOTS = [34, 37, 43, 46, 51, 54, 59, 62, 166, 169, 172, 177, 180, 183, 189, 192, 195, 334, 345, 357]
+FURS = [10117, 10121, 10119, 10123, 10095, 10099, 10103, 10115, 10125, 10127]
+FUR_NAMES = {"10117": "Polar kebbit fur", "10121": "Common kebbit fur", "10119": "Feldip weasel fur",
+             "10123": "Desert devil fur", "10095": "Tatty larupia fur", "10099": "Tatty graahk fur",
+             "10103": "Tatty kyatt fur", "10115": "Dark kebbit fur", "10125": "Spotted kebbit fur",
+             "10127": "Dashing kebbit fur", "10065": "Polar camo top", "10071": "Spottier cape",
+             "10045": "Larupia hat", "10037": "Kyatt top"}
+
+
+def fur_click(slot, opcode, button=26):
+    return dict(op="componentHandle", iface=477, opcode=opcode, button=button, slot=slot, item=-1)
+
+
+def fur_cases():
+    out = []
+    opened = dict(op="componentOpen", iface=477)
+    # Open: nothing held, each fur at its amount (2, or 1 for the tatty ones), one short, every fur, coins only.
+    out.append(dict(state=state(), ops=[opened]))
+    for fur in FURS:
+        need = 1 if fur in (10095, 10099, 10103) else 2
+        out.append(dict(state=state(held=held((fur, need))), ops=[opened]))
+        if need == 2:
+            out.append(dict(state=state(held=held((fur, 1))), ops=[opened]))
+    out.append(dict(state=state(held=held(*[(f, 2) for f in FURS])), ops=[opened]))
+    out.append(dict(state=state(held=held((995, 100000), (10117, 2), (10127, 9))), ops=[opened]))
+    # Every slot with every opcode (buy 1, 5, 10, value, another): enough of both; no fur; no coins.
+    plenty = held(*[(f, 40) for f in FURS], (995, 100000))
+    for slot in FUR_SLOTS:
+        for opcode in [196, 124, 199, 155, 0]:
+            out.append(dict(state=state(held=plenty, names=FUR_NAMES), ops=[fur_click(slot, opcode)]))
+        out.append(dict(state=state(held=held((995, 100000))), ops=[fur_click(slot, 196)]))
+        out.append(dict(state=state(held=held(*[(f, 40) for f in FURS])), ops=[fur_click(slot, 124)]))
+    # Just enough and one short of the fur or the coins for five; no room for the product; both buys of a row.
+    for slot, fur, need, price in [(34, 10117, 2, 20), (166, 10095, 1, 500), (357, 10127, 2, 800), (334, 10115, 2, 600)]:
+        for f, c in [(need * 5, price * 5), (need * 5 - 1, price * 5), (need * 5, price * 5 - 1)]:
+            out.append(dict(state=state(held=held((fur, f), (995, c))), ops=[fur_click(slot, 124), fur_click(slot, 196)]))
+        out.append(dict(state=state(held=held((fur, 40), (995, 100000)), room=0), ops=[fur_click(slot, 199)]))
+    # Slots with no piece, buttons other than the item container's, and value without names (the fur's throws).
+    for slot in [0, 33, 35, 63, 165, 196, 358, 359, -1]:
+        out.append(dict(state=state(held=plenty), ops=[fur_click(slot, 196), fur_click(slot, 155)]))
+    out.append(dict(state=state(held=plenty), ops=[fur_click(34, 196, button=3), fur_click(34, 155, button=-1)]))
+    out.append(dict(state=state(names={"10117": "Polar kebbit fur"}), ops=[fur_click(34, 155)]))
+    out.append(dict(state=state(names={"10065": "Polar camo top"}), ops=[fur_click(34, 155)]))
+    out.append(dict(state=state(held=plenty), ops=[dict(op="componentOpen", iface=478),
+                                                   dict(op="componentHandle", iface=478, opcode=196, button=26,
+                                                        slot=34, item=-1)]))
     return out

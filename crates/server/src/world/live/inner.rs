@@ -637,6 +637,21 @@ impl interfaces::Context for Inner {
                 self.imp_box_open(&p);
                 return Ok(());
             }
+            // BoltPouchInterface's onOpen(433) (super::items::skill_items):
+            // run right after the pouch's "open" opens it.
+            if callback
+                .value::<super::items::skill_items::PouchInterface>()
+                .is_some()
+            {
+                if !self.interface_container.pouch_open.0 {
+                    return Err(interfaces::Error::Binding(
+                        "not ported in the live world: BoltPouchInterface's onOpen(433) outside the pouch's open"
+                            .into(),
+                    ));
+                }
+                self.interface_container.pouch_open.1 = true;
+                return Ok(());
+            }
             // ToolLeprechaunInterface's onOpen(125)
             // (super::items::leprechaun): `openSingleTab(player, 126)`.
             if callback
@@ -770,6 +785,15 @@ impl interfaces::Context for Inner {
             // SlayerRewardPlugin.open (updateInterface) runs after the open
             // in the plugin's own openTab (super::slayer), the only opener
             // of its components in this world.
+            return Ok(());
+        }
+        if plugin
+            .value::<super::items::skill_items::FurPlugin>()
+            .is_some()
+        {
+            // FurClothingInterface.open runs after the open in its opener
+            // (AsyffDialogue's stage 20, super::ported::asyff_dialogue),
+            // the only opener of 477 in this world.
             return Ok(());
         }
         self.not_ported

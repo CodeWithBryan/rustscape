@@ -59,6 +59,14 @@ UNMODIFIED = [
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
+    "content/global/handlers/item/withitem/FruitCutting.kt",
+    "core/tools/DialogueConst.kt",
+    "content/global/handlers/item/BoltPouchListener.kt",
+    "content/global/handlers/iface/BoltPouchInterface.kt",
+    "core/api/EquipmentSlot.kt",
+    "content/global/handlers/iface/FurClothingInterface.kt",
+    "core/game/component/ComponentPlugin.java",
+    "core/tools/Globals.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -90,6 +98,17 @@ OBSERVED = [
     "core/game/interaction/OptionHandler.java",
     "core/cache/def/impl/NPCDefinition.java",
     "core/game/node/entity/npc/NPC.java",
+    "core/game/dialogue/DialogueFile.kt",
+    "core/game/dialogue/EmptyPlugin.kt",
+    "core/game/global/action/EquipHandler.kt",
+    "core/game/interaction/InterfaceListener.kt",
+    "core/tools/SystemLogger.kt",
+    "core/game/component/Component.java",
+    "core/game/node/entity/impl/GameAttributes.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/container/access/InterfaceContainer.java",
+    "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
+    "core/game/node/entity/player/link/diary/DiaryType.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -137,7 +156,25 @@ SCOPE = (
     "PoisonedWeaponListeners is compiled unchanged with core/api/ApiExtensions.kt (its Collection<IntArray>.toIntArray); "
     "addItemOrDrop is recorded only (its stack split and ground drop are not modelled). "
     "ImpJarCreatePlugin is compiled unchanged; getVarp/setVarp (the case's `varp`), the inventory's replace(item, slot) "
-    "and UseWithHandler.getValidChildren (5908's cache children 5909 and 5910, declared) are adapters."
+    "and UseWithHandler.getValidChildren (5908's cache children 5909 and 5910, declared) are adapters. "
+    "FruitCutting (FruitCuttingListener and FruitCuttingDialogue) is compiled unchanged with DialogueConst; DialogueFile "
+    "is an adapter holding player and stage, and openDialogue of a file loads the player, keeps the file and calls "
+    "handle(0, -1) as the interpreter's open (EmptyPlugin's handle(0, 0), the button less one) does: the interpreter's own handle (end-of-dialogue test, "
+    "topics, the option event) is not covered (the driver's `fileNext` calls the file's handle itself with the button the file receives, the clicked child less one). getItemName "
+    "(the case's `names`), setInterfaceText, sendItemOnInterface, openInterface and closeInterface are recorded adapters. "
+    "BoltPouchListener and BoltPouchInterface are compiled unchanged with EquipmentSlot; InterfaceListener (on and "
+    "onOpen kept for the driver's `ifaceButton` and `ifaceOpen`), the item `on` options (the driver's `itemOn`), "
+    "getVarbit/setVarbit (the case's `varbits`, the definition's mask not modelled), removeAttribute (the key as "
+    "given; GameAttributes' \"/save:\" stripping is the live attribute store's), produceGroundItem (recorded), the "
+    "equipment's AMMO slot (the case's `ammo`: getItemFromEquipment, amountInEquipment, replaceSlot, the equipment's "
+    "add answering the case's `equip`), EquipHandler.unequip (recorded; it takes the ammo off unless the case's "
+    "`unequip` is false), ItemDefinition.hasRequirement (the case's `req`), sendDestroyItem, log and the player's name "
+    "are adapters. FurClothingInterface is compiled unchanged with ComponentPlugin and Globals (colorize); "
+    "ComponentDefinition.put (recorded, and kept for the driver's `componentOpen` and `componentHandle`, which call the "
+    "plugin's open and handle as Component.open and the interface's button dispatch would), "
+    "InterfaceContainer.generateItems (recorded with its items), the diary manager's finishTask (recorded; DiaryType "
+    "an enum of the original's constants) and kotlinx.coroutines' GlobalScope.launch are adapters: launch runs its "
+    "block in line, to its end, where the original's runs on a coroutine thread beside the caller."
 )
 
 
