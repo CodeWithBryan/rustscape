@@ -17,6 +17,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     lava_firelighter_part(address, saves).await;
     poison_part(address, saves).await;
     imp_jar_part(address, saves).await;
+    imp_still_part(address, saves).await;
     ectophial_part(address, saves).await;
     decant_part(address, saves).await;
     fruit_part(address, saves).await;
@@ -1547,6 +1548,57 @@ async fn fur_clothing_part(address: std::net::SocketAddr, saves: &std::path::Pat
         one.containers.get(&93)
     );
     eprintln!("furman: talked, opened 477, bought a top, valued, refused, bought the cape");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ImpJarCreatePlugin's lamp oil still (world::skill_items::impjar), the
+/// still's wrapper 5908 in Rimmington's chemist's house: `stillman` refines
+/// swamp tar into lamp oil (varp 425 to 32), fills an oil lamp, refines imp
+/// repellent (the vial back, varp 64) and turns a butterfly jar into an
+/// impling jar (varp 0).
+async fn imp_still_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const STILL: (i32, i32, i32) = (5908, 2937, 3210);
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "stillman",
+        [2937, 3209, 0],
+        &[(0, 1939, 2), (1, 4525, 1), (2, 11262, 1), (3, 10012, 1)],
+    );
+    let mut one = enter(address, "stillman").await;
+    one.until_pinging(Duration::from_secs(10), "the tar", |c| amount(c, 1939) == 2)
+        .await;
+    let from = one.messages.len();
+    let (id, x, y) = STILL;
+    one.send(use_with_scenery(1939, 0, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(30), "the lamp oil refined", |c| {
+        amount(c, 1939) == 1 && said(c, from, "You refine some swamp tar into lamp oil.")
+    })
+    .await;
+    one.send(use_with_scenery(4525, 1, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the lamp filled", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&1)).map(|i| i.0) == Some(4522)
+    })
+    .await;
+    one.send(use_with_scenery(11262, 2, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the repellent refined", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&2)).map(|i| i.0) == Some(229)
+    })
+    .await;
+    one.send(use_with_scenery(10012, 3, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the impling jar", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&3)).map(|i| i.0) == Some(11260)
+    })
+    .await;
+    for line in [
+        "You fill the item with oil.",
+        "You refine some imp repellent.",
+        "You turn the butterfly jar into an impling jar.",
+    ] {
+        assert!(said(&one, from, line), "stillman: {line:?}");
+    }
+    eprintln!("stillman: lamp oil, a filled lamp, refined repellent, an impling jar");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

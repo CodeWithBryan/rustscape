@@ -281,9 +281,14 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   vial back, the message), then the cleaning cloth on them (the five
   arrows back).
   `impjarman` uses eight anchovy paste on the sieve with a vial (anchovy
-  oil), then the oil on flowers (the imp repellent in the oil's slot). The
-  lamp oil still is not played live (its object's place is not looked up
-  here): the still branches are the corpus's only.
+  oil), then the oil on flowers (the imp repellent in the oil's slot).
+  `stillman` stands by the still's wrapper 5908 at (2937, 3210, 0) in
+  Rimmington's chemist's house and uses swamp tar on it ("You refine some
+  swamp tar into lamp oil.", varp 425 to 32), an oil lamp (filled), imp
+  repellent (the vial back) and a butterfly jar (an impling jar): the
+  event's scenery is the wrapper's child for the player (PacketProcessor's
+  `getChild`). ImpJarCreatePlugin has no `getDestination`, so it is in
+  live/items/use_with.rs's `movement` list (the still's first handler).
   `fruitman` uses a pineapple on the knife (interface 140 opens with
   "Slice the pineapple"), clicks child 2 for four pineapple rings, uses
   the knife on a lemon and clicks child 3 for lemon chunks, then uses the
