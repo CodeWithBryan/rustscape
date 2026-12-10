@@ -470,12 +470,13 @@ option handler of its ids.
   dispatched from `buttons.rs`). BrimhavenListeners (`scan.contentInterfaces`)
   registers its eight `on` handlers (`BrimListener`): the two ladders'
   climbs (`ClimbActionHandler.climb` with its animation), Pirate Jackie's
-  "trade" (interface 6) and the restaurant door's two messages run.
+  "trade" (interface 6) and the restaurant door's two messages run;
+  Cap'n Izzy's "talk-to" and "pay", the entrance ladder without the
+  "capn_izzy" attribute and Pirate Jackie's "talk-to" open
+  CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md).
   Not bound, and refused by name: `Graphics.send` at a location (the
-  pressure pads' rocks, before their jump), CapnIzzyDialogue (Cap'n
-  Izzy's "talk-to" and "pay", and the entrance ladder without the
-  "capn_izzy" attribute), PirateJackieDialogue (her "talk-to") and the
-  karambwan spot's `sendNPCDialogue`. `brimhaven_part`
+  pressure pads' rocks, before their jump) and the karambwan spot's
+  `sendNPCDialogue`. `brimhaven_part`
   (`RS09_LIVE_SCENARIOS=agilitymore`) logs in on the ladder's platform
   (2805, 9589, 3) at Agility 99 (overlay 5 and the arrow), swings across
   the rope swing 3566 at (2806, 9585) to (2806, 9582) for 20, tags the

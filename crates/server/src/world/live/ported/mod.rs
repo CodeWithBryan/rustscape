@@ -345,6 +345,9 @@ fn api_container(c: ApiContainer) -> api::api_files::Container {
     }
 }
 
+/// The scanned name of the core's SimpleDialoguePlugin.
+const SIMPLE_DIALOGUE_CLASS: &str = "core.game.dialogue.SimpleDialoguePlugin";
+
 impl Live {
     /// Registers the ported content of [`content::live_dialogues`], walking
     /// `scan.initializable` so those classes keep the original's order among
@@ -366,6 +369,17 @@ impl Live {
                 if let Err(e) = (handler.new_instance)(self) {
                     self.inner
                         .log_line(format!("printStackTrace {name}.newInstance: {e:?}"));
+                }
+                continue;
+            }
+            // SimpleDialoguePlugin (world::dialogue, 70099): the core's plain
+            // message dialogue, which content opens by key (ChampionsGuildDoor,
+            // CowMilkingPlugin's "steal-cowbell").
+            if name == SIMPLE_DIALOGUE_CLASS {
+                let plugin = crate::world::dialogue::SimpleDialoguePlugin::prototype::<Live>();
+                if let Err(e) = plugin.init(self, &registry) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.init: {e:?}"));
                 }
                 continue;
             }

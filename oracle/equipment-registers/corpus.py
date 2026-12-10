@@ -339,6 +339,27 @@ def salamander_cases():
     return out
 
 
+# ---------------------------------------------------------------- the shared singletons
+def singleton_cases():
+    """Two wielders fighting at once: Player.getSwingHandler answers the one ChinchompaSwingHandler.getInstance() and the one
+    SalamanderSwingHandler.INSTANCE for both (the live world keeps one handler slot each), so the salamander's style
+    field is the last swinger's."""
+    out = []
+    for seed, (first, second) in enumerate((((7, 7), (2, 1)), ((4, 4), (7, 7)), ((2, 1), (4, 4)))):
+        one, two = salamander(style=first), at(salamander(style=second), 0, 3)
+        one['attackSpeed'] = two['attackSpeed'] = 5
+        entities = [one, at(npc(lifepoints=40), 1), two, at(npc(lifepoints=40), 1, 3)]
+        ops = [{'op': 'attack', 'e': 0, 'v': 1}, {'op': 'attack', 'e': 2, 'v': 3}, {'op': 'tick', 'n': 12}]
+        out.append((world(entities, ops, 11 + seed), None))
+    one, two = thrower(), at(thrower(item=10033), 0, 3)
+    one['attackSpeed'] = two['attackSpeed'] = 4
+    entities = [one, at(npc(lifepoints=12), 4), two, at(npc(lifepoints=12), 4, 3)]
+    ops = [{'op': 'setStyle', 'e': 0, 'style': 'RANGE'}, {'op': 'setStyle', 'e': 2, 'style': 'RANGE'},
+           {'op': 'attack', 'e': 0, 'v': 1}, {'op': 'attack', 'e': 2, 'v': 3}, {'op': 'tick', 'n': 10}]
+    out.append((world(entities, ops, 17, range=CHIN_RANGE), None))
+    return out
+
+
 # ---------------------------------------------------------------- the creatures
 def inventory(*items):
     return {str(k): item for k, item in enumerate(items)}
@@ -476,7 +497,7 @@ def decant_cases():
 def cases():
     planned = []
     for group in [barrows_cases, registry_cases, degrade_cases, hasta_cases, chinchompa_cases, salamander_cases, sheep_cases,
-                  chinchompa_death_cases, dog_cases, cow_cases, decant_cases]:
+                  chinchompa_death_cases, dog_cases, cow_cases, decant_cases, singleton_cases]:
         for case, sweep in group():
             case = copy.deepcopy(case)
             case['group'] = group.__name__

@@ -38,9 +38,13 @@ use rs09_game_core::java_lower::lowercase_root;
 use rs09_protocol::game::updates;
 use std::sync::Mutex;
 
-/// A content callback of the dig registries: no content registers one here.
+/// A content callback of the dig registries: SlayerPlugin's Bryne dig
+/// actions (super::slayer_entrances) are the only one registered here.
 #[derive(Clone, Debug, PartialEq)]
-pub enum NoCallback {}
+pub enum NoCallback {
+    /// SlayerPlugin's `DigAction` at a Bryne dig location.
+    BryneDig,
+}
 
 /// The installed content use-with handlers' state.
 #[derive(Default)]
@@ -816,8 +820,17 @@ impl gi::Host for Everyday<'_> {
     fn run_spade_listener(&mut self, _: &Self::Node, _: &Self::Callback) -> Result<()> {
         refuse("run_spade_listener")
     }
-    fn run_dig_action(&mut self, _: &Self::Node, _: &Self::Callback) -> Result<()> {
-        refuse("run_dig_action")
+    fn run_dig_action(&mut self, player: &Self::Node, action: &Self::Callback) -> Result<()> {
+        match action {
+            // SlayerPlugin's DigAction: `run(player)`.
+            NoCallback::BryneDig => {
+                let p = self.player(player)?;
+                self.0
+                    .0
+                    .slayer_bryne_dig(&p)
+                    .map_err(|e| Error::Binding(Some(format!("SlayerPlugin's dig: {e:?}"))))
+            }
+        }
     }
     fn username(&mut self, player: &Self::Node) -> Result<String> {
         // `player.username`: the details' username.
@@ -1161,6 +1174,7 @@ impl super::super::host::Live {
         let mut altar = false;
         let mut magic_altar = false;
         let mut hunter_kit = false;
+        let mut spell_tablets = false;
         let mut ruins = false;
         let mut abyss = false;
         let mut enchanting = false;
@@ -1297,6 +1311,9 @@ impl super::super::host::Live {
             }
             if name == super::super::lunar_spells::HUNTER_KIT_LISTENER {
                 hunter_kit = true;
+            }
+            if name == crate::world::spells::modern::TABLETS_LISTENER {
+                spell_tablets = true;
             }
             if name == crate::world::runecrafting::enchant::LISTENER_CLASS {
                 enchanting = true;
@@ -1616,6 +1633,10 @@ impl super::super::host::Live {
             // MagicAltarListener.defineListeners (super::super::lunar_spells):
             // its two altars are no other listener's.
             self.define_magic_altar_listener()?;
+        }
+        if spell_tablets {
+            // SpellTablets.defineListeners (super::super::lunar_spells).
+            self.define_spell_tablets_listener()?;
         }
         if hunter_kit {
             // HunterKitInteraction.defineListeners (super::super::lunar_spells):

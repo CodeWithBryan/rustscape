@@ -19,7 +19,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `npcs.subclasses` check counts the dragon classes; it needs
   runs/startup-loaders-oracle/template) and global_items suites and the
   dragonfire, special-attacks, combat-pulse, combat-swing and npc-classes
-  oracles. Preserve the 687 cases. Keep the degrader's re-read of the
+  oracles. Preserve the 691 cases. Keep the degrader's re-read of the
   packed idHash after every charge write (the decrement of 0 turns the id
   into 0xFFFF), the first state's charge dropped unless its name holds
   "100", getNext answering the last element itself, addItemOrDrop for the
@@ -33,8 +33,17 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Direction.getOpposite's `value + 2 & 3`; the explosion's eight tiles
   without the NPC's own; definePlugin's swallowed failure; and the decant
   slot order. Every outside call is a required Host service with no
-  default; the potion rows are the native consumables table. Nothing
-  installs the libraries in `--world`.
+  default; the potion rows are the native consumables table. The live
+  world installs CowMilkingPlugin and the two swing handlers (below).
+- ChinchompaSwingHandler and SalamanderSwingHandler in the live world: one
+  handler slot each (`Live::equipment_handler`, world/live/content.rs),
+  made when `Player.getSwingHandler` first answers the singleton, its
+  subclass kept in `ContentWorld::equipment_handlers` (the salamander's
+  style field is the singleton's, shared by every wielder, as in the
+  original); `content_overrides` (world/live/dragons.rs) answers
+  `overrides`; `equipment_remove`/`equipment_remove_value` are the live
+  equipment container. After touching it run the live_world `chinchompa`
+  scenario.
 
 - Cow milking in the live world is world/live/items/milking.rs: the live
   world is equipment_registers::Host and creatures::Host for
@@ -231,9 +240,10 @@ cargo test -p rs09-server --test all suite::equipment_registers::
 cargo xtask equipment-registers-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 
-`fixtures/equipment-registers/` holds **687 original JVM cases (310 designed,
-377 single injected failures) with 2,779 operations and 22,201 recorded
-calls** and the hashes of every source. The oracle compiles the thirteen
+`fixtures/equipment-registers/` holds **691 original JVM cases (314 designed,
+377 single injected failures) with 2,793 operations and 26,900 recorded
+calls** (the last four: two wielders fighting at once over the shared
+salamander and chinchompa singletons, as the live world keeps them) and the hashes of every source. The oracle compiles the thirteen
 classes unmodified with ApiExtensions.kt, MultihitTargets.kt,
 ContentInterface.kt, StartupListener.kt, DialogueConst.kt and the dragonfire
 oracle's unmodified slice, on Kotlin 1.8.20 and JDK 11 with the published
@@ -301,5 +311,9 @@ content/global/handlers/item/equipment class not listed above; repairing
 (`BobRepairItem`, `ArmourStand`, `BobDialogue`) beyond the repair cost;
 `CalquatDecant` and the consumables effects; the dragon classes elsewhere
 (KBD, Elvarg, wyverns, brutal and mithril dragons); every binding to a live
-session except CowMilkingPlugin's (`world/live/items/milking.rs`, the only
-class of this module `world/live` installs; docs/live-world.md).
+session except CowMilkingPlugin's (`world/live/items/milking.rs`) and the
+chinchompa and salamander swing handlers (world/live/content.rs; the
+degrader, BarrowsEquipment's registers and HastaEquipListener stay
+unbound: `equipment_add`, `equipment_refresh`, `add_item_or_drop`,
+`attribute_int`, `send_dialogue` and `on_equip` are refused by name;
+docs/live-world.md).

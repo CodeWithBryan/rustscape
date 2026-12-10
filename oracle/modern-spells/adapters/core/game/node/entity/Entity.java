@@ -22,10 +22,19 @@ public abstract class Entity extends Node {
             for (Object o : (ArrayList<?>) value) a.add(((Item) o).json());
             return a;
         }
+        if (value instanceof Item[]) {
+            JSONArray a = new JSONArray();
+            for (Item i : (Item[]) value) a.add(i.json());
+            return a;
+        }
         if (value instanceof core.game.world.map.Location) return ((core.game.world.map.Location) value).json();
         if (value instanceof kotlin.Function) return value.getClass().getName();
         return value;
     }
+    /** isPlayer, isTeleBlocked and dispatch as an Entity (AncientTeleportPlugin's receiver); Player overrides the last two. */
+    public boolean isPlayer() { return this instanceof Player; }
+    public boolean isTeleBlocked() { return false; }
+    public void dispatch(core.game.event.Event event) { W.emit("dispatch", event.describe()); }
     private JSONObject attrs() { return (JSONObject) W.stateOf(this).get("attr"); }
     @SuppressWarnings("unchecked")
     public void setAttribute(String key, Object value) {
@@ -84,7 +93,10 @@ public abstract class Entity extends Node {
     public Skills getSkills() { return new Skills(this); }
     public ActionLocks getLocks() { return new ActionLocks(this); }
     public TeleportManager getTeleporter() { return new TeleportManager(); }
-    public Properties getProperties() { return new Properties(); }
+    public Properties getProperties() { return new Properties(this); }
+    public core.game.node.entity.impl.Animator getAnimator() { return new core.game.node.entity.impl.Animator(this); }
+    /** getZoneMonitor() as an Entity (TeleotherSpells' receiver): the player's monitor. */
+    public core.game.node.entity.player.Player.ZoneMonitor getZoneMonitor() { return new core.game.node.entity.player.Player.ZoneMonitor((core.game.node.entity.player.Player) this); }
     public core.game.node.entity.combat.ImpactHandler getImpactHandler() { return new core.game.node.entity.combat.ImpactHandler(this); }
     /** getExtension(clazz): the case's bounty hunter activity, the only extension the sources ask for. */
     @SuppressWarnings("unchecked")

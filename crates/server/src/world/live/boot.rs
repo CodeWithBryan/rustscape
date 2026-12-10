@@ -328,6 +328,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // QuestRepository.QUESTS as the class scan leaves it (super::quests).
     let quests = std::sync::Arc::new(super::quests::registry());
     persisted.quests = quests.persisted().clone();
+    // SpellBook's registered combat spells, which parseAutocastSpell
+    // looks the saved autocast spell up in.
+    persisted.spells = crate::world::spells::table::persisted_registry();
     for (id, entry) in world.songs.iter() {
         persisted.songs.songs.insert(
             *id,
@@ -667,6 +670,13 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_pick_doors()?;
+    // The guild classes' scenery handlers and ChampionsGuildDoor's listener
+    // (items::guild_doors): their keys and ids are no other content's.
+    live.install_guild_doors()?;
+    live.define_champions_guild_door()?;
+    live.install_ingredients()?;
+    live.install_slayer_entrances()?;
+    live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;
     // Ported content (world/content, the live content::PORTS). The class scan

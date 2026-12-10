@@ -122,6 +122,39 @@ impl GHost<'_> {
             _ => Err(Error::Cast),
         }
     }
+    /// The inventory's add or remove of `Item(id, amount)`.
+    fn inventory_change(
+        &mut self,
+        player: &GNode,
+        id: i32,
+        amount: i32,
+        add: bool,
+    ) -> Result<bool> {
+        use super::items::{Ctx, Node};
+        use crate::world::packet_handlers::Container;
+        let p = self.player(player)?;
+        let item = Shared::new(crate::inventory::item::Item::new(
+            id,
+            amount,
+            1000,
+            &self.live.inner.items,
+        ));
+        let changed = Ctx(self.live)
+            .with_container(
+                &Node::Player(p.0.clone()),
+                Container::Inventory,
+                |c, defs, ctx| {
+                    if add {
+                        c.add(Some(&item), true, -1, defs, ctx)
+                    } else {
+                        c.remove(Some(&item), None, true, defs, ctx)
+                    }
+                },
+            )
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        changed
+    }
     fn tabs(&mut self, p: &P) -> Tabs<'_> {
         let live = &mut *self.live;
         Tabs {
@@ -553,7 +586,12 @@ impl gh::Host for GHost<'_> {
         refuse("open_tab")
     }
     fn open_tab_weapon(&mut self, player: &Self::Node, weapon: &Self::Weapon) -> Result<()> {
-        refuse("open_tab_weapon")
+        // player.getInterfaceManager().openTab(w): the weapon tab back in
+        // slot 0 (AutocastSelectPlugin).
+        // The weapon is the player's own extension (Self::Weapon is its node).
+        let _ = weapon;
+        let p = self.player(player)?;
+        self.live.inner.open_weapon_tab_of(&p).map_err(bind)
     }
     fn open_windows_pane(&mut self, player: &Self::Node, id: i32, kind: Option<i32>) -> Result<()> {
         refuse("open_windows_pane")
@@ -904,7 +942,20 @@ impl gh::Host for GHost<'_> {
             .map_err(bind)
     }
     fn visualize(&mut self, entity: &Self::Node, animation: i32, graphics: i32) -> Result<()> {
-        refuse("visualize")
+        // entity.visualize(Animation.create(id), Graphics.create(id)): MID
+        // priority, height and delay 0.
+        use crate::world::animation::{Animation, Graphics, Priority};
+        let p = self.player(entity)?;
+        let shown = self
+            .live
+            .entity_visualize(
+                &p,
+                Some(Animation::with(animation, 0, Some(Priority::Mid))),
+                Some(Graphics::new(graphics, 0, 0)),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        shown
     }
     fn lock_key(&mut self, player: &Self::Node, key: &str, ticks: i32) -> Result<()> {
         // player.locks.lock(key, ticks): the canonical actor's keyed locks.
@@ -947,7 +998,20 @@ impl gh::Host for GHost<'_> {
         location: Option<[i32; 3]>,
         kind: TeleportType,
     ) -> Result<bool> {
-        refuse("teleport")
+        // TeleotherInterface: player.teleporter.send(location, TELE_OTHER).
+        use crate::world::teleport as tp;
+        let TeleportType::TeleOther = kind;
+        let p = self.player(player)?;
+        let location = location.map(|[x, y, z]| crate::world::doors::Location::new(x, y, z));
+        let sent = self
+            .live
+            .with_teleports(|h| {
+                let manager = tp::Host::teleporter(h, &p)?;
+                manager.send_type(h, location.as_ref(), Some(tp::TeleportType::TeleOther))
+            })
+            .map_err(bind);
+        self.live.inner.drain(&p);
+        sent
     }
     fn play_audio(&mut self, player: &Self::Node, id: i32, delay: i32, loops: i32) -> Result<()> {
         refuse("play_audio")
@@ -1101,7 +1165,9 @@ impl gh::Host for GHost<'_> {
         refuse("beast_container")
     }
     fn has_timer(&mut self, player: &Self::Node, id: &str) -> Result<bool> {
-        refuse("has_timer")
+        // player.timers.getTimer(id) != null.
+        let p = self.player(player)?;
+        self.live.has_timer_of(p.node(), id).map_err(bind)
     }
     fn dragon_slayer_attribute(&mut self, player: &Self::Node, name: &str) -> Result<bool> {
         // getSavedData().getQuestData().getDragonSlayerAttribute(name).
@@ -1372,7 +1438,12 @@ impl gh::Host for GHost<'_> {
         amount: i32,
         store: Store,
     ) -> Result<bool> {
-        refuse("remove_item")
+        // ContentAPI removeItem(player, Item(id, amount), container): the
+        // inventory's remove(item).
+        let Store::Inventory = store else {
+            return refuse("removeItem from a container other than the inventory");
+        };
+        self.inventory_change(player, id, amount, false)
     }
     fn add_item(
         &mut self,
@@ -1381,7 +1452,22 @@ impl gh::Host for GHost<'_> {
         amount: i32,
         store: Store,
     ) -> Result<bool> {
-        refuse("add_item")
+        // ContentAPI addItem: the inventory's add(Item(id, amount)).
+        let Store::Inventory = store else {
+            return refuse("addItem to a container other than the inventory");
+        };
+        self.inventory_change(player, id, amount, true)
+    }
+    fn in_inventory(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI inInventory: inventory.contains(id, amount).
+        let p = self.player(player)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
     }
     fn amount_in_inventory(&mut self, player: &Self::Node, id: i32) -> Result<i32> {
         refuse("amount_in_inventory")
@@ -1390,7 +1476,16 @@ impl gh::Host for GHost<'_> {
         refuse("free_slots")
     }
     fn item_name(&mut self, id: i32) -> Result<String> {
-        refuse("item_name")
+        // ItemDefinition.forId(id).name.
+        Ok(self
+            .live
+            .inner
+            .items
+            .for_id(id)
+            .read()
+            .name
+            .clone()
+            .unwrap_or_else(|| "null".into()))
     }
     fn has_option(&mut self, node: &Self::Node, option: &str) -> Result<bool> {
         refuse("has_option")
@@ -2137,6 +2232,22 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // The guild classes' handle(player, node, option).
+                super::scenery::SceneryPlugin::GuildDoor(guild) => match call.target.as_ref() {
+                    Some(door) => self
+                        .guild_door_handle(&p, guild, door, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // SlayerTowerPlugin's and SlayerPlugin's handle(player, node, option).
+                super::scenery::SceneryPlugin::SlayerEntrance(class) => {
+                    match call.target.as_ref() {
+                        Some(object) => self
+                            .slayer_entrance_handle(&p, class, object)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                        None => Err(Error::Null),
+                    }
+                }
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self
@@ -2251,6 +2362,13 @@ impl Live {
                 super::scenery::SceneryPlugin::HouseBuild => self
                     .house_build_handle(&p, call.target.as_ref(), &call.option)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // FieldPickingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Picking => match call.target.as_ref() {
+                    Some(plant) => self
+                        .picking_handle(&p, plant)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self
