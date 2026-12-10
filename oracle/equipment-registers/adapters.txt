@@ -314,12 +314,15 @@ interface InteractionListener : core.api.ContentInterface {
 package core.game.node.entity.npc
 import core.game.node.entity.Entity
 import core.game.node.item.Item
-// The constructor and the members the behaviours of this corpus override, with the original defaults.
+import core.game.node.entity.combat.CombatSwingHandler
+// The constructor and the members the behaviours of this corpus and of the dragonfire slice (SkeletalWyvernBehavior,
+// WaterfiendBehavior) override, with the original defaults.
 open class NPCBehavior(vararg val ids: Int) {
     open fun tick(self: NPC): Boolean { return true }
     open fun onDeathFinished(self: NPC, killer: Entity) {}
     open fun onRespawn(self: NPC) {}
     open fun onDropTableRolled(self: NPC, killer: Entity, drops: java.util.ArrayList<Item>) {}
+    open fun getSwingHandlerOverride(self: NPC, original: CombatSwingHandler): CombatSwingHandler { return original }
 }
 //// content/data/Quests.kt
 package content.data

@@ -902,7 +902,23 @@ impl cp::Host for Live {
         // NPC.onImpact with a subclass's override (super::super::subclasses).
         super::super::subclasses::on_impact(self, victim, attacker, state)
     }
-    fn send_impact(&mut self, entity: &P, _: &mut BattleState<Self>) -> Result<()> {
+    fn send_impact(&mut self, entity: &P, state: &mut BattleState<Self>) -> Result<()> {
+        // MithrilDragonNPC overrides Entity.sendImpact (it caps the hit and
+        // never calls super).
+        use crate::world::{
+            creatures::classes::WorldClass,
+            dragonfire::dragons::{self, DragonClass},
+        };
+        let class = self
+            .inner
+            .npcs
+            .rows
+            .get(&entity.node())
+            .and_then(|row| row.class);
+        if class == Some(WorldClass::Dragon(DragonClass::Mithril)) {
+            let style = state.style;
+            return dragons::mithril_send_impact(self, style, &mut state.estimated_hit);
+        }
         npc_behaviour::combat::send_impact(self, entity)
     }
     fn check_impact(&mut self, entity: &P, state: &mut BattleState<Self>) -> Result<()> {

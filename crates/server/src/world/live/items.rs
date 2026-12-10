@@ -99,6 +99,7 @@ pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
 pub mod smithing;
+pub mod smoke_dungeon;
 pub mod stalls;
 pub mod summoning;
 pub mod tracking;
@@ -1182,6 +1183,14 @@ impl item_option::Context for Ctx<'_> {
             return self
                 .0
                 .activate_enchanted_gem(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_lantern_extinguish(&h) {
+            // BuglanternPlugin's anonymous "extinguish" (super::slayer).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .lantern_extinguish(&p)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_slayer_helm_disassemble(&h) {

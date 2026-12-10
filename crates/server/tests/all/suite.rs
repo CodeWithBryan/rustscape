@@ -523,6 +523,9 @@ pub mod smelting;
 #[path = "../smithing.rs"]
 pub mod smithing;
 
+#[path = "../smoke_dungeon.rs"]
+pub mod smoke_dungeon;
+
 #[path = "../social.rs"]
 pub mod social;
 

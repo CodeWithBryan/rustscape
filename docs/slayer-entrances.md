@@ -72,6 +72,11 @@ PlagueCityListeners' `onDig`).
 
 ## Not ported
 
-SlayerTowerZone, the slayer dungeons (StrongholdSlayerCave, LumbridgeDungeon
-with its cave light and wall beasts, SmokeDungeon, WhirlpoolWarningDialogue,
-AncientCavern, FremennikDungeon).
+SlayerTowerZone and the slayer dungeons' other classes: AncientCavern (the
+whirlpool's handler, which opens WhirlpoolWarningDialogue, the log ride
+and the skeletons) and FremennikDungeon. SmokeDungeon's well and rope
+handler (`SmokeDungeon$2`) is installed through this module's `Class::Smoke`
+(docs/smoke-dungeon.md). StrongholdSlayerCave is commented out whole in
+the pinned source and LumbridgeDungeon (the wall beasts) carries no
+`@Initializable` and is defined by no scanned class: the original never
+loads either, so neither has anything to port.
