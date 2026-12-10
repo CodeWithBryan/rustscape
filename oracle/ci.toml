@@ -1465,6 +1465,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original shooting stars: ShootingStar, ShootingStarMiningPulse, ShootingStarPlugin, StarBonus, StarChartPlugin, StarSpriteDialogue (shooting-star)"
+xtask = ["shooting-star-oracle", "--check"]
+inputs = [
+  "oracle/shooting-star/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/shooting-star/**",
+]
+
+[[check]]
 name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin, the anvil dialogues, AmmoMouldOnFurnace, BarbSpearListener (skill-items)"
 xtask = ["skill-items-oracle", "--check"]
 inputs = [
