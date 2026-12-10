@@ -47,6 +47,8 @@ public final class W {
     public static JSONObject state;
     /** The plugins ClassScanner.definePlugin defined. */
     public static final List<Object> defined = new ArrayList<>();
+    /** The DialogueFile openDialogue opened last. */
+    public static core.game.dialogue.DialogueFile file;
     /** The dialogue action added last. */
     public static core.game.dialogue.DialogueAction action;
     /** DialogueInterpreter.open(key, args): the driver opens the key's plugin. */

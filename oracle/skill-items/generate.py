@@ -59,6 +59,8 @@ UNMODIFIED = [
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
+    "content/global/handlers/item/withitem/FruitCutting.kt",
+    "core/tools/DialogueConst.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -90,6 +92,8 @@ OBSERVED = [
     "core/game/interaction/OptionHandler.java",
     "core/cache/def/impl/NPCDefinition.java",
     "core/game/node/entity/npc/NPC.java",
+    "core/game/dialogue/DialogueFile.kt",
+    "core/game/dialogue/EmptyPlugin.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -137,7 +141,12 @@ SCOPE = (
     "PoisonedWeaponListeners is compiled unchanged with core/api/ApiExtensions.kt (its Collection<IntArray>.toIntArray); "
     "addItemOrDrop is recorded only (its stack split and ground drop are not modelled). "
     "ImpJarCreatePlugin is compiled unchanged; getVarp/setVarp (the case's `varp`), the inventory's replace(item, slot) "
-    "and UseWithHandler.getValidChildren (5908's cache children 5909 and 5910, declared) are adapters."
+    "and UseWithHandler.getValidChildren (5908's cache children 5909 and 5910, declared) are adapters. "
+    "FruitCutting (FruitCuttingListener and FruitCuttingDialogue) is compiled unchanged with DialogueConst; DialogueFile "
+    "is an adapter holding player and stage, and openDialogue of a file loads the player, keeps the file and calls "
+    "handle(0, -1) as the interpreter's open (EmptyPlugin's handle(0, 0), the button less one) does: the interpreter's own handle (end-of-dialogue test, "
+    "topics, the option event) is not covered (the driver's `fileNext` calls the file's handle itself with the button the file receives, the clicked child less one). getItemName "
+    "(the case's `names`), setInterfaceText, sendItemOnInterface, openInterface and closeInterface are recorded adapters."
 )
 
 

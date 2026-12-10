@@ -19,6 +19,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     imp_jar_part(address, saves).await;
     ectophial_part(address, saves).await;
     decant_part(address, saves).await;
+    fruit_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1203,5 +1204,67 @@ async fn decant_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     assert_eq!(count(&two, 125), 0, "decantbob: the doses taken");
     eprintln!("decant: combined by hand, decanted by Bob Barter");
     two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// FruitCutting (world::skill_items::fruit): `fruitman` uses a pineapple on
+/// the knife (interface 140 opens with "Slice the pineapple"), clicks its
+/// slice line (child 2: the file's button 1) for four pineapple rings, uses
+/// the knife on a lemon and dices it (child 3) into lemon chunks, then
+/// chops the banana at once (no interface).
+async fn fruit_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "fruitman",
+        [3222, 3218, 0],
+        &[(0, 2114, 1), (1, 946, 1), (2, 2102, 1), (3, 1963, 1)],
+    );
+    let mut one = enter(address, "fruitman").await;
+    one.until_pinging(Duration::from_secs(10), "the fruit", |c| {
+        count(c, 2114) == 1
+    })
+    .await;
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(use_item_on_item(2114, 0, 946, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 140", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 140)
+            && c.texts.iter().any(|(_, _, t)| t == "Slice the pineapple")
+    })
+    .await;
+    one.send(continue_option(140, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the pineapple rings", |c| {
+        count(c, 2118) == 4 && count(c, 2114) == 0
+    })
+    .await;
+    let opened = one.opened.len();
+    let lemon = one.slot_of(93, 2102).unwrap();
+    one.send(use_item_on_item(946, 1, 2102, lemon)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 140 again", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 140)
+            && c.texts.iter().any(|(_, _, t)| t == "Dice the lemon")
+    })
+    .await;
+    one.send(continue_option(140, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the lemon chunks", |c| {
+        count(c, 2104) == 1 && count(c, 2102) == 0
+    })
+    .await;
+    let banana = one.slot_of(93, 1963).unwrap();
+    one.send(use_item_on_item(1963, banana, 946, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the sliced banana", |c| {
+        count(c, 3162) == 1 && count(c, 1963) == 0
+    })
+    .await;
+    for line in [
+        "You cut the pineapple into slices.",
+        "You cut the lemon into chunks.",
+        "You deftly chop the banana into slices.",
+    ] {
+        assert!(said(&one, from, line), "fruitman: {line:?}");
+    }
+    eprintln!("fruitman: pineapple rings, lemon chunks, sliced banana");
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

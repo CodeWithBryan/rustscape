@@ -1832,7 +1832,7 @@ reach with `dev = false`.
   (docs/item-on-npc.md) and the rest of `withitem` (CalquatKeg,
   WatermelonOnSack, HaySackOnSpear, OilFishingRodListener,
   GodswordHiltAttachPlugin, FirelighterPlugin, LavaScalePlugin,
-  PoisonedWeaponListeners and ImpJarCreatePlugin are installed:
+  PoisonedWeaponListeners, ImpJarCreatePlugin and FruitCutting are installed:
   docs/skill-items.md). The two dog listeners and CiderOnForester have
   no JVM corpus (docs/item-on-npc.md). Of `world::gathering` (verified
   by its corpus) the listeners are installed:

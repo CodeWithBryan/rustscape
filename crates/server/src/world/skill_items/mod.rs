@@ -11,7 +11,8 @@
 //! the ghost disciple's `GhostDiscipleDialogue` and `TokenCollectOption`
 //! ([`ghost`]), small item-on-item listeners ([`withitem`]), the
 //! godsword's hilts ([`godsword`]), the firelighter and lava scale
-//! plugins ([`usewith`]) and the imp jar plugin ([`impjar`]).
+//! plugins ([`usewith`]), the imp jar plugin ([`impjar`]) and
+//! `FruitCutting` ([`fruit`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -22,6 +23,7 @@ pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
 pub mod ecto;
+pub mod fruit;
 pub mod ghost;
 pub mod godsword;
 pub mod granite;
@@ -226,6 +228,20 @@ pub trait Host {
     /// `player.inventory.replace(Item(id), slot)` (fired; a slot outside
     /// the container throws).
     fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()>;
+    /// ContentAPI `openDialogue(player, FruitCuttingDialogue(...))`: the
+    /// interpreter closes, opens the file and handles it with (0, -1)
+    /// ([`fruit::handle`]).
+    fn open_fruit_dialogue(&mut self, dialogue: fruit::Dialogue) -> Result<()>;
+    /// ContentAPI `sendItemOnInterface(player, iface, child, item, amount)`.
+    fn send_item_on_interface(
+        &mut self,
+        iface: i32,
+        child: i32,
+        item: i32,
+        amount: i32,
+    ) -> Result<()>;
+    /// ContentAPI `openInterface(player, id)`.
+    fn open_interface(&mut self, id: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

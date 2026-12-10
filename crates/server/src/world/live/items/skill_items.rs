@@ -36,8 +36,8 @@ use crate::{
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
         skill_items::{
-            Error, Host, Result, ammo, anvil, barb_spear, ecto, ghost, godsword, granite, impjar,
-            pickaxe, spirit_shield, usewith, withitem,
+            Error, Host, Result, ammo, anvil, barb_spear, ecto, fruit, ghost, godsword, granite,
+            impjar, pickaxe, spirit_shield, usewith, withitem,
         },
     },
 };
@@ -162,9 +162,48 @@ pub enum WithItem {
     Snail,
     Poison,
     Clean,
+    /// FruitCuttingListener's.
+    Fruit,
 }
 pub struct WithItemUse(pub WithItem);
 impl crate::world::component_objects::NativeObject for WithItemUse {}
+
+/// FruitCuttingDialogue as a DialogueFile of the native interpreter: its
+/// fields, the stage the file keeps (never changed by the body).
+struct FruitFile(fruit::Dialogue);
+impl d::FileBody<Live> for FruitFile {
+    fn class_name(&self) -> &str {
+        fruit::DIALOGUE_CLASS
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &d::File<Live>,
+        _component: i32,
+        button: i32,
+    ) -> d::Result<()> {
+        let p = P(this.player().ok_or(d::Error::Null)?);
+        let stage = this.stage(host)?;
+        let mut items = ItemHost {
+            live: host,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = fruit::handle(&mut items, &self.0, stage, button);
+        host.inner.drain(&p);
+        result.map_err(|e| match e {
+            Error::Null => d::Error::Null,
+            Error::Cast => d::Error::Cast,
+            Error::Index => d::Error::Index,
+            Error::Binding(text) => d::Error::Binding(text),
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
 
 /// BarbSpearListener's `onUseWith` reference.
 pub struct SpearUse;
@@ -659,6 +698,34 @@ impl Host for ItemHost<'_> {
             .map_err(bind);
         self.live.inner.drain(&self.p);
         done.map(|_| ()).map_err(|_| Error::Index)
+    }
+    fn open_fruit_dialogue(&mut self, dialogue: fruit::Dialogue) -> Result<()> {
+        // ContentAPI openDialogue: the interpreter's close, then
+        // open(file), whose EmptyPlugin hands the file handle(0, -1).
+        let interpreter = self.live.interpreter_of(&self.p);
+        let closed = interpreter.close(self.live);
+        self.live.inner.drain(&self.p);
+        closed.map_err(fail)?;
+        let file = d::File::new(FruitFile(dialogue));
+        let opened = interpreter.open_file(self.live, Some(&file), &[]);
+        self.live.inner.drain(&self.p);
+        opened.map(|_| ()).map_err(fail)
+    }
+    fn send_item_on_interface(
+        &mut self,
+        iface: i32,
+        child: i32,
+        item: i32,
+        amount: i32,
+    ) -> Result<()> {
+        // `player.packetDispatch.sendItemOnInterface(item, amount, iface, child)`.
+        let p = self.p.clone();
+        d::Host::send_item_on_interface(self.live, p, item, amount, iface, child).map_err(fail)
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        let opened = self.api(|h, n| crate::world::content_api::ui::open_interface(h, n, id));
+        self.live.inner.drain(&self.p);
+        opened
     }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
         let node = self.node();
@@ -1367,6 +1434,24 @@ impl Live {
             }
             return Ok(());
         }
+        if class == fruit::CLASS {
+            // `onUseWith(ITEM, Fruit.cutable, KNIFE)`: the array overload.
+            return self
+                .item_actions
+                .listeners
+                .clone()
+                .add_use_arrays(
+                    listeners::Kind::Item.ordinal(),
+                    &fruit::cutable(),
+                    &[fruit::KNIFE],
+                    Function::new(
+                        FunctionKind::UseWith,
+                        "content.global.handlers.item.withitem.FruitCuttingListener::defineListeners",
+                        WithItemUse(WithItem::Fruit),
+                    ),
+                )
+                .map_err(|e| format!("{class}: {e:?}"));
+        }
         let rows: &[(i32, i32, WithItem)] = match class {
             withitem::CALQUAT_CLASS => {
                 &[(withitem::CALQUAT_FRUIT, withitem::KNIFE, WithItem::Calquat)]
@@ -1449,6 +1534,7 @@ impl Live {
             WithItem::Snail => withitem::snail(&mut host),
             WithItem::Poison => withitem::poison(&mut host, used.0, with),
             WithItem::Clean => withitem::clean(&mut host, with),
+            WithItem::Fruit => fruit::use_with(&mut host, used.0),
         };
         self.inner.drain(&p);
         result.map_err(bind)

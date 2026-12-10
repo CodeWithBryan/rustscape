@@ -83,13 +83,39 @@ fun amountInInventory(player: Player, id: Int): Int {
     return amount
 }
 
+/**
+ * A skill dialogue is opened; a DialogueFile is kept for the driver's `fileNext` and handled with (0, -1), as the
+ * interpreter's open (EmptyPlugin.open's `interpreter.handle(0, 0)`, which hands a file `buttonId - 1`) does once it has
+ * loaded the file's player.
+ */
 fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
     W.emit("openDialogue", dialogue.javaClass.superclass.simpleName)
     when (dialogue) {
         is core.game.dialogue.SkillDialogueHandler -> dialogue.open()
+        is core.game.dialogue.DialogueFile -> {
+            dialogue.player = player
+            W.file = dialogue
+            dialogue.handle(0, -1)
+        }
         else -> throw IllegalStateException("not a skill dialogue")
     }
 }
+
+/** ItemDefinition.forId(id).name: the case's `names`. */
+fun getItemName(id: Int): String = core.cache.def.impl.ItemDefinition.forId(id).name
+
+/** The packet dispatch's sendString, recorded as the dispatch adapter records it. */
+fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { W.emit("sendString", string, iface, child) }
+
+@JvmOverloads
+fun sendItemOnInterface(player: Player, iface: Int, child: Int, item: Int, amount: Int = 1) {
+    W.emit("sendItemOnInterface", iface, child, item, amount)
+}
+
+fun openInterface(player: Player, id: Int) { W.emit("openInterface", id) }
+
+/** The interface manager's close, recorded as the Player adapter's close. */
+fun closeInterface(player: Player) { W.emit("closeInterfaces") }
 
 fun submitIndividualPulse(entity: Entity, pulse: core.game.system.task.Pulse) { W.run(pulse) }
 
@@ -179,3 +205,4 @@ fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) {
     W.state.put("varp", value.toLong())
     W.emit("setVarp", varpIndex, value, save)
 }
+

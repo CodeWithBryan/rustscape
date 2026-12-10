@@ -1268,6 +1268,7 @@ impl super::super::host::Live {
                     w::HAY_SACK_CLASS,
                     w::OIL_ROD_CLASS,
                     w::POISON_CLASS,
+                    crate::world::skill_items::fruit::CLASS,
                 ]
                 .contains(&name)
                 {

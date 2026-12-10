@@ -4,7 +4,7 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, godsword,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, fruit, ghost, godsword,
     granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
@@ -26,6 +26,8 @@ pub struct World {
     ghost_npc: bool,
     /// The event items in their slots, by slot.
     event_at: std::collections::HashMap<i32, godsword::EventItem>,
+    /// The FruitCuttingDialogue openDialogue opened last.
+    file: Option<fruit::Dialogue>,
 }
 
 #[derive(Clone)]
@@ -554,6 +556,26 @@ impl items::Host for World {
         self.emit(json!(["replaceSlot", id, slot]));
         Ok(())
     }
+    fn open_fruit_dialogue(&mut self, dialogue: fruit::Dialogue) -> Result<()> {
+        // The adapter's openDialogue: recorded, the file kept, handle(0, -1).
+        self.emit(json!(["openDialogue", "DialogueFile"]));
+        self.file = Some(dialogue);
+        fruit::handle(self, &dialogue, fruit::START_DIALOGUE, -1)
+    }
+    fn send_item_on_interface(
+        &mut self,
+        iface: i32,
+        child: i32,
+        item: i32,
+        amount: i32,
+    ) -> Result<()> {
+        self.emit(json!(["sendItemOnInterface", iface, child, item, amount]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["addItemOrDrop", id, amount]));
         Ok(())
@@ -814,7 +836,8 @@ fn registrations() -> Value {
             "ITEM",
             [withitem::CLEANING_CLOTH],
             withitem::poisoned()
-        ]
+        ],
+        ["onUseWith", "ITEM", fruit::cutable(), [fruit::KNIFE]]
     ])
 }
 
@@ -917,12 +940,23 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     (withitem::CLEANING_CLOTH, w) if withitem::poisoned().contains(&w) => {
                         withitem::clean(world, with)?
                     }
+                    (u, fruit::KNIFE) if fruit::cutable().contains(&u) => {
+                        fruit::use_with(world, u)?
+                    }
                     _ => continue,
                 };
                 return Ok(json!(handled));
             }
             Ok(json!("unhandled"))
         }
+        "fileNext" => match world.file {
+            // The DialogueFile's handle; its stage never changes.
+            Some(d) => {
+                fruit::handle(world, &d, fruit::START_DIALOGUE, int(op, "button"))?;
+                Ok(json!(fruit::START_DIALOGUE))
+            }
+            None => Ok(json!("no file")),
+        },
         "getAll" => match world.handler.clone() {
             Some(Handler::Ammo(used)) => Ok(json!(ammo::get_all(world, used)?)),
             Some(Handler::Spear(d)) => Ok(json!(barb_spear::get_all(world, &d)?)),
@@ -1108,6 +1142,7 @@ pub fn replay(case: &Value) -> Value {
         action: None,
         ghost_npc: false,
         event_at: Default::default(),
+        file: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

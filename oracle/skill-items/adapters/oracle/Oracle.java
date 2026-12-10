@@ -111,6 +111,7 @@ public final class Oracle {
         new content.global.handlers.item.withitem.HaySackOnSpear().defineListeners();
         new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
         new content.global.handlers.item.withitem.PoisonedWeaponListeners().defineListeners();
+        new content.global.handlers.item.withitem.FruitCuttingListener().defineListeners();
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -160,6 +161,7 @@ public final class Oracle {
         W.pulse = null;
         W.pulses.clear();
         W.action = null;
+        W.file = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -357,6 +359,12 @@ public final class Oracle {
             case "set":
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
+            case "fileNext": {
+                // The interpreter's handle(component, button) of the DialogueFile opened last: its handle, then its stage.
+                if (W.file == null) return "no file";
+                W.file.handle(number(op, "iface"), number(op, "button"));
+                return W.file.getStage();
+            }
             case "next": {
                 // The Continue packet: handle(interfaceId, buttonId) of the open dialogue.
                 if (dialogue == null) return "no dialogue";

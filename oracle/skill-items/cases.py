@@ -86,6 +86,7 @@ def requests():
     cases += lava_firelighter_cases()
     cases += poison_cases()
     cases += impjar_cases()
+    cases += fruit_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -630,3 +631,53 @@ def impjar_cases():
     out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([2460, 1, 5], [11264, 1, 0])]))
     out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([11264, 1, 30], [2460, 1, 5])]))
     return out
+
+
+# ---------------------------------------------------------------------- FruitCutting
+KNIFE = 946
+
+
+def fruits():
+    source = text("global/handlers/item/withitem/FruitCutting.kt")
+    rows = []
+    for m in re.finditer(r"[A-Z]+\(Items\.\w+?_(\d+), (?:Items\.\w+?_(\d+)|-1), Item\(Items\.\w+?_(\d+)(?:, (\d+))?\)\)", source):
+        fruit, chunk, slice_, amount = m.groups()
+        rows.append((int(fruit), int(chunk) if chunk else -1, int(slice_), int(amount) if amount else 1))
+    if len(rows) != 5:
+        raise RuntimeError("FruitCutting differs from the 5 fruits this corpus expects")
+    return rows
+
+
+def fruit_use(used, with_):
+    return dict(op="useItem", used=used, **{"with": with_})
+
+
+def file_next(button, iface=140):
+    return dict(op="fileNext", iface=iface, button=button)
+
+
+def fruit_cases():
+    out = []
+    rows = fruits()
+    names = {}
+    for fruit, chunk, slice_, _ in rows:
+        names[str(fruit)] = {2114: "Pineapple", 1963: "Banana", 2102: "Lemon", 2120: "Lime", 2108: "Orange"}[fruit]
+    # Each fruit on the knife (and flipped), then each button of interface 140 (twice: the stage stays).
+    for fruit, chunk, slice_, amount in rows:
+        for flipped in [False, True]:
+            for button in [1, 2, 0, 3]:
+                st = state(held=held((fruit, 2), (KNIFE, 1)), names=names)
+                use = fruit_use([KNIFE, 1], [fruit, 1]) if flipped else fruit_use([fruit, 1], [KNIFE, 1])
+                out.append(dict(state=st, ops=[use, file_next(button), file_next(button), file_next(button)]))
+        # Not held, no room, no name (a null name throws), another interface's button, no file opened.
+        for st in [state(held=held((KNIFE, 1)), names=names), state(held=held((fruit, 1), (KNIFE, 1)), names=names, room=0),
+                   state(held=held((fruit, 1), (KNIFE, 1)))]:
+            out.append(dict(state=st, ops=[fruit_use([fruit, 1], [KNIFE, 1]), file_next(1), file_next(2)]))
+        out.append(dict(state=state(held=held((fruit, 1), (KNIFE, 1)), names=names),
+                        ops=[fruit_use([fruit, 1], [KNIFE, 1]), file_next(1, 210), file_next(2, 0)]))
+    out.append(dict(state=state(held=held((2114, 1)), names=names), ops=[file_next(1)]))
+    # The knife on something else; a fruit on something else.
+    out.append(dict(state=state(held=held((KNIFE, 1), (995, 1))), ops=[fruit_use([KNIFE, 1], [995, 1])]))
+    out.append(dict(state=state(held=held((2114, 1), (1755, 1))), ops=[fruit_use([2114, 1], [1755, 1])]))
+    return out
+

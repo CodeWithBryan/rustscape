@@ -115,6 +115,16 @@ what must be preserved.
   paste and a vial; anchovy oil as the used item on a flower removes the
   flower with the event's amount and puts the repellent in the oil's
   slot. Every other pair does nothing.
+- FruitCutting: the listener's lambda answers true and opens
+  FruitCuttingDialogue with ContentAPI `openDialogue` (the interpreter
+  closes, then the EmptyPlugin hands the file `handle(0, -1)`); the file
+  never changes its stage, so every handle resends interface 140's texts
+  and items and reopens it before acting on the button the file receives
+  (the clicked child less one: 1 slices, 2 dices), and the file stays open
+  after a cut. A banana (chunk -1) is chopped on the first handle with no
+  interface. `getItemName(fruit).lowercase()` is read for each text (a null
+  name throws there); the removal is of one fruit and the slices are added
+  with the enum's amount (4 pineapple rings), the chunks with 1.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -144,6 +154,7 @@ what must be preserved.
 | `content/global/handlers/item/withitem/FirelighterPlugin.java`, `LavaScalePlugin.java` (with its `AntifireMakePlugin`) | `usewith::{firelighter, lava_scale, antifire}`, `LIGHTERS`, `ANTIFIRES` | `UseWithHandler`s on the five lighters (allowed node the logs, handler id 64), the pestle and mortar 233 (allowed node the scale, 65) and the shards 14768 (allowed nodes the doses, 66), registered at LavaScalePlugin's place in the scan |
 | `content/global/handlers/item/withitem/PoisonedWeaponListeners.kt` | `withitem::{poison, clean}`, `POISON_SETS` | both `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), `addItemOrDrop` through the ported ContentAPI |
 | `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
+| `content/global/handlers/item/withitem/FruitCutting.kt` (FruitCuttingListener, FruitCuttingDialogue) | `fruit::{use_with, handle}`, `FRUITS` | `onUseWith(ITEM, Fruit.cutable, KNIFE)` in the listener registry (`WithItemUse`), the dialogue a native DialogueFile (`FruitFile`) of the player's interpreter, interface 140's clicks reaching it through the Continue packet |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -172,6 +183,13 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   their own corpora, not this one. SkillPulse is an adapter with the
   pinned constructor, `start`, `pulse` and `stop` spliced verbatim; the
   item names are the case's declared names.
+- FruitCuttingDialogue is driven through a DialogueFile adapter: the
+  driver's `fileNext` calls the file's `handle` with the button the file
+  receives; the interpreter's own handle (its `buttonId - 1`, the
+  end-of-dialogue test, topics) is the native interpreter's, covered by the
+  dialogue corpus, and the live part clicks interface 140's children 2 and
+  3 to reach buttons 1 and 2. It is opened by an item on an item, so the
+  dialogue explorer cannot drive it either.
 - The anvil dialogues are opened by an item on an anvil, not by Talk-to,
   so the dialogue explorer (crates/headless/explore) cannot drive them;
   the scenario's anvil part plays both.
@@ -226,6 +244,10 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   oil), then the oil on flowers (the imp repellent in the oil's slot). The
   lamp oil still is not played live (its object's place is not looked up
   here): the still branches are the corpus's only.
+  `fruitman` uses a pineapple on the knife (interface 140 opens with
+  "Slice the pineapple"), clicks child 2 for four pineapple rings, uses
+  the knife on a lemon and clicks child 3 for lemon chunks, then uses the
+  banana on the knife (sliced at once), with the three messages.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).
