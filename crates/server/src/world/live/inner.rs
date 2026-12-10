@@ -201,6 +201,20 @@ pub struct Inner {
     pub interface_listeners: crate::world::interface_listeners::Registry,
     /// The players' slayer managers (super::slayer).
     pub slayer: super::slayer::SlayerWorld,
+    /// The players' barcrawl managers and pulses (super::barcrawl).
+    pub barcrawl: super::barcrawl::BarcrawlWorld,
+    /// Scripts a quest class queued (`queueScript`) through the quest host,
+    /// waiting for the tick to queue them on the player's ScriptProcessor:
+    /// the player, the tick of the call, the delay, strength and persist,
+    /// and the script (super::quests).
+    pub quest_scripts: Vec<(
+        P,
+        i32,
+        i32,
+        crate::scripts::Strength,
+        bool,
+        crate::world::quests::Queued,
+    )>,
     /// The shops' tables, configuration and open-shop attributes
     /// (super::shopping).
     pub shops: super::shopping::ShopState,
@@ -437,6 +451,8 @@ impl Inner {
                 house: None,
                 slayer_hook: None,
                 slayer: None,
+                barcrawl_hook: None,
+                barcrawl: None,
             },
             failures: Vec::new(),
             farming,
@@ -465,8 +481,11 @@ impl Inner {
             house: None,
             slayer_hook,
             slayer: self.slayer.managers.remove(&p.node()),
+            barcrawl_hook: super::barcrawl::hook_index(),
+            barcrawl: self.barcrawl.managers.remove(&p.node()),
         };
         let had_slayer = rest.slayer.is_some();
+        let had_barcrawl = rest.barcrawl.is_some();
         let clock = self.clock.clone();
         let path = self.attribute_path.clone();
         let mut env = Environment {
@@ -494,6 +513,9 @@ impl Inner {
         }
         if let (true, Some(manager)) = (had_slayer, rest.slayer) {
             self.slayer.managers.insert(p.node(), manager);
+        }
+        if let (true, Some(manager)) = (had_barcrawl, rest.barcrawl) {
+            self.barcrawl.managers.insert(p.node(), manager);
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -2160,7 +2182,20 @@ pub struct Rest {
     /// manager while a save or a load runs (super::slayer).
     pub slayer_hook: Option<usize>,
     pub slayer: Option<crate::world::slayer::Manager>,
+    /// The same for BarcrawlManager (super::barcrawl).
+    pub barcrawl_hook: Option<usize>,
+    pub barcrawl: Option<crate::world::content::kandarin::barcrawl::Manager>,
 }
+/// A BarcrawlManager save hook's exception.
+fn barcrawl_error(e: crate::world::content::kandarin::barcrawl::SaveError) -> save::Error {
+    use crate::world::content::kandarin::barcrawl::SaveError as E;
+    match e {
+        E::Null => save::Error::Null,
+        E::Index => save::Error::Index,
+        E::Cast => save::Error::Type,
+    }
+}
+
 impl Remaining for Rest {
     fn log(&mut self, level: SaveLevel, message: &str) {
         eprintln!("[live] PlayerSaveParser {level:?} {message}");
@@ -2191,6 +2226,12 @@ impl Remaining for Rest {
                 .save(&mut super::slayer::Recorded, root)
                 .map_err(super::slayer::save_error);
         }
+        if Some(hook) == self.barcrawl_hook {
+            // BarcrawlManager.savePlayer: getInstance's default for a player
+            // the login listener never reached.
+            let manager = self.barcrawl.clone().unwrap_or_default();
+            return manager.save(root).map_err(barcrawl_error);
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
@@ -2214,6 +2255,13 @@ impl Remaining for Rest {
             return manager
                 .parse(&mut super::slayer::Recorded, root)
                 .map_err(super::slayer::save_error);
+        }
+        if Some(hook) == self.barcrawl_hook {
+            // BarcrawlManager.parsePlayer: getInstance's manager (a fresh one,
+            // dropped, without the login listener's).
+            let mut scratch = crate::world::content::kandarin::barcrawl::Manager::default();
+            let manager = self.barcrawl.as_mut().unwrap_or(&mut scratch);
+            return manager.parse(root).map_err(barcrawl_error);
         }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");

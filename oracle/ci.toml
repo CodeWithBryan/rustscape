@@ -1316,6 +1316,11 @@ xtask = ["hunter-oracle", "--check"]
 always = "compiles the pinned hunter sources under reference/, which the input check cannot track (upstream.lock.json)"
 
 [[check]]
+name = "Reproduce original Alfred Grimhand's Barcrawl: BarcrawlManager, BarcrawlType, BarcrawlDialogue, the outpost guard (barcrawl)"
+xtask = ["barcrawl-oracle", "--check"]
+always = "compiles the pinned barcrawl sources under reference/ over the dialogue content kit, whose inputs the input check cannot track (upstream.lock.json)"
+
+[[check]]
 name = "Reproduce original slayer manager, flags, tasks and masters (slayer)"
 xtask = ["slayer-oracle", "--check"]
 inputs = [
@@ -1397,4 +1402,64 @@ inputs = [
   "fixtures/construction/**",
   "tools/port_construction_tables.py",
   "crates/server/src/world/construction/tables.rs",
+]
+
+[[check]]
+name = "Reproduce original guild doors: the Mining, Fishing, Cooking, Ranging, Wizards', Warriors', Heroes' and Champions' guild handlers (guild-doors)"
+xtask = ["guild-doors-oracle", "--check"]
+inputs = [
+  "oracle/guild-doors/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/guild-doors/**",
+]
+
+[[check]]
+name = "Reproduce original raw ingredients: SoftclayPlugin, FieldPickingPlugin and MillingListener (ingredients)"
+xtask = ["ingredients-oracle", "--check"]
+inputs = [
+  "oracle/ingredients/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ingredients/**",
+]
+
+[[check]]
+name = "Reproduce original ItemDefinition.canEnterEntrana and isAllowedOnEntrana (entrana)"
+xtask = ["entrana-oracle", "--check"]
+inputs = [
+  "oracle/entrana/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/entrana/**",
+]
+
+[[check]]
+name = "Reproduce original SlayerTowerPlugin and SlayerPlugin (slayer-entrances)"
+xtask = ["slayer-entrances-oracle", "--check"]
+inputs = [
+  "oracle/slayer-entrances/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/slayer-entrances/**",
+]
+
+[[check]]
+name = "Reproduce original CapnIzzyDialogue and PirateJackieDialogue (brimhaven-dialogues)"
+xtask = ["brimhaven-dialogues-oracle", "--check"]
+inputs = [
+  "oracle/brimhaven-dialogues/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/brimhaven-dialogues/**",
 ]

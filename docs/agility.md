@@ -309,11 +309,12 @@ option handler of its ids.
   player yet when it walks out of the water) is `player_walk`'s
   `location_motion`: a movement toward the tile whose arrival runs `walk`
   again with the whole world.
-- Not bound, and refused by name: BarcrawlManager (the Barbarian Outpost
-  gates and the barcrawl card) and the guard's dialogue. The barcrawl card's "read" and the scorpions' "pick-up"
-  options and the BarbarianGuardDialogue plugin are not registered (item
-  and NPC definition option handlers have no live dispatch), and say so in
-  the not-ported log at start-up.
+- BarcrawlManager (the Barbarian Outpost gates and the barcrawl card's
+  "read", an item definition option handler dispatched by
+  world/live/items.rs) and the guard's dialogue are bound live through
+  world/content/kandarin/barcrawl.rs (docs/barcrawl.md). The scorpions'
+  "pick-up" option is not registered (NPC definition option handlers
+  have no live dispatch) and says so in the not-ported log at start-up.
 - `tests/live_world.rs`' gather scenario runs one lap (`agility_part`):
   every obstacle in order, the three ForceMove masks of the western pipe
   as the client decodes them, and the lap's 86.5 experience.
@@ -469,12 +470,13 @@ option handler of its ids.
   dispatched from `buttons.rs`). BrimhavenListeners (`scan.contentInterfaces`)
   registers its eight `on` handlers (`BrimListener`): the two ladders'
   climbs (`ClimbActionHandler.climb` with its animation), Pirate Jackie's
-  "trade" (interface 6) and the restaurant door's two messages run.
+  "trade" (interface 6) and the restaurant door's two messages run;
+  Cap'n Izzy's "talk-to" and "pay", the entrance ladder without the
+  "capn_izzy" attribute and Pirate Jackie's "talk-to" open
+  CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md).
   Not bound, and refused by name: `Graphics.send` at a location (the
-  pressure pads' rocks, before their jump), CapnIzzyDialogue (Cap'n
-  Izzy's "talk-to" and "pay", and the entrance ladder without the
-  "capn_izzy" attribute), PirateJackieDialogue (her "talk-to") and the
-  karambwan spot's `sendNPCDialogue`. `brimhaven_part`
+  pressure pads' rocks, before their jump) and the karambwan spot's
+  `sendNPCDialogue`. `brimhaven_part`
   (`RS09_LIVE_SCENARIOS=agilitymore`) logs in on the ladder's platform
   (2805, 9589, 3) at Agility 99 (overlay 5 and the arrow), swings across
   the rope swing 3566 at (2806, 9585) to (2806, 9582) for 20, tags the

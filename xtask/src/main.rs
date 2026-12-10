@@ -223,6 +223,8 @@ fn main() -> Result<()> {
         Some("door-claims-oracle") => profile_oracle::generate(root, &args, "door-claims")?,
         Some("zone-claims-oracle") => profile_oracle::generate(root, &args, "zone-claims")?,
         Some("thieving-doors-oracle") => profile_oracle::generate(root, &args, "thieving-doors")?,
+        Some("guild-doors-oracle") => profile_oracle::generate(root, &args, "guild-doors")?,
+        Some("ingredients-oracle") => profile_oracle::generate(root, &args, "ingredients")?,
         Some("herblore-oracle") => profile_oracle::generate(root, &args, "herblore")?,
         Some("crafting-tools-oracle") => profile_oracle::generate(root, &args, "crafting-tools")?,
         Some("crafting-jewellery-oracle") => {
@@ -251,9 +253,17 @@ fn main() -> Result<()> {
         Some("brewing-oracle") => profile_oracle::generate(root, &args, "brewing")?,
         Some("farming-oracle") => profile_oracle::generate(root, &args, "farming")?,
         Some("hunter-oracle") => profile_oracle::generate(root, &args, "hunter")?,
+        Some("barcrawl-oracle") => profile_oracle::generate(root, &args, "barcrawl")?,
         Some("slayer-oracle") => profile_oracle::generate(root, &args, "slayer")?,
         Some("modern-spells-oracle") => profile_oracle::generate(root, &args, "modern-spells")?,
         Some("runecrafting-oracle") => profile_oracle::generate(root, &args, "runecrafting")?,
+        Some("entrana-oracle") => profile_oracle::generate(root, &args, "entrana")?,
+        Some("brimhaven-dialogues-oracle") => {
+            profile_oracle::generate(root, &args, "brimhaven-dialogues")?
+        }
+        Some("slayer-entrances-oracle") => {
+            profile_oracle::generate(root, &args, "slayer-entrances")?
+        }
         Some("construction-oracle") => profile_oracle::generate(root, &args, "construction")?,
         Some("summoning-oracle") => profile_oracle::generate(root, &args, "summoning")?,
         Some("familiar-specials-oracle") => {

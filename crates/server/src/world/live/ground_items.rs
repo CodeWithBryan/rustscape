@@ -1070,15 +1070,47 @@ impl ground_runtime::Bindings for WalkHost<'_> {
     }
     fn ground_listeners(
         &mut self,
-        _: &mut State,
-        _: i32,
-        _: Listener,
-        _: Option<String>,
-        _: &NodeHandle,
-        _: &Ground,
+        state: &mut State,
+        id: i32,
+        kind: Listener,
+        option: Option<String>,
+        player: &NodeHandle,
+        item: &Ground,
     ) -> Result<bool> {
+        // InteractionListeners.run(id, GROUNDITEM, option, player, node) of
+        // an `on` listener: as for scenery (super::scenery), the run needs
+        // the whole world and is deferred to right after this packet's
+        // kernel (`Live::ground_listener_run`); its answer, false only for
+        // an interaction-locked player, is computed here.
+        if kind == Listener::GroundItem
+            && let Some(registry) = self.walk.interactions.clone()
+        {
+            let text: Vec<u16> = option.as_deref().unwrap_or("null").encode_utf16().collect();
+            let ground = crate::world::interaction_listeners::Kind::GroundItem.ordinal();
+            let casing = super::global::RootCasing;
+            let listener = registry.get(&casing, id, ground, &text).is_some()
+                || registry.get_generic(&casing, &text, ground).is_some();
+            if listener {
+                let owner = state.retain_node(player.node).map_err(binding)?;
+                let locks = state.locks(&owner).map_err(binding)?;
+                let locked = locks
+                    .is_kind_locked(
+                        crate::world::action_locks::Kind::Interaction,
+                        state,
+                        &mut crate::world::action_locks::Clock,
+                    )
+                    .map_err(binding)?;
+                self.deferred.push(super::walk::Deferred::GroundListener {
+                    player: owner,
+                    id,
+                    option: text,
+                    item: item.clone(),
+                });
+                return Ok(!locked);
+            }
+        }
         self.not_ported.default_answer(
-            "InteractionListeners for ground items (content listeners not installed: false)",
+            "InteractionListeners for ground items (no GROUNDITEM listener for the option, ITEM listeners not asked: false)",
         );
         Ok(false)
     }

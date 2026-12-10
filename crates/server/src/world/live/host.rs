@@ -308,6 +308,15 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::GroundListener {
+                    player,
+                    id,
+                    option,
+                    item,
+                } => Some(
+                    self.ground_listener_run(player, id, &option, item)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::PyramidTrap(player, from, to) => Some(
                     self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
@@ -1152,6 +1161,11 @@ impl login::Host<P> for Live {
                 login::Error::Exception(format!("CropCircleController.login: {e:?}"))
             });
         }
+        if class == crate::world::content::kandarin::barcrawl::MANAGER_CLASS {
+            // BarcrawlManager.login (super::barcrawl).
+            self.barcrawl_login(p);
+            return Ok(());
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
@@ -1832,6 +1846,11 @@ impl driver::Host<P> for Live {
             }
             // SmeltingPulse (super::items::smelting).
             if let Some(result) = self.smelting_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // SoftclayPlugin's and FieldPickingPlugin's pulses
+            // (super::items::ingredients).
+            if let Some(result) = self.ingredients_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ThievableChestPlugin's pulses (super::items::chests).

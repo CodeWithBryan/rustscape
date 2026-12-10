@@ -36,9 +36,16 @@ points = 1                   # the quest points varp (101)
 xp = [7, 175]                # a skill's experience as the skill packet last sent it
 set = 20                     # ::setqueststage <index> 20 (the original's command)
 close = true                 # closes the open interface (the reward screen)
+                             # optional `expect` and `chatbox`: a dialogue the
+                             # close opens (a quest's close event), waited for
 goto = [3105, 9571, 0]       # ::tele x y z (the original's command); optional
 npc = 300                    # `npc`: the NPC type the next dialogue steps talk to
                              # (waited for in view), for a quest whose NPCs are far apart
+use = [2132, 0, 2142, 2893, 9831]  # an item [id, slot] used on a scenery [id, x, y]
+message = "You dip the"      # (the player walks to it): waits for a game message
+                             # containing `message`; optional `holds` as for press
+click = [199, 4]             # an item [id, slot]'s first option; `message` and
+                             # optional `holds` as for use
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

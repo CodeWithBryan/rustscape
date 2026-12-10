@@ -125,6 +125,7 @@ public class InterfaceManager {
         return component;
     }
     public void openInfoBars() { oracle.Support.emit("open_info_bars"); }
+    public void closeChatbox() { oracle.Support.emit("close_chatbox"); }
 }
 '''
 
@@ -151,7 +152,38 @@ public class Player extends core.game.node.entity.Entity {
     public String getName() { return name; }
     public String getUsername() { return name; }
     public void sendMessage(String message) { oracle.Support.emit("player_message", message); }
+    public core.game.world.map.Location getLocation() { oracle.Support.emit("location"); return oracle.Support.location(); }
 }
+'''
+
+ADAPTERS['core/game/world/map/Location.java'] = '''package core.game.world.map;
+// The coordinates.
+public class Location {
+    private final int x, y, z;
+    public Location(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    public int getX() { return x; }
+    public int getY() { return y; }
+    public int getZ() { return z; }
+}
+'''
+
+ADAPTERS['core/game/node/entity/npc/NPC.java'] = '''package core.game.node.entity.npc;
+import core.game.world.map.Location;
+// NPC.create is recorded with the id and the location; the NPC is its id.
+public class NPC extends core.game.node.entity.Entity {
+    private final int id;
+    private NPC(int id) { this.id = id; }
+    public static NPC create(int id, Location location) {
+        oracle.Support.emit("npc_create", id, java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
+        return new NPC(id);
+    }
+    public int getId() { return id; }
+}
+'''
+
+ADAPTERS['core/game/interaction/Script.kt'] = '''package core.game.interaction
+// The original enum, verbatim.
+/* ORIGINAL_QUEUE_STRENGTH */
 '''
 
 ADAPTERS['core/game/world/repository/Repository.java'] = '''package core.game.world.repository;
@@ -239,6 +271,22 @@ fun closeInterface(player: Player) {
 
 fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) {
     oracle.Support.emit("interface_text", string, iface, child)
+}
+
+// queueScript is recorded and its script kept for the case's run_queued; stopExecuting answers true (the queued
+// scripts here are not persistent); openDialogue is recorded with its arguments.
+fun queueScript(entity: Entity, delay: Int = 1, strength: core.game.interaction.QueueStrength = core.game.interaction.QueueStrength.WEAK, persist: Boolean = false, script: (stage: Int) -> Boolean) {
+    oracle.Support.emit("queue_script", delay, strength.name, persist)
+    oracle.Support.queued(script)
+}
+
+fun stopExecuting(entity: Entity): Boolean {
+    oracle.Support.emit("stop_executing")
+    return true
+}
+
+fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
+    oracle.Support.emit("open_dialogue", dialogue, args.map { if (it is core.game.node.entity.npc.NPC) listOf("npc", it.id) else it })
 }
 '''
 

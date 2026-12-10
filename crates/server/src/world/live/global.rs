@@ -2232,6 +2232,22 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // The guild classes' handle(player, node, option).
+                super::scenery::SceneryPlugin::GuildDoor(guild) => match call.target.as_ref() {
+                    Some(door) => self
+                        .guild_door_handle(&p, guild, door, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // SlayerTowerPlugin's and SlayerPlugin's handle(player, node, option).
+                super::scenery::SceneryPlugin::SlayerEntrance(class) => {
+                    match call.target.as_ref() {
+                        Some(object) => self
+                            .slayer_entrance_handle(&p, class, object)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                        None => Err(Error::Null),
+                    }
+                }
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self
@@ -2346,6 +2362,13 @@ impl Live {
                 super::scenery::SceneryPlugin::HouseBuild => self
                     .house_build_handle(&p, call.target.as_ref(), &call.option)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // FieldPickingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Picking => match call.target.as_ref() {
+                    Some(plant) => self
+                        .picking_handle(&p, plant)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

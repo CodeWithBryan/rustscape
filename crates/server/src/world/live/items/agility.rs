@@ -20,11 +20,11 @@
 //! not on it) is a movement of the canonical state toward that location
 //! whose arrival runs `walk` again.
 //!
-//! Not bound, and refused by name: BarcrawlManager (the
-//! Barbarian Outpost gates and the barcrawl card) and the guard's dialogue.
-//! The barcrawl card's "read" and the scorpions' "pick-up" options and the
-//! BarbarianGuardDialogue plugin are not registered: item and NPC
-//! definition option handlers have no live dispatch.
+//! BarcrawlManager (the Barbarian Outpost gates and the barcrawl card's
+//! "read", an item definition option handler dispatched by super::super::items)
+//! and the guard's dialogue (registered by `define_guard_dialogue`) are
+//! super::super::barcrawl's. The scorpions' "pick-up" (an NPC definition
+//! option handler) is not registered: those have no live dispatch.
 //!
 //! The first AgilityShortcut classes (`world::agility_shortcuts`: the
 //! crumbling wall, the log balances, the fence jump, the Al Kharid pit,
@@ -921,17 +921,29 @@ impl Host for Agile<'_> {
             .flag_scenery_animation(animated, id)
             .map_err(Error::Binding)
     }
+    // BarcrawlManager (super::super::barcrawl): getInstance's manager.
     fn barcrawl_finished(&mut self) -> Result<bool> {
-        unbound("BarcrawlManager.isFinished (quest content)")
+        let p = self.p()?;
+        Ok(self.live.barcrawl_manager(&p).is_finished())
     }
     fn barcrawl_started(&mut self) -> Result<bool> {
-        unbound("BarcrawlManager.isStarted (quest content)")
+        let p = self.p()?;
+        Ok(self.live.barcrawl_manager(&p).started)
     }
     fn barcrawl_read(&mut self) -> Result<()> {
-        unbound("BarcrawlManager.read (quest content)")
+        let p = self.p()?;
+        self.live
+            .barcrawl_read(&p)
+            .map_err(|e| Error::Binding(format!("BarcrawlManager.read: {e:?}")))
     }
-    fn open_dialogue(&mut self, _: i32) -> Result<()> {
-        unbound("BarbarianGuardDialogue (dialogue 384)")
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        // player.getDialogueInterpreter().open(384): BarbarianGuardDialogue.
+        let p = self.p()?;
+        let interpreter = self.live.interpreter_of(&p);
+        interpreter
+            .open(self.live, id, &[])
+            .map(|_| ())
+            .map_err(|e| Error::Binding(format!("DialogueInterpreter.open({id}): {e:?}")))
     }
     fn autowalk_door(&mut self, door: Scenery) -> Result<()> {
         // ContentAPI handleAutowalkDoor(player, door): DoorActionHandler's
@@ -963,9 +975,17 @@ impl Host for Agile<'_> {
         self.live.round.agility.rope_delay = value;
         Ok(())
     }
-    fn register_item_option(&mut self, _: i32, _: &str) -> Result<()> {
-        self.live.inner.not_ported.skip(
-            "ItemDefinition option handlers (BarbarianOutpostCourse's barcrawl card \"read\")",
+    fn register_item_option(&mut self, id: i32, option: &str) -> Result<()> {
+        // ItemDefinition.forId(455).getHandlers()["option:read"] = the
+        // course: dispatched by super::super::items' `handler_handle` to the
+        // course's handle with the card (super::super::barcrawl).
+        let plugin = option_handler::Handler::new(
+            crate::world::agility::BARB_CLASS,
+            super::super::barcrawl::CardOption,
+        );
+        self.live.inner.items.for_id(id).write().handlers.insert(
+            format!("option:{option}"),
+            crate::definitions::property::Property::OptionHandler(plugin),
         );
         Ok(())
     }
@@ -977,10 +997,13 @@ impl Host for Agile<'_> {
         Ok(())
     }
     fn define_guard_dialogue(&mut self) -> Result<()> {
-        self.live
-            .inner
-            .not_ported
-            .skip("ClassScanner.definePlugin(BarbarianGuardDialogue)");
+        // ClassScanner.definePlugin(new BarbarianGuardDialogue()): init()'s
+        // failure is printed (super::super::barcrawl).
+        if let Err(e) = self.live.barcrawl_register_guard() {
+            self.live.inner.log_line(format!(
+                "printStackTrace BarbarianGuardDialogue.init: {e:?}"
+            ));
+        }
         Ok(())
     }
     fn send_dialogue(&mut self, text: &str) -> Result<()> {
@@ -1353,6 +1376,15 @@ impl Live {
             .map_err(|e| format!("{class}.configure: {e:?}"))?;
         }
         Ok(())
+    }
+
+    /// BarbarianOutpostCourse's `handle(player, item, option)` (the barcrawl
+    /// card's "read").
+    pub fn agility_item_handle(&mut self, player: &P, id: i32) -> Bound<bool> {
+        let mut host = Agile::new(self, Some(player.clone()));
+        let result = ag::barbarian_handle(&mut host, ag::Target::Item(id));
+        self.inner.drain(player);
+        result.map_err(bind)
     }
 
     /// The course's `handle(player, node, option)`.
@@ -3289,17 +3321,48 @@ impl Live {
         &mut self,
         listener: BrimListener,
         player: &P,
-        _node: &super::Node,
+        node: &super::Node,
     ) -> Bound<bool> {
+        use crate::world::brimhaven_dialogues::Dialogue;
+        // `openDialogue(player, file, node)` for the NPC options;
+        // `openDialogue(player, CapnIzzyDialogue(1))` (no NPC) for the
+        // ladder without the fee (super::brimhaven_dialogues).
+        let file = match listener {
+            BrimListener::IzzyTalk => Some(Dialogue::Izzy(0)),
+            BrimListener::IzzyPay => Some(Dialogue::Izzy(2)),
+            BrimListener::JackieTalk => Some(Dialogue::Jackie),
+            _ => None,
+        };
+        if let Some(dialogue) = file {
+            let super::Node::Npc(npc) = node else {
+                return Err(bind(Error::Cast));
+            };
+            self.open_brimhaven_dialogue(player, dialogue, Some(&P(npc.clone())))
+                .map_err(|e| bind(Error::Binding(format!("{e:?}"))))?;
+            return Ok(true);
+        }
         let mut host = Agile::new(self, Some(player.clone()));
         let result = brim_listener(&mut host, listener);
         self.inner.drain(player);
-        result.map_err(bind)
+        if matches!(result, Ok(BrimEnd::IzzyLadder)) {
+            self.open_brimhaven_dialogue(player, Dialogue::Izzy(1), None)
+                .map_err(|e| bind(Error::Binding(format!("{e:?}"))))?;
+        }
+        result.map(|_| true).map_err(bind)
     }
 }
 
-/// A BrimhavenListeners lambda's body.
-fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
+/// How a BrimhavenListeners lambda's body ends: always `true`;
+/// `IzzyLadder` when it opens CapnIzzyDialogue(1), which the caller does
+/// once this host is gone.
+enum BrimEnd {
+    Done,
+    IzzyLadder,
+}
+
+/// A BrimhavenListeners lambda's body (the three NPC dialogue options open
+/// their file in `brim_listener_on`).
+fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<BrimEnd> {
     match listener {
         BrimListener::ExitLadder => {
             // ClimbActionHandler.climb(player, CLIMB_UP, AGILITY_ARENA_HUT).
@@ -3307,19 +3370,14 @@ fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
         }
         BrimListener::EntranceLadder => {
             if !h.attribute_bool("capn_izzy", false)? {
-                return unbound("CapnIzzyDialogue(1) (openDialogue of a dialogue file)");
+                return Ok(BrimEnd::IzzyLadder);
             }
             h.climb_animated(827, [2805, 9589, 3])?;
             BrimHost::remove_attribute(h, "capn_izzy")?;
         }
-        BrimListener::IzzyTalk => {
-            return unbound("CapnIzzyDialogue(0) (openDialogue of a dialogue file)");
-        }
-        BrimListener::IzzyPay => {
-            return unbound("CapnIzzyDialogue(2) (openDialogue of a dialogue file)");
-        }
-        BrimListener::JackieTalk => {
-            return unbound("PirateJackieDialogue (openDialogue of a dialogue file)");
+        BrimListener::IzzyTalk | BrimListener::IzzyPay | BrimListener::JackieTalk => {
+            // Opened in brim_listener_on, never here.
+            return Err(Error::Binding("a dialogue file's listener".into()));
         }
         BrimListener::JackieTrade => {
             // openInterface(player, Components.AGILITYARENA_TRADE_6).
@@ -3339,7 +3397,7 @@ fn brim_listener(h: &mut Agile<'_>, listener: BrimListener) -> Result<bool> {
             return unbound("sendNPCDialogue(player, LUBUFU_1171, ..., FURIOUS)");
         }
     }
-    Ok(true)
+    Ok(BrimEnd::Done)
 }
 
 /// ContentAPI calls of another content port (super::puro) that the

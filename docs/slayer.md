@@ -254,9 +254,10 @@ manager itself is the caller's argument).
   `CaveBugNPC`, `CaveHorrorNPC`, `CockatriceNPC`, `DustDevilNPC`,
   `InfernalMageNPC`, `MithrilDragonNPC`, `MogreNPC`, `NechryaelBehavior`,
   `SkeletalWyvernBehavior`, `WaterfiendBehavior`, `KillerwattBehavior`,
-  `BuglanternPlugin`, `MirrorShieldHandler`, `SlayerTowerPlugin`,
-  `SlayerTowerZone`, `SlayerPlugin` and the slayer dungeons: their NPCs are
-  plain NPCs (with the task's Slayer level) in the live world.
+  `BuglanternPlugin`, `MirrorShieldHandler`, `SlayerTowerZone` and the
+  slayer dungeons: their NPCs are plain NPCs (with the task's Slayer level)
+  in the live world. `SlayerTowerPlugin` and `SlayerPlugin` are ported in
+  docs/slayer-entrances.md.
 - `Tasks`' `combatCheck` outside assignment.
 - The diary tasks of an assignment (refused by name, above) and the Fist of
   Guthix glove charges.

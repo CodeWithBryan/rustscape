@@ -52,6 +52,9 @@ pub enum Interaction {
     Mining,
     /// `FishingListener::handleFishing`.
     Fishing,
+    /// MillingListener's hopper controls and flour bins
+    /// (super::items::ingredients).
+    Milling(crate::world::ingredients::Mill),
 }
 impl Interaction {
     pub fn class(self) -> &'static str {
@@ -63,6 +66,7 @@ impl Interaction {
             Self::Fishing => {
                 "content.global.skill.gather.fishing.FishingListener$defineListeners$1"
             }
+            Self::Milling(mill) => mill.class(),
         }
     }
     /// The handler as the registry's function object.
@@ -118,6 +122,8 @@ pub enum Queued {
     Ruin(crate::world::runecrafting::ruins::Script),
     /// WorkbenchListeners' and StaySeated's scripts (super::workshop).
     Workshop(crate::world::construction::workshop::Script),
+    /// A quest class's `queueScript` (super::quests).
+    Quest(crate::world::quests::Queued),
 }
 impl NativeObject for Queued {}
 
@@ -135,6 +141,10 @@ pub enum ScriptCall {
     Clear,
     /// `queueScript(player, delay, strength, persist, script)`.
     Queue(Function, i32, Strength, bool),
+    /// The same `queueScript`, asked for at tick `at` (the first field) and
+    /// handed over at a later tick start: the next execution `addToQueue`
+    /// gave it at `at` (`Runtime::queue_script_from`).
+    QueueFrom(i32, Function, i32, Strength, bool),
     /// `player.scripts.removeWeakScripts()`.
     RemoveWeak,
     /// `setCurrentScriptState(player, state)`: one below on the active
@@ -451,6 +461,13 @@ impl Live {
                     Some(Interaction::Woodcutting) => self.woodcutting_script(&p, &target, stage),
                     Some(Interaction::Mining) => self.mining_script(&p, &target, stage),
                     Some(Interaction::Fishing) => self.fishing_script(&p, &target, stage),
+                    // MillingListener's handlers do not read the stage or
+                    // the target beyond its being scenery.
+                    Some(Interaction::Milling(mill)) => {
+                        let mill = *mill;
+                        self.milling_handle(&p, mill, None)
+                            .map_err(|e| scripts::Error::Binding(format!("MillingListener: {e:?}")))
+                    }
                     // The global handlers' bank booth, chest and deposit
                     // box bodies (super::banks).
                     None => match Self::bank_interaction(function) {
@@ -497,6 +514,7 @@ impl Live {
                 Some(Queued::Ruin(script)) => self.ruin_script(&p, *script, stage),
                 Some(Queued::Brewing(script)) => self.brewing_queued(&p, *script, stage),
                 Some(Queued::Workshop(script)) => self.workshop_queued(&p, script, stage),
+                Some(Queued::Quest(script)) => self.quest_queued(&p, *script),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
@@ -558,6 +576,18 @@ impl Live {
                 ScriptCall::Queue(function, delay, strength, persist) => {
                     processor.queue_script(
                         Some(function),
+                        delay,
+                        strength,
+                        persist,
+                        state,
+                        &mut ctx,
+                    )?;
+                    Ok(true)
+                }
+                ScriptCall::QueueFrom(at, function, delay, strength, persist) => {
+                    processor.queue_script_from(
+                        Some(function),
+                        at,
                         delay,
                         strength,
                         persist,

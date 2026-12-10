@@ -345,6 +345,9 @@ fn api_container(c: ApiContainer) -> api::api_files::Container {
     }
 }
 
+/// The scanned name of the core's SimpleDialoguePlugin.
+const SIMPLE_DIALOGUE_CLASS: &str = "core.game.dialogue.SimpleDialoguePlugin";
+
 impl Live {
     /// Registers the ported content of [`content::live_dialogues`], walking
     /// `scan.initializable` so those classes keep the original's order among
@@ -369,9 +372,28 @@ impl Live {
                 }
                 continue;
             }
+            // SimpleDialoguePlugin (world::dialogue, 70099): the core's plain
+            // message dialogue, which content opens by key (ChampionsGuildDoor,
+            // CowMilkingPlugin's "steal-cowbell").
+            if name == SIMPLE_DIALOGUE_CLASS {
+                let plugin = crate::world::dialogue::SimpleDialoguePlugin::prototype::<Live>();
+                if let Err(e) = plugin.init(self, &registry) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.init: {e:?}"));
+                }
+                continue;
+            }
             // A scanned class that is not ported itself but whose
             // `newInstance` registers ported classes (ClassScanner.definePlugin):
             // only those registrations run (content::DEFINED_BY).
+            if name == crate::world::content::kandarin::barcrawl::DIALOGUE_CLASS {
+                // BarcrawlDialogue (super::super::barcrawl, no content PORT).
+                if let Err(e) = self.barcrawl_register_dialogue(&registry) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.init: {e:?}"));
+                }
+                continue;
+            }
             let defined: Vec<&str> = content::live_defined_by(name).collect();
             let scanned = content::live_dialogues().any(|class| class == name);
             for class in scanned.then_some(name).into_iter().chain(defined) {
