@@ -58,15 +58,19 @@ fn ground_with(c: &Client, id: i32, around: [i32; 3], radius: i32) -> Option<[i3
     None
 }
 
+/// The player's tile: the rebuild base keeps the plane of the last region
+/// rebuild, a teleport within the region changes only the player's plane.
+fn at(c: &Client) -> [i32; 3] {
+    let [x, y, _] = c.position();
+    [x, y, c.players.plane]
+}
+
 /// Teleports with the admin command and waits to arrive.
-async fn tele(one: &mut Client, at: [i32; 3]) {
-    one.send(command(&format!("tele {} {} {}", at[0], at[1], at[2])))
+async fn tele(one: &mut Client, to: [i32; 3]) {
+    one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
         .await;
-    one.until_pinging(Duration::from_secs(15), "the teleport", |c| {
-        let [x, y, _] = c.position();
-        [x, y, c.players.plane] == at
-    })
-    .await;
+    one.until_pinging(Duration::from_secs(15), "the teleport", |c| at(c) == to)
+        .await;
 }
 
 /// WarriorsGuild, ClaimTokenDialogue, AnimationRoom with AnimatedArmour,
@@ -462,8 +466,8 @@ async fn catapult_part(one: &mut Client) {
         while started.elapsed() < Duration::from_secs(4) {
             one.pump_pinging(&mut ping, Duration::from_millis(200))
                 .await;
-            if one.position() != TARGET {
-                eprintln!("wgone: stepped off the target to {:?}", one.position());
+            if at(one) != TARGET {
+                eprintln!("wgone: stepped off the target to {:?}", at(one));
                 break 'off;
             }
         }
