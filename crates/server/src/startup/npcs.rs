@@ -260,6 +260,8 @@ pub const STARTUP_NPC_CLASSES: [WorldClass; 12] = [
     WorldClass::Npc(Class::InfernalMage),
     WorldClass::Dragon(DragonClass::Chromatic),
     WorldClass::Dragon(DragonClass::Metal),
+    WorldClass::Dragon(DragonClass::Brutal),
+    WorldClass::Dragon(DragonClass::Mithril),
 ];
 
 /// A prototype object the class scan constructed (`new ShopNPC()`): never
