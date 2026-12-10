@@ -9,6 +9,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     anvil_dialogues_part(address, saves).await;
     ammo_mould_part(address, saves).await;
     barb_spear_part(address, saves).await;
+    ectofuntus_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -449,3 +450,141 @@ async fn barb_spear_part(address: std::net::SocketAddr, saves: &std::path::Path)
     two.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+
+/// The Ectofuntus (world::skill_items::ecto): BoneGrinderListener's "fill"
+/// on the loader with bones and a pot held runs the whole cycle (the
+/// hopper filled, the handle wound, the bin emptied into the pot) and the
+/// grinder's "status" then finds the machine empty; EctoplasmFillPlugin
+/// fills two buckets at the basement slime; PhasmatysZone's worship takes
+/// a pot of bonemeal and a bucket of ectoplasm for 4x the bones' Prayer
+/// experience, and refuses without ectoplasm.
+async fn ectofuntus_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save(
+        &players,
+        "traceone",
+        "ectogrind",
+        [3659, 3524, 1],
+        &[(0, 526, 1), (1, 1931, 1)],
+    );
+    let mut one = enter(address, "ectogrind").await;
+    let from = one.messages.len();
+    one.send(scenery_option1(LOADER, LOADER_AT[0], LOADER_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(40), "the bonemeal", |c| {
+        count(c, 4255) == 1 && count(c, 526) == 0 && count(c, 1931) == 0
+    })
+    .await;
+    for line in [
+        "You fill the hopper with bones.",
+        "You wind the handle.",
+        "The bonemeal falls into the bin.",
+    ] {
+        assert!(
+            said(&one, from, line),
+            "ectogrind: {:?}",
+            &one.messages[from..]
+        );
+    }
+    one.until_pinging(Duration::from_secs(15), "the refill", |c| {
+        said(c, from, "You have no bones to grind.")
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let from = one.messages.len();
+    one.send(scenery_option2(GRINDER, GRINDER_AT[0], GRINDER_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(15), "the status", |c| {
+        said(c, from, "There is nothing loaded into the machine.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "ectoslime",
+        SLIME_STAND,
+        &[(0, 1925, 1), (1, 1925, 1)],
+    );
+    let mut two = enter(address, "ectoslime").await;
+    let from = two.messages.len();
+    two.send(use_with_scenery(1925, 0, SLIME, SLIME_AT[0], SLIME_AT[1]))
+        .await;
+    two.until_pinging(Duration::from_secs(30), "two buckets of ectoplasm", |c| {
+        count(c, 4286) == 2 && count(c, 1925) == 0
+    })
+    .await;
+    assert!(
+        said(&two, from, "You fill the bucket with ectoplasm."),
+        "ectoslime: {:?}",
+        &two.messages[from..]
+    );
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    write_save(
+        &players,
+        "traceone",
+        "ectoworship",
+        WORSHIP_STAND,
+        &[(0, 4255, 1), (1, 4255, 1), (2, 4286, 1)],
+    );
+    let mut three = enter(address, "ectoworship").await;
+    let from = three.messages.len();
+    three
+        .send(scenery_option1(
+            ECTOFUNTUS,
+            ECTOFUNTUS_AT[0],
+            ECTOFUNTUS_AT[1],
+        ))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(20), "the worship", |c| {
+            count(c, 1925) == 1 && count(c, 1931) == 1 && count(c, 4255) == 1
+        })
+        .await;
+    assert!(
+        said(
+            &three,
+            from,
+            "You put some ectoplasm and bonemeal into the Ectofuntus, and worship it."
+        ),
+        "ectoworship: {:?}",
+        &three.messages[from..]
+    );
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let texts = three.texts.len();
+    three
+        .send(scenery_option1(
+            ECTOFUNTUS,
+            ECTOFUNTUS_AT[0],
+            ECTOFUNTUS_AT[1],
+        ))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(20), "the refusal", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("You need ectoplasm to put into the Ectofuntus."))
+        })
+        .await;
+    assert_eq!(count(&three, 4255), 1, "ectoworship keeps the bonemeal");
+    eprintln!(
+        "ectofuntus: bones ground, two buckets filled, one worship, refused without ectoplasm"
+    );
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+const LOADER: i32 = 11162;
+const GRINDER: i32 = 11163;
+const SLIME: i32 = 17116;
+const ECTOFUNTUS: i32 = 5282;
+const LOADER_AT: [i32; 2] = [3660, 3525];
+const GRINDER_AT: [i32; 2] = [3659, 3525];
+const SLIME_AT: [i32; 2] = [3676, 9885];
+const SLIME_STAND: [i32; 3] = [3675, 9885, 0];
+const ECTOFUNTUS_AT: [i32; 2] = [3658, 3518];
+const WORSHIP_STAND: [i32; 3] = [3659, 3517, 0];

@@ -34,8 +34,8 @@ use crate::{
         dialogue::{self as d, NodeHandle, Plugin, PluginBody},
         dialogue_dsl::skill::{Handler, HandlerBody, SkillDialogue},
         interaction_listeners::{self as listeners, Function, FunctionKind},
-        packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE},
-        skill_items::{Error, Host, Result, ammo, anvil, barb_spear, granite, pickaxe},
+        packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
+        skill_items::{Error, Host, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe},
     },
 };
 use rs09_protocol::game::updates;
@@ -45,6 +45,19 @@ use std::sync::Mutex;
 /// super::milking's `use_handler_handle`).
 pub const PICKAXE_REPAIR_HANDLER: usize = 60;
 pub const GRANITE_HANDLER: usize = 61;
+/// EctoplasmFillPlugin's (defined by PhasmatysZone's `newInstance`).
+pub const ECTOPLASM_HANDLER: usize = 62;
+
+/// A UseWithHandler plugin of `install_skill_items`: its class, name,
+/// allowed nodes, keys, key type and handler id.
+type PluginRow = (
+    &'static str,
+    &'static str,
+    &'static [i32],
+    &'static [i32],
+    i32,
+    usize,
+);
 
 /// AmmoMouldOnFurnace's `onUseWith` reference.
 pub struct CannonballUse;
@@ -59,7 +72,26 @@ pub struct SkillItemsWorld {
     pulses: Vec<(pulses::Handle, usize, ammo::CannonballPulse)>,
     /// BarbSpearPulse's.
     spears: Vec<(pulses::Handle, usize, barb_spear::SpearPulse)>,
+    /// BoneGrinderListener's and EctoplasmFillPlugin's.
+    ecto: Vec<(pulses::Handle, usize, EctoTask)>,
 }
+
+/// A running Ectofuntus pulse.
+#[derive(Clone, Copy)]
+enum EctoTask {
+    Grinder(ecto::GrinderPulse),
+    Ectoplasm(ecto::EctoplasmPulse),
+}
+
+/// BoneGrinderListener's `on` lambdas: fill, wind, status, empty.
+pub struct GrinderOn(pub u8);
+impl crate::world::component_objects::NativeObject for GrinderOn {}
+/// Its `onUseWith(SCENERY, LOADER, *boneIDs)` lambda.
+pub struct GrinderUse;
+impl crate::world::component_objects::NativeObject for GrinderUse {}
+/// The lambdas' labels.
+pub const GRINDER_LAMBDA: &str =
+    "content.region.morytania.phas.handlers.BoneGrinderListener::defineListeners";
 
 /// BarbSpearListener's `onUseWith` reference.
 pub struct SpearUse;
@@ -81,6 +113,18 @@ pub(super) struct ItemHost<'a> {
 impl ItemHost<'_> {
     fn node(&self) -> Node {
         Node::Player(self.p.0.clone())
+    }
+    /// A ContentAPI call of the ported library on this player.
+    fn api<T>(
+        &mut self,
+        f: impl FnOnce(
+            &mut super::super::ported::content_api::LiveApi<'_>,
+            &super::super::ported::content_api::Node,
+        ) -> crate::world::content_api::Result<T>,
+    ) -> Result<T> {
+        let live = &mut *self.live;
+        let node = live.content_api_player(&self.p.0).map_err(fail)?;
+        live.with_content_api(|h| f(h, &node)).map_err(fail)
     }
 }
 impl Host for ItemHost<'_> {
@@ -326,6 +370,134 @@ impl Host for ItemHost<'_> {
             )
             .map_err(fail)
     }
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool> {
+        match self.api(|h, p| {
+            crate::world::content_api::state::get_attribute(
+                h,
+                p,
+                key,
+                crate::world::content_api::Value::Bool(default),
+            )
+        })? {
+            crate::world::content_api::Value::Bool(v) => Ok(v),
+            _ => Err(Error::Cast),
+        }
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        self.api(|h, p| {
+            crate::world::content_api::state::set_attribute(
+                h,
+                p,
+                key,
+                &crate::world::content_api::Value::Bool(value),
+            )
+        })
+    }
+    fn remove_attributes(&mut self, keys: &[&str]) -> Result<()> {
+        self.api(|h, p| crate::world::content_api::state::remove_attributes(h, p, keys))
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(Animation::new(id).duration(&mut self.live.walk.animations))
+    }
+    fn stop_walk(&mut self) -> Result<()> {
+        self.live.walk_reset(&self.p).map_err(fail)
+    }
+    fn force_walk(&mut self, dest: [i32; 3], kind: &str) -> Result<()> {
+        let p = self.p.clone();
+        let [x, y, z] = dest;
+        self.live
+            .content_force_walk(&p, [x, y, z], kind)
+            .map_err(fail)
+    }
+    fn run_grinder(&mut self, pulse: ecto::GrinderPulse, custom: bool) -> Result<()> {
+        let p = self.p.clone();
+        let kind = if custom {
+            pulses::Kind::Custom1
+        } else {
+            pulses::Kind::Standard
+        };
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Grinder(pulse), Some(kind))
+            .map_err(fail)
+    }
+    fn submit_world_grinder(&mut self, pulse: ecto::GrinderPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Grinder(pulse), None)
+            .map_err(fail)
+    }
+    fn run_ectoplasm(&mut self, pulse: ecto::EctoplasmPulse) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .run_ecto_pulse(&p, EctoTask::Ectoplasm(pulse), Some(pulses::Kind::Standard))
+            .map_err(fail)
+    }
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()> {
+        let p = self.p.clone();
+        self.live.animate_after_delay(&p, id, delay).map_err(fail)
+    }
+    fn inventory_ids(&mut self) -> Result<Vec<Option<i32>>> {
+        let player = &self.live.inner.canonical(&self.p).player;
+        Ok(player
+            .inventory()
+            .items()
+            .read()
+            .iter()
+            .map(|slot| slot.as_ref().map(|item| item.read().id()))
+            .collect())
+    }
+    fn remove_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let list: crate::inventory::container::Items = Shared::new(
+            items
+                .iter()
+                .map(|&(id, amount)| Some(everyday.native(id, amount)))
+                .collect(),
+        );
+        let removed = everyday
+            .0
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.remove_many(&list, defs, ctx),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&self.p);
+        removed.map_err(fail)
+    }
+    fn add_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let list: crate::inventory::container::Items = Shared::new(
+            items
+                .iter()
+                .map(|&(id, amount)| Some(everyday.native(id, amount)))
+                .collect(),
+        );
+        let added = everyday
+            .0
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.add_many(&list, defs, ctx),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&self.p);
+        added.map_err(fail)
+    }
+    fn ecto_charges(&mut self) -> Result<i32> {
+        self.live
+            .inner
+            .with_profile(&self.p, |profile| profile.saved.global.ecto_charges)
+            .map_err(fail)
+    }
+    fn set_ecto_charges(&mut self, value: i32) -> Result<()> {
+        self.live
+            .inner
+            .with_profile(&self.p, |profile| profile.saved.global.ecto_charges = value)
+            .map_err(fail)
+    }
     fn end(&mut self) -> Result<()> {
         let plugin = self.plugin.clone().ok_or(Error::Null)?;
         let ended = plugin.end(self.live).map_err(fail);
@@ -526,12 +698,13 @@ impl Live {
     /// names it (the handlers in the scan's order).
     pub fn install_skill_items(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
-        let plugins: [(&str, &str, &[i32], &[i32], usize); 2] = [
+        let plugins: [PluginRow; 3] = [
             (
                 granite::CLASS,
                 "GraniteSplittingPlugin",
                 &granite::ALLOWED,
                 &granite::KEYS,
+                ITEM_TYPE,
                 GRANITE_HANDLER,
             ),
             (
@@ -539,7 +712,18 @@ impl Live {
                 "PickaxeRepairPlugin",
                 &pickaxe::ALLOWED,
                 &[pickaxe::HANDLE],
+                ITEM_TYPE,
                 PICKAXE_REPAIR_HANDLER,
+            ),
+            // PhasmatysZone.newInstance: `ClassScanner.definePlugin(new
+            // EctoplasmFillPlugin())`, the slime keyed as OBJECT_TYPE.
+            (
+                ecto::ZONE_CLASS,
+                "EctoplasmFillPlugin",
+                &[ecto::BUCKET],
+                &ecto::SLIME,
+                OBJECT_TYPE,
+                ECTOPLASM_HANDLER,
             ),
         ];
         let mut ordered: Vec<_> = plugins
@@ -556,7 +740,7 @@ impl Live {
                     .map_err(|e| format!("{class}: {e:?}"))?;
             }
         }
-        for (_, (_, name, allowed, keys, handler)) in ordered {
+        for (_, (_, name, allowed, keys, kind, handler)) in ordered {
             let handler = Shared::new(HandlerData {
                 name: name.into(),
                 allowed_nodes: Some(allowed.to_vec()),
@@ -566,7 +750,7 @@ impl Live {
             for key in keys {
                 self.item_actions
                     .use_handlers
-                    .add_handler(*key, ITEM_TYPE, &handler);
+                    .add_handler(*key, kind, &handler);
             }
         }
         Ok(())
@@ -729,6 +913,9 @@ impl Live {
         if let Some(result) = self.spear_pulse_body(pulse) {
             return Some(result);
         }
+        if let Some(result) = self.ecto_pulse_body(pulse) {
+            return Some(result);
+        }
         let pulses = &mut self.round.skill_items.pulses;
         let at = pulses.iter().position(|(h, ..)| h.same(pulse))?;
         let (handle, owner, mut task) = pulses.remove(at);
@@ -806,6 +993,12 @@ impl Live {
 
     /// A cannonball pulse a pulse manager stopped (Pulse.stop: the flag).
     pub fn skill_item_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Option<Bound<()>> {
+        let ecto = &mut self.round.skill_items.ecto;
+        if let Some(at) = ecto.iter().position(|(h, ..)| h.same(pulse)) {
+            // Pulse.stop(): the flag only.
+            ecto.remove(at);
+            return Some(Ok(()));
+        }
         let spears = &mut self.round.skill_items.spears;
         if let Some(at) = spears.iter().position(|(h, ..)| h.same(pulse)) {
             // SkillPulse.stop(): the animation reset, then the flag.
@@ -832,6 +1025,157 @@ impl Live {
         Some(Ok(()))
     }
 
+    /// `BoneGrinderListener.defineListeners`.
+    pub fn define_bone_grinder_listener(&mut self) -> std::result::Result<(), String> {
+        let casing = super::super::global::RootCasing;
+        let registry = self.item_actions.listeners.clone();
+        let fail =
+            |e: crate::world::interaction_listeners::Error| format!("{}: {e:?}", ecto::CLASS);
+        for (at, (id, option)) in [
+            (ecto::LOADER, "fill"),
+            (ecto::GRINDER, "wind"),
+            (ecto::GRINDER, "status"),
+            (ecto::BIN, "empty"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let options: Vec<Vec<u16>> = vec![option.encode_utf16().collect()];
+            registry
+                .add(
+                    &casing,
+                    id,
+                    listeners::Kind::Scenery.ordinal(),
+                    &options,
+                    Function::new(FunctionKind::On, GRINDER_LAMBDA, GrinderOn(at as u8)),
+                )
+                .map_err(fail)?;
+        }
+        // `onUseWith(SCENERY, LOADER, *boneIDs)`: the loader is the used id.
+        let bones: Vec<i32> = ecto::BONES.iter().map(|b| b.0).collect();
+        registry
+            .add_use_ids(
+                listeners::Kind::Scenery.ordinal(),
+                ecto::LOADER,
+                &bones,
+                Function::new(FunctionKind::UseWith, GRINDER_LAMBDA, GrinderUse),
+            )
+            .map_err(fail)?;
+        Ok(())
+    }
+
+    /// One of BoneGrinderListener's lambdas (0 fill, 1 wind, 2 status,
+    /// 3 empty; the use-with is fill's).
+    pub fn grinder_on(&mut self, which: u8, player: &Node) -> Bound<bool> {
+        let Node::Player(player) = player else {
+            return Err(bind("the bone grinder used by a node that is not a player"));
+        };
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = match which {
+            0 => ecto::fill(&mut host),
+            1 => ecto::wind(&mut host),
+            2 => ecto::status(&mut host),
+            _ => ecto::empty(&mut host),
+        };
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// PhasmatysZone's `worship(player)` (its `case 5282`).
+    pub fn ecto_worship(&mut self, player: &crate::world::player_walk::NodeHandle) -> Bound<()> {
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = ecto::worship(&mut host);
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// An Ectofuntus pulse: on the player's manager in the slot given
+    /// (`pulseManager.run`), or submitted to the world (`Pulser.submit`)
+    /// without one.
+    fn run_ecto_pulse(&mut self, p: &P, task: EctoTask, kind: Option<pulses::Kind>) -> Bound<()> {
+        self.round
+            .skill_items
+            .ecto
+            .retain(|(handle, ..)| handle.read().running);
+        let (delay, checks, name) = match task {
+            EctoTask::Grinder(g) => (g.delay(), Vec::new(), ecto::CLASS),
+            // `Pulse(3, player)`.
+            EctoTask::Ectoplasm(_) => (3, vec![Some(p.node())], ecto::FILL_CLASS),
+        };
+        let handle = Shared::new(pulses::Pulse::new(
+            delay,
+            Some(Shared::new(checks)),
+            pulses::Class::Other,
+            format!("{name}$pulse"),
+        ));
+        let submitted = match kind {
+            Some(kind) => self
+                .run_content_pulse_of(p, handle.clone(), kind, |_| true)
+                .map_err(bind)?,
+            None => {
+                self.driver
+                    .pulser()
+                    .submit(Some(handle.clone()))
+                    .map_err(bind)?;
+                true
+            }
+        };
+        if submitted {
+            self.walk.stopping_pulses.push(handle.clone());
+            self.round.skill_items.ecto.push((handle, p.node(), task));
+        }
+        Ok(())
+    }
+
+    /// An Ectofuntus pulse by identity; the grinder's own `delay` is the
+    /// runner's.
+    fn ecto_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Bound<bool>> {
+        let tasks = &mut self.round.skill_items.ecto;
+        let at = tasks.iter().position(|(h, ..)| h.same(pulse))?;
+        let (handle, owner, mut task) = tasks.remove(at);
+        if !self.inner.players.contains_key(&owner) {
+            return Some(Ok(true));
+        }
+        let p = match self.inner.state.retain_node(owner) {
+            Ok(h) => P(h),
+            Err(e) => return Some(Err(bind(e))),
+        };
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = match &mut task {
+            EctoTask::Grinder(g) => {
+                let done = g.pulse(&mut host);
+                handle.write().delay = g.delay();
+                done
+            }
+            EctoTask::Ectoplasm(e) => e.pulse(&mut host),
+        };
+        self.inner.drain(&p);
+        match result {
+            Ok(false) => {
+                self.round.skill_items.ecto.push((handle, owner, task));
+                Some(Ok(false))
+            }
+            finished => {
+                pulses::stop_base(&handle);
+                Some(finished.map(|_| true).map_err(bind))
+            }
+        }
+    }
+
     /// `handle(event)` of one of the plugins.
     pub fn skill_item_handle(
         &mut self,
@@ -855,6 +1199,7 @@ impl Live {
         };
         let result = match handler {
             PICKAXE_REPAIR_HANDLER => pickaxe::handle(&mut host, id, amount),
+            ECTOPLASM_HANDLER => ecto::handle_fill(&mut host),
             _ => granite::handle(&mut host, id),
         };
         self.inner.drain(player);

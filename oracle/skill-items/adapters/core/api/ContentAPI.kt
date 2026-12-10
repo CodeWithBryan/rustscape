@@ -98,7 +98,7 @@ fun submitIndividualPulse(entity: Entity, pulse: core.game.system.task.Pulse) { 
 fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {
     val attrs = W.state["attrs"] as org.json.simple.JSONObject?
     val v = attrs?.get(attribute)
-    val value = if (v == null) default else (v as Number).toInt() as T
+    val value = if (v == null) default else if (v is Number) v.toInt() as T else v as T
     W.emit("getAttribute", attribute, value)
     return value
 }
@@ -110,6 +110,16 @@ fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
         attrs = org.json.simple.JSONObject()
         (W.state as java.util.HashMap<Any, Any>)["attrs"] = attrs
     }
-    (attrs as java.util.HashMap<Any, Any?>)[attribute] = (value as Int).toLong()
+    (attrs as java.util.HashMap<Any, Any?>)[attribute] = if (value is Int) value.toLong() else value
     W.emit("setAttribute", attribute, value)
 }
+
+fun removeAttributes(entity: Entity, vararg attributes: String) {
+    val attrs = W.state["attrs"] as org.json.simple.JSONObject?
+    for (a in attributes) attrs?.remove(a)
+    W.emit("removeAttributes", attributes.toList())
+}
+
+fun stopWalk(entity: Entity) { W.emit("stopWalk") }
+
+fun forceWalk(entity: Entity, dest: core.game.world.map.Location, type: String) { W.emit("forceWalk", dest.x, dest.y, dest.z, type) }

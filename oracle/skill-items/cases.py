@@ -78,6 +78,7 @@ def requests():
     cases += godsword_cases()
     cases += ammo_cases()
     cases += barb_cases()
+    cases += ecto_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -252,4 +253,73 @@ def barb_cases():
                                                    dict(op="stop"), dict(op="stop")]))
     # Operations without their dialogue or pulse.
     out.append(dict(state=barb_state(bronze), ops=[dict(op="stop"), dict(op="name", item=spear)]))
+    return out
+
+
+# ---------------------------------------------------------------------- the Ectofuntus
+LOADER, GRINDER, BIN, POT, BUCKET, ECTOPLASM = 11162, 11163, 11164, 1931, 1925, 4286
+HOPPER, MEAL_BIN, LOADED = "/save:bonegrinder-hopper", "/save:bonegrinder-bin", "/save:bonegrinder-bones"
+# Declared animation durations (service inputs): the fill, the wind and the scoop.
+DURATIONS = {"1649": 3, "1648": 4, "1650": 2}
+
+
+def bones():
+    source = text("global/skill/prayer/Bones.kt")
+    rows = re.findall(r"^\s+\w+\(Items\.\w+_(\d+), [\d.]+, (?:Items\.\w+_(\d+)|null)\)", source, re.M)
+    if len(rows) != 31:
+        raise RuntimeError("Bones differs from the 31 rows this corpus expects")
+    return [(int(a), int(b) if b else None) for a, b in rows]
+
+
+def on(id_, option):
+    return dict(op="on", id=id_, option=option)
+
+
+def ecto_state(holding, attrs=None, **more):
+    return state(held=holding, attrs=attrs or {}, durations=DURATIONS, **more)
+
+
+def ecto_cases():
+    out = []
+    rows = bones()
+    # Fill with each bone held (the first row held wins), the marinated bones, nothing, and each attribute set.
+    for bone, meal in rows:
+        out.append(dict(state=ecto_state(held((bone, 1), (POT, 1))), ops=[on(LOADER, "fill")]))
+    for attrs in [{HOPPER: True}, {MEAL_BIN: True}, {HOPPER: False, MEAL_BIN: False}]:
+        out.append(dict(state=ecto_state(held((526, 2)), attrs), ops=[on(LOADER, "fill")]))
+    out.append(dict(state=ecto_state({}), ops=[on(LOADER, "fill")]))
+    out.append(dict(state=ecto_state(held((532, 1), (526, 1))), ops=[on(LOADER, "fill")]))
+    # A bone used on the loader (the registration names the loader as the used item), the loader's other options.
+    out.append(dict(state=ecto_state(held((526, 1))), ops=[use_scenery(526, LOADER), use_scenery(LOADER, 526), on(LOADER, "Fill"), on(LOADER, "wind")]))
+    # Wind, status and empty under each state.
+    for attrs in [{}, {HOPPER: True}, {MEAL_BIN: True}, {HOPPER: True, MEAL_BIN: True}, {MEAL_BIN: True, LOADED: 0},
+                  {LOADED: 3}, {HOPPER: True, LOADED: 13}, {MEAL_BIN: True, LOADED: 13}, {MEAL_BIN: True, LOADED: 27},
+                  {MEAL_BIN: True, LOADED: 31}]:
+        for holding in [held((POT, 1)), {}]:
+            st = ecto_state(holding, dict(attrs))
+            out.append(dict(state=st, ops=[on(GRINDER, "status"), on(GRINDER, "wind"), on(BIN, "empty"),
+                                           dict(op="pulse", index=0), dict(op="pulse", index=0), dict(op="pulse", index=0),
+                                           dict(op="pulse", index=0), dict(op="pulse", index=0), on(GRINDER, "status")]))
+    # The whole cycle with the bones held: the auto pulse, its world fill pulse, the wind and the empty it runs.
+    for holding, room in [(held((526, 2), (POT, 2)), 28), (held((536, 1), (POT, 1)), 28), (held((526, 1)), 28), (held((526, 1), (POT, 1)), 0)]:
+        ops = [on(LOADER, "fill")]
+        # The auto pulse is pulses[0]; it submits the fill (pulses[1]) and runs the wind and empty pulses after it.
+        for step in range(7):
+            ops.append(dict(op="pulse", index=0))
+            for other in range(1, 6):
+                for _ in range(5):
+                    ops.append(dict(op="pulse", index=other))
+        out.append(dict(state=ecto_state(holding, room=room), ops=ops))
+    # EctoplasmFillPlugin: a bucket, several buckets, a failing removal.
+    for buckets, room in [(1, 28), (3, 28), (0, 28), (2, 0)]:
+        ops = [handle("ectoplasm", BUCKET, 5461)] + [dict(op="pulse", index=0)] * 4
+        out.append(dict(state=ecto_state(held((BUCKET, buckets)) if buckets else {}, room=room), ops=ops))
+    # Worship: the first slot with a bonemeal decides; no ectoplasm, no bonemeal, neither; the charges counted.
+    for slots, holding, room in [([4255, ECTOPLASM], held((4255, 1), (ECTOPLASM, 1)), 28),
+                                 ([None, 4268, 4255, ECTOPLASM], held((4268, 1), (4255, 1), (ECTOPLASM, 1)), 28),
+                                 ([4271], held((4271, 1)), 28), ([ECTOPLASM], held((ECTOPLASM, 1)), 28), ([], {}, 28),
+                                 ([526, ECTOPLASM], held((526, 1), (ECTOPLASM, 1)), 28),
+                                 ([4255, ECTOPLASM], held((4255, 1), (ECTOPLASM, 1)), 1),
+                                 ([4255], held((4255, 1), (ECTOPLASM, 0)), 28)]:
+        out.append(dict(state=ecto_state(holding, slots=slots, ecto=4, room=room), ops=[dict(op="worship"), dict(op="worship")]))
     return out

@@ -18,6 +18,14 @@ public final class Player extends Entity {
     }
     private final InterfaceManager interfaces = new InterfaceManager();
     private final PulseManager pulses = new PulseManager();
+    public boolean animate(core.game.world.update.flag.context.Animation animation, int delay) {
+        W.emit("animateDelayed", animation.getId(), delay);
+        return true;
+    }
+    private final core.game.node.entity.player.link.GlobalData global = new core.game.node.entity.player.link.GlobalData();
+    private final SavedData saved = new SavedData();
+    public SavedData getSavedData() { return saved; }
+    public final class SavedData { public core.game.node.entity.player.link.GlobalData getGlobalData() { return global; } }
     public InterfaceManager getInterfaceManager() { return interfaces; }
     public PulseManager getPulseManager() { return pulses; }
     /** Adapter: close() recorded. */
@@ -27,6 +35,11 @@ public final class Player extends Entity {
     /** Adapter: run(pulse) records the pulse, then its start(). */
     public static final class PulseManager {
         public void run(core.game.system.task.Pulse pulse) { W.run(pulse); pulse.start(); }
+        public void run(core.game.system.task.Pulse pulse, core.game.node.entity.impl.PulseType type) {
+            W.emit("pulseType", type.name());
+            W.run(pulse);
+            pulse.start();
+        }
     }
     @Override public int getId() { return 0; }
     public Inventory getInventory() { return inventory; }
@@ -48,6 +61,24 @@ public final class Player extends Entity {
             for (int id : ids) { list.add(id); if (W.amount(id) < 1) all = false; }
             W.emit("containItems", list, all);
             return all;
+        }
+        /** The case's `slots` (ids or null), as items. */
+        public Item[] toArray() {
+            org.json.simple.JSONArray slots = (org.json.simple.JSONArray) W.state.get("slots");
+            Item[] out = new Item[slots == null ? 0 : slots.size()];
+            for (int i = 0; i < out.length; i++) out[i] = slots.get(i) == null ? null : new Item(((Number) slots.get(i)).intValue());
+            return out;
+        }
+        /** Container.remove(Item...): each removal tried. */
+        public boolean remove(Item... items) {
+            boolean all = true;
+            for (Item item : items) if (!remove(item)) all = false;
+            return all;
+        }
+        /** Container.add(Item...): up to the first failure. */
+        public boolean add(Item... items) {
+            for (Item item : items) if (!add(item)) return false;
+            return true;
         }
         /** The case's declared answer. */
         public int freeSlots() { int free = W.number("free"); W.emit("freeSlots", free); return free; }

@@ -54,6 +54,29 @@ public final class Oracle {
         }
         new AmmoMouldOnFurnace().defineListeners();
         new content.global.skill.smithing.BarbSpearListener().defineListeners();
+        new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
+        for (W.OnRegistration r : W.ons) {
+            JSONArray row = new JSONArray();
+            row.add("on");
+            row.add(r.type);
+            row.add(r.id);
+            JSONArray options = new JSONArray();
+            for (String o : r.options) options.add(o);
+            row.add(options);
+            REGISTERED.add(row);
+        }
+        {
+            W.trace = new JSONArray();
+            content.region.morytania.phas.handlers.EctoplasmFillPlugin fill = new content.region.morytania.phas.handlers.EctoplasmFillPlugin();
+            PLUGINS.put("ectoplasm", fill);
+            Object instance = fill.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("ectoplasm");
+            row.add(instance == fill);
+            row.add(ints(fill.allowedNodes));
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
         for (W.Registration r : W.registrations) {
             JSONArray row = new JSONArray();
             row.add("onUseWith");
@@ -79,6 +102,7 @@ public final class Oracle {
         dialogue = null;
         W.handler = null;
         W.pulse = null;
+        W.pulses.clear();
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -157,14 +181,36 @@ public final class Oracle {
                 if (W.handler == null) return "no handler";
                 return W.handler.getAll(number(op, "index"));
             case "pulse": {
-                // One tick of the submitted pulse: its pulse() answer and running flag.
-                if (W.pulse == null) return "no pulse";
-                boolean done = W.pulse.pulse();
+                // One tick of the submitted pulse (or of the case's `index`th pulse run or submitted): its pulse()
+                // answer, running flag and delay.
+                core.game.system.task.Pulse p = W.pulse;
+                if (op.containsKey("index")) {
+                    int i = number(op, "index");
+                    p = i < W.pulses.size() ? W.pulses.get(i) : null;
+                }
+                if (p == null) return "no pulse";
+                boolean done = p.pulse();
                 JSONArray row = new JSONArray();
                 row.add(done);
-                row.add(W.pulse.isRunning());
+                row.add(p.isRunning());
+                if (op.containsKey("index")) row.add(p.getDelay());
                 return row;
             }
+            case "on": {
+                // InteractionListeners' option lookup: the registration of the scenery id with the option, its lambda.
+                int id = number(op, "id");
+                String option = (String) op.get("option");
+                for (W.OnRegistration r : W.ons) {
+                    if (r.id != id) continue;
+                    for (String o : r.options) {
+                        if (o.equals(option)) return r.handler.invoke(PLAYER, new Scenery(id, new Location(0, 0, 0)));
+                    }
+                }
+                return "unhandled";
+            }
+            case "worship":
+                new Worship().run(PLAYER);
+                return null;
             case "stop": {
                 // The pulse manager's stop of the submitted pulse: its running flag after.
                 if (W.pulse == null) return "no pulse";

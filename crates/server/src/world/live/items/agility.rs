@@ -3422,6 +3422,17 @@ impl Live {
             anim,
         )
     }
+    /// `entity.animate(Animation.create(id), delay)`: a world pulse of
+    /// that delay that animates.
+    pub(in crate::world::live) fn animate_after_delay(
+        &mut self,
+        p: &P,
+        id: i32,
+        delay: i32,
+    ) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        host.animate_after(&ag::animation(id), delay)
+    }
     /// ContentAPI `forceWalk(player, dest, "smart" or "dumb")`.
     pub(in crate::world::live) fn content_force_walk(
         &mut self,

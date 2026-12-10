@@ -20,6 +20,29 @@ public final class W {
         public Function3<Player, Node, Node, Boolean> use;
     }
     public static final List<Registration> registrations = new ArrayList<>();
+    public static final class OnRegistration {
+        public String type; public int id; public String[] options;
+        public kotlin.jvm.functions.Function2<Player, Node, Boolean> handler;
+    }
+    public static final List<OnRegistration> ons = new ArrayList<>();
+    public static void registerOn(String type, int id, String[] options, kotlin.jvm.functions.Function2<Player, Node, Boolean> handler) {
+        OnRegistration r = new OnRegistration();
+        r.type = type; r.id = id; r.options = options; r.handler = handler;
+        ons.add(r);
+    }
+    /** Every pulse run or submitted in the case, in order. */
+    public static final List<Pulse> pulses = new ArrayList<>();
+    /** Pulser.submit: recorded and kept. */
+    public static void submit(Pulse run) {
+        emit("submit", run.getClass().getSimpleName().isEmpty() ? "anonymous" : run.getClass().getSimpleName(), run.getDelay());
+        pulses.add(run);
+    }
+    /** The case's `durations` (id -> ticks), 1 without one. */
+    public static int duration(int id) {
+        Object d = state.get("durations");
+        Object v = d == null ? null : ((JSONObject) d).get(Integer.toString(id));
+        return v == null ? 1 : ((Number) v).intValue();
+    }
     public static JSONObject state;
     public static JSONArray trace;
     /** The skill dialogue the case opened last, and the pulse it submitted last. */
@@ -42,6 +65,7 @@ public final class W {
     public static void run(Pulse run) {
         emit("pulse", run.getClass().getSimpleName().isEmpty() ? "anonymous" : run.getClass().getSimpleName(), run.getDelay());
         pulse = run;
+        pulses.add(run);
     }
     /** The case's item names (`names`: id -> name). */
     public static String name(int id) {

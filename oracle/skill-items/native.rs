@@ -4,7 +4,7 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, granite, pickaxe,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe,
 };
 use serde_json::{Map, Value, json};
 
@@ -17,6 +17,8 @@ pub struct World {
     /// pulse it submitted last.
     handler: Option<Handler>,
     pulse: Option<Pulse>,
+    /// Every pulse run or submitted in the case, in order.
+    pulses: Vec<Pulse>,
 }
 
 #[derive(Clone)]
@@ -28,6 +30,8 @@ enum Handler {
 enum Pulse {
     Ammo(ammo::CannonballPulse),
     Spear(barb_spear::SpearPulse),
+    Grinder(ecto::GrinderPulse),
+    Ecto(ecto::EctoplasmPulse),
 }
 
 fn bits(v: f64) -> String {
@@ -220,6 +224,7 @@ impl items::Host for World {
     fn submit_cannonball(&mut self, pulse: ammo::CannonballPulse) -> Result<()> {
         self.emit(json!(["pulse", "anonymous", 1]));
         self.pulse = Some(Pulse::Ammo(pulse));
+        self.pulses.push(Pulse::Ammo(pulse));
         Ok(())
     }
     fn attribute(&mut self, key: &str, default: i32) -> Result<i32> {
@@ -279,12 +284,121 @@ impl items::Host for World {
         // The adapter's PulseManager.run: recorded, kept, then start().
         self.emit(json!(["pulse", "BarbSpearPulse", pulse.delay]));
         self.pulse = Some(Pulse::Spear(pulse));
+        self.pulses.push(Pulse::Spear(pulse));
         let started = pulse.start(self);
         self.pulse = Some(Pulse::Spear(pulse));
+        if let Some(last) = self.pulses.last_mut() {
+            *last = Pulse::Spear(pulse);
+        }
         started
     }
     fn reset_animation(&mut self) -> Result<()> {
         self.emit(json!(["playerAnimate", -1, "HIGH"]));
+        Ok(())
+    }
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool> {
+        let value = self
+            .state
+            .get("attrs")
+            .and_then(|a| a.get(key))
+            .and_then(Value::as_bool)
+            .unwrap_or(default);
+        self.emit(json!(["getAttribute", key, value]));
+        Ok(value)
+    }
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
+        let attrs = self
+            .state
+            .entry("attrs")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .unwrap();
+        attrs.insert(key.into(), json!(value));
+        self.emit(json!(["setAttribute", key, value]));
+        Ok(())
+    }
+    fn remove_attributes(&mut self, keys: &[&str]) -> Result<()> {
+        if let Some(attrs) = self.state.get_mut("attrs").and_then(Value::as_object_mut) {
+            for key in keys {
+                attrs.remove(*key);
+            }
+        }
+        self.emit(json!(["removeAttributes", keys]));
+        Ok(())
+    }
+    fn animation_duration(&mut self, id: i32) -> Result<i32> {
+        Ok(self
+            .state
+            .get("durations")
+            .and_then(|d| d.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .map_or(1, |v| v as i32))
+    }
+    fn stop_walk(&mut self) -> Result<()> {
+        self.emit(json!(["stopWalk"]));
+        Ok(())
+    }
+    fn force_walk(&mut self, dest: [i32; 3], kind: &str) -> Result<()> {
+        self.emit(json!(["forceWalk", dest[0], dest[1], dest[2], kind]));
+        Ok(())
+    }
+    fn run_grinder(&mut self, pulse: ecto::GrinderPulse, custom: bool) -> Result<()> {
+        if custom {
+            self.emit(json!(["pulseType", "CUSTOM_1"]));
+        }
+        self.emit(json!(["pulse", "anonymous", pulse.delay()]));
+        self.pulse = Some(Pulse::Grinder(pulse));
+        self.pulses.push(Pulse::Grinder(pulse));
+        Ok(())
+    }
+    fn submit_world_grinder(&mut self, pulse: ecto::GrinderPulse) -> Result<()> {
+        self.emit(json!(["submit", "anonymous", pulse.delay()]));
+        self.pulses.push(Pulse::Grinder(pulse));
+        Ok(())
+    }
+    fn run_ectoplasm(&mut self, pulse: ecto::EctoplasmPulse) -> Result<()> {
+        self.emit(json!(["pulse", "anonymous", 3]));
+        self.pulse = Some(Pulse::Ecto(pulse));
+        self.pulses.push(Pulse::Ecto(pulse));
+        Ok(())
+    }
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()> {
+        self.emit(json!(["animateDelayed", id, delay]));
+        Ok(())
+    }
+    fn inventory_ids(&mut self) -> Result<Vec<Option<i32>>> {
+        Ok(self
+            .state
+            .get("slots")
+            .and_then(Value::as_array)
+            .map(|slots| slots.iter().map(|v| v.as_i64().map(|n| n as i32)).collect())
+            .unwrap_or_default())
+    }
+    fn remove_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        let mut all = true;
+        for &(id, amount) in items {
+            if !items::Host::remove(self, id, amount)? {
+                all = false;
+            }
+        }
+        Ok(all)
+    }
+    fn add_items(&mut self, items: &[(i32, i32)]) -> Result<bool> {
+        for &(id, amount) in items {
+            if !items::Host::add(self, id, amount)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+    fn ecto_charges(&mut self) -> Result<i32> {
+        let v = self.state.get("ecto").and_then(Value::as_i64).unwrap_or(0) as i32;
+        self.emit(json!(["getEctoCharges", v]));
+        Ok(v)
+    }
+    fn set_ecto_charges(&mut self, value: i32) -> Result<()> {
+        self.state.insert("ecto".into(), json!(value));
+        self.emit(json!(["setEctoCharges", value]));
         Ok(())
     }
 }
@@ -320,12 +434,33 @@ fn registrations() -> Value {
         granite,
         ["shield", [anvil::SHIELD_KEY]],
         ["godsword", [anvil::GODSWORD_KEY]],
+        ["on", "SCENERY", ecto::LOADER, ["fill"]],
+        ["on", "SCENERY", ecto::GRINDER, ["wind"]],
+        ["on", "SCENERY", ecto::GRINDER, ["status"]],
+        ["on", "SCENERY", ecto::BIN, ["empty"]],
+        [
+            "ectoplasm",
+            true,
+            [ecto::BUCKET],
+            ecto::SLIME
+                .iter()
+                .map(|k| json!(["addHandler", k, 2, "EctoplasmFillPlugin"]))
+                .collect::<Vec<_>>()
+        ],
         ["onUseWith", "SCENERY", [ammo::STEEL_BAR], ammo::FURNACES],
         [
             "onUseWith",
             "SCENERY",
             barb_spear::BAR_IDS,
             [barb_spear::ANVIL]
+        ],
+        // BoneGrinderListener's `onUseWith(SCENERY, LOADER, *boneIDs)`:
+        // the loader is the used item.
+        [
+            "onUseWith",
+            "SCENERY",
+            [ecto::LOADER],
+            ecto::BONES.iter().map(|b| b.0).collect::<Vec<_>>()
         ]
     ])
 }
@@ -339,6 +474,7 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             let handled = match op["plugin"].as_str().unwrap() {
                 "pickaxe" => pickaxe::handle(world, used, amount)?,
                 "granite" => granite::handle(world, used)?,
+                "ectoplasm" => ecto::handle_fill(world)?,
                 other => panic!("plugin {other}"),
             };
             Ok(json!(handled))
@@ -353,6 +489,10 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     amount: 1,
                 };
                 return Ok(json!(ammo::use_with(world, used, [n(1), n(2), n(3)])?));
+            }
+            // BoneGrinderListener's registration: the loader as the used item.
+            if used == ecto::LOADER && ecto::BONES.iter().any(|b| b.0 == n(0)) {
+                return Ok(json!(ecto::fill(world)?));
             }
             if barb_spear::BAR_IDS.contains(&used) && n(0) == barb_spear::ANVIL {
                 return Ok(json!(barb_spear::use_with(world, used)?));
@@ -391,6 +531,34 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             Some(Handler::Ammo(_)) => panic!("getName of the cannonball dialogue"),
             None => Ok(json!("no handler")),
         },
+        "pulse" if op.get("index").is_some() => {
+            let Some(pulse) = usize::try_from(int(op, "index"))
+                .ok()
+                .and_then(|i| world.pulses.get(i).copied())
+            else {
+                return Ok(json!("no pulse"));
+            };
+            let i = int(op, "index") as usize;
+            let (done, delay) = match pulse {
+                Pulse::Grinder(mut p) => {
+                    let done = p.pulse(world);
+                    world.pulses[i] = Pulse::Grinder(p);
+                    (done, p.delay())
+                }
+                Pulse::Ecto(p) => (p.pulse(world), 3),
+                Pulse::Ammo(mut p) => {
+                    let done = p.pulse(world);
+                    world.pulses[i] = Pulse::Ammo(p);
+                    (done, 1)
+                }
+                Pulse::Spear(mut p) => {
+                    let done = p.pulse(world);
+                    world.pulses[i] = Pulse::Spear(p);
+                    (done, p.delay)
+                }
+            };
+            Ok(json!([done?, true, delay]))
+        }
         "pulse" => match world.pulse {
             Some(Pulse::Ammo(mut pulse)) => {
                 let done = pulse.pulse(world);
@@ -402,6 +570,7 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 world.pulse = Some(Pulse::Spear(pulse));
                 Ok(json!([done?, pulse.running]))
             }
+            Some(_) => panic!("an unindexed pulse op of a grinder pulse"),
             None => Ok(json!("no pulse")),
         },
         "stop" => match world.pulse {
@@ -410,9 +579,23 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 world.pulse = Some(Pulse::Spear(pulse));
                 Ok(json!(pulse.running))
             }
-            Some(Pulse::Ammo(_)) => panic!("stop of the cannonball pulse"),
+            Some(_) => panic!("stop of a pulse without its own stop"),
             None => Ok(json!("no pulse")),
         },
+        "on" => {
+            let option = op["option"].as_str().unwrap();
+            Ok(json!(match (int(op, "id"), option) {
+                (ecto::LOADER, "fill") => ecto::fill(world)?,
+                (ecto::GRINDER, "wind") => ecto::wind(world)?,
+                (ecto::GRINDER, "status") => ecto::status(world)?,
+                (ecto::BIN, "empty") => ecto::empty(world)?,
+                _ => return Ok(json!("unhandled")),
+            }))
+        }
+        "worship" => {
+            ecto::worship(world)?;
+            Ok(Value::Null)
+        }
         "set" => {
             for (k, v) in op["state"].as_object().unwrap() {
                 world.state.insert(k.clone(), v.clone());
@@ -461,6 +644,7 @@ pub fn replay(case: &Value) -> Value {
         dialogue: None,
         handler: None,
         pulse: None,
+        pulses: Vec::new(),
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

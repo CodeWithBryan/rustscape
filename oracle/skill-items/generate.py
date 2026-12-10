@@ -39,6 +39,9 @@ UNMODIFIED = [
     "content/global/skill/smithing/BarbSpearPulse.kt",
     "content/region/kandarin/quest/barbariantraining/BarbarianTraining.kt",
     "content/global/skill/fletching/log/GrammarHelpers.kt",
+    "content/region/morytania/phas/handlers/BoneGrinderListener.kt",
+    "content/region/morytania/phas/handlers/EctoplasmFillPlugin.java",
+    "content/global/skill/prayer/Bones.kt",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -63,6 +66,11 @@ OBSERVED = [
     "core/game/node/entity/skill/SkillPulse.java",
     "core/cache/def/impl/ItemDefinition.java",
     "core/game/node/entity/impl/Animator.java",
+    "core/game/node/entity/impl/PulseType.java",
+    "core/game/world/GameWorld.kt",
+    "core/game/world/PulseRunner.kt",
+    "core/game/node/entity/player/link/GlobalData.java",
+    "content/region/morytania/phas/handlers/PhasmatysZone.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -114,6 +122,7 @@ def splices():
     dialogue = read(SERVER / "core/game/dialogue/SkillDialogueHandler.kt")
     strings = read(SERVER / "core/tools/StringUtils.java")
     pulse = read(SERVER / "core/game/node/entity/skill/SkillPulse.java")
+    zone = read(SERVER / "content/region/morytania/phas/handlers/PhasmatysZone.java")
     constants = re.findall(r"^\s+([A-Z_]+\(\d+, \d+, \d+\)) \{$", dialogue, re.M)
     if len(constants) != 6:
         raise RuntimeError("SkillDialogue constants differ from the six this adapter expects")
@@ -126,6 +135,7 @@ def splices():
         "/* START */": c.method(pulse, "public void start()"),
         "/* PULSE */": c.method(pulse, "public boolean pulse()"),
         "/* STOP */": c.method(pulse, "public void stop()"),
+        "/* WORSHIP */": c.method(zone, "private void worship(Player player)"),
     }
 
 

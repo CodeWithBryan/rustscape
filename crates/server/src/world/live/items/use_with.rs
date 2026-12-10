@@ -199,6 +199,8 @@ impl use_with::Context for Ctx<'_> {
                 super::super::chapel::SHIELD_BLESSING_HANDLER,
                 // Nor does ArmourStand.
                 super::super::benches::ARMOUR_STAND_HANDLER,
+                // Nor does EctoplasmFillPlugin, the only handler of the slime.
+                super::skill_items::ECTOPLASM_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

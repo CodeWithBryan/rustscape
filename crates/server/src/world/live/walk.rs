@@ -275,6 +275,8 @@ pub enum Deferred {
     BrimInteract(NodeHandle, crate::world::doors::Handle),
     /// PuroPuroPlugin.interact's `pushThrough` (super::items::puro).
     PuroPush(NodeHandle, crate::world::doors::Handle),
+    /// PhasmatysZone's worship of the Ectofuntus (super::items::skill_items).
+    EctoWorship(NodeHandle),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts

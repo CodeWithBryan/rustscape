@@ -320,6 +320,10 @@ impl Live {
                     self.brim_interact(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::EctoWorship(player) => Some(
+                    self.ecto_worship(&player)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::PuroPush(player, object) => Some(
                     self.puro_push(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

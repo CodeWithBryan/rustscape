@@ -5,7 +5,9 @@
 //! `GodswordDialogue` ([`anvil`]) and
 //! `content.global.handlers.item.withobject.AmmoMouldOnFurnace` ([`ammo`])
 //! and `content.global.skill.smithing.BarbSpearListener` with its
-//! `BarbSpearPulse` ([`barb_spear`]).
+//! `BarbSpearPulse` ([`barb_spear`]), and the Ectofuntus's
+//! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
+//! worship ([`ecto`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -15,6 +17,7 @@
 pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
+pub mod ecto;
 pub mod granite;
 pub mod pickaxe;
 
@@ -125,6 +128,37 @@ pub trait Host {
     fn run_spear_pulse(&mut self, pulse: barb_spear::SpearPulse) -> Result<()>;
     /// `player.animate(Animation(-1, Priority.HIGH))`.
     fn reset_animation(&mut self) -> Result<()>;
+    /// ContentAPI `getAttribute(player, key, default)` of a Boolean.
+    fn attribute_bool(&mut self, key: &str, default: bool) -> Result<bool>;
+    /// ContentAPI `setAttribute(player, key, value)` of a Boolean.
+    fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()>;
+    /// ContentAPI `removeAttributes(player, keys...)`.
+    fn remove_attributes(&mut self, keys: &[&str]) -> Result<()>;
+    /// `Animation(id).duration` (the definition's ticks, 1 without one).
+    fn animation_duration(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `stopWalk(player)`.
+    fn stop_walk(&mut self) -> Result<()>;
+    /// ContentAPI `forceWalk(player, dest, kind)`.
+    fn force_walk(&mut self, dest: [i32; 3], kind: &str) -> Result<()>;
+    /// `player.pulseManager.run(pulse)`, or with `PulseType.CUSTOM_1` when
+    /// `custom`.
+    fn run_grinder(&mut self, pulse: ecto::GrinderPulse, custom: bool) -> Result<()>;
+    /// `Pulser.submit(pulse)`: the world's pulser.
+    fn submit_world_grinder(&mut self, pulse: ecto::GrinderPulse) -> Result<()>;
+    /// EctoplasmFillPlugin's `player.pulseManager.run(Pulse(3, player))`.
+    fn run_ectoplasm(&mut self, pulse: ecto::EctoplasmPulse) -> Result<()>;
+    /// `player.animate(Animation.create(id), delay)`.
+    fn animate_delayed(&mut self, id: i32, delay: i32) -> Result<()>;
+    /// `player.inventory.toArray()`: each slot's id.
+    fn inventory_ids(&mut self) -> Result<Vec<Option<i32>>>;
+    /// `player.inventory.remove(items...)`: every removal tried.
+    fn remove_items(&mut self, items: &[(i32, i32)]) -> Result<bool>;
+    /// `player.inventory.add(items...)`: up to the first failure.
+    fn add_items(&mut self, items: &[(i32, i32)]) -> Result<bool>;
+    /// `savedData.globalData.ectoCharges`.
+    fn ecto_charges(&mut self) -> Result<i32>;
+    /// `savedData.globalData.setEctoCharges(value)`.
+    fn set_ecto_charges(&mut self, value: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

@@ -36,6 +36,22 @@ what must be preserved.
   check, spends its first `reward` setting `delay = 4`, moves the stage
   from 1 to 2 only, and resets the animation (`Animation(-1, HIGH)`) when
   it stops.
+  The Ectofuntus: BoneGrinderListener's `onUseWith(SCENERY, LOADER,
+  *boneIDs)` registers the loader as the used item, so a bone used on the
+  loader finds nothing (only "fill" grinds); `handleFill` with the bones
+  held runs the auto pulse (on the player's STANDARD slot) that submits
+  the fill pulse to the world's pulser and force-walks to `Location(x, y)`
+  (plane 0, as the original), sets its own `delay` from the animation
+  durations and ends by filling again; the hand-run pulses use the
+  CUSTOM_1 slot; `handleEmpty` removes the three attributes and locks
+  before its pulse, and adds the bonemeal only when the pot's removal
+  succeeds. EctoplasmFillPlugin (defined by PhasmatysZone's `newInstance`)
+  animates and messages before its `Pulse(3, player)`, which fills one
+  bucket per run. PhasmatysZone's worship takes the first inventory slot
+  holding a bonemeal (`Bones.forBoneMeal`, first row of that meal), checks
+  ectoplasm and bonemeal in the original's order, and gives 4x the bones'
+  experience with the three-argument `addExperience`, then counts the
+  ectophial charge (`GlobalData` ecto charges).
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -55,6 +71,9 @@ what must be preserved.
 | `content/region/asgarnia/trollheim/handlers/gwd/GodswordDialogue.java` (key 62362) | `anvil::godsword_open`, `anvil::godsword_handle` | the same, with the `used` field kept by the plugin's body |
 | `content/global/handlers/item/withobject/AmmoMouldOnFurnace.kt` | `ammo::use_with`, `ammo::get_all`, `ammo::create`, `ammo::CannonballPulse` | `onUseWith(SCENERY, steel bar, furnaces)` in the listener registry (`CannonballUse`), the one-option skill dialogue (`dialogue_dsl::skill`), the pulse on the player's STANDARD slot (`run_content_pulse`) |
 | `content/global/skill/smithing/BarbSpearListener.kt`, `BarbSpearPulse.kt` | `barb_spear::use_with`, `open`, `get_all`, `create`, `get_name`, `barb_spear::SpearPulse` (SkillPulse's start, pulse and stop) | `onUseWith(SCENERY, bars, 25349)` (`SpearUse`), the skill dialogue with the overridden `getName`, `pulseManager.run` (`start()` then the submission), the delay read back by the runner after each pulse; Otto's stages are `dialogue_dsl::otto`'s |
+| `content/region/morytania/phas/handlers/BoneGrinderListener.kt` | `ecto::{fill, wind, status, empty}`, `ecto::GrinderPulse` (the four pulses), `BONES` | `on(LOADER "fill", GRINDER "wind"/"status", BIN "empty")` and the inverted `onUseWith` in the listener registry (`GrinderOn`, `GrinderUse`), the pulses on the player's STANDARD or CUSTOM_1 slot or the world's pulser (`run_ecto_pulse`) |
+| `content/region/morytania/phas/handlers/EctoplasmFillPlugin.java` | `ecto::handle_fill`, `ecto::EctoplasmPulse` | `UseWithHandler` on the five slime objects (OBJECT_TYPE), allowed node the bucket, handler id 62 |
+| `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -97,13 +116,25 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   messages; at the Barbarian Village anvil 25349 (3082, 3411) a bronze bar
   refused before Otto's spear training, then (stage 1) the dialogue's
   "a Bronze Spear", "Make 1" making a bronze spear with "You make a Bronze
-  spear." and the stage-2 dialogue. `SkillcapePerks.isActive`
+  spear." and the stage-2 dialogue; at the Ectofuntus a bone and a pot
+  ground by "fill" on the loader 11162 (3660, 3525, 1) through the whole
+  auto cycle (the three messages, the bonemeal, the refill's "You have no
+  bones to grind.") and the grinder's "Status" afterwards; two buckets
+  filled at the basement slime 17116 (3676, 9885, 0); a worship (bucket
+  and pot back) and a refusal without ectoplasm at the Ectofuntus 5282.
+  The basement's slime blocks walking: the scenario stands its player next
+  to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).
 - The bird nest drop is a 1 in 282 roll per log: the scenario cannot force
   it, so only the global-items2 corpus (`nestDrop`) and the binding's code
   cover it.
 
 ## Not ported
+
+- The Ectofuntus's TokenCollectOption (the ghost disciple's "collect", which
+  opens dialogue 1686) and the ectophial's use-withs
+  (`EctophialListener`, a library in world/global_items) are not bound;
+  the ectophial charge the worship counts is kept in the save.
 
 Everything else of item 6 of the skills audit is listed in the progress
 report until it lands here.
