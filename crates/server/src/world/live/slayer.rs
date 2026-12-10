@@ -784,7 +784,9 @@ impl Live {
         state: &mut cs::BattleState<Live>,
     ) -> cs::Result<()> {
         let class = match self.slayer_class(npc) {
-            Some(SlayerClass::Banshee | SlayerClass::CaveHorror) | None => return Ok(()),
+            // BansheeNPC, CaveHorrorNPC and AbyssalDemonNPC keep NPC.checkImpact.
+            Some(SlayerClass::Banshee | SlayerClass::CaveHorror | SlayerClass::AbyssalDemon)
+            | None => return Ok(()),
             Some(c) => c,
         };
         let mut hits = hits_of(self, state);
@@ -802,7 +804,10 @@ impl Live {
             }
             SlayerClass::BugSwarm => combat::bug_swarm_check_impact(&mut h, attacker, &mut hits),
             SlayerClass::DustDevil => combat::dust_devil_check_impact(&mut h, attacker, &mut hits),
-            _ => combat::lizard_check_impact(&mut h, npc, &mut hits),
+            SlayerClass::DesertLizard => combat::lizard_check_impact(&mut h, npc, &mut hits),
+            SlayerClass::Banshee | SlayerClass::CaveHorror | SlayerClass::AbyssalDemon => {
+                return Ok(());
+            }
         }
         .map_err(combat_error)?;
         state.estimated_hit = hits.estimated;

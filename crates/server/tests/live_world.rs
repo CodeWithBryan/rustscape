@@ -29817,6 +29817,18 @@ fn write_slayer_save(
     inventory: &[(i32, i32, i32)],
     levels: &[(usize, i32)],
 ) {
+    write_slayer_save_with(players, name, at, inventory, levels, |_| {});
+}
+
+/// `write_slayer_save`, then `edit` on the save.
+fn write_slayer_save_with(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    levels: &[(usize, i32)],
+    edit: impl FnOnce(&mut Value),
+) {
     write_save_with(players, "traceone", name, at, inventory, |save| {
         for (skill, level) in levels {
             save["skills"][*skill]["static"] = Value::String(level.to_string());
@@ -29834,6 +29846,7 @@ fn write_slayer_save(
             .as_array_mut()
             .unwrap()
             .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
+        edit(save);
     });
 }
 
@@ -30054,7 +30067,10 @@ async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::p
 /// AbyssalDemonNPC (docs/slayer.md): its swing handler teleports the demon
 /// or the player next to the other with graphic 409 (`random(8) <= 2` a
 /// swing). `demonone` attacks an abyssal demon (1615) on the Slayer Tower's
-/// top floor and waits for the graphic on either.
+/// top floor and waits for the graphic on either. `demonkill` wields an
+/// abyssal whip (4151) and fights one until it dies (the NPC update drops
+/// it): AbyssalDemonNPC keeps NPC.checkImpact, so no class hook (such as
+/// DezertLizardNPC's two-lifepoint floor) keeps it alive.
 async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
@@ -30092,6 +30108,44 @@ async fn abyssal_demon_scenario(address: std::net::SocketAddr, saves: &std::path
         self_spot(&one)
     );
     one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The kill: the demon leaves the NPC update when it dies.
+    write_slayer_save_with(
+        &players,
+        "demonkill",
+        [3420, 3566, 2],
+        &[],
+        &levels,
+        |save| {
+            save["core_data"]["equipment"] =
+                serde_json::json!([{"slot": "3", "id": "4151", "amount": "1", "charge": "1000"}]);
+        },
+    );
+    let mut killer = enter_welcomed(address, "demonkill", 0).await;
+    killer
+        .until_pinging(Duration::from_secs(10), "an abyssal demon in view", |c| {
+            !nearest_npcs(c, &[1615]).is_empty()
+        })
+        .await;
+    let hits_from = killer.npc_hits.len();
+    let started = Instant::now();
+    let index = attack_nearest(&mut killer, &[1615], "abyssal demon").await;
+    killer
+        .until_pinging(Duration::from_secs(240), "the abyssal demon's death", |c| {
+            !c.npcs.actors.contains_key(&index)
+        })
+        .await;
+    let dealt: i32 = killer.npc_hits[hits_from..]
+        .iter()
+        .filter(|(i, _, _)| *i == index)
+        .map(|(_, d, _)| *d)
+        .sum();
+    eprintln!(
+        "demonkill: the abyssal demon died after {:.1} s ({dealt} damage in hit marks)",
+        started.elapsed().as_secs_f64()
+    );
+    killer.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 

@@ -182,7 +182,9 @@ manager itself is the caller's argument).
   overrides the base one; BansheeNPC's `onImpact` follows `NPC.onImpact`.
   The gargoyle's, kurask's, lizard's, aberrant spectre's, basilisk's,
   cockatrice's, bug swarm's and dust devil's `checkImpact` follows
-  `NPC.checkImpact` in the combat host's `check_impact`. BuglanternPlugin
+  `NPC.checkImpact` in the combat host's `check_impact`; the banshee, the
+  cave horror and the abyssal demon keep `NPC.checkImpact` (live_world
+  `abyssaldemon`'s `demonkill` kills a demon). BuglanternPlugin
   (when scanned) is use-with handler 37 keyed by the unlit lantern
   (ITEM_TYPE, the tinderbox allowed) and the lit lantern's
   "option:extinguish" definition handler (run by the item option
