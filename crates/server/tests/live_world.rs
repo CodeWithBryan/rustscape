@@ -1979,6 +1979,7 @@ async fn drive(
                 "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
                 "slayermonsters" => slayer_monsters_scenario(address, saves).await,
                 "slayerdragons" => slayer_dragons_scenario(address, saves).await,
+                "slayerswitching" => slayer_switching_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -29992,6 +29993,53 @@ async fn slayer_dragons_scenario(address: std::net::SocketAddr, saves: &std::pat
         if id == 5363 {
             assert!(hits.iter().all(|d| *d <= 28), "{hits:?}");
         }
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+/// SkeletalWyvernBehavior and WaterfiendBehavior (docs/dragonfire.md): their
+/// `getSwingHandlerOverride` answers the behaviour's switching handler.
+/// `wyvernone` attacks a skeletal wyvern (3068, Asgarnian Ice Dungeon) and
+/// waits for its ranged graphic 499 or icy breath graphic 501 (a plain NPC
+/// swings melee without a graphic). `fiendone` attacks a waterfiend (5361)
+/// and waits for its magic (500) or ranged (16) projectile.
+async fn slayer_switching_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    for (name, at, id, what) in [
+        ("wyvernone", [3062, 9547, 0], 3068, "skeletal wyvern"),
+        ("fiendone", [3176, 5540, 0], 5361, "waterfiend"),
+    ] {
+        write_slayer_save(&players, name, at, &[], &levels);
+        let mut one = enter_welcomed(address, name, 0).await;
+        one.until_pinging(Duration::from_secs(10), "the NPC in view", |c| {
+            !nearest_npcs(c, &[id]).is_empty()
+        })
+        .await;
+        let shots_from = one.projectiles.len();
+        let masks_from = one.npc_masks.len();
+        let started = Instant::now();
+        let index = attack_nearest(&mut one, &[id], what).await;
+        if id == 3068 {
+            one.until_pinging(Duration::from_secs(120), "graphic 499 or 501", |c| {
+                c.npc_masks[masks_from..]
+                    .iter()
+                    .any(|(i, m)| *i == index && m.spot.is_some_and(|s| s[0] == 499 || s[0] == 501))
+            })
+            .await;
+        } else {
+            one.until_pinging(Duration::from_secs(120), "projectile 500 or 16", |c| {
+                c.projectiles[shots_from..]
+                    .iter()
+                    .any(|(_, p)| p.spot == 500 || p.spot == 16)
+            })
+            .await;
+        }
+        eprintln!(
+            "{name}: the {what}'s switching attack after {:.1} s",
+            started.elapsed().as_secs_f64()
+        );
         one.writer.close(1000, "logout").await.unwrap();
         tokio::time::sleep(Duration::from_secs(2)).await;
     }

@@ -31,6 +31,10 @@ import content.global.handlers.npc.ChromaticDragonNPC;
 import content.global.handlers.npc.MetalDragonNPC;
 import content.global.skill.slayer.BrutalDragonNPC;
 import content.global.skill.slayer.MithrilDragonNPC;
+import content.global.skill.slayer.SkeletalWyvernBehavior;
+import content.global.skill.slayer.WaterfiendBehavior;
+import core.game.node.entity.combat.MultiSwingHandler;
+import core.game.node.entity.npc.NPCBehavior;
 import content.global.handlers.npc.ChromaticDragonBehavior;
 import core.game.node.entity.npc.AbstractNPC;
 
@@ -51,6 +55,10 @@ public class Support {
     static List<Entity> entities;
     static List<CombatSpell> spells;
     public static List<CombatSwingHandler> handlers;
+    // The entities' NPC behaviours ("behavior" in an entity's input): one instance per class and case, as the
+    // behaviour registry holds one per class.
+    static Map<Entity, NPCBehavior> behaviors = new HashMap<>();
+    public static NPCBehavior behaviorOf(Entity e) { return behaviors.get(e); }
     /** The attack each DragonfireSwingHandler.get answered, by its handler's index. */
     static Map<Integer, SwitchAttack> made;
     static DragonfireShieldListener listener;
@@ -345,6 +353,28 @@ public class Support {
             if (!handlers.contains(fire.getHandler())) handlers.add(fire.getHandler());
             handlers.add((CombatSwingHandler) field(e.getClass(), e, "combatAction"));
         }
+        // Each behaviour class's instance (once, in entity order) with its handlers in construction order.
+        behaviors = new HashMap<>();
+        Map<String, NPCBehavior> madeBehaviors = new HashMap<>();
+        for (Entity e : entities) {
+            Object kind = e.spec.get("behavior");
+            if (kind == null) continue;
+            NPCBehavior b = madeBehaviors.get(kind);
+            if (b == null) {
+                if ("wyvern".equals(kind)) {
+                    b = new SkeletalWyvernBehavior();
+                    MultiSwingHandler near = (MultiSwingHandler) field(SkeletalWyvernBehavior.class, b, "COMBAT_HANDLER");
+                    handlers.add(near.getAttacks()[2].getHandler());
+                    handlers.add(near);
+                    handlers.add((CombatSwingHandler) field(SkeletalWyvernBehavior.class, b, "COMBAT_HANDLER_FAR"));
+                } else {
+                    b = new WaterfiendBehavior();
+                    handlers.add((CombatSwingHandler) field(WaterfiendBehavior.class, b, "combatHandler"));
+                }
+                madeBehaviors.put((String) kind, b);
+            }
+            behaviors.put(e, b);
+        }
         ChromaticDragonBehavior.Companion.setEGG_RATE(1000);
         for (Object o : (List) c.getOrDefault("handlers", Collections.emptyList())) addHandler((Map) o);
         RangeWeapon.getRangeWeapons().clear();
@@ -583,6 +613,11 @@ public class Support {
                 List<Object> ids = new ArrayList<>();
                 for (int id : d.getIds()) ids.add(id);
                 return Arrays.asList(ids, d.getDragonfireProtection(true), d.getDragonfireProtection(false), handlerIndex(d.getSwingHandler(true)), handlerIndex(d.getSwingHandler(false)));
+            }
+            case "behaviorInfo": {
+                List<Object> ids = new ArrayList<>();
+                for (int id : behaviorOf(e).getIds()) ids.add(id);
+                return Arrays.asList(ids, handlerIndex(e.getSwingHandler(true)));
             }
             case "dropTable": {
                 ArrayList<Item> drops = new ArrayList<>();

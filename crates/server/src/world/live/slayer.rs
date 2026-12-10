@@ -959,7 +959,19 @@ pub fn behaviour_for(id: i32) -> Option<std::sync::Arc<dyn nb::Behaviour<Live>>>
     if slayer::Task::ROCK_SLUGS.row().ids.contains(&id) {
         return Some(std::sync::Arc::new(RockSlug));
     }
+    if let Some(class) = crate::world::dragonfire::dragons::BehaviourClass::for_id(id) {
+        return Some(std::sync::Arc::new(Switching(class)));
+    }
     None
+}
+
+/// SkeletalWyvernBehavior and WaterfiendBehavior (world::dragonfire::dragons).
+pub struct Switching(crate::world::dragonfire::dragons::BehaviourClass);
+
+impl nb::Behaviour<Live> for Switching {
+    fn swing_handler_override(&self, h: &mut Live, npc: &P, original: usize) -> cs::Result<usize> {
+        super::dragons::behaviour_swing_handler(h, npc, self.0, original)
+    }
 }
 
 /// `NPC.task` (`Tasks.forId(id)` as `configure` sets it) for the NPC

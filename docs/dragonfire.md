@@ -11,7 +11,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   hasDragonfireShieldProtection, Player.getDragonfireProtection,
   DragonfireShieldListener with DFSItemPlugin, ChromaticDragonNPC,
   MetalDragonNPC, ChromaticDragonBehavior, BrutalDragonNPC,
-  MithrilDragonNPC), the combat_pulse Overrides
+  MithrilDragonNPC, SkeletalWyvernBehavior, WaterfiendBehavior), the combat_pulse Overrides
   members they add (canSwing, addExperience, postSwing, getArmourSet and
   the four calculations) or combat_swing Handler::defence_of, run `cargo test -p
   rs09-server --test all suite::dragonfire::` and `cargo xtask dragonfire-oracle
@@ -19,7 +19,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   combat_pulse, spells, prayer, content_timers, npc_classes, npc_behaviour,
   equipment and consumables suites and special-attacks-oracle,
   combat-pulse-oracle, combat-swing-oracle and npc-classes-oracle. Preserve
-  the 1,526 cases. Keep the virtual calls where the original makes them
+  the 2,042 cases. Keep the virtual calls where the original makes them
   (isAccurateImpact's calculateAccuracy/calculateDefence, a switching
   handler's delegations to its current attack's handler, the mixed objects'
   defence), dragonfire's random(max + 1) against the switch's random(max),
@@ -41,6 +41,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   in-range ranged attack selects only when melee cannot reach
   (`SwitchAttack::in_range`) and its `sendImpact` caps the hit (28 melee, 18
   magic and range, then cap - 5 + random(5)) without calling super.
+  SkeletalWyvernBehavior's and WaterfiendBehavior's handlers belong to the
+  behaviour instance (one per class, made at its first override in the
+  live world); the wyvern answers `original` without a player victim and
+  its far handler at a Euclidean distance of 5 or more (victim's location
+  first).
   The other creature listeners and the equipment registers are
   docs/equipment-registers.md.
 
@@ -60,8 +65,10 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 - content/global/handlers/item/DragonfireShieldListener.kt with its anonymous
   `DragonfireSwingHandler` and `DFSItemPlugin` (`shield`);
 - content/global/handlers/npc/ChromaticDragonNPC.java, MetalDragonNPC.java and
-  ChromaticDragonBehavior.kt, and content/global/skill/slayer/BrutalDragonNPC.java
-  and MithrilDragonNPC.java (`dragons`).
+  ChromaticDragonBehavior.kt, and content/global/skill/slayer/BrutalDragonNPC.java,
+  MithrilDragonNPC.java, SkeletalWyvernBehavior.kt and WaterfiendBehavior.kt
+  (`dragons`; the behaviours as `BehaviourClass`, `behaviour_handlers` and
+  `swing_handler_override`).
 
 It is a library. `rs09-server --world` installs the dragons' handlers
 (each dragon's MultiSwingHandler with its class's DragonfireSwingHandler,
@@ -206,12 +213,13 @@ cargo test -p rs09-server --test all suite::dragonfire::
 cargo xtask dragonfire-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 
-`fixtures/dragonfire/` holds **1,526 original JVM cases (466 designed, 1,060
-single injected failures) with 6,954 operations and 327,082 recorded calls**
+`fixtures/dragonfire/` holds **2,042 original JVM cases (601 designed, 1,441
+single injected failures) with 8,117 operations and 475,319 recorded calls**
 and the hashes of every source. The oracle compiles DragonfireSwingHandler,
 FireType, SwitchAttack, MultiSwingHandler.kt, MixedSwingHandlers.kt,
 DragonfireShieldListener.kt, ChromaticDragonNPC, MetalDragonNPC,
-ChromaticDragonBehavior.kt, BrutalDragonNPC and MithrilDragonNPC unmodified, with NodeTask, TickUtils.kt,
+ChromaticDragonBehavior.kt, BrutalDragonNPC, MithrilDragonNPC,
+SkeletalWyvernBehavior.kt and WaterfiendBehavior.kt unmodified, with NodeTask, TickUtils.kt,
 IntType.kt, Container.kt, Plugin, Initializable, TimerFlag and the combat
 slice the combat-pulse oracle compiles (CombatPulse, ImpactHandler, Pulse, the
 four swing handlers, BattleState, CombatStyle, InteractionType, Weapon,
@@ -247,8 +255,10 @@ classes (five chromatic and metal ids, their ids, tokens and handlers, 60
 whole fights against three shields with and without antifire, two dragons of
 a class sharing its breath), the brutal and mithril dragons (48 fights at
 2, 3, 5 and 8 tiles with and without a shield, the mithril dragon's capped
-hits and its ranged attack out of melee reach, a mixed fight of both) and
-the egg drops (nine dragons, summoning 98/99,
+hits and its ranged attack out of melee reach, a mixed fight of both), the
+skeletal wyvern and waterfiend behaviours (no victim, players at each side
+of five tiles straight and diagonal against four shields, an NPC victim,
+two wyverns sharing one instance) and the egg drops (nine dragons, summoning 98/99,
 three draws, every egg removed, rates 1, 2, 0 and -3 kept between calls). In
 marked operations every recorded call and draw fails once in turn. Expected rows hold the result, the
 error class, the ordered calls and draws, the battle state and every pulse,
@@ -283,7 +293,9 @@ removal.
 
 ## Not ported
 
-The dragon classes elsewhere (KBD, Elvarg, wyverns) that use these
-handlers. The brutal and mithril dragons are bound live (live_world
-`slayerdragons`: each dragon's magic projectile 500 seen by its attacker). (The other creature classes and the
+The dragon classes elsewhere (KBD, Elvarg, the wyverns' other classes)
+that use these handlers. The brutal and mithril dragons are bound live
+(live_world `slayerdragons`: each dragon's magic projectile 500 seen by its
+attacker), and so are the skeletal wyvern and waterfiend behaviours (live_world
+`slayerswitching`). (The other creature classes and the
 equipment registers are docs/equipment-registers.md.)

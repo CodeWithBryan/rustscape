@@ -19,7 +19,7 @@ use rs09_server::world::combat_swing::{
 };
 use rs09_server::world::dragonfire::{
     self as df, DragonProjectile, ProjectileTemplate, Subclass, SwitchAttack, api,
-    dragons::{self, DragonClass},
+    dragons::{self, BehaviourClass, BehaviourHandlers, DragonClass},
     fire_type::FireType,
     multi, shield,
 };
@@ -203,6 +203,10 @@ struct World {
     /// Each entity's dragon class and its own combat action.
     dragon_of: Vec<Option<DragonClass>>,
     combat_of: Vec<Option<usize>>,
+    /// Each entity's NPC behaviour (SkeletalWyvernBehavior,
+    /// WaterfiendBehavior) and each behaviour instance's handlers.
+    behaviour_of: Vec<Option<BehaviourClass>>,
+    behaviours: HashMap<BehaviourClass, BehaviourHandlers<usize>>,
     /// `ChromaticDragonBehavior.EGG_RATE`.
     egg_rate: i32,
 }
@@ -928,7 +932,13 @@ impl cp::Host for World {
         } else {
             &spec["handler"]
         };
-        Ok(chosen.as_u64().unwrap_or(0) as usize)
+        let original = chosen.as_u64().unwrap_or(0) as usize;
+        // NPC.getSwingHandler offers it to the behaviour's override.
+        if let Some(class) = self.behaviour_of[e.0] {
+            let handlers = self.behaviours[&class].clone();
+            return dragons::swing_handler_override(self, class, &handlers, e, original);
+        }
+        Ok(original)
     }
     fn entity_attackable(
         &mut self,
@@ -2325,6 +2335,12 @@ fn run(
                 handler_label(world, r)
             ])
         }
+        "behaviorInfo" => {
+            let e = need(&e)?;
+            let class = world.behaviour_of[e.0].expect("a behaviour");
+            let r = cp::Host::swing_handler(world, &e, true)?;
+            json!([class.ids(), handler_label(world, Some(r))])
+        }
         "dropTable" => {
             let mut drops: Vec<df::ItemValue> = op["drops"]
                 .as_array()
@@ -2633,6 +2649,15 @@ fn evaluate(case: &Value) -> Value {
             })
             .collect(),
         combat_of: vec![None; entities.len()],
+        behaviour_of: entities
+            .iter()
+            .map(|s| match s["behavior"].as_str() {
+                Some("wyvern") => Some(BehaviourClass::SkeletalWyvern),
+                Some("waterfiend") => Some(BehaviourClass::Waterfiend),
+                _ => None,
+            })
+            .collect(),
+        behaviours: HashMap::new(),
         egg_rate: dragons::behaviour::EGG_RATE,
     };
     // Each dragon class's static dragonfire (made with the class), then each
@@ -2651,6 +2676,16 @@ fn evaluate(case: &Value) -> Value {
             }
         };
         world.combat_of[at] = Some(dragons::combat_action(&mut world, class, &fire).unwrap());
+    }
+    // Each behaviour class's instance, once, in entity order.
+    for at in 0..entities.len() {
+        let Some(class) = world.behaviour_of[at] else {
+            continue;
+        };
+        if !world.behaviours.contains_key(&class) {
+            let handlers = dragons::behaviour_handlers(&mut world, class).unwrap();
+            world.behaviours.insert(class, handlers);
+        }
     }
     let mut made = HashMap::new();
     for spec in case["handlers"].as_array().unwrap_or(&empty) {

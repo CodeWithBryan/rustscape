@@ -208,7 +208,7 @@ list of what else to run.
 | Combat pulse and impact | `world/combat_pulse` | [docs/combat-pulse.md](docs/combat-pulse.md) | `suite::combat_pulse::`, `combat-pulse-oracle` |
 | Combat chase | `world/combat_chase.rs` | [docs/attack-chase.md](docs/attack-chase.md) | `suite::attack_chase::`, `attack-chase-oracle` |
 | Special attacks | `world/special_attacks` | [docs/special-attacks.md](docs/special-attacks.md) | `suite::special_attacks::`, `special-attacks-oracle` |
-| Dragonfire and switching attacks | `world/dragonfire` | [docs/dragonfire.md](docs/dragonfire.md) | `suite::dragonfire::`, `dragonfire-oracle`, live_world `slayerdragons` |
+| Dragonfire and switching attacks | `world/dragonfire` | [docs/dragonfire.md](docs/dragonfire.md) | `suite::dragonfire::`, `dragonfire-oracle`, live_world `slayerdragons`, `slayerswitching` |
 | Prayer | `world/prayer` | [docs/prayer.md](docs/prayer.md) | `suite::prayer::`, `prayer-oracle` |
 | Spells | `world/spells` | [docs/spells.md](docs/spells.md) | `suite::spells::`, `suite::spell_effects::`, `suite::modern_spells::`, `spells-oracle`, `modern-spells-oracle` |
 | Projectile paths and line of sight | `world/pathfinding/projectile.rs` | [docs/projectile.md](docs/projectile.md) | `suite::projectile::`, `projectile-oracle` |

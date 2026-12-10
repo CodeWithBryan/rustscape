@@ -56,6 +56,7 @@ PORTED = [
     'content/global/handlers/item/DragonfireShieldListener.kt', 'content/global/handlers/npc/ChromaticDragonNPC.java',
     'content/global/handlers/npc/MetalDragonNPC.java', 'content/global/handlers/npc/ChromaticDragonBehavior.kt',
     'content/global/skill/slayer/BrutalDragonNPC.java', 'content/global/skill/slayer/MithrilDragonNPC.java',
+    'content/global/skill/slayer/SkeletalWyvernBehavior.kt', 'content/global/skill/slayer/WaterfiendBehavior.kt',
 ]
 UNMODIFIED = PORTED + ['core/game/system/task/NodeTask.java', 'core/tools/TickUtils.kt', 'core/game/interaction/IntType.kt',
                        'core/api/Container.kt', 'core/plugin/Plugin.java', 'core/plugin/Initializable.java',
@@ -78,7 +79,7 @@ SETTINGS = ['public void toggleSpecialBar()', 'public void setSpecialToggled(boo
             'public boolean drainSpecial(int amount)', 'public void setSpecialEnergy(int value)', 'public int getSpecialEnergy()']
 SCOPE = (
     'DragonfireSwingHandler, FireType, SwitchAttack, MultiSwingHandler.kt, MixedSwingHandlers.kt and DragonfireShieldListener.kt '
-    '(with DFSItemPlugin), ChromaticDragonNPC, MetalDragonNPC, ChromaticDragonBehavior.kt, BrutalDragonNPC and MithrilDragonNPC unmodified, with NodeTask, TickUtils.kt, IntType.kt, Container.kt, Plugin, Initializable and TimerFlag and the '
+    '(with DFSItemPlugin), ChromaticDragonNPC, MetalDragonNPC, ChromaticDragonBehavior.kt, BrutalDragonNPC, MithrilDragonNPC, SkeletalWyvernBehavior.kt and WaterfiendBehavior.kt unmodified, with NodeTask, TickUtils.kt, IntType.kt, Container.kt, Plugin, Initializable and TimerFlag and the '
     'unmodified combat slice of the combat-pulse oracle (CombatPulse, ImpactHandler, Pulse, CombatSwingHandler, MeleeSwingHandler, '
     'RangeSwingHandler, MagicSwingHandler, BattleState, CombatStyle, InteractionType, Weapon, RangeWeapon, Ammunition, ArmourSet, '
     'BoltEffect, EquipmentSlot, Direction, Point, Path, ProjectilePathfinder, ClipMaskSupplier, ZoneType) on JDK 11 with Kotlin 1.8.20, '
@@ -90,7 +91,7 @@ SCOPE = (
     'Every other class is a recording stand-in answering from the case input or from a small modelled world (lifepoints, prayer points, '
     'attributes, equipment and inventory items with their packed id and charge, death, a pulse manager that knows only the combat pulse, '
     'a one-queue runner). TimerManager scheduling, the projectile class, setVarp, delayEntity, replaceSlot, DropListener, ItemPlugin '
-    'registration, InteractionListeners, the AbstractNPC constructors, NPCBehavior and the item definitions are stand-ins; System.currentTimeMillis is not bound.'
+    'registration, InteractionListeners, the AbstractNPC constructors, NPCBehavior (its two overridden members with the original defaults) and the item definitions are stand-ins; System.currentTimeMillis is not bound.'
 )
 
 

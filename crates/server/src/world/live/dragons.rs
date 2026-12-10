@@ -55,6 +55,9 @@ pub struct Dragons {
     pub actions: HashMap<Node, usize>,
     /// `MonkNPC.COMBAT`.
     pub monk: Option<usize>,
+    /// SkeletalWyvernBehavior's and WaterfiendBehavior's handlers (one
+    /// behaviour instance per class).
+    pub behaviours: HashMap<dragons::BehaviourClass, dragons::BehaviourHandlers<usize>>,
     /// `ServerConstants.BETTER_DFS`.
     pub better_dfs: bool,
 }
@@ -78,6 +81,29 @@ pub fn combat_action(live: &mut Live, npc: &P, class: DragonClass) -> Result<usi
     let handler = dragons::combat_action(live, class, &attack)?;
     live.content.dragons.actions.insert(npc.node(), handler);
     Ok(handler)
+}
+
+/// SkeletalWyvernBehavior's and WaterfiendBehavior's
+/// `getSwingHandlerOverride`: the behaviour instance's handlers are made the
+/// first time one is asked for (no draws).
+pub fn behaviour_swing_handler(
+    live: &mut Live,
+    npc: &P,
+    class: dragons::BehaviourClass,
+    original: usize,
+) -> Result<usize> {
+    let handlers = match live.content.dragons.behaviours.get(&class) {
+        Some(handlers) => handlers.clone(),
+        None => {
+            let handlers = dragons::behaviour_handlers(live, class)?;
+            live.content
+                .dragons
+                .behaviours
+                .insert(class, handlers.clone());
+            handlers
+        }
+    };
+    dragons::swing_handler_override(live, class, &handlers, npc, original)
 }
 
 /// `MonkNPC.COMBAT`: one MeleeSwingHandler subclass object for every monk.

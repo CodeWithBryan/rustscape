@@ -129,7 +129,8 @@ public class Entity extends Node{
  public void checkImpact(BattleState s){Support.emit("checkImpact",tag);Support.script(s,spec.get("checkImpact"));}
  public void fullRestore(){Support.emit("fullRestore",tag);}
  public double getFormattedHit(BattleState s,int hit){Support.emit("formattedHit",tag,hit);return hit*Support.d(spec,"hitFactor",1.0);}
- public CombatSwingHandler getSwingHandler(boolean swing){Support.emit("swingHandler",tag,swing);Object v=swing&&spec.containsKey("handlerSwing")?spec.get("handlerSwing"):spec.get("handler");return Support.handlers.get(v==null?0:Support.n(v));}
+ // A behaviour's getSwingHandlerOverride (NPC.getSwingHandler) is offered the case's handler.
+ public CombatSwingHandler getSwingHandler(boolean swing){Support.emit("swingHandler",tag,swing);Object v=swing&&spec.containsKey("handlerSwing")?spec.get("handlerSwing"):spec.get("handler");CombatSwingHandler h=Support.handlers.get(v==null?0:Support.n(v));core.game.node.entity.npc.NPCBehavior b=Support.behaviorOf(this);return b==null?h:b.getSwingHandlerOverride((core.game.node.entity.npc.NPC)this,h);}
  public boolean isAttackable(Entity e,CombatStyle style,boolean message){Support.emit("attackable",tag,Support.tag(e),style==null?null:style.name(),message);return!Boolean.FALSE.equals(spec.get("attackable"));}
  /*ENTITY_CLOSEST*/
  public Location getClosestOccupiedTile(Location other){Support.emit("closestTile",tag,Support.coord(other));return closestOccupiedTile(other);}
@@ -328,8 +329,13 @@ public abstract class AbstractNPC extends NPC{
 package core.game.node.entity.npc
 import core.game.node.entity.Entity
 import core.game.node.item.Item
-// The constructor and the member ChromaticDragonBehavior overrides.
-open class NPCBehavior(vararg val ids: Int) { open fun onDropTableRolled(self: NPC, killer: Entity, drops: java.util.ArrayList<Item>) {} }
+import core.game.node.entity.combat.CombatSwingHandler
+// The constructor and the members ChromaticDragonBehavior, SkeletalWyvernBehavior and WaterfiendBehavior override (the
+// original's defaults).
+open class NPCBehavior(vararg val ids: Int) {
+ open fun onDropTableRolled(self: NPC, killer: Entity, drops: java.util.ArrayList<Item>) {}
+ open fun getSwingHandlerOverride(self: NPC, original: CombatSwingHandler): CombatSwingHandler { return original }
+}
 //// core/api/ContentAPI.kt
 package core.api
 import core.game.node.entity.Entity
@@ -370,11 +376,14 @@ fun hasTimerActive (entity: Entity, identifier: String) : Boolean { Support.emit
 //// content/global/skill/slayer/Tasks.java
 package content.global.skill.slayer;
 import java.util.*;import oracle.Support;
-// The combat-swing stand-in, with MITHRIL_DRAGONS for MithrilDragonNPC.getIds (its pinned ids).
+// The combat-swing stand-in, with MITHRIL_DRAGONS for MithrilDragonNPC.getIds, SKELETAL_WYVERN and WATERFIENDS for the
+// behaviours' ids (their pinned ids).
 public class Tasks{
  public static final Tasks KALPHITES=new Tasks();
  public static final Tasks MITHRIL_DRAGONS=new Tasks();
- static{MITHRIL_DRAGONS.ids=new int[]{5363};}
+ public static final Tasks SKELETAL_WYVERN=new Tasks();
+ public static final Tasks WATERFIENDS=new Tasks();
+ static{MITHRIL_DRAGONS.ids=new int[]{5363};SKELETAL_WYVERN.ids=new int[]{3068,3069,3070,3071};WATERFIENDS.ids=new int[]{5361};}
  public int levelReq;public int[] ids=new int[0];public boolean undead,dragon;
  public int[] getNpcs(){return ids;}
  public static Tasks of(Map m){if(m==null)return null;Tasks t=Boolean.TRUE.equals(m.get("kalphites"))?KALPHITES:new Tasks();t.levelReq=Support.i(m,"levelReq",1);t.ids=Support.ints(m.containsKey("ids")?m.get("ids"):new ArrayList());t.undead=Boolean.TRUE.equals(m.get("undead"));t.dragon=Boolean.TRUE.equals(m.get("dragon"));return t;}

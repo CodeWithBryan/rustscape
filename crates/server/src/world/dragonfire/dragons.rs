@@ -312,3 +312,172 @@ pub fn mithril_send_impact<H: Host>(
     }
     Ok(())
 }
+
+/// The slayer NPC behaviours whose `getSwingHandlerOverride` answers a
+/// switching handler of the behaviour instance (one per class, shared by
+/// every NPC it covers): SkeletalWyvernBehavior.kt and WaterfiendBehavior.kt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BehaviourClass {
+    SkeletalWyvern,
+    Waterfiend,
+}
+
+/// `Tasks.SKELETAL_WYVERN.ids` and `Tasks.WATERFIENDS.ids`.
+pub mod behaviour_ids {
+    pub const SKELETAL_WYVERN: [i32; 4] = [3068, 3069, 3070, 3071];
+    pub const WATERFIEND: [i32; 1] = [5361];
+}
+
+impl BehaviourClass {
+    pub const ALL: [Self; 2] = [Self::SkeletalWyvern, Self::Waterfiend];
+
+    pub fn ids(self) -> &'static [i32] {
+        match self {
+            Self::SkeletalWyvern => &behaviour_ids::SKELETAL_WYVERN,
+            Self::Waterfiend => &behaviour_ids::WATERFIEND,
+        }
+    }
+
+    pub fn for_id(id: i32) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.ids().contains(&id))
+    }
+}
+
+/// A behaviour instance's handlers: SkeletalWyvernBehavior's
+/// `COMBAT_HANDLER` (`near`) and `COMBAT_HANDLER_FAR`; WaterfiendBehavior's
+/// `combatHandler` (`near`, no `far`).
+#[derive(Clone, Debug)]
+pub struct BehaviourHandlers<R> {
+    pub near: R,
+    pub far: Option<R>,
+}
+
+/// The behaviour's field initialisers in declaration order.
+/// SkeletalWyvernBehavior: `MultiSwingHandler(SwitchAttack(MELEE,
+/// Animation(2985)), SwitchAttack(RANGE, Animation(2989), Graphics(499)),
+/// DragonfireSwingHandler.get(false, 54, Animation(2988), Graphics(501),
+/// null, null, false))` (the vararg constructor: melee distance), then
+/// `MultiSwingHandler(SwitchAttack(RANGE, Animation(2989), Graphics(499)))`.
+/// WaterfiendBehavior: `MultiSwingHandler(true, MAGIC with Animation(302,
+/// HIGH) and projectile 500, RANGE with Animation(302, HIGH) and
+/// projectile 16)`, both `Projectile.create(null, null, id, 15, 30, 50, 50,
+/// 14, 255)`.
+pub fn behaviour_handlers<H: Host>(
+    h: &mut H,
+    class: BehaviourClass,
+) -> Result<BehaviourHandlers<H::HandlerRef>> {
+    match class {
+        BehaviourClass::SkeletalWyvern => {
+            let melee = h.style_handler(CombatStyle::Melee);
+            let range = h.style_handler(CombatStyle::Range);
+            let melee_animation = h.new_animation(2985, Priority::Mid);
+            let range_animation = h.new_animation(2989, Priority::Mid);
+            let fire_animation = h.new_animation(2988, Priority::Mid);
+            let fire = handler::get(
+                h,
+                false,
+                54,
+                Some(fire_animation),
+                Some(gfx(501, 0)),
+                None,
+                None,
+                false,
+            );
+            let near = multi::new(
+                h,
+                true,
+                vec![
+                    SwitchAttack::new(Some(melee), Some(melee_animation), None, None, None),
+                    SwitchAttack::new(
+                        Some(range.clone()),
+                        Some(range_animation),
+                        Some(gfx(499, 0)),
+                        None,
+                        None,
+                    ),
+                    fire,
+                ],
+            )?;
+            let far_animation = h.new_animation(2989, Priority::Mid);
+            let far = multi::new(
+                h,
+                true,
+                vec![SwitchAttack::new(
+                    Some(range),
+                    Some(far_animation),
+                    Some(gfx(499, 0)),
+                    None,
+                    None,
+                )],
+            )?;
+            Ok(BehaviourHandlers {
+                near,
+                far: Some(far),
+            })
+        }
+        BehaviourClass::Waterfiend => {
+            let magic = h.style_handler(CombatStyle::Magic);
+            let magic_animation = h.new_animation(302, Priority::High);
+            let range = h.style_handler(CombatStyle::Range);
+            let range_animation = h.new_animation(302, Priority::High);
+            let projectile =
+                |id| ProjectileTemplate::create(None, None, id, 15, 30, 50, 50, 14, 255);
+            let near = multi::new(
+                h,
+                true,
+                vec![
+                    SwitchAttack::new(
+                        Some(magic),
+                        Some(magic_animation),
+                        None,
+                        None,
+                        Some(projectile(500)),
+                    ),
+                    SwitchAttack::new(
+                        Some(range),
+                        Some(range_animation),
+                        None,
+                        None,
+                        Some(projectile(16)),
+                    ),
+                ],
+            )?;
+            Ok(BehaviourHandlers { near, far: None })
+        }
+    }
+}
+
+/// `getSwingHandlerOverride(self, original)`. The waterfiend always answers
+/// its handler. The skeletal wyvern answers `original` without a combat
+/// victim or for a victim that is not a player, else `COMBAT_HANDLER_FAR`
+/// when `victim.location.getDistance(self.location) >= 5` and
+/// `COMBAT_HANDLER` otherwise.
+pub fn swing_handler_override<H: Host>(
+    h: &mut H,
+    class: BehaviourClass,
+    handlers: &BehaviourHandlers<H::HandlerRef>,
+    npc: &H::Entity,
+    original: H::HandlerRef,
+) -> Result<H::HandlerRef> {
+    let Some(far) = handlers
+        .far
+        .clone()
+        .filter(|_| class == BehaviourClass::SkeletalWyvern)
+    else {
+        return Ok(handlers.near.clone());
+    };
+    let Some(victim) = h.combat_pulse(npc).victim.clone() else {
+        return Ok(original);
+    };
+    if !h.kind(&victim).is_player() {
+        return Ok(original);
+    }
+    use crate::world::combat_swing::Error;
+    let to = h.location(&victim)?.ok_or(Error::Null)?;
+    let from = h.location(npc)?.ok_or(Error::Null)?;
+    Ok(if crate::world::combat_swing::distance(to, from) >= 5.0 {
+        far
+    } else {
+        handlers.near.clone()
+    })
+}

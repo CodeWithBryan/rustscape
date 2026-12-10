@@ -409,10 +409,33 @@ def dragon_cases():
     return out
 
 
+def behaviour_cases():
+    """SkeletalWyvernBehavior and WaterfiendBehavior: the override against no victim, a player at each side of five tiles
+    (straight and diagonal) and an NPC victim, whole fights against four shields, and two NPCs sharing one instance."""
+    out = []
+    wyvern = dragon(id=3068, name='Skeletal Wyvern', behavior='wyvern', handler=0)
+    fiend = dragon(id=5361, name='Waterfiend', behavior='waterfiend', handler=0)
+    for npc in (wyvern, fiend):
+        out.append((world([npc, at(player(None), 3)], [{'op': 'behaviorInfo', 'e': 0}], 0), None))
+        for dx, dy in [(1, 0), (4, 0), (5, 0), (6, 0), (9, 0), (4, 3), (3, 3), (5, 4)]:
+            for shield in (None, 1540, 11283, 2890):
+                for seed in range(2):
+                    ops = [{'op': 'attack', 'e': 0, 'v': 1}, {'op': 'tick', 'n': 12}, {'op': 'behaviorInfo', 'e': 0}]
+                    out.append((world([npc, at(player(shield, 990), dx, dy)], ops, seed * 11 + dx * 3 + dy), None))
+        ops = [{'op': 'attack', 'e': 0, 'v': 1}, {'op': 'tick', 'n': 6}, {'op': 'behaviorInfo', 'e': 0}]
+        out.append((world([npc, at(dragon(id=941), 4)], ops, 3), None))
+        out.append((world([npc, at(player(None), 6)], [{'op': 'attack', 'e': 0, 'v': 1}, {'op': 'tick', 'n': 3}], 5), 1))
+    entities = [wyvern, at(dict(wyvern, id=3069), 0, 2), at(player(None), 2), at(player(11283), 8)]
+    ops = [{'op': 'attack', 'e': 0, 'v': 2}, {'op': 'attack', 'e': 1, 'v': 3}, {'op': 'tick', 'n': 10},
+           {'op': 'behaviorInfo', 'e': 0}, {'op': 'behaviorInfo', 'e': 1}]
+    out.append((world(entities, ops, 7), None))
+    return out
+
+
 def cases():
     planned = []
     for group in [protection_cases, dragonfire_direct_cases, multi_cases, mixed_cases, fire_type_cases, shield_cases, fight_cases,
-                  dragon_cases]:
+                  dragon_cases, behaviour_cases]:
         for case, sweep in group():
             case = copy.deepcopy(case)
             case['group'] = group.__name__
