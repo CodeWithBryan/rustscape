@@ -574,16 +574,16 @@ pub const DRUIDIC_RITUAL_LAMBDA: &str =
 
 impl super::host::Live {
     /// Queues the scripts the quest host was asked to queue
-    /// (`Inner::quest_scripts`) on their players' ScriptProcessors, each
-    /// with what is left of its delay, so it runs at the original's
-    /// `getWorldTicks() + delay`. Called as the tick starts.
+    /// (`Inner::quest_scripts`) on their players' ScriptProcessors as of the
+    /// tick each was asked for (`ScriptCall::QueueFrom`), so it runs at the
+    /// original's `max(getWorldTicks() + 1, getWorldTicks() + delay)`, not a
+    /// tick later. Called as the tick starts.
     pub fn queue_quest_scripts(&mut self) {
         let pending = std::mem::take(&mut self.inner.quest_scripts);
         for (p, at, delay, strength, persist, script) in pending {
             if !self.inner.players.contains_key(&p.node()) {
                 continue;
             }
-            let left = delay - (self.inner.ticks - at);
             let lambda = match script {
                 quests::Queued::DruidicRitualLesson => DRUIDIC_RITUAL_LAMBDA,
             };
@@ -592,7 +592,8 @@ impl super::host::Live {
                 lambda,
                 super::scripts::Queued::Quest(script),
             );
-            let call = super::scripts::ScriptCall::Queue(function, left, strength, persist);
+            let call =
+                super::scripts::ScriptCall::QueueFrom(at, function, delay, strength, persist);
             if let Err(e) = self.script_call(&p, call) {
                 self.inner
                     .log_line(format!("queueScript of a quest class: {e:?}"));

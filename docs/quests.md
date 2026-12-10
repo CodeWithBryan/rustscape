@@ -204,8 +204,11 @@ others:
 - A quest's `queueScript` (DruidicRitual's close event) goes through
   `quests::Host::queue_script` with a `quests::Queued` name. The live quest
   host holds no walk host, so it keeps the request in `Inner::quest_scripts`
-  and `Live::queue_quest_scripts` queues it at the start of the next tick (its
-  delay less the ticks already passed); the script itself runs as a
+  and `Live::queue_quest_scripts` queues it at the start of the next tick as
+  of the tick it was asked for (`ScriptCall::QueueFrom`,
+  `Runtime::queue_script_from`: next execution `max(at + 1, at + delay)`, the
+  one `addToQueue` gave it then; a plain `Queue` would clamp it to the hand-over
+  tick + 1, a tick late); the script itself runs as a
   `scripts::Queued::Quest`. Add a `Queued` variant per lambda; never run the
   body inside the quest call.
 - `quests::table` is generated: change tools/port_quests.py, never the file.

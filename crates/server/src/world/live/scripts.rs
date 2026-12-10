@@ -137,6 +137,10 @@ pub enum ScriptCall {
     Clear,
     /// `queueScript(player, delay, strength, persist, script)`.
     Queue(Function, i32, Strength, bool),
+    /// The same `queueScript`, asked for at tick `at` (the first field) and
+    /// handed over at a later tick start: the next execution `addToQueue`
+    /// gave it at `at` (`Runtime::queue_script_from`).
+    QueueFrom(i32, Function, i32, Strength, bool),
     /// `player.scripts.removeWeakScripts()`.
     RemoveWeak,
     /// `setCurrentScriptState(player, state)`: one below on the active
@@ -561,6 +565,18 @@ impl Live {
                 ScriptCall::Queue(function, delay, strength, persist) => {
                     processor.queue_script(
                         Some(function),
+                        delay,
+                        strength,
+                        persist,
+                        state,
+                        &mut ctx,
+                    )?;
+                    Ok(true)
+                }
+                ScriptCall::QueueFrom(at, function, delay, strength, persist) => {
+                    processor.queue_script_from(
+                        Some(function),
+                        at,
                         delay,
                         strength,
                         persist,

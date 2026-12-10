@@ -35,7 +35,8 @@ gates (2115, 2116) to the guard's dialogue unless `BarcrawlManager.isFinished() 
   an item definition option handler dispatched by `world/live/items.rs`), the guard's dialogue registered by
   `define_guard_dialogue` and BarcrawlDialogue registered when the class scan reaches it
   (`world/live/ported/mod.rs`). The pulses (`GameWorld.Pulser`) run at the start of the tick they are due
-  (`Live::barcrawl_pulses`); a player gone drops them.
+  (`Live::barcrawl_pulses`); a player gone drops them. The player's manager and pending pulses are removed at
+  logout (`Live::round_logout`, after the final save), as the original's manager goes with its Player.
 
 ## Not covered
 
