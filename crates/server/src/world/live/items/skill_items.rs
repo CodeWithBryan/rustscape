@@ -36,8 +36,8 @@ use crate::{
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
         skill_items::{
-            Error, Host, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit, ghost, godsword,
-            granite, impjar, pickaxe, spirit_shield, usewith, withitem,
+            Error, Host, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit, fur, ghost,
+            godsword, granite, impjar, pickaxe, spirit_shield, usewith, withitem,
         },
     },
 };
@@ -222,6 +222,10 @@ pub enum PouchInterface {
     Button,
 }
 impl crate::world::component_objects::NativeObject for PouchInterface {}
+/// FurClothingInterface on interface 477's definition
+/// (`ComponentDefinition.put(477, plugin)`).
+pub struct FurPlugin;
+impl crate::world::component_objects::NativeObject for FurPlugin {}
 
 /// The destroy lambda's `addDialogueAction` body, with the event's item.
 struct PouchDestroyAction((i32, i32));
@@ -872,6 +876,50 @@ impl Host for ItemHost<'_> {
             c.add(Some(&item), true, slot, defs, ctx)
         })
         .map_err(fail)
+    }
+    fn generate_items(
+        &mut self,
+        items: &[Option<(i32, i32)>],
+        options: &[&str],
+        iface: i32,
+        child: i32,
+        x: i32,
+        y: i32,
+        key: i32,
+    ) -> Result<()> {
+        // InterfaceContainer.generateItems over the world's interface
+        // context (super::super::global_ui, as the deposit box's).
+        use rs09_protocol::game::updates::WireItem;
+        let wire = items
+            .iter()
+            .map(|i| i.map(|(id, amount)| WireItem { id, amount }))
+            .collect::<Vec<_>>();
+        let p = self.p.clone();
+        super::super::global_ui::generate_wire_items(
+            self.live,
+            &p,
+            items.len(),
+            || Ok(wire),
+            options,
+            [iface, child, x, y, key],
+        )
+        .map(|_| ())
+        .map_err(fail)
+    }
+    fn finish_diary_task(&mut self, diary: i32, level: i32, index: i32) -> Result<()> {
+        let p = self.p.clone();
+        let finished = super::super::subclasses::with_diaries(self.live, &p, |h, owner| {
+            crate::world::player_managers::diary::finish_task(
+                h,
+                owner,
+                owner,
+                Some(diary as usize),
+                level,
+                index,
+            )
+        });
+        self.live.inner.drain(&self.p);
+        finished.map_err(fail)
     }
     fn send_destroy_item(&mut self, id: i32, _message: &str) -> Result<()> {
         let interpreter = self.live.interpreter_of(&self.p);
@@ -1686,6 +1734,48 @@ impl Live {
         let result = bolt_pouch::on_open(&mut host);
         self.inner.drain(p);
         result.map(|_| ()).map_err(bind)
+    }
+
+    /// `FurClothingInterface.newInstance(null)`: `ComponentDefinition.put(477,
+    /// plugin)`, if the class scan names it.
+    pub fn install_fur_clothing(&mut self) {
+        let scanned = crate::startup::scan::section("scan.initializable");
+        if scanned.contains(&fur::CLASS) {
+            self.inner.registry.for_id(fur::INTERFACE).write().plugin =
+                Some(crate::world::component_objects::Plugin::new(FurPlugin));
+        }
+    }
+
+    /// FurClothingInterface's `open(player, component)`: run by the opener
+    /// right after the interface manager's open of 477 (Component.open's
+    /// `plugin.open` after the open packet; super::super::inner's
+    /// `plugin_open` leaves it to the opener, AsyffDialogue's stage 20).
+    pub fn fur_clothing_open(&mut self, p: &P) -> Bound<()> {
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = fur::open(&mut host);
+        self.inner.drain(p);
+        result.map_err(bind)
+    }
+
+    /// FurClothingInterface's `handle(player, component, opcode, button,
+    /// slot, itemId)` (live/buttons.rs).
+    pub fn fur_clothing_button(&mut self, p: &P, opcode: i32, slot: i32) -> Bound<bool> {
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = fur::handle(&mut host, opcode, slot);
+        self.inner.drain(p);
+        result.map_err(bind)
     }
 
     /// BoltPouchInterface's `on(433)`, if the callback is one.

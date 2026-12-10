@@ -88,6 +88,7 @@ def requests():
     cases += impjar_cases()
     cases += fruit_cases()
     cases += bolt_pouch_cases()
+    cases += fur_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -775,4 +776,53 @@ def bolt_pouch_cases():
                 st.pop("ammo")
             out.append(dict(state=st, ops=[pouch_button(button), dict(op="ifaceOpen", iface=433)]))
     out.append(dict(state=pouch_state(slots, names=BOLT_NAMES), ops=[pouch_button(4, opcode=196, slot=7)]))
+    return out
+
+
+FUR_SLOTS = [34, 37, 43, 46, 51, 54, 59, 62, 166, 169, 172, 177, 180, 183, 189, 192, 195, 334, 345, 357]
+FURS = [10117, 10121, 10119, 10123, 10095, 10099, 10103, 10115, 10125, 10127]
+FUR_NAMES = {"10117": "Polar kebbit fur", "10121": "Common kebbit fur", "10119": "Feldip weasel fur",
+             "10123": "Desert devil fur", "10095": "Tatty larupia fur", "10099": "Tatty graahk fur",
+             "10103": "Tatty kyatt fur", "10115": "Dark kebbit fur", "10125": "Spotted kebbit fur",
+             "10127": "Dashing kebbit fur", "10065": "Polar camo top", "10071": "Spottier cape",
+             "10045": "Larupia hat", "10037": "Kyatt top"}
+
+
+def fur_click(slot, opcode, button=26):
+    return dict(op="componentHandle", iface=477, opcode=opcode, button=button, slot=slot, item=-1)
+
+
+def fur_cases():
+    out = []
+    opened = dict(op="componentOpen", iface=477)
+    # Open: nothing held, each fur at its amount (2, or 1 for the tatty ones), one short, every fur, coins only.
+    out.append(dict(state=state(), ops=[opened]))
+    for fur in FURS:
+        need = 1 if fur in (10095, 10099, 10103) else 2
+        out.append(dict(state=state(held=held((fur, need))), ops=[opened]))
+        if need == 2:
+            out.append(dict(state=state(held=held((fur, 1))), ops=[opened]))
+    out.append(dict(state=state(held=held(*[(f, 2) for f in FURS])), ops=[opened]))
+    out.append(dict(state=state(held=held((995, 100000), (10117, 2), (10127, 9))), ops=[opened]))
+    # Every slot with every opcode (buy 1, 5, 10, value, another): enough of both; no fur; no coins.
+    plenty = held(*[(f, 40) for f in FURS], (995, 100000))
+    for slot in FUR_SLOTS:
+        for opcode in [196, 124, 199, 155, 0]:
+            out.append(dict(state=state(held=plenty, names=FUR_NAMES), ops=[fur_click(slot, opcode)]))
+        out.append(dict(state=state(held=held((995, 100000))), ops=[fur_click(slot, 196)]))
+        out.append(dict(state=state(held=held(*[(f, 40) for f in FURS])), ops=[fur_click(slot, 124)]))
+    # Just enough and one short of the fur or the coins for five; no room for the product; both buys of a row.
+    for slot, fur, need, price in [(34, 10117, 2, 20), (166, 10095, 1, 500), (357, 10127, 2, 800), (334, 10115, 2, 600)]:
+        for f, c in [(need * 5, price * 5), (need * 5 - 1, price * 5), (need * 5, price * 5 - 1)]:
+            out.append(dict(state=state(held=held((fur, f), (995, c))), ops=[fur_click(slot, 124), fur_click(slot, 196)]))
+        out.append(dict(state=state(held=held((fur, 40), (995, 100000)), room=0), ops=[fur_click(slot, 199)]))
+    # Slots with no piece, buttons other than the item container's, and value without names (the fur's throws).
+    for slot in [0, 33, 35, 63, 165, 196, 358, 359, -1]:
+        out.append(dict(state=state(held=plenty), ops=[fur_click(slot, 196), fur_click(slot, 155)]))
+    out.append(dict(state=state(held=plenty), ops=[fur_click(34, 196, button=3), fur_click(34, 155, button=-1)]))
+    out.append(dict(state=state(names={"10117": "Polar kebbit fur"}), ops=[fur_click(34, 155)]))
+    out.append(dict(state=state(names={"10065": "Polar camo top"}), ops=[fur_click(34, 155)]))
+    out.append(dict(state=state(held=plenty), ops=[dict(op="componentOpen", iface=478),
+                                                   dict(op="componentHandle", iface=478, opcode=196, button=26,
+                                                        slot=34, item=-1)]))
     return out

@@ -26,6 +26,7 @@ pub mod barb_spear;
 pub mod bolt_pouch;
 pub mod ecto;
 pub mod fruit;
+pub mod fur;
 pub mod ghost;
 pub mod godsword;
 pub mod granite;
@@ -273,6 +274,23 @@ pub trait Host {
     /// ContentAPI `addDialogueAction(player, action)` of the pouch's destroy
     /// lambda, with its event item (id, amount) ([`bolt_pouch::destroy_action`]).
     fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()>;
+    /// `InterfaceContainer.generateItems(player, items, options, iface,
+    /// child, x, y, key)` of items (id, amount) or nulls (its answer, the
+    /// key, is not used).
+    #[allow(clippy::too_many_arguments)]
+    fn generate_items(
+        &mut self,
+        items: &[Option<(i32, i32)>],
+        options: &[&str],
+        iface: i32,
+        child: i32,
+        x: i32,
+        y: i32,
+        key: i32,
+    ) -> Result<()>;
+    /// `player.achievementDiaryManager.finishTask(player, type, level,
+    /// index)` of the diary type's ordinal.
+    fn finish_diary_task(&mut self, diary: i32, level: i32, index: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

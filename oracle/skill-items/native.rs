@@ -4,7 +4,7 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit, fur,
     ghost, godsword, granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
@@ -674,6 +674,43 @@ impl items::Host for World {
         self.action = None;
         Ok(())
     }
+    fn generate_items(
+        &mut self,
+        items: &[Option<(i32, i32)>],
+        options: &[&str],
+        iface: i32,
+        child: i32,
+        x: i32,
+        y: i32,
+        key: i32,
+    ) -> Result<()> {
+        let items: Vec<Value> = items
+            .iter()
+            .map(|i| match i {
+                Some((id, amount)) => json!([id, amount]),
+                None => Value::Null,
+            })
+            .collect();
+        self.emit(json!([
+            "generateItems",
+            items,
+            options,
+            iface,
+            child,
+            x,
+            y,
+            key
+        ]));
+        Ok(())
+    }
+    fn finish_diary_task(&mut self, diary: i32, level: i32, index: i32) -> Result<()> {
+        let name = match diary {
+            fur::VARROCK => "VARROCK",
+            _ => return Err(Error::Binding(format!("diary {diary}"))),
+        };
+        self.emit(json!(["finishTask", name, level, index]));
+        Ok(())
+    }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["addItemOrDrop", id, amount]));
         Ok(())
@@ -854,6 +891,11 @@ fn registrations() -> Value {
                     "GodswordDismantlePlugin"
                 ]))
                 .collect::<Vec<_>>()
+        ],
+        [
+            "component",
+            true,
+            [["componentPut", fur::INTERFACE, fur::CLASS]]
         ],
         ["iface", [bolt_pouch::INTERFACE], [bolt_pouch::INTERFACE]],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
@@ -1078,6 +1120,21 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         },
         "ifaceButton" => match int(op, "iface") {
             bolt_pouch::INTERFACE => Ok(json!(bolt_pouch::button(world, int(op, "button"))?)),
+            _ => Ok(json!("unhandled")),
+        },
+        "componentOpen" => match int(op, "iface") {
+            fur::INTERFACE => {
+                fur::open(world)?;
+                Ok(Value::Null)
+            }
+            _ => Ok(json!("unhandled")),
+        },
+        "componentHandle" => match int(op, "iface") {
+            fur::INTERFACE => Ok(json!(fur::handle(
+                world,
+                int(op, "opcode"),
+                int(op, "slot")
+            )?)),
             _ => Ok(json!("unhandled")),
         },
         "fileNext" => match world.file {

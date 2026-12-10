@@ -59,6 +59,8 @@ public final class Player extends Entity {
     }
     /** The case's `username`, "oracle" without one. */
     public String getUsername() { Object u = W.state.get("username"); return u == null ? "oracle" : (String) u; }
+    private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries = new core.game.node.entity.player.link.diary.AchievementDiaryManager();
+    public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public Inventory getInventory() { return inventory; }
     /** The case's `z` (0 without one). */
     public core.game.world.map.Location getLocation() { return new core.game.world.map.Location(0, 0, W.state.get("z") == null ? 0 : W.number("z")); }

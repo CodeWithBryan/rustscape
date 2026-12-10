@@ -50,6 +50,8 @@ public final class W {
     /** InterfaceListener registrations: `on(id)` and `onOpen(id)`, by interface. */
     public static final java.util.Map<Integer, kotlin.jvm.functions.Function6<Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean>> ifaceOn = new java.util.HashMap<>();
     public static final java.util.Map<Integer, kotlin.jvm.functions.Function2<Player, core.game.component.Component, Boolean>> ifaceOpen = new java.util.HashMap<>();
+    /** ComponentDefinition.put(id, plugin): the component plugins by interface. */
+    public static final java.util.Map<Integer, core.game.component.ComponentPlugin> componentPlugins = new java.util.TreeMap<>();
     /** The case's `varbits` (id -> value, 0 without one). */
     public static int varbit(int id) {
         Object v = state.get("varbits");

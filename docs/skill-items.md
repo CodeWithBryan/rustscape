@@ -146,6 +146,22 @@ what must be preserved.
   bolts with the equipment's `add(item, true, 13)`, and updates the
   interface after (also when the addition failed); unwield unequips the
   ammo. Every handler answers true.
+- FurClothingInterface (`fur`): `newInstance` puts the plugin on 477's
+  definition; `open` sends `ITEMS` (359 entries, each product at the slot
+  `handle` maps it from, null elsewhere) with `generateItems(..., 477, 26,
+  12, 33, 5000)`, then, for each `FUR_CLOTHING` in order whose fur text was
+  not coloured yet, colours it (`colorize("%G...")`: GREEN, the text,
+  `</col>` and a trailing space) when the fur is held (`inInventory` with
+  the entry's amount). The original runs that loop in `GlobalScope.launch`
+  beside the caller; the port runs it in line after the items. `handle`
+  answers false for a slot with no piece, else true: opcode 196, 124, 199
+  buy 1, 5, 10 (the fur checked, then the coins, each "You don't have
+  enough fur for that." / "You can't afford that." as a dialogue; the coins
+  removed only when the fur was; the product added; the dashing kebbit cape
+  finishes the Varrock diary's task (2, 2) even when the addition failed),
+  155 values (the product's name, "null" without one, and the fur's name
+  lower-cased: a fur without a name throws). Live, its `open` runs from its
+  only opener, AsyffDialogue's stage 20 (docs/asyff-dialogue.md).
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -177,6 +193,7 @@ what must be preserved.
 | `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
 | `content/global/handlers/item/withitem/FruitCutting.kt` (FruitCuttingListener, FruitCuttingDialogue) | `fruit::{use_with, handle}`, `FRUITS` | `onUseWith(ITEM, Fruit.cutable, KNIFE)` in the listener registry (`WithItemUse`), the dialogue a native DialogueFile (`FruitFile`) of the player's interpreter, interface 140's clicks reaching it through the Continue packet |
 | `content/global/handlers/item/BoltPouchListener.kt`, `content/global/handlers/iface/BoltPouchInterface.kt` | `bolt_pouch::{open, destroy, destroy_action, store, on_open, button}`, `ALLOWED`, `SLOTS` | `on(9433, ITEM, "open"/"destroy")` and `onUseWith(ITEM, 9433, *bolts)` in the listener registry (`PouchOn`, `PouchUse`), the destroy action on the interpreter (`PouchDestroyAction`), `onOpen(433)` and `on(433)` in the interface listeners (`PouchInterface`); the equipment through the live equipment context (`live/equipment.rs`) |
+| `content/global/handlers/iface/FurClothingInterface.kt` | `fur::{open, handle}`, `CLOTHING`, `items` | `ComponentDefinition.put(477)` (`FurPlugin` on 477's definition, `install_fur_clothing`), its `handle` from the interface's button dispatch (live/buttons.rs), its `open` after AsyffDialogue's open of 477 (world/live/ported/asyff_dialogue.rs) |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -282,6 +299,11 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   where the original's `Component.open` runs `InterfaceListeners.runOpen`
   before sending it; it is armed only by the pouch's "open" (any other open
   of 433 is refused by name).
+  `furman` talks to Asyff (554) in Varrock, asks for hunting clothing
+  (interface 477 opens with "Polar kebbit" and "Dashing kebbit" green), buys
+  a polar camo top, values the spottier cape, is refused five tops ("You
+  don't have enough fur for that."), and after talking again buys the
+  spottier cape.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

@@ -64,6 +64,9 @@ UNMODIFIED = [
     "content/global/handlers/item/BoltPouchListener.kt",
     "content/global/handlers/iface/BoltPouchInterface.kt",
     "core/api/EquipmentSlot.kt",
+    "content/global/handlers/iface/FurClothingInterface.kt",
+    "core/game/component/ComponentPlugin.java",
+    "core/tools/Globals.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -102,6 +105,10 @@ OBSERVED = [
     "core/tools/SystemLogger.kt",
     "core/game/component/Component.java",
     "core/game/node/entity/impl/GameAttributes.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/container/access/InterfaceContainer.java",
+    "core/game/node/entity/player/link/diary/AchievementDiaryManager.java",
+    "core/game/node/entity/player/link/diary/DiaryType.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -162,7 +169,12 @@ SCOPE = (
     "equipment's AMMO slot (the case's `ammo`: getItemFromEquipment, amountInEquipment, replaceSlot, the equipment's "
     "add answering the case's `equip`), EquipHandler.unequip (recorded; it takes the ammo off unless the case's "
     "`unequip` is false), ItemDefinition.hasRequirement (the case's `req`), sendDestroyItem, log and the player's name "
-    "are adapters."
+    "are adapters. FurClothingInterface is compiled unchanged with ComponentPlugin and Globals (colorize); "
+    "ComponentDefinition.put (recorded, and kept for the driver's `componentOpen` and `componentHandle`, which call the "
+    "plugin's open and handle as Component.open and the interface's button dispatch would), "
+    "InterfaceContainer.generateItems (recorded with its items), the diary manager's finishTask (recorded; DiaryType "
+    "an enum of the original's constants) and kotlinx.coroutines' GlobalScope.launch are adapters: launch runs its "
+    "block in line, to its end, where the original's runs on a coroutine thread beside the caller."
 )
 
 

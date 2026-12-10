@@ -115,6 +115,17 @@ public final class Oracle {
         new content.global.handlers.item.BoltPouchListener().defineListeners();
         new content.global.handlers.iface.BoltPouchInterface().defineInterfaceListeners();
         {
+            // FurClothingInterface: ClassScanner's PLUGIN branch, newInstance(null) (ComponentDefinition.put).
+            W.trace = new JSONArray();
+            content.global.handlers.iface.FurClothingInterface fur = new content.global.handlers.iface.FurClothingInterface();
+            Object instance = fur.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("component");
+            row.add(instance == fur);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        {
             JSONArray row = new JSONArray();
             row.add("iface");
             row.add(new JSONArray() {{ addAll(new java.util.TreeSet<>(W.ifaceOn.keySet())); }});
@@ -393,6 +404,20 @@ public final class Oracle {
                 if (!W.ifaceOn.containsKey(iface)) return "unhandled";
                 return W.ifaceOn.get(iface).invoke(PLAYER, new core.game.component.Component(iface), number(op, "opcode"),
                     number(op, "button"), number(op, "slot"), -1);
+            }
+            case "componentOpen": {
+                // Component.open's plugin.open(player, component) of the interface's ComponentDefinition plugin.
+                int iface = number(op, "iface");
+                if (!W.componentPlugins.containsKey(iface)) return "unhandled";
+                W.componentPlugins.get(iface).open(PLAYER, new core.game.component.Component(iface));
+                return null;
+            }
+            case "componentHandle": {
+                // The interface's ComponentDefinition plugin's handle(player, component, opcode, button, slot, itemId).
+                int iface = number(op, "iface");
+                if (!W.componentPlugins.containsKey(iface)) return "unhandled";
+                return W.componentPlugins.get(iface).handle(PLAYER, new core.game.component.Component(iface),
+                    number(op, "opcode"), number(op, "button"), number(op, "slot"), number(op, "item"));
             }
             case "fileNext": {
                 // The interpreter's handle(component, button) of the DialogueFile opened last: its handle, then its stage.

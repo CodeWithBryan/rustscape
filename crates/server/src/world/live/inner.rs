@@ -787,6 +787,15 @@ impl interfaces::Context for Inner {
             // of its components in this world.
             return Ok(());
         }
+        if plugin
+            .value::<super::items::skill_items::FurPlugin>()
+            .is_some()
+        {
+            // FurClothingInterface.open runs after the open in its opener
+            // (AsyffDialogue's stage 20, super::ported::asyff_dialogue),
+            // the only opener of 477 in this world.
+            return Ok(());
+        }
         self.not_ported
             .skip("ComponentPlugin.open (content component plugins)");
         Ok(())

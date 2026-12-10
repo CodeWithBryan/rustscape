@@ -21,6 +21,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     decant_part(address, saves).await;
     fruit_part(address, saves).await;
     bolt_pouch_part(address, saves).await;
+    fur_clothing_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1411,6 +1412,141 @@ async fn bolt_pouch_part(address: std::net::SocketAddr, saves: &std::path::Path)
     })
     .await;
     eprintln!("pouchman: stored, opened, wielded, removed, unwielded, destroyed");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// FurClothingInterface (world::skill_items::fur), opened by AsyffDialogue
+/// (world::content::varrock::asyff_dialogue): `furman` asks Asyff for
+/// hunting clothing (interface 477 opens with "Polar kebbit" and "Dashing
+/// kebbit" green), buys a polar camo top (two furs and 20 coins), values
+/// the spottier cape, fails to buy five tops for want of fur, and buys the
+/// spottier cape (the Varrock diary's task 2, 2).
+async fn fur_clothing_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "furman",
+        [3280, 3397, 0],
+        &[
+            (0, 995, 10000),
+            (1, 10117, 1),
+            (2, 10117, 1),
+            (3, 10117, 1),
+            (4, 10117, 1),
+            (5, 10127, 1),
+            (6, 10127, 1),
+        ],
+    );
+    let mut one = enter(address, "furman").await;
+    one.until_pinging(Duration::from_secs(10), "the furs", |c| {
+        count(c, 10117) == 4 && count(c, 10127) == 2
+    })
+    .await;
+    let from = one.messages.len();
+    talk_to_any(&mut one, &[554], "Now you look like someone", 242).await;
+    for (expect, chatbox) in [
+        ("Err...what are you saying exactly?", 64),
+        ("like to peruse my selection of garments.", 242),
+        ("for interesting or unusual new materials.", 243),
+        ("Can you make clothing suitable for hunting in?", 232),
+    ] {
+        converse(&mut one, 554, Press::Next, expect, chatbox).await;
+    }
+    let hunting = "Can you make clothing suitable for hunting in?";
+    converse(
+        &mut one,
+        554,
+        Press::Pick(hunting),
+        "suitable for hunting?",
+        64,
+    )
+    .await;
+    let opened = one.opened.len();
+    converse(
+        &mut one,
+        554,
+        Press::Next,
+        "<col=66ff33>Polar kebbit</col> ",
+        477,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "interface 477", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 477)
+            && c.texts
+                .iter()
+                .any(|(_, _, t)| t == "<col=66ff33>Dashing kebbit</col> ")
+    })
+    .await;
+    // Buy 1 (196) of slot 34, the polar camo top.
+    one.send(if_button(196, 477, 26, 34)).await;
+    one.until_pinging(Duration::from_secs(10), "the polar camo top bought", |c| {
+        count(c, 10065) == 1
+    })
+    .await;
+    assert_eq!(
+        (count(&one, 10117), amount(&one, 995)),
+        (2, 9980),
+        "furman: the furs and coins after the top ({:?})",
+        one.containers.get(&93)
+    );
+    // Value (155) of slot 357, the spottier cape.
+    one.send(if_button(155, 477, 26, 357)).await;
+    let value = "Spottier cape requires 2 dashing kebbit fur and costs 800 coins.";
+    one.until_pinging(Duration::from_secs(10), "the cape's value", |c| {
+        said(c, from, value)
+    })
+    .await;
+    // Buy 5 (124) tops: ten furs needed, two held.
+    let texts = one.texts.len();
+    one.send(if_button(124, 477, 26, 34)).await;
+    one.until_pinging(Duration::from_secs(10), "not enough fur", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "You don't have enough fur for that.")
+    })
+    .await;
+    assert_eq!(count(&one, 10065), 1, "furman: no second top");
+    one.send(close_interface()).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // The chatbox closed: open the interface again through Asyff and buy the cape.
+    talk_to_any(&mut one, &[554], "Now you look like someone", 242).await;
+    for (expect, chatbox) in [
+        ("Err...what are you saying exactly?", 64),
+        ("like to peruse my selection of garments.", 242),
+        ("for interesting or unusual new materials.", 243),
+        ("Can you make clothing suitable for hunting in?", 232),
+    ] {
+        converse(&mut one, 554, Press::Next, expect, chatbox).await;
+    }
+    converse(
+        &mut one,
+        554,
+        Press::Pick(hunting),
+        "suitable for hunting?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        554,
+        Press::Next,
+        "<col=66ff33>Dashing kebbit</col> ",
+        477,
+    )
+    .await;
+    one.send(if_button(196, 477, 26, 357)).await;
+    one.until_pinging(Duration::from_secs(10), "the spottier cape bought", |c| {
+        count(c, 10071) == 1
+    })
+    .await;
+    assert_eq!(
+        (count(&one, 10127), amount(&one, 995)),
+        (0, 9180),
+        "furman: the furs and coins after the cape ({:?})",
+        one.containers.get(&93)
+    );
+    eprintln!("furman: talked, opened 477, bought a top, valued, refused, bought the cape");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -60,6 +60,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Wandering impling (`WanderingImplingDialogue`, Puro-Puro) | `world/content/minigame/wandering_impling_dialogue.rs` | [wandering-impling-dialogue.md](wandering-impling-dialogue.md) | `wandering-impling-dialogue` | 429 | `suite::content_dialogues::minigame::wandering_impling_dialogue` |
 | Elnock Inquisitor (`ElnockInquisitorDialogue` with its exchange interface, Puro-Puro) | `world/content/minigame/elnock_inquisitor_dialogue.rs`, `world/live/ported/elnock_inquisitor_dialogue.rs` | [elnock-inquisitor-dialogue.md](elnock-inquisitor-dialogue.md) | `elnock-inquisitor-dialogue` | 1546 | `suite::content_dialogues::minigame::elnock_inquisitor_dialogue` |
 | Mining Guild dwarf (`MiningGuildDwarf`) | `world/content/falador/mining_guild_dwarf.rs` | [mining-guild-dwarf.md](mining-guild-dwarf.md), [guild-doors.md](guild-doors.md) | `mining-guild-dwarf` | 578 | `suite::content_dialogues::falador::mining_guild_dwarf` |
+| Asyff, the Varrock fancy-dress shop owner (`AsyffDialogue`, opening the hunter outfits interface 477) | `world/content/varrock/asyff_dialogue.rs`, `world/live/ported/asyff_dialogue.rs` | [asyff-dialogue.md](asyff-dialogue.md), [skill-items.md](skill-items.md) | `asyff-dialogue` | 619 | `suite::content_dialogues::varrock::asyff_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).
