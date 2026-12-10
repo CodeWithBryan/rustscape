@@ -1937,6 +1937,28 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<bones::Bury>().is_some() {
             return self.0.bone_bury(p, n).map_err(lerr);
         }
+        // The kitchen's "Search" and "take-kettle" (super::kitchen).
+        if let Some(which) = f.value::<super::kitchen::KitchenListener>() {
+            return self.0.kitchen_on(*which, p, n).map_err(lerr);
+        }
+        // ConstructionGuideBook's "read" (super::storage).
+        if f.value::<super::storage::GuideListener>().is_some() {
+            let Node::Player(handle) = p else {
+                return Err(lerr("ClassCastException: the guide's player"));
+            };
+            return self.0.guide_read(&super::P(handle.clone())).map_err(lerr);
+        }
+        // EaselListener's "use" and "make-helmet" (super::benches).
+        if f.value::<super::benches::EaselListener>().as_deref()
+            == Some(&super::benches::EaselListener::Make)
+        {
+            return self.0.easel_on(p, n).map_err(lerr);
+        }
+        // MountedGlory's options and MountedCockatriceHead's "talk-to"
+        // (super::halls).
+        if let Some(which) = f.value::<super::halls::HallsListener>() {
+            return self.0.halls_on(*which, p, n).map_err(lerr);
+        }
         // WorkbenchListeners' "work-at" and "upgrade" (super::workshop).
         if let Some(which) = f.value::<super::workshop::WorkbenchOption>() {
             return self.0.workbench_on(*which, p, n).map_err(lerr);

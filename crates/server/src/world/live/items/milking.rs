@@ -214,6 +214,10 @@ impl Live {
             | super::super::chapel::SHIELD_BLESSING_HANDLER) => {
                 Some(self.chapel_use(player, h, event).map_err(bind))
             }
+            // ArmourStand.handle (super::super::benches).
+            super::super::benches::ARMOUR_STAND_HANDLER => {
+                Some(self.armour_stand_use(player, event).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))

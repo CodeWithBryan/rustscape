@@ -1003,6 +1003,27 @@ pulse and its lit form SceneryBuilder's temporary replace. The bedroom
 and CombatRing are the definition handlers of their options when the scan
 names them; the clock reads the system clock's minute in UTC, and the
 hairdresser and clothes interfaces' ComponentPlugins are skipped by name.
+The kitchen (world/live/kitchen.rs): LarderListener, ShelfListener,
+BeerBarrelInteraction and StoveInteraction are interaction listeners when
+the scan names them; AbstractContainer is a native DialogueFile, the
+kettle's script the workshop's queued script. The costume room and
+the bookcases (world/live/storage.rs): StorageOptionPlugin is the
+definition handler of "search", "open" and "close" and StorageInterface
+the component listener of 467 when the scan names them; the containers
+are the profile's `pohstorage` state, the treasure chests' choice a
+native DialogueAction. The quest and skill halls (world/live/halls.rs):
+MountedGlory's and MountedCockatriceHead's `on` are interaction listeners
+when the scan names them; the glory's "Rub" is refused by name
+(EnchantedJewelleryDialogueFile is not installed live). The workshop's benches (world/live/benches.rs):
+ToolsPlugin and ClockmakersBenchPlugin are definition handlers of
+"search" and "craft" with their DialoguePlugins, ArmourStand use-with
+handler 35 with RepairDialogue, EaselListener interaction listeners, each
+when the scan names it. The town portals' "Go to a friend's house"
+(world/live/house.rs over world/construction/town.rs) is a STRING_SHORT
+input prompt whose script (`talk::Script::Friend`) finds the friend in
+the repository and enters their house. ConstructionGuideBook's "read" is an
+interaction listener on the guide (world/live/storage.rs); on a dev-mode
+beta world its resources are added (what does not fit is dropped).
 
 The original's answer with no content registered: `AssistSession` (none),
 `BrawlingGlovesManager.GloveCharges` (empty: the manager is not ported),

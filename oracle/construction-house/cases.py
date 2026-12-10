@@ -31,7 +31,15 @@ NEEDED_EVENTS = ['teleportLocation', 'openComponent', 'playAudio', 'setVarp', 'm
                  # The seats and the fireplaces.
                  'forceMovement', 'lockInteractions', 'unlockInteraction', 'experience',
                  # The bedroom.
-                 'itemMessage']
+                 'itemMessage',
+                 # The kitchen.
+                 'openFile', 'fileClose', 'closeChatbox',
+                 # The costume room and the bookcases.
+                 'interfaceConfig',
+                 # The town portals.
+                 'input', 'setAttribute',
+                 # The quest and skill halls.
+                 'zoneTeleport', 'visualize', 'globalAudio', 'jewelleryFile', 'jewelleryUse', 'npcDialogue']
 
 
 def owner(location=RIMMINGTON_EXIT):
@@ -190,6 +198,12 @@ def cases():
     out += staircases()
     out += seats()
     out += bedroom()
+    out += kitchen()
+    out += storage()
+    out += halls()
+    out += benches()
+    out += town()
+    out += guide()
     out += workshop()
     return out
 
@@ -1032,6 +1046,303 @@ def bedroom():
         {'op': 'objectAt', 'location': at(5, 3, 2, 1)}, {'op': 'objectAt', 'location': at(5, 3, 3, 1)},
         obj(at(5, 3, 2, 1), 13129, 'climb-over'), obj(at(5, 3, 3, 1), 13137, 'climb-over'),
     ]))
+    return out
+
+
+# ------------------------------------------------------------------ the kitchen (LarderListener, ShelfListener, AbstractContainer, BeerBarrelInteraction, StoveInteraction)
+def kitchen_case(name, ops, player):
+    return {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'kitchen': True}
+
+
+# Twenty-eight distinct items that are none of the kitchen's.
+JUNK = [(1000 + i, 1) for i in range(28)]
+
+
+def kitchen():
+    out = []
+    search = lambda location, oid, option='Search': {'op': 'interact', 'location': location, 'id': oid, 'option': option}
+    pick = lambda b: {'op': 'file', 'button': b}
+    use = lambda location, oid, item: {'op': 'use', 'location': location, 'id': oid, 'item': item}
+    tick = lambda n=1: {'op': 'tick', 'count': n}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    larder, shelf, shelf2, barrel, stove = at(5, 3, 6, 0), at(5, 3, 1, 7), at(5, 3, 6, 7), at(5, 3, 0, 6), at(5, 3, 3, 7)
+    def shop(spots):
+        return [room(0, 5, 3, KITCHEN, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    # The teak larder paged forwards and back and garlic taken; the teak shelves' third page (one item and "More")
+    # and the chef's hat, the upgraded teapot; the wooden shelves' one page; a pick with nothing open.
+    out.append(kitchen_case('larders and shelves searched', STARTER + shop([(12, 2), (14, 6), (15, 0)]) + [
+        look(larder, 13567), look(shelf, 13551), look(shelf2, 13545),
+        search(larder, 13567), pick(6), pick(6), pick(6), pick(3),
+        search(shelf, 13551), pick(6), pick(6), pick(2),
+        search(shelf, 13551), pick(3), search(shelf, 13551), pick(6), pick(6), pick(3), pick(2),
+        search(shelf2, 13545), pick(4), pick(2),
+    ], master(50)))
+    # A full inventory: refused at the open and closed at the next continue; a last slot filled while the topics
+    # show: refused at the pick.
+    out.append(kitchen_case('containers searched with no room', STARTER + shop([(12, 0), (14, 1)]) + [
+        search(larder, 13565), pick(2), pick(2),
+        {'op': 'take', 'id': 1000}, search(shelf, 13546), {'op': 'give', 'id': 2000}, pick(5), pick(2),
+    ], master(50, JUNK)))
+    # Beer glasses filled at a cider barrel (the second glass missing); a kettle boiled on a small oven (the boiling
+    # form, then the kettle form after sixteen ticks) and taken.
+    out.append(kitchen_case('a glass filled and a kettle boiled in an oven', STARTER + shop([(9, 1), (11, 3)]) + [
+        look(barrel, 13569), use(barrel, 13569, 7742), use(barrel, 13569, 7742),
+        look(stove, 13533), search(stove, 13533, 'take-kettle'), use(stove, 13533, 7690),
+        look(stove, 13534), search(stove, 13534, 'take-kettle'), tick(15),
+        look(stove, 13534), tick(), look(stove, 13535),
+        search(stove, 13535, 'take-kettle'), look(stove, 13533),
+    ], master(50, [(7742, 1), (7690, 1)])))
+    # A fire pit with a hook: the kettle not yet boiled, boiled (no replacement), taken; then no room for it, and
+    # someone else's kettle.
+    out.append(kitchen_case('a kettle boiled on a fire pit', STARTER + shop([(11, 1)]) + [
+        use(stove, 13529, 7690), look(stove, 13530), search(stove, 13530, 'take-kettle'), tick(16),
+        look(stove, 13530), search(stove, 13530, 'take-kettle'), look(stove, 13529),
+        {'op': 'take', 'id': 7691}, {'op': 'give', 'id': 7690}, use(stove, 13529, 7690), tick(16),
+        {'op': 'give', 'id': 2000}, {'op': 'give', 'id': 2001}, search(stove, 13530, 'take-kettle'), {'op': 'take', 'id': 2000}, {'op': 'attr', 'key': 'kettle_boiled', 'value': 0},
+        search(stove, 13530, 'take-kettle'), {'op': 'attr', 'key': 'kettle_boiled', 'value': 2},
+        search(stove, 13530, 'take-kettle'), look(stove, 13529),
+    ], master(50, [(7690, 1)] + JUNK[:26])))
+    return out
+
+
+def storage_case(name, ops, player, answers=None):
+    c = {'name': name, 'players': [player], 'ops': ops, 'furnish': True, 'storage': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def storage():
+    out = []
+    door = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    click = lambda b: {'op': 'button', 'interface': 467, 'button': b}
+    action = lambda b: {'op': 'action', 'button': b}
+    give = lambda i: {'op': 'give', 'id': i}
+    stored = {'op': 'storage'}
+    def shop(properties, spots):
+        return [room(0, 5, 3, properties, 0, spots), {'op': 'enter', 'build': False}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    chest, case_, wardrobe, rack, toys, costume = (at(5, 3, 0, 3), at(5, 3, 2, 7), at(5, 3, 3, 7), at(5, 3, 6, 6),
+                                                   at(5, 3, 7, 3), at(5, 3, 3, 3))
+    # A teak treasure chest opened and its choice made (no high-level rewards in it), a medium set missing, put in by
+    # its pieces carried and taken out; an oak costume box of two sets (the third refused) opened and closed; a teak
+    # cape rack (one skillcape: a second refused, a normal cape beside it) paged; an oak toy box paged forwards and
+    # back.
+    out.append(storage_case('costume room boxes searched', STARTER + shop(COSTUME, [(6, 1), (7, 0), (8, 1), (9, 1), (10, 0), (11, 0)]) + [
+        look(chest, 18806), door(chest, 18806, 'search'), door(chest, 18806, 'open'), look(chest, 18807),
+        door(chest, 18807, 'search'), action(4), door(chest, 18807, 'search'), action(3),
+        click(56), give(2605), give(2599), click(165), stored, click(56), click(55), click(225), stored,
+        look(costume, 18772), door(costume, 18772, 'search'), door(costume, 18772, 'open'), door(costume, 18773, 'search'),
+        give(3057), give(3058), click(56), give(6184), click(58), give(6188), click(60), stored,
+        door(costume, 18773, 'close'), look(costume, 18772), door(costume, 18772, 'close'),
+        look(rack, 18767), door(rack, 18767, 'search'), give(9747), click(66), give(9753), click(68), give(1052), click(56),
+        click(114), click(56), click(58), stored,
+        look(toys, 18798), door(toys, 18798, 'open'), door(toys, 18799, 'search'), click(223), give(14076), click(74),
+        click(76), door(toys, 18799, 'close'), look(toys, 18798),
+        look(wardrobe, 18786), door(wardrobe, 18786, 'open'), door(wardrobe, 18787, 'search'), give(4089), click(56),
+        door(wardrobe, 18787, 'close'), look(case_, 18778), door(case_, 18778, 'open'), door(case_, 18779, 'search'),
+        give(8839), click(58), door(case_, 18779, 'close'), stored,
+    ], master(99)))
+    # A wooden bookcase: the game book put in on every search and shown; taken twice; books read by the bits shown once
+    # their quest is complete (the high long's bit 70 too); no room to take one; the guide book put back.
+    bookcase = at(5, 3, 0, 1)
+    out.append(storage_case('a bookcase searched', STARTER + shop(PARLOUR, [(0, 0)]) + [
+        look(bookcase, 13597), door(bookcase, 13597, 'search'), stored, click(56), stored,
+        door(bookcase, 13597, 'search'), click(56), stored,
+        {'op': 'attr', 'key': '/save:bookcase_bitfield_low', 'value': {'long': (1 << 34) | (1 << 2) | (1 << 41)}},
+        {'op': 'attr', 'key': '/save:bookcase_bitfield_high', 'value': {'long': 1 << 6}},
+        door(bookcase, 13597, 'search'), click(58), give(1856), click(58), stored,
+    ] + [give(1000 + i) for i in range(26)] + [click(58), click(60), click(62), stored], master(1),
+        answers={'questHORROR_FROM_THE_DEEP': True}))
+    # A mahogany chest (high-level rewards) and an open-chest's choice closed; an unknown option, a capacity of one
+    # wardrobe set.
+    out.append(storage_case('a mahogany chest and a carved oak wardrobe', STARTER + shop(COSTUME, [(6, 2), (8, 0)]) + [
+        door(chest, 18808, 'open'), door(chest, 18809, 'search'), action(4), click(56), give(2627), click(56),
+        door(chest, 18809, 'search'), action(1), door(chest, 18809, 'search'), action(2), click(165),
+        door(wardrobe, 18784, 'open'), door(wardrobe, 18785, 'search'), give(4089), click(56), give(4099), click(58),
+        click(56), click(58), door(wardrobe, 18785, 'push'), stored,
+    ], master(99)))
+    return out
+
+
+def halls_case(name, ops, players, answers=None):
+    c = {'name': name, 'players': players, 'ops': ops, 'furnish': True, 'halls': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def halls():
+    out = []
+    interact = lambda location, oid, option, player='owner': {'op': 'interact', 'location': location, 'id': oid, 'option': option, 'player': player}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    pick = lambda b, player='owner': {'op': 'file', 'button': b, 'player': player}
+    tick = lambda n=1: {'op': 'tick', 'count': n}
+    def shop(properties, spots, build=False):
+        return [room(0, 5, 3, properties, 0, spots), {'op': 'enter', 'build': build}, {'op': 'arrive'},
+                {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    glory, head = at(5, 3, 0, 6), at(5, 3, 6, 7)
+    # The mounted glory: each place's teleport (the zone asked, the SOFT script's lock, graphics and sound, then the
+    # teleport three ticks later); "Rub" (the jewellery's dialogue file over a charged glory, a place picked).
+    out.append(halls_case('a mounted glory', STARTER + shop(QUEST_HALL, [(5, 1)]) + [
+        look(glory, 13523), interact(glory, 13523, 'Edgeville'), tick(), tick(), tick(), tick(), tick(),
+        interact(glory, 13523, 'Karamja'), tick(4), interact(glory, 13523, 'Draynor Village'), tick(4),
+        interact(glory, 13523, 'Al Kharid'), tick(4),
+        interact(glory, 13523, 'Rub'), pick(3), pick(2),
+    ], [master(50)]))
+    # A zone refusing the teleport; building mode's removal dialogue instead.
+    out.append(halls_case('a mounted glory refused and in building mode', STARTER + shop(QUEST_HALL, [(5, 1)]) + [
+        interact(glory, 13523, 'Edgeville'), tick(4),
+        {'op': 'toggle', 'enable': True}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 4, 2)},
+        interact(glory, 13523, 'Karamja'), tick(4),
+    ], [master(50)], answers={'teleport': False}))
+    # The cockatrice head: the owner's three answers (and a button outside them), a guest's line with the owner's name
+    # capitalised.
+    owner_talk = [interact(head, 13482, 'talk-to'), pick(1), pick(1), pick(1)]
+    out.append(halls_case('a mounted cockatrice head', STARTER + shop(SKILL_HALL, [(3, 1)]) + [
+        look(head, 13482),
+    ] + owner_talk + [pick(2), pick(1), pick(1), pick(1), pick(1), pick(1)]
+      + owner_talk + [pick(5), pick(3), pick(1), pick(1), pick(1), pick(1)]
+      + owner_talk + [pick(4)] + [pick(1)] * 10 + [
+        {'op': 'enter', 'player': 'guest', 'build': False}, {'op': 'arrive', 'player': 'guest'},
+        interact(head, 13482, 'talk-to', 'guest'), pick(1, 'guest'), pick(1, 'guest'), pick(1, 'guest'),
+    ], [master(50), {'name': 'guest', 'location': RIMMINGTON_EXIT, 'level': 50}]))
+    return out
+
+
+def benches_case(name, ops, players, answers=None):
+    c = {'name': name, 'players': players, 'ops': ops, 'furnish': True, 'benches': True}
+    if answers:
+        c['answers'] = answers
+    return c
+
+
+def benches():
+    out = []
+    door = lambda location, oid, option: {'op': 'door', 'location': location, 'id': oid, 'option': option}
+    look = lambda location, oid: {'op': 'objectAt', 'location': location, 'id': oid}
+    talk = lambda b: {'op': 'dialogue', 'button': b}
+    act = lambda b: {'op': 'action', 'button': b}
+    give = lambda i, n=1: {'op': 'give', 'id': i, 'amount': n}
+    def shop(rooms):
+        return [room(0, x, y, WORKSHOP, 0, spots) for (x, y, spots) in rooms] + [
+            {'op': 'enter', 'build': False}, {'op': 'arrive'}, {'op': 'place', 'location': at(5, 3, 4, 2)}]
+    # The five tool stores (TOOL1 to TOOL5 at their hotspots): each store's tools, the moulds' second page, a full
+    # inventory's message and its confirmation.
+    stores = [(15, 0, (1, 0), 13699), (14, 1, (6, 0), 13700), (16, 2, (0, 1), 13701), (13, 3, (7, 1), 13702),
+              (17, 4, (0, 6), 13703)]
+    s1, s2, s3, s4, s5 = [at(5, 3, *xy) for (_, _, xy, _) in stores]
+    out.append(benches_case('the tool stores searched', STARTER + shop([(5, 3, [(i, c) for (i, c, _, _) in stores])]) + [
+        look(s1, 13699), look(s5, 13703),
+        door(s1, 13699, 'search'), talk(1), door(s2, 13700, 'search'), talk(4), door(s3, 13701, 'search'), talk(3),
+        door(s4, 13702, 'search'), talk(5), talk(2), door(s4, 13702, 'search'), talk(4), talk(1),
+        door(s5, 13703, 'search'), talk(5), door(s5, 13703, 'search'), talk(6), talk(2),
+    ], [master(50)]))
+    out.append(benches_case('a tool store with a full inventory', STARTER + shop([(5, 3, [(15, 0)])]) + [
+        door(s1, 13699, 'search'), talk(2), talk(1), door(s1, 13699, 'search'), talk(3),
+    ], [master(50, [(1000 + i, 1) for i in range(28)])]))
+    # The clockmaker's benches: the fourth table's menus (made, a missing material, a level too low), the first
+    # table's "Nevermind" and its third button (no menu sent, the stage moves on regardless).
+    t4, t1 = at(5, 3, 0, 3), at(5, 2, 0, 3)
+    out.append(benches_case('the clockmaker\'s benches', STARTER + shop([(5, 3, [(11, 3)]), (5, 2, [(11, 0)])]) + [
+        look(t4, 13712), look(t1, 13709),
+        door(t4, 13712, 'craft'), talk(1), talk(1),
+        door(t4, 13712, 'craft'), talk(2), talk(1),
+        door(t4, 13712, 'craft'), talk(3), talk(4), talk(1),
+        door(t4, 13712, 'craft'), talk(3), talk(1), talk(1),
+        door(t4, 13712, 'craft'), talk(4), talk(1),
+        door(t4, 13712, 'craft'), talk(5), talk(1),
+        door(t1, 13709, 'craft'), talk(2),
+        door(t1, 13709, 'craft'), talk(3), talk(2), talk(1),
+        {'op': 'level', 'level': 5}, door(t4, 13712, 'craft'), talk(1), talk(1),
+    ], [master(50, [(960, 4), (2353, 3)])]))
+    # The armour stand: a broken pickaxe with no coins (even the free repair needs one), then paid; a Barrows piece
+    # at 50 and a broken one (refused, accepted); an item of no handler.
+    stand = at(5, 3, 7, 3)
+    use = lambda item: {'op': 'useOn', 'location': stand, 'id': 13715, 'item': item}
+    out.append(benches_case('the armour stand', STARTER + shop([(5, 3, [(9, 2)])]) + [
+        look(stand, 13715),
+        use(468), talk(1), talk(1),
+        give(995, 1), use(468), talk(1), talk(1),
+        use(478), talk(1), talk(1), give(995, 2000), use(478), talk(1), talk(1),
+        use(4882), talk(1), talk(2),
+        use(4884), talk(1), talk(1),
+        {'op': 'level', 'level': 99}, use(4882), talk(1), talk(3), talk(1),
+        use(1265),
+    ], [master(50, [(468, 1), (478, 1), (4882, 1), (4884, 1)])]))
+    # The easels: no crest, then a crest; the materials, the Construction and Crafting levels; each product of the
+    # banner easel; a button outside the products; the bolt of cloth used on it; the pluming stand's menu.
+    banner, pluming = at(5, 3, 7, 6), at(5, 2, 7, 6)
+    make = lambda location, oid, option='make-helmet': {'op': 'interact', 'location': location, 'id': oid, 'option': option}
+    cloth = {'op': 'use', 'location': banner, 'id': 13718, 'item': 8790}
+    out.append(benches_case('the easels', STARTER + shop([(5, 3, [(10, 2)]), (5, 2, [(10, 0)])]) + [
+        look(banner, 13718), look(pluming, 13716),
+        make(banner, 13718), act(2),
+        {'op': 'attr', 'key': '/save:sir-renitee-assigned-crest', 'value': True}, make(banner, 13718), act(2),
+        {'op': 'crest', 'crest': 3}, make(banner, 13718), act(2),
+        give(1157), {'op': 'level', 'level': 10}, make(banner, 13718), act(2),
+        {'op': 'level', 'level': 30}, make(banner, 13718), act(2),
+        {'op': 'level', 'level': 50}, make(banner, 13718), act(2),
+        give(1163), give(1193), give(1201), make(banner, 13718, 'use'), act(3), make(banner, 13718), act(4),
+        make(banner, 13718), act(5), make(banner, 13718), act(1),
+        cloth, give(8790), cloth, give(960), make(banner, 13718), act(6), give(8790), give(960), cloth,
+        make(pluming, 13716), act(4), make(pluming, 13716, 'use'),
+    ], [master(50)]))
+    return out
+
+
+
+def town_case(name, ops, players):
+    return {'name': name, 'players': players, 'ops': ops, 'town': True}
+
+
+def town():
+    out = []
+    portal = lambda oid, option='enter', player='owner': {'op': 'town', 'id': oid, 'option': option, 'location': RIMMINGTON_EXIT, 'player': player}
+    talk = lambda b, player='owner': {'op': 'dialogue', 'button': b, 'player': player}
+    answer = lambda value, player='guest': {'op': 'input', 'value': value, 'player': player}
+    arrive = lambda player='owner': {'op': 'arrive', 'player': player}
+    # PortalOptionPlugin: a town portal's dialogue (never mind, the wrong town, building mode and not), the house
+    # portal's lock and unlock in the house and outside it, its "enter" leaving.
+    out.append(town_case('the town portals', STARTER + [
+        portal(15478), talk(4), portal(15477), talk(1), portal(15478), talk(2), arrive(),
+        portal(13405, 'lock'), portal(13405, 'lock'), portal(13405), arrive(), portal(13405, 'lock'),
+        portal(15478), talk(1), arrive(), {'op': 'isInHouse'}, portal(15478, 'lock'),
+    ], [owner()]))
+    # Without a house; an option past the four.
+    out.append(town_case('a town portal without a house', [
+        portal(15478), talk(1), portal(15478), talk(2), portal(15478), talk(5),
+    ], [owner()]))
+    # A friend's house: no such player, oneself, not at home, building mode, locked, then entered (the name's case and
+    # spaces folded); an ironman refused; an answer with no prompt.
+    friend = lambda value: [portal(15478, player='guest'), talk(3, 'guest'), answer(value)]
+    out.append(town_case("a friend's house", STARTER + [answer('owner')] + friend('nobody') + friend('guest') + friend('owner') + [
+        {'op': 'enter', 'build': True}, arrive(),
+    ] + friend('Owner') + [
+        {'op': 'toggle', 'enable': False}, arrive(), portal(13405, 'lock'),
+    ] + friend('owner') + [
+        portal(13405, 'lock'),
+    ] + friend('OWNER') + [
+        arrive('guest'), {'op': 'isInHouse', 'player': 'guest'}, {'op': 'zoneEnter', 'player': 'guest'},
+        portal(15478, player='iron'), talk(3, 'iron'), answer('owner', 'iron'),
+    ], [owner(), {'name': 'guest', 'location': RIMMINGTON_EXIT},
+        {'name': 'iron', 'location': RIMMINGTON_EXIT, 'ironman': 'STANDARD'}]))
+    return out
+
+
+def guide():
+    read = {'op': 'item', 'id': 8463, 'option': 'read'}
+    out = []
+    # ConstructionGuideBook's "read": the book stored in the bookcase the first time, then the message; a dev world
+    # that is not beta adds nothing; another option has no listener.
+    for name, answers in [('the construction guide read', {}), ('the construction guide on a dev world', {'devMode': True})]:
+        c = {'name': name, 'players': [master(50)], 'ops': STARTER + [read, read, {'op': 'storage'},
+             {'op': 'item', 'id': 8463, 'option': 'drop'}], 'guide': True}
+        if answers:
+            c['answers'] = answers
+        out.append(c)
     return out
 
 
