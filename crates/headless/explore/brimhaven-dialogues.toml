@@ -1,0 +1,36 @@
+# Cap'n Izzy and Pirate Jackie at the Brimhaven Agility Arena (CapnIzzyDialogue,
+# PirateJackieDialogue, docs/brimhaven-dialogues.md), opened by
+# BrimhavenListeners' talk-to. The skillcape purchase (Agility 99, 99000
+# coins) and Jackie's diary question (canClaimLevelRewards, before her four
+# diary options) refuse by name; the ladder without the fee
+# (CapnIzzyDialogue(1)) is live_world's `brimdialogues`.
+[[target]]
+npc = 437
+label = "Izzy, 200 coins"
+inventory = [[0, 995, 200]]
+reach = ["What is this place?", "May the wind be in ye sails!"]
+gains = [[995, -200]]
+
+[[target]]
+npc = 437
+label = "Izzy, no coins"
+reach = ["Entrance is only 200 coins!"]
+
+[[target]]
+npc = 437
+label = "Izzy, paid"
+inventory = [[0, 995, 200]]
+attributes = { "capn_izzy" = true }
+reach = ["Avast there, ye've already paid!"]
+
+[[target]]
+npc = 437
+label = "Izzy, Agility 99"
+skills = [[16, 99]]
+inventory = [[0, 995, 99000]]
+reach = ["Is it true you sell the Skillcape of Agility?"]
+
+[[target]]
+npc = 1055
+label = "Jackie"
+reach = ["Welcome to the Brimhaven Agility Arena!", "Aye, ye be on the right track."]

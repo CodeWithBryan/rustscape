@@ -46,7 +46,11 @@ SCOPE = (
     "(swap- cases: its ids, open with the interpreter's key alone and with the perk's two arguments, then handle over "
     "each button, Desert Treasure, the stored runes and the perk's books) over a DialoguePlugin stand-in recording the "
     "interpreter's options and end(), with hasRequirement, the inventory's remove, addExperience, SpellbookChangeEvent, "
-    "setSpellBook and openTab recorded."
+    "setSpellBook and openTab recorded. TeleotherSpells runs unchanged through MagicSpell.castSpell (teleother- "
+    "cases) with the zone monitor's teleport check, the target's activity, teleblock, open interface, zones, combat "
+    "pulse and accept-aid setting, the positioned graphic and the string packet recorded from the case. SpellTablets "
+    "runs unchanged (tablet- cases: its two registrations and each \"break\") with forceAnimation recorded and the "
+    "spell through the same SpellListeners.run."
 )
 
 NONE, OBJECT, ITEM, NPC = -5, -2, -3, -1
@@ -487,6 +491,97 @@ def bounty_cases():
                           ops=[cast(60)]))
     cases.append(dict(id="bounty-combat-runes", state=pstate(inv=inv((AIR, 1)), loc=[3160, 3680, 0], bounty=dict(target=target), inCombat=True),
                       ops=[cast(60)]))
+    return cases
+
+
+ANCIENT_TELEPORTS = {20: 54, 21: 60, 22: 66, 23: 72, 24: 78, 25: 84, 26: 90, 27: 96}
+
+
+def ancient_cases():
+    """AncientTeleportPlugin: each teleport sent (its RandomFunction.random(3) offset), refused, teleblocked, below its
+    level, without runes, on its delay; the home teleport (homeTeleport, the event and a false answer); another book."""
+    runes = inv(*ALL_RUNES)
+    cases = []
+    for button, level in ANCIENT_TELEPORTS.items():
+        for name, extra in [("ok", dict(draws=[button % 3])), ("refused", dict(draws=[0], teleportSent=False)),
+                            ("blocked", dict(teleBlocked=True)), ("level", dict(levels={"6": level - 1, "13": 99})),
+                            ("runes", dict(inv=inv((LAW, 1), (FIRE, 1), (AIR, 1))))]:
+            st = dict(inv=runes, book=193)
+            st.update(extra)
+            cases.append(dict(id=f"ancient-{button}-{name}", state=pstate(**st), ops=[cast(button, book="ANCIENT")]))
+    cases.append(dict(id="ancient-delay", state=pstate(inv=runes, book=193, draws=[2, 1]),
+                      ops=[cast(20, book="ANCIENT"), cast(20, book="ANCIENT"), setop(ticks=105), cast(20, book="ANCIENT")]))
+    cases.append(dict(id="ancient-modern-book", state=pstate(inv=runes, draws=[0]), ops=[cast(20, book="ANCIENT")]))
+    cases.append(dict(id="ancient-item", state=pstate(inv=runes, book=193, draws=[1]), ops=[cast(21, item(0), book="ANCIENT")]))
+    done = {"tutorial:complete": True}
+    for name, extra in [("home", {}), ("home-teleblock", dict(timers=["teleblock"])), ("home-locked", dict(teleportLocked=True)),
+                        ("home-restricted", dict(restricted=True)), ("home-blocked", dict(teleBlocked=True)),
+                        ("home-tutorial", dict(attr={}))]:
+        st = dict(book=193, attr=done)
+        st.update(extra)
+        cases.append(dict(id=f"ancient-{name}", state=pstate(**st), ops=[cast(28, book="ANCIENT"), script(0), script(18)]))
+    return cases
+
+
+def tablet_cases():
+    """SpellTablets: the registrations; each tablet broken with bones (the spell's conversion and the tablet removed),
+    without bones (the spell's message, the tablet still removed), with Bones to Peaches unlocked or not, in the
+    Creature Graveyard (the MTA shortcut), on the standard and other books, and while the magic delay runs."""
+    b2b, b2p, bones = 8014, 8015, 526
+    cases = [dict(id="tablet-registrations", state=pstate(), ops=[dict(op="tablets")])]
+    brk = lambda slot: dict(op="tablet", node=item(slot))
+    for tablet in [b2b, b2p]:
+        for name, extra in [("bones", dict(inv=inv((tablet, 1), (bones, 1), (bones, 1)))),
+                            ("stack", dict(inv=inv((tablet, 5), (bones, 1)))),
+                            ("nobones", dict(inv=inv((tablet, 1), (995, 10)))),
+                            ("peaches", dict(inv=inv((tablet, 1), (bones, 1)), bonesToPeaches=True)),
+                            ("graveyard", dict(inv=inv((tablet, 1), (bones, 1)), zones=["Creature Graveyard"])),
+                            ("ancient", dict(inv=inv((tablet, 1), (bones, 1)), book=193)),
+                            ("delay", dict(inv=inv((tablet, 1), (bones, 1)), attr={"magic-delay": 105})),
+                            ("level", dict(inv=inv((tablet, 1), (bones, 1)), levels={"6": 1, "13": 99}))]:
+            cases.append(dict(id=f"tablet-{tablet}-{name}", state=pstate(**extra), ops=[brk(0)]))
+    cases.append(dict(id="tablet-twice", state=pstate(inv=inv((b2b, 2), (bones, 1))), ops=[brk(0), setop(ticks=110), brk(0)]))
+    return cases
+
+
+TELEOTHERS = {54: (74, [(SOUL, 1), (LAW, 1), (EARTH, 1)]), 59: (82, [(SOUL, 1), (LAW, 1), (WATER, 1)]),
+              62: (90, [(SOUL, 2), (LAW, 1)])}
+
+
+def teleother_cases():
+    """TeleotherSpells: each spell on another player (the accept interface opened for it), on the caster, an NPC and an
+    item; the zone check, the target busy (inactive, teleblocked, an interface open), in combat in the Wilderness (and
+    each half alone), not accepting aid, the level, the runes, the distance and the magic delay."""
+    runes = inv(*ALL_RUNES)
+    def target(id, **changes):
+        base = dict(interfaceOpened=False, inCombat=False, zones=[])
+        base.update(changes)
+        return other(id, **base)
+    people = {"1": target(1), "2": target(2, active=False), "3": target(3, teleBlocked=True),
+              "4": target(4, interfaceOpened=True), "5": target(5, zones=["Wilderness"], inCombat=True),
+              "6": target(6, zones=["Wilderness"]), "7": target(7, inCombat=True), "8": target(8, acceptAid=False),
+              "9": target(9, loc=[3240, 3218, 0]), "10": target(10, loc=[3223, 3218, 1])}
+    def st(**changes):
+        base = dict(inv=runes, players=people, username="caster")
+        base.update(changes)
+        return pstate(**base)
+    cases = []
+    for button, (level, spell_runes) in TELEOTHERS.items():
+        cases.append(dict(id=f"teleother-{button}", state=st(), ops=[cast(button, player(1))]))
+        cases.append(dict(id=f"teleother-{button}-level", state=st(levels={"6": level - 1, "13": 99}), ops=[cast(button, player(1))]))
+        short = [(r, n - 1) if i == 0 else (r, n) for i, (r, n) in enumerate(spell_runes)]
+        cases.append(dict(id=f"teleother-{button}-runes", state=st(inv=inv(*[x for x in short if x[1] > 0])), ops=[cast(button, player(1))]))
+        cases.append(dict(id=f"teleother-{button}-exact", state=st(inv=inv(*spell_runes)), ops=[cast(button, player(1))]))
+    for t in range(2, 11):
+        cases.append(dict(id=f"teleother-target-{t}", state=st(), ops=[cast(54, player(t))]))
+    cases.append(dict(id="teleother-self", state=st(), ops=[cast(54)]))
+    cases.append(dict(id="teleother-npc", state=st(npc=dict(at=[3223, 3218, 0], name="Man", level=2)),
+                      ops=[cast(54, dict(kind="npc", id=1))]))
+    cases.append(dict(id="teleother-item", state=st(), ops=[cast(54, item(0))]))
+    cases.append(dict(id="teleother-zone", state=st(zoneBlocked=True), ops=[cast(54, player(1))]))
+    cases.append(dict(id="teleother-delay", state=st(), ops=[cast(54, player(1)), cast(59, player(1)), setop(ticks=103),
+                                                             cast(59, player(1))]))
+    cases.append(dict(id="teleother-ancient-book", state=st(book=193), ops=[cast(54, player(1))]))
     return cases
 
 
@@ -976,7 +1071,7 @@ def swap_cases():
 
 def requests():
     return (dispatch_cases() + teleport_cases() + alchemy_cases() + superheat_cases() + other_cases()
-            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases()
+            + enchant_cases() + bolt_cases() + charge_cases() + grab_cases() + bounty_cases() + ancient_cases() + teleother_cases() + tablet_cases()
             + lunar_teleport_cases() + lunar_plugin_cases() + lunar_inventory_cases() + lunar_player_cases()
             + altar_cases() + hunter_kit_cases() + contact_cases() + swap_cases())
 

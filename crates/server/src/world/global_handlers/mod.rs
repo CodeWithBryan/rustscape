@@ -940,6 +940,8 @@ pub trait Host {
     /// ContentAPI `addItem(player, id, amount, container)`.
     fn add_item(&mut self, player: &Self::Node, id: i32, amount: i32, store: Store)
     -> Result<bool>;
+    /// ContentAPI `inInventory(player, id, amount)`.
+    fn in_inventory(&mut self, player: &Self::Node, id: i32, amount: i32) -> Result<bool>;
     /// ContentAPI `amountInInventory(player, id)`.
     fn amount_in_inventory(&mut self, player: &Self::Node, id: i32) -> Result<i32>;
     /// ContentAPI `freeSlots(player)`.

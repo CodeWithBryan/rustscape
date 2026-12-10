@@ -101,13 +101,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   non-combat MagicSpell plugins (world/live/magic_plugins.rs over
   spells::plugins: enchanting, bolt enchanting with interface 432, Charge
   with its SpellCharge timer, Telekinetic grab, Bounty locate); the
-  live_world magic, effects, teleport, modernteleports, alchemy,
+  live_world magic, autocast, effects, teleport, modernteleports, ancientteleports, teleother, spelltablets, alchemy,
   superheat, bonesto, chargeorb, enchant, bolts, charge, telegrab and
   bountylocate scenarios cover them. A listener movement pulse runs on the
   walk: keep `player_walk::Services::movement_update` answering only an
   approach whose option is in `walk.spell_motions`, the range before the
   line of sight, and the step (`Deferred::SpellMotion`) run with the whole
-  world. Content, NPC spells, TeleotherSpells, the Mage
+  world. Content, NPC spells, the Mage
   Training Arena (MTAListeners and the plugins' MTA parts), Bounty Hunter,
   NPC Contact's Bert and Larry, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands
@@ -188,7 +188,8 @@ file, the entity event hooks and the timer queries of the walking queue,
 the zones and the SkullManager), the global handlers
 (`world::global_handlers`, registered by `register_scanned`: the tab
 interfaces, the game-frame interfaces, the ladder, look-at and search option
-handlers), the scenery option packet (`world::scenery_action` through
+handlers; MysticStaffEnchantInterface (332) is registered but nothing opens
+it: ThormacDialogue and `::iface` are not ported, docs/global-handlers.md), the scenery option packet (`world::scenery_action` through
 `world::scenery_runtime`), use-with (`processUseWith`) and the slot switch
 (`processSlotSwitch`), the first content use-with listeners (water sources,
 sand pits, the hay sack and the hat stand of `world::global_items2`, the
@@ -282,7 +283,7 @@ modes of `rs09-server` are unchanged.
 | pulses | `GameWorld.Pulser.updateAll` | the driver's runner (login pulses, the combat tab's one-tick pulses), then the canonical state's runner (movement pulses) at the start of the tick-listener phase |
 | `Player.tick` | `Entity.tick`, music, prayer â€¦ | `player_walk::World::entity_before_masks` (script phases through `script_runtime::phase` with `scripts.rs`'s `ScriptHost`, which runs a script's body with the whole world; the walking queue) and `prepare_masks`, then `MusicPlayer.tick`; the queue's entity is projected into the render view and the slot |
 | player tabs | `WeaponInterface`, `LevelUp`, `EmoteManager`/`Emotes`, `MusicPlayer`, `QuestRepository.syncronizeTab` | `world::player_tabs` with `tabs::Tabs` as their host (the world-login test's binding): the weapon tab is created with the tab array (`create_weapon`), opened by `WeaponInterface.open` and refreshed by `updateInterface` from the equipment listener; `LevelUp.sendFlashingIcons` from `Skills.refresh`; the emote and music tabs at login (the quest tab's `syncronizeTab` is `quests.rs`, docs/quests.md); the persisted emotes, songs and quest stages joined, not copied |
-| tab buttons | `CombatTabInterface`, `EmoteTabInterface`, `MusicTabInterface` | the component plugin of interface 92 and every weapon interface (attack styles through `WeaponInterface.setAttackStyle`, `openAutocastSelect`, `selectAutoSpell`; retaliate and special bar in `Pulse(1, p)`), listeners of 464 (`Emotes.handle`) and 187 (play, loop, the admin unlock); their few content lines are written over the libraries (not differentially tested themselves) |
+| tab buttons | `CombatTabInterface`, `EmoteTabInterface`, `MusicTabInterface`, `AutocastSelectPlugin` | the component plugin of interface 92 and every weapon interface (attack styles through `WeaponInterface.setAttackStyle`, `openAutocastSelect`, `selectAutoSpell`; retaliate and special bar in `Pulse(1, p)`), the autocast selection (797, 319, 310, 406: `selectAutoSpell(button, true, false)` and the weapon tab reopened; the Spellbook Swap refusal), the selection tab held as the "autocast_component" attribute object (`tabs::AutocastComponent`) that `CombatSwingHandler.isAttackable` closes, EquipHandler's staff swap and `openDefaultTabs`' restore of a saved autocast (live_world `autocast`), listeners of 464 (`Emotes.handle`) and 187 (play, loop, the admin unlock); their few content lines are written over the libraries (not differentially tested themselves) |
 | NPCs | `NPC.init`, `NPC.tick`, `NPC.reset` | the start-up's NPCs in the live repository (same slots and indices) and in the scene's chunks; `npc_walk::tick` (the `world::npc` kernel on the canonical actor's queue, navigation with the behaviour's pathfinder and clipping supplier, water NPCs' `Pathfinder.findWater` over the scene's water clipping, the shared runner, `RandomFunction.RANDOM` of the start-up's generators); behaviour hooks through `npc_behaviour` with the start-up's NPC store; `NPC.onRegionInactivity` through `npc_behaviour::lifecycle` (`npc_life.rs`) |
 | `Player.update` | scene graph, three renderers | the native rebuild writer (XTEA keys from the start-up), `player_render::render` with `RegionManager.getLocalPlayers(location, 15)` candidates, `npc_render::render` with `getLocalNPCs` candidates, `map_chunk_render::render` with `chunk_sync` (synchronise, update, `ClearRegionChunk`) |
 | regions | `RegionManager.move`, `Region.flagActive`, `ZoneMonitor` | `entity_regions::move_entity` at login and for every walking move (players and NPCs), over the scene's regions and chunks; `region_activity::flag_active` (load, renderable NPCs) from the move and the map chunk renderer; a zone monitor per entity (`zones::Monitor` with `Live` as its host) with `checkMusicZones` over the start-up's region music and music zones; `Entity.clear`'s chunk and tolerance part; `ZoneMonitor.clear` at logout |
@@ -307,7 +308,7 @@ modes of `rs09-server` are unchanged.
 | cooking | `CookingRewrite` (the use-with listener, `cook`), `StandardCookingPulse`, `PieCookingPulse`, `PizzaCookingPulse`, `IntentionalBurnPulse`, `CookingDialogue`, `CookableItems` | `items/cooking.rs`: `world::cooking` with `Cook` as its `Host` (the canonical inventory and equipment, the native Skills for the level and the experience, `RandomFunction.RANDOM` for the burn roll and the spit, messages, the synth sound, the animator at HIGH priority, the ground manager for a spit or cake tin that does not fit, the `stats_manager:food_cooked` attribute); registered in the native InteractionListeners at boot with the other content use-with classes; a cooking pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`start()` runs inside `PulseManager.run`; `reward`'s `setDelay` is copied to the pulse object), dispatched by identity; CookingDialogue is a DialogueFile of the player's native interpreter (the chatbox 307 with its item, text and child positions, the sinew options) and Cook-X is an input prompt (`world::input_prompt`) whose script is the dialogue's handler |
 | cooking recipes | CakeListener, CoconutListener, DoughMakingListener (DoughMakeDialogue), NettleTeaListener, SaucyKebabListener, SkeweredFoodListener, TeaInteraction, WatermelonSliceListener, WineFermentListener (WineFermentingPulse), the `recipe` package (`standardMix`, MixHandler, MixScript), ChocolateBarCutter, MakeStewPlugin, DairyChurnOptionPlugin, DairyChurnDialogue, DairyChurnPulse | `items/cooking_recipes.rs`: `world::cooking_recipes` (cooking-recipes-oracle, docs/cooking-recipes.md) with `Chef` as its `Host`; the listener classes defined at their place in the class scan, the two `UseWithHandler`s 21 and 22, the churns' "churn" option as `SceneryPlugin::Churn`, DoughMakeDialogue a native DialogueFile, MixScript a WEAK queued script, WineFermentingPulse on the world pulser. Refused by name: `TutorialStage.load` (dough before the tutorial is complete). |
 | brewing | BrewingListener, AppleMushListener, Vat, BrewGrowth, KeldaStoutGrowth (KeldaBypasses), CalquatDecant's tables | `items/brewing.rs`: `world::brewing` (brewing-oracle, docs/cooking-recipes.md "Brewing"); the listeners defined from the class scan, their scripts `Queued::Brewing`, BrewGrowth and KeldaStoutGrowth through `farming.rs`'s `Farmed` timers context (varbits 736 to 739 in the farming layouts); live_world `brewing`. Refused by name: CalquatDecant's `replaceSlot`/`playAudio` (DecantListener is not installed). |
-| cow milking | `CowMilkingPlugin`, its `BucketHandler`; `UseWithHandler.HANDLERS`, `UseWithHandler$3` | `items/milking.rs`: `world::creatures::cow_milking` (replayed against the equipment-registers oracle) with the live world as `equipment_registers::Host` and `creatures::Host`, joined for this class only (the canonical inventory, the animator, the synth sound, messages; every service of the other creature and equipment-register classes refuses by name). `newInstance` runs at boot when the class scan names the plugin: "option:milk" on the definitions of the dairy cows 8689 and 12111 and "steal-cowbell" on scenery's option handlers (a `scenery::SceneryPlugin` beside the global handlers', run after the legacy walk and arrival), and the BucketHandler for the two cows in the world's `use_with::Registry`, which `processUseWith` now reads: its MovementPulse is the two-argument one (no `getDestination` override), its arrival faces the cow (`Node.getFaceLocation`) and runs `handle`. The milking pulse is a `CreaturePulse` run by the player's pulse manager (STANDARD), updated every tick by the world's runner; its `stop()` override (the animation reset) also runs when the manager stops it (`Deferred::ContentStop`). Without a bucket or a pail, `open(3807, true, true)` opens the ported GillieGroatsDialogue through the player's interpreter (docs/gillie-groats-dialogue.md, live_world `nomilk`); 70099 ("steal-cowbell") refuses by name |
+| cow milking | `CowMilkingPlugin`, its `BucketHandler`; `UseWithHandler.HANDLERS`, `UseWithHandler$3` | `items/milking.rs`: `world::creatures::cow_milking` (replayed against the equipment-registers oracle) with the live world as `equipment_registers::Host` and `creatures::Host`, joined for this class only (the canonical inventory, the animator, the synth sound, messages; every service of the other creature and equipment-register classes refuses by name). `newInstance` runs at boot when the class scan names the plugin: "option:milk" on the definitions of the dairy cows 8689 and 12111 and "steal-cowbell" on scenery's option handlers (a `scenery::SceneryPlugin` beside the global handlers', run after the legacy walk and arrival), and the BucketHandler for the two cows in the world's `use_with::Registry`, which `processUseWith` now reads: its MovementPulse is the two-argument one (no `getDestination` override), its arrival faces the cow (`Node.getFaceLocation`) and runs `handle`. The milking pulse is a `CreaturePulse` run by the player's pulse manager (STANDARD), updated every tick by the world's runner; its `stop()` override (the animation reset) also runs when the manager stops it (`Deferred::ContentStop`). Without a bucket or a pail, `open(3807, true, true)` opens the ported GillieGroatsDialogue through the player's interpreter (docs/gillie-groats-dialogue.md, live_world `nomilk`); 70099 ("steal-cowbell") opens the core's SimpleDialoguePlugin, registered live (docs/guild-doors.md) |
 | smelting | `FurnaceOptionPlugin`, its `SmeltUseWithHandler`, `SmeltingInterface`, `SmeltingPulse`, `Bar` | `items/smelting.rs`: `world::smelting` (ported without a JVM corpus, docs/smelting.md) with `Smelt` as its `Host` (the canonical inventory and equipment, the native Skills, the persisted diaries, `RandomFunction.RANDOM`, the animator, the synth sound, attributes, the numeric input prompt). `newInstance` runs at boot when the class scan names the plugin: "smelt" and "smelt-ore" on scenery's option handlers and "option:use" on 3044 and 21303 (a `scenery::SceneryPlugin`, whose `getDestination` is null: no "Donator Zone" is registered), and the SmeltUseWithHandler for the thirteen furnaces in the world's `use_with::Registry` (the two-argument MovementPulse). SmeltingInterface is the component plugin of 311 when the scan names it (`buttons.rs`); Smelt-X is a script of the input prompt (`talk.rs`). A smelting pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser`, dispatched by identity, whose `stop()` also runs when the manager stops it |
 | smithing | `SmithingPlugin` and its anonymous `OptionHandler`, `SmithingBuilder`, `SmithingInterface`, `SmithingPulse`, `Bars`, `BarType`, `SmithingType`; `InterfaceContainer.generateItems` | `items/smithing.rs`: `world::smithing` (ported without a JVM corpus, docs/smithing.md) with `Smith` as its `Host` (the canonical inventory, the native Skills, the interpreter's plain dialogue, the interface manager, the persisted diaries, the animator, the numeric input prompt; `generateItems` as the client script 150, the access mask and the item container with the key counter in `SmithingWorld`; the three game attributes kept per player). `newInstance` runs at boot when the class scan names the plugin: the handler for the nine anvils in the world's `use_with::Registry` (the two-argument MovementPulse) and the OptionHandler on 42027's "option:smith" (a `scenery::SceneryPlugin`). SmithingInterface is the component plugin of 300 when the scan names it (`buttons.rs`); Make-X is a script of the input prompt (`talk.rs`). A smithing pulse is a STANDARD pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`reward`'s `setDelay` is copied to the pulse object), dispatched by identity, whose `stop()` also runs when the manager stops it |
 | summoning creation | `ObeliskOptionPlugin`, `SummoningCreationPlugin` (669, 673) and its `ObeliskHandler`, `SummoningCreator.CreatePulse`, `CS2Mapping.forId(1186)` | `items/summoning.rs`: `world::summoning::creation` (summoning-oracle, docs/summoning.md) with `Summoner` as its `Host`; "infuse-pouch" and "renew-points" on scenery's option handlers (`SceneryPlugin::Obelisk`), the component plugin of 669 and 673, Infuse-X as a script of the input prompt, ObeliskHandler as `UseWithHandler` 28 on the seven obelisk ids (the two-argument MovementPulse); CreatePulse is a pulse of the player's canonical pulse manager on `GameWorld.Pulser` (`setDelay(4)` copied to the pulse object), dispatched by identity, whose `stop()` also runs when the manager stops it; the object at 2209, 5344 animated through an AnimateObjectUpdateFlag; `SummoningPointsRechargeEvent` dispatched (no hook listens); the CS2 mapping decoded from archive 17 at boot; `SummoningTrainingRoom` (`world::summoning::training_room`, the summoning corpus's room cases) on its seven per-id "option:" keys (`SceneryPlugin::TrainingRoom`, no destination override): the quest stage from the save's stage of Wolf Whistle (index 146), varp 1178, the trapdoor key, `ClimbActionHandler.climbLadder` and `climb` through the global handlers, the dialogues through the interpreter; refused by name: `ActivityManager.start("fluffy cutscene")` (FluffyCutscene: the activity framework is not installed) and `CutscenePlugin.stop` (unreachable: nothing sets "in-cutscene") |
@@ -1178,8 +1179,7 @@ to an item; `defineInteraction` scripts other than the gathering listeners'
 (woodcutting, mining, fishing) and the bank booth's, chest's and deposit box's; a destination override this
 world did not register), item plugins (`ItemPlugin.remove`, `canPickUp`), the guild items'
 dialogue, `EquipHandler.unequip`'s caller other than the global equipment
-tab, equipment plugins' `fireEvent`, brawling gloves, autocast clearing on a
-weapon change, the destroy dialogue
+tab, equipment plugins' `fireEvent`, brawling gloves, the destroy dialogue
 (`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `NPC.getShownNPC` of a
 morphing NPC, `Lock.getMessage`, the scenery examine varbit lookup,
 `NPCDefinition.forId` of an id no spawned NPC uses, `ZoneMonitor.interact`
@@ -1191,8 +1191,7 @@ removal, teleports from zones, `restoreTabs`, NPC walk/stacking, familiars
 wilderness loot and news, the player Attack option (wild PvP), the
 deep-wilderness listener and risk value; the timers' services without a
 port: NPC settings and spell books in timers (only a player's are read),
-familiars, SpellbookSwap's weapon tab after the autocast selection
-(`openAutocastSelect` is not ported) and every SpellbookSwap service but
+familiars, and every SpellbookSwap service but
 its hooks and logout listener (queued) while a save is parsed, the random event
 content of AntiMacro's run (`RandomEvents`), and while a save is written or
 parsed every service but uids, ticks, the generator and the log; the global
@@ -1224,8 +1223,7 @@ teleport, diary tasks, queued scripts other than the dose message; scenery:
 the hardcoded constructed scenery of `processSceneryAction`, scenery option handlers that are not global handlers or DoorManagingPlugin (other
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
-the dialogue plugin CowMilkingPlugin opens for "steal-cowbell" (70099; its 3807 without a bucket or a pail is the ported GillieGroatsDialogue),
-every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
+every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
@@ -1257,8 +1255,7 @@ runtime; combat's services without a port:
 and item plugins' `getDeathItem` in a death, the specials' services without a port (`Repository.findNPC`
 for Chainhit's door supports, the anonymous RSTimers of Hamstring and
 Phantom strike, `Clocks.STUN`, Shove's dumb path and `addPath`, a player's
-`sendChat`, prayer points of an NPC), the chinchompa and
-salamander handlers, `BoltEffect` overrides other than DIAMOND, the duel
+`sendChat`, prayer points of an NPC), `BoltEffect` overrides other than DIAMOND, the duel
 arena's ammunition list,
 `EnchantedJewellery.RING_OF_LIFE`, `settings.updateRunEnergy` from combat
 and `Player.fullRestore`, `sendDialogue` from prayer, `Player.sendChat`
@@ -1293,8 +1290,9 @@ covered by the recording-host test only.
 
 Spells and teleports refused by name (`magic.rs`): NPC casters'
 `DefaultCombatSpell` (`Projectile.magic`); the
-non-combat `MagicSpell` plugins TeleotherSpells (its PvP prerequisites are
-not ported) and AncientTeleportPlugin; in `magic_plugins.rs`,
+(every non-combat `MagicSpell` plugin is bound: AncientTeleportPlugin,
+live_world `ancientteleports`, and TeleotherSpells, live_world
+`teleother`); in `magic_plugins.rs`,
 `PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
 Ahab's dialogue and the bounty services after the extension; in
 `modern_spells.rs`, a listener's
@@ -1303,9 +1301,7 @@ alchemy (every LunarListeners body is bound); NPC Contact's Bert
 (`BertNPCContactDialogueFile`: The Hand in the Sand and `ServerStore`) and Larry
 (`LarryHandler`: Penguin Hide and Seek's `PenguinManager`), refused before the
 spell's lambda takes the runes; a combat spell cast on
-an item, a ground item or scenery; familiar specials; the autocast selection tab
-(`openAutocastSelect`'s `openTab`) and the combat pulse's autocast
-component close (`interfaceManager.close`, `openTab(weaponInterface)`);
+an item, a ground item or scenery; familiar specials;
 `playAudio` with a location; the spell classes' `openTab`, `setVarbit`,
 `setComponentVisibility` and `setAttackStyle`.
 
@@ -1543,8 +1539,8 @@ the client-side player and NPC update decoders):
   view), uses the cow's first option without a bucket or a pail:
   `open(3807, true, true)` opens the ported GillieGroatsDialogue's milking
   lesson, which is walked line by line to the Continue that closes it, and
-  nothing is milked. "steal-cowbell" (dialogue 70099, not ported: refused
-  by name) is not exercised through a socket.
+  nothing is milked. "steal-cowbell" (dialogue 70099, the core's SimpleDialoguePlugin)
+  is not exercised through a socket.
 - `climbone` (a save south of the ladder 36768 at 3229,3213 east of
   Lumbridge castle) uses Climb-up (opcode 254): `processSceneryAction`, the
   legacy walk and arrival, the global handlers' LadderManagingPlugin and
@@ -1848,10 +1844,12 @@ reach with `dev = false`.
   task is joined (Otto's conversation sets the training attribute
   barehand fishing needs; no live check catches a fish barehanded), and
   the legacy `FishingPulse` is not installed. Firemaking is installed
-  for logs in the inventory (`items/firemaking.rs`, no JVM corpus,
-  docs/firemaking.md): a tinderbox or a bow used with logs lights a fire
-  that burns out into ashes; the ground item registrations are not
-  installed. Bone burying is installed
+  (`items/firemaking.rs`, no JVM corpus, docs/firemaking.md): a tinderbox
+  or a bow used with logs in the inventory or on the ground, or the ground
+  logs' "light", lights a fire that burns out into ashes. Ground item
+  options reach GROUNDITEM `on` listeners (`ground_items.rs`, deferred to
+  `Live::ground_listener_run`); ITEM listeners are not asked for a ground
+  item's option. Bone burying is installed
   (`items/bones.rs` over `world/bone_burying.rs`, no JVM corpus,
   docs/bone-burying.md): the "bury" option of the 31 `Bones` items digs,
   and a STRONG queued script a tick later empties the slot and rewards
@@ -1983,6 +1981,38 @@ reach with `dev = false`.
   replayed against the JVM corpus `fixtures/thieving-doors`, the live
   binding is not): PickableDoorHandler's "pick-lock" and "open" on its
   28 door definitions, with `handleAutowalkDoor` over the door binding.
+  The Slayer Tower doors and the slayer dungeon entrances are installed
+  (`items/slayer_entrances.rs` over `world/slayer_entrances.rs`,
+  docs/slayer-entrances.md; the library is replayed against the JVM corpus
+  `fixtures/slayer-entrances`, the live binding is not): SlayerTowerPlugin's
+  and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
+  actions (registered; the spade's dig option that would run them,
+  SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  CapnIzzyDialogue and PirateJackieDialogue are installed
+  (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
+  docs/brimhaven-dialogues.md; the library is replayed against the JVM
+  corpus `fixtures/brimhaven-dialogues`, the live binding is not): native
+  DialogueFiles opened by BrimhavenListeners. Refused by name inside them:
+  `Skillcape.purchase` and the AchievementDiary reward calls.
+  The guild doors are installed (`items/guild_doors.rs` over
+  `world/guild_doors.rs`, docs/guild-doors.md; the library is replayed
+  against the JVM corpus `fixtures/guild-doors`, the live binding is not):
+  the scenery handlers of MiningGuildPlugin, FishingGuild,
+  ChefGuildDoorPlugin, RangingGuildPlugin, WizardGuildPlugin, WarriorsGuild
+  (every scenery 1530 too, an ordinary door away from the guild) and
+  HeroGuildPlugin, and ChampionsGuildDoor's listener; the Mining Guild's
+  dwarf (MiningGuildDwarf) and the core's SimpleDialoguePlugin (70099) are
+  registered dialogues. The Ranging Guild's targets and tower ladder are
+  refused by name; the classes' dialogues, NPC handlers and other plugins
+  are not installed.
+  Raw ingredients are installed (`items/ingredients.rs` over
+  `world/ingredients.rs`, docs/ingredients.md; the library is replayed
+  against the JVM corpus `fixtures/ingredients`, the live binding is not):
+  SoftclayPlugin's use-with handler on the three waters with its ONE_OPTION
+  skill dialogue and pulse, FieldPickingPlugin on its 63 plants' "pick"
+  and the budding branch's "take-cutting" with its world pulse, and
+  MillingListener's hopper-control and flour-bin interaction scripts and
+  its two use-with lambdas.
   Herblore's herb cleaning and potion mixing are installed
   (`items/herblore.rs` over `world/herblore.rs`, docs/herblore.md; the
   library is replayed against the JVM corpus `fixtures/herblore`, the
@@ -2149,11 +2179,13 @@ reach with `dev = false`.
   sources.
 - The rest of combat: NPC spells, a way onto the ancient book (quest
   requirements, the altar or the command), an NPC's prayer points,
-  autocast selection from the weapon tab, and the spell listeners refused
+  and the spell listeners refused
   above, the specials' services listed as refused, the ancient,
   home, diary- and quest-gated teleports,
-  graves in the server store, the equipment registers (chinchompa and salamander handlers, the
-  degrader; docs/equipment-registers.md) and the creature behaviours.
+  graves in the server store, the equipment registers (the degrader and
+  HastaEquipListener; the chinchompa and salamander swing handlers are
+  installed, live_world `chinchompa`; docs/equipment-registers.md) and the
+  creature behaviours.
 - The special attacks, the player's death, graves, the NPC class overrides
   and the dragons are installed without a corpus of the live binding
   itself: their libraries are the differentially tested ports

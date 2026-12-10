@@ -454,6 +454,63 @@ pub fn teleother<H: Host + ?Sized>(h: &mut H, p: &H::Node, b: Button) -> Result<
     h.close_manager(p)
 }
 
+/// `MysticStaffEnchantInterface`'s staves: enchanted id, battlestaff id and
+/// button (`EnchantedStaff`).
+pub const MYSTIC_STAVES: [(i32, i32, i32); 7] = [
+    (1405, 1397, 21),
+    (1403, 1395, 22),
+    (1407, 1399, 23),
+    (1401, 1393, 24),
+    (3054, 3053, 25),
+    (6563, 6562, 26),
+    (11738, 11736, 27),
+];
+
+/// `MysticStaffEnchantInterface`'s `on(INTERFACE_332)`: Thormac enchants a
+/// battlestaff for 40,000 coins.
+pub fn mystic_staff_enchant<H: Host + ?Sized>(h: &mut H, p: &H::Node, b: Button) -> Result<bool> {
+    const THORMAC: i32 = 389;
+    const COINS: i32 = 995;
+    let Some(&(enchanted, basic, _)) = MYSTIC_STAVES.iter().find(|s| s.2 == b.button) else {
+        return Ok(true);
+    };
+    if !h.in_inventory(p, basic, 1)? {
+        // The template calls getItemName twice.
+        let n = if crate::world::hunter::bnet::is_plus_n(&h.item_name(basic)?) {
+            "n"
+        } else {
+            ""
+        };
+        let name = h.item_name(basic)?;
+        h.api_message(p, &format!("You don't have a{n} {name} to enchant."))?;
+        return Ok(true);
+    }
+    h.close_interface(p)?;
+    if !h.in_inventory(p, COINS, 40000)? {
+        h.npc_dialogue(
+            p,
+            THORMAC,
+            "I need 40,000 coins for materials. Come back when you have the money!",
+            Expression::Neutral,
+            false,
+        )?;
+        return Ok(true);
+    }
+    if h.remove_item(p, basic, 1, Store::Inventory)?
+        && h.remove_item(p, COINS, 40000, Store::Inventory)?
+    {
+        h.npc_dialogue(
+            p,
+            THORMAC,
+            "Just a moment... hang on... hocus pocus abra-cadabra... there you go! Enjoy your enchanted staff!",
+            Expression::Neutral,
+            false,
+        )?;
+        h.add_item(p, enchanted, 1, Store::Inventory)?;
+    }
+    Ok(true)
+}
+
 /// `RequestAssistInterface.handle`.
 pub fn request_assist<H: Host + ?Sized>(h: &mut H, p: &H::Node, b: Button) -> Result<bool> {
     let Some(session) = h.assist_session(p)? else {

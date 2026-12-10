@@ -32,6 +32,7 @@ CLASSES = {
     'rules': H + 'iface.RulesListener',
     'itemselect': H + 'iface.GenericItemSelect',
     'autocast': H + 'iface.AutocastSelectPlugin',
+    'mysticstaff': H + 'iface.MysticStaffEnchantInterface',
     'teleother': H + 'iface.TeleotherInterface',
     'assist': H + 'iface.RequestAssistInterface',
     'depositbox': H + 'iface.bank.BankDepositBoxInterface',
@@ -57,7 +58,7 @@ NEEDED_EVENTS = ['ifaceOn', 'ifaceOnOpen', 'ifaceOnClose', 'componentPlugin', 's
                  'selectionCallback', 'callback', 'playAudio', 'componentOpen', 'random', 'lockAll', 'packetString',
                  'closeSingleTab', 'openTabWeapon', 'visualize', 'assistToggle', 'bankAddItem', 'transferX', 'dumpBob',
                  'npcDialogue', 'openBank', 'openCollectionBox', 'openDialogue', 'faceLocation',
-                 'removeTabs', 'openDefaultTabs', 'add', 'getObject', 'teleportPermitted', 'clippingFlag', 'setTeleportLocation', 'finishTask', 'zogreLadder', 'sendOptions', 'setDialogue', 'dialogueEnd', 'addExperience', 'openDepositBox']
+                 'removeTabs', 'openDefaultTabs', 'add', 'getObject', 'teleportPermitted', 'clippingFlag', 'setTeleportLocation', 'finishTask', 'zogreLadder', 'sendOptions', 'setDialogue', 'dialogueEnd', 'addExperience', 'openDepositBox', 'inInventory']
 
 
 def define(*names):
@@ -384,6 +385,21 @@ def interfaces():
     yield case('scroll', 'empty', [dict(op='scroll', component=220, lines=[])])
     yield from item_select()
     yield from autocast()
+    # MysticStaffEnchantInterface: each staff enchanted; no battlestaff (a/an); too few coins; a removal failing; a
+    # button that is no staff.
+    staves = {21: 1397, 22: 1395, 23: 1399, 24: 1393, 25: 3053, 26: 6562, 27: 11736}
+    for b, basic in staves.items():
+        yield case('mysticstaff', f'enchant {b}', define('mysticstaff') + [btn(332, b)], 1, answers=dict(inInventory=True))
+    yield case('mysticstaff', 'no staff', define('mysticstaff') + [btn(332, 21)], 1, values={'itemName:1397': 'Air battlestaff'})
+    yield case('mysticstaff', 'no staff n', define('mysticstaff') + [btn(332, 25)], values={'itemName:3053': 'Lava battlestaff'})
+    yield case('mysticstaff', 'no staff h', define('mysticstaff') + [btn(332, 26)], values={'itemName:6562': 'hot staff'})
+    yield case('mysticstaff', 'no staff he', define('mysticstaff') + [btn(332, 27)], values={'itemName:11736': 'heavy staff'})
+    yield case('mysticstaff', 'no coins', define('mysticstaff') + [btn(332, 24)], 1, answers=dict(inInventory=[True, False]))
+    yield case('mysticstaff', 'staff not removed', define('mysticstaff') + [btn(332, 22)], 1, answers=dict(inInventory=True, removeItem=False))
+    yield case('mysticstaff', 'coins not removed', define('mysticstaff') + [btn(332, 23)], answers=dict(inInventory=True, removeItem=[True, False]))
+    yield case('mysticstaff', 'add fails', define('mysticstaff') + [btn(332, 21)], answers={'inInventory': True, 'addItem:INVENTORY': False})
+    for b in [0, 20, 28, 1]:
+        yield case('mysticstaff', f'other button {b}', define('mysticstaff') + [btn(332, b)], answers=dict(inInventory=True))
     # TeleotherInterface
     yield case('teleother', 'accept', define('teleother') + [btn(326, 5)], 1, answers=dict(teleport=True),
                attributes=dict(p={'t-o_location': {'location': [3210, 3424, 0]}}))

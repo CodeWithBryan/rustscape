@@ -901,11 +901,12 @@ impl<'a> content::Host for Host<'a> {
     }
     fn open_tab(&mut self, player: &P, tab: Tab<'_, WeaponTab>) -> Result<()> {
         let Tab::Book(id) = tab else {
-            // Only openAutocastSelect sets "autocast_select", and the
-            // autocast selection tab is not ported.
-            return refused(
-                "SpellbookSwap's weapon tab after the autocast selection (openAutocastSelect)",
-            );
+            // interfaceManager.openTab(weaponInterface) after an autocast
+            // selection (openAutocastSelect set "autocast_select").
+            self.release(player)?;
+            let opened = self.inner().open_weapon_tab_of(player).map_err(err);
+            self.inner().drain(player);
+            return opened;
         };
         // interfaceManager.openTab(Component(spellBook)).
         let inner = self.inner();

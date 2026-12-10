@@ -16,7 +16,7 @@
 //! Of the two dialogues the plugin opens, 3807 (a cow milked without a
 //! bucket or a pail) is the ported GillieGroatsDialogue, opened through the
 //! player's interpreter as the original does; 70099 ("steal-cowbell", Cold
-//! War) has no port: refused by name.
+//! War) is the core's SimpleDialoguePlugin, registered live.
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -153,6 +153,10 @@ impl Live {
                     self.cooking_recipe_handle(handler, player, event)
                         .map_err(bind),
                 )
+            }
+            // SoftclayPlugin.handle.
+            super::ingredients::SOFTCLAY_HANDLER => {
+                Some(self.softclay_handle(player, event).map_err(bind))
             }
             // PotteryPlugin.handle.
             super::crafting_pottery::WHEEL_HANDLER => {
@@ -390,18 +394,27 @@ impl Live {
 }
 
 impl er::Host for Live {
-    fn equipment_subclass(&self, _: &usize) -> Option<er::Subclass> {
-        // No chinchompa or salamander handler instance is made here.
-        None
+    fn equipment_subclass(&self, handler: &usize) -> Option<er::Subclass> {
+        // The ChinchompaSwingHandler and SalamanderSwingHandler instances
+        // (super::super::combat::equipment_handlers).
+        self.content.equipment_handlers.get(handler).copied()
     }
-    fn set_salamander_style(&mut self, _: &usize, _: CombatStyle) {
-        // No salamander handler instance exists (`equipment_subclass`).
+    fn set_salamander_style(&mut self, handler: &usize, style: CombatStyle) {
+        // The salamander instance's private `style` field.
+        if let Some(er::Subclass::Salamander { style: field }) =
+            self.content.equipment_handlers.get_mut(handler)
+        {
+            *field = style;
+        }
     }
-    fn equipment_remove(&mut self, _: &P, _: &Self::Item) -> Result<bool> {
-        refuse("the equipment registers' equipment.remove (chinchompas, salamanders)")
+    fn equipment_remove(&mut self, player: &P, item: &Self::Item) -> Result<bool> {
+        // player.getEquipment().remove(item).
+        crate::world::live::equipment::remove(self, player, item).map_err(bind)
     }
-    fn equipment_remove_value(&mut self, _: &P, _: ItemValue) -> Result<bool> {
-        refuse("the equipment registers' equipment.remove (chinchompas, salamanders)")
+    fn equipment_remove_value(&mut self, player: &P, item: ItemValue) -> Result<bool> {
+        // player.getEquipment().remove(new Item(id, amount)).
+        let item = self.native_item(item);
+        crate::world::live::equipment::remove(self, player, &item).map_err(bind)
     }
     fn equipment_add(&mut self, _: &P, _: ItemValue, _: i32, _: bool, _: bool) -> Result<bool> {
         refuse("the equipment registers' equipment.add (HastaEquipListener)")
@@ -537,9 +550,10 @@ impl cr::Host for Live {
     fn open_dialogue(&mut self, player: &P, id: i32, args: &[cr::DialogueArg]) -> Result<()> {
         // player.getDialogueInterpreter().open(id, args...): 3807 is the
         // ported GillieGroatsDialogue (world/content/lumbridge), which
-        // takes her milking lesson on two arguments. A key with no ported
-        // plugin (70099, the Cold War "steal-cowbell" dialogue) opens
-        // nothing here, where the original would open it: refused by name.
+        // takes her milking lesson on two arguments; 70099 (the Cold War
+        // "steal-cowbell" message) is the core's SimpleDialoguePlugin. A
+        // key with no ported plugin opens nothing here, where the original
+        // would open it: refused by name.
         use crate::world::dialogue::Arg as D;
         let args: Vec<D<Live>> = args
             .iter()

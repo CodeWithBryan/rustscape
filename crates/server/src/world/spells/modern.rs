@@ -351,6 +351,9 @@ pub trait Host {
     fn visualize(&mut self, animation: Animation, graphics: Graphics) -> Result<()>;
     /// `player.lock(ticks)` ("lock").
     fn lock(&mut self, ticks: i32) -> Result<()>;
+    /// `player.animator.forceAnimation(Animation(id))` ("forceAnimation"),
+    /// MID priority.
+    fn force_animation(&mut self, id: i32) -> Result<()>;
     /// `player.interfaceManager.setViewedTab(tab)` ("viewedTab").
     fn viewed_tab(&mut self, tab: i32) -> Result<()>;
     /// `player.pulseManager.run(SmeltingPulse(player, item, bar, amount,
@@ -618,6 +621,40 @@ pub fn run<H: super::lunar::Host>(
         Err(Error::IllegalState) => h.remove_attribute(SPELL_RUNES),
         Err(e) => Err(e),
     }
+}
+
+/// `SpellTablets`' Bones to Bananas tablet (`Items.BONES_TO_BANANAS_8014`).
+pub const B2B_TABLET: i32 = 8014;
+/// `SpellTablets`' Bones to Peaches tablet (`Items.BONES_TO_PEACHES_8015`).
+pub const B2P_TABLET: i32 = 8015;
+/// The option both tablets register.
+pub const TABLET_OPTION: &str = "break";
+/// SpellTablets' class.
+pub const TABLETS_LISTENER: &str = "content.global.skill.magic.SpellTablets";
+
+/// `SpellTablets`' two `on(tablet, ITEM, "break")` lambdas: `breakTablet`
+/// (audio 979, animation 4069, `lock(5)`, `tablet-spell`), the spell run
+/// through `SpellListeners.run(spell, NONE, "modern", player)` with no
+/// node, then the tablet removed whatever the spell did.
+pub fn break_tablet<H: super::lunar::Host>(h: &mut H, tablet: i32) -> Result<bool> {
+    let button = match tablet {
+        B2B_TABLET => 9,
+        B2P_TABLET => 40,
+        _ => {
+            return Err(Error::Binding(format!(
+                "SpellTablets has no tablet {tablet}"
+            )));
+        }
+    };
+    h.play_audio(979, 0, 1, 8)?;
+    h.force_animation(4069)?;
+    h.lock(5)?;
+    h.set_attribute("tablet-spell", Attr::Bool(true))?;
+    if let Some(found) = listener("modern", button, kind::NONE, 0) {
+        run(h, found, button, kind::NONE, "modern", Target::None)?;
+    }
+    h.inventory_remove(&[(tablet, 1)])?;
+    Ok(true)
 }
 
 /// The movement pulse's `update()`: in range and in sight of the node, it

@@ -1,6 +1,7 @@
 //! Firemaking in the live world (`world::firemaking`, ported without a JVM
-//! corpus): FiremakingListener's two inventory registrations (a tinderbox
-//! or a bow used with logs), FireMakingPulse and BarbFirePulse.
+//! corpus): FiremakingListener's five registrations (a tinderbox or a bow
+//! used with logs in the inventory or on the ground, and the ground logs'
+//! "light"), FireMakingPulse and BarbFirePulse.
 //!
 //! - The fire is `SceneryBuilder.add(object, life, ash)` over the scene. The
 //!   scene's pulse hands the ash back as a token ([`Maps::ash_due`]), and
@@ -9,9 +10,10 @@
 //!   one after, with the 200 ticks the original's decay time leaves them.
 //! - `LitFireEvent` is dispatched (super::super::events); the diary and
 //!   tutorial hooks that listen for it are content, not registered here.
-//! - Not installed: the listener's three ground item registrations (a
-//!   tinderbox or bow used on logs on the ground, and the logs' "light"
-//!   option); the live world routes no ground item listener.
+//! - The ground registrations are reached through the ground item option
+//!   packet's GROUNDITEM listener run (super::super::ground_items) and the
+//!   use-with packet's; their walk is a MovementPulse to the item
+//!   (DestinationFlag.ITEM, super::super::talk's `approach_movement`).
 //! - `replaceSlot` is joined for the case the pulses reach, an unstacked log
 //!   whose slot is emptied.
 use super::{
@@ -38,7 +40,12 @@ use crate::{
 
 const TINDERBOX_LAMBDA: &str =
     "content.global.skill.firemaking.FiremakingListener$defineListeners$1";
+const GROUND_TINDERBOX_LAMBDA: &str =
+    "content.global.skill.firemaking.FiremakingListener$defineListeners$2";
 const BOW_LAMBDA: &str = "content.global.skill.firemaking.FiremakingListener$defineListeners$3";
+const GROUND_BOW_LAMBDA: &str =
+    "content.global.skill.firemaking.FiremakingListener$defineListeners$4";
+const LIGHT_LAMBDA: &str = "content.global.skill.firemaking.FiremakingListener$defineListeners$5";
 const FIREMAKING_PULSE: &str = "content.global.skill.firemaking.FireMakingPulse";
 const BARB_FIRE_PULSE: &str = "content.global.skill.firemaking.BarbFirePulse";
 
@@ -48,6 +55,10 @@ impl crate::world::component_objects::NativeObject for TinderboxOnLogs {}
 /// The bows' `onUseWith(IntType.ITEM, ...)` lambda.
 pub struct BowOnLogs;
 impl crate::world::component_objects::NativeObject for BowOnLogs {}
+
+/// The ground logs' `on(logs, GROUNDITEM, "light")` lambda.
+pub struct LightLogs;
+impl crate::world::component_objects::NativeObject for LightLogs {}
 
 /// The ash a fire leaves: `getAsh(player, fire, object)`.
 pub struct Ash {
@@ -279,11 +290,12 @@ impl Host for Fire<'_> {
 }
 
 impl Live {
-    /// FiremakingListener's inventory registrations (the first and the
-    /// third of `defineListeners`).
+    /// `FiremakingListener.defineListeners`, in the source's order.
     pub fn define_firemaking_listener(&mut self) -> std::result::Result<(), String> {
         let registry = self.item_actions.listeners.clone();
         let item = listeners::Kind::Item.ordinal();
+        let ground = listeners::Kind::GroundItem.ordinal();
+        let class = |e: listeners::Error| format!("{}: {e:?}", firemaking::LISTENER_CLASS);
         registry
             .add_use_arrays(
                 item,
@@ -291,7 +303,21 @@ impl Live {
                 &firemaking::LOGS,
                 Function::new(FunctionKind::UseWith, TINDERBOX_LAMBDA, TinderboxOnLogs),
             )
-            .map_err(|e| format!("{}: {e:?}", firemaking::LISTENER_CLASS))?;
+            .map_err(class)?;
+        // onUseWith(type, used: Int, vararg with): the scalar overload.
+        registry
+            .add_use_ids(
+                ground,
+                firemaking::TINDERBOX,
+                &firemaking::LOGS,
+                Function::new(
+                    FunctionKind::UseWith,
+                    GROUND_TINDERBOX_LAMBDA,
+                    TinderboxOnLogs,
+                ),
+            )
+            .map_err(class)?;
+        // onUseWith(type, used: IntArray, vararg with).
         registry
             .add_use_arrays(
                 item,
@@ -299,15 +325,62 @@ impl Live {
                 &firemaking::LOGS,
                 Function::new(FunctionKind::UseWith, BOW_LAMBDA, BowOnLogs),
             )
-            .map_err(|e| format!("{}: {e:?}", firemaking::LISTENER_CLASS))?;
-        self.inner.not_ported.skip(
-            "FiremakingListener's ground item registrations (ground item listeners not routed)",
-        );
+            .map_err(class)?;
+        registry
+            .add_use_arrays(
+                ground,
+                &firemaking::BOWS,
+                &firemaking::LOGS,
+                Function::new(FunctionKind::UseWith, GROUND_BOW_LAMBDA, BowOnLogs),
+            )
+            .map_err(class)?;
+        // on(ids, GROUNDITEM, "light").
+        let light: Vec<Vec<u16>> = vec!["light".encode_utf16().collect()];
+        registry
+            .add_ids(
+                &super::super::global::RootCasing,
+                &firemaking::LOGS,
+                ground,
+                &light,
+                Function::new(FunctionKind::On, LIGHT_LAMBDA, LightLogs),
+            )
+            .map_err(class)?;
         Ok(())
     }
 
-    /// The pulse's `node`: the log as the inventory holds it.
+    /// The "light" lambda: `node !is GroundItem` answers false; a
+    /// tinderbox held is FireMakingPulse, else a bow held is BarbFirePulse
+    /// (no used bow), else FireMakingPulse.
+    pub fn firemaking_light(&mut self, player: &Node, log: &Node) -> Bound<bool> {
+        let Node::Player(handle) = player else {
+            return Err(bind("firemaking by a node that is not a player"));
+        };
+        if !matches!(log, Node::Ground(_)) {
+            return Ok(false);
+        }
+        let p = P(handle.clone());
+        let inventory = self.inner.canonical(&p).player.inventory();
+        let tinderbox = inventory.contains(firemaking::TINDERBOX, 1);
+        let bow = !tinderbox && firemaking::BOWS.iter().any(|id| inventory.contains(*id, 1));
+        if bow {
+            self.firemaking_start(&p, None, log, true)
+        } else {
+            self.firemaking_start(&p, None, log, false)
+        }
+    }
+
+    /// The pulse's `node`: the log as the inventory holds it, or the
+    /// ground item (`with.asItem()`, whose slot is not read on that path).
     fn firemaking_node(&mut self, p: &P, log: &Node) -> Bound<firemaking::Node> {
+        if let Node::Ground(g) = log {
+            let item = ground::as_item(g);
+            let item = item.read();
+            return Ok(firemaking::Node {
+                id: item.id(),
+                amount: item.amount(),
+                slot: -1,
+            });
+        }
         let Node::Item(log) = log else {
             return Err(bind("firemaking with a node that is not an item"));
         };
@@ -339,22 +412,41 @@ impl Live {
             return Err(bind("firemaking by a node that is not a player"));
         };
         let p = P(player.clone());
-        let node = self.firemaking_node(&p, log)?;
-        let bow = match used {
+        let bow = used.is_some();
+        self.firemaking_start(&p, used, log, bow)
+    }
+
+    /// The pulse of a lambda: `FireMakingPulse(player, node, groundItem)` or
+    /// `BarbFirePulse(player, node, groundItem, usedBow)`, `groundItem` the
+    /// log when it lies on the ground.
+    fn firemaking_start(
+        &mut self,
+        p: &P,
+        used: Option<&Node>,
+        log: &Node,
+        bow: bool,
+    ) -> Bound<bool> {
+        let node = self.firemaking_node(p, log)?;
+        let used = match used {
             Some(Node::Item(bow)) => Some(bow.read().id()),
             Some(_) => return Err(bind("a bow that is not an item")),
             None => None,
+        };
+        let on_ground = match log {
+            Node::Ground(g) => Some(g.clone()),
+            _ => None,
         };
         let mut host = Fire {
             live: self,
             p: p.clone(),
         };
-        let pulse = match bow {
-            Some(bow) => Pulse::bow(&mut host, node, None, Some(bow)),
-            None => Pulse::tinderbox(&mut host, node, None),
+        let pulse = if bow {
+            Pulse::bow(&mut host, node, on_ground, used)
+        } else {
+            Pulse::tinderbox(&mut host, node, on_ground)
         }
         .map_err(bind)?;
-        self.run_firemaking_pulse(&p, pulse)?;
+        self.run_firemaking_pulse(p, pulse)?;
         Ok(true)
     }
 

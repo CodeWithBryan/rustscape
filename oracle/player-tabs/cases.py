@@ -167,6 +167,25 @@ def weapon_cases():
                            dict(op='weapon_restore_style', index=9), dict(op='weapon_restore_style', index=-1)]
                     sweep = 3 if (selecting and saved == (0, 3) and book == 192) else None
                     yield case('weapon_restore', ops, p), sweep
+    # The live world's autocast path, call for call: CombatTabInterface's autocast button (setAttackStyle, openAutocastSelect),
+    # AutocastSelectPlugin (selectAutoSpell(button, true, false) then openTab: the tab's open), EquipHandler on a staff swap
+    # (selectAutoSpell(-1, true, true), openAutocastSelect) and openDefaultTabs' restore (getAutospellId, selectAutoSpell(id, true,
+    # false)).
+    for staff in staves:
+        for book in [192, 193]:
+            for index in [0, 3]:
+                for button in [0, 1, 5, 15, 19]:
+                    other = staves[(staves.index(staff) + 1) % len(staves)]
+                    p = player(worn={'3': staff}, book=book, styleIndex=index)
+                    ops = [dict(op='weapon_new'), dict(op='weapon_open'), dict(op='weapon_set_style', button=4),
+                           dict(op='weapon_open_select'), dict(op='weapon_select', button=button, adjust=True, forget=False),
+                           dict(op='weapon_open'), dict(op='set', fields=dict(worn={'3': other})), dict(op='weapon_update'),
+                           dict(op='weapon_select', button=-1, adjust=True, forget=True), dict(op='weapon_open_select'),
+                           dict(op='weapon_select', button=button, adjust=True, forget=False), dict(op='weapon_open'),
+                           dict(op='weapon_new'), dict(op='weapon_open'),
+                           dict(op='weapon_autospell_id', spellId=(MODERN_IDS[:16] if book == 192 else ANCIENT_IDS)[button] if button < 16 else 99),
+                           dict(op='weapon_select', button=button, adjust=True, forget=False)]
+                    yield case('weapon_autocast_flow', ops, p), None
     # A spell lookup that is not a combat spell, and an unregistered spell.
     plain = dict(REGISTERED, **{'MODERN': [1], 'MODERN:plain': [4]})
     yield case('weapon_cast', [dict(op='weapon_new'), dict(op='weapon_open'), dict(op='weapon_select', button=1, adjust=False, forget=False),

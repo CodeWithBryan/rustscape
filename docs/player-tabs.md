@@ -11,7 +11,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Quest.getConfig), run `cargo test -p rs09-server --test all --
   suite::player_tabs:: suite::world_login::` and `cargo xtask player-tabs-oracle --check` with Python/JDK
   11, plus the combat_swing, combat_pulse, spells, prayer and player_state
-  suites. Preserve the 5,041 cases. Keep definition 92's type for the weapon
+  suites. Preserve the 5,141 cases. Keep definition 92's type for the weapon
   tab's pane and child, the attack style read first in ensureStyleIndex, the
   special bar set before the animations, every repeated style index, spell
   book and getNew(3) read, the non-combat spell cast failure, the global
@@ -138,11 +138,14 @@ Registered quests are a case subclass of the unchanged `Quest` whose
 the item, spell and full `Quests` tables are in the provenance
 (`tables`), checked against the compiled enum.
 
-`fixtures/player-tabs/oracle.jsonl`: 5,041 cases (3,288 designed, 1,753 with
-one recorded call failing in turn), 27,385 operations, 228,671 recorded
+`fixtures/player-tabs/oracle.jsonl`: 5,141 cases (3,388 designed, 1,753 with
+one recorded call failing in turn), 28,985 operations, 250,969 recorded
 calls. Designed groups: every weapon interface opened from six style indexes
 and three attack styles, every button on every interface, staves of every
 kind under all three books with autocast spells and saved autocasts,
+the live world's autocast path call for call (the autocast button,
+AutocastSelectPlugin's selection and reopened tab, EquipHandler's staff
+swap, openDefaultTabs' restore: 100 cases),
 broken and missing configuration, a definition of another or no type, random
 sequences; `getSkillJingle` for every slot and level 0..100, milestones
 around every threshold, level-ups of every skill with and without the

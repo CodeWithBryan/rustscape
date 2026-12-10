@@ -266,6 +266,53 @@ impl Inner {
             s.direct.push(frame);
         }
     }
+    /// `player.getInterfaceManager().openTab(component)` for a live player.
+    pub fn open_tab_of(&mut self, p: &P, component: &interfaces::Handle) -> interfaces::Result<()> {
+        self.current = Some(p.clone());
+        let manager = self.canonical(p).player.manager();
+        let opened = interfaces::open_tab_auto(self, &manager, component);
+        self.drain(p);
+        opened
+    }
+    /// `player.getInterfaceManager().openTab(weaponInterface)`: the
+    /// player's WeaponInterface component (nothing for null, as the
+    /// original's `openTab(null)` is never reached with one).
+    pub fn open_weapon_tab_of(&mut self, p: &P) -> interfaces::Result<()> {
+        let Some(weapon) = self.canonical(p).weapon.clone() else {
+            return Err(interfaces::Error::Null);
+        };
+        self.open_tab_of(p, &weapon)
+    }
+    /// `player.getInterfaceManager().close(component)`.
+    pub fn close_component_of(
+        &mut self,
+        p: &P,
+        component: &interfaces::Handle,
+    ) -> interfaces::Result<bool> {
+        self.current = Some(p.clone());
+        let manager = self.canonical(p).player.manager();
+        let closed = interfaces::close_component(self, &manager, component);
+        self.drain(p);
+        closed
+    }
+    /// The `Component` held by the player's "autocast_component" attribute
+    /// (`WeaponInterface.openAutocastSelect`); `Err` for another type.
+    pub fn autocast_component(&self, p: &P) -> Result<Option<interfaces::Handle>, String> {
+        match self
+            .canonical(p)
+            .player
+            .attributes()
+            .get("autocast_component")
+        {
+            None => Ok(None),
+            Some(crate::player::attributes::AttributeValue::Object(object)) => object
+                .as_any()
+                .downcast_ref::<super::tabs::AutocastComponent>()
+                .map(|c| Some(c.0.clone()))
+                .ok_or_else(|| "autocast_component of another type".to_owned()),
+            Some(_) => Err("autocast_component of another type".to_owned()),
+        }
+    }
     /// Moves what the canonical services queued for the player's node into
     /// the session queue.
     pub fn drain(&mut self, p: &P) {
@@ -859,26 +906,28 @@ impl interfaces::Context for Inner {
         Ok(handle)
     }
     fn autocast(&mut self) -> interfaces::Result<Option<usize>> {
+        // properties.getAutocastSpell(), as its spell id (the only member
+        // openDefaultTabs reads).
         let p = self.current()?;
         let autocast = self
-            .with_profile(&p, |profile| profile.persisted.spells.autocast.is_some())
+            .with_profile(&p, |profile| profile.persisted.spells.autocast)
             .map_err(ui_error)?;
-        if autocast {
-            return Err(interfaces::Error::Binding(
-                "not ported: autocast spell selection in the live world".into(),
-            ));
-        }
-        Ok(None)
+        Ok(autocast.map(|spell| spell.spell_id as usize))
     }
-    fn auto_spell_id(&mut self, _: &interfaces::Handle, _: usize) -> interfaces::Result<i32> {
-        Err(interfaces::Error::Binding(
-            "not ported: autocast spell ids".into(),
-        ))
+    fn auto_spell_id(&mut self, _: &interfaces::Handle, spell: usize) -> interfaces::Result<i32> {
+        // inter.getAutospellId(spell.getSpellId()) on the player's extension.
+        let p = self.current()?;
+        let id = spell as i32;
+        super::tabs::Tabs::new(self, p)
+            .weapon(|tabs, weapon| weapon.autospell_id(tabs, id))
+            .map_err(ui_error_debug)
     }
-    fn select_auto_spell(&mut self, _: &interfaces::Handle, _: i32) -> interfaces::Result<()> {
-        Err(interfaces::Error::Binding(
-            "not ported: autocast selection".into(),
-        ))
+    fn select_auto_spell(&mut self, _: &interfaces::Handle, id: i32) -> interfaces::Result<()> {
+        // inter.selectAutoSpell(id, true, false).
+        let p = self.current()?;
+        super::tabs::Tabs::new(self, p)
+            .weapon(|tabs, weapon| weapon.select_auto_spell(tabs, id, true, false))
+            .map_err(ui_error_debug)
     }
     fn window_mode(&mut self) -> interfaces::Result<i32> {
         let p = self.current()?;
