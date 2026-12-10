@@ -3856,7 +3856,12 @@ async fn skillcapes_scenario(address: std::net::SocketAddr, saves: &std::path::P
     .await;
     trim.send(item_option1(526, 0)).await;
     trim.until_pinging(Duration::from_secs(20), "the trimmed cape worn", |c| {
-        c.skills.get(&5).is_some_and(|s| s.0 >= 99) && c.slot_of(94, 9754) == Some(1)
+        // Prayer's boosted level is the prayer points (the save's 98 static
+        // level keeps them low), so the level-up shows in the message.
+        c.messages
+            .iter()
+            .any(|(_, m)| m.contains("You have reached level 99"))
+            && c.slot_of(94, 9754) == Some(1)
     })
     .await;
     eprintln!("capetrim: Prayer 99 trimmed the worn Defence cape");
