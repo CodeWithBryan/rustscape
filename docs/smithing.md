@@ -111,7 +111,7 @@ attributes are kept per player beside the attribute map (they hold enum
 constants) and dropped at logout. The quest checks (`isComplete`,
 `hasRequirement`) go through the quest framework over the save's stages
 (docs/quests.md): Doric's anvil 2782, dart tips and claws follow the saved
-quests; the skillcape perk answers false by name;
+quests; the skillcape perk reads its attribute (docs/skillcapes.md);
 `ResourceProducedEvent` is dispatched (docs/entity-events.md); the two dialogue plugins are
 refused by name. The plugin and the interface are registered at boot when
 the class scan names them.

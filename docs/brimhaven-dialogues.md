@@ -62,10 +62,10 @@ for `sendNormalDialogue(NPC(id), ...)` (a fresh NPC of a definition without
 child ids shows itself; a morphing one is refused), ContentAPI over this
 world for the attribute, the inventory, the message and `openInterface`,
 `sendItemDialogue` as the interpreter's `sendItemMessage`, and the static
-level for `Skillcape.isMaster`. Refused by name: `Skillcape.purchase`
-(skillcape content) and the AchievementDiary reward calls (diary rewards),
-so an Agility master's purchase and Jackie's diary claims end in a named
-refusal.
+level for `Skillcape.isMaster`, and `Skillcape.purchase` through
+world::skillcapes (docs/skillcapes.md). Refused by name: the
+AchievementDiary reward calls (diary rewards), so Jackie's diary claims end
+in a named refusal.
 
 live_world `brimdialogues`: `izzyladder` (the ladder without the fee: the
 parrot and Cap'n Izzy turn him away), `izzypay` (the talk's fee: the

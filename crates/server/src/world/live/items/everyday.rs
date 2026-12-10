@@ -1170,6 +1170,8 @@ impl super::super::host::Live {
         let mut firemaking = false;
         let mut bones = false;
         let mut house_tablet = false;
+        let mut teletabs = false;
+        let mut jewellery = false;
         let mut burner = false;
         let mut altar = false;
         let mut magic_altar = false;
@@ -1311,6 +1313,12 @@ impl super::super::host::Live {
             }
             if name == super::super::house_tablet::CLASS {
                 house_tablet = true;
+            }
+            if name == super::super::house_tablet::TELETABS_CLASS {
+                teletabs = true;
+            }
+            if name == super::super::house_tablet::JEWELLERY_CLASS {
+                jewellery = true;
             }
             if name == super::super::chapel::BURNER_CLASS {
                 burner = true;
@@ -1635,6 +1643,15 @@ impl super::super::host::Live {
         if house_tablet {
             // HouseTeleTabOptionListener.defineListeners (super::super::house_tablet).
             self.define_house_tablet_listener()?;
+        }
+        if teletabs {
+            // TeleTabsListener.defineListeners (super::super::house_tablet).
+            self.define_teletabs_listener()?;
+        }
+        if jewellery {
+            // EnchantedJewelleryListener.defineListeners
+            // (super::super::house_tablet).
+            self.define_jewellery_listener()?;
         }
         if burner {
             // BurnerListener.defineListeners (super::super::chapel).

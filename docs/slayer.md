@@ -248,9 +248,9 @@ manager itself is the caller's argument).
   NPC store holds no task, the live AI does.
 - `player.getInventory().remove(new Item(6696))` (the ice cooler) runs as
   ContentAPI `removeItem` of the id, which is that call.
-- `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE)` answers false (skillcape
-  perks are not ported, as for the combat handlers' perks), so the cape's
-  stored helmet never sets the flags to 0x3F live.
+- `SkillcapePerks.isActive(TRICKS_OF_THE_TRADE)` reads the perk's attribute
+  (docs/skillcapes.md); with `skillcape_perks` off (the shipped world) nothing
+  sets it, so the cape's stored helmet does not set the flags to 0x3F live.
 
 - `SlayerRewardPlugin.open` (`updateInterface`) runs from the plugin's
   own `openTab` after the open (`rewards::Host::open` answers whether the

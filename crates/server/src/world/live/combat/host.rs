@@ -413,11 +413,13 @@ impl cs::Host for Live {
             Some(style),
         ))
     }
-    fn perk_active(&mut self, _: &P, _: Perk) -> Result<bool> {
-        self.inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+    fn perk_active(&mut self, player: &P, perk: Perk) -> Result<bool> {
+        // SkillcapePerks.isActive (super::super::skillcapes).
+        let perk = match perk {
+            Perk::PrecisionStrikes => crate::world::skillcapes::Perk::PrecisionStrikes,
+            Perk::AccurateMarksman => crate::world::skillcapes::Perk::AccurateMarksman,
+        };
+        self.inner.perk_active(player, perk).map_err(bind)
     }
     fn wearing_void(&mut self, entity: &P, style: CombatStyle) -> Result<bool> {
         // Player.isWearingVoid(style).

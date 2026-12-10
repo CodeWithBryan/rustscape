@@ -4,7 +4,7 @@
 //! InventoryListeners, as an add in the original sends its container
 //! update), the static level of the canonical skills, the saved
 //! GlobalData.tutorClaim, the wall clock, and the ground item manager.
-//! Skillcape.purchase is refused by name: no skillcape content is ported.
+//! Skillcape.purchase is world::skillcapes' (super::super::skillcapes).
 use super::super::{P, host::Live};
 use crate::{
     definitions::item::Shared,
@@ -108,10 +108,14 @@ impl tutors::Host for Live {
         let p = self.tutor_player(player)?;
         self.remove_from_inventory(&p, item).map_err(bind)
     }
-    fn skillcape_purchase(&mut self, _: &NodeHandle, _: i32) -> d::Result<bool> {
-        Err(crate::world::content::refused(
-            "Skillcape.purchase (skillcape content)",
-        ))
+    fn skillcape_purchase(&mut self, player: &NodeHandle, skill: i32) -> d::Result<bool> {
+        // Skillcape.purchase (super::super::skillcapes).
+        let p = self.tutor_player(player)?;
+        self.purchase_skillcape(&p, skill).map_err(|e| match e {
+            crate::world::skillcapes::Error::Null => d::Error::Null,
+            crate::world::skillcapes::Error::Index => d::Error::Index,
+            crate::world::skillcapes::Error::Binding(b) => d::Error::Binding(b),
+        })
     }
     fn tutor_claim(&mut self, player: &NodeHandle) -> d::Result<i64> {
         let p = self.tutor_player(player)?;

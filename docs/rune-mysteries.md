@@ -60,7 +60,7 @@ All three `PORT`s are live: Talk-to on the Duke, Sedridor or Aubury opens them.
 - Sedridor's retrieval pulse (stage 806: `GameWorld.Pulser.submit` of a pulse that talks on in the dialogue two
   ticks later): the chatbox closes, Sedridor's graphic plays and the player is locked for 3 ticks, then the submit
   refuses; the package is not given back (stage 807 is reached only from that pulse).
-- `Skillcape.purchase` (Aubury's stage 5, already refused for the tutors: no skillcape content is ported).
+- `Skillcape.purchase` (Aubury's stage 5) is world::skillcapes' through the shared tutors host (docs/skillcapes.md).
   `Skillcape.isMaster` is answered live by its one line (`getStaticLevel(skill) == 99`, the canonical skills).
 - `DukeHoracioDSDialogue` and `DukeHoracioTLTDialogue` (Dragon Slayer's and The Lost Tribe's dialogue): the files
   are built and offered as the original does, and refuse when they would talk.
@@ -116,8 +116,7 @@ is checked by the `runecrafting` scenario through Aubury, docs/runecrafting.md).
   (stage 11); the bank checked before the inventory at 950, the inventory before the bank at Sedridor's 801.
 - Every quest call goes through `rune_mysteries::Host::rune_quest` and the quest framework; never read a stage from
   the save. The dialogues read `getStage` again for each test, as the original does.
-- The retrieval pulse and `Skillcape.purchase` stay refusals by name until their systems are
-  ported; never answer them with a success.
+- The retrieval pulse stays a refusal by name until its system is ported; never answer it with a success.
 
 ## Not covered
 

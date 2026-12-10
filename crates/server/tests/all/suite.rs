@@ -508,6 +508,9 @@ pub mod shops;
 #[path = "../skill_items.rs"]
 pub mod skill_items;
 
+#[path = "../skillcapes.rs"]
+pub mod skillcapes;
+
 #[path = "../skills.rs"]
 pub mod skills;
 

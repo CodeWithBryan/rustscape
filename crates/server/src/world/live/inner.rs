@@ -130,6 +130,8 @@ pub struct WorldSettings {
     pub enable_default_clan: bool,
     pub global_chat: bool,
     pub ms_secret_key: String,
+    /// `GameWorld.settings.skillcape_perks`.
+    pub skillcape_perks: bool,
 }
 
 /// What the live hosts answer from.
@@ -1334,11 +1336,10 @@ impl skills::Context for SkillsContext<'_> {
         Err(skills::Error::Binding)
     }
     fn damage_spong_active(&mut self) -> skills::Result<bool> {
-        // SkillcapePerks.isActive(DAMAGE_SPONG, player): perks are off.
+        // SkillcapePerks.isActive(DAMAGE_SPONG, player) (super::skillcapes).
         self.inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+            .perk_active(&self.p, crate::world::skillcapes::Perk::DamageSpong)
+            .map_err(|_| skills::Error::Type)
     }
     fn assisted_level(&mut self, _: i32) -> skills::Result<Option<i32>> {
         // AssistSession: nobody assists in this world (not ported).
@@ -1948,6 +1949,19 @@ impl equipment::Context for EquipmentContext<'_> {
     ) -> inventory::Result<bool> {
         // InteractionListeners.run(id, player, item, isEquip): with no equip
         // listener for the id, removeWeakScripts, the event, then true.
+        if crate::world::skillcapes::cape_ids().contains(&id) {
+            // SkillcapeEquipmentPlugin's onEquip/onUnequip (super::skillcapes),
+            // after the weak scripts and the event.
+            self.inner.not_ported.skip(
+                "removeWeakScripts in InteractionListeners.run for an equip (only content queues weak scripts)",
+            );
+            let option = if equip { "equip" } else { "unequip" }.to_string();
+            let node = self.p.node();
+            self.inner
+                .entity_event(node, super::events::LiveEvent::Interaction { option })
+                .map_err(binding)?;
+            return self.skillcape_listener(id, equip).expect("a skillcape id");
+        }
         let Some(registry) = &self.listeners else {
             return Err(unbound("equipment interaction listeners outside an equip"));
         };
@@ -2003,8 +2017,14 @@ impl equipment::Context for EquipmentContext<'_> {
                 DefenceError::Cast => inventory::Error::Type,
             })
     }
-    fn cape_perks(&mut self, _: &NodeHandle, _: &mut Container, _: usize) -> inventory::Result<()> {
-        Err(unbound("skillcape perks (content)"))
+    fn cape_perks(
+        &mut self,
+        _: &NodeHandle,
+        c: &mut Container,
+        slot: usize,
+    ) -> inventory::Result<()> {
+        // SkillcapeEquipmentPlugin.updateCapePerks (super::skillcapes).
+        self.update_cape_perks(c, slot)
     }
     fn attribute_bool(
         &mut self,
@@ -2071,11 +2091,13 @@ impl equipment::Context for EquipmentContext<'_> {
         };
         settings.update_weight(&mut ctx).map_err(binding)
     }
-    fn perk(&mut self, _: &NodeHandle, _: equipment::Perk) -> inventory::Result<bool> {
-        self.inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+    fn perk(&mut self, _: &NodeHandle, perk: equipment::Perk) -> inventory::Result<bool> {
+        // SkillcapePerks.isActive (super::skillcapes).
+        let perk = match perk {
+            equipment::Perk::FineAttunement => crate::world::skillcapes::Perk::FineAttunement,
+            equipment::Perk::GrandBullwark => crate::world::skillcapes::Perk::GrandBullwark,
+        };
+        self.inner.perk_active(&self.p, perk).map_err(binding)
     }
     fn set_bonuses(&mut self, _: (), bonuses: Shared<Vec<i32>>) -> inventory::Result<()> {
         let bonuses = bonuses.read().clone();

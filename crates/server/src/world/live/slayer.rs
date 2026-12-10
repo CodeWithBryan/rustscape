@@ -346,12 +346,12 @@ impl combat::Host for LiveCombat<'_> {
         }
         Ok(())
     }
-    fn tott_active(&mut self, _: &P) -> Result<bool> {
+    fn tott_active(&mut self, player: &P) -> Result<bool> {
+        // SkillcapePerks.isActive(TRICKS_OF_THE_TRADE) (super::skillcapes).
         self.live
             .inner
-            .not_ported
-            .default_answer("skillcape perks (skillcape_perks off: false)");
-        Ok(false)
+            .perk_active(player, crate::world::skillcapes::Perk::TricksOfTheTrade)
+            .map_err(Error::Host)
     }
     fn attribute(&mut self, node: &P, key: &str, default: bool) -> Result<bool> {
         if !self.live.inner.is_player_node(node.node()) {

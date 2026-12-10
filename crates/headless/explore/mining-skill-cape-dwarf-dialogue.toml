@@ -1,0 +1,20 @@
+# The Mining Guild's dwarf (docs/mining-skill-cape-dwarf-dialogue.md): the cape branch needs 99 Mining (skill 14),
+# the purchase 99,000 coins and two free slots.
+[[target]]
+npc = 3295
+at = [3020, 3339, 0]
+
+[[target]]
+npc = 3295
+at = [3020, 3339, 0]
+label = "99 mining, 99000 coins"
+skills = [[14, 99]]
+inventory = [[0, 995, 99000]]
+gains = [[995, -99000], [9792, 1], [9794, 1]]
+
+[[target]]
+npc = 3295
+at = [3020, 3339, 0]
+label = "99 mining, no coins"
+skills = [[14, 99]]
+reach = ["You need 99,000 gold coins in order to buy a Skillcape"]
