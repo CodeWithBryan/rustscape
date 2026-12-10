@@ -115,10 +115,8 @@ impl ItemPulse {
             }
             PulseKind::Snail => match counter {
                 0 => h.animator_animate(SNAIL_ANIM)?,
-                3 => {
-                    if h.remove_item(THIN_SNAIL)? && h.remove_item(SAMPLE_BOTTLE)? {
-                        h.add_item(SNAIL_SLIME, 1)?;
-                    }
+                3 if h.remove_item(THIN_SNAIL)? && h.remove_item(SAMPLE_BOTTLE)? => {
+                    h.add_item(SNAIL_SLIME, 1)?;
                 }
                 _ => {}
             },

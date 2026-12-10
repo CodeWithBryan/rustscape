@@ -506,10 +506,10 @@ impl crate::world::global_items::Host for Tablet<'_> {
         let node = Node::Player(p.0.clone());
         let out = Ctx(self.live).with_container(&node, Container::Inventory, |c, defs, ctx| {
             if id == 65535 || amount <= 0 {
-                return c.replace(None, slot, true, defs, ctx).map(|o| Ok(o));
+                return c.replace(None, slot, true, defs, ctx).map(Ok);
             }
             let Some(current) = current else {
-                return c.replace(Some(&item), slot, true, defs, ctx).map(|o| Ok(o));
+                return c.replace(Some(&item), slot, true, defs, ctx).map(Ok);
             };
             if c.remove(Some(&current), Some(slot), true, defs, ctx)? {
                 let old = c.replace(Some(&item), slot, true, defs, ctx)?;
