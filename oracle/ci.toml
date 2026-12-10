@@ -1482,6 +1482,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Mage Training Arena: MageTrainingArenaPlugin, MTAType, MTAZone, MTAShop and the four rooms (mta)"
+xtask = ["mta-oracle", "--check"]
+inputs = [
+  "oracle/mta/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/mta/**",
+]
+
+[[check]]
 name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin, the anvil dialogues, AmmoMouldOnFurnace, BarbSpearListener (skill-items)"
 xtask = ["skill-items-oracle", "--check"]
 inputs = [
