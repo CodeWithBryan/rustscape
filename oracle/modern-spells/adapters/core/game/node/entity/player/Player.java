@@ -48,7 +48,7 @@ public final class Player extends Entity {
     public Skills getSkills() { return skills; }
     public Inventory getInventory() { return new Inventory(); }
     public Equipment getEquipment() { return new Equipment(); }
-    public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(); }
+    @Override public ZoneMonitor getZoneMonitor() { return new ZoneMonitor(this); }
     public SavedData getSavedData() { return new SavedData(); }
     public Scripts getScripts() { return new Scripts(); }
     public PulseManager getPulseManager() { return new PulseManager(); }
@@ -124,7 +124,17 @@ public final class Player extends Entity {
         public boolean contains(int id, int amount) { W.emit("equipmentContains", id, amount); return W.object("equip").containsValue((long) id); }
     }
     public static final class ZoneMonitor {
-        public boolean isInZone(String name) { W.emit("inZone", name); return W.listed("zones", name); }
+        private final Player owner;
+        public ZoneMonitor(Player owner) { this.owner = owner; }
+        /** isInZone(name): another player's answer comes from its "zones" entry. */
+        @SuppressWarnings("unchecked")
+        public boolean isInZone(String name) {
+            W.emitAs(owner, "inZone", name);
+            Object zones = W.stateOf(owner).get("zones");
+            return zones instanceof JSONArray && ((JSONArray) zones).contains(name);
+        }
+        /** teleport(type, node): TeleotherSpells' zone check (node null). */
+        public boolean teleport(int type, core.game.node.Node node) { W.emit("zoneTeleport", type); return !W.flag("zoneBlocked"); }
         public boolean isRestricted(ZoneRestriction restriction) { W.emit("restricted", restriction.name()); return W.flag("restricted"); }
     }
     public static final class SavedData {
@@ -180,6 +190,7 @@ public final class Player extends Entity {
         public void sendAnimation(int id) { W.emit("sendAnimation", id); }
         public void sendItemZoomOnInterface(int item, int amount, int zoom, int iface, int child) { W.emit("itemZoom", item, amount, zoom, iface, child); }
         public void sendInterfaceConfig(int iface, int child, boolean hidden) { W.emit("interfaceConfig", iface, child, hidden); }
+        public void sendString(String text, int iface, int child) { W.emitAs(owner, "sendString", text, iface, child); }
         public void sendPositionedGraphics(core.game.world.update.flag.context.Graphics g, Location at) { W.emit("positionedGraphics", g.getId(), g.getHeight(), g.getDelay(), at.json()); }
     }
     public static final class Timers {
@@ -194,5 +205,6 @@ public final class Player extends Entity {
         public void openTab(core.game.component.Component component) { W.emit("openTab", component.getId()); }
         public void restoreTabs() { W.emit("restoreTabs"); }
         public boolean close() { W.emit("closeInterface"); return true; }
+        public boolean isOpened() { W.emitAs(owner, "interfaceOpened"); return W.flagOf(owner, "interfaceOpened"); }
     }
 }

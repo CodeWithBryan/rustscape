@@ -6,6 +6,9 @@ public final class Graphics {
     public Graphics(int id, int height) { this(id, height, 0); }
     public Graphics(int id, int height, int delay) { this.id = id; this.height = height; this.delay = delay; }
     public static Graphics create(int id, int height) { return new Graphics(id, height); }
+    public static Graphics create(int id) { return new Graphics(id); }
+    /** Graphics.send(graphics, location): the positioned graphic for the region's players. */
+    public static void send(Graphics g, core.game.world.map.Location at) { oracle.W.emit("graphicsAt", g.getId(), g.getHeight(), g.getDelay(), at.json()); }
     public int getId() { return id; }
     public int getHeight() { return height; }
     public int getDelay() { return delay; }

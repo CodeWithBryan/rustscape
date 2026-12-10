@@ -383,18 +383,27 @@ impl Live {
 }
 
 impl er::Host for Live {
-    fn equipment_subclass(&self, _: &usize) -> Option<er::Subclass> {
-        // No chinchompa or salamander handler instance is made here.
-        None
+    fn equipment_subclass(&self, handler: &usize) -> Option<er::Subclass> {
+        // The ChinchompaSwingHandler and SalamanderSwingHandler instances
+        // (super::super::combat::equipment_handlers).
+        self.content.equipment_handlers.get(handler).copied()
     }
-    fn set_salamander_style(&mut self, _: &usize, _: CombatStyle) {
-        // No salamander handler instance exists (`equipment_subclass`).
+    fn set_salamander_style(&mut self, handler: &usize, style: CombatStyle) {
+        // The salamander instance's private `style` field.
+        if let Some(er::Subclass::Salamander { style: field }) =
+            self.content.equipment_handlers.get_mut(handler)
+        {
+            *field = style;
+        }
     }
-    fn equipment_remove(&mut self, _: &P, _: &Self::Item) -> Result<bool> {
-        refuse("the equipment registers' equipment.remove (chinchompas, salamanders)")
+    fn equipment_remove(&mut self, player: &P, item: &Self::Item) -> Result<bool> {
+        // player.getEquipment().remove(item).
+        crate::world::live::equipment::remove(self, player, item).map_err(bind)
     }
-    fn equipment_remove_value(&mut self, _: &P, _: ItemValue) -> Result<bool> {
-        refuse("the equipment registers' equipment.remove (chinchompas, salamanders)")
+    fn equipment_remove_value(&mut self, player: &P, item: ItemValue) -> Result<bool> {
+        // player.getEquipment().remove(new Item(id, amount)).
+        let item = self.native_item(item);
+        crate::world::live::equipment::remove(self, player, &item).map_err(bind)
     }
     fn equipment_add(&mut self, _: &P, _: ItemValue, _: i32, _: bool, _: bool) -> Result<bool> {
         refuse("the equipment registers' equipment.add (HastaEquipListener)")

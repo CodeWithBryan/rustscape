@@ -1499,18 +1499,45 @@ impl equip::Context for Ctx<'_> {
             .with_profile(&p, |profile| profile.persisted.spells.autocast.is_some())
             .map_err(err)
     }
-    fn clear_autocast(&mut self, _: &Node) -> Result<()> {
-        refused("clearing the autocast spell (autocast spells are not installed)")
+    fn clear_autocast(&mut self, player: &Node) -> Result<()> {
+        // player.properties.autocastSpell = null.
+        let p = self.player_of(player)?;
+        self.0
+            .inner
+            .with_profile(&p, |profile| profile.persisted.spells.autocast = None)
+            .map_err(err)
     }
     fn has_weapon_interface(&mut self, player: &Node) -> Result<bool> {
         let p = self.player_of(player)?;
         Ok(self.0.inner.canonical(&p).weapon.is_some())
     }
-    fn select_auto_spell(&mut self, _: &Node, _: i32, _: bool, _: bool) -> Result<()> {
-        refused("WeaponInterface.selectAutoSpell (autocast spells are not installed)")
+    fn select_auto_spell(
+        &mut self,
+        player: &Node,
+        button: i32,
+        adjust: bool,
+        forget: bool,
+    ) -> Result<()> {
+        // wif.selectAutoSpell(button, adjust, forget) on the player's tab.
+        let p = self.player_of(player)?;
+        let selected = self
+            .0
+            .tabs(&p)
+            .weapon(|tabs, w| w.select_auto_spell(tabs, button, adjust, forget))
+            .map_err(err);
+        self.0.inner.drain(&p);
+        selected
     }
-    fn open_autocast_select(&mut self, _: &Node) -> Result<()> {
-        refused("WeaponInterface.openAutocastSelect (autocast spells are not installed)")
+    fn open_autocast_select(&mut self, player: &Node) -> Result<()> {
+        // wif.openAutocastSelect().
+        let p = self.player_of(player)?;
+        let opened = self
+            .0
+            .tabs(&p)
+            .weapon(|tabs, w| w.open_autocast_select(tabs))
+            .map_err(err);
+        self.0.inner.drain(&p);
+        opened
     }
     fn is_slayer_equipment(&mut self, id: i32) -> Result<bool> {
         Ok(crate::world::slayer::combat::is_slayer_equipment(id))
@@ -1942,6 +1969,14 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<runecrafting::RuinEquip>().is_some() {
             return self.0.ruin_equip(p).map_err(lerr);
+        }
+        // SpellTablets' "break" (super::super::lunar_spells).
+        if f.value::<super::lunar_spells::SpellTabletBreak>().is_some() {
+            let Node::Item(item) = n else {
+                return Err(listeners::Error::Type);
+            };
+            let tablet = item.read().id();
+            return self.0.spell_tablet_break(p, tablet).map_err(lerr);
         }
         // HunterKitInteraction's "open" (super::super::lunar_spells).
         if f.value::<super::lunar_spells::HunterKitOpen>().is_some() {

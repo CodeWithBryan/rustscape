@@ -2009,6 +2009,11 @@ async fn drive(
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
                 "zonenpc" => zone_npc_part(address, &saves.join("players")).await,
                 "magic" => magic_scenario(address, saves).await,
+                "autocast" => autocast_scenario(address, saves).await,
+                "chinchompa" => chinchompa_scenario(address, saves).await,
+                "ancientteleports" => ancient_teleports_scenario(address, saves).await,
+                "teleother" => teleother_scenario(address, saves).await,
+                "spelltablets" => spell_tablets_scenario(address, saves).await,
                 "teleport" => teleport_scenario(address, saves).await,
                 "modernteleports" => modern_teleports_scenario(address, saves).await,
                 "lunarteleports" => lunar_teleports_scenario(address, saves).await,
@@ -2155,9 +2160,14 @@ async fn drive(
     gather_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
+    autocast_scenario(address, saves).await;
+    chinchompa_scenario(address, saves).await;
     teleport_scenario(address, saves).await;
     modern_teleports_scenario(address, saves).await;
     lunar_teleports_scenario(address, saves).await;
+    ancient_teleports_scenario(address, saves).await;
+    teleother_scenario(address, saves).await;
+    spell_tablets_scenario(address, saves).await;
     lunar_plugins_scenario(address, saves).await;
     lunar_inventory_scenario(address, saves).await;
     lunar_players_scenario(address, saves).await;
@@ -2825,6 +2835,224 @@ async fn magic_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Autocast from the weapon tab: a mage wielding a staff of air (1381) in
+/// the Lumbridge chicken pen, with mind and air runes and a staff of water (1383).
+/// The staff interface's (90) autocast button (4): CombatTabInterface,
+/// `WeaponInterface.setAttackStyle` then `openAutocastSelect` (the select
+/// tab 319 opened in the weapon tab's slot, "autocast_select" and
+/// "autocast_component" set); Wind Strike on 319 (button 0):
+/// AutocastSelectPlugin, `selectAutoSpell(0, true, false)` and the weapon
+/// tab (90) opened again. Attacking a chicken casts Wind Strike (its
+/// projectile 91, a mind rune taken). Wielding the staff of water while
+/// autocasting: EquipmentContainer's removal of the old staff refreshes
+/// the tab unarmed (92), which forgets the spell (`selectAutoSpell(-1,
+/// false, false)`), then the new staff's (90), so EquipHandler's own
+/// autocast branch finds no spell, as in the original; the autocast button
+/// again (319) and Water Strike (button 1) is chosen, the save keeps it (`autocastSpell` spell id 4) and the next
+/// login restores it (`openDefaultTabs`: `getAutospellId` and
+/// `selectAutoSpell`): the chicken is hit by Water Strike's projectile (94).
+async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const CHICKENS: [i32; 2] = [41, 1017];
+    let players = saves.join("players");
+    let at = [3232, 3294, 0];
+    let name = "autocastone";
+    let mut one = mage(
+        address,
+        saves,
+        name,
+        at,
+        &[(0, 558, 100), (1, 1383, 1), (2, 556, 100)],
+        |save| {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": "1381", "amount": "1", "charge": "1000"}
+            ]);
+        },
+    )
+    .await;
+    let minds = |c: &Client| inventory_amount(c, 558);
+    // The autocast button of the staff interface.
+    let opened = one.opened.len();
+    one.send(button(90, 4)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the autocast selection (319)",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 319),
+    )
+    .await;
+    // Wind Strike: the weapon tab comes back.
+    let opened = one.opened.len();
+    one.send(button(319, 0)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the staff interface (90) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 90),
+    )
+    .await;
+    eprintln!("{name}: Wind Strike selected for autocast from 319");
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.spot == 91 && p.target == chicken as i32 + 1),
+        "the autocast Wind Strike's projectile (91) toward the chicken"
+    );
+    assert!(minds(&one) < 100, "the autocast took mind runes");
+    eprintln!(
+        "{name}: autocast Wind Strike on chicken {chicken}; mind runes {}",
+        minds(&one)
+    );
+    // Wielding another staff: the tab refreshes and the spell is forgotten.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let opened = one.opened.len();
+    one.send(item_option2(1383, 1)).await;
+    one.until(Duration::from_secs(10), "the staff of water wielded", |c| {
+        c.containers.get(&94).and_then(|e| e.get(&3)).map(|i| i.0) == Some(1383)
+    })
+    .await;
+    // The old staff's removal refreshes the tab unarmed (92: the spell
+    // forgotten), then the new staff's (90).
+    one.until(
+        Duration::from_secs(10),
+        "the weapon tab refreshed (92, 90)",
+        |c| {
+            let ids: Vec<i32> = c.opened[opened..].iter().map(|(_, id)| *id).collect();
+            ids.windows(2).any(|w| w == [92, 90])
+        },
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(button(90, 4)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the autocast selection (319) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 319),
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(button(319, 1)).await;
+    one.until(
+        Duration::from_secs(10),
+        "the staff interface (90) again",
+        |c| c.opened[opened..].iter().any(|(_, id)| *id == 90),
+    )
+    .await;
+    eprintln!("{name}: the staff of water wielded, Water Strike selected");
+    let before = save_stamp(&players, name);
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        name,
+        before,
+        "the autocast spell Water Strike (4)",
+        None,
+        |s| s["autocastSpell"]["spellId"] == "4",
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    // The next login restores the spell (openDefaultTabs).
+    let (code, again) = Client::login(address, name).await;
+    assert_eq!(code, 2, "{name}'s second login");
+    let mut one = again.unwrap();
+    one.until(Duration::from_secs(10), "the mage's lobby", |c| {
+        c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164)
+    })
+    .await;
+    one.send(button(378, 140)).await;
+    one.until(Duration::from_secs(10), "the mage's rebuild", |c| {
+        c.base.is_some() && !c.updates.is_empty() && !c.npcs.actors.is_empty()
+    })
+    .await;
+    let left = minds(&one);
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.spot == 94 && p.target == chicken as i32 + 1),
+        "the restored Water Strike's projectile (94) toward the chicken: {:?}",
+        one.projectiles[shots..]
+            .iter()
+            .map(|(_, p)| (p.spot, p.target))
+            .collect::<Vec<_>>()
+    );
+    assert!(minds(&one) < left, "the restored autocast took mind runes");
+    eprintln!("{name}: after a new login the saved Water Strike is cast on chicken {chicken}");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The two equipment-register swing handlers in combat: `chinone` throws
+/// grey chinchompas (10033, wielded, a stack of 20) at a chicken in the
+/// Lumbridge pen (`Player.getSwingHandler` answers
+/// `ChinchompaSwingHandler.getInstance()`, outside multi-combat the range
+/// swing: a hit mark on the chicken, a projectile toward it, one
+/// chinchompa used); `salaone` wields a swamp lizard (10149) with guam tar
+/// (10142, 50 in the ammunition slot): `SalamanderSwingHandler.INSTANCE`
+/// (its own canSwing, swing and impact, the style of the attack style), a
+/// hit mark on a chicken and one tar used.
+async fn chinchompa_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const CHICKENS: [i32; 2] = [41, 1017];
+    let at = [3232, 3294, 0];
+    let levels = |save: &mut Value| {
+        for skill in [0, 1, 2, 3, 4, 6] {
+            save["skills"][skill]["static"] = Value::String("99".into());
+            save["skills"][skill]["dynamic"] = Value::String("99".into());
+        }
+    };
+    let mut one = mage(address, saves, "chinone", at, &[(0, 995, 1)], |save| {
+        levels(save);
+        save["core_data"]["equipment"] = serde_json::json!([
+            {"slot": "3", "id": "10033", "amount": "20", "charge": "1000"}
+        ]);
+    })
+    .await;
+    let worn = |c: &Client, slot: i32| {
+        c.containers
+            .get(&94)
+            .and_then(|e| e.get(&slot))
+            .map_or(0, |i| i.1)
+    };
+    let shots = one.projectiles.len();
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    assert!(
+        one.projectiles[shots..]
+            .iter()
+            .any(|(_, p)| p.target == chicken as i32 + 1),
+        "a chinchompa's projectile toward the chicken"
+    );
+    one.until(Duration::from_secs(5), "a chinchompa used", |c| {
+        worn(c, 3) < 20
+    })
+    .await;
+    eprintln!(
+        "chinone: chinchompas thrown at chicken {chicken}; {} left",
+        worn(&one, 3)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let mut one = mage(address, saves, "salaone", at, &[(0, 995, 1)], |save| {
+        levels(save);
+        save["core_data"]["equipment"] = serde_json::json!([
+            {"slot": "3", "id": "10149", "amount": "1", "charge": "1000"},
+            {"slot": "13", "id": "10142", "amount": "50", "charge": "1000"}
+        ]);
+    })
+    .await;
+    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    one.until(Duration::from_secs(5), "a guam tar used", |c| {
+        worn(c, 13) < 50
+    })
+    .await;
+    eprintln!(
+        "salaone: the swamp lizard hit chicken {chicken}; {} tar left",
+        worn(&one, 13)
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
 /// A saved mage for the effect spells: magic 99, the tutorial complete (so
 /// experience is not capped), those runes and a further edit of the save;
 /// logged in past the welcome screen with its NPCs in view.
@@ -3352,6 +3580,197 @@ fn lunar_book(save: &mut Value) {
             None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
         }
     }
+}
+
+/// `SpellTablets`: "Break" on a Bones to Bananas tablet (8014) with two
+/// bones converts both into bananas through the listener (25 magic
+/// experience, the tablet gone, no runes asked); "Break" on a Bones to
+/// Peaches tablet (8015) without bones converts nothing but, as in the
+/// original, still gives the spell's 65 experience and takes the tablet.
+async fn spell_tablets_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "tabletone",
+        [3222, 3218, 0],
+        &[(0, 8014, 1), (1, 526, 1), (2, 526, 1), (3, 8015, 1)],
+        &[],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "tabletone", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(item_option1(8014, 0)).await;
+    one.until(Duration::from_secs(5), "the bananas", |c| {
+        inventory_amount(c, 8014) == 0
+            && inventory_amount(c, 526) == 0
+            && inventory_amount(c, 1963) == 2
+            && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25)
+    })
+    .await;
+    // The tablet's lock(5) and the magic delay pass.
+    one.pump(Duration::from_secs(4)).await;
+    one.send(item_option1(8015, 3)).await;
+    one.until(Duration::from_secs(5), "the peaches tablet broken", |c| {
+        inventory_amount(c, 8015) == 0 && c.skills.get(&6).is_some_and(|s| s.1 == magic + 25 + 65)
+    })
+    .await;
+    assert_eq!(inventory_amount(&one, 6883), 0, "no peaches without bones");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// `TeleotherSpells` from the spell-on-player packet. `tocaster` (magic 82,
+/// one soul, law and water rune) casts Teleother Falador on `tonoaid`, who
+/// does not accept aid ("The player is not accepting any aid.", the runes
+/// kept), then on `topal`, who does: the teleother interface (326) opens
+/// for the pal with the caster's name and "Falador", the runes go and 92
+/// experience comes; the pal's accept (326, button 5) takes it to Falador
+/// (TeleotherInterface).
+async fn teleother_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "tocaster",
+        lumbridge,
+        &[(0, 566, 1), (1, 563, 1), (2, 555, 1)],
+        &[(6, 82)],
+        |_| {},
+    );
+    write_spell_save(&players, "tonoaid", [3223, 3218, 0], &[], &[], |_| {});
+    write_spell_save(&players, "topal", [3221, 3218, 0], &[], &[], |save| {
+        save["settings"]["acceptAid"] = Value::Bool(true);
+    });
+    let mut noaid = enter_welcomed(address, "tonoaid", 0).await;
+    let mut pal = enter_welcomed(address, "topal", 0).await;
+    let mut caster = enter_welcomed(address, "tocaster", 3).await;
+    let magic = caster.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let (noaid_index, pal_index) = (noaid.index, pal.index);
+    caster
+        .until(Duration::from_secs(10), "both targets in view", |c| {
+            c.players.players[noaid_index as usize].is_some()
+                && c.players.players[pal_index as usize].is_some()
+        })
+        .await;
+    let from = caster.messages.len();
+    caster.send(spell_on_player(192, 59, noaid_index)).await;
+    caster
+        .until(Duration::from_secs(5), "the aid refusal", |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "The player is not accepting any aid.")
+        })
+        .await;
+    caster.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&caster, 555), 1, "the water rune kept");
+    noaid.pump(Duration::from_millis(200)).await;
+    assert!(
+        !noaid.opened.iter().any(|(_, id)| *id == 326),
+        "no request for tonoaid"
+    );
+    let opened = pal.opened.len();
+    let texts = pal.texts.len();
+    caster.send(spell_on_player(192, 59, pal_index)).await;
+    pal.until(Duration::from_secs(5), "the teleother request", |c| {
+        c.opened[opened..].iter().any(|(_, id)| *id == 326)
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 1 && t == "tocaster")
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, ptr, t)| *ptr == 326 << 16 | 3 && t == "Falador")
+    })
+    .await;
+    caster
+        .until(Duration::from_secs(5), "the runes and experience", |c| {
+            inventory_amount(c, 566) == 0
+                && inventory_amount(c, 563) == 0
+                && inventory_amount(c, 555) == 0
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 92)
+        })
+        .await;
+    assert_eq!(
+        pal.position(),
+        [3221, 3218, 0],
+        "the pal waits for an answer"
+    );
+    pal.send(button(326, 5)).await;
+    pal.until(Duration::from_secs(10), "the pal in Falador", |c| {
+        c.position() == [2965, 3378, 0]
+    })
+    .await;
+    assert_eq!(caster.position(), lumbridge, "the caster stays");
+    caster.writer.close(1000, "logout").await.unwrap();
+    pal.writer.close(1000, "logout").await.unwrap();
+    noaid.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The ancient book's teleports (`AncientTeleportPlugin` through
+/// `world::spells::plugins` from the magic tab, interface 193): `ancone`
+/// has Desert Treasure complete (quest 45 at stage 100, so the login keeps
+/// the ancient book) and magic 60 in Lumbridge. Ghorrock (button 27) is
+/// refused by its level and the runes are kept; Paddewwa (button 20) sends
+/// an ANCIENT teleport to 3098,9882 plus `RandomFunction.random(3)` north,
+/// takes two law runes, a fire and an air rune and gives 64 experience.
+async fn ancient_teleports_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let lumbridge = [3222, 3218, 0];
+    write_spell_save(
+        &players,
+        "ancone",
+        lumbridge,
+        &[(0, 563, 4), (1, 554, 1), (2, 556, 1), (3, 555, 8)],
+        &[(6, 60)],
+        |save| {
+            save["spellbook"] = Value::String("193".into());
+            let stages = save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages");
+            stages.retain(|s| s["questId"] != "45");
+            stages.push(serde_json::json!({"questId": "45", "questStage": "100"}));
+        },
+    );
+    let mut one = enter_welcomed(address, "ancone", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let from = one.messages.len();
+    one.send(button(193, 27)).await;
+    one.until(Duration::from_secs(5), "Ghorrock's level refusal", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You need a Magic level of 96 to cast this spell.")
+    })
+    .await;
+    one.pump(Duration::from_secs(1)).await;
+    assert_eq!(one.position(), lumbridge, "no Ghorrock teleport");
+    assert_eq!(
+        inventory_amount(&one, 555),
+        8,
+        "Ghorrock's water runes kept"
+    );
+    one.send(button(193, 20)).await;
+    one.until(Duration::from_secs(10), "the arrival at Paddewwa", |c| {
+        let at = c.position();
+        at[0] == 3098 && (9882..=9884).contains(&at[1]) && at[2] == 0
+    })
+    .await;
+    one.until(
+        Duration::from_secs(5),
+        "Paddewwa's runes and experience",
+        |c| {
+            inventory_amount(c, 563) == 2
+                && inventory_amount(c, 554) == 0
+                && inventory_amount(c, 556) == 0
+                && c.skills.get(&6).is_some_and(|s| s.1 > magic)
+        },
+    )
+    .await;
+    eprintln!(
+        "ancone: Ghorrock refused by level, Paddewwa cast to {:?}",
+        one.position()
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The lunar book's teleports through `world::spells::lunar` (the magic

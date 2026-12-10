@@ -108,6 +108,13 @@ impl Live {
         if let Some(o) = super::familiars::handlers::overrides(self, handler) {
             return Some(o);
         }
+        // ChinchompaSwingHandler and SalamanderSwingHandler
+        // (world::equipment_registers).
+        if let Some(subclass) = self.content.equipment_handlers.get(handler) {
+            return Some(crate::world::equipment_registers::overrides::<Live>(
+                *subclass,
+            ));
+        }
         if self.content.dragons.monk == Some(*handler) {
             let mut o = Overrides::none();
             o.swing = Some(super::subclasses::monk_swing);

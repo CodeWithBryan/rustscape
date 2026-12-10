@@ -101,13 +101,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   non-combat MagicSpell plugins (world/live/magic_plugins.rs over
   spells::plugins: enchanting, bolt enchanting with interface 432, Charge
   with its SpellCharge timer, Telekinetic grab, Bounty locate); the
-  live_world magic, effects, teleport, modernteleports, alchemy,
+  live_world magic, autocast, effects, teleport, modernteleports, ancientteleports, teleother, spelltablets, alchemy,
   superheat, bonesto, chargeorb, enchant, bolts, charge, telegrab and
   bountylocate scenarios cover them. A listener movement pulse runs on the
   walk: keep `player_walk::Services::movement_update` answering only an
   approach whose option is in `walk.spell_motions`, the range before the
   line of sight, and the step (`Deferred::SpellMotion`) run with the whole
-  world. Content, NPC spells, TeleotherSpells, the Mage
+  world. Content, NPC spells, the Mage
   Training Arena (MTAListeners and the plugins' MTA parts), Bounty Hunter,
   NPC Contact's Bert and Larry, ForceMovement,
   quick chat, the Grand Exchange and region unloading remain open; commands
@@ -188,7 +188,8 @@ file, the entity event hooks and the timer queries of the walking queue,
 the zones and the SkullManager), the global handlers
 (`world::global_handlers`, registered by `register_scanned`: the tab
 interfaces, the game-frame interfaces, the ladder, look-at and search option
-handlers), the scenery option packet (`world::scenery_action` through
+handlers; MysticStaffEnchantInterface (332) is registered but nothing opens
+it: ThormacDialogue and `::iface` are not ported, docs/global-handlers.md), the scenery option packet (`world::scenery_action` through
 `world::scenery_runtime`), use-with (`processUseWith`) and the slot switch
 (`processSlotSwitch`), the first content use-with listeners (water sources,
 sand pits, the hay sack and the hat stand of `world::global_items2`, the
@@ -282,7 +283,7 @@ modes of `rs09-server` are unchanged.
 | pulses | `GameWorld.Pulser.updateAll` | the driver's runner (login pulses, the combat tab's one-tick pulses), then the canonical state's runner (movement pulses) at the start of the tick-listener phase |
 | `Player.tick` | `Entity.tick`, music, prayer â€¦ | `player_walk::World::entity_before_masks` (script phases through `script_runtime::phase` with `scripts.rs`'s `ScriptHost`, which runs a script's body with the whole world; the walking queue) and `prepare_masks`, then `MusicPlayer.tick`; the queue's entity is projected into the render view and the slot |
 | player tabs | `WeaponInterface`, `LevelUp`, `EmoteManager`/`Emotes`, `MusicPlayer`, `QuestRepository.syncronizeTab` | `world::player_tabs` with `tabs::Tabs` as their host (the world-login test's binding): the weapon tab is created with the tab array (`create_weapon`), opened by `WeaponInterface.open` and refreshed by `updateInterface` from the equipment listener; `LevelUp.sendFlashingIcons` from `Skills.refresh`; the emote and music tabs at login (the quest tab's `syncronizeTab` is `quests.rs`, docs/quests.md); the persisted emotes, songs and quest stages joined, not copied |
-| tab buttons | `CombatTabInterface`, `EmoteTabInterface`, `MusicTabInterface` | the component plugin of interface 92 and every weapon interface (attack styles through `WeaponInterface.setAttackStyle`, `openAutocastSelect`, `selectAutoSpell`; retaliate and special bar in `Pulse(1, p)`), listeners of 464 (`Emotes.handle`) and 187 (play, loop, the admin unlock); their few content lines are written over the libraries (not differentially tested themselves) |
+| tab buttons | `CombatTabInterface`, `EmoteTabInterface`, `MusicTabInterface`, `AutocastSelectPlugin` | the component plugin of interface 92 and every weapon interface (attack styles through `WeaponInterface.setAttackStyle`, `openAutocastSelect`, `selectAutoSpell`; retaliate and special bar in `Pulse(1, p)`), the autocast selection (797, 319, 310, 406: `selectAutoSpell(button, true, false)` and the weapon tab reopened; the Spellbook Swap refusal), the selection tab held as the "autocast_component" attribute object (`tabs::AutocastComponent`) that `CombatSwingHandler.isAttackable` closes, EquipHandler's staff swap and `openDefaultTabs`' restore of a saved autocast (live_world `autocast`), listeners of 464 (`Emotes.handle`) and 187 (play, loop, the admin unlock); their few content lines are written over the libraries (not differentially tested themselves) |
 | NPCs | `NPC.init`, `NPC.tick`, `NPC.reset` | the start-up's NPCs in the live repository (same slots and indices) and in the scene's chunks; `npc_walk::tick` (the `world::npc` kernel on the canonical actor's queue, navigation with the behaviour's pathfinder and clipping supplier, water NPCs' `Pathfinder.findWater` over the scene's water clipping, the shared runner, `RandomFunction.RANDOM` of the start-up's generators); behaviour hooks through `npc_behaviour` with the start-up's NPC store; `NPC.onRegionInactivity` through `npc_behaviour::lifecycle` (`npc_life.rs`) |
 | `Player.update` | scene graph, three renderers | the native rebuild writer (XTEA keys from the start-up), `player_render::render` with `RegionManager.getLocalPlayers(location, 15)` candidates, `npc_render::render` with `getLocalNPCs` candidates, `map_chunk_render::render` with `chunk_sync` (synchronise, update, `ClearRegionChunk`) |
 | regions | `RegionManager.move`, `Region.flagActive`, `ZoneMonitor` | `entity_regions::move_entity` at login and for every walking move (players and NPCs), over the scene's regions and chunks; `region_activity::flag_active` (load, renderable NPCs) from the move and the map chunk renderer; a zone monitor per entity (`zones::Monitor` with `Live` as its host) with `checkMusicZones` over the start-up's region music and music zones; `Entity.clear`'s chunk and tolerance part; `ZoneMonitor.clear` at logout |
@@ -1177,8 +1178,7 @@ to an item; `defineInteraction` scripts other than the gathering listeners'
 (woodcutting, mining, fishing) and the bank booth's, chest's and deposit box's; a destination override this
 world did not register), item plugins (`ItemPlugin.remove`, `canPickUp`), the guild items'
 dialogue, `EquipHandler.unequip`'s caller other than the global equipment
-tab, equipment plugins' `fireEvent`, brawling gloves, autocast clearing on a
-weapon change, the destroy dialogue
+tab, equipment plugins' `fireEvent`, brawling gloves, the destroy dialogue
 (`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `NPC.getShownNPC` of a
 morphing NPC, `Lock.getMessage`, the scenery examine varbit lookup,
 `NPCDefinition.forId` of an id no spawned NPC uses, `ZoneMonitor.interact`
@@ -1190,8 +1190,7 @@ removal, teleports from zones, `restoreTabs`, NPC walk/stacking, familiars
 wilderness loot and news, the player Attack option (wild PvP), the
 deep-wilderness listener and risk value; the timers' services without a
 port: NPC settings and spell books in timers (only a player's are read),
-familiars, SpellbookSwap's weapon tab after the autocast selection
-(`openAutocastSelect` is not ported) and every SpellbookSwap service but
+familiars, and every SpellbookSwap service but
 its hooks and logout listener (queued) while a save is parsed, the random event
 content of AntiMacro's run (`RandomEvents`), and while a save is written or
 parsed every service but uids, ticks, the generator and the log; the global
@@ -1224,7 +1223,7 @@ the hardcoded constructed scenery of `processSceneryAction`, scenery option hand
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
 the dialogue plugins SmithingPlugin opens (82127843 for the dragon square and dragonfire shields, 62362 for the godsword),
-every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, chinchompas, salamanders, the hasta listener),
+every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`
@@ -1256,8 +1255,7 @@ runtime; combat's services without a port:
 and item plugins' `getDeathItem` in a death, the specials' services without a port (`Repository.findNPC`
 for Chainhit's door supports, the anonymous RSTimers of Hamstring and
 Phantom strike, `Clocks.STUN`, Shove's dumb path and `addPath`, a player's
-`sendChat`, prayer points of an NPC), the chinchompa and
-salamander handlers, `BoltEffect` overrides other than DIAMOND, the duel
+`sendChat`, prayer points of an NPC), `BoltEffect` overrides other than DIAMOND, the duel
 arena's ammunition list,
 `EnchantedJewellery.RING_OF_LIFE`, `settings.updateRunEnergy` from combat
 and `Player.fullRestore`, `sendDialogue` from prayer, `Player.sendChat`
@@ -1292,8 +1290,9 @@ covered by the recording-host test only.
 
 Spells and teleports refused by name (`magic.rs`): NPC casters'
 `DefaultCombatSpell` (`Projectile.magic`); the
-non-combat `MagicSpell` plugins TeleotherSpells (its PvP prerequisites are
-not ported) and AncientTeleportPlugin; in `magic_plugins.rs`,
+(every non-combat `MagicSpell` plugin is bound: AncientTeleportPlugin,
+live_world `ancientteleports`, and TeleotherSpells, live_world
+`teleother`); in `magic_plugins.rs`,
 `PlayerMonitor.log`, the Mage Training Arena's parts of the plugins,
 Ahab's dialogue and the bounty services after the extension; in
 `modern_spells.rs`, a listener's
@@ -1302,9 +1301,7 @@ alchemy (every LunarListeners body is bound); NPC Contact's Bert
 (`BertNPCContactDialogueFile`: The Hand in the Sand and `ServerStore`) and Larry
 (`LarryHandler`: Penguin Hide and Seek's `PenguinManager`), refused before the
 spell's lambda takes the runes; a combat spell cast on
-an item, a ground item or scenery; familiar specials; the autocast selection tab
-(`openAutocastSelect`'s `openTab`) and the combat pulse's autocast
-component close (`interfaceManager.close`, `openTab(weaponInterface)`);
+an item, a ground item or scenery; familiar specials;
 `playAudio` with a location; the spell classes' `openTab`, `setVarbit`,
 `setComponentVisibility` and `setAttackStyle`.
 
@@ -2179,11 +2176,13 @@ reach with `dev = false`.
   sources.
 - The rest of combat: NPC spells, a way onto the ancient book (quest
   requirements, the altar or the command), an NPC's prayer points,
-  autocast selection from the weapon tab, and the spell listeners refused
+  and the spell listeners refused
   above, the specials' services listed as refused, the ancient,
   home, diary- and quest-gated teleports,
-  graves in the server store, the equipment registers (chinchompa and salamander handlers, the
-  degrader; docs/equipment-registers.md) and the creature behaviours.
+  graves in the server store, the equipment registers (the degrader and
+  HastaEquipListener; the chinchompa and salamander swing handlers are
+  installed, live_world `chinchompa`; docs/equipment-registers.md) and the
+  creature behaviours.
 - The special attacks, the player's death, graves, the NPC class overrides
   and the dragons are installed without a corpus of the live binding
   itself: their libraries are the differentially tested ports

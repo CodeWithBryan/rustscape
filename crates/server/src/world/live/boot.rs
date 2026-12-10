@@ -328,6 +328,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // QuestRepository.QUESTS as the class scan leaves it (super::quests).
     let quests = std::sync::Arc::new(super::quests::registry());
     persisted.quests = quests.persisted().clone();
+    // SpellBook's registered combat spells, which parseAutocastSpell
+    // looks the saved autocast spell up in.
+    persisted.spells = crate::world::spells::table::persisted_registry();
     for (id, entry) in world.songs.iter() {
         persisted.songs.songs.insert(
             *id,

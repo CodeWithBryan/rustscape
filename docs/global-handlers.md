@@ -8,7 +8,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 - For the global handlers (world/global_handlers: AttackOptionPlugin,
   FollowOptionPlugin and its pulse, RequestOption, LoginValidationPlugin, the
   tab interfaces, MainGame/Login/Death/CharacterDesign/WorldMap/Experience/
-  FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/Teleother/
+  FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/MysticStaffEnchant/Teleother/
   RequestAssist/BankDepositBox/BankCharge interfaces, the bank booth, chest
   and deposit-box listeners, LookAt/Search/Ladder option handlers,
   ClimbActionHandler with ClimbDialogue and SpecialLadders, NPCDeposit and
@@ -18,7 +18,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   --check` and the interaction_listeners, legacy_interaction,
   interaction_options, interaction_runtime, bank_interface, trade, shops,
   prayer, player_tabs, player_managers, packet_handlers, doors,
-  scenery_options and scenery_action suites. Preserve the 1,766 cases. Keep
+  scenery_options and scenery_action suites. Preserve the 1,847 cases. Keep
   each class's registration order and objects (one ComponentPlugin per
   newInstance for all its ids, CombatTab's final 92, one MagicTab callback
   per book, the booth's use-with only with BANK_BOOTH_NOTE_ENABLED) and the
@@ -67,7 +67,7 @@ stores and runs through `run_task`/`stop_task`.
 | `RequestOption` | `player::trade`, `player::assist` | the deprecated catch-all `on(option, PLAYER)` registrations; Kotlin's `as Player` (null is `Null`, another class `Cast`); the bot info before an assist request |
 | `LoginValidationPlugin` | `player::login_validation` | unlock, artificial and valid-login returns, dev mode, the fight caves/falconry activities (attribute casts), the Dragon Slayer varp, the loot share decay `(int)(p - p * 0.10)` with both reads, the one-day delay, the quest point cape/hood return with every location branch and the `null` text when nothing was removed |
 | `LogoutTabInterface`, `SettingsTabInterface` (with `restrictForIronman`), `StatsTabInterface` (SkillConfig, ADVANCE_CONFIGS), `EquipmentTabInterface` (items kept on death, worn items, equipment screen and its inventory), `CombatTabInterface` (with both pulses), `MagicTabInterface`, `PrayerTabInterface`, `QuestTabInterface`, `ClanTabInterface` (with the prefix input), `EmoteTabInterface`, `MusicTabInterface` | `tabs` | every listener body and branch |
-| `MainGameInterface`, `LoginInterface`, `DeathInterface`, `CharacterDesignInterface`, `WorldMapInterface`, `ExperienceInterface`, `FriendsListInterface.open`, `RulesAndInfo`/`RulesListener`, `ScrollInterface.scrollSetup`, `GenericItemSelect`, `AutocastSelectPlugin`, `TeleotherInterface`, `RequestAssistInterface`, `BankDepositBoxInterface`, `BankChargeInterface` | `ifaces` | every listener/plugin body and helper |
+| `MainGameInterface`, `LoginInterface`, `DeathInterface`, `CharacterDesignInterface`, `WorldMapInterface`, `ExperienceInterface`, `FriendsListInterface.open`, `RulesAndInfo`/`RulesListener`, `ScrollInterface.scrollSetup`, `GenericItemSelect`, `AutocastSelectPlugin`, `MysticStaffEnchantInterface`, `TeleotherInterface`, `RequestAssistInterface`, `BankDepositBoxInterface`, `BankChargeInterface` | `ifaces` | every listener/plugin body and helper |
 | `BankBoothListener` (use-quickly/bank, use, collect, the note conversion and the banker search), `BankChestListener`, `BankDepositBoxListener`, `LookAtOptionPlugin`, `SearchOptionPlugin`, `LadderManagingPlugin` | `scenery` | every body (the ladder handler calls the native `climb`) |
 | `NPCDepositListener`, `DummyAttackPlugin` | `npc` | both bodies |
 | `ClimbActionHandler` (climbLadder, getDestination with its private four-direction search, climb and its pulse, getLadder, findLadder, isLadder), `ClimbDialogue`, `SpecialLadders` | `climb`, `special_ladders` | every body; the SpecialLadders table (60 constants with their diary and Zogre achievement overrides, first constant per location wins) is written from the unchanged enum by `oracle/global-handlers/port_special_ladders.py` (`--check` compares it) |
@@ -105,6 +105,18 @@ Already native elsewhere and not repeated here: `TradeInterfacePlugin`
   `getExtension<WeaponInterface>` then fails the cast. The world map hash reads
   the location three times.
 - TeleotherInterface answers `interfaceManager.close()`'s result.
+- MysticStaffEnchantInterface (332) calls getItemName twice for its "a/an"
+  message, closes the interface only once the battlestaff is there, and
+  removes the staff before the coins (a failed staff removal stops before
+  the coins; a failed coin removal keeps the staff gone, as in the
+  original). `rs09-server --world` registers it (with the GHost services
+  inInventory, removeItem/addItem on the inventory and getItemName), but
+  nothing opens 332 there yet: the original opens it only from
+  ThormacDialogue's post-Scorpion-Catcher branch, which is not ported (its
+  content-kit port needs Quests.SCORPION_CATCHER, getQuestStage,
+  InterfaceManager.openComponent and an SCThormacDialogue stand-in), and
+  ConfigCommandSet's `::iface` is not ported either; so there is no
+  live_world scenario for it.
 - The banker search: the first NPC found in the four directions ends the
   linear search even when it is no banker; the square search builds
   `Location(x, y)` on plane 0.
@@ -197,13 +209,13 @@ core.api.Container, IfaceSettingsBuilder, ClimbActionHandler,
 SpecialLadders, LadderAchievementCheck and Direction. Original text inserted at
 generation time: the WeaponInterfaces constants with their component ids, the
 SpellBook constants, the PrayerType and DiaryType constant names, the Skills
-ids, `StringUtils.formatDisplayName` and `ContentAPI.restrictForIronman`.
+ids, `StringUtils.formatDisplayName` and `isPlusN` and `ContentAPI.restrictForIronman`.
 Everything else is a recording adapter answering from the case; the adapters'
 fields are named apart from the getters' Kotlin properties.
 
-`fixtures/global-handlers/oracle.jsonl`: 1,766 cases (629 designed, 1,137
-with one recorded call failing in turn), 3,558 operations, 28,091 recorded
-calls, in 40 groups (registration, each listener, the login plugin, every
+`fixtures/global-handlers/oracle.jsonl`: 1,847 cases (649 designed, 1,198
+with one recorded call failing in turn), 3,720 operations, 28,484 recorded
+calls, in 41 groups (registration, each listener, the login plugin, every
 SpecialLadders constant and the climbing geometry, re-entry hooks). The test replays every operation through the native bodies
 and registrations with a recording host that follows the adapters and
 compares the result, the error, every recorded call (registrations included,
