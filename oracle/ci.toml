@@ -1434,3 +1434,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/entrana/**",
 ]
+
+[[check]]
+name = "Reproduce original SlayerTowerPlugin and SlayerPlugin (slayer-entrances)"
+xtask = ["slayer-entrances-oracle", "--check"]
+inputs = [
+  "oracle/slayer-entrances/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/slayer-entrances/**",
+]

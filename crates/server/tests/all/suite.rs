@@ -502,6 +502,9 @@ pub mod skills;
 #[path = "../slayer.rs"]
 pub mod slayer;
 
+#[path = "../slayer_entrances.rs"]
+pub mod slayer_entrances;
+
 #[path = "../smelting.rs"]
 pub mod smelting;
 

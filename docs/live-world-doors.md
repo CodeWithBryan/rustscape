@@ -48,7 +48,8 @@ would give a player a quest door or a toll gate for free, so:
   content this world does install never reaches the refusal: a listener
   runs before any option handler, and a handler on a definition (the
   thieving chests, the lock-picked doors, the guild doors of
-  docs/guild-doors.md and every other scenery 1530, which WarriorsGuild
+  docs/guild-doors.md, the Slayer Tower doors of
+  docs/slayer-entrances.md and every other scenery 1530, which WarriorsGuild
   handles) wins over the default in the option registry, so the table
   keeps the original's registrations while the live world installs them.
 

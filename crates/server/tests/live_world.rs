@@ -1974,6 +1974,7 @@ async fn drive(
                 "ingredients" => ingredients_scenario(address, saves).await,
                 "groundfire" => ground_fire_scenario(address, saves).await,
                 "ourania" => ourania_scenario(address, saves).await,
+                "slayerentrances" => slayer_entrances_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -28125,6 +28126,41 @@ async fn ourania_scenario(address: std::net::SocketAddr, saves: &std::path::Path
 const OURANIA_UP: [i32; 2] = [3271, 4862];
 /// The law ruins on Entrana (2459, whose child for the player is 7117).
 const LAW_RUIN: [i32; 2] = [2857, 3380];
+
+/// SlayerTowerPlugin and SlayerPlugin (docs/slayer-entrances.md):
+/// `towerdoor` opens the Slayer Tower's door (the statues swap). The
+/// caves' exits (23157, 23158, 15811, 15812) and the trapdoor ladder 8785
+/// are not in the start-up world's map, and the spade's dig option
+/// (SpadeDigOptionPlugin) is not bound, so no live check reaches them or
+/// the Bryne digs.
+async fn slayer_entrances_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let players = players.as_path();
+    let none = |_: &mut Value| {};
+    // The tower door: through it, the statues swapped (5117 and 5116).
+    let door = SLAYER_TOWER_DOOR;
+    let outside = [door[0], door[1] - 1, 0];
+    let mut tower =
+        ingredient_attempt(address, players, "towerdoor", outside, &[], none, &[], &[]).await;
+    tower
+        .send(scenery_option(1, SLAYER_TOWER_DOOR_ID, door[0], door[1]))
+        .await;
+    tower
+        .until_pinging(Duration::from_secs(20), "inside the tower", |c| {
+            c.position()[1] >= door[1]
+        })
+        .await;
+    eprintln!(
+        "towerdoor walked through the Slayer Tower door to {:?}",
+        tower.position()
+    );
+    tower.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The Slayer Tower's front door (4487; 4490 is its other leaf) and its
+/// tile.
+const SLAYER_TOWER_DOOR_ID: i32 = 4487;
+const SLAYER_TOWER_DOOR: [i32; 2] = [3428, 3535];
 
 /// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of
 /// charos) opens the Canifis trapdoor and is turned away by the werewolf

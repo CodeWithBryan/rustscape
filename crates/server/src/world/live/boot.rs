@@ -665,6 +665,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_guild_doors()?;
     live.define_champions_guild_door()?;
     live.install_ingredients()?;
+    live.install_slayer_entrances()?;
     live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;

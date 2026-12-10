@@ -1203,6 +1203,13 @@ impl player_walk::Services for WalkHost<'_> {
                     let side = super::items::doors::Side { state, host: self };
                     return super::items::guild_doors::destination(side, guild, mover, &object);
                 }
+                // SlayerPlugin.getDestination (the brine rat cave's exits);
+                // SlayerTowerPlugin has none (world::slayer_entrances).
+                super::scenery::SceneryPlugin::SlayerEntrance(class) => {
+                    let node = super::items::slayer_entrances::node_of(&object);
+                    return Ok(crate::world::slayer_entrances::destination(class, &node)
+                        .map(|[x, y, z]| doors::Location::new(x, y, z)));
+                }
                 // DoorManagingPlugin.getDestination: DoorActionHandler's
                 // side of a wall-shaped scenery, null for any other.
                 super::scenery::SceneryPlugin::Door => {

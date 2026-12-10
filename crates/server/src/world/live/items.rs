@@ -93,6 +93,7 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
 pub mod smithing;

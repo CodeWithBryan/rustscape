@@ -1962,6 +1962,13 @@ reach with `dev = false`.
   replayed against the JVM corpus `fixtures/thieving-doors`, the live
   binding is not): PickableDoorHandler's "pick-lock" and "open" on its
   28 door definitions, with `handleAutowalkDoor` over the door binding.
+  The Slayer Tower doors and the slayer dungeon entrances are installed
+  (`items/slayer_entrances.rs` over `world/slayer_entrances.rs`,
+  docs/slayer-entrances.md; the library is replayed against the JVM corpus
+  `fixtures/slayer-entrances`, the live binding is not): SlayerTowerPlugin's
+  and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
+  actions (registered; the spade's dig option that would run them,
+  SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
   The guild doors are installed (`items/guild_doors.rs` over
   `world/guild_doors.rs`, docs/guild-doors.md; the library is replayed
   against the JVM corpus `fixtures/guild-doors`, the live binding is not):

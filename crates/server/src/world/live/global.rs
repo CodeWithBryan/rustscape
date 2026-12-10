@@ -2144,6 +2144,15 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // SlayerTowerPlugin's and SlayerPlugin's handle(player, node, option).
+                super::scenery::SceneryPlugin::SlayerEntrance(class) => {
+                    match call.target.as_ref() {
+                        Some(object) => self
+                            .slayer_entrance_handle(&p, class, object)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                        None => Err(Error::Null),
+                    }
+                }
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self

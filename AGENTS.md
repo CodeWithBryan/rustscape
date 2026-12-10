@@ -232,6 +232,7 @@ list of what else to run.
 | Region queries | `world/region_queries.rs` | [docs/region-queries.md](docs/region-queries.md) | `suite::region_queries::`, `region-queries-oracle` |
 | Doors | `world/doors.rs` | [docs/doors.md](docs/doors.md) | `suite::doors::`, `doors-oracle` |
 | Guild doors (Mining, Fishing, Cooking, Ranging, Wizards', Warriors', Heroes' and Champions' guilds) | `world/guild_doors.rs`, `world/live/items/guild_doors.rs` | [docs/guild-doors.md](docs/guild-doors.md) | `suite::guild_doors::`, `guild-doors-oracle` |
+| Slayer Tower doors and slayer dungeon entrances (SlayerTowerPlugin, SlayerPlugin) | `world/slayer_entrances.rs`, `world/live/items/slayer_entrances.rs` | [docs/slayer-entrances.md](docs/slayer-entrances.md) | `suite::slayer_entrances::`, `slayer-entrances-oracle`, live_world `slayerentrances` |
 | Raw ingredients (soft clay, field picking, windmills) | `world/ingredients.rs`, `world/live/items/ingredients.rs` | [docs/ingredients.md](docs/ingredients.md) | `suite::ingredients::`, `ingredients-oracle`, live_world `ingredients` |
 | Scenery click dispatch and approach | `world/scenery_action.rs`, `world/scenery_options.rs` | [docs/scenery-actions.md](docs/scenery-actions.md) | `suite::scenery_action::`, `suite::scenery_options::`, `scenery-action-oracle` |
 | Entity regions | `world/entity_regions.rs` | [docs/entity-regions.md](docs/entity-regions.md) | `suite::entity_regions::`, `entity-regions-oracle` |
