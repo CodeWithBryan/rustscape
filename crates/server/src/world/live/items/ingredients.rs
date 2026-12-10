@@ -43,7 +43,7 @@ use rs09_protocol::game::updates;
 
 /// SoftclayPlugin's handler id in this world (`UseWithHandler.handle`,
 /// super::milking's `use_handler_handle`).
-pub const SOFTCLAY_HANDLER: usize = 35;
+pub const SOFTCLAY_HANDLER: usize = 36;
 
 /// The FieldPickingPlugin object on the scenery definitions.
 #[derive(Clone, Copy, Debug)]

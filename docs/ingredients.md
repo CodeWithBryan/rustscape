@@ -63,7 +63,7 @@ the flour bin).
 ## Live world
 
 `world/live/items/ingredients.rs`: at boot, when scan.initializable names the class, SoftclayPlugin's handler
-(`use_handlers`, handler id 35, reached through `UseWithHandler.run`'s item-on-item pulse) and FieldPickingPlugin on
+(`use_handlers`, handler id 36, reached through `UseWithHandler.run`'s item-on-item pulse) and FieldPickingPlugin on
 the 64 definition keys (a handler on a definition comes before the generic options); when scan.contentInterfaces names
 MillingListener, its two interactions as `defineInteraction` metadata (executed by the player's script processor,
 `Interaction::Milling` in world/live/scripts.rs, as the gathering listeners are) and its two use-with lambdas. The
