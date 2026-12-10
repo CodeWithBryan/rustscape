@@ -12,6 +12,7 @@
 pub mod burden;
 pub mod creation;
 pub mod data;
+pub mod dialogues;
 pub mod incubator;
 pub mod pets;
 pub mod specials;

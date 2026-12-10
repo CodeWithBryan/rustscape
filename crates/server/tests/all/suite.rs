@@ -544,6 +544,9 @@ pub mod startup;
 #[path = "../summoning.rs"]
 pub mod summoning;
 
+#[path = "../summoning_dialogues.rs"]
+pub mod summoning_dialogues;
+
 #[path = "../teleport.rs"]
 pub mod teleport;
 
