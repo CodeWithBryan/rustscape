@@ -37,9 +37,10 @@
 //!   when a player's viewport reaches it; no player exists during start-up.
 //! - `interactPlugin.setDefault()`: not bound for NPCs (NPC option handlers
 //!   are class-scan content); counted as a gap per NPC.
-//! - `configure()`: the bonus index, protect style, attack style and combat
-//!   style. The magic autocast spell (`DefaultCombatSpell`, `SpellBook`) and
-//!   `Tasks.forId` (slayer content) are not ported; counted as gaps.
+//! - `configure()`: the bonus index, protect style, attack style, combat
+//!   style and, for a magic NPC, its spells ([`NpcSpell`]: a new
+//!   `DefaultCombatSpell`, then the `spell_id` configuration's modern spell).
+//!   `Tasks.forId` (slayer content) is not ported; counted as a gap.
 //! - `setDefaultBehavior()`: `npc_behaviour::set_default_behaviour`.
 //! - `behavior.onCreation`: the NPC's behaviour (the default one does nothing).
 use super::generators::WorldGenerators;
@@ -96,6 +97,36 @@ pub struct Properties {
     pub attack_style_bonus: Option<i32>,
     /// `combatPulse.style`, from the `combat_style` configuration.
     pub combat_style: Option<Property>,
+    /// `properties.spell`: the spell the NPC casts once (`spell_id`).
+    pub spell: Option<NpcSpell>,
+    /// `properties.autocastSpell`: the NPC's magic attack.
+    pub autocast: Option<NpcSpell>,
+}
+
+/// A combat spell object an NPC's properties hold. The live world's spell
+/// registry (world/live/magic.rs) owns the objects; this names one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NpcSpell {
+    /// `new DefaultCombatSpell(this)`, made by `configure()`. Each
+    /// `configure` makes a new object: the number tells them apart (the
+    /// live world builds it from the NPC's magic animation and combat
+    /// graphics when it is first read).
+    Default(u32),
+    /// `SpellBook.<book>.getSpell(button)`: a registered combat spell.
+    Book(crate::world::spells::SpellBook, i32),
+}
+
+/// `(CombatSpell) SpellBook.MODERN.getSpell(button)`: a registered combat
+/// spell, null, or a ClassCastException (`Type`) for another registered
+/// spell.
+pub fn modern_combat_spell(button: i32) -> npc_init::Result<Option<NpcSpell>> {
+    use crate::world::player_tabs::weapon::Lookup;
+    let book = crate::world::spells::SpellBook::Modern;
+    match crate::world::live::magic::autocast_lookup(book, button) {
+        Ok(Lookup::Combat(_)) => Ok(Some(NpcSpell::Book(book, button))),
+        Ok(Lookup::None) => Ok(None),
+        _ => Err(npc_init::Error::Type),
+    }
 }
 
 /// One NPC of the start-up world.
@@ -122,7 +153,6 @@ pub struct Unported {
     pub zone_updates: u32,
     pub interact_defaults: u32,
     pub slayer_tasks: u32,
-    pub magic_autocasts: u32,
     /// `SkillRestore`, the automatic timer without a native port.
     pub skill_restore_timers: u32,
 }
@@ -140,6 +170,9 @@ pub struct Npcs {
     pub prototypes: Vec<Prototype>,
     roots: BTreeMap<Node, NodeHandle>,
     pub unported: Unported,
+    /// The `DefaultCombatSpell` objects `configure()` made (the next one's
+    /// number, [`NpcSpell::Default`]).
+    pub default_spells: u32,
 }
 impl Npcs {
     pub fn new() -> Result<Self, String> {
@@ -152,6 +185,7 @@ impl Npcs {
             prototypes: Vec::new(),
             roots: BTreeMap::new(),
             unported: Unported::default(),
+            default_spells: 0,
         })
     }
     /// Gives up the start-up's own handle of `node` (its root), so the node
@@ -206,14 +240,14 @@ fn class_error(e: nc::Error) -> npc_init::Error {
 
 /// The AbstractNPC classes the start-up world registers: those whose
 /// construction and `init` it can answer. `BankerNPC.init` looks for a bank
-/// booth with `getScenery` and `DarkWizardNPC.init` sets an autocast spell;
-/// the start-up world holds neither region objects nor spells, so those two
-/// stay unregistered here (their NPCs are base NPCs, as before) and are
-/// named as gaps by the class scan step. The dragon classes of
+/// booth with `getScenery`; the start-up world holds no region objects, so
+/// it stays unregistered here (its NPCs are base NPCs, as before) and is
+/// named as a gap by the class scan step. `DarkWizardNPC.init` and
+/// `InfernalMageNPC.init` set their autocast spell as an [`NpcSpell`]. The dragon classes of
 /// `world::dragonfire::dragons` (one `WorldClass` with this slice) construct
 /// plain dragons: their combat action and static dragonfire are made by a
 /// combat world (docs/dragonfire.md).
-pub const STARTUP_NPC_CLASSES: [WorldClass; 12] = [
+pub const STARTUP_NPC_CLASSES: [WorldClass; 14] = [
     WorldClass::Npc(Class::Shop),
     WorldClass::Npc(Class::Cow),
     WorldClass::Npc(Class::Duck),
@@ -222,6 +256,8 @@ pub const STARTUP_NPC_CLASSES: [WorldClass; 12] = [
     WorldClass::Npc(Class::Monk),
     WorldClass::Npc(Class::HighwayMan),
     WorldClass::Npc(Class::IceGiant),
+    WorldClass::Npc(Class::DarkWizard),
+    WorldClass::Npc(Class::InfernalMage),
     WorldClass::Dragon(DragonClass::Chromatic),
     WorldClass::Dragon(DragonClass::Metal),
     WorldClass::Dragon(DragonClass::Brutal),
@@ -667,7 +703,23 @@ impl npc_init::Context for Init<'_> {
             row.properties.combat_style = Some(style);
         }
         if magic {
-            self.npcs.unported.magic_autocasts += 1;
+            // setAutocastSpell(new DefaultCombatSpell(this)), then the
+            // spell_id configuration's modern spell as both spells.
+            self.npcs.default_spells = self.npcs.default_spells.wrapping_add(1);
+            let made = NpcSpell::Default(self.npcs.default_spells);
+            let spell = match self.config(n, "spell_id")? {
+                None | Some(Property::Null) => -1,
+                Some(Property::Int(v)) => v,
+                _ => return Err(npc_init::Error::Type),
+            };
+            let row = self.row_mut(n)?;
+            row.properties.autocast = Some(made);
+            if spell != -1 {
+                let spell = modern_combat_spell(spell)?;
+                let row = self.row_mut(n)?;
+                row.properties.spell = spell;
+                row.properties.autocast = spell;
+            }
         }
         // task = Tasks.forId(getId()).
         self.npcs.unported.slayer_tasks += 1;
@@ -745,9 +797,26 @@ impl npc_spawns::Context for Init<'_> {
         {
             Some(Class::Shop) => nc::Factory::set_walks(self, n, true)
                 .map_err(|e| npc_spawns::Error::Binding(e.to_string())),
-            Some(class @ (Class::Banker | Class::DarkWizard)) => Err(npc_spawns::Error::Binding(
-                format!("{} is not registered in the start-up world", class.name()),
-            )),
+            Some(Class::DarkWizard) => {
+                // getCombatPulse().setStyle(MAGIC); setDefault().
+                let id = self.row(*n).map_err(binding)?.id;
+                let spell = modern_combat_spell(if id == 172 { 6 } else { 4 })
+                    .map_err(|_| npc_spawns::Error::Type)?;
+                let row = self.row_mut(*n).map_err(binding)?;
+                row.properties.combat_style = Some(Property::CombatStyle(PropertyStyle::Magic));
+                row.properties.autocast = spell;
+                Ok(())
+            }
+            Some(Class::InfernalMage) => {
+                let spell = modern_combat_spell(nc::classes::INFERNAL_MAGE_SPELL)
+                    .map_err(|_| npc_spawns::Error::Type)?;
+                self.row_mut(*n).map_err(binding)?.properties.autocast = spell;
+                Ok(())
+            }
+            Some(class @ Class::Banker) => Err(npc_spawns::Error::Binding(format!(
+                "{} is not registered in the start-up world",
+                class.name()
+            ))),
             _ => Ok(()),
         }
     }

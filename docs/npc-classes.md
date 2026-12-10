@@ -15,7 +15,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   --check` with Python/JDK 11, plus the startup (its `npcs.subclasses`
   check needs runs/startup-loaders-oracle/template), npc_init, npc_behaviour,
   npc_walk, npc_render, npc_death, drop_tables, shops, global_handlers and
-  interaction_listeners suites. Preserve the 815 cases. Keep newInstance's
+  interaction_listeners suites. Preserve the 831 cases. Keep newInstance's
   class identity (JDK 11's cached simple name: the same class replaces
   silently, another class keeps the id and logs once per id), the
   constructors' setWalks (and Guard's/DarkWizard's setAggressive),
@@ -30,8 +30,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   default; the banker conversation (ported as world/dialogue_dsl's
   `banker::talk_to`), random event, holiday, barcrawl and gnome cooking
   content are named services. The
-  start-up world registers only STARTUP_NPC_CLASSES (not BankerNPC or
-  DarkWizardNPC: no region objects or spells there); `rs09-server --world`
+  start-up world registers only STARTUP_NPC_CLASSES (not BankerNPC: no
+  region objects there; DarkWizardNPC and InfernalMageNPC set their
+  autocast spell as `startup::npcs::NpcSpell` data); `rs09-server --world`
   installs `classes` (init, tick, finalize_death through
   npc_death::task_stop_with, on_attack, on_impact, swing_handler with
   MonkNPC's CombatAction; world/live/subclasses.rs), not the listeners,
@@ -70,6 +71,7 @@ that class in `classes` (`init`, `tick`, `tick_actions`, `finalize_death`,
 | `GuardNPC` | `Abstract for Class` | `setAggressive(false)` in both constructors |
 | `MonkNPC` | `classes::swing_handler`, `monk_swing` | the static `CombatAction` (one object for every monk): heal 2, animation 709, next attack 4 and `-1` when hurt and `randomize(10) < 2`, else the melee swing |
 | `DarkWizardNPC` | `classes::init`, `classes::on_impact` | the prototype's `setAggressive(true)`, the magic style and default spell (6 for 172, 4 for 174), the switch with `random(6) > 4` and `random(2)` over `SPELLS`, the `(CombatSpell)` cast |
+| `InfernalMageNPC` (content/global/skill/slayer) | `classes::init` | `super.init()`, then `SpellBook.MODERN.getSpell(8)` (Fire Strike) as the autocast spell, the `(CombatSpell)` cast; ids `Tasks.INFERNAL_MAGES.getNpcs()` (1643-1647) |
 | `BankerNPC` | `banker` | the three listeners, the destination override (ogress, Magnus, 6532-6535 by direction, the booth search for a BankerNPC), `init`'s booth search (south, west, north, east), the companion's Lunar Isle rule, Odovacar's fee, `attemptBank`/`attemptCollect` |
 | `NPCTalkListener` | `talk` | the barcrawl handler (with `BarcrawlType.forId`) and the catch-all handler: random event and holiday NPCs, the holiday extra NPC, `facing_booth`, the combat refusals, gnome cooking deliveries (with `GnomeCookingJob`), the NPC's dialogue |
 | `IdleAbstractNPC` | `idle` | `handleTickActions`, `isAttackable`, `inDisturbingRange`, `canDisturb`, `disturb`, `goIdle`, the fields' initial values |
@@ -129,7 +131,8 @@ than reading the field (`getMovementDestination`).
 `startup::npcs` joins the registry to `npc_init::create`: the class scan
 (`ClassScanner.loadSideEffectfulPlugins`) constructs the prototypes of the
 classes in `STARTUP_NPC_CLASSES` (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC,
-MonkNPC, HighwayManNPC, IceGiantNPC: `NPC(id, null)` with its definition
+MonkNPC, HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC:
+`NPC(id, null)` with its definition
 lookups) and registers their ids; `NPCSpawner`'s `NPC.create` answers
 `AbstractNPC.forId` from that registry, constructs the class over a canonical
 NPC tagged with it, and runs the class's own `init` statements after
@@ -137,10 +140,12 @@ NPC tagged with it, and runs the class's own `init` statements after
 class, the spawner NPCs the native start-up constructs as that class are
 exactly the ones the original constructed as it (count and ids, from
 `fixtures/startup-draws`), and every other boot-record comparison is
-unchanged. `BankerNPC` (whose `init` needs the scenery of loaded regions) and
-`DarkWizardNPC` (an autocast spell) are not registered in the start-up world,
-whose regions hold no objects yet; their NPCs stay base NPCs there and the
-class scan step names them as gaps.
+unchanged. `BankerNPC` (whose `init` needs the scenery of loaded regions) is
+not registered in the start-up world, whose regions hold no objects yet; its
+NPCs stay base NPCs there and the class scan step names it as a gap.
+DarkWizardNPC's and InfernalMageNPC's `init` (the magic style, the
+autocast spell) write `NpcSpell`s on the NPC's row; the live world's spell
+registry casts them (docs/spells.md, "NPC casters").
 
 ## How the live world installs it
 
@@ -184,8 +189,8 @@ adapters' fields are named apart from the getters' Kotlin properties. The
 clock IdleAbstractNPC reads itself is recorded relative to it, in whole
 seconds.
 
-`fixtures/npc-classes/oracle.jsonl`: 815 cases (218 designed, 597 with one
-recorded call failing in turn), 2,178 operations, 5,026 recorded calls, in
+`fixtures/npc-classes/oracle.jsonl`: 831 cases (224 designed, 607 with one
+recorded call failing in turn), 2,228 operations, 5,116 recorded calls, in
 12 groups (registration, create, init, tick, death, attacked, impact, swing,
 talk, banker, idle, handlers). The test replays every operation through the
 native bodies and registrations with a recording host that follows the
@@ -232,8 +237,8 @@ HairCutPlugin's `isWalk`): every one fails the replay.
   `CowMilkingPlugin` and `DecantListener` are `world::creatures`
   (docs/equipment-registers.md); `QuestTabUtils.showRequirementsInterface`
   is not ported in this pass.
-- The start-up world registers BankerNPC and DarkWizardNPC only once its
-  regions hold objects and spells (see above); NPCTalkListener, BankerNPC's
+- The start-up world registers BankerNPC only once its regions hold
+  objects (see above); NPCTalkListener, BankerNPC's
   listeners and the two option handlers are not registered there (the
   start-up world has no InteractionListeners registry).
 - `rs09-server --world` installs `classes` only (see above); the

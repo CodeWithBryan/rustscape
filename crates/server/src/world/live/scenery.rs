@@ -138,6 +138,8 @@ pub enum SceneryPlugin {
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
     TrainingRoom,
+    /// SpiritKyattOptionPlugin's scenery options (super::familiars::dialogues).
+    KyattOption,
     /// HunterTracking's subclasses (super::items::tracking).
     Tracking(crate::world::hunter::tracking::Kind),
     /// PortalOptionPlugin (super::house).
@@ -188,6 +190,7 @@ impl SceneryPlugin {
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
+            Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
             Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
             Self::HousePortal => super::house::PORTAL_CLASS,
             Self::HouseBuild => super::furnish::BUILD_CLASS,
@@ -222,6 +225,7 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
@@ -262,6 +266,7 @@ impl SceneryPlugin {
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
@@ -305,6 +310,7 @@ impl SceneryPlugin {
             | Self::Hunter
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Tracking(_)
             | Self::HousePortal
             | Self::HouseBuild
@@ -446,6 +452,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::TrainingRoom);
+        }
+        if handler
+            .value::<super::familiars::dialogues::KyattPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::KyattOption);
         }
         if handler.value::<super::house::PortalPlugin>().is_some() {
             return Ok(SceneryPlugin::HousePortal);
