@@ -51,6 +51,11 @@ UNMODIFIED = [
     "content/global/handlers/item/withitem/OilFishingRodListener.kt",
     "content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java",
     "content/global/handlers/item/GodswordDismantlePlugin.java",
+    "content/global/handlers/item/withitem/FirelighterPlugin.java",
+    "content/global/handlers/item/withitem/LavaScalePlugin.java",
+    "content/global/handlers/item/withitem/PoisonedWeaponListeners.kt",
+    "core/api/ApiExtensions.kt",
+    "content/global/handlers/item/withitem/ImpJarCreatePlugin.java",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -125,7 +130,14 @@ SCOPE = (
     "case's `levels`) and the player's Animator are adapters, and the driver's `useItem` looks the pair up as "
     "InteractionListeners.run does (as registered, else flipped). GodswordHiltAttachPlugin and GodswordDismantlePlugin "
     "are compiled unchanged; the inventory's containsItem, replace (the case's `slots`: an event item is its slot's "
-    "object when the slot holds its id), update, getNew and freeSlot, and ItemDefinition's handler map are adapters."
+    "object when the slot holds its id), update, getNew and freeSlot, and ItemDefinition's handler map are adapters. "
+    "FirelighterPlugin and LavaScalePlugin (with the AntifireMakePlugin its newInstance defines through the "
+    "ClassScanner.definePlugin adapter) are compiled unchanged; RandomFunction.random(a, b) answers the case's `rolls`, "
+    "and getAmount and sendMessages are adapters. Events with an amount of 0 are not exercised. "
+    "PoisonedWeaponListeners is compiled unchanged with core/api/ApiExtensions.kt (its Collection<IntArray>.toIntArray); "
+    "addItemOrDrop is recorded only (its stack split and ground drop are not modelled). "
+    "ImpJarCreatePlugin is compiled unchanged; getVarp/setVarp (the case's `varp`), the inventory's replace(item, slot) "
+    "and UseWithHandler.getValidChildren (5908's cache children 5909 and 5910, declared) are adapters."
 )
 
 

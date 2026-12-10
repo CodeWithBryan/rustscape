@@ -51,6 +51,12 @@ public final class Player extends Entity {
     public core.game.world.map.Location getLocation() { return new core.game.world.map.Location(0, 0, W.state.get("z") == null ? 0 : W.number("z")); }
     public PacketDispatch getPacketDispatch() { return packets; }
     public void sendMessage(String message) { W.emit("sendMessage", message); }
+    @SuppressWarnings("unchecked")
+    public void sendMessages(String... messages) {
+        org.json.simple.JSONArray list = new org.json.simple.JSONArray();
+        for (String m : messages) list.add(m);
+        W.emit("sendMessages", list);
+    }
     /** Adapter: the declared inventory, a map of amounts. */
     public static final class Inventory {
         /** At least the amount held. */
@@ -124,6 +130,18 @@ public final class Player extends Entity {
             boolean space = !Boolean.FALSE.equals(W.state.get("space"));
             W.emit("hasSpaceFor", item.getId(), item.getAmount(), space);
             return space;
+        }
+        /** replace(item, slot): fired; a slot outside the 28 throws. */
+        public Item replace(Item item, int slot) {
+            if (slot < 0 || slot >= 28) throw new ArrayIndexOutOfBoundsException(slot);
+            W.emit("replaceSlot", item.getId(), slot);
+            return null;
+        }
+        /** The amount held of the item's id. */
+        public int getAmount(Item item) {
+            int amount = item == null ? 0 : W.amount(item.getId());
+            W.emit("getAmount", item == null ? 0 : item.getId(), amount);
+            return amount;
         }
         /** The case's declared answer. */
         public int freeSlots() { int free = W.number("free"); W.emit("freeSlots", free); return free; }

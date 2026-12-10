@@ -1265,6 +1265,7 @@ impl super::super::host::Live {
                     w::WATERMELON_CLASS,
                     w::HAY_SACK_CLASS,
                     w::OIL_ROD_CLASS,
+                    w::POISON_CLASS,
                 ]
                 .contains(&name)
                 {

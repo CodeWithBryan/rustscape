@@ -127,7 +127,11 @@ impl Live {
             super::skill_items::PICKAXE_REPAIR_HANDLER
             | super::skill_items::GRANITE_HANDLER
             | super::skill_items::ECTOPLASM_HANDLER
-            | super::skill_items::GODSWORD_HILT_HANDLER => {
+            | super::skill_items::GODSWORD_HILT_HANDLER
+            | super::skill_items::FIRELIGHTER_HANDLER
+            | super::skill_items::LAVA_SCALE_HANDLER
+            | super::skill_items::ANTIFIRE_HANDLER
+            | super::skill_items::IMP_JAR_HANDLER => {
                 Some(self.skill_item_handle(handler, player, event).map_err(bind))
             }
             // SmithingPlugin.handle.

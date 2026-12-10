@@ -85,6 +85,36 @@ what must be preserved.
   always, ignores a negative slot or a slot holding another id
   (`getNew(slot)`, which throws past the container), needs one free slot
   and adds the blade and the hilt in one `add(...)` whatever it answers.
+- FirelighterPlugin takes the lighter from whichever item is not the logs
+  (`FireLighter.forLighter`'s null, a NullPointerException, for a pair
+  without a lighter), removes the lighter and the logs in one
+  `remove(...)` (each removal tried) and adds the coloured logs only when
+  both went. LavaScalePlugin adds `RandomFunction.random(3, 6)` shards (3
+  to 5) and answers true always; the AntifireMakePlugin its `newInstance`
+  defines (keyed by the shards, allowed nodes the four antifire doses)
+  upgrades every potion of the used-with dose at once (`getReq`: 4, 3, 2
+  or 1 shards a potion, 4 for any other id), removing shards and potions
+  whatever that answers, and gives 27.5 Herblore experience per shard.
+- PoisonedWeaponListeners poisons at most 5 of the base (`min(5,
+  amount)`), the product chosen by the poison's index (p, p+, p++);
+  only when that removal succeeds does it remove the poison (whatever
+  that answers), add the product and the vial with `addItemOrDrop` and
+  send "You poison the {name}." (the name lowercased; a null name throws
+  after the additions). The cleaning cloth turns at most 5 poisoned items
+  back into their base whatever the removal answers, and answers false
+  for an item of no set.
+- ImpJarCreatePlugin answers true always. On a scenery (its keys are the
+  children of the still's wrapper 5908, live from the scenery definition,
+  and the still 5909) only the lamps, swamp tar, imp repellent and the
+  butterfly jar do anything, by the still's varp 425 (0 empty, 32 lamp
+  oil, 64 repellent): the repellent and the jar replace the item in the
+  event item's slot (`replace(item, slot)`, fired; a slot outside the
+  inventory throws), the tar is removed, a lamp is filled only while any
+  of the four unlit lamps is held (not necessarily the used one). On an
+  item: a sieve (6097) as the used-with item makes anchovy oil from 8
+  paste and a vial; anchovy oil as the used item on a flower removes the
+  flower with the event's amount and puts the repellent in the oil's
+  slot. Every other pair does nothing.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -111,6 +141,9 @@ what must be preserved.
 | `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
 | `content/global/handlers/item/withitem/CalquatKeg.kt`, `WatermelonOnSack.kt`, `HaySackOnSpear.kt`, `OilFishingRodListener.kt` | `withitem::{calquat, watermelon, hay_sack, oil_rod, snail}`, `withitem::ItemPulse` | each `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), the oil and snail pulses on the player's pulse manager (`run_ecto_pulse`, delay 1) |
 | `content/global/handlers/item/withitem/GodswordHiltAttachPlugin.java`, `content/global/handlers/item/GodswordDismantlePlugin.java` | `godsword::{attach, dismantle}`, `HILTS`, `BLADE`, `GODSWORDS` | `UseWithHandler` on the blade 11690 (ITEM_TYPE), allowed nodes the four hilts, handler id 63, the event's item objects compared by identity; "option:dismantle" put on the four godswords' definitions (`GodswordDismantle`, items.rs) |
+| `content/global/handlers/item/withitem/FirelighterPlugin.java`, `LavaScalePlugin.java` (with its `AntifireMakePlugin`) | `usewith::{firelighter, lava_scale, antifire}`, `LIGHTERS`, `ANTIFIRES` | `UseWithHandler`s on the five lighters (allowed node the logs, handler id 64), the pestle and mortar 233 (allowed node the scale, 65) and the shards 14768 (allowed nodes the doses, 66), registered at LavaScalePlugin's place in the scan |
+| `content/global/handlers/item/withitem/PoisonedWeaponListeners.kt` | `withitem::{poison, clean}`, `POISON_SETS` | both `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), `addItemOrDrop` through the ported ContentAPI |
+| `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -179,6 +212,20 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   messages. `hiltman` uses the Armadyl hilt on the godsword blade ("an
   Armadyl godsword"), dismantles it (its third option) into blade and
   hilt, and uses the blade on the hilt for the godsword again.
+  `lavaman` uses the red firelighter on logs (red logs) and logs on the
+  green firelighter (green logs). LavaScalePlugin and AntifireMakePlugin
+  are bound but not played live: the lava scale 14695, its shards 14768
+  and the extended antifires (14753-14759) are past this cache's item
+  definitions, so `Container.parse` drops them from a save (the part
+  checks the scale it saves is not held) and nothing in the world gives
+  them; their branches are the corpus's only.
+  `poisoner` uses weapon poison on ten bronze arrows (five poisoned, the
+  vial back, the message), then the cleaning cloth on them (the five
+  arrows back).
+  `impjarman` uses eight anchovy paste on the sieve with a vial (anchovy
+  oil), then the oil on flowers (the imp repellent in the oil's slot). The
+  lamp oil still is not played live (its object's place is not looked up
+  here): the still branches are the corpus's only.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

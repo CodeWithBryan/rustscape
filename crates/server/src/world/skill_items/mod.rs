@@ -9,8 +9,9 @@
 //! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
 //! worship ([`ecto`]), `SpiritShieldBlessListener` ([`spirit_shield`]),
 //! the ghost disciple's `GhostDiscipleDialogue` and `TokenCollectOption`
-//! ([`ghost`]), small item-on-item listeners ([`withitem`]) and the
-//! godsword's hilts ([`godsword`]).
+//! ([`ghost`]), small item-on-item listeners ([`withitem`]), the
+//! godsword's hilts ([`godsword`]), the firelighter and lava scale
+//! plugins ([`usewith`]) and the imp jar plugin ([`impjar`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -24,8 +25,10 @@ pub mod ecto;
 pub mod ghost;
 pub mod godsword;
 pub mod granite;
+pub mod impjar;
 pub mod pickaxe;
 pub mod spirit_shield;
+pub mod usewith;
 pub mod withitem;
 
 /// A failure of a handler.
@@ -208,6 +211,21 @@ pub trait Host {
     fn slot_id(&mut self, slot: i32) -> Result<i32>;
     /// `player.inventory.freeSlot()`.
     fn free_slot(&mut self) -> Result<i32>;
+    /// `RandomFunction.random(a, b)`.
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32>;
+    /// `player.inventory.getAmount(Item(id))`.
+    fn inventory_amount(&mut self, id: i32) -> Result<i32>;
+    /// `player.sendMessages(messages...)`.
+    fn send_messages(&mut self, messages: &[&str]) -> Result<()>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)`.
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getVarp(player, id)`.
+    fn get_varp(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `setVarp(player, id, value, save)`.
+    fn set_varp(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
+    /// `player.inventory.replace(Item(id), slot)` (fired; a slot outside
+    /// the container throws).
+    fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

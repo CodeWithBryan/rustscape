@@ -36,8 +36,8 @@ use crate::{
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
         skill_items::{
-            Error, Host, Result, ammo, anvil, barb_spear, ecto, ghost, godsword, granite, pickaxe,
-            spirit_shield, withitem,
+            Error, Host, Result, ammo, anvil, barb_spear, ecto, ghost, godsword, granite, impjar,
+            pickaxe, spirit_shield, usewith, withitem,
         },
     },
 };
@@ -52,6 +52,12 @@ pub const GRANITE_HANDLER: usize = 61;
 pub const ECTOPLASM_HANDLER: usize = 62;
 /// GodswordHiltAttachPlugin's.
 pub const GODSWORD_HILT_HANDLER: usize = 63;
+/// FirelighterPlugin's, LavaScalePlugin's and its AntifireMakePlugin's.
+pub const FIRELIGHTER_HANDLER: usize = 64;
+pub const LAVA_SCALE_HANDLER: usize = 65;
+pub const ANTIFIRE_HANDLER: usize = 66;
+/// ImpJarCreatePlugin's.
+pub const IMP_JAR_HANDLER: usize = 67;
 
 /// GodswordDismantlePlugin, the godswords' "option:dismantle" handler.
 pub struct GodswordDismantle;
@@ -154,6 +160,8 @@ pub enum WithItem {
     HaySack,
     OilRod,
     Snail,
+    Poison,
+    Clean,
 }
 pub struct WithItemUse(pub WithItem);
 impl crate::world::component_objects::NativeObject for WithItemUse {}
@@ -605,6 +613,70 @@ impl Host for ItemHost<'_> {
         let player = &self.live.inner.canonical(&self.p).player;
         Ok(player.inventory().free_slot())
     }
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32> {
+        Ok(crate::world::drop_tables::random::random_range(
+            &mut self.live.inner.generators,
+            a,
+            b,
+        ))
+    }
+    fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+        // Container.getAmount(item): the same count by id.
+        self.amount_in_inventory(id)
+    }
+    fn get_varp(&mut self, id: i32) -> Result<i32> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::get_varp(ctx, owner, id)
+            })
+            .map_err(fail)
+    }
+    fn set_varp(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p.clone();
+        let set = self
+            .live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::set_varp(ctx, owner, id, value, save)
+            })
+            .map_err(fail);
+        self.live.inner.drain(&p);
+        set
+    }
+    fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()> {
+        let node = self.node();
+        let mut everyday = Everyday(Ctx(self.live));
+        let item = everyday.native(id, 1);
+        let done = everyday
+            .0
+            .with_container(
+                &node,
+                crate::world::packet_handlers::Container::Inventory,
+                |c, defs, ctx| c.replace(Some(&item), slot, true, defs, ctx),
+            )
+            .map_err(bind);
+        self.live.inner.drain(&self.p);
+        done.map(|_| ()).map_err(|_| Error::Index)
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        let node = self.node();
+        let done = crate::world::global_items2::Host::add_item_or_drop(
+            &mut Everyday(Ctx(self.live)),
+            &node,
+            id,
+            amount,
+        );
+        self.live.inner.drain(&self.p);
+        done.map_err(fail)
+    }
+    fn send_messages(&mut self, messages: &[&str]) -> Result<()> {
+        for m in messages {
+            self.live.inner.message(&self.p, m).map_err(fail)?;
+        }
+        Ok(())
+    }
     fn ecto_charges(&mut self) -> Result<i32> {
         self.live
             .inner
@@ -992,7 +1064,33 @@ impl Live {
     /// names it (the handlers in the scan's order).
     pub fn install_skill_items(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
-        let plugins: [PluginRow; 4] = [
+        let plugins: [PluginRow; 7] = [
+            (
+                usewith::FIRELIGHTER_CLASS,
+                "FirelighterPlugin",
+                &[usewith::LOGS],
+                &usewith::LIGHTER_IDS,
+                ITEM_TYPE,
+                FIRELIGHTER_HANDLER,
+            ),
+            (
+                usewith::LAVA_CLASS,
+                "LavaScalePlugin",
+                &[usewith::LAVA_SCALE],
+                &[usewith::PESTLE],
+                ITEM_TYPE,
+                LAVA_SCALE_HANDLER,
+            ),
+            // LavaScalePlugin.newInstance's `ClassScanner.definePlugin(new
+            // AntifireMakePlugin())`, right after its own handler.
+            (
+                usewith::LAVA_CLASS,
+                "AntifireMakePlugin",
+                &usewith::ANTIFIRES,
+                &[usewith::SHARDS],
+                ITEM_TYPE,
+                ANTIFIRE_HANDLER,
+            ),
             (
                 godsword::ATTACH_CLASS,
                 "GodswordHiltAttachPlugin",
@@ -1088,6 +1186,45 @@ impl Live {
                 self.item_actions
                     .use_handlers
                     .add_handler(*key, kind, &handler);
+            }
+        }
+        // ImpJarCreatePlugin.newInstance: the paste and the flowers, the
+        // children of the still's wrapper 5908 (`getValidChildren`: its
+        // children without -1, each once) and the still 5909.
+        if scanned.contains(&impjar::CLASS) {
+            let handler = Shared::new(HandlerData {
+                name: "ImpJarCreatePlugin".into(),
+                allowed_nodes: Some(impjar::ALLOWED.to_vec()),
+                dynamic: false,
+                handler: IMP_JAR_HANDLER,
+            });
+            let children = self
+                .walk
+                .scene
+                .definitions
+                .for_id(impjar::STILL_WRAPPER)
+                .read()
+                .children_ids
+                .as_ref()
+                .map(|c| c.read().clone());
+            let mut objects: Vec<i32> = Vec::new();
+            match children {
+                Some(children) => {
+                    for c in children {
+                        if c != -1 && !objects.contains(&c) {
+                            objects.push(c);
+                        }
+                    }
+                }
+                None => objects.push(impjar::STILL_WRAPPER),
+            }
+            objects.push(impjar::STILL);
+            let uses = &mut self.item_actions.use_handlers;
+            for key in std::iter::once(impjar::ANCHOVY_PASTE).chain(impjar::FLOWERS) {
+                uses.add_handler(key, ITEM_TYPE, &handler);
+            }
+            for key in objects {
+                uses.add_handler(key, OBJECT_TYPE, &handler);
             }
         }
         Ok(())
@@ -1203,6 +1340,33 @@ impl Live {
     /// `defineListeners` of a withitem listener class (its scan name):
     /// `onUseWith(ITEM, used, with)`.
     pub fn define_withitem_listener(&mut self, class: &str) -> std::result::Result<(), String> {
+        if class == withitem::POISON_CLASS {
+            // `onUseWith(ITEM, poisons, *poisonableItems)` and
+            // `onUseWith(ITEM, CLEANING_CLOTH, *poisonedItems)`.
+            let registry = self.item_actions.listeners.clone();
+            let lambda =
+                "content.global.handlers.item.withitem.PoisonedWeaponListeners::defineListeners";
+            let rows: Vec<(i32, Vec<i32>, WithItem)> = withitem::POISONS
+                .iter()
+                .map(|p| (*p, withitem::poisonable(), WithItem::Poison))
+                .chain([(
+                    withitem::CLEANING_CLOTH,
+                    withitem::poisoned(),
+                    WithItem::Clean,
+                )])
+                .collect();
+            for (used, with, which) in rows {
+                registry
+                    .add_use_ids(
+                        listeners::Kind::Item.ordinal(),
+                        used,
+                        &with,
+                        Function::new(FunctionKind::UseWith, lambda, WithItemUse(which)),
+                    )
+                    .map_err(|e| format!("{class}: {e:?}"))?;
+            }
+            return Ok(());
+        }
         let rows: &[(i32, i32, WithItem)] = match class {
             withitem::CALQUAT_CLASS => {
                 &[(withitem::CALQUAT_FRUIT, withitem::KNIFE, WithItem::Calquat)]
@@ -1283,6 +1447,8 @@ impl Live {
             WithItem::HaySack => withitem::hay_sack(&mut host, used),
             WithItem::OilRod => withitem::oil_rod(&mut host, used, with),
             WithItem::Snail => withitem::snail(&mut host),
+            WithItem::Poison => withitem::poison(&mut host, used.0, with),
+            WithItem::Clean => withitem::clean(&mut host, with),
         };
         self.inner.drain(&p);
         result.map_err(bind)
@@ -1780,7 +1946,31 @@ impl Live {
             npc: None,
             event: Vec::new(),
         };
+        let with = match &event.with {
+            Node::Item(with) => Some(with.read().id()),
+            _ => None,
+        };
         let result = match handler {
+            FIRELIGHTER_HANDLER | ANTIFIRE_HANDLER => match with {
+                // `event.getBaseItem()` / `event.getUsedWith().asItem()`.
+                None => Err(Error::Cast),
+                Some(with) if handler == FIRELIGHTER_HANDLER => {
+                    usewith::firelighter(&mut host, id, with)
+                }
+                Some(with) => usewith::antifire(&mut host, with),
+            },
+            LAVA_SCALE_HANDLER => usewith::lava_scale(&mut host),
+            IMP_JAR_HANDLER => {
+                let used = (id, amount, used.read().index);
+                let with = match &event.with {
+                    Node::Item(w) => {
+                        let w = w.read();
+                        impjar::With::Item((w.id(), w.amount(), w.index))
+                    }
+                    _ => impjar::With::Scenery,
+                };
+                impjar::handle(&mut host, used, with)
+            }
             PICKAXE_REPAIR_HANDLER => pickaxe::handle(&mut host, id, amount),
             ECTOPLASM_HANDLER => ecto::handle_fill(&mut host),
             _ => granite::handle(&mut host, id),

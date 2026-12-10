@@ -161,3 +161,21 @@ fun getStatLevel(entity: Entity, skill: Int): Int {
     W.emit("getStatLevel", skill, level)
     return level
 }
+
+/** Recorded only: the inventory addition or the ground drop is not modelled. */
+@JvmOverloads
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) { W.emit("addItemOrDrop", id, amount) }
+
+/** The case's `varp` (0 without one), recorded. */
+fun getVarp(player: Player, varpIndex: Int): Int {
+    val v = if (W.state.get("varp") == null) 0 else W.number("varp")
+    W.emit("getVarp", varpIndex, v)
+    return v
+}
+
+/** Recorded, and the case's `varp` set. */
+@JvmOverloads
+fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) {
+    W.state.put("varp", value.toLong())
+    W.emit("setVarp", varpIndex, value, save)
+}

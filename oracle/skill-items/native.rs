@@ -5,7 +5,7 @@
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
     self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, godsword,
-    granite, pickaxe, spirit_shield, withitem,
+    granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
 
@@ -523,6 +523,45 @@ impl items::Host for World {
         self.emit(json!(["freeSlot", free]));
         Ok(free)
     }
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32> {
+        let rolls = self.state.get_mut("rolls").and_then(Value::as_array_mut);
+        let v = rolls
+            .filter(|r| !r.is_empty())
+            .map(|r| r.remove(0).as_i64().unwrap() as i32)
+            .unwrap_or(a.min(b));
+        self.emit(json!(["random", a, b, v]));
+        Ok(v)
+    }
+    fn inventory_amount(&mut self, id: i32) -> Result<i32> {
+        let amount = self.held(id) as i32;
+        self.emit(json!(["getAmount", id, amount]));
+        Ok(amount)
+    }
+    fn get_varp(&mut self, id: i32) -> Result<i32> {
+        let v = self.state.get("varp").and_then(Value::as_i64).unwrap_or(0) as i32;
+        self.emit(json!(["getVarp", id, v]));
+        Ok(v)
+    }
+    fn set_varp(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        self.state.insert("varp".into(), json!(value));
+        self.emit(json!(["setVarp", id, value, save]));
+        Ok(())
+    }
+    fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()> {
+        if !(0..28).contains(&slot) {
+            return Err(Error::Index);
+        }
+        self.emit(json!(["replaceSlot", id, slot]));
+        Ok(())
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["addItemOrDrop", id, amount]));
+        Ok(())
+    }
+    fn send_messages(&mut self, messages: &[&str]) -> Result<()> {
+        self.emit(json!(["sendMessages", messages]));
+        Ok(())
+    }
     fn open_disciple_collect(&mut self) -> Result<()> {
         // interpreter.open(1686, npc, true): newInstance, then open.
         self.emit(json!(["open", ghost::NPC, 2]));
@@ -567,6 +606,13 @@ impl World {
     }
 }
 
+/// The oracle's UseWithHandler adapter answers `getValidChildren(5908)`
+/// with the cache's children of the wrapper (5909, 5910); the live world
+/// reads the definition.
+const ORACLE_STILL_CHILDREN: [i32; 2] = [5909, 5910];
+/// `UseWithHandler.OBJECT_TYPE`.
+const OBJECT_TYPE: i32 = 2;
+
 fn int(op: &Value, key: &str) -> i32 {
     op[key].as_i64().unwrap() as i32
 }
@@ -607,6 +653,62 @@ fn registrations() -> Value {
                 "GodswordHiltAttachPlugin"
             ]]
         ],
+        [
+            "firelighter",
+            true,
+            [usewith::LOGS],
+            usewith::LIGHTERS
+                .iter()
+                .map(|(l, _)| json!(["addHandler", l, ITEM_TYPE, "FirelighterPlugin"]))
+                .collect::<Vec<_>>()
+        ],
+        [
+            "lava",
+            true,
+            [usewith::LAVA_SCALE],
+            [
+                ["addHandler", usewith::PESTLE, ITEM_TYPE, "LavaScalePlugin"],
+                ["definePlugin", usewith::ANTIFIRE_CLASS],
+                [
+                    "addHandler",
+                    usewith::SHARDS,
+                    ITEM_TYPE,
+                    "AntifireMakePlugin"
+                ]
+            ]
+        ],
+        [
+            "impjar",
+            true,
+            impjar::ALLOWED,
+            std::iter::once(json!([
+                "addHandler",
+                impjar::ANCHOVY_PASTE,
+                ITEM_TYPE,
+                "ImpJarCreatePlugin"
+            ]))
+            .chain(impjar::FLOWERS.iter().map(|f| json!([
+                "addHandler",
+                f,
+                ITEM_TYPE,
+                "ImpJarCreatePlugin"
+            ])))
+            .chain([json!(["getValidChildren", impjar::STILL_WRAPPER])])
+            .chain(ORACLE_STILL_CHILDREN.iter().map(|c| json!([
+                "addHandler",
+                c,
+                OBJECT_TYPE,
+                "ImpJarCreatePlugin"
+            ])))
+            .chain([json!([
+                "addHandler",
+                impjar::STILL,
+                OBJECT_TYPE,
+                "ImpJarCreatePlugin"
+            ])])
+            .collect::<Vec<_>>()
+        ],
+        ["antifire", usewith::ANTIFIRES],
         ["shield", [anvil::SHIELD_KEY]],
         ["godsword", [anvil::GODSWORD_KEY]],
         ["ghost", [ghost::NPC]],
@@ -700,6 +802,18 @@ fn registrations() -> Value {
             "ITEM",
             [withitem::THIN_SNAIL],
             [withitem::PESTLE]
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            withitem::POISONS,
+            withitem::poisonable()
+        ],
+        [
+            "onUseWith",
+            "ITEM",
+            [withitem::CLEANING_CLOTH],
+            withitem::poisoned()
         ]
     ])
 }
@@ -714,6 +828,9 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 "pickaxe" => pickaxe::handle(world, used, amount)?,
                 "granite" => granite::handle(world, used)?,
                 "ectoplasm" => ecto::handle_fill(world)?,
+                "firelighter" => usewith::firelighter(world, used, int(op, "with"))?,
+                "lava" => usewith::lava_scale(world)?,
+                "antifire" => usewith::antifire(world, int(op, "with"))?,
                 other => panic!("plugin {other}"),
             };
             Ok(json!(handled))
@@ -752,6 +869,20 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             let base = world.slotted(&op["with"]).unwrap();
             Ok(json!(godsword::attach(world, used, base)?))
         }
+        "impjar" => {
+            let triple = |v: &Value| {
+                let a = v.as_array().unwrap();
+                let n = |i: usize| a[i].as_i64().unwrap() as i32;
+                (n(0), n(1), n(2))
+            };
+            let used = triple(&op["used"]);
+            let with = if op["with"] == "scenery" {
+                impjar::With::Scenery
+            } else {
+                impjar::With::Item(triple(&op["with"]))
+            };
+            Ok(json!(impjar::handle(world, used, with)?))
+        }
         "dismantle" => {
             world.event_at.clear();
             let item = world.slotted(&op["item"]).unwrap();
@@ -777,6 +908,15 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                         withitem::oil_rod(world, used, with)?
                     }
                     (withitem::THIN_SNAIL, withitem::PESTLE) => withitem::snail(world)?,
+                    (u, w)
+                        if withitem::POISONS.contains(&u)
+                            && withitem::poisonable().contains(&w) =>
+                    {
+                        withitem::poison(world, u, with)?
+                    }
+                    (withitem::CLEANING_CLOTH, w) if withitem::poisoned().contains(&w) => {
+                        withitem::clean(world, with)?
+                    }
                     _ => continue,
                 };
                 return Ok(json!(handled));

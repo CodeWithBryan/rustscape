@@ -39,6 +39,9 @@ public final class Oracle {
         PLUGINS.put("pickaxe", new PickaxeRepairPlugin());
         PLUGINS.put("granite", new GraniteSplittingPlugin());
         PLUGINS.put("hilt", new content.global.handlers.item.withitem.GodswordHiltAttachPlugin());
+        PLUGINS.put("firelighter", new content.global.handlers.item.withitem.FirelighterPlugin());
+        PLUGINS.put("lava", new content.global.handlers.item.withitem.LavaScalePlugin());
+        PLUGINS.put("impjar", new content.global.handlers.item.withitem.ImpJarCreatePlugin());
         for (java.util.Map.Entry<String, UseWithHandler> e : PLUGINS.entrySet()) {
             W.trace = new JSONArray();
             Object instance = e.getValue().newInstance(null);
@@ -47,6 +50,15 @@ public final class Oracle {
             row.add(instance == e.getValue());
             row.add(ints(e.getValue().allowedNodes));
             row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        {
+            // LavaScalePlugin.newInstance's ClassScanner.definePlugin(new AntifireMakePlugin()).
+            UseWithHandler antifire = (UseWithHandler) W.defined.get(0);
+            PLUGINS.put("antifire", antifire);
+            JSONArray row = new JSONArray();
+            row.add("antifire");
+            row.add(ints(antifire.allowedNodes));
             REGISTERED.add(row);
         }
         DIALOGUES.put("shield", new DragonShieldDialogue());
@@ -98,6 +110,7 @@ public final class Oracle {
         new content.global.handlers.item.withitem.WatermelonOnSack().defineListeners();
         new content.global.handlers.item.withitem.HaySackOnSpear().defineListeners();
         new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
+        new content.global.handlers.item.withitem.PoisonedWeaponListeners().defineListeners();
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -190,6 +203,13 @@ public final class Oracle {
         return row;
     }
 
+    /** An [id, amount, slot] item. */
+    private static Item item3(JSONArray a) {
+        Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+        item.setSlot(((Number) a.get(2)).intValue());
+        return item;
+    }
+
     @SuppressWarnings("unchecked")
     private static Object step(JSONObject op) throws Exception {
         String kind = (String) op.get("op");
@@ -258,6 +278,14 @@ public final class Oracle {
                 Item used = slotted((JSONArray) op.get("used"));
                 Item base = slotted((JSONArray) op.get("with"));
                 return PLUGINS.get((String) op.get("plugin")).handle(new NodeUsageEvent(PLAYER, 0, used, base));
+            }
+            case "impjar": {
+                // ImpJarCreatePlugin.handle with a slotted used item ([id, amount, slot]) and a slotted item or "scenery"
+                // (the still 5909).
+                Item used = item3((JSONArray) op.get("used"));
+                Object w = op.get("with");
+                core.game.node.Node with = "scenery".equals(w) ? new Scenery(5909, new Location(0, 0, 0)) : item3((JSONArray) w);
+                return PLUGINS.get("impjar").handle(new NodeUsageEvent(PLAYER, 0, used, with));
             }
             case "dismantle": {
                 W.eventAt.clear();

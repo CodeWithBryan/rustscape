@@ -83,6 +83,9 @@ def requests():
     cases += ghost_cases()
     cases += withitem_cases()
     cases += godsword_hilt_cases()
+    cases += lava_firelighter_cases()
+    cases += poison_cases()
+    cases += impjar_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -519,4 +522,111 @@ def godsword_hilt_cases():
                               (slots_of((3, g)), [g, 1, 3], 1), (slots_of((3, g)), [g, 1, 3], 0)]:
         out.append(dict(state=state(held=held((g, 1)), slots=slots, room=room),
                         ops=[dict(op="dismantle", item=item, option="dismantle")]))
+    return out
+
+
+# ---------------------------------------------------------------------- FirelighterPlugin, LavaScalePlugin, AntifireMakePlugin
+LIGHTERS = [(7329, 7404), (7330, 7405), (7331, 7406), (10326, 10329), (10327, 10328)]
+
+
+def lava_firelighter_cases():
+    out = []
+    # Each lighter on the logs and the logs on it; then again; nothing held; no room; a pair without a lighter.
+    for lighter, _ in LIGHTERS:
+        st = state(held=held((lighter, 1), (1511, 2)))
+        out.append(dict(state=st, ops=[handle("firelighter", lighter, 1511), handle("firelighter", 1511, lighter),
+                                       handle("firelighter", lighter, 1511)]))
+    out.append(dict(state=state(held=held((1511, 1))), ops=[handle("firelighter", 7329, 1511)]))
+    out.append(dict(state=state(held=held((7329, 1))), ops=[handle("firelighter", 1511, 7329)]))
+    out.append(dict(state=state(held=held((7329, 1), (1511, 1)), room=0), ops=[handle("firelighter", 7329, 1511)]))
+    out.append(dict(state=state(held=held((1511, 2))), ops=[handle("firelighter", 1511, 1511)]))
+    out.append(dict(state=state(held=held((233, 1))), ops=[handle("firelighter", 233, 1511)]))
+    # The scale ground with each roll, without a scale, without room.
+    for roll in [3, 4, 5]:
+        out.append(dict(state=state(held=held((14695, 2), (233, 1)), rolls=[roll]), ops=[handle("lava", 14695, 233)]))
+    out.append(dict(state=state(held=held((14695, 1), (233, 1)), rolls=[4, 5]),
+                    ops=[handle("lava", 14695, 233), handle("lava", 14695, 233)]))
+    out.append(dict(state=state(held=held((14695, 1)), rolls=[5], room=0), ops=[handle("lava", 233, 14695)]))
+    # Each dose with enough shards, exactly enough, too few; several potions; no room; an unknown id (getReq's 4).
+    for dose in [2452, 2454, 2456, 2458]:
+        for count, shards in [(1, 4), (3, 12), (2, 3), (1, 1), (5, 20)]:
+            out.append(dict(state=state(held=held((dose, count), (14768, shards))), ops=[handle("antifire", 14768, dose)]))
+    out.append(dict(state=state(held=held((2452, 2), (14768, 20)), room=0), ops=[handle("antifire", 14768, 2452)]))
+    out.append(dict(state=state(held=held((995, 2), (14768, 20))), ops=[handle("antifire", 14768, 995)]))
+    return out
+
+
+# ---------------------------------------------------------------------- PoisonedWeaponListeners
+def poison_sets():
+    source = text("global/handlers/item/withitem/PoisonedWeaponListeners.kt")
+    body = source[source.index("enum class PoisonSets"):source.index("companion object")]
+    rows = []
+    for _name, args in re.findall(r"([A-Z_]+)\(([^()]*)\)[,;]", body):
+        if _name == "PoisonSets":
+            continue
+        rows.append([int(re.search(r"(\d+)$", a.strip()).group(1)) for a in args.split(",")])
+    if len(rows) != 59:
+        raise RuntimeError("PoisonedWeaponListeners differs from the 59 sets this corpus expects")
+    return rows
+
+
+def poison_use(used, with_):
+    return dict(op="useItem", used=used, **{"with": with_})
+
+
+def poison_cases():
+    out = []
+    sets = poison_sets()
+    names = {str(s[0]): n for s, n in zip(sets, ["Bronze arrow", "Iron Dagger"] * 30)}
+    # Every set with each poison (and the pair flipped), its amounts 1, 5 and 12 (min 5).
+    for i, s in enumerate(sets):
+        poison = [187, 5937, 5940][i % 3]
+        amount = [1, 5, 12][i % 3]
+        st = state(held=held((poison, 1), (s[0], amount)), names=names)
+        pair = [poison_use([poison, 1], [s[0], amount])] if i % 2 == 0 else [poison_use([s[0], amount], [poison, 1])]
+        out.append(dict(state=st, ops=pair))
+        # Cleaning each poisoned id of the set.
+        for k, p in enumerate(s[1:]):
+            amt = [1, 3, 9][k]
+            out.append(dict(state=state(held=held((3188, 1), (p, amt))), ops=[poison_use([3188, 1], [p, amt])]))
+    s = sets[0]
+    # Fewer held than the event's amount (the removal fails), no poison held, no room, no name (null),
+    # a cloth on a base, a poison on a poisoned item.
+    out.append(dict(state=state(held=held((187, 1), (s[0], 2)), names=names), ops=[poison_use([187, 1], [s[0], 9])]))
+    out.append(dict(state=state(held=held((s[0], 3)), names=names), ops=[poison_use([5940, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[0], 3)), names=names, room=0), ops=[poison_use([187, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[0], 3))), ops=[poison_use([187, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((3188, 1), (s[0], 3))), ops=[poison_use([3188, 1], [s[0], 3])]))
+    out.append(dict(state=state(held=held((187, 1), (s[1], 3))), ops=[poison_use([187, 1], [s[1], 3])]))
+    out.append(dict(state=state(held=held((3188, 1), (s[1], 0))), ops=[poison_use([3188, 1], [s[1], 2])]))
+    return out
+
+
+# ---------------------------------------------------------------------- ImpJarCreatePlugin
+def impjar(used, with_):
+    return dict(op="impjar", used=used, **{"with": with_})
+
+
+def impjar_cases():
+    out = []
+    # The still with each allowed item and an unrelated one, at each varp (0 empty, 32 lamp oil, 64 repellent, 7 other).
+    for varp in [0, 32, 64, 7]:
+        for used in [1939, 11262, 10012, 4525, 4535, 4546, 4700, 4600, 6097, 11264, 995]:
+            for holding in [held((used, 1)), held((used, 1), (4525, 1)), {}]:
+                out.append(dict(state=state(held=holding, varp=varp), ops=[impjar([used, 1, 4], "scenery")]))
+    # A slot outside the inventory; the still twice (tar, then the lamp).
+    out.append(dict(state=state(held=held((11262, 1)), varp=0), ops=[impjar([11262, 1, -1], "scenery")]))
+    out.append(dict(state=state(held=held((1939, 1), (4546, 1)), varp=0),
+                    ops=[impjar([1939, 1, 0], "scenery"), impjar([4546, 1, 1], "scenery"), impjar([4546, 1, 1], "scenery")]))
+    # Anchovy oil: paste on 6097 (with and without the vial and 8 paste, no room), and the reverse.
+    for holding in [held((229, 1), (11266, 8)), held((229, 1), (11266, 7)), held((11266, 8)), held((229, 2), (11266, 20))]:
+        for room in [28, 0]:
+            out.append(dict(state=state(held=holding, room=room), ops=[impjar([11266, 8, 2], [6097, 1, 3])]))
+    out.append(dict(state=state(held=held((229, 1), (11266, 8))), ops=[impjar([6097, 1, 3], [11266, 8, 2])]))
+    # Repellent: the oil on each flower, on a non-flower, flower not held, the flower on the oil (nothing).
+    for flower in [2460, 2477, 6010, 6012, 995]:
+        out.append(dict(state=state(held=held((11264, 1), (flower, 1))), ops=[impjar([11264, 1, 0], [flower, 1, 5])]))
+    out.append(dict(state=state(held=held((11264, 1))), ops=[impjar([11264, 1, 0], [2460, 1, 5])]))
+    out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([2460, 1, 5], [11264, 1, 0])]))
+    out.append(dict(state=state(held=held((11264, 1), (2460, 1))), ops=[impjar([11264, 1, 30], [2460, 1, 5])]))
     return out

@@ -1829,8 +1829,10 @@ reach with `dev = false`.
   the rope listener's varbit belongs to is not ported either), the rest of
   `withnpc`
   (docs/item-on-npc.md) and the rest of `withitem` (CalquatKeg,
-  WatermelonOnSack, HaySackOnSpear, OilFishingRodListener and
-  GodswordHiltAttachPlugin are installed: docs/skill-items.md). The two dog listeners and CiderOnForester have
+  WatermelonOnSack, HaySackOnSpear, OilFishingRodListener,
+  GodswordHiltAttachPlugin, FirelighterPlugin, LavaScalePlugin,
+  PoisonedWeaponListeners and ImpJarCreatePlugin are installed:
+  docs/skill-items.md). The two dog listeners and CiderOnForester have
   no JVM corpus (docs/item-on-npc.md). Of `world::gathering` (verified
   by its corpus) the listeners are installed:
   `WoodcuttingSkillPulse`, started by an axe used on a tree;

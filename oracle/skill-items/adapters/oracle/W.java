@@ -45,6 +45,8 @@ public final class W {
         return v == null ? 1 : ((Number) v).intValue();
     }
     public static JSONObject state;
+    /** The plugins ClassScanner.definePlugin defined. */
+    public static final List<Object> defined = new ArrayList<>();
     /** The dialogue action added last. */
     public static core.game.dialogue.DialogueAction action;
     /** DialogueInterpreter.open(key, args): the driver opens the key's plugin. */

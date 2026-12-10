@@ -14,6 +14,9 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     ghost_disciple_part(address, saves).await;
     withitem_part(address, saves).await;
     godsword_part(address, saves).await;
+    lava_firelighter_part(address, saves).await;
+    poison_part(address, saves).await;
+    imp_jar_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -930,6 +933,132 @@ async fn godsword_part(address: std::net::SocketAddr, saves: &std::path::Path) {
         assert!(said(&one, from, line), "hiltman: {line:?}");
     }
     eprintln!("hiltman: attached, dismantled and reattached the Armadyl godsword");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// FirelighterPlugin (world::skill_items::usewith): `lavaman` uses the red
+/// firelighter on logs (red logs), then logs on the green firelighter
+/// (green logs). LavaScalePlugin and AntifireMakePlugin are bound but not
+/// played: the scale 14695, the shards 14768 and the extended antifires are
+/// past this cache's item definitions, so `Container.parse` drops them from
+/// a save (checked here: the scale in the save is not held) and nothing
+/// gives them.
+async fn lava_firelighter_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "lavaman",
+        [3222, 3218, 0],
+        &[
+            (0, 7329, 1),
+            (1, 1511, 1),
+            (2, 14695, 1),
+            (3, 7330, 1),
+            (4, 1511, 1),
+        ],
+    );
+    let mut one = enter(address, "lavaman").await;
+    one.until_pinging(Duration::from_secs(10), "the lighters", |c| {
+        count(c, 7329) == 1 && count(c, 7330) == 1
+    })
+    .await;
+    assert_eq!(
+        count(&one, 14695),
+        0,
+        "lavaman: the lava scale is past the cache"
+    );
+    one.send(use_item_on_item(7329, 0, 1511, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the red logs", |c| {
+        count(c, 7404) == 1 && count(c, 7329) == 0 && count(c, 1511) == 1
+    })
+    .await;
+    one.send(use_item_on_item(1511, 4, 7330, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the green logs", |c| {
+        count(c, 7405) == 1 && count(c, 7330) == 0 && count(c, 1511) == 0
+    })
+    .await;
+    eprintln!("lavaman: red logs and green logs");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// PoisonedWeaponListeners (world::skill_items::withitem): `poisoner`
+/// uses weapon poison on ten bronze arrows (five poisoned, the vial back,
+/// "You poison the bronze arrow."), then the cleaning cloth on the
+/// poisoned arrows (the five bronze arrows back).
+async fn poison_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "poisoner",
+        [3222, 3218, 0],
+        &[(0, 187, 1), (1, 882, 10), (2, 3188, 1)],
+    );
+    let mut one = enter(address, "poisoner").await;
+    one.until_pinging(Duration::from_secs(10), "the poison", |c| {
+        count(c, 187) == 1
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(187, 0, 882, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the poisoned arrows", |c| {
+        amount(c, 883) == 5 && amount(c, 882) == 5 && count(c, 187) == 0 && count(c, 229) == 1
+    })
+    .await;
+    assert!(
+        said(&one, from, "You poison the bronze arrow."),
+        "poisoner: the message"
+    );
+    let slot = one.slot_of(93, 883).unwrap();
+    one.send(use_item_on_item(3188, 2, 883, slot)).await;
+    one.until_pinging(Duration::from_secs(10), "the cleaned arrows", |c| {
+        amount(c, 883) == 0 && amount(c, 882) == 10 && count(c, 3188) == 1
+    })
+    .await;
+    eprintln!("poisoner: poisoned five bronze arrows and cleaned them");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ImpJarCreatePlugin (world::skill_items::impjar): `impjarman` uses eight
+/// anchovy paste on the sieve with a vial (anchovy oil), then the oil on
+/// flowers (imp repellent in the oil's slot).
+async fn imp_jar_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "impjarman",
+        [3222, 3218, 0],
+        &[(0, 11266, 8), (1, 6097, 1), (2, 229, 1), (3, 2460, 1)],
+    );
+    let mut one = enter(address, "impjarman").await;
+    one.until_pinging(Duration::from_secs(10), "the paste", |c| {
+        amount(c, 11266) == 8
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(11266, 0, 6097, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the anchovy oil", |c| {
+        count(c, 11264) == 1 && amount(c, 11266) == 0 && count(c, 229) == 0
+    })
+    .await;
+    let oil = one.slot_of(93, 11264).unwrap();
+    one.send(use_item_on_item(11264, oil, 2460, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the imp repellent", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&oil)).map(|i| i.0) == Some(11262)
+            && count(c, 2460) == 0
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You mix the flower petals with the anchovy oil to make a very strange-smelling concoction."
+        ),
+        "impjarman: the message"
+    );
+    eprintln!("impjarman: anchovy oil, then imp repellent");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
