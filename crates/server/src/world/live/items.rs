@@ -840,8 +840,20 @@ impl Base for Ctx<'_> {
     fn equipment_locked(&mut self, player: &Node) -> Result<bool> {
         self.locked(player, action_locks::Kind::Equipment)
     }
-    fn equipment_lock_message(&mut self, _: &Node) -> Result<Option<String>> {
-        refused("Lock.getMessage (nothing in this world sets an equipment lock)")
+    fn equipment_lock_message(&mut self, player: &Node) -> Result<Option<String>> {
+        // `getEquipmentLock().getMessage()` (BarrelRoom's lock, the only
+        // one this world sets).
+        let p = self.player_of(player)?;
+        let lock = self
+            .0
+            .inner
+            .state
+            .locks(&p.0)
+            .map_err(err)?
+            .get(action_locks::Kind::Equipment);
+        Ok(lock
+            .and_then(|l| l.message())
+            .map(|m| String::from_utf16_lossy(&m)))
     }
     fn location(&mut self, player: &Node) -> Result<Option<[i32; 3]>> {
         let node = match player {
@@ -2146,6 +2158,10 @@ impl listeners::Context for Ctx<'_> {
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {
             return self.0.pickpocket_option(p, n).map_err(lerr);
+        }
+        // WGuildListeners' defensive shield (super::warriors_guild).
+        if let Some(listener) = f.value::<warriors_guild::ShieldListener>() {
+            return self.0.wg_shield_listener(p, listener.0).map_err(lerr);
         }
         // DustHandListeners' "dust-hands" (super::warriors_guild).
         if f.value::<warriors_guild::DustHands>().is_some() {

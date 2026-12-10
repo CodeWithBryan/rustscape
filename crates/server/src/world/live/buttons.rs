@@ -315,6 +315,16 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
         }
+        // CatapultRoom's ComponentPlugin on 411 (super::items::warriors_guild).
+        if plugin
+            .value::<super::items::warriors_guild::CatapultPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .wg_catapult_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // AgilityTicketInterface on 6 (super::items::agility).
         if plugin
             .value::<super::items::agility::TicketPlugin>()

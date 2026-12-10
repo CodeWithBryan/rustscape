@@ -2021,8 +2021,8 @@ reach with `dev = false`.
   against the JVM corpus `fixtures/warriors-guild`, the live binding by the
   scenario `warriorsguild`): WarriorsGuild's NPC options with
   ClaimTokenDialogue, DummyRoom, ShotPutRoom with its `shot_put` dialogue,
-  DustHandListeners, AnimationRoom with AnimatedArmour and CyclopesRoom
-  with KamfreenaDial. BarrelRoom, CatapultRoom, WGuildListeners and the
+  DustHandListeners, AnimationRoom with AnimatedArmour, CyclopesRoom
+  with KamfreenaDial, BarrelRoom, CatapultRoom and WGuildListeners. The
   shots' "take" handlers are not installed.
   Raw ingredients are installed (`items/ingredients.rs` over
   `world/ingredients.rs`, docs/ingredients.md; the library is replayed

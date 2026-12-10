@@ -55,9 +55,8 @@ interface 411, the zone's hooks).
 - Registrations are recorded in the classes' order (`Registration`).
 - The live binding (`world/live/items/warriors_guild.rs`): run live_world
   `warriorsguild` (`RS09_LIVE_SCENARIOS=warriorsguild`, release,
-  `--test-threads=1`). Keep its differences named in "In the live world";
-  a newly installed room (BarrelRoom, CatapultRoom, WGuildListeners)
-  replaces its refusals and extends the scenario.
+  `--test-threads=1`). Keep its differences named in "In the live world"
+  and the scenario covering every installed room.
 
 ## Evidence, and what it does not show
 
@@ -101,10 +100,15 @@ dialogue, both pulses), DustHandListeners ("dust-hands"), AnimationRoom (the
 animator's use-with handler, its pulse, its MapZone's `leave`, the
 `animation-room` logout listener) with AnimatedArmour (`init`, `clear`,
 `handleTickActions` from the NPC tick, `onImpact` from the impact handler,
-`isAttackable` from the combat host, `finalizeDeath` from the death task)
-and CyclopesRoom (its MapZone's `leave` and `death`, the doors,
+`isAttackable` from the combat host, `finalizeDeath` from the death task),
+CyclopesRoom (its MapZone's `leave` and `death`, the doors,
 KamfreenaDial as `defender entry`, the token pulse, the `cyclopes` logout
-listener). The guild door is docs/guild-doors.md's.
+listener), BarrelRoom (the keg pile's "pick-up", both pulses, its MapZone's
+`leave`, the equipment lock with its message), CatapultRoom (the board's
+"view", the launches and hits, interface 411's ComponentPlugin, its
+MapZone's `enter`, `leave` and `locationUpdate`) and WGuildListeners (the
+defensive shield's `onEquip` and `onUnequip`). The guild door is
+docs/guild-doors.md's.
 
 Differences, by name:
 
@@ -119,13 +123,21 @@ Differences, by name:
   after it, where the original's override replaces it.
 - `sendItemMessage(new Item(TOKEN, 100), ...)` shows the token's model; the
   amount is not drawn.
+- CatapultRoom's "option:wield" handler on the shield is registered by the
+  original but never reached there either (EquipHandler's "wield"
+  listener answers first): the live world records the registration as a
+  skip and its `wield` Host call refuses by name.
 
 The scenario `warriorsguild` (crates/server/tests/live_world/warriors_guild.rs)
 enters by the door, claims the saved tokens from Shanomi ("Claim-Tokens"),
 animates and kills a bronze armour and takes its five tokens, whacks the
 crush dummy with an unarmed hit, throws the 18lb shot, enters the cyclopes
 room through Kamfreena's dialogue (ten tokens taken) and kills a cyclops
-(the player must not die). The defender drop is a 1-in-50 roll the
+(the player must not die). Then on the catapult's target it wields the
+defensive shield, picks the spiky ball's defence and waits for a launch
+(defended or not), steps off (the shield back in the inventory), and
+claims the tokens earned since the first claim. The barrel room is not
+played yet (its keg pick-up does not answer in the live world). The defender drop is a 1-in-50 roll the
 scenario cannot force (the live world has no draw hook): it is logged, not
 required; the corpus covers the roll. The explorer target
 crates/headless/explore/warriors-guild.toml walks ClaimTokenDialogue's
@@ -134,9 +146,9 @@ file's keys).
 
 ## Not ported
 
-- In the live world: BarrelRoom, CatapultRoom and WGuildListeners (the
-  defensive shield's equip and unequip) are not installed; their Host calls
-  refuse by name. ShotPutRoom's "option:take" on the shots is not installed
+- In the live world: the shield's `onUnequip` when another shield's equip
+  displaces it (the equipment container's swap path refuses content equip
+  listeners by name, as before). ShotPutRoom's "option:take" on the shots is not installed
   (the live world has no item definition handlers for ground items): a
   thrown shot is taken as any ground item.
 - The NPC dialogue 4287 ("claim-shield" opens it) is other content: the

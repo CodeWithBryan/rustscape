@@ -9,7 +9,11 @@
 //! `animation-room` logout listener) with AnimatedArmour (init, clear,
 //! handleTickActions, onImpact, isAttackable, finalizeDeath) and
 //! CyclopesRoom (its MapZone's leave and death, the doors, KamfreenaDial,
-//! the token pulse and the `cyclopes` logout listener). The guild door is
+//! the token pulse and the `cyclopes` logout listener), BarrelRoom (the keg
+//! pile's "pick-up", its pulses, its MapZone's leave, the equipment lock),
+//! CatapultRoom (the board's "view", the launches, interface 411, its
+//! MapZone's enter, leave and locationUpdate) and WGuildListeners (the
+//! defensive shield's onEquip and onUnequip). The guild door is
 //! `super::guild_doors`.
 //!
 //! The library's `Host` is [`Wg`] over the live world. Answered differently,
@@ -23,9 +27,10 @@
 //! - AnimatedArmour.handleTickActions runs before the NPC tick, whose base
 //!   handleTickActions still runs after it (the kernel does not expose an
 //!   override of it).
-//! - Not installed (refused by name where reached): BarrelRoom,
-//!   CatapultRoom, WGuildListeners (the defensive shield's equip and
-//!   unequip), the shots' "take" item handlers (the live world has no item
+//! - CatapultRoom's "option:wield" on the shield is recorded as a skip: the
+//!   original's EquipHandler listener answers "wield" first.
+//! - Not installed (refused by name where reached): the shots' "take" item
+//!   handlers (the live world has no item
 //!   definition handlers for ground items: a thrown shot is taken as any
 //!   ground item) and dialogue 4287 (claim-shield's NPC dialogue, other
 //!   content).
@@ -76,10 +81,18 @@ const ANIMATION_CLASS: &str =
     "content.region.asgarnia.burthorpe.handlers.wguild.animator.AnimationRoom";
 const CYCLOPES_CLASS: &str =
     "content.region.asgarnia.burthorpe.handlers.wguild.cyclopes.CyclopesRoom";
+const BARREL_CLASS: &str = "content.region.asgarnia.burthorpe.handlers.wguild.barrel.BarrelRoom";
+const CATAPULT_CLASS: &str =
+    "content.region.asgarnia.burthorpe.handlers.wguild.catapult.CatapultRoom";
+const LISTENERS_CLASS: &str = "content.region.asgarnia.burthorpe.handlers.wguild.WGuildListeners";
+const EQUIP_LAMBDA: &str =
+    "content.region.asgarnia.burthorpe.handlers.wguild.WGuildListeners$defineListeners$1";
+const UNEQUIP_LAMBDA: &str =
+    "content.region.asgarnia.burthorpe.handlers.wguild.WGuildListeners$defineListeners$2";
 const DUST_LAMBDA: &str =
     "content.region.asgarnia.burthorpe.handlers.wguild.shot.DustHandListeners$defineListeners$1";
 /// The animator's UseWithHandler (`AnimationRoom$2`).
-pub const ANIMATOR_HANDLER: usize = 63;
+pub const ANIMATOR_HANDLER: usize = 68;
 
 /// The room whose OptionHandler a scenery definition holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +103,10 @@ pub enum WgRoom {
     ShotPut,
     /// CyclopesRoom's anonymous OptionHandler ("open").
     Cyclopes,
+    /// BarrelRoom's anonymous OptionHandler (the keg pile's "pick-up").
+    Barrel,
+    /// CatapultRoom's anonymous OptionHandler (the board's "view").
+    Catapult,
 }
 impl WgRoom {
     pub fn class(self) -> &'static str {
@@ -101,10 +118,16 @@ impl WgRoom {
             WgRoom::Cyclopes => {
                 "content.region.asgarnia.burthorpe.handlers.wguild.cyclopes.CyclopesRoom$2"
             }
+            WgRoom::Barrel => {
+                "content.region.asgarnia.burthorpe.handlers.wguild.barrel.BarrelRoom$2"
+            }
+            WgRoom::Catapult => {
+                "content.region.asgarnia.burthorpe.handlers.wguild.catapult.CatapultRoom$2"
+            }
         }
     }
     /// `getDestination(n, node)`: ShotPutRoom's handler's override, the
-    /// other two OptionHandler's null.
+    /// others OptionHandler's null.
     pub fn destination(self, object: &doors::Scenery) -> Option<Location> {
         match self {
             WgRoom::ShotPut => {
@@ -124,6 +147,15 @@ impl option_handler::NativeOptionHandler for WgScenery {}
 /// DustHandListeners' `on(GROUND_ASHES, ITEM, "dust-hands")` lambda.
 pub struct DustHands;
 impl crate::world::component_objects::NativeObject for DustHands {}
+
+/// WGuildListeners' `onEquip` (true) and `onUnequip` (false) lambdas of the
+/// defensive shield.
+pub struct ShieldListener(pub bool);
+impl crate::world::component_objects::NativeObject for ShieldListener {}
+
+/// CatapultRoom's ComponentPlugin on interface 411.
+pub struct CatapultPlugin;
+impl crate::world::component_objects::NativeObject for CatapultPlugin {}
 
 /// The guild's state in this world.
 #[derive(Default)]
@@ -242,6 +274,20 @@ impl<'a> Wg<'a, '_> {
             .object(location(at), -1, -1)
             .map_err(|e| Error::Binding(e.0))
     }
+    fn ui(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut super::super::inner::Inner,
+            &crate::world::interfaces::Manager,
+        ) -> crate::world::interfaces::Result<()>,
+    ) -> Result<()> {
+        let manager = self.live.inner.canonical(p).player.manager();
+        self.live.inner.current = Some(p.clone());
+        let done = f(&mut self.live.inner, &manager);
+        self.live.inner.drain(p);
+        done.map_err(fail)
+    }
     fn locks(&mut self, p: &P) -> Result<action_locks::ActionLocks> {
         self.live.inner.state.locks(&p.0).map_err(fail)
     }
@@ -277,6 +323,8 @@ impl wg::Host for Wg<'_, '_> {
                     DUMMY_CLASS => WgRoom::Dummy,
                     SHOT_CLASS => WgRoom::ShotPut,
                     CYCLOPES_CLASS => WgRoom::Cyclopes,
+                    BARREL_CLASS => WgRoom::Barrel,
+                    CATAPULT_CLASS => WgRoom::Catapult,
                     other => return refuse(&format!("{other}'s scenery handlers")),
                 };
                 let plugin = option_handler::Handler::new(room.class(), WgScenery(room));
@@ -286,6 +334,13 @@ impl wg::Host for Wg<'_, '_> {
                     .write()
                     .insert(key.to_owned(), Property::OptionHandler(plugin));
             }
+            // CatapultRoom's "option:wield" on the shield: EquipHandler's
+            // listener answers "wield" first, so the original never reaches
+            // it either.
+            Registration::Item(_, _) if class == CATAPULT_CLASS => live.inner.not_ported.skip(
+                "CatapultRoom's \"option:wield\" on the defensive shield (EquipHandler's \
+                 \"wield\" listener answers first)",
+            ),
             Registration::Item(_, _) => live.inner.not_ported.skip(
                 "ShotPutRoom's \"option:take\" on the shots (no item definition handlers \
                  for ground items in the live world)",
@@ -320,6 +375,18 @@ impl wg::Host for Wg<'_, '_> {
                     .use_handlers
                     .add_handler(object, OBJECT_TYPE, &handler);
             }
+            Registration::Listener(id, option @ ("equip" | "unequip")) => {
+                let equip = option == "equip";
+                let lambda = if equip { EQUIP_LAMBDA } else { UNEQUIP_LAMBDA };
+                live.item_actions
+                    .listeners
+                    .add_equip(
+                        id,
+                        Function::new(FunctionKind::On, lambda, ShieldListener(equip)),
+                        equip,
+                    )
+                    .map_err(fail)?;
+            }
             Registration::Listener(id, option) => {
                 let casing = super::super::global::RootCasing;
                 let registry = live.item_actions.listeners.clone();
@@ -341,6 +408,8 @@ impl wg::Host for Wg<'_, '_> {
                         Zone::new(Some(name), true, &[Restriction::RandomEvents], CyclopesArea),
                         &[],
                     ),
+                    "wg barrel" => (Zone::new(Some(name), true, &[], BarrelArea), &[]),
+                    "wg catapult" => (Zone::new(Some(name), true, &[], CatapultArea), &[]),
                     other => return refuse(&format!("the zone {other:?}")),
                 };
                 let _ = restrictions;
@@ -352,7 +421,8 @@ impl wg::Host for Wg<'_, '_> {
                 zone.configure(live).map_err(fail)?;
             }
             Registration::Component(id) => {
-                return refuse(&format!("the ComponentPlugin of interface {id}"));
+                live.inner.registry.for_id(id).write().plugin =
+                    Some(crate::world::component_objects::Plugin::new(CatapultPlugin));
             }
         }
         Ok(())
@@ -509,11 +579,22 @@ impl wg::Host for Wg<'_, '_> {
         self.locks(p)?.unlock();
         Ok(())
     }
-    fn equipment_lock(&mut self, _: &P, _: &str) -> Result<()> {
-        refuse("BarrelRoom's equipment lock (BarrelRoom is not installed)")
+    fn equipment_lock(&mut self, p: &P, message: &str) -> Result<()> {
+        // `Lock lock = new Lock(message); lock.lock();
+        // getLocks().setEquipmentLock(lock)`.
+        let locks = self.locks(p)?;
+        let lock = action_locks::Lock::new(Some(message.encode_utf16().collect::<Vec<_>>().into()));
+        lock.lock_forever(&mut self.live.inner.state, &mut action_locks::Clock)
+            .map_err(fail)?;
+        locks.set_equipment(Some(lock));
+        Ok(())
     }
-    fn unlock_equipment_lock(&mut self, _: &P) -> Result<()> {
-        refuse("BarrelRoom's equipment unlock (BarrelRoom is not installed)")
+    fn unlock_equipment_lock(&mut self, p: &P) -> Result<()> {
+        // `if (getEquipmentLock() != null) getEquipmentLock().unlock()`.
+        if let Some(lock) = self.locks(p)?.get(action_locks::Kind::Equipment) {
+            lock.unlock();
+        }
+        Ok(())
     }
 
     fn inventory_contains(&mut self, p: &P, id: i32, amount: i32) -> Result<bool> {
@@ -546,11 +627,15 @@ impl wg::Host for Wg<'_, '_> {
     fn equipped(&mut self, p: &P, slot: i32) -> Result<Option<i32>> {
         self.container(p, Held::Equipment, |c| c.get(slot).map(|i| i.read().id()))
     }
-    fn equipment_replace(&mut self, _: &P, _: i32, _: Option<i32>) -> Result<()> {
-        refuse("BarrelRoom's barrel on the head (BarrelRoom is not installed)")
+    fn equipment_replace(&mut self, p: &P, slot: i32, id: Option<i32>) -> Result<()> {
+        // `getEquipment().replace(item, slot)`: `new Item(id)` is one with
+        // the default charge.
+        cp::Host::equipment_replace(self.live, p, id.map(|id| (id, 1, 1000)), slot).map_err(fail)
     }
     fn wield(&mut self, _: &P, _: i32, _: &str) -> Result<()> {
-        refuse("CatapultRoom's shield wield (CatapultRoom is not installed)")
+        // Only CatapultRoom's "option:wield" handler calls it, which
+        // EquipHandler's listener keeps from running.
+        refuse("CatapultRoom's \"option:wield\" handler (EquipHandler's listener answers first)")
     }
 
     fn attack_style(&mut self, p: &P) -> Result<(i32, i32)> {
@@ -598,17 +683,41 @@ impl wg::Host for Wg<'_, '_> {
             .map(|_| ())
             .map_err(fail)
     }
-    fn send_chat(&mut self, _: &P, _: &str) -> Result<()> {
-        refuse("BarrelRoom's \"Ouch!\" (BarrelRoom is not installed)")
+    fn send_chat(&mut self, p: &P, text: &str) -> Result<()> {
+        // `player.sendChat(text)`: the ForceChat mask.
+        self.live
+            .inner
+            .canonical(p)
+            .player
+            .masks()
+            .force_chat(text)
+            .map(|_| ())
+            .map_err(fail)
     }
-    fn set_animations(&mut self, _: &P, _: Option<i32>) -> Result<()> {
-        refuse("BarrelRoom's render animations (BarrelRoom is not installed)")
+    fn set_animations(&mut self, p: &P, render: Option<i32>) -> Result<()> {
+        // `getAppearance().setAnimations(Animation.create(id))`, or
+        // `setAnimations()` (the weapon's animations).
+        let set = match render {
+            Some(id) => super::super::appearance::set_render(&self.live.inner, p, id),
+            None => super::super::appearance::set_animations(&self.live.inner, p),
+        };
+        self.live.inner.drain(p);
+        set.map_err(fail)
     }
-    fn set_stand_animation(&mut self, _: &P, _: i32) -> Result<()> {
-        refuse("BarrelRoom's stand animation (BarrelRoom is not installed)")
+    fn set_stand_animation(&mut self, p: &P, id: i32) -> Result<()> {
+        // `getAppearance().setStandAnimation(id)`: the cached stand slot.
+        self.live
+            .inner
+            .canonical(p)
+            .player
+            .appearance()
+            .set_animation(0, id)
+            .map_err(fail)
     }
-    fn appearance_sync(&mut self, _: &P) -> Result<()> {
-        refuse("BarrelRoom's appearance sync (BarrelRoom is not installed)")
+    fn appearance_sync(&mut self, p: &P) -> Result<()> {
+        let synced = super::super::appearance::sync(&self.live.inner, p);
+        self.live.inner.drain(p);
+        synced.map_err(fail)
     }
     fn force_movement(&mut self, p: &P, to: Loc, direction: &str) -> Result<()> {
         // `ForceMovement.run(player, to).setDirection(Direction.SOUTH)`.
@@ -629,14 +738,25 @@ impl wg::Host for Wg<'_, '_> {
             })
             .map_err(fail)
     }
-    fn walking_reset(&mut self, _: &P) -> Result<()> {
-        refuse("CatapultRoom's walking reset (CatapultRoom is not installed)")
+    fn walking_reset(&mut self, p: &P) -> Result<()> {
+        // `getWalkingQueue().reset()`.
+        let node = p.node();
+        self.live
+            .with_walk(|world| crate::world::movement::Context::walk_reset(world, None, node, None))
+            .map_err(fail)
     }
-    fn add_path(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
-        refuse("CatapultRoom's addPath (CatapultRoom is not installed)")
+    fn add_path(&mut self, p: &P, x: i32, y: i32) -> Result<()> {
+        // `getWalkingQueue().addPath(x, y)`.
+        let node = p.node();
+        self.live
+            .with_walk(|world| world.queue_add(node, x, y))
+            .map_err(fail)
     }
-    fn set_run_disabled(&mut self, _: &P, _: bool) -> Result<()> {
-        refuse("BarrelRoom's run lock (BarrelRoom is not installed)")
+    fn set_run_disabled(&mut self, p: &P, disabled: bool) -> Result<()> {
+        // `getWalkingQueue().setRunDisabled(disabled)`.
+        let actor = self.live.inner.state.actor(p.node()).map_err(fail)?;
+        actor.queue.state.write().run_disabled = disabled;
+        Ok(())
     }
     fn clear_pulses(&mut self, p: &P) -> Result<()> {
         // pulseManager.clear().
@@ -766,20 +886,33 @@ impl wg::Host for Wg<'_, '_> {
         self.live.inner.drain(p);
         opened
     }
-    fn remove_tabs(&mut self, _: &P, _: &[i32]) -> Result<()> {
-        refuse("the defensive shield's tabs (WGuildListeners is not installed)")
+    fn remove_tabs(&mut self, p: &P, tabs: &[i32]) -> Result<()> {
+        self.ui(p, |inner, m| {
+            crate::world::interfaces::remove_tabs(inner, m, tabs)
+        })
     }
-    fn open_tab(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
-        refuse("the defensive shield's tabs (WGuildListeners is not installed)")
+    fn open_tab(&mut self, p: &P, slot: i32, id: i32) -> Result<()> {
+        // `openTab(slot, new Component(id))`.
+        self.ui(p, |inner, m| {
+            let c = inner.registry.component(id);
+            crate::world::interfaces::open_tab(inner, m, slot, &c)
+        })
     }
-    fn set_viewed_tab(&mut self, _: &P, _: i32) -> Result<()> {
-        refuse("the defensive shield's tabs (WGuildListeners is not installed)")
+    fn set_viewed_tab(&mut self, p: &P, tab: i32) -> Result<()> {
+        self.ui(p, |inner, m| {
+            crate::world::interfaces::set_viewed_tab(inner, m, tab)
+        })
     }
-    fn restore_tabs(&mut self, _: &P) -> Result<()> {
-        refuse("the defensive shield's tabs (WGuildListeners is not installed)")
+    fn restore_tabs(&mut self, p: &P) -> Result<()> {
+        self.ui(p, crate::world::interfaces::restore_tabs)
     }
-    fn set_varp(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
-        refuse("CatapultRoom's varp (CatapultRoom is not installed)")
+    fn set_varp(&mut self, p: &P, varp: i32, value: i32) -> Result<()> {
+        // ContentAPI setVarp(player, varp, value): not saved.
+        let set = self.live.inner.variables(p, |ctx, owner| {
+            crate::world::content_api::vars::set_varp(ctx, owner, varp, value, false)
+        });
+        self.live.inner.drain(p);
+        set.map_err(fail)
     }
     fn play_audio(&mut self, p: &P, id: i32) -> Result<()> {
         // playAudio(player, id): delay 0, one loop.
@@ -788,8 +921,34 @@ impl wg::Host for Wg<'_, '_> {
             .queue_native(p, rs09_protocol::game::updates::synth_sound(id, 1, 0));
         Ok(())
     }
-    fn set_child_index(&mut self, _: &P, _: &Scenery, _: i32) -> Result<()> {
-        refuse("BarrelRoom's keg pile child (BarrelRoom is not installed)")
+    fn set_child_index(&mut self, p: &P, node: &Scenery, index: i32) -> Result<()> {
+        // `Scenery.setChildIndex(player, index)`: the definition's varbit,
+        // else its varp; a child (no children of its own) reads its
+        // wrapper's, the map's object at its tile.
+        let mut definition = self.live.walk.scene.definitions.for_id(node.id);
+        if definition.read().children_ids.is_none()
+            && let Some(wrapper) = self.scene_object(node.loc)?
+        {
+            let id = wrapper.read().id;
+            definition = self.live.walk.scene.definitions.for_id(id);
+        }
+        let (file, config) = {
+            let d = definition.read();
+            (d.config_file_id, d.config_id)
+        };
+        let set = if file > -1 {
+            self.live.inner.variables(p, |ctx, owner| {
+                crate::world::content_api::vars::set_varbit(ctx, owner, file, index, false)
+            })
+        } else if config > -1 {
+            self.live.inner.variables(p, |ctx, owner| {
+                crate::world::content_api::vars::set_varp(ctx, owner, config, index, false)
+            })
+        } else {
+            Ok(())
+        };
+        self.live.inner.drain(p);
+        set.map_err(fail)
     }
     fn put_logout(&mut self, p: &P, listener: Logout) -> Result<()> {
         self.live
@@ -1165,6 +1324,86 @@ impl zones::Behavior<Live> for AnimationArea {
     }
 }
 
+/// BarrelRoom's MapZone: `leave` of a player.
+pub struct BarrelArea;
+impl zones::Behavior<Live> for BarrelArea {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn leave(
+        &self,
+        _: &Zone<Live>,
+        host: &mut Live,
+        entity: &NodeHandle,
+        _: bool,
+    ) -> zones::Result<bool> {
+        if !matches!(zones::Host::kind(host, entity)?, EntityKind::Player) {
+            return Ok(true);
+        }
+        let p = P(entity.clone());
+        let mut h = Wg::new(host);
+        let left = with_guild(&mut h, |g, h| g.barrel_leave(h, &p)).map_err(zerr);
+        host.inner.drain(&p);
+        left
+    }
+}
+
+/// CatapultRoom's MapZone: `enter`, `leave` and `locationUpdate` of a
+/// player.
+pub struct CatapultArea;
+impl zones::Behavior<Live> for CatapultArea {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn enter(
+        &self,
+        zone: &Zone<Live>,
+        host: &mut Live,
+        entity: &NodeHandle,
+    ) -> zones::Result<bool> {
+        if matches!(zones::Host::kind(host, entity)?, EntityKind::Player) {
+            let p = P(entity.clone());
+            let mut h = Wg::new(host);
+            let entered = with_guild(&mut h, |g, h| g.catapult_enter(h, &p)).map_err(zerr);
+            host.inner.drain(&p);
+            entered?;
+        }
+        // `super.enter(e)`.
+        zones::base_enter(zone, host, entity)
+    }
+    fn leave(
+        &self,
+        _: &Zone<Live>,
+        host: &mut Live,
+        entity: &NodeHandle,
+        _: bool,
+    ) -> zones::Result<bool> {
+        if !matches!(zones::Host::kind(host, entity)?, EntityKind::Player) {
+            return Ok(true);
+        }
+        let p = P(entity.clone());
+        let mut h = Wg::new(host);
+        let left = with_guild(&mut h, |g, h| g.catapult_leave(h, &p)).map_err(zerr);
+        host.inner.drain(&p);
+        left
+    }
+    fn location_update(
+        &self,
+        _: &Zone<Live>,
+        host: &mut Live,
+        entity: &NodeHandle,
+        last: Option<&Location>,
+    ) -> zones::Result<()> {
+        let (true, Some(last)) = (host.inner.is_player_node(entity.node), last) else {
+            return Ok(());
+        };
+        let p = P(entity.clone());
+        let moved = Guild::<P, P>::catapult_moved(&mut Wg::new(host), &p, loc(last)).map_err(zerr);
+        host.inner.drain(&p);
+        moved
+    }
+}
+
 /// CyclopesRoom's MapZone: `leave` of a player and `death`.
 pub struct CyclopesArea;
 impl zones::Behavior<Live> for CyclopesArea {
@@ -1213,8 +1452,7 @@ impl zones::Behavior<Live> for CyclopesArea {
 
 impl Live {
     /// The classes' `newInstance` (and WGuildListeners', DustHandListeners'
-    /// `defineListeners`), each if the class scans name it; BarrelRoom,
-    /// CatapultRoom and WGuildListeners are not installed.
+    /// `defineListeners`), each if the class scans name it.
     pub fn install_warriors_guild(&mut self) -> std::result::Result<(), String> {
         let initializable = crate::startup::scan::section("scan.initializable");
         let content = crate::startup::scan::section("scan.contentInterfaces");
@@ -1249,12 +1487,18 @@ impl Live {
         if initializable.contains(&CYCLOPES_CLASS) {
             run(self, CYCLOPES_CLASS, &|g, h| g.init_cyclopes(h))?;
         }
+        if initializable.contains(&BARREL_CLASS) {
+            run(self, BARREL_CLASS, &|g, h| g.init_barrel(h))?;
+        }
+        if initializable.contains(&CATAPULT_CLASS) {
+            run(self, CATAPULT_CLASS, &|g, h| g.init_catapult(h))?;
+        }
+        if content.contains(&LISTENERS_CLASS) {
+            run(self, LISTENERS_CLASS, &|_, h| wg::init_listeners(h))?;
+        }
         if content.contains(&DUST_CLASS) {
             run(self, DUST_CLASS, &|_, h| wg::init_dust(h))?;
         }
-        self.inner
-            .not_ported
-            .skip("BarrelRoom, CatapultRoom and WGuildListeners (not installed in the live world)");
         Ok(())
     }
 
@@ -1280,6 +1524,8 @@ impl Live {
             WgRoom::Dummy => with_guild(&mut h, |g, h| g.dummy_handle(h, p, &scenery)),
             WgRoom::ShotPut => Guild::<P, P>::shot_throw(&mut h, p, scenery.id),
             WgRoom::Cyclopes => with_guild(&mut h, |g, h| g.cyclopes_door(h, p, &scenery)),
+            WgRoom::Barrel => Guild::<P, P>::barrel_pick_up(&mut h, p, &scenery),
+            WgRoom::Catapult => Guild::<P, P>::catapult_view(&mut h, p),
         };
         self.inner.drain(p);
         handled
@@ -1298,6 +1544,31 @@ impl Live {
         let scenery = scenery_of(&object.read());
         let mut h = Wg::new(self);
         let handled = with_guild(&mut h, |g, h| g.animator_use(h, p, id, &scenery));
+        self.inner.drain(p);
+        handled
+    }
+
+    /// The defensive shield's `onEquip` (true) or `onUnequip` (false).
+    pub fn wg_shield_listener(&mut self, player: &Node, equip: bool) -> Result<bool> {
+        let Node::Player(p) = player else {
+            return Err(Error::Binding(
+                "the defensive shield on a non-player".into(),
+            ));
+        };
+        let p = P(p.clone());
+        let mut h = Wg::new(self);
+        let allowed = if equip {
+            wg::shield_equip(&mut h, &p)
+        } else {
+            wg::shield_unequip(&mut h, &p)
+        };
+        self.inner.drain(&p);
+        allowed
+    }
+
+    /// Interface 411's buttons (CatapultRoom's ComponentPlugin).
+    pub fn wg_catapult_button(&mut self, p: &P, button: i32) -> Result<bool> {
+        let handled = Guild::<P, P>::catapult_button(&mut Wg::new(self), p, button);
         self.inner.drain(p);
         handled
     }

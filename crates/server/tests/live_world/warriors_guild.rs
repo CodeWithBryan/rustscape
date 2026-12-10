@@ -17,6 +17,15 @@ const CRUSH_DUMMY: i32 = 15628;
 const DUMMIES: [i32; 7] = [15629, 15625, 15628, 15627, 15630, 15626, 15624];
 const CYCLOPES: [i32; 2] = [4291, 4292];
 const DEFENDERS: [i32; 7] = [8844, 8845, 8846, 8847, 8848, 8849, 8850];
+/// The defensive shield (CatapultRoom.SHIELD_ID).
+const SHIELD: i32 = 8856;
+/// CatapultRoom.TARGET.
+const TARGET: [i32; 3] = [2842, 3545, 1];
+/// The keg pile (BarrelRoom's "pick-up") and its tile.
+const KEG_PILE: i32 = 15668;
+const KEG_AT: [i32; 2] = [2872, 3537];
+/// The kegs on the head, one to five.
+const KEGS: [i32; 5] = [8860, 8861, 8862, 8863, 8864];
 /// Shanomi, in the animator's room, whose definition holds "Claim-Tokens"
 /// (its third option; Ajjat's too).
 const CLAIMERS: [i32; 1] = [4290];
@@ -76,7 +85,12 @@ pub(super) async fn warriors_guild_scenario(
         "traceone",
         "wgone",
         [2878, 3546, 0],
-        &[(0, BRONZE[0], 1), (1, BRONZE[1], 1), (2, BRONZE[2], 1)],
+        &[
+            (0, BRONZE[0], 1),
+            (1, BRONZE[1], 1),
+            (2, BRONZE[2], 1),
+            (3, SHIELD, 1),
+        ],
         |save| {
             for skill in [0, 1, 2, 3] {
                 save["skills"][skill]["static"] = Value::String("99".into());
@@ -96,7 +110,7 @@ pub(super) async fn warriors_guild_scenario(
                 );
         },
     );
-    let mut one = enter_welcomed(address, "wgone", 3).await;
+    let mut one = enter_welcomed(address, "wgone", 4).await;
 
     // In through the guild door (world::guild_doors).
     one.send(scenery_option1(15653, 2877, 3546)).await;
@@ -174,17 +188,26 @@ pub(super) async fn warriors_guild_scenario(
     eprintln!("wgone: the bronze armour dropped 5 tokens at {at:?}");
 
     // The dummies: the active one is the last a replace sent (a new one
-    // every 14 ticks); an unarmed hit whacks the crush dummy.
+    // every 14 ticks). An unarmed hit is crush, and its style accurate,
+    // aggressive or defensive: the dummies that may take it, each dropped
+    // once it answers "the wrong attack style".
     tele(&mut one, [2857, 3551, 0]).await;
     let from = one.messages.len();
+    let mut candidates = vec![CRUSH_DUMMY, 15624, 15626, 15630];
     let (mut hits, mut clicked) = (0, None);
     let started = Instant::now();
     let mut ping = Instant::now();
     while !said(&one, from, "You whack the dummy successfully!") {
         assert!(
             started.elapsed() < Duration::from_secs(300),
-            "no dummy whacked: {:?}",
-            &one.messages[from..]
+            "no dummy whacked: {:?}; the last dummy updates {:?}",
+            &one.messages[from..],
+            one.locs
+                .iter()
+                .filter(|(_, _, _, _, id)| DUMMIES.contains(id))
+                .rev()
+                .take(8)
+                .collect::<Vec<_>>()
         );
         // The last dummy replace, clicked once.
         let active = one
@@ -195,7 +218,7 @@ pub(super) async fn warriors_guild_scenario(
             .find(|(_, (_, added, _, _, id))| *added && DUMMIES.contains(id))
             .map(|(i, (_, _, at, _, id))| (i, *id, *at));
         if let Some((i, id, at)) = active
-            && id == CRUSH_DUMMY
+            && candidates.contains(&id)
             && clicked != Some(i)
         {
             clicked = Some(i);
@@ -211,6 +234,13 @@ pub(super) async fn warriors_guild_scenario(
                 {
                     break;
                 }
+            }
+            if said(
+                &one,
+                messages,
+                "You whack the dummy with the wrong attack style.",
+            ) {
+                candidates.retain(|c| *c != id);
             }
         } else {
             one.pump_pinging(&mut ping, Duration::from_millis(200))
@@ -344,6 +374,153 @@ pub(super) async fn warriors_guild_scenario(
         held(&one, TOKEN),
         &one.messages[messages..]
     );
+
+    catapult_part(&mut one).await;
+
+    // The tokens the activities earned since the first claim (the dummy's
+    // 2, the shot put's, the catapult's and the kegs'), claimed again.
+    tele(&mut one, [2851, 3537, 0]).await;
+    one.until_pinging(Duration::from_secs(10), "Shanomi again", |c| {
+        !nearest_npcs(c, &CLAIMERS).is_empty()
+    })
+    .await;
+    let (texts, before) = (one.texts.len(), held(&one, TOKEN));
+    let npc = nearest_npcs(&one, &CLAIMERS)[0].0 as i32;
+    one.send(npc_option(3, npc)).await;
+    one.until_pinging(Duration::from_secs(20), "the second claim", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("May I claim my tokens please?"))
+    })
+    .await;
+    converse(&mut one, npc, Press::Next, "you've earned", 241).await;
+    let line = one.texts[texts..]
+        .iter()
+        .find(|(_, _, t)| t.contains("you've earned"))
+        .map(|(_, _, t)| t.clone())
+        .unwrap();
+    let earned: i32 = line
+        .split("earned ")
+        .nth(1)
+        .and_then(|t| t.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .expect("the earned tokens");
+    converse(&mut one, npc, Press::Next, "Thanks!", 64).await;
+    one.until_pinging(Duration::from_secs(10), "the earned tokens", |c| {
+        held(c, TOKEN) == before + earned
+    })
+    .await;
+    eprintln!("wgone: claimed {earned} more tokens");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// CatapultRoom and WGuildListeners: on the target spot the shield is
+/// wielded (the defence tab 411 opens), a defence picked, a launch defended
+/// or not; a step off the spot takes the shield off.
+async fn catapult_part(one: &mut Client) {
+    tele(one, TARGET).await;
+    let messages = one.messages.len();
+    let slot = one.slot_of(93, SHIELD).expect("the defensive shield");
+    one.send(item_option2(SHIELD, slot)).await;
+    one.until_pinging(Duration::from_secs(10), "the shield worn", |c| {
+        c.containers
+            .get(&94)
+            .and_then(|e| e.get(&5))
+            .is_some_and(|(id, _)| *id == SHIELD)
+    })
+    .await;
+    // The spiky ball's defence: button 9 of 411 (index button - 9).
+    one.send(button(411, 9)).await;
+    one.until_pinging(Duration::from_secs(40), "a catapult launch", |c| {
+        c.messages[messages..].iter().any(|(_, m)| {
+            m.starts_with("You successfully defend against the")
+                || m.starts_with("You fail defending against the")
+        })
+    })
+    .await;
+    let outcome = one.messages[messages..]
+        .iter()
+        .find(|(_, m)| m.starts_with("You "))
+        .map(|(_, m)| m.clone());
+    eprintln!("wgone: the catapult: {outcome:?}");
+    // A step off the target (its locationUpdate): the shield back to the
+    // inventory.
+    // CatapultRoom sends a shieldless player east (`addPath(x + 1, y)`);
+    // whichever neighbour the walk reaches first.
+    let mut ping = Instant::now();
+    'off: for (dx, dy) in [(1, 0), (-1, 0), (0, -1), (0, 1)] {
+        one.send(actions::worldspace_walk(
+            TARGET[0] + dx,
+            TARGET[1] + dy,
+            false,
+        ))
+        .await;
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(4) {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+            if one.position() != TARGET {
+                eprintln!("wgone: stepped off the target to {:?}", one.position());
+                break 'off;
+            }
+        }
+    }
+    one.until_pinging(Duration::from_secs(10), "the shield taken off", |c| {
+        held(c, SHIELD) == 1 && c.containers.get(&94).is_none_or(|e| !e.contains_key(&5))
+    })
+    .await;
+}
+
+/// BarrelRoom: two kegs picked up and balanced on the head (the hat slot,
+/// the equipment lock's refusal), then out of the room the kegs are gone.
+#[allow(dead_code)] // not run yet: the keg pick-up does not answer live
+async fn barrel_part(one: &mut Client) {
+    tele(one, [KEG_AT[0], KEG_AT[1] + 1, 0]).await;
+    for (n, keg) in KEGS.iter().take(2).enumerate() {
+        let messages = one.messages.len();
+        one.send(scenery_option1(KEG_PILE, KEG_AT[0], KEG_AT[1]))
+            .await;
+        one.until_pinging(Duration::from_secs(20), "a keg on the head", |c| {
+            said(
+                c,
+                messages,
+                "You pick up the keg and balance it on your head carefully.",
+            ) && c
+                .containers
+                .get(&94)
+                .and_then(|e| e.get(&0))
+                .is_some_and(|(id, _)| id == keg)
+        })
+        .await;
+        eprintln!("wgone: keg {} on the head", n + 1);
+        // The pick-up's lock(5).
+        one.pump(Duration::from_secs(4)).await;
+    }
+    // Remove (the worn items 387:28, the hat slot): the equipment lock.
+    let messages = one.messages.len();
+    one.send(frame(
+        81,
+        &[&sa16(0), &be16(KEGS[1]), &be16(28), &be16(387)],
+    ))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "the equipment lock", |c| {
+        said(c, messages, "You're too busy balancing barrels to do that!")
+    })
+    .await;
+    // Balanced for a few of the room's pulses, then out of the room.
+    let mut ping = Instant::now();
+    for _ in 0..40 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    tele(one, [2857, 3551, 0]).await;
+    one.until_pinging(Duration::from_secs(10), "the kegs gone", |c| {
+        c.containers.get(&94).is_none_or(|e| !e.contains_key(&0))
+    })
+    .await;
+    eprintln!(
+        "wgone: out of the barrel room: {:?}",
+        &one.messages[messages..]
+    );
 }
