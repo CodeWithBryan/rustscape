@@ -635,6 +635,21 @@ impl interfaces::Context for Inner {
                 self.imp_box_open(&p);
                 return Ok(());
             }
+            // BoltPouchInterface's onOpen(433) (super::items::skill_items):
+            // run right after the pouch's "open" opens it.
+            if callback
+                .value::<super::items::skill_items::PouchInterface>()
+                .is_some()
+            {
+                if !self.interface_container.pouch_open.0 {
+                    return Err(interfaces::Error::Binding(
+                        "not ported in the live world: BoltPouchInterface's onOpen(433) outside the pouch's open"
+                            .into(),
+                    ));
+                }
+                self.interface_container.pouch_open.1 = true;
+                return Ok(());
+            }
             // ToolLeprechaunInterface's onOpen(125)
             // (super::items::leprechaun): `openSingleTab(player, 126)`.
             if callback

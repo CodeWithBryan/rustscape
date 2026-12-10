@@ -147,6 +147,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // BoltPouchInterface's on(433) (super::items::skill_items).
+        if let Some(result) = self.live.bolt_pouch_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // ImpBoxListener's on(478) (super::items::imp_box).
         if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
             return result.map_err(ui);

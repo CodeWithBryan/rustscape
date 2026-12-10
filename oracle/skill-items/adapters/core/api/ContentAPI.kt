@@ -206,3 +206,56 @@ fun setVarp(player: Player, varpIndex: Int, value: Int, save: Boolean = false) {
     W.emit("setVarp", varpIndex, value, save)
 }
 
+/** The case's `varbits` (0 without one), recorded. */
+fun getVarbit(player: Player, varbitId: Int): Int {
+    val v = W.varbit(varbitId)
+    W.emit("getVarbit", varbitId, v)
+    return v
+}
+
+/** Recorded, and the case's `varbits` set (the definition's mask is not modelled). */
+@JvmOverloads
+fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) {
+    W.setVarbit(varbitId, value)
+    W.emit("setVarbit", varbitId, value, save)
+}
+
+/** Recorded with the key given; the case's `attrs` entry of that key removed. */
+fun removeAttribute(entity: Entity, attribute: String) {
+    (W.state["attrs"] as org.json.simple.JSONObject?)?.remove(attribute)
+    W.emit("removeAttribute", attribute)
+}
+
+/** Recorded with the location (the GroundItem is not modelled). */
+fun produceGroundItem(owner: Player?, id: Int, amount: Int, location: core.game.world.map.Location) {
+    W.emit("produceGroundItem", id, amount, location.x, location.y, location.z)
+}
+
+/** The case's `ammo` for the AMMO slot (none for another slot), recorded. */
+fun getItemFromEquipment(player: Player, slot: EquipmentSlot): Item? {
+    val item = if (slot == EquipmentSlot.AMMO) W.ammo() else null
+    W.emit("getItemFromEquipment", slot.name, item?.id ?: -1)
+    return item
+}
+
+/** The case's `ammo` amount when its id is the one asked, else 0, recorded. */
+fun amountInEquipment(player: Player, id: Int): Int {
+    val ammo = W.ammo()
+    val amount = if (ammo != null && ammo.id == id) ammo.amount else 0
+    W.emit("amountInEquipment", id, amount)
+    return amount
+}
+
+/** Recorded; the equipment's AMMO slot sets the case's `ammo`. */
+@JvmOverloads
+fun replaceSlot(player: Player, slot: Int, item: Item, currentItem: Item? = null, container: Container = Container.INVENTORY): Item? {
+    W.emit("apiReplaceSlot", slot, item.id, item.amount, container.name)
+    if (container == Container.EQUIPMENT && slot == EquipmentSlot.AMMO.ordinal) W.setAmmo(item.id, item.amount)
+    return null
+}
+
+/** SystemLogger's entry, recorded with the origin's simple name. */
+fun log(origin: Class<*>, type: core.tools.Log, message: String) { W.emit("log", origin.simpleName, type.name, message) }
+
+/** The inventory adapter's freeSlots (the case's `free`). */
+fun freeSlots(player: Player): Int = player.inventory.freeSlots()

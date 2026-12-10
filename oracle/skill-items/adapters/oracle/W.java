@@ -47,6 +47,33 @@ public final class W {
     public static JSONObject state;
     /** The plugins ClassScanner.definePlugin defined. */
     public static final List<Object> defined = new ArrayList<>();
+    /** InterfaceListener registrations: `on(id)` and `onOpen(id)`, by interface. */
+    public static final java.util.Map<Integer, kotlin.jvm.functions.Function6<Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean>> ifaceOn = new java.util.HashMap<>();
+    public static final java.util.Map<Integer, kotlin.jvm.functions.Function2<Player, core.game.component.Component, Boolean>> ifaceOpen = new java.util.HashMap<>();
+    /** The case's `varbits` (id -> value, 0 without one). */
+    public static int varbit(int id) {
+        Object v = state.get("varbits");
+        Object x = v == null ? null : ((JSONObject) v).get(Integer.toString(id));
+        return x == null ? 0 : ((Number) x).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    public static void setVarbit(int id, int value) {
+        JSONObject v = (JSONObject) state.get("varbits");
+        if (v == null) { v = new JSONObject(); state.put("varbits", v); }
+        v.put(Integer.toString(id), (long) value);
+    }
+    /** The case's `ammo` ([id, amount], or none): the equipment's AMMO slot. */
+    public static Item ammo() {
+        JSONArray a = (JSONArray) state.get("ammo");
+        return a == null ? null : new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+    }
+    @SuppressWarnings("unchecked")
+    public static void setAmmo(int id, int amount) {
+        JSONArray a = new JSONArray();
+        a.add((long) id);
+        a.add((long) amount);
+        state.put("ammo", a);
+    }
     /** The DialogueFile openDialogue opened last. */
     public static core.game.dialogue.DialogueFile file;
     /** The dialogue action added last. */

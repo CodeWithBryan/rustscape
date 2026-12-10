@@ -12,7 +12,8 @@
 //! ([`ghost`]), small item-on-item listeners ([`withitem`]), the
 //! godsword's hilts ([`godsword`]), the firelighter and lava scale
 //! plugins ([`usewith`]), the imp jar plugin ([`impjar`]) and
-//! `FruitCutting` ([`fruit`]).
+//! `FruitCutting` ([`fruit`]) and the bolt pouch's `BoltPouchListener`
+//! and `BoltPouchInterface` ([`bolt_pouch`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -22,6 +23,7 @@
 pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
+pub mod bolt_pouch;
 pub mod ecto;
 pub mod fruit;
 pub mod ghost;
@@ -242,6 +244,35 @@ pub trait Host {
     ) -> Result<()>;
     /// ContentAPI `openInterface(player, id)`.
     fn open_interface(&mut self, id: i32) -> Result<()>;
+    /// ContentAPI `getVarbit(player, id)`.
+    fn get_varbit(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `setVarbit(player, id, value, save)`.
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
+    /// ContentAPI `removeAttribute(player, key)`.
+    fn remove_attribute(&mut self, key: &str) -> Result<()>;
+    /// ContentAPI `produceGroundItem(player, id, amount, player.location)`.
+    fn produce_ground_item(&mut self, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getItemFromEquipment(player, EquipmentSlot.AMMO)`: the
+    /// ammo's (id, amount).
+    fn equipped_ammo(&mut self) -> Result<Option<(i32, i32)>>;
+    /// ContentAPI `amountInEquipment(player, id)`.
+    fn amount_in_equipment(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `replaceSlot(player, slot, Item(id, amount), container =
+    /// EQUIPMENT)`.
+    fn replace_equipment_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `log(origin, Log.ERR, message)`.
+    fn log_error(&mut self, origin: &str, message: &str) -> Result<()>;
+    /// `Item(id).definition.hasRequirement(player, true, true)`.
+    fn item_has_requirement(&mut self, id: i32) -> Result<bool>;
+    /// `EquipHandler.unequip(player, slot, itemId)`.
+    fn unequip(&mut self, slot: i32, id: i32) -> Result<()>;
+    /// `player.equipment.add(Item(id, amount), true, slot)`.
+    fn equip_add(&mut self, id: i32, amount: i32, slot: i32) -> Result<bool>;
+    /// `player.dialogueInterpreter.sendDestroyItem(id, message)`.
+    fn send_destroy_item(&mut self, id: i32, message: &str) -> Result<()>;
+    /// ContentAPI `addDialogueAction(player, action)` of the pouch's destroy
+    /// lambda, with its event item (id, amount) ([`bolt_pouch::destroy_action`]).
+    fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

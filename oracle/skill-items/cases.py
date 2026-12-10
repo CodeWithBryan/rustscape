@@ -87,6 +87,7 @@ def requests():
     cases += poison_cases()
     cases += impjar_cases()
     cases += fruit_cases()
+    cases += bolt_pouch_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -681,3 +682,97 @@ def fruit_cases():
     out.append(dict(state=state(held=held((2114, 1), (1755, 1))), ops=[fruit_use([2114, 1], [1755, 1])]))
     return out
 
+
+# ---------------------------------------------------------------------- BoltPouchListener, BoltPouchInterface
+POUCH = 9433
+POUCH_SLOTS = ["/save:boltpouch-slot1", "/save:boltpouch-slot2", "/save:boltpouch-slot3", "/save:boltpouch-slot4"]
+POUCH_QTY = [2469, 2470, 2471, 2472]
+
+
+def pouch_allowed():
+    source = text("global/handlers/item/BoltPouchListener.kt")
+    body = source[source.index("BOLT_POUCH_ALLOWED_ITEMS"):source.index("// helper function")]
+    ids = [int(n) for n in re.findall(r"Items\.\w+?_(\d+)\b", body)]
+    if len(ids) != 61:
+        raise RuntimeError("BoltPouchListener differs from the 61 bolts this corpus expects")
+    return ids
+
+
+def pouch_state(slots=(), **changes):
+    """slots: (id or None, qty) per pouch slot, in order."""
+    attrs, varbits = {}, {}
+    for (id_, qty), key, varbit in zip(slots, POUCH_SLOTS, POUCH_QTY):
+        if id_ is not None:
+            attrs[key] = id_
+        varbits[str(varbit)] = qty
+    return state(attrs=attrs, varbits=varbits, **changes)
+
+
+def pouch_button(button, opcode=155, slot=-1):
+    return dict(op="ifaceButton", iface=433, button=button, opcode=opcode, slot=slot)
+
+
+BOLT_NAMES = {"877": "Bronze bolts", "9140": "Iron bolts", "9144": "Rune bolts", "9245": "Onyx bolts (e)",
+              "8882": "Bone bolts", "9433": "Bolt pouch"}
+
+
+def bolt_pouch_cases():
+    out = []
+    allowed = pouch_allowed()
+    # Each bolt used on the empty pouch (and the pair flipped for every other one).
+    for i, bolt in enumerate(allowed):
+        use = dict(op="useItem", used=[POUCH, 1], **{"with": [bolt, 7]})
+        if i % 2:
+            use = dict(op="useItem", used=[bolt, 7], **{"with": [POUCH, 1]})
+        out.append(dict(state=pouch_state(held=held((POUCH, 1), (bolt, 7 + i))), ops=[use]))
+    b, c = 877, 9140
+    use = dict(op="useItem", used=[POUCH, 1], **{"with": [b, 1]})
+    # The slot choice: the same bolt with room, full (255), another bolt in each slot, all slots taken, an
+    # empty slot after taken ones, the same bolt in a later slot, nothing held (toAdd 0), a stale id with qty 0.
+    for slots in [[(b, 250)], [(b, 255)], [(c, 3)], [(c, 3), (b, 254)], [(c, 3), (c, 4), (c, 5), (c, 6)],
+                  [(c, 3), (c, 4), (c, 5), (b, 255)], [(c, 3), (c, 4), (c, 5), (b, 200)], [(c, 3), (None, 0), (b, 9)],
+                  [(c, 0)], [(None, 5)], [(b, 255), (b, 255), (b, 255), (b, 255)]]:
+        for amount in [10, 0, 300]:
+            out.append(dict(state=pouch_state(slots, held=held((POUCH, 1), (b, amount))), ops=[use, use]))
+    # Open, and destroy: the options' action with each button (3 destroys and drops every stored slot).
+    for slots in [[], [(b, 20)], [(b, 20), (None, 0), (c, 255), (9245, 1)], [(None, 4)]]:
+        out.append(dict(state=pouch_state(slots, held=held((POUCH, 1))),
+                        ops=[dict(op="itemOn", id=POUCH, option="open", item=[POUCH, 1])]))
+        for button in [3, 2, 4]:
+            for holding in [held((POUCH, 1)), {}]:
+                out.append(dict(state=pouch_state(slots, held=holding, z=1), ops=[
+                    dict(op="itemOn", id=POUCH, option="destroy", item=[POUCH, 1]), dict(op="action", button=button),
+                    dict(op="action", button=button)]))
+    out.append(dict(state=pouch_state(), ops=[dict(op="itemOn", id=POUCH, option="empty", item=[POUCH, 1]),
+                                             dict(op="itemOn", id=877, option="open", item=[877, 1])]))
+    # The interface: onOpen's update over each equipment and slot state.
+    for ammo in [None, [b, 40], [8882, 1], [12345, 3]]:
+        for slots in [[], [(b, 20)], [(b, 20), (c, 5), (9144, 255), (9245, 1)], [(None, 0), (4, 2)], [(12345, 1)],
+                      [(b, 1), (12345, 1)]]:
+            st = pouch_state(slots, names=BOLT_NAMES)
+            if ammo:
+                st["ammo"] = ammo
+            out.append(dict(state=st, ops=[dict(op="ifaceOpen", iface=433)]))
+    out.append(dict(state=pouch_state(), ops=[dict(op="ifaceOpen", iface=434),
+                                              dict(op="ifaceButton", iface=434, button=4, opcode=155, slot=-1)]))
+    # The buttons: remove (4, 8, 12, 16), wield (3, 7, 11, 15), unwield (19), others.
+    for button in [4, 8, 12, 16, 3, 7, 11, 15, 19, 0, 5, 18]:
+        for slots in [[(b, 20), (c, 5), (9144, 255), (9245, 1)], [], [(None, 3), (None, 3), (None, 3), (None, 3)]]:
+            for ammo in [None, [b, 40], [c, 2]]:
+                st = pouch_state(slots, names=BOLT_NAMES, held=held((POUCH, 1)))
+                if ammo:
+                    st["ammo"] = ammo
+                out.append(dict(state=st, ops=[pouch_button(button), pouch_button(button)]))
+    slots = [(b, 20), (c, 5), (9144, 255), (9245, 1)]
+    # No room to remove; no free slot to swap the ammo; the requirement unmet; the equipment's add failing; the
+    # unequip leaving the ammo; the stack overflowing Int; no names; another opcode.
+    for changes in [dict(room=0), dict(free=0), dict(req=False), dict(equip=False), dict(unequip=False),
+                    dict(ammo=[b, 2147483600]), dict(names={}), dict(free=0, ammo=None)]:
+        for button in [4, 3, 7, 19]:
+            st = pouch_state(slots, names=BOLT_NAMES, held=held((POUCH, 1)), ammo=[c, 2])
+            st.update(changes)
+            if st.get("ammo") is None:
+                st.pop("ammo")
+            out.append(dict(state=st, ops=[pouch_button(button), dict(op="ifaceOpen", iface=433)]))
+    out.append(dict(state=pouch_state(slots, names=BOLT_NAMES), ops=[pouch_button(4, opcode=196, slot=7)]))
+    return out

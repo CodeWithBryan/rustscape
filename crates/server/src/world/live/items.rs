@@ -2062,6 +2062,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
         }
+        // BoltPouchListener's "open" and "destroy" (super::skill_items).
+        if let Some(on) = f.value::<skill_items::PouchOn>() {
+            return self.0.pouch_on(*on, p, n).map_err(lerr);
+        }
         // BoneGrinderListener's "fill", "wind", "status" and "empty"
         // (super::skill_items).
         if let Some(on) = f.value::<skill_items::GrinderOn>() {

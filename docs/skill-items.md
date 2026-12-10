@@ -125,6 +125,27 @@ what must be preserved.
   interface. `getItemName(fruit).lowercase()` is read for each text (a null
   name throws there); the removal is of one fruit and the slices are added
   with the enum's amount (4 pineapple rings), the chunks with 1.
+- BoltPouchListener's use-with takes the first of the four slots whose
+  quantity varbit (2469-2472) is 0, or whose stored id (the saved
+  attribute `boltpouch-slotN`) is the bolt's with a quantity under 255,
+  and removes `min(held, 255 - quantity)` of the bolt (a removal of 0 when
+  none is held still succeeds, setting the same quantity and the id); with
+  no slot it says the pouch is full and answers true either way. "destroy"
+  sends the destroy dialogue and adds an action that acts on button 3
+  only: the pouch's removal (the event's item), the sound 2381, then each
+  slot with a quantity dropped as a ground item at the player's location,
+  its varbit zeroed (saved) and its attribute removed. BoltPouchInterface:
+  `onOpen(433)` updates the ammo slot (its name or "Nothing", the amount
+  red when 0) and each pouch slot (the first slot's name is the Item's,
+  the others the definition's; a stored id without a name throws there);
+  remove and wield reset a slot holding a quantity without an id with the
+  logged error and "ERROR: Invalid bolt ID. Please report this.", wield
+  tests the bolt's requirements, adds to an equipped stack of the same
+  bolt with `replaceSlot` (the sum wraps before `coerceAtMost`), else
+  needs a free slot only when other ammo is worn, unequips it and adds the
+  bolts with the equipment's `add(item, true, 13)`, and updates the
+  interface after (also when the addition failed); unwield unequips the
+  ammo. Every handler answers true.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -155,6 +176,7 @@ what must be preserved.
 | `content/global/handlers/item/withitem/PoisonedWeaponListeners.kt` | `withitem::{poison, clean}`, `POISON_SETS` | both `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), `addItemOrDrop` through the ported ContentAPI |
 | `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
 | `content/global/handlers/item/withitem/FruitCutting.kt` (FruitCuttingListener, FruitCuttingDialogue) | `fruit::{use_with, handle}`, `FRUITS` | `onUseWith(ITEM, Fruit.cutable, KNIFE)` in the listener registry (`WithItemUse`), the dialogue a native DialogueFile (`FruitFile`) of the player's interpreter, interface 140's clicks reaching it through the Continue packet |
+| `content/global/handlers/item/BoltPouchListener.kt`, `content/global/handlers/iface/BoltPouchInterface.kt` | `bolt_pouch::{open, destroy, destroy_action, store, on_open, button}`, `ALLOWED`, `SLOTS` | `on(9433, ITEM, "open"/"destroy")` and `onUseWith(ITEM, 9433, *bolts)` in the listener registry (`PouchOn`, `PouchUse`), the destroy action on the interpreter (`PouchDestroyAction`), `onOpen(433)` and `on(433)` in the interface listeners (`PouchInterface`); the equipment through the live equipment context (`live/equipment.rs`) |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -248,6 +270,17 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   "Slice the pineapple"), clicks child 2 for four pineapple rings, uses
   the knife on a lemon and clicks child 3 for lemon chunks, then uses the
   banana on the knife (sliced at once), with the three messages.
+  `pouchman` uses bronze bolts on the bolt pouch and the pouch on iron
+  bolts (both stored), opens the pouch (interface 433 shows "Bronze
+  bolts" and "Iron bolts"), wields the first slot (the ammo slot holds the
+  20 bolts), removes the second (the iron bolts back), unwields the ammo,
+  stores the bronze bolts again and destroys the pouch with "Yes" on the
+  destroy dialogue (child 3 of 94). BoltPouchInterface's `onOpen(433)`
+  runs here right after the interface manager's open returns (it needs
+  the skill items host), so its texts and items follow the open packet,
+  where the original's `Component.open` runs `InterfaceListeners.runOpen`
+  before sending it; it is armed only by the pouch's "open" (any other open
+  of 433 is refused by name).
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

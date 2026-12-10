@@ -1851,6 +1851,9 @@ impl super::super::host::Live {
         if f.value::<super::skill_items::GrinderUse>().is_some() {
             return Some(self.grinder_on(0, player).map_err(bind));
         }
+        if f.value::<super::skill_items::PouchUse>().is_some() {
+            return Some(self.pouch_store(player, with).map_err(bind));
+        }
         if let Some(w) = f.value::<super::skill_items::WithItemUse>() {
             return Some(self.withitem_use(w.0, player, used, with).map_err(bind));
         }

@@ -20,6 +20,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     ectophial_part(address, saves).await;
     decant_part(address, saves).await;
     fruit_part(address, saves).await;
+    bolt_pouch_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1265,6 +1266,94 @@ async fn fruit_part(address: std::net::SocketAddr, saves: &std::path::Path) {
         assert!(said(&one, from, line), "fruitman: {line:?}");
     }
     eprintln!("fruitman: pineapple rings, lemon chunks, sliced banana");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BoltPouchListener and BoltPouchInterface (world::skill_items::bolt_pouch):
+/// `pouchman` stores bronze bolts (bolts on the pouch) and iron bolts (the
+/// pouch on the bolts) in the pouch's first two slots, opens it (interface
+/// 433 with "Bronze bolts" and "Iron bolts"), wields the first slot (the
+/// ammo slot holds the 20 bronze bolts), removes the second (the iron bolts
+/// back), unwields the ammo, stores the bronze bolts again and destroys the
+/// pouch: "Yes" on the destroy dialogue removes it and drops the stored
+/// bolts on the ground.
+async fn bolt_pouch_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "pouchman",
+        [3222, 3218, 0],
+        &[(0, 9433, 1), (1, 877, 20), (2, 9140, 10)],
+    );
+    let mut one = enter(address, "pouchman").await;
+    one.until_pinging(Duration::from_secs(10), "the bolts", |c| {
+        amount(c, 877) == 20 && amount(c, 9140) == 10
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(877, 1, 9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the bronze bolts stored", |c| {
+        amount(c, 877) == 0
+    })
+    .await;
+    one.send(use_item_on_item(9433, 0, 9140, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the iron bolts stored", |c| {
+        amount(c, 9140) == 0
+    })
+    .await;
+    let opened = one.opened.len();
+    one.send(item_option1(9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 433", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 433)
+            && c.texts.iter().any(|(_, _, t)| t == "Bronze bolts")
+            && c.texts.iter().any(|(_, _, t)| t == "Iron bolts")
+    })
+    .await;
+    one.send(if_button(155, 433, 3, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the bronze bolts wielded", |c| {
+        c.containers.get(&94).and_then(|s| s.get(&13)) == Some(&(877, 20))
+    })
+    .await;
+    one.send(if_button(155, 433, 8, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the iron bolts removed", |c| {
+        amount(c, 9140) == 10
+    })
+    .await;
+    one.send(if_button(155, 433, 19, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the ammo unwielded", |c| {
+        amount(c, 877) == 20 && c.containers.get(&94).and_then(|s| s.get(&13)).is_none()
+    })
+    .await;
+    for line in [
+        "You store some bolts in your pouch.",
+        "You wield some bolts from your bolt pouch.",
+        "You remove all the bolts from the second slot of your bolt pouch.",
+    ] {
+        assert!(said(&one, from, line), "pouchman: {line:?}");
+    }
+    one.send(close_interface()).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let bronze = one.slot_of(93, 877).unwrap();
+    one.send(use_item_on_item(877, bronze, 9433, 0)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the bronze bolts stored again",
+        |c| amount(c, 877) == 0,
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(item_option5(9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the destroy dialogue", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 94)
+    })
+    .await;
+    one.send(continue_option(94, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the pouch destroyed", |c| {
+        count(c, 9433) == 0
+    })
+    .await;
+    eprintln!("pouchman: stored, opened, wielded, removed, unwielded, destroyed");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

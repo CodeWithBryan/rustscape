@@ -45,6 +45,19 @@ public final class Player extends Entity {
     }
     @Override public int getId() { return 0; }
     /** The case's `username`, "oracle" without one. */
+    public String getName() { return getUsername(); }
+    private final Equipment equipment = new Equipment();
+    public Equipment getEquipment() { return equipment; }
+    /** Adapter: the equipment's add(item, fire, slot) answers the case's `equip` (true without one), setting `ammo`. */
+    public static final class Equipment {
+        public boolean add(Item item, boolean fire, int preferredSlot) {
+            boolean added = !Boolean.FALSE.equals(W.state.get("equip"));
+            if (added && preferredSlot == 13) W.setAmmo(item.getId(), item.getAmount());
+            W.emit("equipAdd", item.getId(), item.getAmount(), fire, preferredSlot, added);
+            return added;
+        }
+    }
+    /** The case's `username`, "oracle" without one. */
     public String getUsername() { Object u = W.state.get("username"); return u == null ? "oracle" : (String) u; }
     public Inventory getInventory() { return inventory; }
     /** The case's `z` (0 without one). */

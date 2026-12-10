@@ -4,8 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, fruit, ghost, godsword,
-    granite, impjar, pickaxe, spirit_shield, usewith, withitem,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit,
+    ghost, godsword, granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
 
@@ -28,6 +28,8 @@ pub struct World {
     event_at: std::collections::HashMap<i32, godsword::EventItem>,
     /// The FruitCuttingDialogue openDialogue opened last.
     file: Option<fruit::Dialogue>,
+    /// The bolt pouch's destroy action, when it is the action added last.
+    pouch_action: Option<(i32, i32)>,
 }
 
 #[derive(Clone)]
@@ -53,6 +55,11 @@ impl World {
     }
     fn number(&self, key: &str) -> i64 {
         self.state[key].as_i64().unwrap()
+    }
+    /// The case's `ammo` ([id, amount], or none).
+    fn ammo(&self) -> Option<(i32, i32)> {
+        let a = self.state.get("ammo")?.as_array()?;
+        Some((a[0].as_i64()? as i32, a[1].as_i64()? as i32))
     }
     fn held(&self, id: i32) -> i64 {
         self.state["held"]
@@ -429,6 +436,7 @@ impl items::Host for World {
     fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()> {
         self.emit(json!(["addDialogueAction"]));
         self.action = Some(used);
+        self.pouch_action = None;
         Ok(())
     }
     fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()> {
@@ -574,6 +582,96 @@ impl items::Host for World {
     }
     fn open_interface(&mut self, id: i32) -> Result<()> {
         self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn get_varbit(&mut self, id: i32) -> Result<i32> {
+        let v = self
+            .state
+            .get("varbits")
+            .and_then(|v| v.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32;
+        self.emit(json!(["getVarbit", id, v]));
+        Ok(v)
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        self.state
+            .entry("varbits")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .unwrap()
+            .insert(id.to_string(), json!(value));
+        self.emit(json!(["setVarbit", id, value, save]));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, key: &str) -> Result<()> {
+        if let Some(attrs) = self.state.get_mut("attrs").and_then(Value::as_object_mut) {
+            attrs.remove(key);
+        }
+        self.emit(json!(["removeAttribute", key]));
+        Ok(())
+    }
+    fn produce_ground_item(&mut self, id: i32, amount: i32) -> Result<()> {
+        let z = self.state.get("z").and_then(Value::as_i64).unwrap_or(0);
+        self.emit(json!(["produceGroundItem", id, amount, 0, 0, z]));
+        Ok(())
+    }
+    fn equipped_ammo(&mut self) -> Result<Option<(i32, i32)>> {
+        let ammo = self.ammo();
+        self.emit(json!([
+            "getItemFromEquipment",
+            "AMMO",
+            ammo.map_or(-1, |a| a.0)
+        ]));
+        Ok(ammo)
+    }
+    fn amount_in_equipment(&mut self, id: i32) -> Result<i32> {
+        let amount = match self.ammo() {
+            Some((a, n)) if a == id => n,
+            _ => 0,
+        };
+        self.emit(json!(["amountInEquipment", id, amount]));
+        Ok(amount)
+    }
+    fn replace_equipment_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["apiReplaceSlot", slot, id, amount, "EQUIPMENT"]));
+        if slot == bolt_pouch::AMMO_SLOT {
+            self.state.insert("ammo".into(), json!([id, amount]));
+        }
+        Ok(())
+    }
+    fn log_error(&mut self, origin: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", origin, "ERR", message]));
+        Ok(())
+    }
+    fn item_has_requirement(&mut self, id: i32) -> Result<bool> {
+        let met = self.state.get("req") != Some(&Value::Bool(false));
+        self.emit(json!(["hasRequirement", id, true, true, met]));
+        Ok(met)
+    }
+    fn unequip(&mut self, slot: i32, id: i32) -> Result<()> {
+        self.emit(json!(["unequip", slot, id]));
+        if self.state.get("unequip") != Some(&Value::Bool(false)) {
+            self.state.remove("ammo");
+        }
+        Ok(())
+    }
+    fn equip_add(&mut self, id: i32, amount: i32, slot: i32) -> Result<bool> {
+        let added = self.state.get("equip") != Some(&Value::Bool(false));
+        if added && slot == bolt_pouch::AMMO_SLOT {
+            self.state.insert("ammo".into(), json!([id, amount]));
+        }
+        self.emit(json!(["equipAdd", id, amount, true, slot, added]));
+        Ok(added)
+    }
+    fn send_destroy_item(&mut self, id: i32, message: &str) -> Result<()> {
+        self.emit(json!(["sendDestroyItem", id, message]));
+        Ok(())
+    }
+    fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()> {
+        self.emit(json!(["addDialogueAction"]));
+        self.pouch_action = Some(item);
+        self.action = None;
         Ok(())
     }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
@@ -757,10 +855,13 @@ fn registrations() -> Value {
                 ]))
                 .collect::<Vec<_>>()
         ],
+        ["iface", [bolt_pouch::INTERFACE], [bolt_pouch::INTERFACE]],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
         ["on", "SCENERY", ecto::GRINDER, ["wind"]],
         ["on", "SCENERY", ecto::GRINDER, ["status"]],
         ["on", "SCENERY", ecto::BIN, ["empty"]],
+        ["on", "ITEM", bolt_pouch::POUCH, ["open"]],
+        ["on", "ITEM", bolt_pouch::POUCH, ["destroy"]],
         [
             "ectoplasm",
             true,
@@ -837,7 +938,13 @@ fn registrations() -> Value {
             [withitem::CLEANING_CLOTH],
             withitem::poisoned()
         ],
-        ["onUseWith", "ITEM", fruit::cutable(), [fruit::KNIFE]]
+        ["onUseWith", "ITEM", fruit::cutable(), [fruit::KNIFE]],
+        [
+            "onUseWith",
+            "ITEM",
+            [bolt_pouch::POUCH],
+            bolt_pouch::ALLOWED.to_vec()
+        ]
     ])
 }
 
@@ -943,12 +1050,36 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     (u, fruit::KNIFE) if fruit::cutable().contains(&u) => {
                         fruit::use_with(world, u)?
                     }
+                    (bolt_pouch::POUCH, w) if bolt_pouch::ALLOWED.contains(&w) => {
+                        bolt_pouch::store(world, w)?
+                    }
                     _ => continue,
                 };
                 return Ok(json!(handled));
             }
             Ok(json!("unhandled"))
         }
+        "itemOn" => {
+            let item = (
+                op["item"][0].as_i64().unwrap() as i32,
+                op["item"][1].as_i64().unwrap() as i32,
+            );
+            Ok(json!(
+                match (int(op, "id"), op["option"].as_str().unwrap()) {
+                    (bolt_pouch::POUCH, "open") => bolt_pouch::open(world)?,
+                    (bolt_pouch::POUCH, "destroy") => bolt_pouch::destroy(world, item)?,
+                    _ => return Ok(json!("unhandled")),
+                }
+            ))
+        }
+        "ifaceOpen" => match int(op, "iface") {
+            bolt_pouch::INTERFACE => Ok(json!(bolt_pouch::on_open(world)?)),
+            _ => Ok(json!("unhandled")),
+        },
+        "ifaceButton" => match int(op, "iface") {
+            bolt_pouch::INTERFACE => Ok(json!(bolt_pouch::button(world, int(op, "button"))?)),
+            _ => Ok(json!("unhandled")),
+        },
         "fileNext" => match world.file {
             // The DialogueFile's handle; its stage never changes.
             Some(d) => {
@@ -1055,6 +1186,11 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 _ => return Ok(json!("unhandled")),
             }))
         }
+        "action" if world.pouch_action.is_some() => {
+            let item = world.pouch_action.unwrap();
+            bolt_pouch::destroy_action(world, item, int(op, "button"))?;
+            Ok(Value::Null)
+        }
         "action" => match world.action {
             Some(used) => {
                 spirit_shield::attach_action(world, used, int(op, "button"))?;
@@ -1143,6 +1279,7 @@ pub fn replay(case: &Value) -> Value {
         ghost_npc: false,
         event_at: Default::default(),
         file: None,
+        pouch_action: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

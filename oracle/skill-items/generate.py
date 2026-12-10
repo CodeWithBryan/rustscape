@@ -61,6 +61,9 @@ UNMODIFIED = [
     "core/plugin/Initializable.java",
     "content/global/handlers/item/withitem/FruitCutting.kt",
     "core/tools/DialogueConst.kt",
+    "content/global/handlers/item/BoltPouchListener.kt",
+    "content/global/handlers/iface/BoltPouchInterface.kt",
+    "core/api/EquipmentSlot.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -94,6 +97,11 @@ OBSERVED = [
     "core/game/node/entity/npc/NPC.java",
     "core/game/dialogue/DialogueFile.kt",
     "core/game/dialogue/EmptyPlugin.kt",
+    "core/game/global/action/EquipHandler.kt",
+    "core/game/interaction/InterfaceListener.kt",
+    "core/tools/SystemLogger.kt",
+    "core/game/component/Component.java",
+    "core/game/node/entity/impl/GameAttributes.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -146,7 +154,15 @@ SCOPE = (
     "is an adapter holding player and stage, and openDialogue of a file loads the player, keeps the file and calls "
     "handle(0, -1) as the interpreter's open (EmptyPlugin's handle(0, 0), the button less one) does: the interpreter's own handle (end-of-dialogue test, "
     "topics, the option event) is not covered (the driver's `fileNext` calls the file's handle itself with the button the file receives, the clicked child less one). getItemName "
-    "(the case's `names`), setInterfaceText, sendItemOnInterface, openInterface and closeInterface are recorded adapters."
+    "(the case's `names`), setInterfaceText, sendItemOnInterface, openInterface and closeInterface are recorded adapters. "
+    "BoltPouchListener and BoltPouchInterface are compiled unchanged with EquipmentSlot; InterfaceListener (on and "
+    "onOpen kept for the driver's `ifaceButton` and `ifaceOpen`), the item `on` options (the driver's `itemOn`), "
+    "getVarbit/setVarbit (the case's `varbits`, the definition's mask not modelled), removeAttribute (the key as "
+    "given; GameAttributes' \"/save:\" stripping is the live attribute store's), produceGroundItem (recorded), the "
+    "equipment's AMMO slot (the case's `ammo`: getItemFromEquipment, amountInEquipment, replaceSlot, the equipment's "
+    "add answering the case's `equip`), EquipHandler.unequip (recorded; it takes the ammo off unless the case's "
+    "`unequip` is false), ItemDefinition.hasRequirement (the case's `req`), sendDestroyItem, log and the player's name "
+    "are adapters."
 )
 
 

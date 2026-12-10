@@ -112,6 +112,15 @@ public final class Oracle {
         new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
         new content.global.handlers.item.withitem.PoisonedWeaponListeners().defineListeners();
         new content.global.handlers.item.withitem.FruitCuttingListener().defineListeners();
+        new content.global.handlers.item.BoltPouchListener().defineListeners();
+        new content.global.handlers.iface.BoltPouchInterface().defineInterfaceListeners();
+        {
+            JSONArray row = new JSONArray();
+            row.add("iface");
+            row.add(new JSONArray() {{ addAll(new java.util.TreeSet<>(W.ifaceOn.keySet())); }});
+            row.add(new JSONArray() {{ addAll(new java.util.TreeSet<>(W.ifaceOpen.keySet())); }});
+            REGISTERED.add(row);
+        }
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -359,6 +368,32 @@ public final class Oracle {
             case "set":
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
+            case "itemOn": {
+                // InteractionListeners' option lookup on an item: the ITEM registration of the id with the option, its
+                // lambda with the item ([id, amount]).
+                int id = number(op, "id");
+                String option = (String) op.get("option");
+                JSONArray a = (JSONArray) op.get("item");
+                Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                for (W.OnRegistration r : W.ons) {
+                    if (r.id != id || !r.type.equals("ITEM")) continue;
+                    for (String o : r.options) if (o.equals(option)) return r.handler.invoke(PLAYER, item);
+                }
+                return "unhandled";
+            }
+            case "ifaceOpen": {
+                // InterfaceListeners' onOpen of the interface.
+                int iface = number(op, "iface");
+                if (!W.ifaceOpen.containsKey(iface)) return "unhandled";
+                return W.ifaceOpen.get(iface).invoke(PLAYER, new core.game.component.Component(iface));
+            }
+            case "ifaceButton": {
+                // InterfaceListeners' on(interface): its handler with the opcode, button and slot (item -1).
+                int iface = number(op, "iface");
+                if (!W.ifaceOn.containsKey(iface)) return "unhandled";
+                return W.ifaceOn.get(iface).invoke(PLAYER, new core.game.component.Component(iface), number(op, "opcode"),
+                    number(op, "button"), number(op, "slot"), -1);
+            }
             case "fileNext": {
                 // The interpreter's handle(component, button) of the DialogueFile opened last: its handle, then its stage.
                 if (W.file == null) return "no file";

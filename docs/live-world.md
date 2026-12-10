@@ -1182,7 +1182,8 @@ to an item; `defineInteraction` scripts other than the gathering listeners'
 world did not register), item plugins (`ItemPlugin.remove`, `canPickUp`), the guild items'
 dialogue, `EquipHandler.unequip`'s caller other than the global equipment
 tab, equipment plugins' `fireEvent`, brawling gloves, the destroy dialogue
-(`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter), `NPC.getShownNPC` of a
+(`sendDestroyItem`, `addDialogueAction`: not bound to the interpreter through
+ContentAPI; the bolt pouch's goes to the interpreter from its skill items host), `NPC.getShownNPC` of a
 morphing NPC, `Lock.getMessage`, the scenery examine varbit lookup,
 `NPCDefinition.forId` of an id no spawned NPC uses, `ZoneMonitor.interact`
 for an item inside a zone; the region zones'

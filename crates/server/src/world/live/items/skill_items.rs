@@ -36,8 +36,8 @@ use crate::{
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
         skill_items::{
-            Error, Host, Result, ammo, anvil, barb_spear, ecto, fruit, ghost, godsword, granite,
-            impjar, pickaxe, spirit_shield, usewith, withitem,
+            Error, Host, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit, ghost, godsword,
+            granite, impjar, pickaxe, spirit_shield, usewith, withitem,
         },
     },
 };
@@ -198,6 +198,56 @@ impl d::FileBody<Live> for FruitFile {
             Error::Cast => d::Error::Cast,
             Error::Index => d::Error::Index,
             Error::Binding(text) => d::Error::Binding(text),
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// BoltPouchListener's `on(BOLT_POUCH, ITEM, ...)` lambdas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PouchOn {
+    Open,
+    Destroy,
+}
+impl crate::world::component_objects::NativeObject for PouchOn {}
+/// Its `onUseWith(ITEM, BOLT_POUCH, *BOLT_POUCH_ALLOWED_ITEMS)` lambda.
+pub struct PouchUse;
+impl crate::world::component_objects::NativeObject for PouchUse {}
+/// BoltPouchInterface's `onOpen(433)` and `on(433)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PouchInterface {
+    Open,
+    Button,
+}
+impl crate::world::component_objects::NativeObject for PouchInterface {}
+
+/// The destroy lambda's `addDialogueAction` body, with the event's item.
+struct PouchDestroyAction((i32, i32));
+impl crate::world::dialogue::DialogueAction<Live> for PouchDestroyAction {
+    fn handle(
+        &self,
+        live: &mut Live,
+        player: &crate::world::player_walk::NodeHandle,
+        button: i32,
+    ) -> crate::world::dialogue::Result<()> {
+        use crate::world::dialogue::Error as D;
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = bolt_pouch::destroy_action(&mut host, self.0, button);
+        host.live.inner.drain(&p);
+        result.map_err(|e| match e {
+            Error::Null => D::Null,
+            Error::Cast => D::Cast,
+            Error::Index => D::Index,
+            Error::Binding(text) => D::Binding(text),
         })
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -726,6 +776,115 @@ impl Host for ItemHost<'_> {
         let opened = self.api(|h, n| crate::world::content_api::ui::open_interface(h, n, id));
         self.live.inner.drain(&self.p);
         opened
+    }
+    fn get_varbit(&mut self, id: i32) -> Result<i32> {
+        let p = self.p.clone();
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::get_varbit(ctx, owner, id)
+            })
+            .map_err(fail)
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        let p = self.p.clone();
+        let set = self
+            .live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::world::content_api::vars::set_varbit(ctx, owner, id, value, save)
+            })
+            .map_err(fail);
+        self.live.inner.drain(&p);
+        set
+    }
+    fn remove_attribute(&mut self, key: &str) -> Result<()> {
+        self.api(|h, p| crate::world::content_api::state::remove_attribute(h, p, key))
+    }
+    fn produce_ground_item(&mut self, id: i32, amount: i32) -> Result<()> {
+        // produceGroundItem(player, id, amount, player.location):
+        // GroundItemManager.create(Item(id, amount), location, player).
+        let at = self
+            .live
+            .inner
+            .state
+            .node_location(self.p.node())
+            .map_err(fail)?;
+        let item = Everyday(Ctx(self.live)).native(id, amount);
+        let made = self
+            .live
+            .ground_create(item, at, Some(self.p.0.clone()))
+            .map(|_| ())
+            .map_err(fail);
+        self.live.inner.drain(&self.p);
+        made
+    }
+    fn equipped_ammo(&mut self) -> Result<Option<(i32, i32)>> {
+        let p = self.p.clone();
+        let item =
+            super::super::equipment::with(
+                self.live,
+                &p,
+                |c, _, _| Ok(c.get(bolt_pouch::AMMO_SLOT)),
+            )
+            .map_err(fail)?;
+        Ok(item.map(|i| {
+            let i = i.read();
+            (i.id(), i.amount())
+        }))
+    }
+    fn amount_in_equipment(&mut self, id: i32) -> Result<i32> {
+        self.api(|h, p| crate::world::content_api::items::amount_in_equipment(h, p, id))
+    }
+    fn replace_equipment_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<()> {
+        // replaceSlot(..., currentItem = null, EQUIPMENT): an id of 65535 or
+        // an amount of 0 or less empties the slot, else replace(item, slot).
+        let p = self.p.clone();
+        let item = (id != 65535 && amount > 0).then(|| Everyday(Ctx(self.live)).native(id, amount));
+        super::super::equipment::with(self.live, &p, |c, defs, ctx| {
+            c.replace(item.as_ref(), slot, true, defs, ctx)
+        })
+        .map(|_| ())
+        .map_err(fail)
+    }
+    fn log_error(&mut self, origin: &str, message: &str) -> Result<()> {
+        // SystemLogger.processLogEntry(origin, Log.ERR, message): a line of
+        // the world's log.
+        self.live.inner.log_line(format!("{origin} Err {message}"));
+        Ok(())
+    }
+    fn item_has_requirement(&mut self, id: i32) -> Result<bool> {
+        let definition = self.live.inner.items.for_id(id);
+        super::has_requirement(&mut self.live.inner, &self.p, &definition, true, true).map_err(fail)
+    }
+    fn unequip(&mut self, slot: i32, id: i32) -> Result<()> {
+        let p = self.p.clone();
+        let done = self.live.unequip(&p, slot, id).map_err(fail);
+        self.live.inner.drain(&p);
+        done
+    }
+    fn equip_add(&mut self, id: i32, amount: i32, slot: i32) -> Result<bool> {
+        // Container.add(item, fire, preferredSlot) (EquipmentContainer does
+        // not override this overload).
+        let p = self.p.clone();
+        let item = Everyday(Ctx(self.live)).native(id, amount);
+        super::super::equipment::with(self.live, &p, |c, defs, ctx| {
+            c.add(Some(&item), true, slot, defs, ctx)
+        })
+        .map_err(fail)
+    }
+    fn send_destroy_item(&mut self, id: i32, _message: &str) -> Result<()> {
+        let interpreter = self.live.interpreter_of(&self.p);
+        let sent = interpreter.send_destroy_item(self.live, id);
+        self.live.inner.drain(&self.p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()> {
+        // player.dialogueInterpreter.addAction(action).
+        let action: crate::world::dialogue::Action<Live> =
+            std::sync::Arc::new(PouchDestroyAction(item));
+        self.live.interpreter_of(&self.p).add_action(Some(action));
+        Ok(())
     }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
         let node = self.node();
@@ -1402,6 +1561,155 @@ impl Live {
         let result = ghost::collect(&mut host, option);
         self.inner.drain(p);
         result.map_err(bind)
+    }
+
+    /// BoltPouchListener's defineListeners and BoltPouchInterface's
+    /// defineInterfaceListeners, each if the class scan names it.
+    pub fn install_bolt_pouch(&mut self) -> std::result::Result<(), String> {
+        let scanned = crate::startup::scan::section("scan.contentInterfaces");
+        if scanned.contains(&bolt_pouch::LISTENER_CLASS) {
+            let class = bolt_pouch::LISTENER_CLASS;
+            let err = |e| format!("{class}: {e:?}");
+            let registry = self.item_actions.listeners.clone();
+            let item = listeners::Kind::Item.ordinal();
+            for (n, option, on) in [(1, "open", PouchOn::Open), (2, "destroy", PouchOn::Destroy)] {
+                let texts = vec![option.encode_utf16().collect::<Vec<u16>>()];
+                registry
+                    .add(
+                        &super::super::global::RootCasing,
+                        bolt_pouch::POUCH,
+                        item,
+                        &texts,
+                        Function::new(FunctionKind::On, format!("{class}$defineListeners${n}"), on),
+                    )
+                    .map_err(err)?;
+            }
+            registry
+                .add_use_ids(
+                    item,
+                    bolt_pouch::POUCH,
+                    &bolt_pouch::ALLOWED,
+                    Function::new(
+                        FunctionKind::UseWith,
+                        format!("{class}$defineListeners$3"),
+                        PouchUse,
+                    ),
+                )
+                .map_err(err)?;
+        }
+        if scanned.contains(&bolt_pouch::INTERFACE_CLASS) {
+            use crate::world::interface_listeners::Callback;
+            let class = bolt_pouch::INTERFACE_CLASS;
+            self.listeners
+                .add_open(bolt_pouch::INTERFACE, Callback::open(PouchInterface::Open))
+                .map_err(|e| format!("{class}: {e:?}"))?;
+            self.listeners
+                .add(
+                    bolt_pouch::INTERFACE,
+                    None,
+                    Callback::button(PouchInterface::Button),
+                )
+                .map_err(|e| format!("{class}: {e:?}"))?;
+        }
+        Ok(())
+    }
+
+    /// A BoltPouchListener `on` lambda with the pouch (the event's item).
+    pub fn pouch_on(&mut self, on: PouchOn, player: &Node, item: &Node) -> Bound<bool> {
+        let (Node::Player(player), Node::Item(item)) = (player, item) else {
+            return Err(bind(
+                "the bolt pouch's option on a node that is not an item",
+            ));
+        };
+        let item = {
+            let i = item.read();
+            (i.id(), i.amount())
+        };
+        let p = P(player.clone());
+        if on == PouchOn::Open {
+            self.inner.interface_container.pouch_open = (true, false);
+        }
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = match on {
+            PouchOn::Open => bolt_pouch::open(&mut host),
+            PouchOn::Destroy => bolt_pouch::destroy(&mut host, item),
+        };
+        self.inner.drain(&p);
+        if on == PouchOn::Open {
+            self.pouch_open_run(&p)?;
+        }
+        result.map_err(bind)
+    }
+
+    /// The `onUseWith` lambda `(player, _, with)`.
+    pub fn pouch_store(&mut self, player: &Node, with: &Node) -> Bound<bool> {
+        let (Node::Player(player), Node::Item(with)) = (player, with) else {
+            return Err(bind(
+                "bolts used on the pouch by a node that is not an item",
+            ));
+        };
+        let with = with.read().id();
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = bolt_pouch::store(&mut host, with);
+        self.inner.drain(&p);
+        result.map_err(bind)
+    }
+
+    /// BoltPouchInterface's onOpen(433) recorded while the pouch's "open"
+    /// opened the interface: run after `interfaceManager.open` returns
+    /// (it needs this host), as the deposit box's onOpen is.
+    fn pouch_open_run(&mut self, p: &P) -> Bound<()> {
+        let pending = std::mem::take(&mut self.inner.interface_container.pouch_open);
+        if !pending.1 {
+            return Ok(());
+        }
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = bolt_pouch::on_open(&mut host);
+        self.inner.drain(p);
+        result.map(|_| ()).map_err(bind)
+    }
+
+    /// BoltPouchInterface's `on(433)`, if the callback is one.
+    pub fn bolt_pouch_button(
+        &mut self,
+        callback: &crate::world::interface_listeners::Callback,
+        owner: &crate::world::player_walk::NodeHandle,
+        button: crate::world::interface_listeners::Button,
+    ) -> Option<Bound<bool>> {
+        let listener = *callback.value::<PouchInterface>()?;
+        if listener != PouchInterface::Button {
+            return None;
+        }
+        let p = P(owner.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+            npc: None,
+            event: Vec::new(),
+        };
+        let result = bolt_pouch::button(&mut host, button.button);
+        self.inner.drain(&p);
+        Some(result.map_err(bind))
     }
 
     /// `defineListeners` of a withitem listener class (its scan name):

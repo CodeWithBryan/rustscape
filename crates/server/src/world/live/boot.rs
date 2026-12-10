@@ -641,6 +641,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // ImpBoxListener (an InteractionListener and InterfaceListener of the
     // contentInterfaces scan; items::imp_box).
     live.install_imp_box()?;
+    // BoltPouchListener and BoltPouchInterface (the contentInterfaces
+    // scan; items::skill_items).
+    live.install_bolt_pouch()?;
     // PitfallListeners (an InteractionListener of the contentInterfaces scan).
     live.install_pitfalls()?;
     // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
