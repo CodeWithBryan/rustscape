@@ -1,0 +1,125 @@
+# Alfred Grimhand's Barcrawl (docs/barcrawl.md): the Barbarian Outpost guard
+# (BarbarianGuardDialogue, 384) in each state of the save's barCrawl, and each
+# bartender's "barcrawl dialogue" (NPCTalkListener's barcrawl talk, while the
+# barcrawl is started and that bar is not done) with the drink's coins.
+[[target]]
+npc = 384
+label = "not started"
+reach = ["I have the perfect challenge for you", "Do I look like a bank to you?"]
+gains = [[455, 1]]
+
+[[target]]
+npc = 384
+label = "started, not finished"
+barcrawl = { started = true, bars = 3 }
+inventory = [[0, 455, 1]]
+reach = ["I haven't finished it yet."]
+
+[[target]]
+npc = 384
+label = "started, card lost"
+barcrawl = { started = true, bars = 3 }
+reach = ["I've lost my barcrawl card..."]
+gains = [[455, 1]]
+
+[[target]]
+npc = 384
+label = "finished, the hand-in"
+barcrawl = { started = true, bars = 10 }
+inventory = [[0, 455, 1]]
+reach = ["You give the card to the barbarian."]
+gains = [[455, -1]]
+
+[[target]]
+npc = 384
+label = "finished, handed in"
+barcrawl = { started = false, bars = 10 }
+reach = ["You may pass if you like."]
+
+[[target]]
+npc = 733
+label = "BlueMoon Inn, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 50]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -50]]
+
+[[target]]
+npc = 848
+label = "Blueberry's Bar, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 10]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -10]]
+
+[[target]]
+npc = 735
+label = "Dead Man's Chest, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 15]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -15]]
+
+[[target]]
+npc = 739
+label = "Dragon Inn, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 12]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -12]]
+
+[[target]]
+npc = 737
+label = "Flying Horse Inn, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 8]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -8]]
+
+[[target]]
+npc = 738
+label = "Foresters Arms, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 18]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -18]]
+
+[[target]]
+npc = 731
+label = "Jolly Boar Inn, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 10]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -10]]
+
+[[target]]
+npc = 568
+label = "Karamja Spirits bar, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 7]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -7]]
+
+[[target]]
+npc = 3217
+label = "Rising Sun Inn (Emily), the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 70]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -70]]
+
+[[target]]
+npc = 736
+label = "Rising Sun Inn (Kaylee), the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 70]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -70]]
+
+[[target]]
+npc = 734
+label = "Rusty Anchor Inn, the drink"
+barcrawl = { started = true }
+inventory = [[0, 995, 8]]
+reach = ["I'm doing Alfred Grimhand's Barcrawl."]
+gains = [[995, -8]]

@@ -14,9 +14,9 @@
 //! the ten done, the guard takes the card and lets the player through the
 //! outpost gates (world::agility).
 //!
-//! No JVM corpus checks this module (docs/barcrawl.md): its data and bodies
-//! are the original's, pinned by the unit tests in tests/barcrawl.rs and the
-//! live_world `barcrawl` scenario.
+//! The JVM corpus fixtures/barcrawl (oracle/barcrawl: the original classes
+//! over the dialogue content kit) is replayed against this module by
+//! tests/barcrawl.rs over the kit's recording host (docs/barcrawl.md).
 use crate::world::{
     content::{self, Container, taverley::pikkupstix_dialogue},
     dialogue::{self as d, Arg, Entity, NodeHandle, Plugin, PluginBody, Registry, Result},
@@ -274,28 +274,39 @@ impl Manager {
     /// `parsePlayer`: nothing without `barCrawl`; otherwise `started`, then
     /// each saved bar in order (a failure keeps the earlier writes).
     pub fn parse(&mut self, root: &Json) -> std::result::Result<(), SaveError> {
+        self.parse_with(root, || Ok::<(), SaveError>(()))
+    }
+    /// [`Manager::parse`], with `instance` called where the original calls
+    /// `getInstance(player)` (after the `barCrawl` and `bars` casts, before
+    /// `started` is read).
+    pub fn parse_with<E: From<SaveError>>(
+        &mut self,
+        root: &Json,
+        instance: impl FnOnce() -> std::result::Result<(), E>,
+    ) -> std::result::Result<(), E> {
         let data = match root.get(SAVE_KEY) {
             None | Some(Json::Null) => return Ok(()),
             Some(o @ Json::Object(_)) => o,
-            Some(_) => return Err(SaveError::Cast),
+            Some(_) => return Err(SaveError::Cast.into()),
         };
         // `(JSONArray) bcData.get("bars")` is read before `started`.
         let bars = match data.get("bars") {
             None | Some(Json::Null) => None,
             Some(Json::Array(values)) => Some(values),
-            Some(_) => return Err(SaveError::Cast),
+            Some(_) => return Err(SaveError::Cast.into()),
         };
+        instance()?;
         self.started = match data.get("started") {
             Some(Json::Bool(b)) => *b,
-            None | Some(Json::Null) => return Err(SaveError::Null),
-            Some(_) => return Err(SaveError::Cast),
+            None | Some(Json::Null) => return Err(SaveError::Null.into()),
+            Some(_) => return Err(SaveError::Cast.into()),
         };
         let bars = bars.ok_or(SaveError::Null)?;
         for (i, value) in bars.iter().enumerate() {
             let visited = match value {
                 Json::Bool(b) => *b,
-                Json::Null => return Err(SaveError::Null),
-                _ => return Err(SaveError::Cast),
+                Json::Null => return Err(SaveError::Null.into()),
+                _ => return Err(SaveError::Cast.into()),
             };
             *self.bars.get_mut(i).ok_or(SaveError::Index)? = visited;
         }
@@ -328,6 +339,14 @@ pub trait Effects {
     /// `player.getPacketDispatch().sendMessage(text)` (`sendMessages` sends
     /// each in turn).
     fn message(&mut self, text: &str) -> std::result::Result<(), Self::Error>;
+    /// `player.getPacketDispatch().sendMessages(texts...)`: each message in
+    /// turn, through one `getPacketDispatch()`.
+    fn messages(&mut self, texts: &[&str]) -> std::result::Result<(), Self::Error> {
+        for t in texts {
+            self.message(t)?;
+        }
+        Ok(())
+    }
     /// `player.sendChat(text)`.
     fn chat(&mut self, text: &str) -> std::result::Result<(), Self::Error>;
     /// `player.getImpactHandler().manualHit(player, amount, NORMAL)`.
@@ -366,10 +385,7 @@ fn add_bonus<E: Effects>(
 }
 
 fn messages<E: Effects>(e: &mut E, texts: &[&str]) -> std::result::Result<(), E::Error> {
-    for t in texts {
-        e.message(t)?;
-    }
-    Ok(())
+    e.messages(texts)
 }
 
 /// `BarcrawlType.message(player, start)`.
@@ -587,10 +603,11 @@ fn player_of<H: content::Host>(this: &Plugin<H>) -> Result<NodeHandle> {
     this.player().ok_or(d::Error::Null)
 }
 
-/// `BarcrawlDialogue`'s state: `npcId` and `type`.
+/// `BarcrawlDialogue`'s state: `npcId` and `type` (a null type is kept:
+/// the first stage that reads it fails).
 #[derive(Default)]
 pub struct BarcrawlDialogue {
-    state: std::sync::Mutex<Option<(i32, usize)>>,
+    state: std::sync::Mutex<Option<(i32, Option<usize>)>>,
 }
 
 /// `BarcrawlDialogue`, the registered prototype.
@@ -622,8 +639,9 @@ impl<H: BarcrawlHost> PluginBody<H> for BarcrawlDialogue {
             Some(_) => return Err(d::Error::Cast),
         };
         let ordinal = match args.get(1) {
-            Some(Arg::Object(_, o)) => o.downcast_ref::<TypeArg>().ok_or(d::Error::Cast)?.0,
-            Some(Arg::Null) => return Err(d::Error::Null),
+            Some(Arg::Object(_, o)) => Some(o.downcast_ref::<TypeArg>().ok_or(d::Error::Cast)?.0),
+            // `(BarcrawlType) null` is null.
+            Some(Arg::Null) => None,
             None => return Err(d::Error::Index),
             Some(_) => return Err(d::Error::Cast),
         };
@@ -633,21 +651,27 @@ impl<H: BarcrawlHost> PluginBody<H> for BarcrawlDialogue {
     }
     fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, _: i32) -> Result<bool> {
         let (npc, ordinal) = (*self.state.lock().unwrap()).ok_or(d::Error::Null)?;
-        let bar = &BARS[ordinal];
+        // `type.…` on a null type: a NullPointerException where it is read.
+        let bar = || ordinal.map(|o| &BARS[o]).ok_or(d::Error::Null);
         let interpreter = this.interpreter().ok_or(d::Error::Null)?;
         match this.stage() {
             0 => {
+                let bar = bar()?;
                 interpreter.send_dialogues(host, npc, -1, false, &lines(bar.dialogue[0]))?;
                 this.set_stage(if bar.dialogue.len() > 1 { 1 } else { 2 });
             }
             1 => {
+                let bar = bar()?;
                 interpreter.send_dialogues(host, npc, -1, false, &lines(bar.dialogue[1]))?;
                 this.set_stage(2);
             }
             2 => {
                 this.end(host)?;
+                let (bar, ordinal) = (bar()?, ordinal.unwrap_or_default());
                 let p = player_of(this)?;
-                let coins = host.new_item_amount(COINS, bar.coins)?;
+                // `type.getCoins()`: the constant's Item (unrecorded).
+                let coins =
+                    content::lumbridge::tutors::Host::constant_item(host, COINS, bar.coins)?;
                 if !content::Services::container_contains_item(
                     host,
                     &p,
@@ -658,6 +682,7 @@ impl<H: BarcrawlHost> PluginBody<H> for BarcrawlDialogue {
                 }
                 host.barcrawl_message(&p, ordinal, true)?;
                 content::Services::container_remove(host, &p, Container::Inventory, &coins)?;
+                // `BarcrawlManager.getInstance(player).complete(type.ordinal())`.
                 let mut manager = host.barcrawl(&p)?;
                 manager.complete(ordinal);
                 host.set_barcrawl(&p, manager)?;
@@ -699,11 +724,12 @@ impl<H: BarcrawlHost> PluginBody<H> for BarbarianGuardDialogue {
         // The Kotlin open never reads its args: the course opens 384 with
         // none, so the interpreter passes `[384]` and no NPC is set (the
         // first id speaks).
+        // Each `BarcrawlManager.getInstance(player)` reads the player's
+        // attribute again.
         let p = player_of(this)?;
-        let m = host.barcrawl(&p)?;
-        if !m.started {
+        if !host.barcrawl(&p)?.started {
             this.npc_lines(host, &lines(&["O, waddya want?"]))?;
-        } else if m.is_finished() && !m.started {
+        } else if host.barcrawl(&p)?.is_finished() && !host.barcrawl(&p)?.started {
             // Unreachable: the first test answers every not-started player.
             this.npc_lines(host, &lines(&["'Ello friend."]))?;
             this.set_stage(50);
@@ -800,13 +826,16 @@ impl<H: BarcrawlHost> PluginBody<H> for BarbarianGuardDialogue {
                 this.set_stage(10);
             }
             10 => {
+                // getInstance(player).reset(), then getInstance(player)
+                // .setStarted(true).
                 let mut m = host.barcrawl(&p)?;
                 m.reset();
-                host.set_barcrawl(&p, m.clone())?;
+                host.set_barcrawl(&p, m)?;
+                let mut m = host.barcrawl(&p)?;
                 m.started = true;
                 host.set_barcrawl(&p, m)?;
                 // player.inventory.add(BARCRAWL_CARD, player)
-                let card = host.new_item_amount(CARD, 1)?;
+                let card = content::lumbridge::tutors::Host::constant_item(host, CARD, 1)?;
                 if !content::Services::container_add(host, &p, Container::Inventory, &card)? {
                     pikkupstix_dialogue::Host::ground_create_player(host, &p, &card)?;
                 }
@@ -840,8 +869,11 @@ impl<H: BarcrawlHost> PluginBody<H> for BarbarianGuardDialogue {
                 this.set_stage(13);
             }
             20 => {
-                // hasCard(): the inventory, then the bank.
-                let card = host.new_item_amount(CARD, 1)?;
+                // getInstance(player).hasCard(): the inventory, then the bank
+                // (a fresh manager's null player is never reached: it is not
+                // started).
+                host.barcrawl(&p)?;
+                let card = content::lumbridge::tutors::Host::constant_item(host, CARD, 1)?;
                 let has = content::Services::container_contains_item(
                     host,
                     &p,
@@ -882,7 +914,7 @@ impl<H: BarcrawlHost> PluginBody<H> for BarbarianGuardDialogue {
                 this.set_stage(10);
             }
             24 => {
-                let card = host.new_item_amount(CARD, 1)?;
+                let card = content::lumbridge::tutors::Host::constant_item(host, CARD, 1)?;
                 if !content::Services::container_contains_item(
                     host,
                     &p,
