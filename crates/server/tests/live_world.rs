@@ -1976,6 +1976,7 @@ async fn drive(
                 "ourania" => ourania_scenario(address, saves).await,
                 "slayerentrances" => slayer_entrances_scenario(address, saves).await,
                 "brimdialogues" => brim_dialogues_scenario(address, saves).await,
+                "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -28953,6 +28954,65 @@ async fn slayer_entrances_scenario(address: std::net::SocketAddr, saves: &std::p
     tower.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// SmokeDungeon (docs/smoke-dungeon.md): `smokeone` (Hitpoints 99, the
+/// tutorial complete, no face mask) climbs down the Pollnivneach well
+/// 36002: the message, the dungeon at (3206, 9379), the smoke overlay 118;
+/// once the zone's delay of 20 ticks has passed the smoke hits for 10.
+async fn smoke_dungeon_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let [wx, wy, _] = SMOKE_WELL;
+    write_save_with(
+        &players,
+        "traceone",
+        "smokeone",
+        [wx, wy + 1, 0],
+        &[],
+        |save| {
+            save["skills"][3]["static"] = Value::String("99".into());
+            save["skills"][3]["dynamic"] = Value::String("99".into());
+            save["skills"][3]["experience"] = Value::String(format!("{:.1}", experience_at(99)));
+            save["skills"][3]["lifepoints"] = Value::String("99".into());
+            // ImpactHandler.handleImpact turns a hit on a player who has not
+            // finished the tutorial into a miss.
+            save.as_object_mut()
+                .unwrap()
+                .entry("attributes")
+                .or_insert_with(|| Value::Array(vec![]))
+                .as_array_mut()
+                .unwrap()
+                .push(
+                    serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}),
+                );
+        },
+    );
+    let mut one = enter_welcomed(address, "smokeone", 0).await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let messages = one.messages.len();
+    one.send(scenery_option(1, 36002, wx, wy)).await;
+    one.until_pinging(Duration::from_secs(20), "down the well", |c| {
+        c.position() == [3206, 9379, 0]
+            && c.messages[messages..]
+                .iter()
+                .any(|(_, m)| m == "You climb down the well.")
+            && c.opened.iter().any(|(_, id)| *id == 118)
+    })
+    .await;
+    eprintln!("smokeone climbed down the well into the smoke");
+    one.until_pinging(Duration::from_secs(40), "the smoke's hit", |c| {
+        c.skills.get(&3).is_some_and(|s| s.0 == 89)
+    })
+    .await;
+    eprintln!("smokeone choked for 10 ({:?})", one.skills.get(&3));
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+/// The Pollnivneach well into the Smoke Dungeon (36002).
+const SMOKE_WELL: [i32; 3] = [3310, 2962, 0];
+
 /// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),
 /// opened by BrimhavenListeners. `izzyladder` climbs the arena's entrance
 /// ladder 3617 without the fee: the parrot and Cap'n Izzy turn him away

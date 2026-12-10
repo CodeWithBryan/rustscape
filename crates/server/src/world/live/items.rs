@@ -98,6 +98,7 @@ pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
 pub mod smithing;
+pub mod smoke_dungeon;
 pub mod stalls;
 pub mod summoning;
 pub mod tracking;

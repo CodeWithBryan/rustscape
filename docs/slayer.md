@@ -255,7 +255,7 @@ manager itself is the caller's argument).
   `InfernalMageNPC`, `MithrilDragonNPC`, `MogreNPC`, `NechryaelBehavior`,
   `SkeletalWyvernBehavior`, `WaterfiendBehavior`, `KillerwattBehavior`,
   `BuglanternPlugin`, `MirrorShieldHandler`, `SlayerTowerZone` and the
-  slayer dungeons: their NPCs are plain NPCs (with the task's Slayer level)
+  slayer dungeons other than SmokeDungeon (docs/smoke-dungeon.md): their NPCs are plain NPCs (with the task's Slayer level)
   in the live world. `SlayerTowerPlugin` and `SlayerPlugin` are ported in
   docs/slayer-entrances.md.
 - `Tasks`' `combatCheck` outside assignment.

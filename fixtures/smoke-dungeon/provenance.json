@@ -1,0 +1,93 @@
+{
+  "caseCount": 14,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "5917c7fbcdaf4f3a111a9267109968d2d43cbcfdd5d8c5da4d82b5a62e5c424b",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "enter": 15,
+    "handle": 4,
+    "leave": 8,
+    "pulse": 25,
+    "register": 14,
+    "set": 3,
+    "ticks": 14
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged SmokeDungeon, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. SceneryDefinition's handler map, ClassScanner.definePlugin, ZoneBuilder.configure, MapZone's base members, the Pulse's running flag, GameWorld's ticks and pulser, RandomFunction.random (declared draws), SlayerEquipmentFlags.hasFaceMask and the Player members it calls (teleport location, messages, chat, attributes, the interface manager, locks, manualHit) are recording adapters whose answers come from declared case state; they are service inputs, not ports. The driver registers the class as ClassScanner does, calls the well and rope handler, the zone's enter and leave and the static pulse's pulse() as the pulser would. No zone monitor, pulse scheduling, overlay, hit or teleport in a world is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/smoke-dungeon/adapters/content/global/skill/slayer/SlayerEquipmentFlags.java": "291e67b57bc3ae844febc7d93ed01c5fed7e3b2ae3353e1e4608ccb00a62d7ae",
+    "oracle/smoke-dungeon/adapters/core/cache/def/impl/SceneryDefinition.java": "b7345923729f5e2ee21c73541a3ca7daab10b04db7baa264c3fb3c88aa64d146",
+    "oracle/smoke-dungeon/adapters/core/game/component/Component.java": "eed77ba46005f8ab19e0e6d0ae9794bc650adc1dd8f2238539f40b71aad20a9b",
+    "oracle/smoke-dungeon/adapters/core/game/interaction/OptionHandler.java": "b15cddb895220678b108937ccb86877fcbb4cfa76c81eae8b92f977ba23014a1",
+    "oracle/smoke-dungeon/adapters/core/game/node/Node.java": "72b038822210599c1971dbe18d8b9f03f9b5674fc62d0432a73a3fcaf0dd6045",
+    "oracle/smoke-dungeon/adapters/core/game/node/entity/Entity.java": "dfe29c5e6b0bb29a308c3642c9dc1861c2c865fbc7369e6f2e94d8fba7183f96",
+    "oracle/smoke-dungeon/adapters/core/game/node/entity/combat/ImpactHandler.java": "d7bc881aaddf020ad24bd35bffc866effe401151b5c1b66a3d1479e5de56934a",
+    "oracle/smoke-dungeon/adapters/core/game/node/entity/player/Player.java": "162bd4df56d5350bf347f1f8bfc0b7e3c1fb81906f8d59121b7b9ea7358121fa",
+    "oracle/smoke-dungeon/adapters/core/game/system/task/Pulse.java": "eae93fea88ade369f582f895426edfc53fd24155ff1e7026165f8c7d86f77e58",
+    "oracle/smoke-dungeon/adapters/core/game/world/GameWorld.java": "e9947130341cc16dde08e4a7bbcf97128060aeefda4e9e1b6b14021e1fb42c00",
+    "oracle/smoke-dungeon/adapters/core/game/world/map/Location.java": "e1d3a5066fc0b71bd6d6454f0bbaa381c8591a17b63dd9bdc04dce24e2221730",
+    "oracle/smoke-dungeon/adapters/core/game/world/map/zone/MapZone.java": "ad48affbdd0aaf5233b60852fc52e30163e8437863edbf31725c987b495d1228",
+    "oracle/smoke-dungeon/adapters/core/game/world/map/zone/ZoneBorders.java": "b319c6839bb1f49c406d17ac8ce3b782dd73c3d6faaeb8ec22e0430e0255262c",
+    "oracle/smoke-dungeon/adapters/core/game/world/map/zone/ZoneBuilder.java": "ae51af3d180fafd3783d0128dc5f0f308b0d97e3441be171fa59c542830cdc42",
+    "oracle/smoke-dungeon/adapters/core/plugin/ClassScanner.java": "d1710a5eb05b503c524c5fb6f49fbed4545d841791d217a5a75d446d30bb9892",
+    "oracle/smoke-dungeon/adapters/core/plugin/Initializable.java": "6370a6ce6d00fb1183a63129a3767aafe638a9c40ef0eb5c8b09684849721709",
+    "oracle/smoke-dungeon/adapters/core/plugin/Plugin.java": "f8742b2a2af241b644bec7fef8e0412396ea3b773c36611c69788df4a43a79a1",
+    "oracle/smoke-dungeon/adapters/core/tools/RandomFunction.java": "9ace1bd51106ba7907937ce9bc36398216ae1735502dbc4502e732cc95b415da",
+    "oracle/smoke-dungeon/adapters/oracle/Oracle.java": "59e38e6e79d907e3cf4208126e2cdd4bd502e0cea03f9dd11f6f1cebe1f17a1f",
+    "oracle/smoke-dungeon/adapters/oracle/W.java": "e96ed612ddf53fc36d9fbd630c3a15257a057b27e5021b37ea72a61098ab923a",
+    "oracle/smoke-dungeon/cases.py": "f8f8ecd41b807b46271e9d94314c3b92f51a9d2bda344030ef33a1b229233acb",
+    "oracle/smoke-dungeon/generate.py": "7152386a3c149b75087f69c012192502d1a3b413830c9f4823a67ec4d05a4e65",
+    "reference/server/Server/src/main/content/global/skill/slayer/SlayerEquipmentFlags.kt": "fbeebd2824246d2abb3223bd830fb8f406bcd0ccd1d3070a20a79e46f3424b3c",
+    "reference/server/Server/src/main/content/global/skill/slayer/dungeon/SmokeDungeon.java": "b8338c68459bbbfe9c4872c775c2b7e3f413789e68e98eb25c6e52e4b2b1d65c",
+    "reference/server/Server/src/main/core/cache/def/impl/SceneryDefinition.java": "25116188ca884e6580e3c273a254ede57b811fddc68ef82be2b6a05f43374312",
+    "reference/server/Server/src/main/core/game/component/Component.java": "08ef31c0d364de267f5ae664402ed0375eeacfc9bc3ce1dcac2a52cde86c2a33",
+    "reference/server/Server/src/main/core/game/interaction/OptionHandler.java": "fa8138e9f13a34ca4a8222fe026694a03ceda053575c214dcbf7dc8cd321646b",
+    "reference/server/Server/src/main/core/game/node/Node.java": "75f0bb1bc50ea7ac35d70a32584542c147dacaae943ed66a9151f93cc1166ed6",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/combat/ImpactHandler.java": "9ba865d0d25b1a3a0054d08bcdf33f567b46e27712aa929296d28c4c9f5ec68e",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/system/task/Pulse.java": "f2c9520364843507678e2859478abf48fbabc9538a59569b64f96729a2c2bf52",
+    "reference/server/Server/src/main/core/game/world/GameWorld.kt": "53fff09bf6ed15145006688545c8ba01f0b5eea27cb64ec73e6c296f15ddba5f",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/game/world/map/zone/MapZone.java": "1b01d6fc982ab21ecf891963190e8a68b4f9e82642823aecbe9a7fb7c6f990b4",
+    "reference/server/Server/src/main/core/game/world/map/zone/ZoneBorders.java": "e119de9cfa93e6bbb85838a4d36379304d71f28c66dae5198336d157f7221eb6",
+    "reference/server/Server/src/main/core/game/world/map/zone/ZoneBuilder.java": "b62cc788453a1014eafb3ac2209178a064cde82a77995d6ec20c6cd5c329b889",
+    "reference/server/Server/src/main/core/plugin/ClassScanner.kt": "e395febbe8a80c41413a9809603a3194b78d5da774bd08339465bc52d9a03762",
+    "reference/server/Server/src/main/core/plugin/Initializable.java": "46ae44725f9a53d802cc6d9d083c1657ae2186c88cb9938e72a199658b8dde5c",
+    "reference/server/Server/src/main/core/plugin/Plugin.java": "642ad4f3a2999d3d1194916fd323c7e7c508e20aaa308d024822694ab4a1f764",
+    "reference/server/Server/src/main/core/tools/RandomFunction.java": "054fb47b8718ce25da6fe35af85765f3cdea3b2056ef0e4d678435b230ad559e",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

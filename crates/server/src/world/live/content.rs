@@ -104,6 +104,8 @@ impl Live {
         self.firemaking_tick()?;
         self.graves_tick()
             .map_err(|e| format!("GraveController.tick: {e:?}"))?;
+        // SmokeDungeon's world pulse (super::items::smoke_dungeon).
+        self.smoke_tick()?;
         Ok(())
     }
 

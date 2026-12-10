@@ -1458,3 +1458,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/brimhaven-dialogues/**",
 ]
+
+[[check]]
+name = "Reproduce original SmokeDungeon (smoke-dungeon)"
+xtask = ["smoke-dungeon-oracle", "--check"]
+inputs = [
+  "oracle/smoke-dungeon/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/smoke-dungeon/**",
+]

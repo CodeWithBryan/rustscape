@@ -1990,6 +1990,10 @@ reach with `dev = false`.
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
   actions (registered; the spade's dig option that would run them,
   SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  SmokeDungeon is installed (`items/smoke_dungeon.rs` over
+  `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
+  `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick
+  listeners) and the well and rope handler.
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM
