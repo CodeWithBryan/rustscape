@@ -66,7 +66,11 @@ mask, the combat pulse's victim and `attack`, `DeathTask.isDead` and
 (`Runtime::behavior_created` after the start-up's default behaviour); its
 `tick` from the NPC tick (live/npcs.rs, where the kernel reaches
 `behavior.tick`; a cleared spawn's tick ends there); its `onRemoval` from
-`NPC.clear` (also reached by its death, as it does not respawn).
+`NPC.clear` (also reached by its death, as it does not respawn). A death
+spawn is made by `Live::npc_construct_transient`: the start-up gives up
+its root and it is a transient NPC, so its actor, rows and AI are
+reclaimed once it is cleared and nothing else (the parent's list, its
+target's combat) holds it.
 
 live_world `nechryael`: `deathbait` (Slayer 80) fights a nechryael on the
 Slayer Tower's top floor until a death spawn appears and the nechryael

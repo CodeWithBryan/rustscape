@@ -27,6 +27,9 @@ use crate::{
     },
 };
 
+/// The live familiar object (`world::familiars::Familiar` over [`Live`]).
+type FamiliarObject = fm::Familiar<Live>;
+
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
@@ -45,6 +48,10 @@ struct Talk<'a> {
     this: &'a Plugin<Live>,
     /// The plugin's own `familiar` field (MacawDialogue, RemoteViewDialogue).
     held: &'a std::sync::Mutex<Option<P>>,
+    /// RemoteViewer's own `familiar` field: the familiar object a view
+    /// pulse keeps after the familiar is dismissed (it expired during the
+    /// view), as the original's pulse still holds the object.
+    viewed: Option<FamiliarObject>,
 }
 impl Talk<'_> {
     fn me(&self) -> Result<P> {
@@ -263,9 +270,16 @@ impl sd::KittenHost for Talk<'_> {
         familiar.dismiss(self.live).map_err(fail)
     }
     fn call(&mut self, familiar: &P) -> Result<bool> {
+        // A viewer's familiar is the object its pulse holds, registered or
+        // not (Familiar.call() on a dismissed familiar).
         let familiar = self
             .live
             .familiar_of_npc(familiar.node())
+            .or_else(|| {
+                self.viewed
+                    .clone()
+                    .filter(|f| f.npc().node() == familiar.node())
+            })
             .ok_or(Error::Null)?;
         familiar.call(self.live).map_err(fail)
     }
@@ -405,11 +419,17 @@ impl sd::ViewHost for Talk<'_> {
         // GameWorld.getPulser().submit(new Pulse(delay) {...}).
         let p = self.me()?;
         let due = self.live.inner.ticks + delay;
+        let (sd::ViewPulse::View(viewer) | sd::ViewPulse::Reset(viewer)) = &pulse;
+        let viewed = self
+            .viewed
+            .clone()
+            .filter(|f| f.npc().node() == viewer.familiar.node())
+            .or_else(|| self.live.familiar_of_npc(viewer.familiar.node()));
         self.live
             .inner
             .familiars
             .dialogue_pulses
-            .push((p, due, Pending::View(pulse)));
+            .push((p, due, Pending::View(pulse, viewed)));
         Ok(())
     }
 }
@@ -418,8 +438,9 @@ impl sd::ViewHost for Talk<'_> {
 pub enum Pending {
     /// KittenInteractDialogue's chase `Pulse(5)`.
     Vermin,
-    /// RemoteViewer's `Pulse(5)` (view) or `Pulse(13)` (reset).
-    View(sd::ViewPulse<P>),
+    /// RemoteViewer's `Pulse(5)` (view) or `Pulse(13)` (reset), with the
+    /// viewer's familiar object (kept past its dismissal).
+    View(sd::ViewPulse<P>, Option<FamiliarObject>),
 }
 
 /// `SpiritGraahkDialogueFile` on the native DialogueLabeller.
@@ -548,6 +569,7 @@ impl PluginBody<Live> for FamiliarTalk {
                 live: host,
                 this,
                 held: &self.1,
+                viewed: None,
             };
             return match self.0 {
                 Kind::Kitten => sd::kitten_open(&mut talk),
@@ -573,6 +595,7 @@ impl PluginBody<Live> for FamiliarTalk {
             live: host,
             this,
             held: &self.1,
+            viewed: None,
         };
         match self.0 {
             Kind::Familiar => sd::familiar_open(&mut talk, &npcs),
@@ -590,6 +613,7 @@ impl PluginBody<Live> for FamiliarTalk {
             live: host,
             this,
             held: &self.1,
+            viewed: None,
         };
         match self.0 {
             Kind::Familiar => sd::familiar_handle(&mut talk),
@@ -760,19 +784,24 @@ impl Live {
             }
             let kind = match pending {
                 Pending::Vermin => Kind::Kitten,
-                Pending::View(_) => Kind::RemoteView,
+                Pending::View(..) => Kind::RemoteView,
             };
             let held = std::sync::Mutex::new(None);
+            let (pending, viewed) = match pending {
+                Pending::View(pulse, viewed) => (Pending::View(pulse, None), viewed),
+                other => (other, None),
+            };
             let result = match Plugin::new(self, Some(p.0.clone()), FamiliarTalk::new(kind)) {
                 Ok(this) => {
                     let mut talk = Talk {
                         live: self,
                         this: &this,
                         held: &held,
+                        viewed,
                     };
                     match pending {
                         Pending::Vermin => sd::kitten_vermin_pulse(&mut talk).map(|_| ()),
-                        Pending::View(pulse) => sd::view_pulse(&mut talk, pulse).map(|_| ()),
+                        Pending::View(pulse, _) => sd::view_pulse(&mut talk, pulse).map(|_| ()),
                     }
                 }
                 Err(e) => Err(fail(e)),

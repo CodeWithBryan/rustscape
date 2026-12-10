@@ -123,9 +123,11 @@ impl Host for Live {
     }
     fn create(&mut self, id: i32, [x, y, z]: [i32; 3]) -> Result<P> {
         // NPC.create(id, location): the registered class or a base NPC,
-        // facing south.
+        // facing south. A death spawn never respawns: once cleared and let
+        // go (removeSpawn, its target's combat) it is reclaimed with the
+        // other transient NPCs.
         let handle = self
-            .npc_construct(id, Some(Location::new(x, y, z)), Some(Direction::South))
+            .npc_construct_transient(id, Some(Location::new(x, y, z)), Some(Direction::South))
             .map_err(bind)?;
         Ok(P(handle))
     }

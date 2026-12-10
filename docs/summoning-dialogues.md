@@ -165,7 +165,12 @@ its pulse) and the kyatt's scenery (28741, 28743, 14910, 14912) are
 checked by the corpus only. live_world `macawview`: a summoned macaw's
 "Interact": Chat's two lines and the end; Remote view, East: the message,
 the camera's POSITION and ROTATION, then its RESET; Withdraw from an empty
-macaw: "Your familiar is not carrying any items that you can withdraw.".
+macaw: "Your familiar is not carrying any items that you can withdraw.";
+`macawexpire`: a saved macaw with 75 ticks left vanishes between the view
+and the reset pulse, and the reset still calls it, unlocks the player and
+resets the camera (the live view pulses keep RemoteViewer's familiar
+object, `Pending::View`, so `call()` reaches a dismissed familiar as the
+original's pulse does).
 
 ## Not ported
 

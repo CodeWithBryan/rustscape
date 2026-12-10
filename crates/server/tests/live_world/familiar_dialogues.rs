@@ -385,4 +385,113 @@ pub(super) async fn macaw_view_scenario(address: std::net::SocketAddr, saves: &s
     eprintln!("macawview: an empty macaw has nothing to withdraw");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+    macaw_expires_during_view(address, saves).await;
+}
+
+/// `macawexpire`: a saved macaw with 75 ticks left (FamiliarManager.parse,
+/// spawned at login). Remote view starts so that the view pulse moves the
+/// camera before the macaw vanishes (ticks 0, `dismiss()`) and the reset
+/// pulse runs after: RemoteViewer still holds the familiar object, so
+/// `reset()` calls it, unlocks the player and resets the camera (the player
+/// walks again).
+async fn macaw_expires_during_view(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_save_with(
+        &players,
+        "traceone",
+        "macawexpire",
+        [3222, 3218, 0],
+        &[],
+        |save| {
+            save["quests"]["questStages"]
+                .as_array_mut()
+                .expect("the save's quest stages")
+                .push(serde_json::json!({"questId": "146", "questStage": "100"}));
+            save["skills"][23]["static"] = Value::String("99".into());
+            save["skills"][23]["dynamic"] = Value::String("99".into());
+            save["familiarManager"] = serde_json::json!({
+                "petDetails": {},
+                "familiar": {"originalId": "6851", "ticks": "75", "specialPoints": "60", "lifepoints": 8},
+            });
+        },
+    );
+    let mut one = enter(address, "macawexpire").await;
+    let shown = |c: &Client, from: usize, what: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(what))
+    };
+    let said_at = |c: &Client, what: &str| c.messages.iter().position(|(_, m)| m.contains(what));
+    one.until_pinging(Duration::from_secs(15), "the saved macaw", |c| {
+        !nearest_npcs(c, &[6851]).is_empty()
+    })
+    .await;
+    // Ticks 50: "You have 30 seconds before your familiar vanishes."
+    one.until_pinging(Duration::from_secs(30), "the 30-second warning", |c| {
+        said_at(c, "30 seconds before your familiar vanishes").is_some()
+    })
+    .await;
+    // Start the view about 37 ticks later: the camera moves 5 ticks after
+    // (before ticks 0), the reset is 13 ticks after that (after ticks 0).
+    // (Pinging: the server closes a session silent for 20 seconds.)
+    let mut ping = Instant::now();
+    for _ in 0..22 {
+        one.pump_pinging(&mut ping, Duration::from_secs(1)).await;
+    }
+    let macaw = nearest_npcs(&one, &[6851])
+        .first()
+        .unwrap_or_else(|| {
+            panic!(
+                "macawexpire: no macaw before the view (closed: {}, messages {:?})",
+                one.closed, one.messages
+            )
+        })
+        .0;
+    let from = one.texts.len();
+    one.send(npc_option1(macaw as i32)).await;
+    one.until_pinging(Duration::from_secs(10), "the macaw's options", |c| {
+        shown(c, from, "Remote view")
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(continue_option(230, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the view directions", |c| {
+        shown(c, from, "Straight up")
+    })
+    .await;
+    let frames = one.frames.len();
+    one.send(continue_option(234, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the camera moved", |c| {
+        let ops: Vec<u8> = c.frames[frames..].iter().map(|f| f.opcode).collect();
+        ops.contains(&154) && ops.contains(&125)
+    })
+    .await;
+    assert!(
+        said_at(&one, "Your familiar has vanished.").is_none(),
+        "the macaw vanished before the view: start the view earlier"
+    );
+    let moved = one.frames.len();
+    one.until_pinging(Duration::from_secs(15), "the macaw vanished", |c| {
+        said_at(c, "Your familiar has vanished.").is_some()
+    })
+    .await;
+    assert!(
+        !one.frames[moved..].iter().any(|f| f.opcode == 24),
+        "the camera reset before the macaw vanished: start the view later"
+    );
+    one.until_pinging(Duration::from_secs(15), "the camera reset", |c| {
+        c.frames[moved..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    // Unlocked: the player walks.
+    let at = one.position();
+    one.send(actions::worldspace_walk(at[0] + 2, at[1], false))
+        .await;
+    one.until_pinging(Duration::from_secs(10), "the player walked", |c| {
+        c.position() != at
+    })
+    .await;
+    eprintln!(
+        "macawexpire: the macaw vanished during the view; the reset still unlocked the player"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }

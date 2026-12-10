@@ -273,6 +273,26 @@ impl Live {
         Ok(npc)
     }
 
+    /// [`Live::npc_construct`] (`NPC.create`) for a non-respawning NPC that
+    /// only content keeps hold of once it is cleared (NechryaelBehavior's
+    /// death spawns): tracked in [`ContentWorld::transient_npcs`] like
+    /// [`Live::npc_new_transient`], so its actor, rows and AI go once
+    /// nothing outside it holds it any more.
+    ///
+    /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
+    pub fn npc_construct_transient(
+        &mut self,
+        id: i32,
+        location: Option<Location>,
+        direction: Option<Direction>,
+    ) -> npc_init::Result<NodeHandle> {
+        let npc = self.npc_construct(id, location, direction)?;
+        self.inner.npcs.release_root(npc.node);
+        let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
+        self.content.transient_npcs.insert(npc.node, own);
+        Ok(npc)
+    }
+
     /// Removes the transient NPCs ([`ContentWorld::transient_npcs`]) that no
     /// handle outside their own actor holds any more: the actor and what
     /// the start-up, the renderer and combat keep of it. An initialised one
