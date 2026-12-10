@@ -84,6 +84,7 @@ pub mod helpers;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
+pub mod ingredients;
 pub mod input_prompt;
 pub mod interaction;
 pub mod interaction_listeners;

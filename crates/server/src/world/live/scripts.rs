@@ -52,6 +52,9 @@ pub enum Interaction {
     Mining,
     /// `FishingListener::handleFishing`.
     Fishing,
+    /// MillingListener's hopper controls and flour bins
+    /// (super::items::ingredients).
+    Milling(crate::world::ingredients::Mill),
 }
 impl Interaction {
     pub fn class(self) -> &'static str {
@@ -63,6 +66,7 @@ impl Interaction {
             Self::Fishing => {
                 "content.global.skill.gather.fishing.FishingListener$defineListeners$1"
             }
+            Self::Milling(mill) => mill.class(),
         }
     }
     /// The handler as the registry's function object.
@@ -451,6 +455,13 @@ impl Live {
                     Some(Interaction::Woodcutting) => self.woodcutting_script(&p, &target, stage),
                     Some(Interaction::Mining) => self.mining_script(&p, &target, stage),
                     Some(Interaction::Fishing) => self.fishing_script(&p, &target, stage),
+                    // MillingListener's handlers do not read the stage or
+                    // the target beyond its being scenery.
+                    Some(Interaction::Milling(mill)) => {
+                        let mill = *mill;
+                        self.milling_handle(&p, mill, None)
+                            .map_err(|e| scripts::Error::Binding(format!("MillingListener: {e:?}")))
+                    }
                     // The global handlers' bank booth, chest and deposit
                     // box bodies (super::banks).
                     None => match Self::bank_interaction(function) {

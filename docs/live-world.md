@@ -1971,6 +1971,14 @@ reach with `dev = false`.
   registered dialogues. The Ranging Guild's targets and tower ladder are
   refused by name; the classes' dialogues, NPC handlers and other plugins
   are not installed.
+  Raw ingredients are installed (`items/ingredients.rs` over
+  `world/ingredients.rs`, docs/ingredients.md; the library is replayed
+  against the JVM corpus `fixtures/ingredients`, the live binding is not):
+  SoftclayPlugin's use-with handler on the three waters with its ONE_OPTION
+  skill dialogue and pulse, FieldPickingPlugin on its 63 plants' "pick"
+  and the budding branch's "take-cutting" with its world pulse, and
+  MillingListener's hopper-control and flour-bin interaction scripts and
+  its two use-with lambdas.
   Herblore's herb cleaning and potion mixing are installed
   (`items/herblore.rs` over `world/herblore.rs`, docs/herblore.md; the
   library is replayed against the JVM corpus `fixtures/herblore`, the

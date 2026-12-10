@@ -1971,6 +1971,7 @@ async fn drive(
                 "yakarmour" => yak_armour_scenario(address, saves).await,
                 "craftingguild" => crafting_guild_scenario(address, saves).await,
                 "guilddoors" => guild_doors_scenario(address, saves).await,
+                "ingredients" => ingredients_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -27778,6 +27779,182 @@ async fn guild_doors_scenario(address: std::net::SocketAddr, saves: &std::path::
         &|at| at[1] >= 3363,
     )
     .await;
+}
+
+/// One ingredients attempt: `name` logs in at `at` with `inventory` (and
+/// the save `edit`), sends `frame` and waits for `line` and for each
+/// `(id, amount)` of `held` in its inventory.
+#[allow(clippy::too_many_arguments)]
+async fn ingredient_attempt(
+    address: std::net::SocketAddr,
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    inventory: &[(i32, i32, i32)],
+    edit: impl FnOnce(&mut Value),
+    frames: &[(Frame, Option<&str>)],
+    held: &[(i32, i32)],
+) -> Client {
+    write_save_with(players, "traceone", name, at, inventory, edit);
+    let mut one = enter(address, name).await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    for (frame, line) in frames {
+        let (texts, messages) = (one.texts.len(), one.messages.len());
+        one.send(frame.clone()).await;
+        if let Some(line) = line {
+            one.until_pinging(Duration::from_secs(20), line, |c| {
+                c.texts[texts..].iter().any(|(_, _, t)| t.contains(line))
+                    || c.messages[messages..].iter().any(|(_, m)| m.contains(line))
+            })
+            .await;
+        }
+    }
+    let amount = |c: &Client, id: i32| -> i32 {
+        c.containers
+            .get(&93)
+            .map(|slots| {
+                slots
+                    .values()
+                    .filter(|(item, _)| *item == id)
+                    .map(|(_, amount)| *amount)
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    one.until_pinging(Duration::from_secs(20), "the inventory", |c| {
+        held.iter().all(|(id, n)| amount(c, *id) == *n)
+    })
+    .await;
+    eprintln!("{name}: {held:?} ({:?})", one.position());
+    one
+}
+
+/// Raw ingredients (world::ingredients, docs/ingredients.md): soft clay
+/// from clay and a bucket of water, and from two clay through the
+/// ONE_OPTION skill dialogue; a cabbage and flax picked from their plants;
+/// grain in the Lumbridge windmill's hopper, its controls operated, and a
+/// pot filled at the flour bin.
+async fn ingredients_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let players = players.as_path();
+    let none = |_: &mut Value| {};
+    let lumbridge = [3222, 3219, 0];
+    let mut one = ingredient_attempt(
+        address,
+        players,
+        "clayone",
+        lumbridge,
+        &[(0, 434, 1), (1, 1929, 1)],
+        none,
+        &[(
+            use_item_on_item(1929, 1, 434, 0),
+            Some("You mix the clay and water. You now have some soft, workable clay."),
+        )],
+        &[(1761, 1), (1925, 1), (434, 0)],
+    )
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    // Two clay: the skill dialogue (309), whose "Make 1" (child 6) runs
+    // the pulse once.
+    let mut two = ingredient_attempt(
+        address,
+        players,
+        "claytwo",
+        lumbridge,
+        &[(0, 434, 1), (1, 434, 1), (2, 1937, 1), (3, 1937, 1)],
+        none,
+        &[
+            (use_item_on_item(1937, 2, 434, 0), Some("Soft clay")),
+            (continue_option(309, 6), Some("You mix the clay and water.")),
+        ],
+        &[(1761, 1), (1935, 1), (434, 1), (1937, 1)],
+    )
+    .await;
+    two.writer.close(1000, "logout").await.unwrap();
+    // A cabbage and flax.
+    let mut cabbage = ingredient_attempt(
+        address,
+        players,
+        "cabbage",
+        [3047, 3287, 0],
+        &[],
+        none,
+        &[(
+            scenery_option(2, 1161, 3046, 3287),
+            Some("You pick a cabbage."),
+        )],
+        &[(1965, 1)],
+    )
+    .await;
+    cabbage.writer.close(1000, "logout").await.unwrap();
+    let mut flax = ingredient_attempt(
+        address,
+        players,
+        "flaxpick",
+        [2739, 3440, 0],
+        &[],
+        none,
+        &[(
+            scenery_option(2, 2646, 2738, 3440),
+            Some("You pick some flax."),
+        )],
+        &[(1779, 1)],
+    )
+    .await;
+    flax.writer.close(1000, "logout").await.unwrap();
+    // The Lumbridge windmill: grain in the hopper and the controls on the
+    // top floor; the flour bin on the ground floor, for a miller whose
+    // save holds one milled grain.
+    let mut miller = ingredient_attempt(
+        address,
+        players,
+        "millgrain",
+        [3167, 3306, 2],
+        &[(0, 1947, 1)],
+        none,
+        &[
+            (
+                use_with_scenery(1947, 0, 36881, 3166, 3307),
+                Some("You put the grain in the hopper."),
+            ),
+            (
+                scenery_option(1, 2718, 3166, 3305),
+                Some("You operate the hopper. The grain slides down the chute."),
+            ),
+        ],
+        &[(1947, 0)],
+    )
+    .await;
+    miller.writer.close(1000, "logout").await.unwrap();
+    let mut flour = ingredient_attempt(
+        address,
+        players,
+        "millflour",
+        [3167, 3306, 0],
+        &[(0, 1931, 1)],
+        |save: &mut Value| {
+            // traceone's save has no attributes list.
+            save["attributes"] = serde_json::json!([
+                {"key": "milling:grain", "type": "int", "value": "1"}
+            ]);
+            // The bin shows flour (varp 695 = 1), as the controls left it.
+            save["varps"] = serde_json::json!([
+                {"index": "695", "bitArray": [{"offset": "0", "value": "1"}]}
+            ]);
+        },
+        &[(
+            scenery_option(1, 36880, 3166, 3306),
+            Some("You fill a pot with the last of the flour in the bin."),
+        )],
+        &[(1933, 1), (1931, 0)],
+    )
+    .await;
+    flour.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
 /// The Werewolf agility course (AgilityCourse). `wolfguest` (no ring of

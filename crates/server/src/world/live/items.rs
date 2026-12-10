@@ -80,6 +80,7 @@ pub mod hunter;
 pub mod imp_box;
 pub mod implings;
 pub mod incubator;
+pub mod ingredients;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;
@@ -2017,6 +2018,12 @@ impl listeners::Context for Ctx<'_> {
                 }
             };
             return self.0.imp_box_use(&player, used).map_err(lerr);
+        }
+        // MillingListener's grain on a hopper and pot on a flour bin
+        // (super::ingredients).
+        if let Some(mill) = f.value::<ingredients::MillUse>() {
+            let mill = mill.0;
+            return self.0.milling_use(mill, p, used).map_err(lerr);
         }
         // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
         if f.value::<runecrafting::RuinUse>().is_some() {

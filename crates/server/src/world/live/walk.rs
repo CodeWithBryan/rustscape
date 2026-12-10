@@ -1116,6 +1116,8 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // FieldPickingPlugin has no getDestination.
+                super::scenery::SceneryPlugin::Picking => return Ok(None),
                 super::scenery::SceneryPlugin::Patch(_) => return Ok(None),
                 // HunterPlugin.getDestination(node, n): from a bird snare's
                 // own tile, the tile one step the player's way.

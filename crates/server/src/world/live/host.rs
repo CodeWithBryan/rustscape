@@ -1834,6 +1834,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.smelting_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // SoftclayPlugin's and FieldPickingPlugin's pulses
+            // (super::items::ingredients).
+            if let Some(result) = self.ingredients_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ThievableChestPlugin's pulses (super::items::chests).
             if let Some(result) = self.chest_pulse_body(pulse) {
                 return result.map_err(fail);

@@ -2244,6 +2244,13 @@ impl Live {
                 super::scenery::SceneryPlugin::HouseBuild => self
                     .house_build_handle(&p, call.target.as_ref(), &call.option)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // FieldPickingPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Picking => match call.target.as_ref() {
+                    Some(plant) => self
+                        .picking_handle(&p, plant)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Stall => match call.target.as_ref() {
                     Some(stall) => self

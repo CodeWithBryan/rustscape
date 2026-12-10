@@ -262,6 +262,9 @@ pub mod herblore_tools;
 #[path = "../hunter.rs"]
 pub mod hunter;
 
+#[path = "../ingredients.rs"]
+pub mod ingredients;
+
 #[path = "../input_prompt.rs"]
 pub mod input_prompt;
 

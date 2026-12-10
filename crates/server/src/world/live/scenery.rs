@@ -106,6 +106,8 @@ pub enum SceneryPlugin {
     Anvil,
     /// ThievingOptionPlugin (super::items::stalls).
     Stall,
+    /// FieldPickingPlugin (super::items::ingredients).
+    Picking,
     /// ThievableChestPlugin (super::items::chests).
     Chest,
     /// DoorManagingPlugin (super::items::doors).
@@ -164,6 +166,7 @@ impl SceneryPlugin {
             Self::Furnace => crate::world::smelting::PLUGIN_CLASS,
             Self::Anvil => crate::world::smithing::OPTION_CLASS,
             Self::Stall => crate::world::thieving_stall::PLUGIN_CLASS,
+            Self::Picking => crate::world::ingredients::PICKING_CLASS,
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
@@ -198,6 +201,7 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
@@ -234,6 +238,7 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
@@ -270,6 +275,7 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
@@ -336,6 +342,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Stall);
+        }
+        if handler
+            .value::<super::items::ingredients::PickingPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Picking);
         }
         if handler
             .value::<super::items::chests::ChestPlugin>()

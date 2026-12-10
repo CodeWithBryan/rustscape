@@ -147,6 +147,10 @@ impl Live {
                         .map_err(bind),
                 )
             }
+            // SoftclayPlugin.handle.
+            super::ingredients::SOFTCLAY_HANDLER => {
+                Some(self.softclay_handle(player, event).map_err(bind))
+            }
             // PotteryPlugin.handle.
             super::crafting_pottery::WHEEL_HANDLER => {
                 Some(self.pottery_wheel_handle(player, event).map_err(bind))
