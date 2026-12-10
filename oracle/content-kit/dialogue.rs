@@ -19,9 +19,28 @@ use serde_json::{Value as J, json};
 /// The native prototype of a scanned class name (`content::dialogue_plugin`).
 pub type Prototype = fn(&str) -> Option<Plugin<Model>>;
 
+/// Actions a replay adds to the kit's (oracle/barcrawl's own ops): `Some`
+/// when it handled the action.
+pub type Extra = fn(&mut Model, &J) -> Option<Result<J>>;
+
 /// Replays one case.
+#[allow(dead_code)] // the barcrawl replay uses evaluate_extended
 pub fn evaluate(row: &J, prototype: Prototype) -> J {
-    native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
+    evaluate_extended(row, prototype, |_, _| None)
+}
+
+/// [`evaluate`] with `extra`'s actions tried first.
+pub fn evaluate_extended(row: &J, prototype: Prototype, extra: Extra) -> J {
+    native::evaluate_with(row, &mut |model, action| {
+        if let Some(done) = extra(model, action) {
+            return Some(done);
+        }
+        kit_action(model, action, prototype)
+    })
+}
+
+fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Result<J>> {
+    match action["op"].as_str()? {
         "register" => Some(register(model, action, prototype)),
         "openId" => Some(open_id(model, action)),
         "openArgs" => Some(open_args(model, action)),
@@ -30,7 +49,7 @@ pub fn evaluate(row: &J, prototype: Prototype) -> J {
         "defineComponent" => Some(define_component(model, action)),
         "component" => Some(component(model, action)),
         _ => None,
-    })
+    }
 }
 
 /// ClassScanner's DIALOGUE branch: the prototype, then `init()`.
@@ -203,7 +222,19 @@ pub fn difference(a: &J, b: &J, path: String) -> Option<String> {
 /// provenance. Panics with the first difference, and refuses a corpus that
 /// is not a port yet: no designed cases, or a scope that still says TODO
 /// (what the scaffold writes).
+#[allow(dead_code)] // the barcrawl replay uses replay_extended
 pub fn replay(topic: &'static str, corpus: &'static str, provenance: &str, prototype: Prototype) {
+    replay_extended(topic, corpus, provenance, prototype, |_, _| None)
+}
+
+/// [`replay`] with `extra`'s actions (see [`evaluate_extended`]).
+pub fn replay_extended(
+    topic: &'static str,
+    corpus: &'static str,
+    provenance: &str,
+    prototype: Prototype,
+    extra: Extra,
+) {
     let p: J = serde_json::from_str(provenance).unwrap();
     assert!(
         p["coverage"]["designedCases"].as_u64().unwrap_or(0) > 0,
@@ -220,7 +251,7 @@ pub fn replay(topic: &'static str, corpus: &'static str, provenance: &str, proto
             let (mut cases, mut failures) = (0usize, 0usize);
             for (i, line) in corpus.lines().enumerate() {
                 let row: J = serde_json::from_str(line).unwrap();
-                let actual = evaluate(&row, prototype);
+                let actual = evaluate_extended(&row, prototype, extra);
                 if let Some(diff) = difference(&actual, &row["expected"], String::new()) {
                     tx.send(Err(format!("{topic} case {i} ({}): {diff}", row["name"])))
                         .unwrap();

@@ -372,6 +372,14 @@ impl Live {
             // A scanned class that is not ported itself but whose
             // `newInstance` registers ported classes (ClassScanner.definePlugin):
             // only those registrations run (content::DEFINED_BY).
+            if name == crate::world::content::kandarin::barcrawl::DIALOGUE_CLASS {
+                // BarcrawlDialogue (super::super::barcrawl, no content PORT).
+                if let Err(e) = self.barcrawl_register_dialogue(&registry) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.init: {e:?}"));
+                }
+                continue;
+            }
             let defined: Vec<&str> = content::live_defined_by(name).collect();
             let scanned = content::live_dialogues().any(|class| class == name);
             for class in scanned.then_some(name).into_iter().chain(defined) {

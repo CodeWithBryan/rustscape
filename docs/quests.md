@@ -31,17 +31,21 @@ through this framework.
 
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
-CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries and WolfWhistle over
+CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle and
+DruidicRitual over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 6,444 cases: 140 designed and 6,304 injected failures
+(fixtures/quests) has 8,085 cases: 155 designed and 7,930 injected failures
 (every recorded call of a marked operation fails once in turn). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
 start it. WolfWhistle's (docs/wolf-whistle.md) draw its journal at every stage
 band with the inventory, the "has-key" attribute and the Summoning levels each
 branch reads, finish it (the charms added or not) and run `getConfig` for every
-branch of varp 1178. `cargo test -p rs09-server --test all
+branch of varp 1178. DruidicRitual's (docs/druidic-ritual.md) draw its journal
+at every stage, finish it (the reward screen, the Herblore experience, the
+chatbox closed) and run its close event (the lesson script queued, then run:
+Kaqemeex created at the player and his dialogue opened). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -69,7 +73,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -171,7 +175,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 6,444 cases (140 designed, 6,304 injected failures).
+  Preserve the 8,085 cases (155 designed, 7,930 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);
@@ -197,6 +201,16 @@ others:
 - A quest-content port implements `quests::Quest`, joins `live::quests::PORTED`
   and gets JVM evidence (above). Its dialogues answer quest calls through
   `inner.quest_call`, never from the save directly.
+- A quest's `queueScript` (DruidicRitual's close event) goes through
+  `quests::Host::queue_script` with a `quests::Queued` name. The live quest
+  host holds no walk host, so it keeps the request in `Inner::quest_scripts`
+  and `Live::queue_quest_scripts` queues it at the start of the next tick as
+  of the tick it was asked for (`ScriptCall::QueueFrom`,
+  `Runtime::queue_script_from`: next execution `max(at + 1, at + delay)`, the
+  one `addToQueue` gave it then; a plain `Queue` would clamp it to the hand-over
+  tick + 1, a tick late); the script itself runs as a
+  `scripts::Queued::Quest`. Add a `Queued` variant per lambda; never run the
+  body inside the quest call.
 - `quests::table` is generated: change tools/port_quests.py, never the file.
 - The quest probe (`boot::Options::quest_probe`, `::questprobe`) is test-only and
   must stay off in `rs09-server`.

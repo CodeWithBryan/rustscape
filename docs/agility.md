@@ -309,11 +309,12 @@ option handler of its ids.
   player yet when it walks out of the water) is `player_walk`'s
   `location_motion`: a movement toward the tile whose arrival runs `walk`
   again with the whole world.
-- Not bound, and refused by name: BarcrawlManager (the Barbarian Outpost
-  gates and the barcrawl card) and the guard's dialogue. The barcrawl card's "read" and the scorpions' "pick-up"
-  options and the BarbarianGuardDialogue plugin are not registered (item
-  and NPC definition option handlers have no live dispatch), and say so in
-  the not-ported log at start-up.
+- BarcrawlManager (the Barbarian Outpost gates and the barcrawl card's
+  "read", an item definition option handler dispatched by
+  world/live/items.rs) and the guard's dialogue are bound live through
+  world/content/kandarin/barcrawl.rs (docs/barcrawl.md). The scorpions'
+  "pick-up" option is not registered (NPC definition option handlers
+  have no live dispatch) and says so in the not-ported log at start-up.
 - `tests/live_world.rs`' gather scenario runs one lap (`agility_part`):
   every obstacle in order, the three ForceMove masks of the western pipe
   as the client decodes them, and the lap's 86.5 experience.
