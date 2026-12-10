@@ -374,6 +374,23 @@ def dragon_cases():
         ops = [{'op': 'dragonInfo', 'e': 0}, {'op': 'dragonInfo', 'e': 1}, {'op': 'attack', 'e': 0, 'v': 2}, {'op': 'attack', 'e': 1, 'v': 2},
                {'op': 'tick', 'n': 10}]
         out.append((world(entities, ops, 8), None))
+    # BrutalDragonNPC and MithrilDragonNPC: their handlers over melee, near and far distances (the mithril dragon's ranged
+    # attack is selectable only out of melee reach; its sendImpact caps the hit), a protected and an unprotected victim.
+    for kind, npc_id in [('brutal', 5362), ('mithril', 5363)]:
+        for shield in (None, 11283):
+            for distance in (2, 3, 5, 8):
+                for seed in range(3):
+                    first = dragon(id=npc_id, **{'class': kind})
+                    victim = at(player(shield, 990), distance)
+                    ops = [{'op': 'dragonInfo', 'e': 0}, {'op': 'protection', 'e': 0, 'fire': False},
+                           {'op': 'attack', 'e': 0, 'v': 1}, {'op': 'tick', 'n': 16}]
+                    out.append((world([first, victim], ops, seed * 5 + distance + npc_id), None))
+    out.append((world([dragon(id=5363, **{'class': 'mithril'}), at(player(None), 5)],
+                      [{'op': 'attack', 'e': 0, 'v': 1}, {'op': 'tick', 'n': 3}], 6), 1))
+    entities = [dragon(id=5362, **{'class': 'brutal'}), at(dragon(id=5362, **{'class': 'brutal'}), 0, 2),
+                at(dragon(id=5363, **{'class': 'mithril'}), 0, -2), at(player(None), 1)]
+    out.append((world(entities, [{'op': 'dragonInfo', 'e': 0}, {'op': 'dragonInfo', 'e': 1}, {'op': 'dragonInfo', 'e': 2},
+                                 {'op': 'attack', 'e': 0, 'v': 3}, {'op': 'attack', 'e': 2, 'v': 3}, {'op': 'tick', 'n': 10}], 9), None))
     # ChromaticDragonBehavior: eggs removed, the killer's summoning, the rate and the dragon's colour.
     for npc_id in (941, 4680, 55, 4684, 53, 54, 4676, 8629, 1590):
         for summoning in (98, 99):

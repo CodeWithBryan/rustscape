@@ -29,6 +29,8 @@ import content.global.handlers.item.DragonfireShieldListener;
 import content.global.handlers.item.DFSItemPlugin;
 import content.global.handlers.npc.ChromaticDragonNPC;
 import content.global.handlers.npc.MetalDragonNPC;
+import content.global.skill.slayer.BrutalDragonNPC;
+import content.global.skill.slayer.MithrilDragonNPC;
 import content.global.handlers.npc.ChromaticDragonBehavior;
 import core.game.node.entity.npc.AbstractNPC;
 
@@ -326,6 +328,7 @@ public class Support {
             pendingSpec = s;
             Object dragon = s.get("class");
             Entity e = "chromatic".equals(dragon) ? new ChromaticDragonNPC(i(s, "id", 941), place(s)) : "metal".equals(dragon) ? new MetalDragonNPC(i(s, "id", 1590), place(s))
+                : "brutal".equals(dragon) ? new BrutalDragonNPC(i(s, "id", 5362), place(s)) : "mithril".equals(dragon) ? new MithrilDragonNPC(i(s, "id", 5363), place(s))
                 : kind.equals("player") ? new Player(k, s) : kind.equals("npc") ? new NPC(k, s)
                 : kind.equals("familiar") ? new content.global.skill.summoning.familiar.Familiar(k, s) : new Entity(k, s);
             if (s.get("spell") != null) e.spell = spells.get(n(s.get("spell")));
@@ -337,7 +340,7 @@ public class Support {
         for (Entity e : entities) if (e.spec.get("lastVictim") != null) setField(CombatPulse.class, e.getProperties().getCombatPulse(), "lastVictim", entity(e.spec.get("lastVictim")));
         // Each dragon class's static dragonfire handler (once), then each dragon's own combat action.
         for (Entity e : entities) {
-            if (!(e instanceof ChromaticDragonNPC) && !(e instanceof MetalDragonNPC)) continue;
+            if (!(e instanceof ChromaticDragonNPC) && !(e instanceof MetalDragonNPC) && !(e instanceof BrutalDragonNPC) && !(e instanceof MithrilDragonNPC)) continue;
             SwitchAttack fire = (SwitchAttack) field(e.getClass(), null, "DRAGONFIRE");
             if (!handlers.contains(fire.getHandler())) handlers.add(fire.getHandler());
             handlers.add((CombatSwingHandler) field(e.getClass(), e, "combatAction"));

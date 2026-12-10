@@ -1978,6 +1978,7 @@ async fn drive(
                 "brimdialogues" => brim_dialogues_scenario(address, saves).await,
                 "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
                 "slayermonsters" => slayer_monsters_scenario(address, saves).await,
+                "slayerdragons" => slayer_dragons_scenario(address, saves).await,
                 "house" => house_scenario(address, saves).await,
                 "aggression" => aggression_scenario(address, saves).await,
                 "block" => block_scenario(address, saves).await,
@@ -29932,6 +29933,68 @@ async fn slayer_monsters_scenario(address: std::net::SocketAddr, saves: &std::pa
     eprintln!("devilmask: hit the dust devil, attack still 70");
     mask.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BrutalDragonNPC and MithrilDragonNPC (docs/dragonfire.md) in the Ancient
+/// Cavern, both players with an anti-dragon shield. `brutalone` attacks a
+/// brutal dragon (5362, plane 0) and waits for its magic attack's
+/// projectile 500 (a switching attack's `Projectile.transform`; a plain NPC
+/// only swings its melee).
+/// `mithrilone` attacks a mithril dragon (5363, plane 1): the projectile 500
+/// again, and every hit it lands is at most 28 (`sendImpact`'s caps).
+async fn slayer_dragons_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let levels = [(0, 99), (1, 99), (2, 99), (3, 99), (18, 99)];
+    let me = players::SELF;
+    let self_hits = |c: &Client| -> Vec<i32> {
+        c.updates
+            .iter()
+            .flat_map(|(_, u)| &u.extended)
+            .filter(|e| e.index == me)
+            .flat_map(|e| &e.fields)
+            .filter_map(|f| match f {
+                players::Field::Hit { damage, .. } => Some(*damage),
+                _ => None,
+            })
+            .collect()
+    };
+    for (name, at, id, what) in [
+        ("brutalone", [1772, 5338, 0], 5362, "brutal dragon"),
+        ("mithrilone", [1767, 5340, 1], 5363, "mithril dragon"),
+    ] {
+        write_slayer_save(&players, name, at, &[(0, 1540, 1)], &levels);
+        let mut one = enter_welcomed(address, name, 1).await;
+        // The anti-dragon shield, so the dragonfire does not kill him first.
+        one.send(item_option2(1540, 0)).await;
+        one.until_pinging(Duration::from_secs(10), "the shield worn", |c| {
+            c.containers.get(&94).and_then(|e| e.get(&5)) == Some(&(1540, 1))
+        })
+        .await;
+        one.until_pinging(Duration::from_secs(10), "a dragon in view", |c| {
+            !nearest_npcs(c, &[id]).is_empty()
+        })
+        .await;
+        let shots_from = one.projectiles.len();
+        let hits_from = self_hits(&one).len();
+        let started = Instant::now();
+        attack_nearest(&mut one, &[id], what).await;
+        one.until_pinging(Duration::from_secs(120), "the magic projectile 500", |c| {
+            c.projectiles[shots_from..]
+                .iter()
+                .any(|(_, p)| p.spot == 500)
+        })
+        .await;
+        let hits = self_hits(&one)[hits_from..].to_vec();
+        eprintln!(
+            "{name}: the {what}'s magic projectile after {:.1} s; hits on {name} {hits:?}",
+            started.elapsed().as_secs_f64()
+        );
+        if id == 5363 {
+            assert!(hits.iter().all(|d| *d <= 28), "{hits:?}");
+        }
+        one.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
 }
 
 /// CapnIzzyDialogue and PirateJackieDialogue (docs/brimhaven-dialogues.md),

@@ -244,8 +244,41 @@ impl df::Host for Live {
                 projectile.distance = template.distance;
                 self.projectile_send(projectile)
             }
-            DragonProjectile::Transform { .. } => {
-                refuse("Projectile.transform of a switching attack (no installed NPC uses one)")
+            DragonProjectile::Transform {
+                template,
+                source,
+                victim,
+                npc,
+                base_speed,
+                modified_speed,
+            } => {
+                // template.transform(source, victim, npc, base, modified)
+                // .send(): the source's centre location, speed base +
+                // distance(centre, victim's location) * modified, the
+                // distance size << 5 for an NPC. The original changes the
+                // shared template in place; the next transform sets every
+                // field it reads again, so the copy sends the same projectile.
+                let victim = victim.ok_or(Error::Null)?;
+                let from =
+                    <Self as crate::world::combat_pulse::Host>::center_location(self, source)?;
+                let to = self.cloc(victim).ok_or(Error::Null)?;
+                let speed = (f64::from(base_speed)
+                    + cs::distance(from, to.coordinates()) * f64::from(modified_speed))
+                    as i32;
+                let mut projectile = self.projectile_create(
+                    source,
+                    Some(victim),
+                    template.id,
+                    template.start_height,
+                    template.end_height,
+                    template.start_delay,
+                    speed,
+                    template.angle,
+                );
+                if !npc {
+                    projectile.distance = template.distance;
+                }
+                self.projectile_send(projectile)
             }
         }
     }

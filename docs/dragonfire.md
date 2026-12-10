@@ -10,7 +10,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   MixedSwingHandlers, ContentAPI calculateDragonfireMaxHit and
   hasDragonfireShieldProtection, Player.getDragonfireProtection,
   DragonfireShieldListener with DFSItemPlugin, ChromaticDragonNPC,
-  MetalDragonNPC, ChromaticDragonBehavior), the combat_pulse Overrides
+  MetalDragonNPC, ChromaticDragonBehavior, BrutalDragonNPC,
+  MithrilDragonNPC), the combat_pulse Overrides
   members they add (canSwing, addExperience, postSwing, getArmourSet and
   the four calculations) or combat_swing Handler::defence_of, run `cargo test -p
   rs09-server --test all suite::dragonfire::` and `cargo xtask dragonfire-oracle
@@ -18,7 +19,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   combat_pulse, spells, prayer, content_timers, npc_classes, npc_behaviour,
   equipment and consumables suites and special-attacks-oracle,
   combat-pulse-oracle, combat-swing-oracle and npc-classes-oracle. Preserve
-  the 1,264 cases. Keep the virtual calls where the original makes them
+  the 1,526 cases. Keep the virtual calls where the original makes them
   (isAccurateImpact's calculateAccuracy/calculateDefence, a switching
   handler's delegations to its current attack's handler, the mixed objects'
   defence), dragonfire's random(max + 1) against the switch's random(max),
@@ -35,7 +36,11 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   npc_classes::Class; the start-up registers it through
   creatures::classes::WorldClass; `rs09-server --world` installs the
   dragons' handlers (world/live/dragons.rs; not the shield's handler and
-  listener).
+  listener; a switching attack's `Projectile.transform` sends from the
+  source's centre with the distance size << 5 for an NPC). MithrilDragonNPC's
+  in-range ranged attack selects only when melee cannot reach
+  (`SwitchAttack::in_range`) and its `sendImpact` caps the hit (28 melee, 18
+  magic and range, then cap - 5 + random(5)) without calling super.
   The other creature listeners and the equipment registers are
   docs/equipment-registers.md.
 
@@ -55,7 +60,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 - content/global/handlers/item/DragonfireShieldListener.kt with its anonymous
   `DragonfireSwingHandler` and `DFSItemPlugin` (`shield`);
 - content/global/handlers/npc/ChromaticDragonNPC.java, MetalDragonNPC.java and
-  ChromaticDragonBehavior.kt (`dragons`).
+  ChromaticDragonBehavior.kt, and content/global/skill/slayer/BrutalDragonNPC.java
+  and MithrilDragonNPC.java (`dragons`).
 
 It is a library. `rs09-server --world` installs the dragons' handlers
 (each dragon's MultiSwingHandler with its class's DragonfireSwingHandler,
@@ -200,12 +206,12 @@ cargo test -p rs09-server --test all suite::dragonfire::
 cargo xtask dragonfire-oracle --check --python PATH_TO_PYTHON --java-home PATH_TO_JDK_11
 ```
 
-`fixtures/dragonfire/` holds **1,264 original JVM cases (416 designed, 848
-single injected failures) with 6,330 operations and 244,781 recorded calls**
+`fixtures/dragonfire/` holds **1,526 original JVM cases (466 designed, 1,060
+single injected failures) with 6,954 operations and 327,082 recorded calls**
 and the hashes of every source. The oracle compiles DragonfireSwingHandler,
 FireType, SwitchAttack, MultiSwingHandler.kt, MixedSwingHandlers.kt,
-DragonfireShieldListener.kt, ChromaticDragonNPC, MetalDragonNPC and
-ChromaticDragonBehavior.kt unmodified, with NodeTask, TickUtils.kt,
+DragonfireShieldListener.kt, ChromaticDragonNPC, MetalDragonNPC,
+ChromaticDragonBehavior.kt, BrutalDragonNPC and MithrilDragonNPC unmodified, with NodeTask, TickUtils.kt,
 IntType.kt, Container.kt, Plugin, Initializable, TimerFlag and the combat
 slice the combat-pulse oracle compiles (CombatPulse, ImpactHandler, Pulse, the
 four swing handlers, BattleState, CombatStyle, InteractionType, Weapon,
@@ -239,7 +245,10 @@ the prepared attack in whole fights at three distances with and without
 where `CombatPulse` reaches switching and dragonfire handlers, and the dragon
 classes (five chromatic and metal ids, their ids, tokens and handlers, 60
 whole fights against three shields with and without antifire, two dragons of
-a class sharing its breath) and the egg drops (nine dragons, summoning 98/99,
+a class sharing its breath), the brutal and mithril dragons (48 fights at
+2, 3, 5 and 8 tiles with and without a shield, the mithril dragon's capped
+hits and its ranged attack out of melee reach, a mixed fight of both) and
+the egg drops (nine dragons, summoning 98/99,
 three draws, every egg removed, rates 1, 2, 0 and -3 kept between calls). In
 marked operations every recorded call and draw fails once in turn. Expected rows hold the result, the
 error class, the ordered calls and draws, the battle state and every pulse,
@@ -265,15 +274,16 @@ removal.
 - Projectiles are recorded calls: `copy` and `transform` with `send` are one
   service each (`DragonProjectile`); the original's in-place change of a
   shared template by `transform` is not modelled.
-- `SwitchAttack.canSelect` is the base class's `true`; the content
-  subclasses that override it are not ported.
+- `SwitchAttack.canSelect` is the base class's `true` except for
+  MithrilDragonNPC's `InRangeSwitchAttack` (`in_range`); no other content
+  subclass overrides it among the ported classes.
 - A `MultiSwingHandler` swing with a null state is not supported (the
   original's `state!!` fails only on the non-handler path); the corpus only
   swings a dragonfire handler with a null state.
 
 ## Not ported
 
-The dragon classes elsewhere (KBD, Elvarg, wyverns, brutal and mithril
-dragons) that use these handlers; the dragons' combat actions in a live
-world; every binding to a live session. (The other creature classes and the
+The dragon classes elsewhere (KBD, Elvarg, wyverns) that use these
+handlers. The brutal and mithril dragons are bound live (live_world
+`slayerdragons`: each dragon's magic projectile 500 seen by its attacker). (The other creature classes and the
 equipment registers are docs/equipment-registers.md.)

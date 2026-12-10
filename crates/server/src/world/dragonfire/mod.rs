@@ -96,6 +96,9 @@ pub struct SwitchAttack<H: cp::Host> {
     pub use_handler: bool,
     /// `maximumHit`; -1 asks the handler.
     pub maximum_hit: i32,
+    /// `MithrilDragonNPC.InRangeSwitchAttack`: `canSelect` answers whether
+    /// melee cannot reach (`MELEE.canSwing(entity, victim) == NO_INTERACT`).
+    pub in_range: bool,
 }
 
 impl<H: cp::Host> Clone for SwitchAttack<H> {
@@ -108,6 +111,7 @@ impl<H: cp::Host> Clone for SwitchAttack<H> {
             projectile: self.projectile.clone(),
             use_handler: self.use_handler,
             maximum_hit: self.maximum_hit,
+            in_range: self.in_range,
         }
     }
 }
@@ -130,12 +134,34 @@ impl<H: cp::Host> SwitchAttack<H> {
             projectile,
             use_handler: false,
             maximum_hit: -1,
+            in_range: false,
         }
     }
 
-    /// `canSelect(entity, victim, state)`: the base class always answers true.
-    pub fn can_select(&self) -> bool {
-        true
+    /// `canSelect(entity, victim, state)`: the base class always answers
+    /// true; MithrilDragonNPC's `InRangeSwitchAttack` only when melee cannot
+    /// reach the victim.
+    pub fn can_select(
+        &self,
+        h: &mut H,
+        entity: Option<&H::Entity>,
+        victim: Option<&H::Entity>,
+    ) -> crate::world::combat_swing::Result<bool>
+    where
+        H: Host,
+    {
+        if !self.in_range {
+            return Ok(true);
+        }
+        let melee = h.style_handler(CombatStyle::Melee);
+        let (e, v) = (
+            entity.ok_or(crate::world::combat_swing::Error::Null)?,
+            victim.ok_or(crate::world::combat_swing::Error::Null)?,
+        );
+        Ok(
+            crate::world::combat_pulse::handler::can_swing(h, &melee, e, v)?
+                == crate::world::combat_swing::InteractionType::NoInteract,
+        )
     }
 }
 

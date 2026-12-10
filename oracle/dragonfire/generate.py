@@ -55,6 +55,7 @@ PORTED = [
     COMBAT + 'equipment/SwitchAttack.java', COMBAT + 'MultiSwingHandler.kt', COMBAT + 'MixedSwingHandlers.kt',
     'content/global/handlers/item/DragonfireShieldListener.kt', 'content/global/handlers/npc/ChromaticDragonNPC.java',
     'content/global/handlers/npc/MetalDragonNPC.java', 'content/global/handlers/npc/ChromaticDragonBehavior.kt',
+    'content/global/skill/slayer/BrutalDragonNPC.java', 'content/global/skill/slayer/MithrilDragonNPC.java',
 ]
 UNMODIFIED = PORTED + ['core/game/system/task/NodeTask.java', 'core/tools/TickUtils.kt', 'core/game/interaction/IntType.kt',
                        'core/api/Container.kt', 'core/plugin/Plugin.java', 'core/plugin/Initializable.java',
@@ -77,7 +78,7 @@ SETTINGS = ['public void toggleSpecialBar()', 'public void setSpecialToggled(boo
             'public boolean drainSpecial(int amount)', 'public void setSpecialEnergy(int value)', 'public int getSpecialEnergy()']
 SCOPE = (
     'DragonfireSwingHandler, FireType, SwitchAttack, MultiSwingHandler.kt, MixedSwingHandlers.kt and DragonfireShieldListener.kt '
-    '(with DFSItemPlugin), ChromaticDragonNPC, MetalDragonNPC and ChromaticDragonBehavior.kt unmodified, with NodeTask, TickUtils.kt, IntType.kt, Container.kt, Plugin, Initializable and TimerFlag and the '
+    '(with DFSItemPlugin), ChromaticDragonNPC, MetalDragonNPC, ChromaticDragonBehavior.kt, BrutalDragonNPC and MithrilDragonNPC unmodified, with NodeTask, TickUtils.kt, IntType.kt, Container.kt, Plugin, Initializable and TimerFlag and the '
     'unmodified combat slice of the combat-pulse oracle (CombatPulse, ImpactHandler, Pulse, CombatSwingHandler, MeleeSwingHandler, '
     'RangeSwingHandler, MagicSwingHandler, BattleState, CombatStyle, InteractionType, Weapon, RangeWeapon, Ammunition, ArmourSet, '
     'BoltEffect, EquipmentSlot, Direction, Point, Path, ProjectilePathfinder, ClipMaskSupplier, ZoneType) on JDK 11 with Kotlin 1.8.20, '

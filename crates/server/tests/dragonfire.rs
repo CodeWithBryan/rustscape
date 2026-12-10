@@ -990,6 +990,11 @@ impl cp::Host for World {
         Ok(())
     }
     fn send_impact(&mut self, e: &Ent, state: &mut BattleState<Self>) -> cs::Result<()> {
+        // MithrilDragonNPC's override replaces the recorded Entity member.
+        if self.dragon_of[e.0] == Some(DragonClass::Mithril) {
+            let style = state.style;
+            return dragons::mithril_send_impact(self, style, &mut state.estimated_hit);
+        }
         self.emit(json!(["sendImpact", e.0]))?;
         self.script(e, "sendImpact", state);
         Ok(())
@@ -2622,6 +2627,8 @@ fn evaluate(case: &Value) -> Value {
             .map(|s| match s["class"].as_str() {
                 Some("chromatic") => Some(DragonClass::Chromatic),
                 Some("metal") => Some(DragonClass::Metal),
+                Some("brutal") => Some(DragonClass::Brutal),
+                Some("mithril") => Some(DragonClass::Mithril),
                 _ => None,
             })
             .collect(),

@@ -1,5 +1,6 @@
 //! content/global/handlers/npc: `ChromaticDragonNPC`, `MetalDragonNPC` and
-//! `ChromaticDragonBehavior`.
+//! `ChromaticDragonBehavior`; content/global/skill/slayer: `BrutalDragonNPC`
+//! and `MithrilDragonNPC` (with its `InRangeSwitchAttack` and `sendImpact`).
 //!
 //! The two classes are AbstractNPC subclasses ([`DragonClass`] implements
 //! `npc_classes::Abstract`, so `npc_classes::registry` registers and
@@ -18,6 +19,8 @@ use crate::world::special_attacks::Priority;
 pub enum DragonClass {
     Chromatic,
     Metal,
+    Brutal,
+    Mithril,
 }
 
 /// `getIds()` of each class.
@@ -29,10 +32,14 @@ pub mod ids {
     ];
     /// Bronze, iron, steel and the house's steel dragon.
     pub const METAL: [i32; 4] = [1590, 1591, 1592, 3590];
+    /// `BrutalDragonNPC.getIds()`.
+    pub const BRUTAL: [i32; 1] = [5362];
+    /// `MithrilDragonNPC.getIds()`: `Tasks.MITHRIL_DRAGONS.getNpcs()`.
+    pub const MITHRIL: [i32; 1] = [5363];
 }
 
 impl DragonClass {
-    pub const ALL: [Self; 2] = [Self::Chromatic, Self::Metal];
+    pub const ALL: [Self; 4] = [Self::Chromatic, Self::Metal, Self::Brutal, Self::Mithril];
 }
 
 impl Abstract for DragonClass {
@@ -40,20 +47,26 @@ impl Abstract for DragonClass {
         match self {
             Self::Chromatic => "content.global.handlers.npc.ChromaticDragonNPC",
             Self::Metal => "content.global.handlers.npc.MetalDragonNPC",
+            Self::Brutal => "content.global.skill.slayer.BrutalDragonNPC",
+            Self::Mithril => "content.global.skill.slayer.MithrilDragonNPC",
         }
     }
     fn ids(&self) -> Vec<i32> {
         match self {
             Self::Chromatic => ids::CHROMATIC.to_vec(),
             Self::Metal => ids::METAL.to_vec(),
+            Self::Brutal => ids::BRUTAL.to_vec(),
+            Self::Mithril => ids::MITHRIL.to_vec(),
         }
     }
     /// `ChromaticDragonNPC()` is `super(941, null)`, `MetalDragonNPC()`
-    /// `super(1590, null)`; `AbstractNPC(id, location)` walks.
+    /// `super(1590, null)`, the two slayer dragons' `super(0, null)`;
+    /// `AbstractNPC(id, location)` walks.
     fn prototype(&self) -> (i32, Constructor) {
         let id = match self {
             Self::Chromatic => 941,
             Self::Metal => 1590,
+            Self::Brutal | Self::Mithril => 0,
         };
         (
             id,
@@ -72,7 +85,7 @@ impl Abstract for DragonClass {
     }
 }
 
-/// `getDragonfireProtection(fire)` of both classes: `0x2 | 0x4 | 0x8`.
+/// `getDragonfireProtection(fire)` of every class: `0x2 | 0x4 | 0x8`.
 pub const PROTECTION: i32 = 0x2 | 0x4 | 0x8;
 
 /// The class's static `DRAGONFIRE`: `DragonfireSwingHandler.get` with
@@ -104,7 +117,25 @@ pub fn dragonfire<H: Host>(h: &mut H, class: DragonClass) -> SwitchAttack<H> {
                 true,
             )
         }
+        // `DragonfireSwingHandler.get(false, 52, Animation(81, HIGH),
+        // Graphics.create(1), null, null)`: fire, from afar, no projectile.
+        DragonClass::Brutal | DragonClass::Mithril => handler::get(
+            h,
+            false,
+            52,
+            Some(animation),
+            Some(gfx(1, 0)),
+            None,
+            None,
+            true,
+        ),
     }
+}
+
+/// `Projectile.create((Entity) null, null, id, 20, 20, 41, 40, 18, 255)`:
+/// the slayer dragons' magic (500) and ranged (16) projectiles.
+fn slayer_projectile<H: Host>(id: i32) -> ProjectileTemplate<H> {
+    ProjectileTemplate::create(None, None, id, 20, 20, 41, 40, 18, 255)
 }
 
 /// An instance's `combatAction`: two melee attacks (animations 80 and 91)
@@ -115,6 +146,39 @@ pub fn combat_action<H: Host>(
     dragonfire: &SwitchAttack<H>,
 ) -> Result<H::HandlerRef> {
     let melee = h.style_handler(CombatStyle::Melee);
+    match class {
+        DragonClass::Brutal => {
+            // Two melee attacks (80), the magic projectile (81), DRAGONFIRE.
+            let magic = h.style_handler(CombatStyle::Magic);
+            let mut attacks = vec![];
+            for _ in 0..2 {
+                let animation = h.new_animation(80, Priority::High);
+                attacks.push(SwitchAttack::new(
+                    Some(melee.clone()),
+                    Some(animation),
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let animation = h.new_animation(81, Priority::High);
+            attacks.push(SwitchAttack::new(
+                Some(magic),
+                Some(animation),
+                None,
+                None,
+                Some(slayer_projectile(500)),
+            ));
+            attacks.push(dragonfire.clone());
+            return multi::new(h, true, attacks);
+        }
+        DragonClass::Mithril => {
+            // The static MELEE, MAGIC, DRAGONFIRE and the in-range RANGE.
+            let attacks = mithril_attacks(h, dragonfire);
+            return multi::new(h, true, attacks);
+        }
+        _ => {}
+    }
     let mut attacks = vec![];
     for id in [80, 91] {
         let animation = h.new_animation(id, Priority::High);
@@ -190,4 +254,61 @@ fn roll<H: Host>(h: &mut H, chance: i32) -> Result<bool> {
         return Ok(true);
     }
     Ok(super::random(h, chance)? == 1)
+}
+
+/// MithrilDragonNPC's static attacks in its `combatAction`'s order: MELEE
+/// (80), MAGIC (81, projectile 500), DRAGONFIRE and RANGE (81, projectile
+/// 16), an `InRangeSwitchAttack`.
+fn mithril_attacks<H: Host>(h: &mut H, dragonfire: &SwitchAttack<H>) -> Vec<SwitchAttack<H>> {
+    let melee = h.style_handler(CombatStyle::Melee);
+    let magic = h.style_handler(CombatStyle::Magic);
+    let range = h.style_handler(CombatStyle::Range);
+    let melee_animation = h.new_animation(80, Priority::High);
+    let magic_animation = h.new_animation(81, Priority::High);
+    let range_animation = h.new_animation(81, Priority::High);
+    let mut in_range = SwitchAttack::new(
+        Some(range),
+        Some(range_animation),
+        None,
+        None,
+        Some(slayer_projectile(16)),
+    );
+    in_range.in_range = true;
+    vec![
+        SwitchAttack::new(Some(melee), Some(melee_animation), None, None, None),
+        SwitchAttack::new(
+            Some(magic),
+            Some(magic_animation),
+            None,
+            None,
+            Some(slayer_projectile(500)),
+        ),
+        dragonfire.clone(),
+        in_range,
+    ]
+}
+
+/// `MithrilDragonNPC.sendImpact(state)`: a hit above the style's cap (28
+/// melee, 18 magic and range) becomes `random(cap - 5, cap)`. It replaces
+/// `Entity.sendImpact` (the last sent attack tick is not set).
+pub fn mithril_send_impact<H: Host>(
+    h: &mut H,
+    style: Option<CombatStyle>,
+    estimated: &mut i32,
+) -> Result<()> {
+    let Some(style) = style else {
+        return Ok(());
+    };
+    if *estimated < 1 {
+        return Ok(());
+    }
+    let cap = match style {
+        CombatStyle::Melee => 28,
+        CombatStyle::Magic | CombatStyle::Range => 18,
+    };
+    if *estimated > cap {
+        // RandomFunction.random(a, b): min(a, b) + random(|b - a|).
+        *estimated = cap - 5 + super::random(h, 5)?;
+    }
+    Ok(())
 }

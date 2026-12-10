@@ -367,3 +367,15 @@ fun replaceSlot(player: Player, slot: Int, item: Item, currentItem: Item? = null
 inline fun <reified T : RSTimer> hasTimerActive(entity: Entity): Boolean = Support.timer(entity, T::class.java.simpleName)
 fun hasTimerActive (entity: Entity, identifier: String) : Boolean { Support.emit("timerActive", entity.tag, identifier); return Support.has(entity.spec, "timers", identifier) }
 /*API_ORIGINAL*/
+//// content/global/skill/slayer/Tasks.java
+package content.global.skill.slayer;
+import java.util.*;import oracle.Support;
+// The combat-swing stand-in, with MITHRIL_DRAGONS for MithrilDragonNPC.getIds (its pinned ids).
+public class Tasks{
+ public static final Tasks KALPHITES=new Tasks();
+ public static final Tasks MITHRIL_DRAGONS=new Tasks();
+ static{MITHRIL_DRAGONS.ids=new int[]{5363};}
+ public int levelReq;public int[] ids=new int[0];public boolean undead,dragon;
+ public int[] getNpcs(){return ids;}
+ public static Tasks of(Map m){if(m==null)return null;Tasks t=Boolean.TRUE.equals(m.get("kalphites"))?KALPHITES:new Tasks();t.levelReq=Support.i(m,"levelReq",1);t.ids=Support.ints(m.containsKey("ids")?m.get("ids"):new ArrayList());t.undead=Boolean.TRUE.equals(m.get("undead"));t.dragon=Boolean.TRUE.equals(m.get("dragon"));return t;}
+}
