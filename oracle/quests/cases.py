@@ -19,13 +19,19 @@ def wolf(when='before'):
     return dict(kind='wolf', quest='WOLF_WHISTLE', when=when)
 
 
+def druidic(when='before'):
+    return dict(kind='druidic', quest='DRUIDIC_RITUAL', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None):
+           room=None, location=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if location:
+        out['location'] = list(location)
     if dynamic:
         out['dynamic'] = {str(k): v for k, v in dynamic.items()}
     if varps:
@@ -55,12 +61,13 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'interface_text', 'string', 'packet_message', 'run_script', 'item_zoom', 'open_component', 'player_message',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
-                 'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars']
+                 'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
+                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
               'for_button', 'for_index', 'has_completed_all', 'is_complete', 'has_started', 'stage_of', 'repo_get_stage', 'get_quest',
-              'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
+              'run_queued', 'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
               'api_get_quest', 'api_start', 'api_finish', 'api_has_req', 'api_has_quest_req', 'api_require', 'show_requirements',
               'command']
 
@@ -313,7 +320,31 @@ def wolf_cases():
                                  op('get_config', quest='WOLF_WHISTLE', stage=10), op('to_string', quest='WOLF_WHISTLE')]), 0
 
 
+def druidic_cases():
+    # DruidicRitual (the unchanged class): the journal (getQuestStage and getStage read it; the argument only reaches
+    # the base body) at every stage band, with a different argument; the finish with its reward lines, the Herblore
+    # experience and the chatbox closed; the reward screen's close event queueing Kaqemeex's lesson (queueScript) and
+    # that script run (the player's location, NPC.create, openDialogue, stopExecuting); the start and the config.
+    D = 48
+    for stage, argument, sweep in [(0, 0, 0), (5, 5, None), (10, 10, 0), (15, 0, None), (20, 20, 0), (50, 20, None),
+                                   (99, 99, 0), (100, 100, 0), (100, 7, None), (150, 150, None)]:
+        yield case([druidic(), DORIC], [op('draw_journal', quest='DRUIDIC_RITUAL', stage=argument)],
+                   [player(stages=[(D, stage)])]), sweep
+    yield case([druidic(), DORIC], [op('finish', quest='DRUIDIC_RITUAL'), op('close_reward'), op('run_queued', stage=0),
+                                    op('draw_journal', quest='DRUIDIC_RITUAL', stage=100)],
+               [player(stages=[(D, 99)], points=2, location=(2925, 3486, 0))]), 0
+    yield case([druidic(), DORIC], [op('finish', quest='DRUIDIC_RITUAL'), op('close_reward'), op('run_queued', stage=0)],
+               [player(stages=[(D, 99)])]), 2
+    yield case([druidic(), DORIC], [op('finish', quest='DRUIDIC_RITUAL'), op('close_reward')],
+               [player(stages=[(D, 99)])]), 1
+    yield case([druidic(), DORIC], [op('finish', quest='DRUIDIC_RITUAL'), op('finish', quest='DRUIDIC_RITUAL')],
+               [player(stages=[(D, 99)])]), None
+    yield case([druidic(), DORIC], [op('start', quest='DRUIDIC_RITUAL'), op('draw_journal', quest='DRUIDIC_RITUAL', stage=10),
+                                    op('set_stage', quest='DRUIDIC_RITUAL', stage=20),
+                                    op('get_config', quest='DRUIDIC_RITUAL', stage=20), op('to_string', quest='DRUIDIC_RITUAL')]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases]:
+                  rune_cases, wolf_cases, druidic_cases]:
         yield from group()

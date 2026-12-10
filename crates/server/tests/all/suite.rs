@@ -43,6 +43,9 @@ pub mod bank_interface;
 #[path = "../bank_pin.rs"]
 pub mod bank_pin;
 
+#[path = "../barcrawl.rs"]
+pub mod barcrawl;
+
 #[path = "../books.rs"]
 pub mod books;
 
@@ -51,6 +54,9 @@ pub mod bots;
 
 #[path = "../brewing.rs"]
 pub mod brewing;
+
+#[path = "../brimhaven_dialogues.rs"]
+pub mod brimhaven_dialogues;
 
 #[path = "../canonical_player.rs"]
 pub mod canonical_player;
@@ -190,6 +196,9 @@ pub mod entity_events;
 #[path = "../entity_regions.rs"]
 pub mod entity_regions;
 
+#[path = "../entrana.rs"]
+pub mod entrana;
+
 #[path = "../equipment.rs"]
 pub mod equipment;
 
@@ -247,6 +256,9 @@ pub mod ground_spawn_loader;
 #[path = "../ground_target.rs"]
 pub mod ground_target;
 
+#[path = "../guild_doors.rs"]
+pub mod guild_doors;
+
 #[path = "../helpers.rs"]
 pub mod helpers;
 
@@ -258,6 +270,9 @@ pub mod herblore_tools;
 
 #[path = "../hunter.rs"]
 pub mod hunter;
+
+#[path = "../ingredients.rs"]
+pub mod ingredients;
 
 #[path = "../input_prompt.rs"]
 pub mod input_prompt;
@@ -487,6 +502,9 @@ pub mod shared_ownership;
 #[path = "../shops.rs"]
 pub mod shops;
 
+#[path = "../skill_items.rs"]
+pub mod skill_items;
+
 #[path = "../skillcapes.rs"]
 pub mod skillcapes;
 
@@ -495,6 +513,9 @@ pub mod skills;
 
 #[path = "../slayer.rs"]
 pub mod slayer;
+
+#[path = "../slayer_entrances.rs"]
+pub mod slayer_entrances;
 
 #[path = "../smelting.rs"]
 pub mod smelting;

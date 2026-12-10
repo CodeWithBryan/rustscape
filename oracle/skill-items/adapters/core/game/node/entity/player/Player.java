@@ -1,0 +1,106 @@
+package core.game.node.entity.player;
+import core.game.node.entity.Entity;
+import core.game.node.item.Item;
+import oracle.W;
+/** Adapter: the one player of a case. */
+public final class Player extends Entity {
+    private final Inventory inventory = new Inventory();
+    private final PacketDispatch packets = new PacketDispatch();
+    private final core.game.node.entity.skill.Skills skills = new core.game.node.entity.skill.Skills();
+    private final core.game.dialogue.DialogueInterpreter interpreter = new core.game.dialogue.DialogueInterpreter();
+    public core.game.node.entity.skill.Skills getSkills() { return skills; }
+    public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return interpreter; }
+    public void lock(int ticks) { W.emit("playerLock", ticks); }
+    public boolean animate(core.game.world.update.flag.context.Animation animation) {
+        if (animation.getPriority() == null) W.emit("playerAnimate", animation.getId());
+        else W.emit("playerAnimate", animation.getId(), animation.getPriority().name());
+        return true;
+    }
+    private final InterfaceManager interfaces = new InterfaceManager();
+    private final PulseManager pulses = new PulseManager();
+    public boolean animate(core.game.world.update.flag.context.Animation animation, int delay) {
+        W.emit("animateDelayed", animation.getId(), delay);
+        return true;
+    }
+    private final core.game.node.entity.player.link.GlobalData global = new core.game.node.entity.player.link.GlobalData();
+    private final SavedData saved = new SavedData();
+    public SavedData getSavedData() { return saved; }
+    public final class SavedData { public core.game.node.entity.player.link.GlobalData getGlobalData() { return global; } }
+    public InterfaceManager getInterfaceManager() { return interfaces; }
+    public PulseManager getPulseManager() { return pulses; }
+    /** Adapter: close() recorded. */
+    public static final class InterfaceManager {
+        public boolean close() { W.emit("closeInterfaces"); return true; }
+    }
+    /** Adapter: run(pulse) records the pulse, then its start(). */
+    public static final class PulseManager {
+        public void run(core.game.system.task.Pulse pulse) { W.run(pulse); pulse.start(); }
+        public void run(core.game.system.task.Pulse pulse, core.game.node.entity.impl.PulseType type) {
+            W.emit("pulseType", type.name());
+            W.run(pulse);
+            pulse.start();
+        }
+    }
+    @Override public int getId() { return 0; }
+    public Inventory getInventory() { return inventory; }
+    public PacketDispatch getPacketDispatch() { return packets; }
+    public void sendMessage(String message) { W.emit("sendMessage", message); }
+    /** Adapter: the declared inventory, a map of amounts. */
+    public static final class Inventory {
+        /** At least the amount held. */
+        public boolean contains(int id, int amount) {
+            boolean held = W.amount(id) >= amount;
+            W.emit("contains", id, amount, held);
+            return held;
+        }
+        /** Each id held at least once. */
+        @SuppressWarnings("unchecked")
+        public boolean containItems(int... ids) {
+            boolean all = true;
+            org.json.simple.JSONArray list = new org.json.simple.JSONArray();
+            for (int id : ids) { list.add(id); if (W.amount(id) < 1) all = false; }
+            W.emit("containItems", list, all);
+            return all;
+        }
+        /** The case's `slots` (ids or null), as items. */
+        public Item[] toArray() {
+            org.json.simple.JSONArray slots = (org.json.simple.JSONArray) W.state.get("slots");
+            Item[] out = new Item[slots == null ? 0 : slots.size()];
+            for (int i = 0; i < out.length; i++) out[i] = slots.get(i) == null ? null : new Item(((Number) slots.get(i)).intValue());
+            return out;
+        }
+        /** Container.remove(Item...): each removal tried. */
+        public boolean remove(Item... items) {
+            boolean all = true;
+            for (Item item : items) if (!remove(item)) all = false;
+            return all;
+        }
+        /** Container.add(Item...): up to the first failure. */
+        public boolean add(Item... items) {
+            for (Item item : items) if (!add(item)) return false;
+            return true;
+        }
+        /** The case's declared answer. */
+        public int freeSlots() { int free = W.number("free"); W.emit("freeSlots", free); return free; }
+        /** A removal succeeds when at least the amount is held. */
+        public boolean remove(Item item) {
+            boolean removed = W.take(item.getId(), item.getAmount());
+            W.emit("remove", item.getId(), item.getAmount(), removed);
+            return removed;
+        }
+        /** An addition succeeds while the case's `room` lasts. */
+        public boolean add(Item item) {
+            boolean added = W.room();
+            if (added) W.give(item.getId(), item.getAmount());
+            W.emit("add", item.getId(), item.getAmount(), added);
+            return added;
+        }
+    }
+    public static final class PacketDispatch {
+        public void sendMessage(String message) { W.emit("message", message); }
+        public void sendString(String text, int interfaceId, int child) { W.emit("sendString", text, interfaceId, child); }
+        public void sendAngleOnInterface(int interfaceId, int child, int zoom, int pitch, int yaw) {
+            W.emit("sendAngle", interfaceId, child, zoom, pitch, yaw);
+        }
+    }
+}

@@ -569,10 +569,14 @@ impl Context for Gather<'_> {
                 Ok(active.into())
             }
             S::BirdNestDrop => {
-                self.live
-                    .inner
-                    .not_ported
-                    .skip("BirdNest.drop (bird nests not ported)");
+                // `BirdNest.drop(player)` (global_items2::everyday::drop_nest).
+                let node = self.player_node();
+                let dropped = crate::world::global_items2::everyday::drop_nest(
+                    &mut Everyday(Ctx(self.live)),
+                    &node,
+                );
+                self.live.inner.drain(&p);
+                dropped.or_else(|e| self.fail(e))?;
                 Ok(Arg::Null)
             }
             S::ProjectileCreate | S::ProjectileTransform | S::ProjectileSend => {

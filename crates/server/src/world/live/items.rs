@@ -46,6 +46,7 @@ pub mod altar;
 pub mod barbarian;
 pub mod bones;
 pub mod brewing;
+pub mod brimhaven_dialogues;
 pub mod chests;
 mod component_use;
 pub mod cooking;
@@ -73,12 +74,14 @@ pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_zogre;
+pub mod guild_doors;
 pub mod herblore;
 pub mod herblore_tools;
 pub mod hunter;
 pub mod imp_box;
 pub mod implings;
 pub mod incubator;
+pub mod ingredients;
 pub mod leprechaun;
 pub mod milking;
 pub mod mining;
@@ -91,6 +94,8 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod skill_items;
+pub mod slayer_entrances;
 mod slots;
 pub mod smelting;
 pub mod smithing;
@@ -1160,6 +1165,16 @@ impl item_option::Context for Ctx<'_> {
                 .swamp_toad_handle(&p, slot)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if h.read().value::<super::barcrawl::CardOption>().is_some() {
+            // BarbarianOutpostCourse.handle(player, card, "read")
+            // (super::barcrawl): the course's handle with the item.
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .agility_item_handle(&p, id)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_activate_enchanted_gem(&h) {
             // ActivateEnchantedGem (super::talk; EnchantedGemListener's
             // "activate" answers first).
@@ -1799,6 +1814,18 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // FiremakingListener's "light" on ground logs (super::firemaking).
+        if f.value::<firemaking::LightLogs>().is_some() {
+            return self.0.firemaking_light(p, n).map_err(lerr);
+        }
+        // ChampionsGuildDoor's "open" (super::guild_doors).
+        if f.value::<guild_doors::ChampionsDoor>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(door) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self.0.champions_guild_door(&player, door).map_err(lerr);
+        }
         // ZogreFletchingListeners' comp ogre bow gate
         // (super::fletching_zogre).
         if f.value::<fletching_zogre::ZogreEquip>().is_some() {
@@ -1967,6 +1994,11 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
         }
+        // BoneGrinderListener's "fill", "wind", "status" and "empty"
+        // (super::skill_items).
+        if let Some(on) = f.value::<skill_items::GrinderOn>() {
+            return self.0.grinder_on(on.0, p).map_err(lerr);
+        }
         // BoneBuryListener's "bury" (super::bones).
         if f.value::<bones::Bury>().is_some() {
             return self.0.bone_bury(p, n).map_err(lerr);
@@ -2072,6 +2104,12 @@ impl listeners::Context for Ctx<'_> {
                 }
             };
             return self.0.imp_box_use(&player, used).map_err(lerr);
+        }
+        // MillingListener's grain on a hopper and pot on a flour bin
+        // (super::ingredients).
+        if let Some(mill) = f.value::<ingredients::MillUse>() {
+            let mill = mill.0;
+            return self.0.milling_use(mill, p, used).map_err(lerr);
         }
         // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
         if f.value::<runecrafting::RuinUse>().is_some() {
@@ -2232,6 +2270,9 @@ impl listeners::Context for Ctx<'_> {
                 self.0.inner.state.node_location(h.node).map_err(lerr)
             }
             Node::Scenery(s) => Ok(Some(s.read().location.clone())),
+            // A GroundItem's own location (FiremakingListener's ground
+            // registrations walk to it).
+            Node::Ground(g) => Ok(g.read().location.clone()),
             _ => lrefused("the location of an item in listeners"),
         }
     }
@@ -2373,6 +2414,30 @@ pub fn has_requirement(
 }
 
 impl Live {
+    /// `InteractionListeners.run(id, GROUNDITEM, option, player, node)` of
+    /// an `on` listener, deferred from a ground item option packet
+    /// (super::ground_items): the walk to the item and, at the arrival, the
+    /// lambda.
+    pub fn ground_listener_run(
+        &mut self,
+        player: NodeHandle,
+        id: i32,
+        option: &[u16],
+        item: crate::world::ground_item::Handle,
+    ) -> Result<()> {
+        let registry = self.item_actions.listeners.clone();
+        registry
+            .run(
+                &mut Ctx(self),
+                id,
+                Kind::GroundItem,
+                option,
+                Node::Player(player),
+                Node::Ground(item),
+            )
+            .map(|_| ())
+            .map_err(err)
+    }
     /// `InteractionListeners.run(id, SCENERY, option, player, node)` of an
     /// `on` listener, deferred from a scenery option packet
     /// (super::scenery): the walk to the object and, at the arrival, the

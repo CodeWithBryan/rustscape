@@ -106,12 +106,18 @@ pub enum SceneryPlugin {
     Anvil,
     /// ThievingOptionPlugin (super::items::stalls).
     Stall,
+    /// FieldPickingPlugin (super::items::ingredients).
+    Picking,
     /// ThievableChestPlugin (super::items::chests).
     Chest,
     /// DoorManagingPlugin (super::items::doors).
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
     PickDoor,
+    /// The guild classes' scenery handlers (super::items::guild_doors).
+    GuildDoor(crate::world::guild_doors::Guild),
+    /// SlayerTowerPlugin and SlayerPlugin (super::items::slayer_entrances).
+    SlayerEntrance(crate::world::slayer_entrances::Class),
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
@@ -166,9 +172,12 @@ impl SceneryPlugin {
             Self::Furnace => crate::world::smelting::PLUGIN_CLASS,
             Self::Anvil => crate::world::smithing::OPTION_CLASS,
             Self::Stall => crate::world::thieving_stall::PLUGIN_CLASS,
+            Self::Picking => crate::world::ingredients::PICKING_CLASS,
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
+            Self::GuildDoor(guild) => guild.class(),
+            Self::SlayerEntrance(class) => class.class(),
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
@@ -201,9 +210,12 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
+            | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -238,9 +250,12 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
+            | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -275,9 +290,12 @@ impl SceneryPlugin {
             | Self::Furnace
             | Self::Anvil
             | Self::Stall
+            | Self::Picking
             | Self::Chest
             | Self::Door
             | Self::PickDoor
+            | Self::GuildDoor(_)
+            | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::Churn
@@ -344,6 +362,12 @@ impl WalkHost<'_> {
             return Ok(SceneryPlugin::Stall);
         }
         if handler
+            .value::<super::items::ingredients::PickingPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Picking);
+        }
+        if handler
             .value::<super::items::chests::ChestPlugin>()
             .is_some()
         {
@@ -360,6 +384,14 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::PickDoor);
+        }
+        if let Some(plugin) = handler.value::<super::items::guild_doors::GuildDoorPlugin>() {
+            return Ok(SceneryPlugin::GuildDoor(plugin.0));
+        }
+        if let Some(plugin) =
+            handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
+        {
+            return Ok(SceneryPlugin::SlayerEntrance(plugin.0));
         }
         if handler
             .value::<super::items::crafting_stations::WheelPlugin>()

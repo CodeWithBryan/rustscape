@@ -766,7 +766,7 @@
    "20",
    "world/global_handlers",
    "MainGame/Login/Death/CharacterDesign/WorldMap/Experience",
-   "FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/MysticStaffEnchant/Teleother",
+   "FriendsList/Rules/Scroll/GenericItemSelect/AutocastSelect/MysticStaffEnchant/Teleother/",
    "RequestAssist/BankDepositBox/BankCharge",
    "LookAt/Search/Ladder",
    "Python/JDK",

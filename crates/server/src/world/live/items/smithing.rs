@@ -17,8 +17,8 @@
 //! dropped at logout (they are not saved attributes). Quests answer false
 //! by name (none is ported): Doric's anvil 2782 always refuses and dart
 //! tips and claws are never smithed. The skillcape perk is its attribute
-//! (super::super::skillcapes). The two dialogue plugins the plugin opens (the shields' 82127843
-//! and the godsword's 62362) are refused by name.
+//! (super::super::skillcapes). The two dialogue plugins the plugin opens (the
+//! shields' 82127843 and the godsword's 62362) are super::skill_items'.
 use super::{super::host::Live, Ctx, Node, P};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -110,11 +110,6 @@ impl SmithingWorld {
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(Some(format!("{e:?}")))
 }
-fn refuse<T>(what: &str) -> Result<T> {
-    Err(Error::Binding(Some(format!(
-        "not ported in the live world: {what}"
-    ))))
-}
 
 /// `DiaryType`'s ordinal.
 fn kind(diary: Diary) -> usize {
@@ -203,10 +198,21 @@ impl smithing::Host for Smith<'_> {
         self.0.0.inner.drain(&p);
         sent
     }
-    fn open_dialogue(&mut self, _: &Node, key: i32, _: &[i32]) -> Result<()> {
-        refuse(&format!(
-            "the smithing dialogue plugin {key} (the shields and the godsword)"
-        ))
+    fn open_dialogue(&mut self, player: &Node, key: i32, args: &[i32]) -> Result<()> {
+        // `dialogueInterpreter.open(key, args...)`: DragonShieldDialogue and
+        // GodswordDialogue (super::skill_items).
+        let p = self.player(player)?;
+        let args: Vec<crate::world::dialogue::Arg<Live>> = args
+            .iter()
+            .map(|n| crate::world::dialogue::Arg::Int(*n))
+            .collect();
+        let interpreter = self.0.0.interpreter_of(&p);
+        let opened = interpreter
+            .open(self.0.0, key, &args)
+            .map(|_| ())
+            .map_err(bind);
+        self.0.0.inner.drain(&p);
+        opened
     }
     fn level(&mut self, player: &Node, skill: i32) -> Result<i32> {
         let p = self.player(player)?;

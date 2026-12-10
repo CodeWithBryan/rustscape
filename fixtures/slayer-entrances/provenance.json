@@ -1,0 +1,83 @@
+{
+  "caseCount": 49,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "4fedec12075eb712bd5715845eef04d4cbeb4a90d74194f276a9ded468aa5a73",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "destination": 13,
+    "dig": 8,
+    "handle": 76,
+    "register": 50
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged SlayerTowerPlugin, SlayerPlugin and DigAction, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. SceneryDefinition's handler map, DigSpadeHandler.register, ContentAPI's handleAutowalkDoor and hasRequirement, RegionManager.getObject, SceneryBuilder.replace (which writes the new id into the case's declared objects), Scenery.transform and Player's teleport and sendMessages are recording adapters whose answers come from declared case state; they are service inputs, not ports. The driver registers each class as ClassScanner does, calls handle and getDestination with a scenery of the id and tile an operation names, and runs a registered dig action by its index. No option dispatch, door walk, teleport, quest framework, dig option or scenery replacement in a world is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/slayer-entrances/adapters/content/data/Quests.java": "2087bb6de398f36525866d8d977146fe75fd22300f13a9c5421dd25dba97d76e",
+    "oracle/slayer-entrances/adapters/core/api/ContentAPI.kt": "0693ee4af3aba4ddf3517da7c25e3c7f17e3bf8d62a50cae0aa40de3fd6d4134",
+    "oracle/slayer-entrances/adapters/core/cache/def/impl/SceneryDefinition.java": "6acae1e86406bf75cc6971e3c0832754645061a7cae2c4d0c3b04973686cccc8",
+    "oracle/slayer-entrances/adapters/core/game/global/action/DigSpadeHandler.java": "c8c780d388a45650baadee0b04ae064a4a94b5b3bb30ba79382e925ebbd83985",
+    "oracle/slayer-entrances/adapters/core/game/interaction/OptionHandler.java": "401f29a5a080be20e55f32763157a513e062c08aca03dcc4bda0e68a88a263a3",
+    "oracle/slayer-entrances/adapters/core/game/node/Node.java": "d4fac589bfd1c0492e54df800b981371c7bc77f32c57d0ab0f2e332add394e76",
+    "oracle/slayer-entrances/adapters/core/game/node/entity/Entity.java": "d229b8ba605be5181fd6eb967cb5679c26676408fa46280a32164031eb09a2a6",
+    "oracle/slayer-entrances/adapters/core/game/node/entity/player/Player.java": "07c64221864ee6c0c0c0601a26cdbbe40019b4a7e24731e418b5f004572d3b50",
+    "oracle/slayer-entrances/adapters/core/game/node/scenery/Scenery.java": "b98a97394befef623ea8ad096adc6ec90065dc873a6849047acf29a8d30500f9",
+    "oracle/slayer-entrances/adapters/core/game/node/scenery/SceneryBuilder.java": "e968efbdba7f12cdbc0ec2d19d35027972f6a6704b2cb1651cb219034f041996",
+    "oracle/slayer-entrances/adapters/core/game/world/map/Location.java": "173cea616f3bbec2ed2d4741796d5e07a6c8abf46b661601d72180b405ae87f8",
+    "oracle/slayer-entrances/adapters/core/game/world/map/RegionManager.java": "963e7250d06574a5aeee0c5c3f928c7450831d6f361a6d8d1b2a7d1faf55402c",
+    "oracle/slayer-entrances/adapters/core/plugin/Initializable.java": "ce0bf365f544ad7633c4996c5a333cac37319c9f76f1ebcd4a246a141b83c348",
+    "oracle/slayer-entrances/adapters/core/plugin/Plugin.java": "a174fd7aed38d4e741f9b410aa4c05d77f6f9c4f638be25805f5af6aab7cafe1",
+    "oracle/slayer-entrances/adapters/oracle/Oracle.java": "f3d6191d272a8fd1d30576918964e405847ded712e8f5fd6a291cf067977c91e",
+    "oracle/slayer-entrances/adapters/oracle/W.java": "b7a0365bff2b17bc150fb8fd6ad9f7412b6d199d255f069063b11ef31526171e",
+    "oracle/slayer-entrances/cases.py": "edd3e77ac5dcfc60540d89843b5ac74e28ed64f0e81cf9972a66a9a0c5fabcf6",
+    "oracle/slayer-entrances/generate.py": "ff4316422a3f992370ad8bbf5c69948419a1d50336d2b9318c37674ec054f48f",
+    "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
+    "reference/server/Server/src/main/content/global/skill/slayer/SlayerPlugin.java": "cef0d2139ae25950a25bd23a6868fda55fc7ea5309662610cc0bc124710ff9df",
+    "reference/server/Server/src/main/content/global/skill/slayer/SlayerTowerPlugin.java": "3c60a9c142643531254180b249f72b24dcaa44c565a1a79b591b6de550781a89",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/cache/def/impl/SceneryDefinition.java": "25116188ca884e6580e3c273a254ede57b811fddc68ef82be2b6a05f43374312",
+    "reference/server/Server/src/main/core/game/global/action/DigAction.java": "e0d35eb6801649a7715331145e9e4e2d04f12d9a269989db4697306b0675b05f",
+    "reference/server/Server/src/main/core/game/global/action/DigSpadeHandler.java": "fee3eb9eedf508d1a053cf28a9f22803e6a5bac931cb0fde4593d2cca1a7aaad",
+    "reference/server/Server/src/main/core/game/interaction/OptionHandler.java": "fa8138e9f13a34ca4a8222fe026694a03ceda053575c214dcbf7dc8cd321646b",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/node/scenery/Scenery.java": "eaba60d20ec9e0e2953907641c5cc0ef366bde1ea0ce84c4af1609d474364e93",
+    "reference/server/Server/src/main/core/game/node/scenery/SceneryBuilder.java": "29e8ff96aa2eec1224650ac2a011f7b1e096658396f6a2a792313d2968adeb0a",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/game/world/map/RegionManager.kt": "c2b3bbc5b205e9ea6e8322a1eceb53dfc081975706db23a182b48af68707f7e3",
+    "reference/server/Server/src/main/core/plugin/Initializable.java": "46ae44725f9a53d802cc6d9d083c1657ae2186c88cb9938e72a199658b8dde5c",
+    "reference/server/Server/src/main/core/plugin/Plugin.java": "642ad4f3a2999d3d1194916fd323c7e7c508e20aaa308d024822694ab4a1f764",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

@@ -11,10 +11,13 @@
 //! canonical inventory and saved global data (the abyss charges and the
 //! essence teleporter), `RandomFunction.RANDOM` and the TeleportEvent.
 //!
+//! The Ourania ladders climb through the global handlers'
+//! `ClimbActionHandler.climb`; the law ruins' Entrana check is
+//! `world::entrana` over [`EntranaHost`].
+//!
 //! Refused by name (docs/runecrafting.md): the abyss's squeeze-through
-//! gaps (the overlay and the minimap state) and the Ourania ladders
-//! (`ClimbActionHandler.climb` from content). The binding has no corpus of
-//! its own: the live_world `runecrafting` scenario walks it.
+//! gaps (the overlay and the minimap state). The binding has no corpus of
+//! its own: the live_world `runecrafting` and `ourania` scenarios walk it.
 use super::{super::host::Live, Ctx, Node, P, everyday::Everyday};
 use crate::world::packet_handlers::use_with::{Event, HandlerData, OBJECT_TYPE};
 use crate::{
@@ -407,8 +410,18 @@ impl rc::Host for Crafter<'_> {
     fn minimap_state(&mut self, _: i32) -> Result<()> {
         refuse("RunecraftingPlugin's squeeze-through (the abyss: MinimapState)")
     }
-    fn climb(&mut self, _: Loc) -> Result<()> {
-        refuse("RunecraftingPlugin's climb (the Ourania ladders: ClimbActionHandler.climb)")
+    fn climb(&mut self, to: Loc) -> Result<()> {
+        // ClimbActionHandler.climb(player, null, destination).
+        let p = self.p.clone();
+        let climbed = crate::world::global_handlers::climb::climb(
+            &mut super::super::global::GHost { live: self.live },
+            &super::super::global::GNode::Entity(p.clone()),
+            None,
+            to,
+            &[],
+        );
+        self.live.inner.drain(&p);
+        climbed.map_err(fail)
     }
     fn run_rune_craft(&mut self, mut pulse: craft::RuneCraftPulse) -> Result<()> {
         // `SkillPulse(player, node)`: `Pulse(1, player, node)`. The player
@@ -595,7 +608,16 @@ impl rc::Host for Crafter<'_> {
         self.quest(|h, me| crate::world::quests::api::is_quest_complete(h, me, ordinal))
     }
     fn can_enter_entrana(&mut self) -> Result<bool> {
-        refuse("ItemDefinition.canEnterEntrana (the law altar's ruins)")
+        // ItemDefinition.canEnterEntrana(player) (world::entrana).
+        let mut host = EntranaHost {
+            live: &mut *self.live,
+            p: self.p.clone(),
+        };
+        crate::world::entrana::can_enter_entrana(&mut host).map_err(|e| match e {
+            crate::world::entrana::Error::Null => Error::Null,
+            crate::world::entrana::Error::Cast => Error::Cast,
+            other => Error::Binding(format!("canEnterEntrana: {other:?}")),
+        })
     }
     fn item_from_equipment(&mut self, slot: &str) -> Result<Option<i32>> {
         let slot = match slot {
@@ -1530,5 +1552,74 @@ impl Live {
         };
         crate::world::runecrafting::ruins::check_req(&mut host, altar)
             .map_err(|e| format!("MysteriousRuinListener.checkReq: {e:?}"))
+    }
+}
+
+/// `ItemDefinition.canEnterEntrana`'s services over the live world: the
+/// familiar manager, the canonical inventory and equipment, the definitions'
+/// `equipment_slot` and `bonuses` and their inventory options.
+struct EntranaHost<'a> {
+    live: &'a mut Live,
+    p: P,
+}
+impl EntranaHost<'_> {
+    fn definition(&self, id: i32) -> crate::definitions::item::Handle {
+        self.live.inner.items.for_id(id)
+    }
+}
+impl crate::world::entrana::Host for EntranaHost<'_> {
+    fn has_familiar(&mut self) -> crate::world::entrana::Result<bool> {
+        Ok(self.live.has_familiar_of(self.p.node()))
+    }
+    fn has_pet(&mut self) -> crate::world::entrana::Result<bool> {
+        let manager = self.live.familiar_manager(&self.p).map_err(|e| {
+            crate::world::entrana::Error::Refused(format!("FamiliarManager: {e:?}"))
+        })?;
+        Ok(manager.has_pet())
+    }
+    fn to_array(
+        &mut self,
+        holder: crate::world::entrana::Holder,
+    ) -> crate::world::entrana::Result<Vec<Option<i32>>> {
+        let held = match holder {
+            crate::world::entrana::Holder::Inventory => Held::Inventory,
+            crate::world::entrana::Holder::Equipment => Held::Equipment,
+        };
+        let node = Node::Player(self.p.0.clone());
+        let container = Ctx(self.live)
+            .container(&node, held)
+            .map_err(|e| crate::world::entrana::Error::Refused(format!("{e:?}")))?;
+        Ok((0..container.capacity())
+            .map(|slot| container.get(slot).map(|item| item.read().id()))
+            .collect())
+    }
+    fn skillcape_perks(&mut self) -> crate::world::entrana::Result<bool> {
+        // GameWorld.settings.skillcape_perks: the world configuration's.
+        Ok(self.live.inner.settings.skillcape_perks)
+    }
+    fn equip_slot(&mut self, id: i32) -> crate::world::entrana::Result<i32> {
+        let definition = self.definition(id);
+        let definition = definition.read();
+        match definition.handlers.get("equipment_slot") {
+            Some(crate::definitions::property::Property::Int(slot)) => Ok(*slot),
+            None => Ok(-1),
+            Some(_) => Err(crate::world::entrana::Error::Cast),
+        }
+    }
+    fn bonuses(&mut self, id: i32) -> crate::world::entrana::Result<Option<Vec<i32>>> {
+        let definition = self.definition(id);
+        let definition = definition.read();
+        match definition.handlers.get("bonuses") {
+            Some(crate::definitions::property::Property::IntArray(values)) => {
+                Ok(Some(values.read().clone()))
+            }
+            None => Ok(None),
+            Some(_) => Err(crate::world::entrana::Error::Cast),
+        }
+    }
+    fn options(&mut self, id: i32) -> crate::world::entrana::Result<Option<Vec<Option<String>>>> {
+        let definition = self.definition(id);
+        let definition = definition.read();
+        Ok(definition.options.as_ref().map(|o| o.read().clone()))
     }
 }

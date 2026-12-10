@@ -262,6 +262,15 @@ pub enum Deferred {
         option: Vec<u16>,
         object: crate::world::doors::Handle,
     },
+    /// `InteractionListeners.run(id, GROUNDITEM, option, player, node)` of
+    /// an `on` listener reached by a ground item option packet
+    /// (super::ground_items).
+    GroundListener {
+        player: NodeHandle,
+        id: i32,
+        option: Vec<u16>,
+        item: crate::world::ground_item::Handle,
+    },
     /// AgilityPyramidZone.move reached a RollingBlock: the hook's `handle`
     /// with the whole world, right after the walking call (its answer,
     /// false, was given to the queue).
@@ -275,6 +284,8 @@ pub enum Deferred {
     BrimInteract(NodeHandle, crate::world::doors::Handle),
     /// PuroPuroPlugin.interact's `pushThrough` (super::items::puro).
     PuroPush(NodeHandle, crate::world::doors::Handle),
+    /// PhasmatysZone's worship of the Ectofuntus (super::items::skill_items).
+    EctoWorship(NodeHandle),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -1126,6 +1137,8 @@ impl player_walk::Services for WalkHost<'_> {
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
                 super::scenery::SceneryPlugin::Stall => return Ok(None),
+                // FieldPickingPlugin has no getDestination.
+                super::scenery::SceneryPlugin::Picking => return Ok(None),
                 super::scenery::SceneryPlugin::Patch(_) => return Ok(None),
                 // HunterPlugin.getDestination(node, n): from a bird snare's
                 // own tile, the tile one step the player's way.
@@ -1193,6 +1206,25 @@ impl player_walk::Services for WalkHost<'_> {
                     return doors::destination(&mut side, mover, &object)
                         .map(Some)
                         .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
+                // The guild classes' getDestination: ChefGuildDoorPlugin's
+                // and RangingGuildPlugin's overrides, OptionHandler's null
+                // for the others (world::guild_doors::destination).
+                super::scenery::SceneryPlugin::GuildDoor(guild) => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "a guild door's getDestination without a player".into(),
+                        ));
+                    };
+                    let side = super::items::doors::Side { state, host: self };
+                    return super::items::guild_doors::destination(side, guild, mover, &object);
+                }
+                // SlayerPlugin.getDestination (the brine rat cave's exits);
+                // SlayerTowerPlugin has none (world::slayer_entrances).
+                super::scenery::SceneryPlugin::SlayerEntrance(class) => {
+                    let node = super::items::slayer_entrances::node_of(&object);
+                    return Ok(crate::world::slayer_entrances::destination(class, &node)
+                        .map(|[x, y, z]| doors::Location::new(x, y, z)));
                 }
                 // DoorManagingPlugin.getDestination: DoorActionHandler's
                 // side of a wall-shaped scenery, null for any other.

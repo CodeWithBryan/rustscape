@@ -884,7 +884,7 @@ mod quest_kit {
             content::{
                 self,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
-                taverley::wolf_whistle::WolfWhistle,
+                taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
             dialogue_dsl::{self as dsl, CloseEvent},
@@ -899,6 +899,7 @@ mod quest_kit {
         "content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant";
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
+    const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -927,7 +928,12 @@ mod quest_kit {
         }
     }
 
+    /// `Rec.units`: the text itself, or its UTF-16 units when it holds a
+    /// surrogate.
     fn units(text: &str) -> J {
+        if text.chars().all(|c| (c as u32) < 0x10000) {
+            return json!(text);
+        }
         json!(text.encode_utf16().collect::<Vec<u16>>())
     }
 
@@ -957,6 +963,7 @@ mod quest_kit {
                     Some(COOKS_ASSISTANT) => Arc::new(CooksAssistant::default()),
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
                     Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
+                    Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 quests::scan_register(&mut this, &mut registry, quest)?;
@@ -1040,7 +1047,9 @@ mod quest_kit {
                 Level::Warn => "WARN",
                 Level::Err => "ERR",
             };
-            self.emit("log", vec![json!(origin), json!(level), units(message)])
+            // the kit's log records the origin class's simpleName
+            let simple = origin.rsplit('.').next().unwrap_or(origin);
+            self.emit("log", vec![json!(simple), json!(level), units(message)])
         }
         fn print_stack_trace(&mut self, error: &Error) -> Result<()> {
             self.emit("printStackTrace", vec![json!(format!("{error:?}"))])
@@ -1210,6 +1219,32 @@ mod quest_kit {
             let node = self.node();
             d::Host::manager(self.m, &node).map_err(lift)?;
             self.emit("openInfoBars", vec![json!(0)])
+        }
+        /// The kit's ContentAPI `rewardXP` (recorded "ContentAPI.rewardXP").
+        fn reward_xp(&mut self, _: Player, skill: i32, amount: f64) -> Result<()> {
+            let node = self.node();
+            content::Services::api_reward_xp(self.m, &node, skill, amount).map_err(lift)
+        }
+        fn close_chatbox(&mut self, _: Player) -> Result<()> {
+            let node = self.node();
+            let m = d::Host::manager(self.m, &node).map_err(lift)?;
+            d::Host::close_chatbox(self.m, m).map_err(lift)
+        }
+        /// The overlay's `queueScript`: recorded, never run (the corpora do
+        /// not reach a queued script's body; the quests corpus does).
+        fn queue_script(
+            &mut self,
+            _: Player,
+            delay: i32,
+            strength: rs09_server::scripts::Strength,
+            persist: bool,
+            _: rs09_server::world::quests::Queued,
+        ) -> Result<()> {
+            let name = format!("{strength:?}").to_uppercase();
+            self.emit(
+                "queueScript",
+                vec![json!(0), json!(delay), json!(name), json!(persist)],
+            )
         }
     }
 }

@@ -455,6 +455,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         interface_listeners: Default::default(),
         interface_container: Default::default(),
         slayer: Default::default(),
+        barcrawl: Default::default(),
+        quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
@@ -599,6 +601,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_bolt_interface();
     live.install_smithing()?;
     live.install_crafting_tools()?;
+    live.install_skill_items()?;
     live.install_crafting_wares()?;
     live.install_crafting_stations()?;
     live.install_crafting_jewellery()?;
@@ -668,6 +671,13 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_pick_doors()?;
+    // The guild classes' scenery handlers and ChampionsGuildDoor's listener
+    // (items::guild_doors): their keys and ids are no other content's.
+    live.install_guild_doors()?;
+    live.define_champions_guild_door()?;
+    live.install_ingredients()?;
+    live.install_slayer_entrances()?;
+    live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;
     // Ported content (world/content, the live content::PORTS). The class scan

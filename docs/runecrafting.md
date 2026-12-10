@@ -43,6 +43,18 @@ Every call outside these classes is a required method of
   `runecrafting` scenario (`RS09_LIVE_SCENARIOS=runecrafting`); also the
   `rune_mysteries` quest scenario when the essence teleport changes, and the
   `abyss` scenario when the abyss changes. Preserve the 1,034 cases.
+- `world/entrana.rs` (`ItemDefinition.canEnterEntrana` and
+  `isAllowedOnEntrana`, asked by the law ruins only): run `cargo test -p
+  rs09-server --test all suite::entrana::` and `cargo xtask entrana-oracle
+  --check` (JDK 11); preserve the 108 cases (111 operations). Keep the
+  original's quirks: a familiar that is not a pet refuses before any item is
+  looked at; `getSkillcape_perks()` is asked for every item and
+  `perks && id == 9765 || id == 9766` lets the trimmed runecrafting cape pass
+  regardless of the setting; the allowed set wins over the banned set, both
+  over the slot test; `equipSlot` is evaluated again for each of AMMO, NECK
+  and RING (three configuration reads), a slot outside 0..13 is null;
+  "summon" is matched case-insensitively among the inventory options; no
+  bonuses, or all zero, is allowed.
 - Keep the quirks the corpus pins:
   - `handle` asks `QuestRepository.isComplete(RUNE_MYSTERIES)` (stage >= 100)
     first; an administrator passes without it, anyone else gets "You need to
@@ -134,6 +146,24 @@ Every call outside these classes is a required method of
 
 ## Evidence, and what it does not show
 
+- `fixtures/entrana/oracle.jsonl` (108 cases, 111 operations) is recorded by
+  `oracle/entrana/generate.py` (`cargo xtask entrana-oracle`): EquipmentSlot
+  compiled unchanged, and ItemDefinition's `canEnterEntrana`, the two id
+  sets, `isAllowedOnEntrana` and `hasAction` plus ContentAPI's
+  `itemDefinition` and `equipSlot` spliced verbatim over recording adapters
+  (the definition's configuration and options, the containers' `toArray`,
+  the familiar manager and the perks setting answered from the case).
+  `suite::entrana::` replays every case over `world/entrana.rs`
+  (`oracle/entrana/native.rs`). The cases: `isAllowedOnEntrana` of all 57
+  allowed and 9 banned ids, of a declared catalog (weapons, zero-bonus and
+  magic-bonus armour, neck, ring and ammo items with bonuses, pouches with
+  "SUMMON" and "Summon", slots -1 and 14, empty bonuses, no row) and of
+  banned/allowed ids with a contrary slot; `canEnterEntrana` with each
+  familiar/pet combination, fine and refused items in either container and
+  position, gaps, a pouch, a banned item, both runecrafting capes with and
+  without perks and with a sword, a short container and a repeated check.
+  It does not establish the cache's configurations, the live containers or
+  the familiar framework.
 - `fixtures/runecrafting/oracle.jsonl` (1,034 cases, 8,404 operations; the
   first 962 are the pre-abyss corpus, byte for byte) is recorded from the unmodified Kotlin/Java sources
   compiled with Kotlin 1.8.20/JDK 11 (`oracle/runecrafting/generate.py`,
@@ -274,17 +304,23 @@ Every call outside these classes is a required method of
   (2263 to 2265) drop the pouches through `npc_finalize_death`. The NPC
   update masks' reset (`getUpdateMasks().reset()`, the teleport's last
   pulse step) is a recorded not-ported skip: the NPC masks are not joined.
+- "climb" on the Ourania ladders (26849 down to [3271, 4861, 0], 26850 up
+  to [2452, 3230, 0]) is `ClimbActionHandler.climb(player, null, to)` over
+  the global handlers' climb (world/global_handlers/climb.rs): the 2-tick
+  lock and the teleport on a 1-tick world pulse.
+- The law ruins' `checkReq` asks `world::entrana::can_enter_entrana` over
+  the live world: the familiar manager, the canonical inventory and
+  equipment slots, and each cache definition's `equipment_slot`, `bonuses`
+  and inventory options; the skillcape perks setting is the world
+  configuration's `skillcape_perks` (docs/skillcapes.md).
 - Refused by name: the abyss squeeze's overlay and minimap state (RunecraftingPlugin's handler only),
-  `ClimbActionHandler` for the Ourania ladders,
   `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
   of Guthix gloves: refused after the essence is removed and the runes
   given, before the experience), the Great Orb Project team (a player with
-  the `gop_team` attribute), `ItemDefinition.canEnterEntrana` (the law
-  ruins), and `getItemFromEquipment` of any slot but the hat and weapon.
+  the `gop_team` attribute), and `getItemFromEquipment` of any slot but the hat and weapon.
 
 ## Not ported
 
 The Fist of Guthix gloves'
-charges, the Great Orb Project, Entrana's item check for the law ruins, the
-pouch repair through Wizard Korvak (WizardKorvakDialogue), and the abyss's
+charges, the Great Orb Project, the pouch repair through Wizard Korvak (WizardKorvakDialogue), and the abyss's
 NPC update masks' reset (skipped, see above).

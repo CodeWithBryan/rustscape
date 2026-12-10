@@ -85,6 +85,8 @@ pub struct Round {
     pub herblore_tools: super::items::herblore_tools::ToolsWorld,
     /// GemCutPulse and ChiselLimestonePulse (super::items::crafting_tools).
     pub crafting_tools: super::items::crafting_tools::CraftingToolsWorld,
+    /// AmmoMouldOnFurnace's pulses (super::items::skill_items).
+    pub skill_items: super::items::skill_items::SkillItemsWorld,
     /// The battlestaff task and the two glass pulses
     /// (super::items::crafting_wares).
     pub crafting_wares: super::items::crafting_wares::CraftingWaresWorld,
@@ -117,6 +119,7 @@ pub struct Round {
     pub milking: super::items::milking::MilkingWorld,
     /// ThievableChestPlugin and its trap pulse (super::items::chests).
     pub chests: super::items::chests::ChestWorld,
+    pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
     pub doors: super::items::doors::DoorWorld,
@@ -166,6 +169,12 @@ impl super::host::Live {
         self.inner.entity_hooks.remove(&node);
         // The player's SlayerManager (saved already) goes with it.
         self.inner.slayer.managers.remove(&node);
+        // Its BarcrawlManager (saved already) and pending drink pulses too.
+        self.inner.barcrawl.managers.remove(&node);
+        self.inner
+            .barcrawl
+            .pulses
+            .retain(|(p, _, _)| p.node() != node);
         // The player's HouseManager and HouseZone, once its house is torn down.
         self.house_logout(node);
         let trade = &mut self.round.trade;

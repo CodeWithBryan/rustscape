@@ -308,6 +308,15 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::GroundListener {
+                    player,
+                    id,
+                    option,
+                    item,
+                } => Some(
+                    self.ground_listener_run(player, id, &option, item)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::PyramidTrap(player, from, to) => Some(
                     self.pyramid_trap(&P(player), from.coordinates(), to.coordinates())
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
@@ -318,6 +327,10 @@ impl Live {
                 ),
                 Deferred::BrimInteract(player, object) => Some(
                     self.brim_interact(&P(player), &object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
+                Deferred::EctoWorship(player) => Some(
+                    self.ecto_worship(&player)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
                 Deferred::PuroPush(player, object) => Some(
@@ -1152,6 +1165,11 @@ impl login::Host<P> for Live {
                 login::Error::Exception(format!("CropCircleController.login: {e:?}"))
             });
         }
+        if class == crate::world::content::kandarin::barcrawl::MANAGER_CLASS {
+            // BarcrawlManager.login (super::barcrawl).
+            self.barcrawl_login(p);
+            return Ok(());
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
@@ -1834,6 +1852,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.smelting_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // SoftclayPlugin's and FieldPickingPlugin's pulses
+            // (super::items::ingredients).
+            if let Some(result) = self.ingredients_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ThievableChestPlugin's pulses (super::items::chests).
             if let Some(result) = self.chest_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1918,6 +1941,10 @@ impl driver::Host<P> for Live {
             // GemCutPulse and ChiselLimestonePulse
             // (super::items::crafting_tools).
             if let Some(result) = self.crafting_tool_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // AmmoMouldOnFurnace's pulse (super::items::skill_items).
+            if let Some(result) = self.skill_item_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // JewelleryPulse (super::items::crafting_jewellery).

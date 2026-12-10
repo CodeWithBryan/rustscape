@@ -1,0 +1,13 @@
+# The Mining Guild's dwarf (MiningGuildDwarf, docs/mining-guild-dwarf.md):
+# Talk-to below and at level 60 Mining. The door's two-argument refusal is
+# live_world's `guilddoors` (minelow).
+[[target]]
+npc = 382
+label = "Mining below 60"
+reach = ["Sorry, but the rules are rules. Do some more training"]
+
+[[target]]
+npc = 382
+label = "Mining 60"
+skills = [[14, 60]]
+reach = ["Yes, you can enter if you wish."]

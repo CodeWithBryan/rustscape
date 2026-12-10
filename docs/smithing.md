@@ -13,7 +13,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   module differentially verified. Keep the quirks docs/smithing.md lists
   (the amount replaced by the bar count, the first run that only sets the
   delay, the studs' fifth button, the null type of a silver bar). The
-  shield and godsword dialogues are not ported. The live binding is
+  shield and godsword dialogues are docs/skill-items.md's (opened live by
+  key from this plugin's handle). The live binding is
   world/live/items/smithing.rs; after touching it run the live_world
   `usewith` scenario.
 
@@ -33,9 +34,10 @@ The bodies are functions over `smithing::Host`; every call the original
 makes outside these classes is a required method with no default.
 `Bar.forId` is `world::smelting`'s.
 
-Not ported: the two dialogue plugins the plugin opens (82127843 for the
-dragon square shield and the dragonfire shield, 62362 for the godsword
-blade), `Bars.getIndex` and `Bars.constructInterface` (no caller in these
+The two dialogue plugins the plugin opens (82127843 for the dragon square
+shield and the dragonfire shield, 62362 for the godsword blade) are
+`world::skill_items::anvil` (docs/skill-items.md, with a JVM corpus).
+Not ported: `Bars.getIndex` and `Bars.constructInterface` (no caller in these
 classes), and the bots that smith.
 
 ## Evidence, and what it does not show

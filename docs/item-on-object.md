@@ -26,7 +26,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
 Scope: nine listener classes of the pinned
 `content/global/handlers/item/withobject` package. The package's other
 classes are either in `world::global_items2` (docs/global-items2.md),
-`world::smelting`, `world::smithing`, or not ported.
+`world::smelting`, `world::smithing`, `world::skill_items`
+(AmmoMouldOnFurnace, docs/skill-items.md), or not ported.
 
 | original | here |
 |---|---|
@@ -152,5 +153,5 @@ lambda on arrival). `WithObject`
 the services bound. The woodcutting pulse's services over the live world
 are `world/live/items/woodcutting.rs`, written without a corpus of its own;
 its header and docs/live-world.md list what is answered natively and what
-is skipped or defaulted by name (familiars, bird nests,
-the adze's projectile, farming patches).
+is skipped or defaulted by name (familiars, the adze's projectile, farming
+patches).
