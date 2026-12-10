@@ -249,6 +249,7 @@ impl Live {
         // The cleared NPC object, and its hook map with it, is gone (node
         // identities are never reused: player_walk::State::allocate_node).
         self.inner.entity_hooks.remove(&node);
+        self.forget_npc_spells(node);
         Ok(())
     }
 
@@ -267,6 +268,26 @@ impl Live {
         let npc = self.npc_new(id, location, direction)?;
         self.inner.npcs.release_root(npc.node);
         // Every handle but the one returned is the actor's own.
+        let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
+        self.content.transient_npcs.insert(npc.node, own);
+        Ok(npc)
+    }
+
+    /// [`Live::npc_construct`] (`NPC.create`) for a non-respawning NPC that
+    /// only content keeps hold of once it is cleared (NechryaelBehavior's
+    /// death spawns): tracked in [`ContentWorld::transient_npcs`] like
+    /// [`Live::npc_new_transient`], so its actor, rows and AI go once
+    /// nothing outside it holds it any more.
+    ///
+    /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
+    pub fn npc_construct_transient(
+        &mut self,
+        id: i32,
+        location: Option<Location>,
+        direction: Option<Direction>,
+    ) -> npc_init::Result<NodeHandle> {
+        let npc = self.npc_construct(id, location, direction)?;
+        self.inner.npcs.release_root(npc.node);
         let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
         self.content.transient_npcs.insert(npc.node, own);
         Ok(npc)
@@ -547,7 +568,11 @@ impl npc_init::Context for Runtime<'_> {
     }
     fn behavior_created(&mut self, node: Node) -> npc_init::Result<()> {
         self.live
-            .with_init(|i| npc_init::Context::behavior_created(i, node))
+            .with_init(|i| npc_init::Context::behavior_created(i, node))?;
+        // The behaviours the live world owns (super::nechryael's death spawn).
+        self.live
+            .live_behaviour_created(node)
+            .map_err(|e| npc_init::Error::Binding(format!("behavior.onCreation: {e:?}")))
     }
 }
 

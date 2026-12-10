@@ -299,7 +299,7 @@ impl Everyday<'_> {
             .map_err(bind)
     }
     /// `player.inventory.add(Item(id, amount))`.
-    pub(super) fn add_to_inventory(&mut self, player: &Node, id: i32, amount: i32) -> Result<bool> {
+    pub(crate) fn add_to_inventory(&mut self, player: &Node, id: i32, amount: i32) -> Result<bool> {
         let item = self.native(id, amount);
         self.0
             .with_container(player, Held::Inventory, |c, defs, ctx| {
