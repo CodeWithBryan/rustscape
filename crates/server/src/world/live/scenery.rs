@@ -124,6 +124,8 @@ pub enum SceneryPlugin {
     Oven,
     /// StarChartPlugin's StarChartOptions (super::items::shooting_star).
     StarChart,
+    /// The Warriors' Guild rooms' handlers (super::items::warriors_guild).
+    WarriorsGuild(super::items::warriors_guild::WgRoom),
     /// DairyChurnOptionPlugin (super::items::cooking_recipes).
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
@@ -185,6 +187,7 @@ impl SceneryPlugin {
             Self::StarChart => {
                 "content.global.activity.shootingstar.StarChartPlugin$StarChartOptions"
             }
+            Self::WarriorsGuild(room) => room.class(),
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Patch(plugin) => plugin.class(),
@@ -224,6 +227,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -265,6 +269,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -306,6 +311,7 @@ impl SceneryPlugin {
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Patch(_)
@@ -418,6 +424,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::StarChart);
+        }
+        if let Some(room) = handler.value::<super::items::warriors_guild::WgScenery>() {
+            return Ok(SceneryPlugin::WarriorsGuild(room.0));
         }
         if handler
             .value::<super::items::cooking_recipes::ChurnPlugin>()

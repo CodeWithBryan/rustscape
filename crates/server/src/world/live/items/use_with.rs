@@ -201,6 +201,9 @@ impl use_with::Context for Ctx<'_> {
                 super::super::benches::ARMOUR_STAND_HANDLER,
                 // Nor does EctoplasmFillPlugin, the only handler of the slime.
                 super::skill_items::ECTOPLASM_HANDLER,
+                // Nor does AnimationRoom's handler, the only one of the
+                // animator.
+                super::warriors_guild::ANIMATOR_HANDLER,
             ]
             .contains(&handler.read().handler)
         {

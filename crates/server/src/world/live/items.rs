@@ -105,6 +105,7 @@ pub mod stalls;
 pub mod summoning;
 pub mod tracking;
 pub mod use_with;
+pub mod warriors_guild;
 pub mod withnpc;
 pub mod withobject;
 pub mod woodcutting;
@@ -2062,6 +2063,10 @@ impl listeners::Context for Ctx<'_> {
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {
             return self.0.pickpocket_option(p, n).map_err(lerr);
+        }
+        // DustHandListeners' "dust-hands" (super::warriors_guild).
+        if f.value::<warriors_guild::DustHands>().is_some() {
+            return self.0.wg_dust_hands(p, n).map_err(lerr);
         }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {

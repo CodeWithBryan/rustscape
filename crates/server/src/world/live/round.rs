@@ -70,6 +70,8 @@ pub struct Round {
     pub mining: super::items::mining::MiningWorld,
     /// Shooting stars (super::items::shooting_star).
     pub stars: super::items::shooting_star::StarWorld,
+    /// The Warriors' Guild (super::items::warriors_guild).
+    pub wg: super::items::warriors_guild::WgWorld,
     /// FishingNPC's attributes (super::fishing_spots).
     pub fishing_spots: super::fishing_spots::FishingSpotWorld,
     /// Barbarian fishing (super::items::barbarian).

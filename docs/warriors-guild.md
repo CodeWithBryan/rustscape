@@ -53,6 +53,11 @@ interface 411, the zone's hooks).
   `enter` on plane 1 (duplicates included) and its pulse stops only after a
   launch with nobody in the list.
 - Registrations are recorded in the classes' order (`Registration`).
+- The live binding (`world/live/items/warriors_guild.rs`): run live_world
+  `warriorsguild` (`RS09_LIVE_SCENARIOS=warriorsguild`, release,
+  `--test-threads=1`). Keep its differences named in "In the live world";
+  a newly installed room (BarrelRoom, CatapultRoom, WGuildListeners)
+  replaces its refusals and extends the scenario.
 
 ## Evidence, and what it does not show
 
@@ -85,8 +90,54 @@ interface 411, the zone's hooks).
   monitor, the interpreter, the pulser, the landscape and every container
   are recording adapters.
 
+## In the live world
+
+`world/live/items/warriors_guild.rs` installs the classes the scans name at
+boot: WarriorsGuild's NPC options ("claim-tokens" on every NPC definition,
+"claim-shield" on 4287) with ClaimTokenDialogue (`wg:claim-tokens`),
+DummyRoom (the board's "view", the dummies' "hit", its world pulse),
+ShotPutRoom (the piles' "throw" with its getDestination, the `shot_put`
+dialogue, both pulses), DustHandListeners ("dust-hands"), AnimationRoom (the
+animator's use-with handler, its pulse, its MapZone's `leave`, the
+`animation-room` logout listener) with AnimatedArmour (`init`, `clear`,
+`handleTickActions` from the NPC tick, `onImpact` from the impact handler,
+`isAttackable` from the combat host, `finalizeDeath` from the death task)
+and CyclopesRoom (its MapZone's `leave` and `death`, the doors,
+KamfreenaDial as `defender entry`, the token pulse, the `cyclopes` logout
+listener). The guild door is docs/guild-doors.md's.
+
+Differences, by name:
+
+- The classes' pulses are world pulses of the driver's pulser with delay 1
+  whose body runs the library's `Pulse.update` (its own delay and tick
+  count), so they run at the pulser's turn as the original's do.
+- The player attributes the classes keep (`dummy_ts`, `hand_dust`,
+  `animated_set`, `cyclops_ticks`, `sent_dialogue`; none is saved) are a
+  side map of the binding, dropped once the player is gone.
+- AnimatedArmour's `handleTickActions` runs before the NPC tick; the
+  kernel's base `handleTickActions` (random walk, aggression) still runs
+  after it, where the original's override replaces it.
+- `sendItemMessage(new Item(TOKEN, 100), ...)` shows the token's model; the
+  amount is not drawn.
+
+The scenario `warriorsguild` (crates/server/tests/live_world/warriors_guild.rs)
+enters by the door, claims the saved tokens from Shanomi ("Claim-Tokens"),
+animates and kills a bronze armour and takes its five tokens, whacks the
+crush dummy with an unarmed hit, throws the 18lb shot, enters the cyclopes
+room through Kamfreena's dialogue (ten tokens taken) and kills a cyclops
+(the player must not die). The defender drop is a 1-in-50 roll the
+scenario cannot force (the live world has no draw hook): it is logged, not
+required; the corpus covers the roll. The explorer target
+crates/headless/explore/warriors-guild.toml walks ClaimTokenDialogue's
+no-tokens branch (a save cannot hold earned tokens through a target
+file's keys).
+
 ## Not ported
 
-- The live binding is not part of this port yet: nothing installs these
-  classes in `rs09-server --world`.
-- The NPC dialogue 4287 ("claim-shield" opens it) is other content.
+- In the live world: BarrelRoom, CatapultRoom and WGuildListeners (the
+  defensive shield's equip and unequip) are not installed; their Host calls
+  refuse by name. ShotPutRoom's "option:take" on the shots is not installed
+  (the live world has no item definition handlers for ground items): a
+  thrown shot is taken as any ground item.
+- The NPC dialogue 4287 ("claim-shield" opens it) is other content: the
+  option refuses by name ("no ported plugin").

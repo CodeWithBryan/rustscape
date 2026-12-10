@@ -68,6 +68,17 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // WarriorsGuild's "claim-tokens" and "claim-shield"
+        // (super::super::items::warriors_guild).
+        if class == super::super::items::warriors_guild::GUILD_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.wg_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner.log_line(format!("WarriorsGuild failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // HunterNetPlugin's "catch" (super::super::items::hunter).
         if class == crate::world::hunter::bnet::NET_PLUGIN_CLASS {
             if let Err(e) = self.hunter_catch(&p, call.npc.node) {

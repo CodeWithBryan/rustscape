@@ -2008,7 +2008,16 @@ reach with `dev = false`.
   dwarf (MiningGuildDwarf) and the core's SimpleDialoguePlugin (70099) are
   registered dialogues. The Ranging Guild's targets and tower ladder are
   refused by name; the classes' dialogues, NPC handlers and other plugins
-  are not installed.
+  are not installed (WarriorsGuild's NPC options and ClaimTokenDialogue are
+  the Warriors' Guild's below).
+  The Warriors' Guild is installed (`items/warriors_guild.rs` over
+  `world/warriors_guild`, docs/warriors-guild.md; the library is replayed
+  against the JVM corpus `fixtures/warriors-guild`, the live binding by the
+  scenario `warriorsguild`): WarriorsGuild's NPC options with
+  ClaimTokenDialogue, DummyRoom, ShotPutRoom with its `shot_put` dialogue,
+  DustHandListeners, AnimationRoom with AnimatedArmour and CyclopesRoom
+  with KamfreenaDial. BarrelRoom, CatapultRoom, WGuildListeners and the
+  shots' "take" handlers are not installed.
   Raw ingredients are installed (`items/ingredients.rs` over
   `world/ingredients.rs`, docs/ingredients.md; the library is replayed
   against the JVM corpus `fixtures/ingredients`, the live binding is not):

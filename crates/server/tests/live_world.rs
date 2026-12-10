@@ -40,6 +40,8 @@ use tokio::time::timeout;
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
+#[path = "live_world/warriors_guild.rs"]
+mod warriors_guild;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -2026,6 +2028,7 @@ async fn drive(
                 "gather" => gather_scenario(address, saves).await,
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
                 "shootingstar" => shooting_star::shooting_star_scenario(address, saves).await,
+                "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
                 "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -2182,6 +2185,7 @@ async fn drive(
     gather_scenario(address, saves).await;
     skill_items::skill_items_scenario(address, saves).await;
     shooting_star::shooting_star_scenario(address, saves).await;
+    warriors_guild::warriors_guild_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     autocast_scenario(address, saves).await;

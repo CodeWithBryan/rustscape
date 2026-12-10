@@ -627,6 +627,10 @@ impl repository::Host<P> for Live {
             .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))?;
+        // The Warriors' Guild's "animation-room" and "cyclopes" listeners
+        // (super::items::warriors_guild).
+        self.wg_logout_listeners(p)
+            .map_err(repository::Error::Exception)?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1916,6 +1920,10 @@ impl driver::Host<P> for Live {
             }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Warriors' Guild's pulses (super::items::warriors_guild).
+            if let Some(result) = self.wg_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ShootingStarMiningPulse (super::items::shooting_star).
