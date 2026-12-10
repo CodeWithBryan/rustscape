@@ -65,7 +65,7 @@ pub(super) async fn shooting_star_scenario(address: std::net::SocketAddr, saves:
                 );
         },
     );
-    let mut one = enter_welcomed(address, "starone", 1).await;
+    let mut one = enter_welcomed(address, "starone", 2).await;
     // ShootingStarPlugin.login: the world's timer dropped a star at its
     // first tick and nobody has mined it.
     assert!(
