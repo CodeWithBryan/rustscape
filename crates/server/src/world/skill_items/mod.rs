@@ -7,7 +7,8 @@
 //! and `content.global.skill.smithing.BarbSpearListener` with its
 //! `BarbSpearPulse` ([`barb_spear`]), and the Ectofuntus's
 //! `BoneGrinderListener`, `EctoplasmFillPlugin` and PhasmatysZone's
-//! worship ([`ecto`]).
+//! worship ([`ecto`]), and `SpiritShieldBlessListener`
+//! ([`spirit_shield`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -20,6 +21,7 @@ pub mod barb_spear;
 pub mod ecto;
 pub mod granite;
 pub mod pickaxe;
+pub mod spirit_shield;
 
 /// A failure of a handler.
 #[derive(Debug, Clone, PartialEq)]
@@ -159,6 +161,19 @@ pub trait Host {
     fn ecto_charges(&mut self) -> Result<i32>;
     /// `savedData.globalData.setEctoCharges(value)`.
     fn set_ecto_charges(&mut self, value: i32) -> Result<()>;
+    /// ContentAPI `hasLevelDyn(player, skill, level)`.
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool>;
+    /// ContentAPI `sendDialogueOptions(player, title, options...)`.
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()>;
+    /// ContentAPI `addDialogueAction(player, action)` of
+    /// SpiritShieldBlessListener's sigil lambda, with its `used` (id, amount).
+    fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()>;
+    /// ContentAPI `sendItemDialogue(player, id, message)`.
+    fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()>;
+    /// `player.username`.
+    fn username(&mut self) -> Result<String>;
+    /// `Repository.sendNews(message)` (icon 12, colour CC6600).
+    fn send_news(&mut self, message: &str) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.

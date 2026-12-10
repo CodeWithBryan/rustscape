@@ -1825,10 +1825,9 @@ reach with `dev = false`.
   enchanted-tablet and ectophial use-withs of `world::global_items`, and
   everything not ported at all: the cooking package's tutorial branches
   (docs/cooking.md, docs/cooking-recipes.md),
-  the rest of `withobject` (AmmoMouldOnFurnace is installed:
-  docs/skill-items.md)
-  (CauldronOfThunder, DragonPlatebody,
-  SpiritShieldBless; the God Wars hole
+  the rest of `withobject` (AmmoMouldOnFurnace and SpiritShieldBless are
+  installed: docs/skill-items.md)
+  (CauldronOfThunder, DragonPlatebody; the God Wars hole
   the rope listener's varbit belongs to is not ported either), the rest of
   `withnpc`
   (docs/item-on-npc.md) and all of `withitem`. The two dog listeners and CiderOnForester have

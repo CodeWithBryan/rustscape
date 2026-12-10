@@ -35,7 +35,9 @@ use crate::{
         dialogue_dsl::skill::{Handler, HandlerBody, SkillDialogue},
         interaction_listeners::{self as listeners, Function, FunctionKind},
         packet_handlers::use_with::{Event, HandlerData, ITEM_TYPE, OBJECT_TYPE},
-        skill_items::{Error, Host, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe},
+        skill_items::{
+            Error, Host, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe, spirit_shield,
+        },
     },
 };
 use rs09_protocol::game::updates;
@@ -92,6 +94,45 @@ impl crate::world::component_objects::NativeObject for GrinderUse {}
 /// The lambdas' labels.
 pub const GRINDER_LAMBDA: &str =
     "content.region.morytania.phas.handlers.BoneGrinderListener::defineListeners";
+
+/// SpiritShieldBlessListener's two `onUseWith` references (the altar's,
+/// the anvil's).
+pub struct ShieldBless;
+impl crate::world::component_objects::NativeObject for ShieldBless {}
+pub struct SigilAttach;
+impl crate::world::component_objects::NativeObject for SigilAttach {}
+const SHIELD_LAMBDA: &str =
+    "content.global.handlers.item.withobject.SpiritShieldBlessListener::defineListeners";
+
+/// The sigil lambda's `addDialogueAction` body, with its `used`.
+struct SigilAction((i32, i32));
+impl crate::world::dialogue::DialogueAction<Live> for SigilAction {
+    fn handle(
+        &self,
+        live: &mut Live,
+        player: &crate::world::player_walk::NodeHandle,
+        button: i32,
+    ) -> crate::world::dialogue::Result<()> {
+        use crate::world::dialogue::Error as D;
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = spirit_shield::attach_action(&mut host, self.0, button);
+        host.live.inner.drain(&p);
+        result.map_err(|e| match e {
+            Error::Null => D::Null,
+            Error::Cast => D::Cast,
+            Error::Index => D::Index,
+            Error::Binding(text) => D::Binding(text),
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
 
 /// BarbSpearListener's `onUseWith` reference.
 pub struct SpearUse;
@@ -498,6 +539,47 @@ impl Host for ItemHost<'_> {
             .with_profile(&self.p, |profile| profile.saved.global.ecto_charges = value)
             .map_err(fail)
     }
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool> {
+        // `player.skills.getLevel(skill) >= level`.
+        Ok(self.dyn_level(skill)? >= level)
+    }
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        // player.dialogueInterpreter.sendOptions(title, *options).
+        let lines = crate::world::dialogue::Lines::new(
+            options
+                .iter()
+                .map(|o| Some(o.encode_utf16().collect()))
+                .collect(),
+        );
+        let interpreter = self.live.interpreter_of(&self.p);
+        let sent =
+            interpreter.send_options(self.live, Some(title.encode_utf16().collect()), &lines);
+        self.live.inner.drain(&self.p);
+        sent.map(|_| ()).map_err(fail)
+    }
+    fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()> {
+        // player.dialogueInterpreter.addAction(action).
+        let action: crate::world::dialogue::Action<Live> = std::sync::Arc::new(SigilAction(used));
+        self.live.interpreter_of(&self.p).add_action(Some(action));
+        Ok(())
+    }
+    fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()> {
+        let p = self.p.clone();
+        let item = Everyday(Ctx(self.live)).native(item, 1);
+        self.live
+            .content_send_item_dialogue(&p, &item, message)
+            .map_err(fail)
+    }
+    fn username(&mut self) -> Result<String> {
+        Ok(self.live.inner.slot(&self.p).name.clone())
+    }
+    fn send_news(&mut self, message: &str) -> Result<()> {
+        // Repository.sendNews(message, 12, "CC6600").
+        let repository = self.live.repository.clone();
+        repository
+            .send_news(self.live, message, 12, "CC6600", false)
+            .map_err(fail)
+    }
     fn end(&mut self) -> Result<()> {
         let plugin = self.plugin.clone().ok_or(Error::Null)?;
         let ended = plugin.end(self.live).map_err(fail);
@@ -786,6 +868,65 @@ impl Live {
                 .map_err(|e| format!("{}: {e:?}", barb_spear::CLASS))?;
         }
         Ok(())
+    }
+
+    /// `SpiritShieldBlessListener.defineListeners`.
+    pub fn define_spirit_shield_listener(&mut self) -> std::result::Result<(), String> {
+        let registry = self.item_actions.listeners.clone();
+        let fail = |e: crate::world::interaction_listeners::Error| {
+            format!("{}: {e:?}", spirit_shield::CLASS)
+        };
+        for used in spirit_shield::COMPONENTS {
+            registry
+                .add_use_ids(
+                    listeners::Kind::Scenery.ordinal(),
+                    used,
+                    &spirit_shield::ALTARS,
+                    Function::new(FunctionKind::UseWith, SHIELD_LAMBDA, ShieldBless),
+                )
+                .map_err(fail)?;
+        }
+        for (sigil, _) in spirit_shield::SIGILS {
+            registry
+                .add_use_ids(
+                    listeners::Kind::Scenery.ordinal(),
+                    sigil,
+                    &spirit_shield::ANVILS,
+                    Function::new(FunctionKind::UseWith, SHIELD_LAMBDA, SigilAttach),
+                )
+                .map_err(fail)?;
+        }
+        Ok(())
+    }
+
+    /// SpiritShieldBlessListener's lambdas `(player, used, _)`: the altar's
+    /// (`attach` false) or the anvil's.
+    pub fn spirit_shield_use(&mut self, player: &Node, used: &Node, attach: bool) -> Bound<bool> {
+        let Node::Player(player) = player else {
+            return Err(bind(
+                "a spirit shield item used by a node that is not a player",
+            ));
+        };
+        let Node::Item(used) = used else {
+            return Err(bind(Error::Cast));
+        };
+        let used = {
+            let item = used.read();
+            (item.id(), item.amount())
+        };
+        let p = P(player.clone());
+        let mut host = ItemHost {
+            live: self,
+            p: p.clone(),
+            plugin: None,
+        };
+        let result = if attach {
+            spirit_shield::attach(&mut host, used)
+        } else {
+            spirit_shield::bless(&mut host)
+        };
+        self.inner.drain(&p);
+        result.map_err(bind)
     }
 
     /// The BarbSpearListener lambda `(player, used, _)`.

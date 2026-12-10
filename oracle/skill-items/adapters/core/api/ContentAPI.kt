@@ -123,3 +123,33 @@ fun removeAttributes(entity: Entity, vararg attributes: String) {
 fun stopWalk(entity: Entity) { W.emit("stopWalk") }
 
 fun forceWalk(entity: Entity, dest: core.game.world.map.Location, type: String) { W.emit("forceWalk", dest.x, dest.y, dest.z, type) }
+
+/** The case's `levels` (skill -> level, 1 without one). */
+fun hasLevelDyn(player: Player, skill: Int, level: Int): Boolean {
+    val levels = W.state["levels"] as org.json.simple.JSONObject?
+    val have = (levels?.get(skill.toString()) as Number?)?.toInt() ?: 1
+    val met = have >= level
+    W.emit("hasLevelDyn", skill, level, met)
+    return met
+}
+
+fun sendDialogueOptions(player: Player, title: String, vararg options: String) {
+    val list = org.json.simple.JSONArray()
+    for (o in options) list.add(o)
+    W.emit("sendDialogueOptions", title, list)
+}
+
+/** Kept for the driver's `action` op. */
+fun addDialogueAction(player: Player, action: core.game.dialogue.DialogueAction) {
+    W.emit("addDialogueAction")
+    W.action = action
+}
+
+fun sendItemDialogue(player: Player, item: Any, message: String) {
+    val id = when (item) {
+        is Item -> item.id
+        is Int -> item
+        else -> throw java.lang.IllegalArgumentException("Expected an Item or an Int")
+    }
+    W.emit("sendItemDialogue", id, message)
+}

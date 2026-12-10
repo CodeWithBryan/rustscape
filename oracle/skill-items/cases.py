@@ -79,6 +79,7 @@ def requests():
     cases += ammo_cases()
     cases += barb_cases()
     cases += ecto_cases()
+    cases += spirit_cases()
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -322,4 +323,54 @@ def ecto_cases():
                                  ([4255, ECTOPLASM], held((4255, 1), (ECTOPLASM, 1)), 1),
                                  ([4255], held((4255, 1), (ECTOPLASM, 0)), 28)]:
         out.append(dict(state=ecto_state(holding, slots=slots, ecto=4, room=room), ops=[dict(op="worship"), dict(op="worship")]))
+    return out
+
+
+# ---------------------------------------------------------------------- SpiritShieldBlessListener
+ELIXIR, SPIRIT, BLESSED, HAMMER = 13754, 13734, 13736, 2347
+SIGILS = {13746: 13738, 13748: 13740, 13750: 13742, 13752: 13744}
+SPIRIT_NAMES = {"13746": "Arcane sigil", "13748": "Divine sigil", "13750": "Elysian sigil", "13752": "Spectral sigil",
+                "13738": "Arcane spirit shield", "13740": "Divine spirit shield", "13742": "Elysian spirit shield",
+                "13744": "Spectral spirit shield"}
+
+
+def spirit_state(holding, prayer, smithing=1, room=28, names=SPIRIT_NAMES):
+    return state(held=holding, room=room, levels={"5": prayer, "13": smithing}, names=names, username="shieldsmith")
+
+
+def spirit_cases():
+    out = []
+    # The blessing at an altar: each component, a scenery that is no altar, the items missing, the level (its message
+    # does not return), removals and an addition failing.
+    for used in [ELIXIR, SPIRIT, BLESSED]:
+        for altar in [409, 39842, 2783]:
+            out.append(dict(state=spirit_state(held((ELIXIR, 1), (SPIRIT, 1)), 85), ops=[use_scenery(used, altar)]))
+    for holding in [held((ELIXIR, 1)), held((SPIRIT, 1)), {}, held((ELIXIR, 2), (SPIRIT, 1))]:
+        out.append(dict(state=spirit_state(holding, 99), ops=[use_scenery(ELIXIR, 2640), use_scenery(ELIXIR, 2640)]))
+    for prayer in [1, 84, 85, 99]:
+        for room in [28, 0]:
+            out.append(dict(state=spirit_state(held((ELIXIR, 1), (SPIRIT, 1)), prayer, room=room),
+                            ops=[use_scenery(SPIRIT, 4008), use_scenery(SPIRIT, 4008)]))
+    # A sigil at an anvil: each sigil and anvil, the shield, the levels, the hammer, then each button of the options.
+    for sigil in SIGILS:
+        for anvil in [2782, 26817, 37622, 409]:
+            out.append(dict(state=spirit_state(held((sigil, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85),
+                            ops=[use_scenery(sigil, anvil), dict(op="action", button=2), dict(op="action", button=2)]))
+    for prayer, smithing in [(89, 85), (90, 84), (99, 99), (1, 1)]:
+        for holding in [held((13746, 1), (BLESSED, 1), (HAMMER, 1)), held((13746, 1), (BLESSED, 1)), held((13746, 1), (HAMMER, 1))]:
+            out.append(dict(state=spirit_state(holding, prayer, smithing), ops=[use_scenery(13746, 2783)]))
+    for button in [1, 2, 3]:
+        out.append(dict(state=spirit_state(held((13748, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85),
+                        ops=[use_scenery(13748, 6150), dict(op="action", button=button)]))
+    # The action with the shield or sigil gone after the options, with no room, and without the names (null).
+    st = spirit_state(held((13750, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85)
+    out.append(dict(state=st, ops=[use_scenery(13750, 4306), dict(op="set", state=dict(held=held((13750, 1), (HAMMER, 1)))),
+                                   dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13750, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, room=0),
+                    ops=[use_scenery(13750, 4306), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13752, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, names={}),
+                    ops=[use_scenery(13752, 22725), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state(held((13752, 1), (BLESSED, 1), (HAMMER, 1)), 90, 85, names={"13752": "Spectral sigil"}),
+                    ops=[use_scenery(13752, 22725), dict(op="action", button=2)]))
+    out.append(dict(state=spirit_state({}, 99), ops=[dict(op="action", button=2)]))
     return out

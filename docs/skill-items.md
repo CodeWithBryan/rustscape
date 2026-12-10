@@ -52,6 +52,13 @@ what must be preserved.
   ectoplasm and bonemeal in the original's order, and gives 4x the bones'
   experience with the three-argument `addExperience`, then counts the
   ectophial charge (`GlobalData` ecto charges).
+  SpiritShieldBlessListener's altar lambda sends the Prayer-level message
+  without returning (the shield is blessed anyway) and answers false when
+  a removal or the addition fails; the anvil lambda's dialogue action acts
+  on button 2 only (the options' first child), removes the event item with
+  its own amount, adds the shield whatever the addition answers, fails on a
+  sigil without a name and writes a missing product name as "null" in the
+  news.
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -74,6 +81,7 @@ what must be preserved.
 | `content/region/morytania/phas/handlers/BoneGrinderListener.kt` | `ecto::{fill, wind, status, empty}`, `ecto::GrinderPulse` (the four pulses), `BONES` | `on(LOADER "fill", GRINDER "wind"/"status", BIN "empty")` and the inverted `onUseWith` in the listener registry (`GrinderOn`, `GrinderUse`), the pulses on the player's STANDARD or CUSTOM_1 slot or the world's pulser (`run_ecto_pulse`) |
 | `content/region/morytania/phas/handlers/EctoplasmFillPlugin.java` | `ecto::handle_fill`, `ecto::EctoplasmPulse` | `UseWithHandler` on the five slime objects (OBJECT_TYPE), allowed node the bucket, handler id 62 |
 | `content/region/morytania/phas/handlers/PhasmatysZone.java` (`worship`, its `case 5282`) | `ecto::worship` | the zone's interact decision `Decision::Worship` (`content_zones.rs`), deferred to the whole world (`Deferred::EctoWorship`); the zone's other cases stay as they were |
+| `content/global/handlers/item/withobject/SpiritShieldBlessListener.kt` | `spirit_shield::{bless, attach, attach_action}` | both `onUseWith(SCENERY, ...)` in the listener registry (`ShieldBless`, `SigilAttach`), the interpreter's `sendOptions` and `addAction` (`SigilAction`), `Repository.sendNews` |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -122,6 +130,10 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   bones to grind.") and the grinder's "Status" afterwards; two buckets
   filled at the basement slime 17116 (3676, 9885, 0); a worship (bucket
   and pot back) and a refusal without ectoplasm at the Ectofuntus 5282.
+  At the Lumbridge church altar 36972 a holy elixir blesses the spirit
+  shield (Prayer 85); at the Varrock anvil 2783 an arcane sigil is refused
+  at Prayer 89, then (Prayer 90, Smithing 85) "Yes" attaches it with the
+  item dialogue.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

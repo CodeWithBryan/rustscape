@@ -5,6 +5,7 @@
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
     self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, granite, pickaxe,
+    spirit_shield,
 };
 use serde_json::{Map, Value, json};
 
@@ -19,6 +20,8 @@ pub struct World {
     pulse: Option<Pulse>,
     /// Every pulse run or submitted in the case, in order.
     pulses: Vec<Pulse>,
+    /// The dialogue action added last (the sigil lambda's `used`).
+    action: Option<(i32, i32)>,
 }
 
 #[derive(Clone)]
@@ -401,6 +404,42 @@ impl items::Host for World {
         self.emit(json!(["setEctoCharges", value]));
         Ok(())
     }
+    fn has_level_dyn(&mut self, skill: i32, level: i32) -> Result<bool> {
+        let have = self
+            .state
+            .get("levels")
+            .and_then(|l| l.get(skill.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(1);
+        let met = have >= level as i64;
+        self.emit(json!(["hasLevelDyn", skill, level, met]));
+        Ok(met)
+    }
+    fn send_dialogue_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.emit(json!(["sendDialogueOptions", title, options]));
+        Ok(())
+    }
+    fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()> {
+        self.emit(json!(["addDialogueAction"]));
+        self.action = Some(used);
+        Ok(())
+    }
+    fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()> {
+        self.emit(json!(["sendItemDialogue", item, message]));
+        Ok(())
+    }
+    fn username(&mut self) -> Result<String> {
+        Ok(self
+            .state
+            .get("username")
+            .and_then(Value::as_str)
+            .unwrap_or("oracle")
+            .to_owned())
+    }
+    fn send_news(&mut self, message: &str) -> Result<()> {
+        self.emit(json!(["sendNews", message]));
+        Ok(())
+    }
 }
 
 fn int(op: &Value, key: &str) -> i32 {
@@ -461,6 +500,21 @@ fn registrations() -> Value {
             "SCENERY",
             [ecto::LOADER],
             ecto::BONES.iter().map(|b| b.0).collect::<Vec<_>>()
+        ],
+        [
+            "onUseWith",
+            "SCENERY",
+            spirit_shield::COMPONENTS,
+            spirit_shield::ALTARS
+        ],
+        [
+            "onUseWith",
+            "SCENERY",
+            spirit_shield::SIGILS
+                .iter()
+                .map(|s| s.0)
+                .collect::<Vec<_>>(),
+            spirit_shield::ANVILS
         ]
     ])
 }
@@ -496,6 +550,14 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             }
             if barb_spear::BAR_IDS.contains(&used) && n(0) == barb_spear::ANVIL {
                 return Ok(json!(barb_spear::use_with(world, used)?));
+            }
+            if spirit_shield::COMPONENTS.contains(&used) && spirit_shield::ALTARS.contains(&n(0)) {
+                return Ok(json!(spirit_shield::bless(world)?));
+            }
+            if spirit_shield::SIGILS.iter().any(|s| s.0 == used)
+                && spirit_shield::ANVILS.contains(&n(0))
+            {
+                return Ok(json!(spirit_shield::attach(world, (used, 1))?));
             }
             Ok(json!("unhandled"))
         }
@@ -592,6 +654,13 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 _ => return Ok(json!("unhandled")),
             }))
         }
+        "action" => match world.action {
+            Some(used) => {
+                spirit_shield::attach_action(world, used, int(op, "button"))?;
+                Ok(Value::Null)
+            }
+            None => Ok(json!("no action")),
+        },
         "worship" => {
             ecto::worship(world)?;
             Ok(Value::Null)
@@ -645,6 +714,7 @@ pub fn replay(case: &Value) -> Value {
         handler: None,
         pulse: None,
         pulses: Vec::new(),
+        action: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

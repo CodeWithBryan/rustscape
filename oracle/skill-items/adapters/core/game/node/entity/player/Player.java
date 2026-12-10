@@ -42,6 +42,8 @@ public final class Player extends Entity {
         }
     }
     @Override public int getId() { return 0; }
+    /** The case's `username`, "oracle" without one. */
+    public String getUsername() { Object u = W.state.get("username"); return u == null ? "oracle" : (String) u; }
     public Inventory getInventory() { return inventory; }
     public PacketDispatch getPacketDispatch() { return packets; }
     public void sendMessage(String message) { W.emit("sendMessage", message); }

@@ -42,6 +42,7 @@ UNMODIFIED = [
     "content/region/morytania/phas/handlers/BoneGrinderListener.kt",
     "content/region/morytania/phas/handlers/EctoplasmFillPlugin.java",
     "content/global/skill/prayer/Bones.kt",
+    "content/global/handlers/item/withobject/SpiritShieldBlessListener.kt",
     "core/game/interaction/NodeUsageEvent.java",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
@@ -71,6 +72,8 @@ OBSERVED = [
     "core/game/world/PulseRunner.kt",
     "core/game/node/entity/player/link/GlobalData.java",
     "content/region/morytania/phas/handlers/PhasmatysZone.java",
+    "core/game/world/repository/Repository.kt",
+    "core/game/dialogue/DialogueAction.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8", "-Duser.language=en",
              "-Duser.country=US", "-Duser.variant="]
@@ -96,7 +99,13 @@ SCOPE = (
     "recorded; pulseManager.run recorded, then start()), the interface manager's close, the packet dispatch's sendString "
     "and sendAngleOnInterface, getAttribute/setAttribute (the case's `attrs`), isQuestComplete (the case's `quests`), "
     "getDynLevel (the case's `level`), face, sendDialogue, sendMessage, amountInInventory, the item names (the case's "
-    "`names`) and Location/Scenery are adapters; the driver calls create, getAll, getName, pulse and stop itself."
+    "`names`) and Location/Scenery are adapters; the driver calls create, getAll, getName, pulse and stop itself. "
+    "BoneGrinderListener, EctoplasmFillPlugin, Bones and SpiritShieldBlessListener are compiled unchanged and "
+    "PhasmatysZone's worship spliced; the attribute store, the animation durations (the case's `durations`), the "
+    "pulse type, the world's pulser (recorded, kept for the driver), forceWalk/stopWalk, the inventory's slots (the "
+    "case's `slots`), the ecto charges (the case's `ecto`), hasLevelDyn (the case's `levels`), sendDialogueOptions, "
+    "addDialogueAction (kept: the driver's `action` op clicks it), sendItemDialogue, the username (the case's "
+    "`username`) and Repository.sendNews are adapters."
 )
 
 

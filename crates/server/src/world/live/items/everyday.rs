@@ -1172,6 +1172,7 @@ impl super::super::host::Live {
         let mut ammo_mould = false;
         let mut barb_spear = false;
         let mut bone_grinder = false;
+        let mut spirit_shield = false;
         let (mut battlestaff, mut glass, mut glass_make) = (false, false, false);
         let mut leprechaun_interface = false;
         let mut silver_crafting = false;
@@ -1238,6 +1239,9 @@ impl super::super::host::Live {
             }
             if name == crate::world::skill_items::ecto::CLASS {
                 bone_grinder = true;
+            }
+            if name == crate::world::skill_items::spirit_shield::CLASS {
+                spirit_shield = true;
             }
             if name == crate::world::crafting_wares::BATTLESTAFF_CLASS {
                 battlestaff = true;
@@ -1562,6 +1566,10 @@ impl super::super::host::Live {
             // BoneGrinderListener.defineListeners (super::skill_items).
             self.define_bone_grinder_listener()?;
         }
+        if spirit_shield {
+            // SpiritShieldBlessListener.defineListeners (super::skill_items).
+            self.define_spirit_shield_listener()?;
+        }
         if barbarian_mix {
             // BarbarianMixListener.defineListeners (super::herblore_tools):
             // scanned before the two other herblore listeners.
@@ -1784,6 +1792,12 @@ impl super::super::host::Live {
         }
         if f.value::<super::skill_items::GrinderUse>().is_some() {
             return Some(self.grinder_on(0, player).map_err(bind));
+        }
+        if f.value::<super::skill_items::ShieldBless>().is_some() {
+            return Some(self.spirit_shield_use(player, used, false).map_err(bind));
+        }
+        if f.value::<super::skill_items::SigilAttach>().is_some() {
+            return Some(self.spirit_shield_use(player, used, true).map_err(bind));
         }
         if f.value::<super::skill_items::SpearUse>().is_some() {
             return Some(self.spear_use(player, used).map_err(bind));

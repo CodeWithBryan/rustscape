@@ -44,6 +44,8 @@ public final class W {
         return v == null ? 1 : ((Number) v).intValue();
     }
     public static JSONObject state;
+    /** The dialogue action added last. */
+    public static core.game.dialogue.DialogueAction action;
     public static JSONArray trace;
     /** The skill dialogue the case opened last, and the pulse it submitted last. */
     public static SkillDialogueHandler handler;

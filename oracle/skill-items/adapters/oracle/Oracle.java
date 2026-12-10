@@ -55,6 +55,7 @@ public final class Oracle {
         new AmmoMouldOnFurnace().defineListeners();
         new content.global.skill.smithing.BarbSpearListener().defineListeners();
         new content.region.morytania.phas.handlers.BoneGrinderListener().defineListeners();
+        new content.global.handlers.item.withobject.SpiritShieldBlessListener().defineListeners();
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -103,6 +104,7 @@ public final class Oracle {
         W.handler = null;
         W.pulse = null;
         W.pulses.clear();
+        W.action = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -208,6 +210,11 @@ public final class Oracle {
                 }
                 return "unhandled";
             }
+            case "action":
+                // A click on the options the case opened: the dialogue action added last.
+                if (W.action == null) return "no action";
+                W.action.handle(PLAYER, number(op, "button"));
+                return null;
             case "worship":
                 new Worship().run(PLAYER);
                 return null;

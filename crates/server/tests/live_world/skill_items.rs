@@ -10,6 +10,7 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     ammo_mould_part(address, saves).await;
     barb_spear_part(address, saves).await;
     ectofuntus_part(address, saves).await;
+    spirit_shield_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -588,3 +589,111 @@ const SLIME_AT: [i32; 2] = [3676, 9885];
 const SLIME_STAND: [i32; 3] = [3675, 9885, 0];
 const ECTOFUNTUS_AT: [i32; 2] = [3658, 3518];
 const WORSHIP_STAND: [i32; 3] = [3659, 3517, 0];
+
+/// A save with the Prayer and Smithing levels set by hand.
+fn shield_save(
+    players: &std::path::Path,
+    name: &str,
+    at: [i32; 3],
+    levels: (i32, i32),
+    items: &[(i32, i32, i32)],
+) {
+    write_save_with(players, "traceone", name, at, items, |save| {
+        for (skill, level) in [(5, levels.0), (13, levels.1)] {
+            save["skills"][skill]["static"] = Value::String(level.to_string());
+            save["skills"][skill]["dynamic"] = Value::String(level.to_string());
+        }
+    });
+}
+
+/// SpiritShieldBlessListener (world::skill_items::spirit_shield): a holy
+/// elixir used on the Lumbridge church altar 36972 blesses the spirit shield
+/// at Prayer 85; an arcane sigil used on the Varrock anvil 2783 is refused
+/// without the levels, and with Prayer 90 and Smithing 85 "Yes" on the
+/// options attaches it: the arcane spirit shield and its item dialogue.
+async fn spirit_shield_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    shield_save(
+        &players,
+        "shieldbless",
+        ALTAR_STAND,
+        (85, 1),
+        &[(0, 13754, 1), (1, 13734, 1)],
+    );
+    let mut one = enter(address, "shieldbless").await;
+    let from = one.messages.len();
+    one.send(use_with_scenery(13754, 0, 36972, ALTAR_AT[0], ALTAR_AT[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the blessed shield", |c| {
+        count(c, 13736) == 1 && count(c, 13754) == 0 && count(c, 13734) == 0
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You successfully bless the shield using the holy elixir."
+        ),
+        "shieldbless: {:?}",
+        &one.messages[from..]
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let items = [(0, 2347, 1), (1, 13746, 1), (2, 13736, 1)];
+    shield_save(&players, "sigilweak", [3186, 3424, 0], (89, 85), &items);
+    let mut two = enter(address, "sigilweak").await;
+    let from = two.messages.len();
+    two.send(use_with_scenery(13746, 1, 2783, 3188, 3424)).await;
+    two.until_pinging(Duration::from_secs(20), "the level refusal", |c| {
+        said(
+            c,
+            from,
+            "You need a Prayer level of 90 and a Smithing level of 85 in order to attach the sigil.",
+        )
+    })
+    .await;
+    assert_eq!(count(&two, 13746), 1, "sigilweak keeps the sigil");
+    two.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    shield_save(&players, "sigilsmith", [3186, 3424, 0], (90, 85), &items);
+    let mut three = enter(address, "sigilsmith").await;
+    let texts = three.texts.len();
+    three
+        .send(use_with_scenery(13746, 1, 2783, 3188, 3424))
+        .await;
+    three
+        .until_pinging(Duration::from_secs(20), "the options", |c| {
+            c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Combine the two?"))
+        })
+        .await;
+    let texts = three.texts.len();
+    three.send(continue_option(228, 2)).await;
+    three
+        .until_pinging(Duration::from_secs(20), "the arcane spirit shield", |c| {
+            count(c, 13738) == 1 && count(c, 13746) == 0 && count(c, 13736) == 0
+        })
+        .await;
+    let line = "You successfully attach the arcane sigil to the blessed spirit shield.";
+    three
+        .until_pinging(Duration::from_secs(10), "the item dialogue", |c| {
+            let joined: String = c.texts[texts..]
+                .iter()
+                .map(|(_, _, t)| t.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            joined.contains(line)
+        })
+        .await;
+    eprintln!(
+        "spirit shield: blessed at the altar, sigil refused without the levels, attached with them"
+    );
+    three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+const ALTAR_AT: [i32; 2] = [3243, 3206];
+const ALTAR_STAND: [i32; 3] = [3243, 3208, 0];
