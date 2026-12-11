@@ -2278,6 +2278,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // ThievingGuidePlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::RoguesDen => match call.target.as_ref() {
+                    Some(object) => self
+                        .rogues_den_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // PickableDoorHandler.handle(player, node, option).
                 super::scenery::SceneryPlugin::PickDoor => match call.target.as_ref() {
                     Some(door) => self

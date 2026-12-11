@@ -466,6 +466,9 @@ pub mod region_queries;
 #[path = "../repository.rs"]
 pub mod repository;
 
+#[path = "../rogues_den.rs"]
+pub mod rogues_den;
+
 #[path = "../runecrafting.rs"]
 pub mod runecrafting;
 

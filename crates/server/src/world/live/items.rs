@@ -93,6 +93,7 @@ pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
 pub mod ranging_guild;
+pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;

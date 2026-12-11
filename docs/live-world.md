@@ -2016,6 +2016,11 @@ reach with `dev = false`.
   RangingGuildPlugin's competition pulse and WarningInterface
   (docs/ranging-guild.md); the other classes' dialogues, NPC handlers and
   other plugins are not installed.
+  The Rogues' Den is installed (`items/rogues_den.rs` over
+  `world/rogues_den.rs`, docs/rogues-den.md; the library is replayed
+  against the JVM corpus `fixtures/rogues-den`, the live binding runs
+  live_world's `roguesden`): ThievingGuidePlugin's wall safes, floor trap
+  and door, with its two world pulses.
   The Ranging Guild is installed (`items/ranging_guild.rs` over
   `world/ranging_guild.rs`, docs/ranging-guild.md; the library is replayed
   against the JVM corpus `fixtures/ranging-guild`, the live binding runs
