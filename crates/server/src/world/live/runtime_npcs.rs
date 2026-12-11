@@ -301,18 +301,56 @@ impl Live {
     ///
     /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
     pub fn reclaim_transient_npcs(&mut self) {
-        let gone: Vec<Node> = self
+        let candidates: Vec<(Node, usize)> = self
             .content
             .transient_npcs
             .iter()
-            .filter(|(node, own)| {
-                // An initialised NPC's zone monitor (`Entity.zoneMonitor`,
-                // made by its first region move) holds it too.
-                let monitor = usize::from(self.regions.monitors.contains_key(node));
-                self.inner.state.handle_count(**node) <= **own + monitor
-            })
-            .map(|(node, _)| *node)
+            .map(|(node, own)| (*node, *own))
             .collect();
+        let mut gone = Vec::new();
+        for (node, own) in candidates {
+            // An initialised NPC's zone monitor (`Entity.zoneMonitor`,
+            // made by its first region move) holds it too.
+            let monitor = usize::from(self.regions.monitors.contains_key(&node));
+            if self.inner.state.handle_count(node) <= own + monitor {
+                gone.push(node);
+                continue;
+            }
+            // A cleared NPC that fought keeps itself through its own combat
+            // state (its combat pulse's entity, its impact handler, its AI,
+            // masks and animator), which nothing else reaches. Set that
+            // aside and count again: reclaimed if nothing else holds it,
+            // else put back.
+            if self.inner.node_active(node) {
+                continue;
+            }
+            let combat = &mut self.inner.combat;
+            let entry = combat.entities.remove(&node);
+            let ai = combat.ai.remove(&node);
+            let masks = combat.npc_masks.remove(&node);
+            let animator = combat.npc_animators.remove(&node);
+            let log = combat.death_logs.remove(&node);
+            if self.inner.state.handle_count(node) <= own + monitor {
+                gone.push(node);
+                continue;
+            }
+            let combat = &mut self.inner.combat;
+            if let Some(entry) = entry {
+                combat.entities.insert(node, entry);
+            }
+            if let Some(ai) = ai {
+                combat.ai.insert(node, ai);
+            }
+            if let Some(masks) = masks {
+                combat.npc_masks.insert(node, masks);
+            }
+            if let Some(animator) = animator {
+                combat.npc_animators.insert(node, animator);
+            }
+            if let Some(log) = log {
+                combat.death_logs.insert(node, log);
+            }
+        }
         for node in gone {
             self.content.transient_npcs.remove(&node);
             self.regions.monitors.remove(&node);
@@ -324,6 +362,10 @@ impl Live {
             self.inner.combat.npc_masks.remove(&node);
             self.inner.combat.npc_animators.remove(&node);
             self.inner.combat.ai.remove(&node);
+            self.inner.combat.attrs.remove(&node);
+            self.inner.combat.armour.remove(&node);
+            self.inner.combat.touched.remove(&node);
+            self.inner.combat.chain_victims.remove(&node);
         }
     }
 

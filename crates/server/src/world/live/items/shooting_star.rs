@@ -297,7 +297,7 @@ impl ss::Host for Live {
     fn npc_init(&mut self, _: &()) -> Result<()> {
         let [x, y, z] = self.round.stars.sprite_at.ok_or(Error::Null)?;
         let npc = self
-            .npc_new(ss::STAR_SPRITE, Some(Location::new(x, y, z)), None)
+            .npc_new_transient(ss::STAR_SPRITE, Some(Location::new(x, y, z)), None)
             .map_err(fail)?;
         self.npc_init(npc.node).map_err(fail)?;
         self.round.stars.sprite = Some(npc);

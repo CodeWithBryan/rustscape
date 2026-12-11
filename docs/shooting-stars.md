@@ -48,7 +48,9 @@ Answered differently, by name:
   teleport.
 - The star sprite: the original's one `NPC(8091)` is moved and
   re-initialised for every star; here each spawn makes a new runtime NPC at
-  the star's location and each clear removes it.
+  the star's location and each clear removes it. It is made with
+  `Live::npc_new_transient`, so `Live::reclaim_transient_npcs` removes the
+  node, its rows and AI once the clear has dropped it.
 - The ring's `openDialogue(player, RingDialogue(star))` runs the file's
   first handler at once, and that handler reads the star. The live world
   lends the companion out for one call (`with_stars`), so `ring` only notes

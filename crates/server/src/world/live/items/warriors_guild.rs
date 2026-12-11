@@ -1053,7 +1053,7 @@ impl wg::Host for Wg<'_, '_> {
 
     fn npc_new(&mut self, id: i32, at: Loc) -> Result<P> {
         self.live
-            .npc_new(id, Some(location(at)), None)
+            .npc_new_transient(id, Some(location(at)), None)
             .map(P)
             .map_err(fail)
     }

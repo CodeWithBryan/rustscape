@@ -121,6 +121,13 @@ Differences, by name:
 - AnimatedArmour's `handleTickActions` runs before the NPC tick; the
   kernel's base `handleTickActions` (random walk, aggression) still runs
   after it, where the original's override replaces it.
+- An animated armour (`new AnimatedArmour(...)`) is made with
+  `Live::npc_new_transient` (no start-up root): once its `clear()` has
+  dropped the repository's handle and `Guild.armours` has let it go,
+  `Live::reclaim_transient_npcs` removes the node, its rows and AI. A
+  cleared NPC that fought still holds itself through its own combat state
+  (combat pulse entry, AI, masks, animator, damage log); the reclaim sets
+  that aside, counts again and reclaims it when nothing else holds it.
 - `sendItemMessage(new Item(TOKEN, 100), ...)` shows the token's model; the
   amount is not drawn.
 - CatapultRoom's "option:wield" handler on the shield is registered by the
