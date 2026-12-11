@@ -46,6 +46,9 @@ pub mod bank_pin;
 #[path = "../barcrawl.rs"]
 pub mod barcrawl;
 
+#[path = "../blast_furnace.rs"]
+pub mod blast_furnace;
+
 #[path = "../books.rs"]
 pub mod books;
 
