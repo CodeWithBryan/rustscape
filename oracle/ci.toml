@@ -1470,6 +1470,30 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original shooting stars: ShootingStar, ShootingStarMiningPulse, ShootingStarPlugin, StarBonus, StarChartPlugin, StarSpriteDialogue (shooting-star)"
+xtask = ["shooting-star-oracle", "--check"]
+inputs = [
+  "oracle/shooting-star/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/shooting-star/**",
+]
+
+[[check]]
+name = "Reproduce original Warriors' Guild: WarriorsGuild, WGuildListeners, DummyRoom, ShotPutRoom, DustHandListeners, AnimationRoom, AnimatedArmour, CyclopesRoom, BarrelRoom, CatapultRoom (warriors-guild)"
+xtask = ["warriors-guild-oracle", "--check"]
+inputs = [
+  "oracle/warriors-guild/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/warriors-guild/**",
+]
+
+[[check]]
 name = "Reproduce original SmokeDungeon (smoke-dungeon)"
 xtask = ["smoke-dungeon-oracle", "--check"]
 inputs = [

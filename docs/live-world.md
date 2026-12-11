@@ -980,7 +980,7 @@ handler of "open" on the styles' door ids and of "open", "pick-lock" and
 temporary replace pulse. The study (world/live/study.rs): LecternPlugin and
 TelescopePlugin are the definition handlers of "study" and "observe",
 TeleTabInterface the onOpen and button listener of interface 400; the
-telescope is refused by name (the shooting star is not ported). The portal
+telescope reads the shooting star's ticks (docs/shooting-stars.md). The portal
 chamber (world/live/portal_chamber.rs): PortalChamberPlugin is the definition
 handler of "direct-portal", "scry" and "enter" on the foci and directed
 portals, DirectPortalDialogue and PortalChamberDialogue dialogue plugins.
@@ -2015,7 +2015,16 @@ reach with `dev = false`.
   dwarf (MiningGuildDwarf) and the core's SimpleDialoguePlugin (70099) are
   registered dialogues. The Ranging Guild's targets and tower ladder are
   refused by name; the classes' dialogues, NPC handlers and other plugins
-  are not installed.
+  are not installed (WarriorsGuild's NPC options and ClaimTokenDialogue are
+  the Warriors' Guild's below).
+  The Warriors' Guild is installed (`items/warriors_guild.rs` over
+  `world/warriors_guild`, docs/warriors-guild.md; the library is replayed
+  against the JVM corpus `fixtures/warriors-guild`, the live binding by the
+  scenario `warriorsguild`): WarriorsGuild's NPC options with
+  ClaimTokenDialogue, DummyRoom, ShotPutRoom with its `shot_put` dialogue,
+  DustHandListeners, AnimationRoom with AnimatedArmour, CyclopesRoom
+  with KamfreenaDial, BarrelRoom, CatapultRoom and WGuildListeners. The
+  shots' "take" handlers are not installed.
   Raw ingredients are installed (`items/ingredients.rs` over
   `world/ingredients.rs`, docs/ingredients.md; the library is replayed
   against the JVM corpus `fixtures/ingredients`, the live binding is not):
@@ -2169,7 +2178,7 @@ reach with `dev = false`.
   barbarian mixes' are, bow firemaking and pyre ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
   books) are not ported. In these bodies the familiar boost
   is the familiar manager's (no installed class adds one) and skillcape perks are their attributes (docs/skillcapes.md); the shooting star's bonus timer is read from the player's
-  timers, which nothing here starts (shooting stars are not ported), and
+  timers, which the star sprite's reward starts (docs/shooting-stars.md), and
   the Varrock armour's extra ore needs a diary no content here completes.
   `MiningSkillPulse` is not installed (dead code in the original);
   `PickaxeRepairPlugin` is docs/skill-items.md's. In both woodcutting

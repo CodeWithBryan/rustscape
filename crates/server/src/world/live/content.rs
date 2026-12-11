@@ -140,6 +140,9 @@ impl Live {
     /// FarmingPatchZone, SpotManager, ImplingController, the fires,
     /// GraveController.
     pub fn content_tick_listeners(&mut self) -> Result<(), String> {
+        // ShootingStarPlugin (super::items::shooting_star): first in the
+        // scan's order.
+        self.shooting_star_tick()?;
         // FarmingPatchZone (super::items::patch_zone).
         self.patch_zone_tick()?;
         // SpotManager (super::items::barbarian).

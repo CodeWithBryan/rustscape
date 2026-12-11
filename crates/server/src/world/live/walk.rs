@@ -1008,6 +1008,13 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // StarChartOptions has no getDestination override.
+                super::scenery::SceneryPlugin::StarChart => return Ok(None),
+                // ShotPutRoom's handler's getDestination; DummyRoom and
+                // CyclopesRoom's handler have none.
+                super::scenery::SceneryPlugin::WarriorsGuild(room) => {
+                    return Ok(room.destination(&object.read()));
+                }
                 // DairyChurnOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.

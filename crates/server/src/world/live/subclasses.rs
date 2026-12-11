@@ -101,6 +101,11 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
+        // AnimatedArmour.handleTickActions (super::items::warriors_guild),
+        // then the NPC tick.
+        if let Some(result) = self.wg_armour_tick(npc) {
+            result?;
+        }
         if npc_class(self, npc.node()).is_none() {
             return self.npc_tick_of(npc);
         }
@@ -126,8 +131,12 @@ pub fn npc_finalize_death(
         }
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
-    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
     let (n, k) = (P(npc.clone()), P(killer.clone()));
+    // AnimatedArmour.finalizeDeath (super::items::warriors_guild).
+    if let Some(result) = live.wg_armour_death(&n, &k) {
+        return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
+    }
+    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
     if live
         .abyssal_finalize_death(&n, &k)
         .map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?
@@ -169,6 +178,12 @@ pub fn on_impact(
     attacker: Option<&P>,
     state: &mut BattleState<Live>,
 ) -> crate::world::combat_swing::Result<()> {
+    // AnimatedArmour.onImpact (super::items::warriors_guild).
+    if live.wg_is_armour(victim) {
+        return live
+            .wg_armour_impact(victim, attacker, state)
+            .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
+    }
     if npc_class(live, victim.node()).is_none() {
         nb::combat::on_impact(live, victim, attacker, state)?;
         if live.slayer_class(victim) == Some(super::slayer::SlayerClass::Banshee) {
