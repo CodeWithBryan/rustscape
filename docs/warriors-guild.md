@@ -126,8 +126,10 @@ Differences, by name:
   dropped the repository's handle and `Guild.armours` has let it go,
   `Live::reclaim_transient_npcs` removes the node, its rows and AI. A
   cleared NPC that fought still holds itself through its own combat state
-  (combat pulse entry, AI, masks, animator, damage log); the reclaim sets
-  that aside, counts again and reclaims it when nothing else holds it.
+  (combat pulse entry with its checks, AI, masks, animator, damage log):
+  once it is inactive, its combat pulse has stopped and no death task of
+  it is pending, the reclaim drops that state (each is made again on
+  demand) and counts again.
 - `sendItemMessage(new Item(TOKEN, 100), ...)` shows the token's model; the
   amount is not drawn.
 - CatapultRoom's "option:wield" handler on the shield is registered by the

@@ -317,38 +317,33 @@ impl Live {
                 continue;
             }
             // A cleared NPC that fought keeps itself through its own combat
-            // state (its combat pulse's entity, its impact handler, its AI,
-            // masks and animator), which nothing else reaches. Set that
-            // aside and count again: reclaimed if nothing else holds it,
-            // else put back.
+            // state (its combat pulse's entity and checks, its impact
+            // handler, its AI, masks, animator and damage log), which
+            // nothing else reaches. Once the NPC is inactive, its combat
+            // pulse has stopped and no death task of it is pending, that
+            // state is dropped (an entry is made again if anything asks
+            // for it); then it is counted again.
             if self.inner.node_active(node) {
                 continue;
             }
             let combat = &mut self.inner.combat;
-            let entry = combat.entities.remove(&node);
-            let ai = combat.ai.remove(&node);
-            let masks = combat.npc_masks.remove(&node);
-            let animator = combat.npc_animators.remove(&node);
-            let log = combat.death_logs.remove(&node);
-            if self.inner.state.handle_count(node) <= own + monitor {
-                gone.push(node);
+            let fighting = combat
+                .entities
+                .get(&node)
+                .is_some_and(|e| crate::pulses::is_running_base(&e.handle));
+            let dying = combat.submitted.iter().any(|(_, s)| {
+                matches!(s, super::combat::Submitted::Death(task) if task.entity.node == node)
+            });
+            if fighting || dying {
                 continue;
             }
-            let combat = &mut self.inner.combat;
-            if let Some(entry) = entry {
-                combat.entities.insert(node, entry);
-            }
-            if let Some(ai) = ai {
-                combat.ai.insert(node, ai);
-            }
-            if let Some(masks) = masks {
-                combat.npc_masks.insert(node, masks);
-            }
-            if let Some(animator) = animator {
-                combat.npc_animators.insert(node, animator);
-            }
-            if let Some(log) = log {
-                combat.death_logs.insert(node, log);
+            let held = combat.entities.remove(&node).is_some()
+                | combat.ai.remove(&node).is_some()
+                | combat.npc_masks.remove(&node).is_some()
+                | combat.npc_animators.remove(&node).is_some()
+                | combat.death_logs.remove(&node).is_some();
+            if held && self.inner.state.handle_count(node) <= own + monitor {
+                gone.push(node);
             }
         }
         for node in gone {
