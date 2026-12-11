@@ -2032,7 +2032,9 @@ reach with `dev = false`.
   replayed against the JVM corpus `fixtures/pyramid-plunder`, the live
   binding runs live_world's `pyramidplunder`): PyramidPlunderMinigame's
   handlers, pulses, tick and logout listeners, PlunderData with the guardian
-  mummy, GuardianMummyDialogue and the leave-tomb file. The attacking
+  mummy, GuardianMummyDialogue, TarikDialogue (Sophanem's Tarik, who sets
+  the "tarik-spoken-to" attribute the entrances check) and the leave-tomb
+  file. The attacking
   mummy and swarm are refused by name; the sceptres are not ported.
   The Rogues' Den is installed (`items/rogues_den.rs` over
   `world/rogues_den.rs`, docs/rogues-den.md; the library is replayed

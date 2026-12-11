@@ -4,8 +4,8 @@ import core.game.node.entity.player.Player;
 import core.plugin.Plugin;
 import oracle.W;
 /**
- * Adapter: DialoguePlugin's fields and the helpers GuardianMummyDialogue calls: end() is the original's (the
- * interpreter's close); npcl and playerl are recorded with the expression and the unsplit text (the line split and
+ * Adapter: DialoguePlugin's fields and the helpers GuardianMummyDialogue and TarikDialogue call: end() and
+ * options() are the original's (the interpreter's close; sendOptions("Select an Option", options)); npcl and playerl are recorded with the expression and the unsplit text (the line split and
  * the interpreter's sendDialogues are the dialogue library's, checked by its own corpora).
  */
 public abstract class DialoguePlugin implements Plugin<Player> {
@@ -28,6 +28,9 @@ public abstract class DialoguePlugin implements Plugin<Player> {
         if (interpreter != null) {
             interpreter.close();
         }
+    }
+    public Component options(final String... options) {
+        return interpreter.sendOptions("Select an Option", options);
     }
     public Component npcl(FacialExpression expr, String msg) {
         W.emit("npcl", player.index, expr.name(), msg);
