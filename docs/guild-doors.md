@@ -29,10 +29,11 @@ ladder open, is its own content-kit port (docs/mining-guild-dwarf.md).
 - The Cooking Guild door asks the Cooking level (`getLevel`, the dynamic one) first, then the worn items; "outside"
   is y <= 3443 for 2712 and x <= 3143 for the bank door 26810.
 - The registrations are the classes' only installed members here: their dialogues (the master fisher, the Wizards'
-  Guild's NPCs, the Warriors' Guild's token claim), their NPC option handlers (462 "teleport", 4287 "claim-shield",
-  the generic "claim-tokens") and HeroGuildPlugin's JewelleryRechargePlugin are not installed: those keep the
-  answers they had. RangingGuildPlugin's dialogues, WarningInterface, TowerArcher and archery competition pulse
-  are ported in `world::ranging_guild` (docs/ranging-guild.md).
+  Guild's NPCs), their NPC option handlers (462 "teleport"; WarriorsGuild's 4287 "claim-shield" and generic
+  "claim-tokens" with ClaimTokenDialogue are installed by docs/warriors-guild.md's live binding) and HeroGuildPlugin's
+  JewelleryRechargePlugin are not installed: those keep the answers they had. RangingGuildPlugin's dialogues,
+  WarningInterface, TowerArcher and archery competition pulse are ported in `world::ranging_guild`
+  (docs/ranging-guild.md).
 
 ## Evidence, and what it does not show
 

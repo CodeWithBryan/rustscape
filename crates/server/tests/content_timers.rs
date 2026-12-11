@@ -456,6 +456,8 @@ impl World {
                 paused,
                 next_random,
             } => json!({"paused": paused, "nextRandom": next_random}),
+            // Not one of this corpus's timers (docs/shooting-stars.md).
+            State::StarBonus { ticks_left } => json!({"ticksLeft": ticks_left}),
         }
     }
 

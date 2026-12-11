@@ -1,0 +1,25 @@
+# A charmed warrior (3106, CharmedWarriorDialogue in world/content/minigame,
+# docs/mta-dialogues.md), in the Mage Training Arena's entrance
+# hall: the greeting by type and the membership joke to its end.
+npc = 3106
+at = [3360, 3307, 1]
+
+[[step]]
+press = "talk"
+expect = "Hello?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hey! You haven't paid for your Magic Training Arena"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You're lying. I can see right through you!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, HA HA, very funny."
+chatbox = 241

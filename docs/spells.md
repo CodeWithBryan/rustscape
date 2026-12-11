@@ -48,7 +48,7 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   SpellListener's requires/removeRunes/addXP/setDelay, ModernListeners and
   HomeTeleportHelper), run `cargo test -p rs09-server --test all
   suite::modern_spells::` and `cargo xtask modern-spells-oracle --check`
-  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,207 cases. Keep
+  with Python/JDK 11, plus `suite::spells::`. Preserve the 1,280 cases. Keep
   the id-specific key before the generic one (and the charge orbs' stray
   id 3 registration), removeWeakScripts before the dispatch, the movement
   pulse for NPC/OBJECT/PLAYER/GROUND_ITEM with the maxnorm range and line
@@ -384,12 +384,23 @@ orbs are all here.
 `runes::rune_cost` is `hasRunes` without the attribute write (its
 `RuneServices` are the staff and the inventory), shared with `has_runes`.
 
-The corpus (`oracle/modern-spells`, 1,207 cases in `fixtures/modern-spells`)
+The corpus (`oracle/modern-spells`, 1,280 cases in `fixtures/modern-spells`)
 compiles the unchanged sources over recording stand-ins; its scope is in
 `fixtures/modern-spells/provenance.json`. Not established there: the
 teleport, smelting, script processor, movement, container, dialogue and
-quest behaviour behind the services (each has its own port), and
-MTAListeners. LunarListeners is in the same corpus (below).
+quest behaviour behind the services (each has its own port).
+LunarListeners is in the same corpus (below), and so is `MTAListeners.kt`
+(73 `mta-` cases, `world::mta::listeners`): MTASpellListeners' playground
+alchemy is the `Listener::MtaAlchemy` registration, id-specific under both
+alchemy buttons for the arena's five items (6893-6897), with the
+playground's shuffled costs and free convert answered by the host
+(`mta_alch_cost`, `mta_free_convert`); keep its order (`requires` with no
+runes first, the 10000-coin warning dialogue that does not stop the cast,
+the space check only for a cost above 1, the rune `requires` only when the
+item is not the free convert, lock, visualize, the sound and the coins only
+when the item was removed, the magic tab, experience, a three-tick delay,
+then `removeRunes`). MTAListeners' maze guardian "talk-to" and its
+destination are `maze_talk` and `maze_destination`.
 
 The live world (`world/live/modern_spells.rs`) binds the host to the
 canonical player, the teleporter, the quest framework's `hasRequirement`,
@@ -397,8 +408,10 @@ the diaries, the script processor (`Queued::ModernSpell`), the smelting
 pulse and the update masks. The magic tab reaches `run` with no node, the
 spell-on-item packet (253) with the slot's item, the other spell packets
 with their node (the spell-on-scenery packet with the object at the
-tile). MTAListeners keys and the LunarListeners bodies not bound live are
-refused by name before the lookup, as is the house. The movement pulse of a listener with a target
+tile). The LunarListeners bodies not bound live are
+refused by name before the lookup, as is the house. MTAListeners' playground
+alchemy is bound (live_world `mtaalchemy`), its costs the live world's
+`MtaWorld` statics (super::items::mta). The movement pulse of a listener with a target
 node (only the charge orbs register one, on scenery; another node is
 refused by name) runs on the live walk, and the charge-orb skill dialogue
 opens through `dialogue_dsl::skill` (`SkillDialogue.ONE_OPTION`, its
@@ -692,9 +705,10 @@ of item 2407 when the class scan names it), Ahab's beer (the ground item
 1917 at 3049,3257) and the Bounty Hunter extension (no port, so no player
 carries it: the locate spell answers "You can only use this spell in the
 Bounty Hunter craters."). Refused by name: `PlayerMonitor.log` (the
-enchant's slot-replacement alert), the Mage Training Arena's Enchantment
-Chamber shapes and points and the Telekinetic Theatre's statue (no MTA
-zone is registered, so the zone checks answer false first), Ahab's
+enchant's slot-replacement alert), the Telekinetic Theatre's statue (its
+zone is not registered), the Enchantment Chamber's shapes and points when
+MageTrainingArenaPlugin is not installed (when it is, they are the
+arena's statics and `increment_points`, docs/mta.md), Ahab's
 dialogue, and the bounty services after the extension (never reached).
 
 The live_world scenarios: `enchant` (a sapphire ring to a ring of recoil,
@@ -830,9 +844,9 @@ order, not `Container.remove` itself, which the inventory port covers.
 The house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
-registers one); the Mage Training Arena's parts of the plugins
-(Enchantment Chamber shapes and points, the Telekinetic Theatre's statue)
-and Ahab's dialogue in the live world (refused by name); NPC Contact's
+registers one); the Telekinetic Theatre's statue (and the Enchantment
+Chamber's shapes and points without the arena installed) and Ahab's
+dialogue in the live world (refused by name); NPC Contact's
 Bert (`BertNPCContactDialogueFile`: The Hand in the Sand and `ServerStore`'s
 daily sand) and Larry (`LarryHandler`: Penguin Hide and Seek's
 `PenguinManager` and the experience lamp) in the live world, refused by name
@@ -840,7 +854,7 @@ before the spell's lambda takes the runes (Honest Jimmy, Advisor Ghrim,
 Lanthus, Sumona, Murphy and Cyrisus are hidden and inert in the original,
 and "Random" does nothing);
 `BountyHunterActivity` (no player carries its extension, so the locate
-spell never gets past the craters message); MTAListeners' playground alchemy;
+spell never gets past the craters message);
 `WeaponInterface` beyond the three autocast members (`openAutocastSelect`,
 `restoreAutocast`, styles, tabs); `PCTorcherNPC`'s spell; the projectile
 engine; a JVM corpus for `fireEffect`. The live world binds `Host` and

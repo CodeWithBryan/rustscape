@@ -73,6 +73,11 @@ pub struct Grounds {
     /// item keeps its dropper's node after the player left, and the
     /// original reads the dropper's details from it.
     pub accounts: HashMap<Node, (i32, String)>,
+    /// EnchantingZone's dragonstones (super::items::mta): their anonymous
+    /// GroundItem overrides (`isAutoSpawn`, `isActive`: true; `respawn`:
+    /// queued in `mta_respawned` for the arena's tick).
+    pub mta_stones: Vec<Ground>,
+    pub mta_respawned: Vec<Ground>,
 }
 
 impl Grounds {
@@ -92,10 +97,16 @@ impl Grounds {
             types,
             runner,
             accounts: HashMap::new(),
+            mta_stones: Vec::new(),
+            mta_respawned: Vec::new(),
         }
     }
     /// The native option handler bound to an option's handler id, if it is
     /// `PickupPlugin` (the one natively registered item option handler).
+    /// One of EnchantingZone's dragonstones.
+    pub fn is_mta_stone(&self, item: &Ground) -> bool {
+        self.mta_stones.iter().any(|g| g.same(item))
+    }
     pub fn program(&self, id: usize) -> Option<pickup::Program> {
         let handler = self.options.handler(id).ok()?;
 
@@ -275,7 +286,10 @@ impl ground::Context for World<'_> {
         Ok(self.ground.spawns.get(item).map(|_| false))
     }
     fn virtual_active(&mut self, item: &Ground) -> ground::Result<Option<bool>> {
-        // GroundSpawn.isActive() is true.
+        // GroundSpawn.isActive() is true; so is a dragonstone's.
+        if self.ground.is_mta_stone(item) {
+            return Ok(Some(true));
+        }
         Ok(self.ground.spawns.get(item).map(|_| true))
     }
 }
@@ -326,6 +340,12 @@ impl manager::Context for World<'_> {
         old_amount: i32,
     ) -> Result<()> {
         let player = player.ok_or(Error::Null)?;
+        if !self.players.contains_key(&player.node) {
+            // A departed dropper (a dragonstone's respawn after its owner
+            // logged out, super::items::mta): the original writes the
+            // packet to the player's closed session, which sends nothing.
+            return Ok(());
+        }
         let frames = manager::direct_frames(self, kind, Some(player.clone()), item, old_amount)
             .map_err(|e| Error::Binding(e.to_string()))?;
         for frame in frames {
@@ -334,9 +354,17 @@ impl manager::Context for World<'_> {
         Ok(())
     }
     fn auto_spawn(&mut self, item: &Ground) -> Result<bool> {
-        Ok(self.ground.spawns.get(item).is_some() || ground::is_auto_spawn(item))
+        Ok(self.ground.spawns.get(item).is_some()
+            || self.ground.is_mta_stone(item)
+            || ground::is_auto_spawn(item))
     }
     fn respawn(&mut self, item: &Ground) -> Result<()> {
+        if self.ground.is_mta_stone(item) {
+            // EnchantingZone's respawn(): its pulse is submitted by the
+            // arena's tick (super::items::mta).
+            self.ground.mta_respawned.push(item.clone());
+            return Ok(());
+        }
         if let Some(spawn) = self.ground.spawns.get(item) {
             let registry = self.ground.spawns.clone();
             registry.respawn(self, &spawn)?;
@@ -968,6 +996,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // No legacy target here is dropped: BountyHunterActivity's value
             // branch ("drop") is not reached from this path.
             item_value: None,
+            // The arena rooms take no NPC, player or ground target here
+            // (super::items::mta): left refused if one would.
+            mta: false,
         };
         let node = target;
         let target = cz::Target {

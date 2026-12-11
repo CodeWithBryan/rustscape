@@ -115,6 +115,53 @@ what must be preserved.
   paste and a vial; anchovy oil as the used item on a flower removes the
   flower with the event's amount and puts the repellent in the oil's
   slot. Every other pair does nothing.
+- FruitCutting: the listener's lambda answers true and opens
+  FruitCuttingDialogue with ContentAPI `openDialogue` (the interpreter
+  closes, then the EmptyPlugin hands the file `handle(0, -1)`); the file
+  never changes its stage, so every handle resends interface 140's texts
+  and items and reopens it before acting on the button the file receives
+  (the clicked child less one: 1 slices, 2 dices), and the file stays open
+  after a cut. A banana (chunk -1) is chopped on the first handle with no
+  interface. `getItemName(fruit).lowercase()` is read for each text (a null
+  name throws there); the removal is of one fruit and the slices are added
+  with the enum's amount (4 pineapple rings), the chunks with 1.
+- BoltPouchListener's use-with takes the first of the four slots whose
+  quantity varbit (2469-2472) is 0, or whose stored id (the saved
+  attribute `boltpouch-slotN`) is the bolt's with a quantity under 255,
+  and removes `min(held, 255 - quantity)` of the bolt (a removal of 0 when
+  none is held still succeeds, setting the same quantity and the id); with
+  no slot it says the pouch is full and answers true either way. "destroy"
+  sends the destroy dialogue and adds an action that acts on button 3
+  only: the pouch's removal (the event's item), the sound 2381, then each
+  slot with a quantity dropped as a ground item at the player's location,
+  its varbit zeroed (saved) and its attribute removed. BoltPouchInterface:
+  `onOpen(433)` updates the ammo slot (its name or "Nothing", the amount
+  red when 0) and each pouch slot (the first slot's name is the Item's,
+  the others the definition's; a stored id without a name throws there);
+  remove and wield reset a slot holding a quantity without an id with the
+  logged error and "ERROR: Invalid bolt ID. Please report this.", wield
+  tests the bolt's requirements, adds to an equipped stack of the same
+  bolt with `replaceSlot` (the sum wraps before `coerceAtMost`), else
+  needs a free slot only when other ammo is worn, unequips it and adds the
+  bolts with the equipment's `add(item, true, 13)`, and updates the
+  interface after (also when the addition failed); unwield unequips the
+  ammo. Every handler answers true.
+- FurClothingInterface (`fur`): `newInstance` puts the plugin on 477's
+  definition; `open` sends `ITEMS` (359 entries, each product at the slot
+  `handle` maps it from, null elsewhere) with `generateItems(..., 477, 26,
+  12, 33, 5000)`, then, for each `FUR_CLOTHING` in order whose fur text was
+  not coloured yet, colours it (`colorize("%G...")`: GREEN, the text,
+  `</col>` and a trailing space) when the fur is held (`inInventory` with
+  the entry's amount). The original runs that loop in `GlobalScope.launch`
+  beside the caller; the port runs it in line after the items. `handle`
+  answers false for a slot with no piece, else true: opcode 196, 124, 199
+  buy 1, 5, 10 (the fur checked, then the coins, each "You don't have
+  enough fur for that." / "You can't afford that." as a dialogue; the coins
+  removed only when the fur was; the product added; the dashing kebbit cape
+  finishes the Varrock diary's task (2, 2) even when the addition failed),
+  155 values (the product's name, "null" without one, and the fur's name
+  lower-cased: a fur without a name throws). Live, its `open` runs from its
+  only opener, AsyffDialogue's stage 20 (docs/asyff-dialogue.md).
 - Every call outside a handler body is a `skill_items::Host` method with no
   default; the live host answers each through the canonical inventory, the
   packet dispatch and the synth sound, and refuses nothing it reaches.
@@ -144,6 +191,9 @@ what must be preserved.
 | `content/global/handlers/item/withitem/FirelighterPlugin.java`, `LavaScalePlugin.java` (with its `AntifireMakePlugin`) | `usewith::{firelighter, lava_scale, antifire}`, `LIGHTERS`, `ANTIFIRES` | `UseWithHandler`s on the five lighters (allowed node the logs, handler id 64), the pestle and mortar 233 (allowed node the scale, 65) and the shards 14768 (allowed nodes the doses, 66), registered at LavaScalePlugin's place in the scan |
 | `content/global/handlers/item/withitem/PoisonedWeaponListeners.kt` | `withitem::{poison, clean}`, `POISON_SETS` | both `onUseWith(ITEM, ...)` in the listener registry (`WithItemUse`), `addItemOrDrop` through the ported ContentAPI |
 | `content/global/handlers/item/withitem/ImpJarCreatePlugin.java` | `impjar::handle`, `ALLOWED`, `FLOWERS` | `UseWithHandler` on the paste and the flowers (ITEM_TYPE) and on 5908's children and 5909 (OBJECT_TYPE), handler id 67; the varp through the ported ContentAPI |
+| `content/global/handlers/item/withitem/FruitCutting.kt` (FruitCuttingListener, FruitCuttingDialogue) | `fruit::{use_with, handle}`, `FRUITS` | `onUseWith(ITEM, Fruit.cutable, KNIFE)` in the listener registry (`WithItemUse`), the dialogue a native DialogueFile (`FruitFile`) of the player's interpreter, interface 140's clicks reaching it through the Continue packet |
+| `content/global/handlers/item/BoltPouchListener.kt`, `content/global/handlers/iface/BoltPouchInterface.kt` | `bolt_pouch::{open, destroy, destroy_action, store, on_open, button}`, `ALLOWED`, `SLOTS` | `on(9433, ITEM, "open"/"destroy")` and `onUseWith(ITEM, 9433, *bolts)` in the listener registry (`PouchOn`, `PouchUse`), the destroy action on the interpreter (`PouchDestroyAction`), `onOpen(433)` and `on(433)` in the interface listeners (`PouchInterface`); the equipment through the live equipment context (`live/equipment.rs`) |
+| `content/global/handlers/iface/FurClothingInterface.kt` | `fur::{open, handle}`, `CLOTHING`, `items` | `ComponentDefinition.put(477)` (`FurPlugin` on 477's definition, `install_fur_clothing`), its `handle` from the interface's button dispatch (live/buttons.rs), its `open` after AsyffDialogue's open of 477 (world/live/ported/asyff_dialogue.rs) |
 | `content/data/tables/BirdNest.java`, `BirdNestScript.kt` (library: docs/global-items2.md) | `global_items2::everyday::{search, drop_nest}` | BirdNestScript's "search" registered (`items/everyday.rs`), `BirdNest.drop` from the woodcutting pulse (`items/woodcutting.rs`) |
 
 The live handlers are registered at boot in the class scan's order
@@ -172,6 +222,13 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   their own corpora, not this one. SkillPulse is an adapter with the
   pinned constructor, `start`, `pulse` and `stop` spliced verbatim; the
   item names are the case's declared names.
+- FruitCuttingDialogue is driven through a DialogueFile adapter: the
+  driver's `fileNext` calls the file's `handle` with the button the file
+  receives; the interpreter's own handle (its `buttonId - 1`, the
+  end-of-dialogue test, topics) is the native interpreter's, covered by the
+  dialogue corpus, and the live part clicks interface 140's children 2 and
+  3 to reach buttons 1 and 2. It is opened by an item on an item, so the
+  dialogue explorer cannot drive it either.
 - The anvil dialogues are opened by an item on an anvil, not by Talk-to,
   so the dialogue explorer (crates/headless/explore) cannot drive them;
   the scenario's anvil part plays both.
@@ -224,9 +281,34 @@ item-on-item pulse (both orders of the pair are looked up, as the original's
   vial back, the message), then the cleaning cloth on them (the five
   arrows back).
   `impjarman` uses eight anchovy paste on the sieve with a vial (anchovy
-  oil), then the oil on flowers (the imp repellent in the oil's slot). The
-  lamp oil still is not played live (its object's place is not looked up
-  here): the still branches are the corpus's only.
+  oil), then the oil on flowers (the imp repellent in the oil's slot).
+  `stillman` stands by the still's wrapper 5908 at (2937, 3210, 0) in
+  Rimmington's chemist's house and uses swamp tar on it ("You refine some
+  swamp tar into lamp oil.", varp 425 to 32), an oil lamp (filled), imp
+  repellent (the vial back) and a butterfly jar (an impling jar): the
+  event's scenery is the wrapper's child for the player (PacketProcessor's
+  `getChild`). ImpJarCreatePlugin has no `getDestination`, so it is in
+  live/items/use_with.rs's `movement` list (the still's first handler).
+  `fruitman` uses a pineapple on the knife (interface 140 opens with
+  "Slice the pineapple"), clicks child 2 for four pineapple rings, uses
+  the knife on a lemon and clicks child 3 for lemon chunks, then uses the
+  banana on the knife (sliced at once), with the three messages.
+  `pouchman` uses bronze bolts on the bolt pouch and the pouch on iron
+  bolts (both stored), opens the pouch (interface 433 shows "Bronze
+  bolts" and "Iron bolts"), wields the first slot (the ammo slot holds the
+  20 bolts), removes the second (the iron bolts back), unwields the ammo,
+  stores the bronze bolts again and destroys the pouch with "Yes" on the
+  destroy dialogue (child 3 of 94). BoltPouchInterface's `onOpen(433)`
+  runs here right after the interface manager's open returns (it needs
+  the skill items host), so its texts and items follow the open packet,
+  where the original's `Component.open` runs `InterfaceListeners.runOpen`
+  before sending it; it is armed only by the pouch's "open" (any other open
+  of 433 is refused by name).
+  `furman` talks to Asyff (554) in Varrock, asks for hunting clothing
+  (interface 477 opens with "Polar kebbit" and "Dashing kebbit" green), buys
+  a polar camo top, values the spottier cape, is refused five tops ("You
+  don't have enough fur for that."), and after talking again buys the
+  spottier cape.
   The basement's slime blocks walking: the scenario stands its player next
   to the pool. `SkillcapePerks.isActive`
   answers false by name (docs/live-world.md's perks default).

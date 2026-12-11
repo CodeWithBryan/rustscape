@@ -147,6 +147,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.silver_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // BoltPouchInterface's on(433) (super::items::skill_items).
+        if let Some(result) = self.live.bolt_pouch_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // ImpBoxListener's on(478) (super::items::imp_box).
         if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
             return result.map_err(ui);
@@ -257,6 +261,13 @@ impl interface_packets::Context for Buttons<'_> {
                 .slayer_reward_button(&Self::p(p), id, b.button)
                 .map_err(ui);
         }
+        // MTAShopPlugin on the arena shop's 197 (super::items::mta).
+        if plugin.value::<super::items::mta::ShopPlugin>().is_some() {
+            return self
+                .live
+                .mta_shop_button(&Self::p(p), b.opcode, b.slot)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // SmeltingInterface on 311 (super::items::smelting).
         if plugin
             .value::<super::items::smelting::SmeltPlugin>()
@@ -315,6 +326,16 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
         }
+        // CatapultRoom's ComponentPlugin on 411 (super::items::warriors_guild).
+        if plugin
+            .value::<super::items::warriors_guild::CatapultPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .wg_catapult_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // AgilityTicketInterface on 6 (super::items::agility).
         if plugin
             .value::<super::items::agility::TicketPlugin>()
@@ -335,6 +356,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .live
                 .ranging_warning_button(&Self::p(p), b.button)
                 .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
+        // FurClothingInterface on 477 (super::items::skill_items).
+        if plugin
+            .value::<super::items::skill_items::FurPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .fur_clothing_button(&Self::p(p), b.opcode, b.slot)
+                .map_err(ui);
         }
         // ElnockExchangeInterfaceHandler on 540 (super::ported).
         if plugin

@@ -223,6 +223,9 @@ pub struct Inner {
     /// `InterfaceContainer.index` (one Exchange's counter per world) and the
     /// deposit box's waiting onOpen (super::interface_container).
     pub interface_container: super::interface_container::InterfaceContainer,
+    /// The players whose Mage Training Arena shop closed since the arena
+    /// last read its viewers (super::items::mta's `ShopClose`).
+    pub mta_shop_closed: Vec<usize>,
     /// `world.wrap_long_dialogue_lines` (native-only, default on): the line
     /// wrap every dialogue interpreter of this world gets, or `None` for the
     /// original's unwrapped lines (world/dialogue/wrap.rs).
@@ -637,6 +640,21 @@ impl interfaces::Context for Inner {
                 self.imp_box_open(&p);
                 return Ok(());
             }
+            // BoltPouchInterface's onOpen(433) (super::items::skill_items):
+            // run right after the pouch's "open" opens it.
+            if callback
+                .value::<super::items::skill_items::PouchInterface>()
+                .is_some()
+            {
+                if !self.interface_container.pouch_open.0 {
+                    return Err(interfaces::Error::Binding(
+                        "not ported in the live world: BoltPouchInterface's onOpen(433) outside the pouch's open"
+                            .into(),
+                    ));
+                }
+                self.interface_container.pouch_open.1 = true;
+                return Ok(());
+            }
             // ToolLeprechaunInterface's onOpen(125)
             // (super::items::leprechaun): `openSingleTab(player, 126)`.
             if callback
@@ -766,10 +784,23 @@ impl interfaces::Context for Inner {
         plugin: interfaces::Plugin,
         _: &interfaces::Handle,
     ) -> interfaces::Result<()> {
+        if plugin.value::<super::items::mta::ShopPlugin>().is_some() {
+            // MTAShopPlugin does not override ComponentPlugin.open.
+            return Ok(());
+        }
         if plugin.value::<super::slayer::SlayerRewards>().is_some() {
             // SlayerRewardPlugin.open (updateInterface) runs after the open
             // in the plugin's own openTab (super::slayer), the only opener
             // of its components in this world.
+            return Ok(());
+        }
+        if plugin
+            .value::<super::items::skill_items::FurPlugin>()
+            .is_some()
+        {
+            // FurClothingInterface.open runs after the open in its opener
+            // (AsyffDialogue's stage 20, super::ported::asyff_dialogue),
+            // the only opener of 477 in this world.
             return Ok(());
         }
         self.not_ported
@@ -789,6 +820,13 @@ impl interfaces::Context for Inner {
         // BankDepositBoxListener's close event (super::banks).
         if let Some(result) = self.deposit_box_close_event(&event) {
             return result;
+        }
+        // MTAShop's close event (super::items::mta): `viewers.remove(player)`,
+        // queued for the arena; true.
+        if event.value::<super::items::mta::ShopClose>().is_some() {
+            let p = self.current()?;
+            self.mta_shop_closed.push(p.node());
+            return Ok(true);
         }
         // BurdenBeast.openInterface's close event (super::familiars).
         if event.value::<super::familiars::BurdenClose>().is_some() {

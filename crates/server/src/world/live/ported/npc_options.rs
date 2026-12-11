@@ -68,6 +68,17 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // WarriorsGuild's "claim-tokens" and "claim-shield"
+        // (super::super::items::warriors_guild).
+        if class == super::super::items::warriors_guild::GUILD_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.wg_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner.log_line(format!("WarriorsGuild failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         if class == crate::world::skill_items::ghost::OPTION_CLASS {
             // TokenCollectOption (super::super::items::skill_items).
             let npc = P(call.npc.clone());
@@ -158,6 +169,30 @@ impl Live {
                 Err(e) => self
                     .inner
                     .log_line(format!("RunecraftingPlugin failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
+        if class == crate::world::mta::PLUGIN_CLASS {
+            // MageTrainingArenaPlugin's "trade-with" and "talk-to"
+            // (super::super::items::mta): always true.
+            let npc = P(call.npc.clone());
+            let id = self
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node())
+                .map_or(-1, |row| row.id);
+            let at = self
+                .inner
+                .state
+                .node_location(npc.node())
+                .ok()
+                .flatten()
+                .map_or([0; 3], |l| l.coordinates());
+            if let Err(e) = self.mta_handle(&p, id, at, false, &call.option) {
+                self.inner
+                    .log_line(format!("MageTrainingArenaPlugin failed: {e:?}"));
             }
             self.inner.drain(&p);
             return;

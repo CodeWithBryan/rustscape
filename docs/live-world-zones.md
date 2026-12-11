@@ -79,7 +79,7 @@ a scenery target refuses those targets by name; the others answer false.
 | VarrockGuardSignpost's zone | counts a pickpocket of a target named like "guard", always false | a named skip (the count) for a "pickpocket" option on a "guard", then false |
 | MiningCampZone | "Equip"/"Wear" (case sensitive) submit its jail pulse, false | refused for those two options, else false |
 | MapClueScroll (MapCluePlugin crates) | "Search" of the zone's crate (357, 354, 354, 18506) rewards or messages | refused for "Search" of the zone's own crate |
-| AlchemistZone | 10734, 10782, any target named "Cupboard" (case sensitive), and 6893-6897 unless the option is "drop" or "take" | refused, with the same option rule |
+| AlchemistZone | 10734, 10782, any target named "Cupboard" (case sensitive), and 6893-6897 unless the option is "drop" or "take" | **ported** when MageTrainingArenaPlugin is installed (`Decision::Mta`: true, the room's `interact` runs right after the scenery option with the whole world, or in super::items' zone check for an inventory item; docs/mta.md); otherwise, and from an InteractionListeners arrival, refused, with the same option rule |
 | DuelArea | true for every target without a duel session (this world has none) | every scenery refused |
 | PhasmatysZone | 7434 "open"/7435 "close" swap the trapdoor then `break` (false); 5259, 5267, 5268, 9307, 9308, 5264, 5282 true | 7434/7435 **ported**; the seven ids refused |
 | BrimhavenArena | 3610, 3608, 3581 | **ported** (`Decision::Arena`: true, its body runs right after the scenery option with the whole world, docs/agility.md); from an InteractionListeners arrival refused |
@@ -89,7 +89,7 @@ a scenery target refuses those targets by name; the others answer false.
 | BarrowsActivityPlugin | 6702-6712, the wrapper ids 6727/6724/6746/6743, 6714, 6733, the sarcophagi 6821/6771/6773/6822/6772/6823, the chest 6774/6775 | refused (id or wrapper id) |
 | ClanWarsChallengeRoom | 28213 | refused |
 | DuelArenaActivity | 3192 | refused |
-| EnchantingZone / GraveyardZone / TelekineticZone | 10799-10803 / 10735, 10725-10728 / none, each with MTAZone's 10782 | refused |
+| EnchantingZone / GraveyardZone / TelekineticZone | 10799-10803 / 10735, 10725-10728 / none, each with MTAZone's 10782 | EnchantingZone and GraveyardZone **ported** as AlchemistZone (`Decision::Mta`); TelekineticZone refused |
 | PCLanderZone | 14314, 25629, 25630 | refused |
 | PuroPuroPlugin | 25016, 25029, 25019, 25018, 25020, 25021 | **ported** (`Decision::Puro`: true, `pushThrough` runs right after the scenery option with the whole world, docs/hunter.md); from an InteractionListeners arrival refused |
 | GodwarsMapzone | 26439, 26384, 26303, 26293/26295/26297/26299, 26296/26300, 26286-26289, 26425-26428 | refused |
