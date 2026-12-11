@@ -1,0 +1,14 @@
+# The Warriors' Guild's ClaimTokenDialogue (`wg:claim-tokens`,
+# docs/warriors-guild.md), opened by "Claim-Tokens" (option slot 2) on
+# Shanomi in the armour animator's room. A save cannot hold earned tokens
+# through the keys a target file has (they are `activityData`), so the run
+# reaches the no-tokens branch; the live_world scenario `warriorsguild`
+# claims 150 earned tokens. The `shot_put` dialogue and KamfreenaDial open
+# from scenery (the shot piles, the cyclopes room's door), which the
+# explorer does not click: the scenario plays both.
+[[target]]
+npc = 4290
+label = "no tokens"
+option = 2
+at = [2853, 3540, 0]
+reach = ["May I claim my tokens please?", "I'm afraid you have not earned any tokens yet. Try"]

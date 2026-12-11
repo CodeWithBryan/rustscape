@@ -22,13 +22,14 @@ CLASSES = {
     'highwayman': H + 'HighwayManNPC',
     'icegiant': H + 'IceGiantNPC',
     'darkwizard': H + 'DarkWizardNPC',
+    'infernalmage': 'content.global.skill.slayer.InfernalMageNPC',
     'disturb': H + 'NPCDisturbPlugin',
     'haircut': H + 'HairCutPlugin',
     'talk': H + 'NPCTalkListener',
     'probe': 'oracle.ConflictProbe',
     'shopnamed': 'oracle.probe.ShopNPC',
 }
-ABSTRACT = ['shop', 'banker', 'cow', 'duck', 'rat', 'guard', 'monk', 'highwayman', 'icegiant', 'darkwizard']
+ABSTRACT = ['shop', 'banker', 'cow', 'duck', 'rat', 'guard', 'monk', 'highwayman', 'icegiant', 'darkwizard', 'infernalmage']
 BY_CLASS = {v: k for k, v in CLASSES.items()}
 
 NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTick', 'npcFinalizeDeath', 'npcOnImpact', 'sendChat',
@@ -48,6 +49,11 @@ SOURCES = pathlib.Path(__file__).resolve().parents[2] / 'reference/server/Server
 
 def class_ids(name):
     """A class's ids as its source lists them (BankerNPC by the NPCs constants' suffixes)."""
+    if name == 'InfernalMageNPC.java':
+        # getIds(): Tasks.INFERNAL_MAGES.getNpcs().
+        tasks = (SOURCES.parents[1] / 'skill/slayer/Tasks.java').read_text(encoding='utf-8')
+        found = re.search(r'INFERNAL_MAGES\(\d+, new int\[\] \{([^}]*)\}', tasks)
+        return [int(x) for x in re.findall(r'\d+', found.group(1))]
     text = (SOURCES / name).read_text(encoding='utf-8')
     if name == 'BankerNPC.kt':
         block = text[text.index('val NPC_IDS'):text.index('companion')]
@@ -58,7 +64,7 @@ def class_ids(name):
 
 FILES = {'shop': 'ShopNPC.java', 'banker': 'BankerNPC.kt', 'cow': 'CowNPC.java', 'duck': 'DuckNPC.java', 'rat': 'RatNPC.java',
          'guard': 'GuardNPC.java', 'monk': 'MonkNPC.java', 'highwayman': 'HighwayManNPC.java', 'icegiant': 'IceGiantNPC.java',
-         'darkwizard': 'DarkWizardNPC.java'}
+         'darkwizard': 'DarkWizardNPC.java', 'infernalmage': 'InfernalMageNPC.java'}
 
 
 def plugin(*names):
@@ -124,7 +130,7 @@ def registration():
 
 def creation():
     one = {'shop': 520, 'banker': 494, 'cow': 81, 'duck': 46, 'rat': 47, 'guard': 9, 'monk': 7727, 'highwayman': 180,
-           'icegiant': 111, 'darkwizard': 172}
+           'icegiant': 111, 'darkwizard': 172, 'infernalmage': 1643}
     for n, id in one.items():
         ops = plugin(n) + [create(id), dict(op='radius', node='n')]
         yield case('create', n, ops, sweep=1)
@@ -161,6 +167,13 @@ def inits():
     yield case('init', 'dark wizard no spell', plugin('darkwizard') + [create(172), dict(op='init', node='n')], answers={'getSpell:6': None})
     yield case('init', 'dark wizard not a combat spell', plugin('darkwizard') + [create(174), dict(op='init', node='n')],
                answers={'getSpell:4': 'other'})
+    # InfernalMageNPC.init: super.init(), then MODERN.getSpell(8) as the autocast spell.
+    for id in (1643, 1647):
+        yield case('init', f'infernal mage {id}', plugin('infernalmage') + [create(id), dict(op='init', node='n')], sweep=2)
+    yield case('init', 'infernal mage no spell', plugin('infernalmage') + [create(1644), dict(op='init', node='n')],
+               answers={'getSpell:8': None})
+    yield case('init', 'infernal mage not a combat spell', plugin('infernalmage') + [create(1645), dict(op='init', node='n')],
+               answers={'getSpell:8': 'other'})
 
 
 def creatures():

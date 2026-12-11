@@ -2235,6 +2235,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // SpiritKyattOptionPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::KyattOption => match call.target.as_ref() {
+                    Some(object) => self
+                        .kyatt_scenery_option(&p, object)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // WeaveOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Loom => self
                     .weave_handle(&p, call.target.as_ref().map(|loom| loom.read().id))
@@ -2242,6 +2249,17 @@ impl Live {
                 // FireOvenPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Oven => self
                     .pottery_oven_handle(&p)
+                    .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                // The Warriors' Guild rooms' handle(player, node, option).
+                super::scenery::SceneryPlugin::WarriorsGuild(room) => match call.target.as_ref() {
+                    Some(object) => self
+                        .wg_scenery_handle(&p, room, object)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // StarChartOptions.handle(player, node, option).
+                super::scenery::SceneryPlugin::StarChart => self
+                    .star_chart_handle(&p)
                     .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                 // DairyChurnOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Churn => self

@@ -1,0 +1,26 @@
+# The star sprite (StarSpriteDialogue, NPC 8091, docs/shooting-stars.md).
+# The sprite has no spawn: ShootingStar.spawnSprite makes it where the last
+# layer of a star was mined, so an explorer run finds it only when a star was
+# mined next to this place in that world: otherwise the run reports these
+# targets as not reached. The live_world scenario
+# `shootingstar` plays the stardust reward end to end.
+[[target]]
+npc = 8091
+label = "stardust"
+at = [3222, 3218, 0]
+inventory = [[0, 13727, 10]]
+reach = ["Thank you for helping me out of here.", "I have rewarded you by making it so you can mine"]
+gains = [[13727, -10]]
+
+[[target]]
+npc = 8091
+label = "no stardust"
+at = [3222, 3218, 0]
+reach = ["Hello, strange creature.", "What's a star sprite?"]
+
+[[target]]
+npc = 8091
+label = "blueprint"
+at = [3222, 3218, 0]
+inventory = [[0, 14651, 1]]
+reach = ["I see you got ahold of a blueprint of those silly old rings we used to make."]

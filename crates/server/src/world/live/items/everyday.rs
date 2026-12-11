@@ -299,7 +299,7 @@ impl Everyday<'_> {
             .map_err(bind)
     }
     /// `player.inventory.add(Item(id, amount))`.
-    pub(super) fn add_to_inventory(&mut self, player: &Node, id: i32, amount: i32) -> Result<bool> {
+    pub(crate) fn add_to_inventory(&mut self, player: &Node, id: i32, amount: i32) -> Result<bool> {
         let item = self.native(id, amount);
         self.0
             .with_container(player, Held::Inventory, |c, defs, ctx| {
@@ -1270,6 +1270,7 @@ impl super::super::host::Live {
                     w::HAY_SACK_CLASS,
                     w::OIL_ROD_CLASS,
                     w::POISON_CLASS,
+                    crate::world::skill_items::fruit::CLASS,
                 ]
                 .contains(&name)
                 {
@@ -1866,6 +1867,9 @@ impl super::super::host::Live {
         }
         if f.value::<super::skill_items::GrinderUse>().is_some() {
             return Some(self.grinder_on(0, player).map_err(bind));
+        }
+        if f.value::<super::skill_items::PouchUse>().is_some() {
+            return Some(self.pouch_store(player, with).map_err(bind));
         }
         if let Some(w) = f.value::<super::skill_items::WithItemUse>() {
             return Some(self.withitem_use(w.0, player, used, with).map_err(bind));

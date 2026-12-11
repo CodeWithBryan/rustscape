@@ -349,6 +349,9 @@ pub mod mta;
 #[path = "../navigation.rs"]
 pub mod navigation;
 
+#[path = "../nechryael.rs"]
+pub mod nechryael;
+
 #[path = "../npc_behaviour.rs"]
 pub mod npc_behaviour;
 
@@ -502,6 +505,9 @@ pub mod settings;
 #[path = "../shared_ownership.rs"]
 pub mod shared_ownership;
 
+#[path = "../shooting_star.rs"]
+pub mod shooting_star;
+
 #[path = "../shops.rs"]
 pub mod shops;
 
@@ -547,6 +553,9 @@ pub mod startup;
 #[path = "../summoning.rs"]
 pub mod summoning;
 
+#[path = "../summoning_dialogues.rs"]
+pub mod summoning_dialogues;
+
 #[path = "../teleport.rs"]
 pub mod teleport;
 
@@ -588,6 +597,9 @@ pub mod walk_request;
 
 #[path = "../walking.rs"]
 pub mod walking;
+
+#[path = "../warriors_guild.rs"]
+pub mod warriors_guild;
 
 #[path = "../wield_requirements.rs"]
 pub mod wield_requirements;

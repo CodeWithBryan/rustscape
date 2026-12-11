@@ -68,6 +68,17 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // WarriorsGuild's "claim-tokens" and "claim-shield"
+        // (super::super::items::warriors_guild).
+        if class == super::super::items::warriors_guild::GUILD_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.wg_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner.log_line(format!("WarriorsGuild failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         if class == crate::world::skill_items::ghost::OPTION_CLASS {
             // TokenCollectOption (super::super::items::skill_items).
             let npc = P(call.npc.clone());
@@ -117,6 +128,16 @@ impl Live {
         {
             let npc = P(call.npc.clone());
             if let Err(e) = self.familiar_option(&p, &npc, familiar_class) {
+                self.inner.log_line(format!("{class} failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
+        // LavaTitanOptionPlugin, SpiritGraahkOptionPlugin,
+        // SpiritKyattOptionPlugin (super::super::familiars::dialogues).
+        if Live::is_familiar_option_plugin(class) {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.familiar_option_plugin(&p, &npc, class) {
                 self.inner.log_line(format!("{class} failed: {e:?}"));
             }
             self.inner.drain(&p);

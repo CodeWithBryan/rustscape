@@ -96,6 +96,7 @@ pub mod puro;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod shooting_star;
 pub mod skill_items;
 pub mod slayer_entrances;
 mod slots;
@@ -106,6 +107,7 @@ pub mod stalls;
 pub mod summoning;
 pub mod tracking;
 pub mod use_with;
+pub mod warriors_guild;
 pub mod withnpc;
 pub mod withobject;
 pub mod woodcutting;
@@ -861,8 +863,20 @@ impl Base for Ctx<'_> {
     fn equipment_locked(&mut self, player: &Node) -> Result<bool> {
         self.locked(player, action_locks::Kind::Equipment)
     }
-    fn equipment_lock_message(&mut self, _: &Node) -> Result<Option<String>> {
-        refused("Lock.getMessage (nothing in this world sets an equipment lock)")
+    fn equipment_lock_message(&mut self, player: &Node) -> Result<Option<String>> {
+        // `getEquipmentLock().getMessage()` (BarrelRoom's lock, the only
+        // one this world sets).
+        let p = self.player_of(player)?;
+        let lock = self
+            .0
+            .inner
+            .state
+            .locks(&p.0)
+            .map_err(err)?
+            .get(action_locks::Kind::Equipment);
+        Ok(lock
+            .and_then(|l| l.message())
+            .map(|m| String::from_utf16_lossy(&m)))
     }
     fn location(&mut self, player: &Node) -> Result<Option<[i32; 3]>> {
         let node = match player {
@@ -2112,6 +2126,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<altar::Pray>().is_some() {
             return self.0.altar_pray(p, n).map_err(lerr);
         }
+        // BoltPouchListener's "open" and "destroy" (super::skill_items).
+        if let Some(on) = f.value::<skill_items::PouchOn>() {
+            return self.0.pouch_on(*on, p, n).map_err(lerr);
+        }
         // BoneGrinderListener's "fill", "wind", "status" and "empty"
         // (super::skill_items).
         if let Some(on) = f.value::<skill_items::GrinderOn>() {
@@ -2185,6 +2203,18 @@ impl listeners::Context for Ctx<'_> {
         // ThievingListeners' "pickpocket" (super::pickpocket).
         if f.value::<pickpocket::Pickpocket>().is_some() {
             return self.0.pickpocket_option(p, n).map_err(lerr);
+        }
+        // WGuildListeners' defensive shield (super::warriors_guild).
+        if let Some(listener) = f.value::<warriors_guild::ShieldListener>() {
+            return self.0.wg_shield_listener(p, listener.0).map_err(lerr);
+        }
+        // DustHandListeners' "dust-hands" (super::warriors_guild).
+        if f.value::<warriors_guild::DustHands>().is_some() {
+            return self.0.wg_dust_hands(p, n).map_err(lerr);
+        }
+        // ShootingStarPlugin's listeners (super::shooting_star).
+        if let Some(on) = f.value::<shooting_star::StarOn>() {
+            return self.0.shooting_star_on(*on, p, n).map_err(lerr);
         }
         // ProspectListener's "prospect" (super::mining).
         if f.value::<mining::Prospect>().is_some() {

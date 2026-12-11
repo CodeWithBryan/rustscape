@@ -36,8 +36,18 @@ use std::{
 };
 use tokio::time::timeout;
 
+#[path = "live_world/familiar_dialogues.rs"]
+mod familiar_dialogues;
+#[path = "live_world/nechryael.rs"]
+mod nechryael;
+#[path = "live_world/npc_magic.rs"]
+mod npc_magic;
+#[path = "live_world/shooting_star.rs"]
+mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
+#[path = "live_world/warriors_guild.rs"]
+mod warriors_guild;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -1610,7 +1620,17 @@ async fn drive(
         f.write(Direction::ServerToClient, None, &mut wire).unwrap();
         hex(&wire)
     };
-    let mine: Vec<String> = one.frames.iter().map(wire).collect();
+    // ShootingStarPlugin.login's message: the trace's new character logs in
+    // before the world's first tick (no star yet), the live world has ticked
+    // and dropped one before this login, so its line is taken out of the
+    // native entries (docs/shooting-stars.md).
+    let star_message = hex(b"has just crashed near the ");
+    let mine: Vec<String> = one
+        .frames
+        .iter()
+        .map(wire)
+        .filter(|h| !h.contains(&star_message))
+        .collect();
     let mut removed: HashMap<&str, usize> = HashMap::new();
     let mut quest_tab = 0;
     // The ids (as written) of the varps the skipped quest tab entries set:
@@ -2013,6 +2033,16 @@ async fn drive(
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
+                "shootingstar" => shooting_star::shooting_star_scenario(address, saves).await,
+                "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
+                "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
+                "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "familiardialogues" => {
+                    familiar_dialogues::familiar_dialogues_scenario(address, saves).await
+                }
+                "carvedturnip" => familiar_dialogues::carved_turnip_scenario(address, saves).await,
+                "kittentalk" => familiar_dialogues::kitten_talk_scenario(address, saves).await,
+                "macawview" => familiar_dialogues::macaw_view_scenario(address, saves).await,
                 "digsite" => digsite_scenario(address, saves).await,
                 "agilitymore" => agility_more_parts(address, &saves.join("players")).await,
                 "zonedoor" => zone_door_part(address, &saves.join("players")).await,
@@ -2174,6 +2204,14 @@ async fn drive(
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     skill_items::skill_items_scenario(address, saves).await;
+    shooting_star::shooting_star_scenario(address, saves).await;
+    warriors_guild::warriors_guild_scenario(address, saves).await;
+    npc_magic::npc_magic_scenario(address, saves).await;
+    nechryael::nechryael_scenario(address, saves).await;
+    familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
+    familiar_dialogues::carved_turnip_scenario(address, saves).await;
+    familiar_dialogues::kitten_talk_scenario(address, saves).await;
+    familiar_dialogues::macaw_view_scenario(address, saves).await;
     digsite_scenario(address, saves).await;
     magic_scenario(address, saves).await;
     autocast_scenario(address, saves).await;

@@ -762,7 +762,7 @@ delay 0; Fruitfall's 8321 follows 8320 three ticks later), the owner's int attri
 `set_attribute_int`) and `shuffle_draw` (one draw of
 `Collections.shuffle`'s generator); `specials::constructed` runs a class's
 field initializers when the live world constructs it. `MacawDialogue` ("Interact": chat, `RemoteViewer`,
-withdraw) is refused with the other familiar dialogues. The live_world
+withdraw) is docs/summoning-dialogues.md. The live_world
 `familiardrops` scenario: Herbcall uses a scroll and drops a herb, a
 second cast within the minute is refused with the original's message and
 keeps the scroll; Fruitfall uses a scroll and a second cast within five
@@ -813,7 +813,7 @@ and `burden_remove` (the beast's container) and `bank_has_space`
 world's random) and `special_move_on_item` runs both classes (neither
 reads the item: the titan ships as from the tab's button, the graahk's
 cast fails). The graahk's "Interact" (`SpiritGraahkOptionPlugin` and
-`SpiritGraahkDialogue`) is refused with the other familiar dialogues.
+`SpiritGraahkDialogue`) is ported in docs/summoning-dialogues.md.
 The live_world `familiarkotlin` scenario (by Lumbridge's chickens):
 Essence Shipment banks 5 rune and 3 pure essence with the original's
 message and uses a scroll, a second cast is refused ("You have no
@@ -937,8 +937,9 @@ dialogue: Chat, Withdraw (the forager's interface) and Farming boost,
 `1 + static * 0.02` levels unless already boosted) unless 6872 has a
 dialogue; `live/familiars/compost.rs` is that native DialoguePlugin, and
 the familiar "interact" option opens a dialogue the interpreter holds for
-the familiar's id (the other familiars' "Interact" dialogues are still
-refused by name). The farming reads are `Live::familiar_patch`,
+the familiar's id (the dialogues of docs/summoning-dialogues.md are
+registered too; an id without a registered dialogue is still refused by
+name). The farming reads are `Live::familiar_patch`,
 `familiar_regrow`, `familiar_bin` and `familiar_bin_fill`
 (`live/items/farming.rs`), and `familiarManager.familiar is GiantEntNPC`
 / `is WolpertingerNPC` now read the summoned familiar's class, so
@@ -963,16 +964,19 @@ hit, and
 
 ## Not ported
 
-Here: the pets'
-dialogues (`KittenInteractDialogue` and the other "interact" dialogues),
-`FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
+Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
 of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
-not installed in the live world, docs/activities.md), the carved evil turnip
-listener, and every familiar class but the seventy-seven of `specials`
+not installed in the live world, docs/activities.md), and every familiar class but the seventy-seven of `specials`
 (summoning a pouch without a class, the phoenix's, answers `Invalid
 familiar`; `SpiritPengatriceNPC` is not `@Initializable` and is never
-scanned). Of the seventy-seven, the familiar dialogues ("Interact") but the
-compost mound's are still refused by name, as is `BeaverDialogue`. Of the eleven combat classes: the Wolf Whistle cutscene branches
+scanned). Of the seventy-seven, the "Interact" dialogues other than the compost
+mound's and those of docs/summoning-dialogues.md (the pets', the lava
+titan's, the kyatt's, the graahk's, `BeaverDialogue`, the macaw's
+`MacawDialogue` with `RemoteViewer`; the kitten's "interact-with"
+`KittenInteractDialogue` is there too, and the carved evil turnip listener
+is docs/carved-evil-turnip-listener.md) are every familiar dialogue the
+pinned source has; an "Interact" with no dialogue opens nothing, as there.
+Of the eleven combat classes: the Wolf Whistle cutscene branches
 (`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
 Howl's cutscene branch; "in-cutscene" is never set in this world: the
 cutscene's `stop` and the "wolf-dial" dialogue are refused by name),

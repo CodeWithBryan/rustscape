@@ -249,6 +249,7 @@ impl Live {
         // The cleared NPC object, and its hook map with it, is gone (node
         // identities are never reused: player_walk::State::allocate_node).
         self.inner.entity_hooks.remove(&node);
+        self.forget_npc_spells(node);
         Ok(())
     }
 
@@ -272,6 +273,26 @@ impl Live {
         Ok(npc)
     }
 
+    /// [`Live::npc_construct`] (`NPC.create`) for a non-respawning NPC that
+    /// only content keeps hold of once it is cleared (NechryaelBehavior's
+    /// death spawns): tracked in [`ContentWorld::transient_npcs`] like
+    /// [`Live::npc_new_transient`], so its actor, rows and AI go once
+    /// nothing outside it holds it any more.
+    ///
+    /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
+    pub fn npc_construct_transient(
+        &mut self,
+        id: i32,
+        location: Option<Location>,
+        direction: Option<Direction>,
+    ) -> npc_init::Result<NodeHandle> {
+        let npc = self.npc_construct(id, location, direction)?;
+        self.inner.npcs.release_root(npc.node);
+        let own = self.inner.state.handle_count(npc.node).saturating_sub(1);
+        self.content.transient_npcs.insert(npc.node, own);
+        Ok(npc)
+    }
+
     /// Removes the transient NPCs ([`ContentWorld::transient_npcs`]) that no
     /// handle outside their own actor holds any more: the actor and what
     /// the start-up, the renderer and combat keep of it. An initialised one
@@ -280,18 +301,51 @@ impl Live {
     ///
     /// [`ContentWorld::transient_npcs`]: super::content::ContentWorld::transient_npcs
     pub fn reclaim_transient_npcs(&mut self) {
-        let gone: Vec<Node> = self
+        let candidates: Vec<(Node, usize)> = self
             .content
             .transient_npcs
             .iter()
-            .filter(|(node, own)| {
-                // An initialised NPC's zone monitor (`Entity.zoneMonitor`,
-                // made by its first region move) holds it too.
-                let monitor = usize::from(self.regions.monitors.contains_key(node));
-                self.inner.state.handle_count(**node) <= **own + monitor
-            })
-            .map(|(node, _)| *node)
+            .map(|(node, own)| (*node, *own))
             .collect();
+        let mut gone = Vec::new();
+        for (node, own) in candidates {
+            // An initialised NPC's zone monitor (`Entity.zoneMonitor`,
+            // made by its first region move) holds it too.
+            let monitor = usize::from(self.regions.monitors.contains_key(&node));
+            if self.inner.state.handle_count(node) <= own + monitor {
+                gone.push(node);
+                continue;
+            }
+            // A cleared NPC that fought keeps itself through its own combat
+            // state (its combat pulse's entity and checks, its impact
+            // handler, its AI, masks, animator and damage log), which
+            // nothing else reaches. Once the NPC is inactive, its combat
+            // pulse has stopped and no death task of it is pending, that
+            // state is dropped (an entry is made again if anything asks
+            // for it); then it is counted again.
+            if self.inner.node_active(node) {
+                continue;
+            }
+            let combat = &mut self.inner.combat;
+            let fighting = combat
+                .entities
+                .get(&node)
+                .is_some_and(|e| crate::pulses::is_running_base(&e.handle));
+            let dying = combat.submitted.iter().any(|(_, s)| {
+                matches!(s, super::combat::Submitted::Death(task) if task.entity.node == node)
+            });
+            if fighting || dying {
+                continue;
+            }
+            let held = combat.entities.remove(&node).is_some()
+                | combat.ai.remove(&node).is_some()
+                | combat.npc_masks.remove(&node).is_some()
+                | combat.npc_animators.remove(&node).is_some()
+                | combat.death_logs.remove(&node).is_some();
+            if held && self.inner.state.handle_count(node) <= own + monitor {
+                gone.push(node);
+            }
+        }
         for node in gone {
             self.content.transient_npcs.remove(&node);
             self.regions.monitors.remove(&node);
@@ -303,6 +357,10 @@ impl Live {
             self.inner.combat.npc_masks.remove(&node);
             self.inner.combat.npc_animators.remove(&node);
             self.inner.combat.ai.remove(&node);
+            self.inner.combat.attrs.remove(&node);
+            self.inner.combat.armour.remove(&node);
+            self.inner.combat.touched.remove(&node);
+            self.inner.combat.chain_victims.remove(&node);
         }
     }
 
@@ -547,7 +605,11 @@ impl npc_init::Context for Runtime<'_> {
     }
     fn behavior_created(&mut self, node: Node) -> npc_init::Result<()> {
         self.live
-            .with_init(|i| npc_init::Context::behavior_created(i, node))
+            .with_init(|i| npc_init::Context::behavior_created(i, node))?;
+        // The behaviours the live world owns (super::nechryael's death spawn).
+        self.live
+            .live_behaviour_created(node)
+            .map_err(|e| npc_init::Error::Binding(format!("behavior.onCreation: {e:?}")))
     }
 }
 

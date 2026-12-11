@@ -20,7 +20,7 @@
 //! `world::player_managers::diary` (`isComplete`, `updateTask` with its
 //! messages and the diary tab's status lines). Everything that would run
 //! other content (banker and talk listeners, random event and holiday NPCs,
-//! barcrawl, gnome cooking, dark wizard spells, idle NPCs) refuses by name.
+//! barcrawl, gnome cooking, idle NPCs) refuses by name.
 use super::{P, combat::Attr, host::Live};
 use crate::{
     inventory::item::Item,
@@ -101,6 +101,11 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
+        // AnimatedArmour.handleTickActions (super::items::warriors_guild),
+        // then the NPC tick.
+        if let Some(result) = self.wg_armour_tick(npc) {
+            result?;
+        }
         if npc_class(self, npc.node()).is_none() {
             return self.npc_tick_of(npc);
         }
@@ -126,8 +131,12 @@ pub fn npc_finalize_death(
         }
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
-    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
     let (n, k) = (P(npc.clone()), P(killer.clone()));
+    // AnimatedArmour.finalizeDeath (super::items::warriors_guild).
+    if let Some(result) = live.wg_armour_death(&n, &k) {
+        return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
+    }
+    // AbyssalNPC.finalizeDeath (super::items::runecrafting).
     if live
         .abyssal_finalize_death(&n, &k)
         .map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?
@@ -169,6 +178,12 @@ pub fn on_impact(
     attacker: Option<&P>,
     state: &mut BattleState<Live>,
 ) -> crate::world::combat_swing::Result<()> {
+    // AnimatedArmour.onImpact (super::items::warriors_guild).
+    if live.wg_is_armour(victim) {
+        return live
+            .wg_armour_impact(victim, attacker, state)
+            .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
+    }
     if npc_class(live, victim.node()).is_none() {
         nb::combat::on_impact(live, victim, attacker, state)?;
         if live.slayer_class(victim) == Some(super::slayer::SlayerClass::Banshee) {
@@ -461,8 +476,23 @@ impl nc::Host for Classes<'_, '_> {
             now.wrapping_add(ticks);
         Ok(())
     }
-    fn set_combat_style(&mut self, _: &P, _: CombatStyle) -> nc::Result<()> {
-        refuse("combatPulse.setStyle from DarkWizardNPC (not registered)")
+    fn set_combat_style(&mut self, npc: &P, style: CombatStyle) -> nc::Result<()> {
+        // combatPulse.setStyle(style): the NPC's combat style.
+        use crate::definitions::property::{CombatStyle as S, Property};
+        let style = match style {
+            CombatStyle::Melee => S::Melee,
+            CombatStyle::Range => S::Range,
+            CombatStyle::Magic => S::Magic,
+        };
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?
+            .properties
+            .combat_style = Some(Property::CombatStyle(style));
+        Ok(())
     }
     fn set_combat_flags(&mut self, _: &P, _: &P) -> nc::Result<()> {
         refuse("combatPulse.setCombatFlags from an NPC class body (idle content)")
@@ -470,11 +500,33 @@ impl nc::Host for Classes<'_, '_> {
     fn combat_attack(&mut self, _: &P, _: Option<&P>) -> nc::Result<()> {
         refuse("combatPulse.attack from an NPC class body (idle content)")
     }
-    fn modern_spell(&mut self, _: i32) -> nc::Result<Option<Spell>> {
-        refuse("SpellBook.MODERN (spells are DarkWizardNPC's, not registered)")
+    fn modern_spell(&mut self, button: i32) -> nc::Result<Option<Spell>> {
+        // SpellBook.MODERN.getSpell(button): a combat spell, another
+        // registered spell, or null.
+        use crate::world::player_tabs::weapon::Lookup;
+        let book = crate::world::spells::SpellBook::Modern;
+        Ok(
+            match super::magic::autocast_lookup(book, button).map_err(bind)? {
+                Lookup::Combat(_) => Some(Spell::Combat(button)),
+                Lookup::Other => Some(Spell::Other),
+                Lookup::None => None,
+            },
+        )
     }
-    fn set_autocast_spell(&mut self, _: &P, _: Option<i32>) -> nc::Result<()> {
-        refuse("properties.setAutocastSpell (DarkWizardNPC, not registered)")
+    fn set_autocast_spell(&mut self, npc: &P, spell: Option<i32>) -> nc::Result<()> {
+        // properties.setAutocastSpell(spell).
+        let spell = spell.map(|button| {
+            crate::startup::npcs::NpcSpell::Book(crate::world::spells::SpellBook::Modern, button)
+        });
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?
+            .properties
+            .autocast = spell;
+        Ok(())
     }
     fn lifepoints(&mut self, entity: &P) -> nc::Result<i32> {
         crate::world::combat_swing::Host::lifepoints(self.live, entity).map_err(bind)

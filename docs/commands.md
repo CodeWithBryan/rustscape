@@ -172,12 +172,14 @@ three.
   Stats and Misc are native: docs/command-sets.md): Animation, Music
   (AudioCommandSet), Botting, Camera,
   CameraViewer, Config, Development, Fun, If, ModelViewer, Quest, Slayer,
-  MimeTestCommands and the commands of ShootingStarPlugin, ImplingController,
+  MimeTestCommands and the commands of ImplingController,
   LunarListeners, BloatedToadListeners, ElementalWorkshopQuest,
   RevenantController, GrandExchange, GraveController, Shops, GlobalChat,
   ConfigParser, AntiMacro, HolidayRandoms, AprilFoolsEvent, Giftmas and
   EasterEvent; the legacy MapDumpCommand, SimpleDumpingCommands and
-  VisualCommand `parse` bodies are `Host::legacy_parse`.
+  VisualCommand `parse` bodies are `Host::legacy_parse`. ShootingStarPlugin's
+  three bodies (`::tostar`, `::submit`, `::resetsprite`) are content too; the
+  live world runs them through `world::shooting_star` (docs/shooting-stars.md).
 - Not bound: the live world (world/live/commands.rs) installs the command
   handler but not quick chat or abuse reports, and refuses by name what
   docs/live-world.md lists. There and in any other world, the content services, the zone `parseCommand` hooks, PlayerMonitor, the

@@ -1019,6 +1019,13 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // StarChartOptions has no getDestination override.
+                super::scenery::SceneryPlugin::StarChart => return Ok(None),
+                // ShotPutRoom's handler's getDestination; DummyRoom and
+                // CyclopesRoom's handler have none.
+                super::scenery::SceneryPlugin::WarriorsGuild(room) => {
+                    return Ok(room.destination(&object.read()));
+                }
                 // DairyChurnOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
@@ -1027,6 +1034,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Obelisk => return Ok(None),
                 // SummoningTrainingRoom has no getDestination override.
                 super::scenery::SceneryPlugin::TrainingRoom => return Ok(None),
+                // SpiritKyattOptionPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::KyattOption => return Ok(None),
                 // BarbarianOutpostCourse.getDestination(node, n).
                 super::scenery::SceneryPlugin::Agility(
                     super::items::agility::CoursePlugin::Barbarian,

@@ -1323,7 +1323,7 @@ fn scanned_registration_matches_the_scan_order_case() {
     let mut w = World::new(&case);
     let mut registry: Registry<Class, N> = Registry::default();
     let done = listeners::register_scanned(&mut w, &mut registry, |_| true).unwrap();
-    assert_eq!(done.len(), 14);
+    assert_eq!(done.len(), 15);
     // Labels number objects in the order they are first shown; compare
     // without the numbers for the prototypes the scan never labels.
     let strip = |e: &Json| -> Json {
@@ -1405,5 +1405,5 @@ fn native_registrar_installs_the_functions() {
     assert_eq!(native.npc_handlers[0].0, 598);
     assert_eq!(native.npc_handlers[0].1, "option:hair-cut");
     assert_eq!(classes.for_id(520).unwrap().0, Class::Shop);
-    assert_eq!(classes.len(), 334);
+    assert_eq!(classes.len(), 339);
 }

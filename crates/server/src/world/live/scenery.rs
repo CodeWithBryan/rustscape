@@ -122,6 +122,10 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// StarChartPlugin's StarChartOptions (super::items::shooting_star).
+    StarChart,
+    /// The Warriors' Guild rooms' handlers (super::items::warriors_guild).
+    WarriorsGuild(super::items::warriors_guild::WgRoom),
     /// DairyChurnOptionPlugin (super::items::cooking_recipes).
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
@@ -140,6 +144,8 @@ pub enum SceneryPlugin {
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
     TrainingRoom,
+    /// SpiritKyattOptionPlugin's scenery options (super::familiars::dialogues).
+    KyattOption,
     /// HunterTracking's subclasses (super::items::tracking).
     Tracking(crate::world::hunter::tracking::Kind),
     /// PortalOptionPlugin (super::house).
@@ -182,6 +188,10 @@ impl SceneryPlugin {
             Self::SlayerEntrance(class) => class.class(),
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::StarChart => {
+                "content.global.activity.shootingstar.StarChartPlugin$StarChartOptions"
+            }
+            Self::WarriorsGuild(room) => room.class(),
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Patch(plugin) => plugin.class(),
@@ -191,6 +201,7 @@ impl SceneryPlugin {
             Self::Mta => crate::world::mta::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
+            Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
             Self::Tracking(kind) => crate::world::hunter::tracking::class_of(kind),
             Self::HousePortal => super::house::PORTAL_CLASS,
             Self::HouseBuild => super::furnish::BUILD_CLASS,
@@ -221,10 +232,13 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
@@ -263,10 +277,13 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Patch(_)
             | Self::Agility(_)
             | Self::Tracking(_)
@@ -305,6 +322,8 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Patch(_)
@@ -312,6 +331,7 @@ impl SceneryPlugin {
             | Self::Hunter
             | Self::Obelisk
             | Self::TrainingRoom
+            | Self::KyattOption
             | Self::Tracking(_)
             | Self::HousePortal
             | Self::HouseBuild
@@ -414,6 +434,15 @@ impl WalkHost<'_> {
             return Ok(SceneryPlugin::Oven);
         }
         if handler
+            .value::<super::items::shooting_star::StarChartOptions>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::StarChart);
+        }
+        if let Some(room) = handler.value::<super::items::warriors_guild::WgScenery>() {
+            return Ok(SceneryPlugin::WarriorsGuild(room.0));
+        }
+        if handler
             .value::<super::items::cooking_recipes::ChurnPlugin>()
             .is_some()
         {
@@ -457,6 +486,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::TrainingRoom);
+        }
+        if handler
+            .value::<super::familiars::dialogues::KyattPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::KyattOption);
         }
         if handler.value::<super::house::PortalPlugin>().is_some() {
             return Ok(SceneryPlugin::HousePortal);

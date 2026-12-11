@@ -612,6 +612,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
     live.install_summoning(enums.as_ref())?;
     live.install_training_room()?;
+    live.install_familiar_dialogues()?;
     live.install_crafting_leather()?;
     live.install_crafting_pottery()?;
     live.install_cooking_recipes()?;
@@ -644,6 +645,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // ImpBoxListener (an InteractionListener and InterfaceListener of the
     // contentInterfaces scan; items::imp_box).
     live.install_imp_box()?;
+    // BoltPouchListener and BoltPouchInterface (the contentInterfaces
+    // scan; items::skill_items).
+    live.install_bolt_pouch()?;
+    live.install_fur_clothing();
     // PitfallListeners (an InteractionListener of the contentInterfaces scan).
     live.install_pitfalls()?;
     // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
@@ -667,6 +672,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_storage()?;
     live.install_halls()?;
     live.install_benches()?;
+    // ShootingStarPlugin, StarSpriteDialogue and StarChartPlugin
+    // (items::shooting_star).
+    live.install_shooting_stars(constant_bool(&configuration, "SHOOTING_STAR_RING")?)?;
+    // The Warriors' Guild's rooms (items::warriors_guild).
+    live.install_warriors_guild()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()

@@ -55,6 +55,8 @@ impl Live {
             // super::super::slayer); task = Tasks.forId(id) (configure).
             let id = self.inner.npcs.rows.get(&node).map(|row| row.id)?;
             let behaviour = super::super::slayer::behaviour_for(id)
+                // NechryaelBehavior, DeathspawnBehavior (super::super::nechryael).
+                .or_else(|| super::super::nechryael::behaviour_for(id))
                 .or_else(|| {
                     // ImplingBehavior and ImplingSpawnerBehavior
                     // (super::super::items::implings).
