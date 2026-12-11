@@ -1881,6 +1881,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.chest_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // ArcheryCompetitionPulse (super::items::ranging_guild).
+            if let Some(result) = self.ranging_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // StallThiefPulse (super::items::stalls).
             if let Some(result) = self.stall_pulse_body(pulse) {
                 return result.map_err(fail);

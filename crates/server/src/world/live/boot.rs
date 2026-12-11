@@ -675,6 +675,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // The guild classes' scenery handlers and ChampionsGuildDoor's listener
     // (items::guild_doors): their keys and ids are no other content's.
     live.install_guild_doors()?;
+    live.install_ranging_guild()?;
     live.define_champions_guild_door()?;
     live.install_ingredients()?;
     live.install_slayer_entrances()?;

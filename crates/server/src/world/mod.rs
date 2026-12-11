@@ -136,6 +136,7 @@ pub mod prepared_masks;
 pub mod projectiles;
 pub mod quests;
 pub mod quick_chat;
+pub mod ranging_guild;
 pub mod rebuild;
 pub mod region;
 pub mod region_activity;

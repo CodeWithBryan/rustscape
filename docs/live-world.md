@@ -2012,9 +2012,16 @@ reach with `dev = false`.
   (every scenery 1530 too, an ordinary door away from the guild) and
   HeroGuildPlugin, and ChampionsGuildDoor's listener; the Mining Guild's
   dwarf (MiningGuildDwarf) and the core's SimpleDialoguePlugin (70099) are
-  registered dialogues. The Ranging Guild's targets and tower ladder are
-  refused by name; the classes' dialogues, NPC handlers and other plugins
-  are not installed.
+  registered dialogues. The Ranging Guild's targets and tower ladder run
+  RangingGuildPlugin's competition pulse and WarningInterface
+  (docs/ranging-guild.md); the other classes' dialogues, NPC handlers and
+  other plugins are not installed.
+  The Ranging Guild is installed (`items/ranging_guild.rs` over
+  `world/ranging_guild.rs`, docs/ranging-guild.md; the library is replayed
+  against the JVM corpus `fixtures/ranging-guild`, the live binding runs
+  live_world's `rangingguild`): RangingGuildPlugin's six dialogues, its
+  WarningInterface (564), the archery competition pulse and the ticket
+  exchange shop through the merchant's trade option.
   Raw ingredients are installed (`items/ingredients.rs` over
   `world/ingredients.rs`, docs/ingredients.md; the library is replayed
   against the JVM corpus `fixtures/ingredients`, the live binding is not):

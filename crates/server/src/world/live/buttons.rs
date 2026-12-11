@@ -325,6 +325,17 @@ impl interface_packets::Context for Buttons<'_> {
                 .agility_ticket_button(&Self::p(p), b.button)
                 .map_err(ui);
         }
+        // RangingGuildPlugin's WarningInterface on 564
+        // (super::items::ranging_guild).
+        if plugin
+            .value::<super::items::ranging_guild::WarningPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .ranging_warning_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // ElnockExchangeInterfaceHandler on 540 (super::ported).
         if plugin
             .value::<super::ported::ElnockExchangePlugin>()

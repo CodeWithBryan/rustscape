@@ -1470,6 +1470,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original RangingGuildPlugin (ranging-guild)"
+xtask = ["ranging-guild-oracle", "--check"]
+inputs = [
+  "oracle/ranging-guild/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ranging-guild/**",
+]
+
+[[check]]
 name = "Reproduce original SmokeDungeon (smoke-dungeon)"
 xtask = ["smoke-dungeon-oracle", "--check"]
 inputs = [

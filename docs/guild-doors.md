@@ -28,10 +28,11 @@ ladder open, is its own content-kit port (docs/mining-guild-dwarf.md).
   `handleDoor`, the ordinary door. Its main door is 15653.
 - The Cooking Guild door asks the Cooking level (`getLevel`, the dynamic one) first, then the worn items; "outside"
   is y <= 3443 for 2712 and x <= 3143 for the bank door 26810.
-- The registrations are the classes' only installed members: their dialogues (the master fisher, the Wizards'
-  Guild's NPCs, the Ranging Guild's NPCs, the Warriors' Guild's token claim), their NPC option handlers (462
-  "teleport", 4287 "claim-shield", the generic "claim-tokens"), RangingGuildPlugin's WarningInterface and
-  TowerArcher, and HeroGuildPlugin's JewelleryRechargePlugin are not installed: those keep the answers they had.
+- The registrations are the classes' only installed members here: their dialogues (the master fisher, the Wizards'
+  Guild's NPCs, the Warriors' Guild's token claim), their NPC option handlers (462 "teleport", 4287 "claim-shield",
+  the generic "claim-tokens") and HeroGuildPlugin's JewelleryRechargePlugin are not installed: those keep the
+  answers they had. RangingGuildPlugin's dialogues, WarningInterface, TowerArcher and archery competition pulse
+  are ported in `world::ranging_guild` (docs/ranging-guild.md).
 
 ## Evidence, and what it does not show
 
@@ -67,8 +68,9 @@ unlock over the zones' music player. `getDestination` runs in the walk host. The
 is now registered live (world/live/ported/mod.rs), so ChampionsGuildDoor's and CowMilkingPlugin's "steal-cowbell"
 messages open.
 
-Refused by name: the Ranging Guild's targets (`Player.getArcheryTargets`, the archery competition) and its tower
-ladder 2511 (WarningInterface 564 and the TowerArcher), and a dialogue key with no ported plugin.
+The Ranging Guild's targets read the profile's archery targets and start the competition pulse, and its tower
+ladder 2511 sets the "ladder" attribute and opens WarningInterface 564 (both in world/live/items/ranging_guild.rs,
+docs/ranging-guild.md). Refused by name: a dialogue key with no ported plugin.
 
 live_world `guilddoors` (coded): below the requirement `minelow` (the dwarf's "Sorry, but you need level 60 Mining
 to go in there."), `cooklow`, `fishlow`, `rangelow`, `wizlow`, `warlow`, `herolow` (hasRequirement's message) and
@@ -76,4 +78,5 @@ to go in there."), `cooklow`, `fishlow`, `rangelow`, `wizlow`, `warlow`, `herolo
 `minehigh` climbs down to 3021, 9739, `cookhat` (Cooking 32, chef's hat), `fishhigh`, `rangehigh` (to 2659, 3437),
 `wizhigh`, `warhigh` (Attack 99) and `champin` (from inside) walk through. No live check covers the Heroes' Guild
 with the quest done, the bank door 26810, the Wizards' Guild ladder and zombie gates, the other 1530 doors, the
-Ranging Guild's ladders or a guild left from inside except the Champions'.
+Ranging Guild's ladders (live_world `rangingguild` covers the tower ladder) or a guild left from inside except
+the Champions'.

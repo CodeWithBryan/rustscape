@@ -121,6 +121,8 @@ pub struct Round {
     pub milking: super::items::milking::MilkingWorld,
     /// ThievableChestPlugin and its trap pulse (super::items::chests).
     pub chests: super::items::chests::ChestWorld,
+    /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
+    pub ranging: super::items::ranging_guild::RangingWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
@@ -201,6 +203,12 @@ impl super::host::Live {
             *owner != node
         });
         self.walk.hunter.pulses.retain(|(handle, owner, _)| {
+            if *owner == node {
+                crate::pulses::stop_base(handle);
+            }
+            *owner != node
+        });
+        self.round.ranging.pulses.retain(|(handle, owner, _)| {
             if *owner == node {
                 crate::pulses::stop_base(handle);
             }

@@ -42,6 +42,8 @@ mod familiar_dialogues;
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/ranging_guild.rs"]
+mod ranging_guild;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
 
@@ -2021,6 +2023,7 @@ async fn drive(
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2187,6 +2190,7 @@ async fn drive(
     skill_items::skill_items_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
+    ranging_guild::ranging_guild_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;
