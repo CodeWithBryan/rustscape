@@ -28,6 +28,8 @@ public final class Oracle {
         JSONParser parser = new JSONParser();
         new ModernListeners().defineListeners();
         new content.global.skill.magic.lunar.LunarListeners().defineListeners();
+        // MTAListeners.kt's spell listener: the playground's alchemy on the arena's five items.
+        new content.minigame.mta.MTASpellListeners().defineListeners();
         // The standard book's MagicSpell plugins register themselves (each class's newInstance), and
         // BoltEnchantingInterface its component (ComponentDefinition.put).
         new content.minigame.mta.EnchantSpell().newInstance(null);
@@ -70,6 +72,10 @@ public final class Oracle {
         W.others.clear();
         W.lambdas.clear();
         W.dialogue = null;
+        W.destination = null;
+        Object free = W.state.get("free");
+        content.minigame.mta.impl.AlchemistZone.freeConvert =
+                free == null ? null : content.minigame.mta.impl.AlchemistZone.AlchemistItem.valueOf((String) free);
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -183,6 +189,19 @@ public final class Oracle {
             }
             case "swapHandle":
                 return W.dialogue.handle(((Number) op.get("iface")).intValue(), ((Number) op.get("button")).intValue());
+            case "mazeListeners":
+                // MTAListeners.defineListeners: the maze guardian's talk-to and its destination.
+                W.registrations = new JSONArray();
+                new content.minigame.mta.MTAListeners().defineListeners();
+                return W.registrations;
+            case "mazeTalk": {
+                new content.minigame.mta.MTAListeners().defineListeners();
+                Node npc = node(op.get("node"));
+                return W.interactions.get(npc.getId()).invoke(PLAYER, npc);
+            }
+            case "mazeDest":
+                new content.minigame.mta.MTAListeners().defineListeners();
+                return W.destination.invoke(PLAYER, node(op.get("node"))).json();
             case "altar":
                 new content.global.skill.magic.MagicAltarListener().defineListeners();
                 return W.interaction.invoke(PLAYER, node(op.get("node")));

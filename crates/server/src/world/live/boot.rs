@@ -454,6 +454,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
         quest_scripts: Vec::new(),
@@ -523,6 +524,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             pyramid: Default::default(),
             brim: Default::default(),
             hunter: Default::default(),
+            mta_installed: false,
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -643,6 +645,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // ImpBoxListener (an InteractionListener and InterfaceListener of the
     // contentInterfaces scan; items::imp_box).
     live.install_imp_box()?;
+    // BoltPouchListener and BoltPouchInterface (the contentInterfaces
+    // scan; items::skill_items).
+    live.install_bolt_pouch()?;
+    live.install_fur_clothing();
     // PitfallListeners (an InteractionListener of the contentInterfaces scan).
     live.install_pitfalls()?;
     // CommonKebbitEast and PolarKebbitHunting (HunterTracking plugins).
@@ -666,6 +672,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_storage()?;
     live.install_halls()?;
     live.install_benches()?;
+    // ShootingStarPlugin, StarSpriteDialogue and StarChartPlugin
+    // (items::shooting_star).
+    live.install_shooting_stars(constant_bool(&configuration, "SHOOTING_STAR_RING")?)?;
+    // The Warriors' Guild's rooms (items::warriors_guild).
+    live.install_warriors_guild()?;
     live.round.runecrafting.formula_revision =
         configuration.constants()["RUNECRAFTING_FORMULA_REVISION"]
             .as_i64()
@@ -682,6 +693,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
     live.install_smoke_dungeon()?;
+    live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;

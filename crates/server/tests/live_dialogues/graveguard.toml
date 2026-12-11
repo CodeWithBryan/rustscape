@@ -1,0 +1,43 @@
+# The Graveyard Guardian (3101, GraveyardGuardianDialogue in
+# world/content/minigame, docs/mta-dialogues.md), in the Creature
+# Graveyard: the greeting, the menu, "What are the rewards?" back to the menu,
+# then "Thanks, bye!".
+npc = 3101
+at = [3364, 9646, 1]
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What do I have to do in this room?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What are the rewards?"
+expect = "What are the rewards?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "bananas spell and you will get Graveyard Pizazz Points"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "to help you in your future spell casting."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thanks, bye!"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Thanks, bye!"
+expect = "Thanks, bye!"
+chatbox = 64

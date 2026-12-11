@@ -124,6 +124,10 @@ pub enum SceneryPlugin {
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
     Oven,
+    /// StarChartPlugin's StarChartOptions (super::items::shooting_star).
+    StarChart,
+    /// The Warriors' Guild rooms' handlers (super::items::warriors_guild).
+    WarriorsGuild(super::items::warriors_guild::WgRoom),
     /// DairyChurnOptionPlugin (super::items::cooking_recipes).
     Churn,
     /// WeaveOptionPlugin (super::items::crafting_weaving).
@@ -136,6 +140,8 @@ pub enum SceneryPlugin {
     Hunter,
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
+    /// MageTrainingArenaPlugin (super::items::mta).
+    Mta,
     /// ObeliskOptionPlugin (super::items::summoning).
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
@@ -185,12 +191,17 @@ impl SceneryPlugin {
             Self::SlayerEntrance(class) => class.class(),
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
+            Self::StarChart => {
+                "content.global.activity.shootingstar.StarChartPlugin$StarChartOptions"
+            }
+            Self::WarriorsGuild(room) => room.class(),
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
             Self::Loom => crate::world::crafting_weaving::PLUGIN_CLASS,
             Self::Patch(plugin) => plugin.class(),
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
+            Self::Mta => crate::world::mta::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
@@ -225,6 +236,8 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -248,6 +261,8 @@ impl SceneryPlugin {
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
+            // MageTrainingArenaPlugin.isWalk(): false.
+            Self::Mta => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -267,6 +282,8 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Obelisk
@@ -290,6 +307,8 @@ impl SceneryPlugin {
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
+            // MageTrainingArenaPlugin.isWalk(player, node): not a GroundItem.
+            Self::Mta => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -309,6 +328,8 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::Wheel
             | Self::Oven
+            | Self::StarChart
+            | Self::WarriorsGuild(_)
             | Self::Churn
             | Self::Loom
             | Self::Patch(_)
@@ -330,6 +351,7 @@ impl SceneryPlugin {
             | Self::HouseStorage
             | Self::HouseBenches => true,
             Self::Runecrafting => true,
+            Self::Mta => true,
         }
     }
 }
@@ -424,6 +446,15 @@ impl WalkHost<'_> {
             return Ok(SceneryPlugin::Oven);
         }
         if handler
+            .value::<super::items::shooting_star::StarChartOptions>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::StarChart);
+        }
+        if let Some(room) = handler.value::<super::items::warriors_guild::WgScenery>() {
+            return Ok(SceneryPlugin::WarriorsGuild(room.0));
+        }
+        if handler
             .value::<super::items::cooking_recipes::ChurnPlugin>()
             .is_some()
         {
@@ -452,6 +483,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Runecrafting);
+        }
+        if handler.value::<super::items::mta::MtaPlugin>().is_some() {
+            return Ok(SceneryPlugin::Mta);
         }
         if handler
             .value::<super::items::summoning::ObeliskPlugin>()

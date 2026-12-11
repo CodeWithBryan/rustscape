@@ -30,6 +30,8 @@ public final class Location extends core.game.node.Node {
         if (other.z != z) return false;
         return getDistance(this, other) <= dist;
     }
+    /** transform(direction, steps), as Location.kt defines it (MTAListeners' destination). */
+    public Location transform(Direction dir, int steps) { return new Location(x + dir.getStepX() * steps, y + dir.getStepY() * steps, z); }
     public Location transform(int diffX, int diffY, int z) { return new Location(x + diffX, y + diffY, (this.z + z) % 4); }
     @SuppressWarnings("unchecked")
     public JSONArray json() { JSONArray a = new JSONArray(); a.add(x); a.add(y); a.add(z); return a; }
