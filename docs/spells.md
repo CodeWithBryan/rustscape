@@ -688,10 +688,11 @@ of item 2407 when the class scan names it), Ahab's beer (the ground item
 1917 at 3049,3257) and the Bounty Hunter extension (no port, so no player
 carries it: the locate spell answers "You can only use this spell in the
 Bounty Hunter craters."). Refused by name: `PlayerMonitor.log` (the
-enchant's slot-replacement alert), the Telekinetic Theatre's statue (its
-zone is not registered), the Enchantment Chamber's shapes and points when
+enchant's slot-replacement alert), the Telekinetic Theatre's statue move
+and the Enchantment Chamber's shapes and points when
 MageTrainingArenaPlugin is not installed (when it is, they are the
-arena's statics and `increment_points`, docs/mta.md), Ahab's
+arena's statics, `increment_points` and `Live::mta_move_statue`,
+docs/mta.md), Ahab's
 dialogue, and the bounty services after the extension (never reached).
 
 The live_world scenarios: `enchant` (a sapphire ring to a ring of recoil,
@@ -827,8 +828,8 @@ order, not `Container.remove` itself, which the inventory port covers.
 The house teleport's player-owned house
 (`HouseManager`: refused by name in the live world); a listener's
 movement pulse to a node other than scenery, a player or an NPC (none
-registers one); the Telekinetic Theatre's statue (and the Enchantment
-Chamber's shapes and points without the arena installed) and Ahab's
+registers one); the Telekinetic Theatre's statue move and the Enchantment
+Chamber's shapes and points without the arena installed, and Ahab's
 dialogue in the live world (refused by name); NPC Contact's
 Bert (`BertNPCContactDialogueFile`: The Hand in the Sand and `ServerStore`'s
 daily sand) and Larry (`LarryHandler`: Penguin Hide and Seek's

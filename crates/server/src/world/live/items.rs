@@ -1237,18 +1237,18 @@ impl item_option::Context for Ctx<'_> {
             // MageTrainingArenaPlugin.handle(player, node, option)
             // (super::items::mta): the progress hat, the theatre's statue.
             let p = self.player_of(player)?;
-            let (id, at, ground) = match node {
-                Node::Item(item) => (item.read().id(), [0; 3], false),
+            let (id, at, ground, item) = match node {
+                Node::Item(item) => (item.read().id(), [0; 3], false, Some(item.clone())),
                 Node::Ground(g) => {
                     let g = g.read();
                     let at = g.location.as_ref().ok_or(Error::Null)?.coordinates();
-                    (g.item.read().id(), at, true)
+                    (g.item.read().id(), at, true, None)
                 }
                 _ => return Err(Error::Cast),
             };
             return self
                 .0
-                .mta_handle(&p, id, at, ground, option)
+                .mta_handle_node(&p, id, at, ground, option, item.map(mta::OptionNode::Item))
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_swamp_toad_plugin(&h) {

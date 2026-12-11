@@ -17,7 +17,7 @@ pub const NPC_3098: i32 = 3098;
 pub const PORT: content::Port = content::Port {
     class: "content.minigame.mta.TelekineticGuardianDialogue",
     topic: "telekinetic-guardian-dialogue",
-    live: false,
+    live: true,
 };
 /// MageTrainingArenaPlugin's `newInstance` defines it (`ClassScanner.definePlugins`).
 pub const DEFINED_BY: &str = "content.minigame.mta.MageTrainingArenaPlugin";

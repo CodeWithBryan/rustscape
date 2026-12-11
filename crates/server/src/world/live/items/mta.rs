@@ -25,10 +25,18 @@
 //! `MTAShop` is the shop's own Component(197) with [`ShopPlugin`] and
 //! [`ShopClose`], its points and restock pulses on the content tick.
 //!
-//! Refused by name: the Telekinetic Theatre (its `configure` builds a
-//! dynamic copy of region 13463 at install, skipped here; its portal,
-//! statue and guardian, `getZone`/`setUp`), `MTAZone.canRequest` (no request asks a zone here). The
-//! binding has no JVM corpus of its own (the library's is fixtures/mta).
+//! The Telekinetic Theatre: each `configure` is a `DynamicRegion.create`
+//! of 13463 (the static ZONE's at install, then one per player's
+//! `setZone`) with a MapZone of its own on the copy's region; the zone
+//! objects are `MtaWorld::theatres`, the statue a private ground item
+//! (`Grounds::mta_statues`), its mover a `Pulse(1, player)` on the content
+//! tick.
+//!
+//! The dialogues `handle` opens with its node (the hat's "destroy", the
+//! maze guardian's talk-to) get the option's node ([`OptionNode`]).
+//!
+//! Refused by name: `MTAZone.canRequest` (no request asks a zone here). The binding has no
+//! JVM corpus of its own (the library's is fixtures/mta).
 use super::super::{P, combat::Attr, host::Live};
 use crate::{
     definitions::{item::Shared, option_handler, property::Property},
@@ -108,6 +116,89 @@ pub struct MtaWorld {
     /// The shop's restock pulse (`Pulse(100)`, submitted at install): the
     /// ticks it has counted.
     pub restock_ticks: i32,
+    /// Each player's TelekineticZone (the "tele-zone" attribute's object).
+    pub theatres: HashMap<usize, telekinetic::Theatre<GroundRef, usize>>,
+    /// Each player's latest theatre zone (registered on its region).
+    pub theatre_zones: HashMap<usize, Zone<Live>>,
+    /// The statue movers (`Pulse(1, player)`): the player, the direction
+    /// and the tick of the next pulse.
+    pub movers: Vec<(usize, telekinetic::Dir, i32)>,
+    /// The node of the option `MageTrainingArenaPlugin.handle` is running
+    /// (the hat's inventory item, the maze guardian), passed on to the
+    /// dialogue it opens with its node.
+    pub option_node: Option<OptionNode>,
+}
+
+/// The node of a running `MageTrainingArenaPlugin.handle`.
+#[derive(Clone)]
+pub enum OptionNode {
+    Item(crate::inventory::item::Handle),
+    Npc(P),
+}
+
+/// `String.hashCode()`.
+fn java_hash(s: &str) -> i32 {
+    s.encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+}
+
+/// The theatre's `DynamicRegion.create(13463)` services: region 13463
+/// holds no NPC and a new copy no player, so only the error log is reached.
+#[derive(Default)]
+struct TheatreBuild {
+    log: Vec<String>,
+}
+impl<A: crate::world::scene::Assets> crate::world::dynamic_region::Build<A> for TheatreBuild {
+    fn update_scene_graph(
+        &mut self,
+        _: &mut crate::world::scene::Scene<A>,
+        _: &NodeHandle,
+    ) -> zones::Result<()> {
+        Err(zones::Error::Binding(
+            "a new theatre region holds no player".into(),
+        ))
+    }
+    fn npc_location(
+        &mut self,
+        _: &mut crate::world::scene::Scene<A>,
+        _: &NodeHandle,
+    ) -> zones::Result<Location> {
+        Err(zones::Error::Binding("region 13463 holds no NPC".into()))
+    }
+    fn copy_npc(
+        &mut self,
+        _: &mut crate::world::scene::Scene<A>,
+        _: &NodeHandle,
+        _: Location,
+    ) -> zones::Result<()> {
+        Err(zones::Error::Binding("region 13463 holds no NPC".into()))
+    }
+    fn log_error(
+        &mut self,
+        _: &mut crate::world::scene::Scene<A>,
+        message: &str,
+    ) -> zones::Result<()> {
+        self.log.push(format!("DynamicRegion ERR {message}"));
+        Ok(())
+    }
+}
+
+/// TelekineticZone.win's DialogueAction: the five-maze message.
+struct WinAction;
+impl crate::world::dialogue::DialogueAction<Live> for WinAction {
+    fn handle(
+        &self,
+        live: &mut Live,
+        player: &NodeHandle,
+        _: i32,
+    ) -> crate::world::dialogue::Result<()> {
+        let done = telekinetic::win_action(&mut Arena { live }, &player.node);
+        live.inner.drain(&P(player.clone()));
+        done.map_err(|e| crate::world::dialogue::Error::Binding(format!("{e:?}")))
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
 /// `MTAShop$MTAShopPlugin` on the shop's component.
@@ -318,11 +409,19 @@ impl Host for Arena<'_> {
                 DArg::Bool(b) => Arg::Bool(*b),
                 // The plugin object itself: its class simple name.
                 DArg::Plugin => Arg::Other("MageTrainingArenaPlugin"),
-                DArg::Node(_) => {
-                    return refuse(
-                        "MageTrainingArenaPlugin's dialogue with its node (the hat's destroy, the maze guardian)",
-                    );
-                }
+                // The option's node itself: the hat (an Item) or the
+                // maze guardian (an NPC).
+                DArg::Node(id) => match self.live.round.mta.option_node.clone() {
+                    Some(OptionNode::Item(item)) if item.read().id() == *id => {
+                        crate::world::content::java_plugin::item_value::<Live>(item)
+                    }
+                    Some(OptionNode::Npc(npc)) => Arg::Npc(npc),
+                    _ => {
+                        return refuse(&format!(
+                            "MageTrainingArenaPlugin's dialogue with a node of {id} it was not handed"
+                        ));
+                    }
+                },
             });
         }
         let interpreter = self.live.interpreter_of(&p);
@@ -334,8 +433,12 @@ impl Host for Arena<'_> {
         let p = self.p(p)?;
         Ok(self.live.has_dialogue(&p))
     }
-    fn add_win_action(&mut self, _: &usize) -> Result<()> {
-        refuse("TelekineticZone.win (the Telekinetic Theatre)")
+    fn add_win_action(&mut self, p: &usize) -> Result<()> {
+        // player.getDialogueInterpreter().addAction(new DialogueAction() {..}).
+        let p = self.p(p)?;
+        let action: crate::world::dialogue::Action<Live> = std::sync::Arc::new(WinAction);
+        self.live.interpreter_of(&p).add_action(Some(action));
+        Ok(())
     }
     fn message(&mut self, p: &usize, text: &str) -> Result<()> {
         let p = self.p(p)?;
@@ -632,8 +735,25 @@ impl Host for Arena<'_> {
             })
             .map(|n| n.node))
     }
-    fn spawn_npc(&mut self, _: i32, _: Loc, _: bool) -> Result<usize> {
-        refuse("NPC.create in the Telekinetic Theatre")
+    fn spawn_npc(&mut self, id: i32, at: Loc, walks: bool) -> Result<usize> {
+        // NPC.create(id, location)[, setWalks(true)], init().
+        let npc = self
+            .live
+            .npc_construct(id, Some(location(at)), None)
+            .map_err(fail)?;
+        if walks {
+            let brain = self
+                .live
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node)
+                .map(|row| row.brain.clone())
+                .ok_or(Error::Null)?;
+            brain.fields.write().walks = true;
+        }
+        self.live.npc_init(npc.node).map_err(fail)?;
+        Ok(npc.node)
     }
     fn clear_npc(&mut self, n: &usize) -> Result<()> {
         let handle = self.live.inner.state.retain_node(*n).map_err(fail)?;
@@ -762,21 +882,73 @@ impl Host for Arena<'_> {
         Ok(self.live.round.mta.spawns.entry(name).or_insert(None))
     }
 
-    fn theatre(&mut self, _: &usize) -> Result<Option<telekinetic::Theatre<GroundRef, usize>>> {
-        refuse("TelekineticZone.getZone (the Telekinetic Theatre)")
+    fn theatre(&mut self, p: &usize) -> Result<Option<telekinetic::Theatre<GroundRef, usize>>> {
+        // player.getAttribute("tele-zone", null).
+        Ok(self.live.round.mta.theatres.get(p).cloned())
     }
     fn set_theatre(
         &mut self,
-        _: &usize,
-        _: Option<telekinetic::Theatre<GroundRef, usize>>,
+        p: &usize,
+        zone: Option<telekinetic::Theatre<GroundRef, usize>>,
     ) -> Result<()> {
-        refuse("TelekineticZone.setZone (the Telekinetic Theatre)")
+        match zone {
+            Some(zone) => {
+                self.live.round.mta.theatres.insert(*p, zone);
+            }
+            None => {
+                self.live.round.mta.theatres.remove(p);
+            }
+        }
+        Ok(())
     }
-    fn theatre_region(&mut self, _: Option<&usize>) -> Result<Loc> {
-        refuse("TelekineticZone's DynamicRegion.create(13463) (the Telekinetic Theatre)")
+    fn theatre_region(&mut self, owner: Option<&usize>) -> Result<Loc> {
+        // configure(): setUid(getName().hashCode()), DynamicRegion.create(13463),
+        // the base at its south-west corner, registerRegion(region.getId()).
+        let zone = Zone::new(
+            Some(telekinetic::NAME),
+            false,
+            &[Restriction::RandomEvents, Restriction::Followers],
+            MtaArea(Room::Telekinetic),
+        );
+        zone.set_zone_type(1);
+        zone.set_uid(java_hash(telekinetic::NAME));
+        let mut build = TheatreBuild::default();
+        let region = {
+            let walk = &mut self.live.walk;
+            let mut world = walk.scene.context(&mut walk.maps);
+            crate::world::dynamic_region::create(&mut world, &mut build, telekinetic::REGION)
+        };
+        for line in build.log {
+            self.live.inner.log_line(line);
+        }
+        let region = region.map_err(fail)?;
+        let borders = crate::world::dynamic_region::borders(&region)
+            .map_err(fail)?
+            .ok_or(Error::Null)?;
+        let (x, y) = (borders.south_west_x(), borders.south_west_y());
+        let id = region.read().id();
+        zone.register_region(self.live, id).map_err(fail)?;
+        self.live.walk.mta_theatres.insert(id);
+        if let Some(owner) = owner {
+            self.live.round.mta.theatre_zones.insert(*owner, zone);
+        }
+        Ok([x, y, 0])
     }
-    fn statue_new(&mut self, _: &usize, _: Loc) -> Result<GroundRef> {
-        refuse("TelekineticZone's statue (the Telekinetic Theatre)")
+    fn statue_new(&mut self, p: &usize, at: Loc) -> Result<GroundRef> {
+        // new GroundItem(new Item(STATUE), location, player) { isActive:
+        // !isRemoved() }.
+        let player = self.p(p)?;
+        let item = self.native_item(telekinetic::STATUE, 1);
+        let g = crate::world::ground_item::construct(
+            self.live,
+            &item,
+            Some(location(at)),
+            200,
+            Some(player.0.clone()),
+        )
+        .map_err(fail)?;
+        self.live.walk.ground.mta_statues.push(g.clone());
+        Ok(GroundRef(g))
     }
     fn ground_location(&mut self, g: &GroundRef) -> Result<Loc> {
         g.0.read()
@@ -785,14 +957,65 @@ impl Host for Arena<'_> {
             .map(|l| l.coordinates())
             .ok_or(Error::Null)
     }
-    fn find_path(&mut self, _: Loc, _: Loc) -> Result<(bool, bool, i32)> {
-        refuse("Pathfinder.find for the Telekinetic Theatre's statue")
+    fn find_path(&mut self, from: Loc, to: Loc) -> Result<(bool, bool, i32)> {
+        // Pathfinder.find(start, end): the smart finder for a size-1 mover.
+        let path = self
+            .live
+            .with_walk(|world| world.find_between(location(from), location(to), 1))
+            .map_err(fail)?;
+        Ok((path.successful, path.move_near, path.points.len() as i32))
     }
-    fn submit_mover(&mut self, _: &usize, _: telekinetic::Dir) -> Result<()> {
-        refuse("TelekineticZone's statue mover (the Telekinetic Theatre)")
+    fn submit_mover(&mut self, p: &usize, dir: telekinetic::Dir) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(1, player) {..}): its first
+        // pulse() a tick later (`mta_tick`).
+        let due = self.live.inner.ticks.wrapping_add(1);
+        self.live.round.mta.movers.push((*p, dir, due));
+        Ok(())
     }
-    fn camera(&mut self, _: &usize, _: mta::Camera, _: [i32; 5]) -> Result<()> {
-        refuse("TelekineticZone's camera (the Telekinetic Theatre)")
+    fn camera(&mut self, p: &usize, kind: mta::Camera, args: [i32; 5]) -> Result<()> {
+        use crate::world::command_packets as packets;
+        let p = self.p(p)?;
+        let kind = match kind {
+            mta::Camera::Position => packets::CameraType::Position,
+            mta::Camera::Rotation => packets::CameraType::Rotation,
+            mta::Camera::Reset => packets::CameraType::Reset,
+        };
+        let counter = self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .manager()
+            .packet_count(1);
+        let last_scene = self
+            .live
+            .inner
+            .state
+            .actor(p.node())
+            .map_err(fail)?
+            .queue
+            .state
+            .read()
+            .entity
+            .last_scene
+            .as_ref()
+            .map(Location::coordinates);
+        let [x, y, height, speed, zoom_speed] = args;
+        let frame = packets::camera(
+            packets::Camera {
+                kind,
+                x,
+                y,
+                height,
+                speed,
+                zoom_speed,
+            },
+            counter,
+            last_scene,
+        )
+        .map_err(fail)?;
+        self.live.inner.queue_native(&p, frame);
+        Ok(())
     }
 }
 
@@ -863,7 +1086,15 @@ impl zones::Behavior<Live> for MtaArea {
             Room::Alchemist => alchemist::leave(&mut h, &p, logout),
             Room::Enchanting => enchanting::leave(&mut h, &p, logout),
             Room::Graveyard => graveyard::leave(&mut h, &p, logout),
-            Room::Telekinetic => telekinetic::leave(&mut h, &p, logout),
+            Room::Telekinetic => {
+                let left = telekinetic::leave(&mut h, &p, logout);
+                if logout {
+                    // The "tele-zone" attribute is not saved.
+                    h.live.round.mta.theatres.remove(&p);
+                    h.live.round.mta.theatre_zones.remove(&p);
+                }
+                left
+            }
         }
         .map_err(zerr)
     }
@@ -946,8 +1177,10 @@ impl Live {
                     self.put_content_npc_handler(id, key, mta::PLUGIN_CLASS);
                 }
                 mta::Install::Configure(Type::Telekinetic) => {
-                    // The static theatre's region copy: skipped (see the
-                    // module).
+                    // The static ZONE's configure(): a copy of 13463 of its
+                    // own (no player's).
+                    telekinetic::configure_static(&mut Arena { live: self })
+                        .map_err(|e| err(&e))?;
                 }
                 mta::Install::Configure(t) => {
                     let zone = self
@@ -983,18 +1216,29 @@ impl Live {
         ground: bool,
         option: &str,
     ) -> Result<bool> {
-        if id == telekinetic::STATUE || Type::for_id(id) == Some(Type::Telekinetic) {
-            return refuse(&format!(
-                "MageTrainingArenaPlugin's '{option}' on {id} (the Telekinetic Theatre)"
-            ));
-        }
+        self.mta_handle_node(p, id, at, ground, option, None)
+    }
+
+    /// [`Live::mta_handle`] with the option's node (an inventory item or
+    /// an NPC), for the dialogues `handle` opens with it.
+    pub fn mta_handle_node(
+        &mut self,
+        p: &P,
+        id: i32,
+        at: Loc,
+        ground: bool,
+        option: &str,
+        option_node: Option<OptionNode>,
+    ) -> Result<bool> {
         let node = mta::Node {
             id,
             location: at,
             ground,
         };
+        let outer = std::mem::replace(&mut self.round.mta.option_node, option_node);
         let mut h = Arena { live: self };
         let handled = mta::handle(&mut h, &p.node(), &node, option);
+        self.round.mta.option_node = outer;
         self.inner.drain(p);
         handled
     }
@@ -1019,7 +1263,7 @@ impl Live {
             Room::Alchemist => alchemist::interact(&mut h, &node, id, name, option, scenery),
             Room::Enchanting => enchanting::interact(&mut h, &node, id),
             Room::Graveyard => graveyard::interact(&mut h, &node, id, scenery),
-            Room::Telekinetic => refuse("TelekineticZone.interact (the Telekinetic Theatre)"),
+            Room::Telekinetic => telekinetic::interact(&mut h, &node, id),
         };
         self.inner.drain(p);
         taken
@@ -1032,6 +1276,39 @@ impl Live {
             return None;
         }
         room_of_class(class)
+    }
+
+    /// TelekineticGrabSpell's `TelekineticZone.getZone(player).moveStatue()`.
+    pub fn mta_move_statue(&mut self, p: &P) -> Result<()> {
+        let mut h = Arena { live: self };
+        let node = p.node();
+        let moved = (|| {
+            let mut zone = telekinetic::get_zone(&mut h, &node)?;
+            telekinetic::move_statue(&mut h, &node, &mut zone)?;
+            h.set_theatre(&node, Some(zone))
+        })();
+        self.inner.drain(p);
+        moved
+    }
+
+    /// MazeGuardianDialogue's `TelekineticZone.getZone(player)`.
+    pub fn mta_theatre_zone(&mut self, p: &P) -> Result<()> {
+        let zone = telekinetic::get_zone(&mut Arena { live: self }, &p.node()).map(drop);
+        self.inner.drain(p);
+        zone
+    }
+
+    /// MazeGuardianDialogue's `TelekineticZone.getZone(player).setUp()`.
+    pub fn mta_theatre_set_up(&mut self, p: &P) -> Result<()> {
+        let mut h = Arena { live: self };
+        let node = p.node();
+        let set = (|| {
+            let mut zone = telekinetic::get_zone(&mut h, &node)?;
+            telekinetic::set_up(&mut h, &node, &mut zone)?;
+            h.set_theatre(&node, Some(zone))
+        })();
+        self.inner.drain(p);
+        set
     }
 
     /// EnchantSpell's `Shapes.forItem(item) == BONUS_SHAPE`.
@@ -1096,6 +1373,36 @@ impl Live {
             let mut h = Arena { live: self };
             mta::shop::points_pulse(&mut h, &p)
                 .map_err(|e| format!("MTAShop points pulse: {e:?}"))?;
+            if let Ok(player) = self.inner.state.retain_node(p) {
+                self.inner.drain(&P(player));
+            }
+        }
+        // The statue movers (Pulse(1, player)): pulse() each tick until it
+        // answers true, then stop() (the unlock); a mover whose player is
+        // gone stops.
+        let (due, wait): (Vec<_>, Vec<_>) = std::mem::take(&mut self.round.mta.movers)
+            .into_iter()
+            .partition(|(_, _, tick)| *tick <= now);
+        self.round.mta.movers = wait;
+        for (p, dir, _) in due {
+            if !self.inner.players.contains_key(&p) {
+                continue;
+            }
+            let mut h = Arena { live: self };
+            let done = match telekinetic::mover_pulse(&mut h, &p, dir) {
+                Ok(done) => done,
+                Err(e) => {
+                    let _ = telekinetic::mover_stop(&mut h, &p);
+                    return Err(format!("TelekineticZone mover: {e:?}"));
+                }
+            };
+            if done {
+                telekinetic::mover_stop(&mut h, &p)
+                    .map_err(|e| format!("TelekineticZone mover stop: {e:?}"))?;
+            } else {
+                let next = self.inner.ticks.wrapping_add(1);
+                self.round.mta.movers.push((p, dir, next));
+            }
             if let Ok(player) = self.inner.state.retain_node(p) {
                 self.inner.drain(&P(player));
             }

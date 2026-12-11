@@ -286,6 +286,29 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::MtaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    let call = (|| {
+                        let p = P(self
+                            .inner
+                            .state
+                            .retain_node(player)
+                            .map_err(|e| format!("{e:?}"))?);
+                        let (id, at) = {
+                            let g = item.read();
+                            let id = g.item.read().id();
+                            (id, g.location.as_ref().map(|l| l.coordinates()))
+                        };
+                        let at = at.ok_or("a ground item without a location")?;
+                        self.mta_handle(&p, id, at, true, &option)
+                            .map(|_| ())
+                            .map_err(|e| format!("{e:?}"))
+                    })();
+                    Some(call.map_err(interfaces::Error::Binding))
+                }
                 Deferred::HunterGround {
                     player,
                     item,
