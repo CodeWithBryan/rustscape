@@ -454,6 +454,9 @@ pub mod pulses;
 #[path = "../quests.rs"]
 pub mod quests;
 
+#[path = "../ranging_guild.rs"]
+pub mod ranging_guild;
+
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 
@@ -465,6 +468,9 @@ pub mod region_queries;
 
 #[path = "../repository.rs"]
 pub mod repository;
+
+#[path = "../rogues_den.rs"]
+pub mod rogues_den;
 
 #[path = "../runecrafting.rs"]
 pub mod runecrafting;

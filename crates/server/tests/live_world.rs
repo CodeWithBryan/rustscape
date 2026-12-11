@@ -48,6 +48,10 @@ mod familiar_dialogues;
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/ranging_guild.rs"]
+mod ranging_guild;
+#[path = "live_world/rogues_den.rs"]
+mod rogues_den;
 #[path = "live_world/shooting_star.rs"]
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
@@ -2044,6 +2048,8 @@ async fn drive(
                 "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
+                "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2215,6 +2221,8 @@ async fn drive(
     warriors_guild::warriors_guild_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
+    ranging_guild::ranging_guild_scenario(address, saves).await;
+    rogues_den::rogues_den_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;

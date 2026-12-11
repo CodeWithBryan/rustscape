@@ -2022,10 +2022,22 @@ reach with `dev = false`.
   (every scenery 1530 too, an ordinary door away from the guild) and
   HeroGuildPlugin, and ChampionsGuildDoor's listener; the Mining Guild's
   dwarf (MiningGuildDwarf) and the core's SimpleDialoguePlugin (70099) are
-  registered dialogues. The Ranging Guild's targets and tower ladder are
-  refused by name; the classes' dialogues, NPC handlers and other plugins
-  are not installed (WarriorsGuild's NPC options and ClaimTokenDialogue are
-  the Warriors' Guild's below).
+  registered dialogues. The Ranging Guild's targets and tower ladder run
+  RangingGuildPlugin's competition pulse and WarningInterface
+  (docs/ranging-guild.md); the other classes' dialogues, NPC handlers and
+  other plugins are not installed (WarriorsGuild's NPC options and
+  ClaimTokenDialogue are the Warriors' Guild's below).
+  The Rogues' Den is installed (`items/rogues_den.rs` over
+  `world/rogues_den.rs`, docs/rogues-den.md; the library is replayed
+  against the JVM corpus `fixtures/rogues-den`, the live binding runs
+  live_world's `roguesden`): ThievingGuidePlugin's wall safes, floor trap
+  and door, with its two world pulses.
+  The Ranging Guild is installed (`items/ranging_guild.rs` over
+  `world/ranging_guild.rs`, docs/ranging-guild.md; the library is replayed
+  against the JVM corpus `fixtures/ranging-guild`, the live binding runs
+  live_world's `rangingguild`): RangingGuildPlugin's six dialogues, its
+  WarningInterface (564), the archery competition pulse and the ticket
+  exchange shop through the merchant's trade option.
   The Warriors' Guild is installed (`items/warriors_guild.rs` over
   `world/warriors_guild`, docs/warriors-guild.md; the library is replayed
   against the JVM corpus `fixtures/warriors-guild`, the live binding by the
