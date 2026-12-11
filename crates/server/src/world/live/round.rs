@@ -68,6 +68,10 @@ pub struct Round {
     pub woodcutting: super::items::woodcutting::WoodcuttingWorld,
     /// MiningListener and ProspectListener (super::items::mining).
     pub mining: super::items::mining::MiningWorld,
+    /// Shooting stars (super::items::shooting_star).
+    pub stars: super::items::shooting_star::StarWorld,
+    /// The Warriors' Guild (super::items::warriors_guild).
+    pub wg: super::items::warriors_guild::WgWorld,
     /// FishingNPC's attributes (super::fishing_spots).
     pub fishing_spots: super::fishing_spots::FishingSpotWorld,
     /// Barbarian fishing (super::items::barbarian).
@@ -94,6 +98,8 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// The Mage Training Arena's statics (super::items::mta).
+    pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).

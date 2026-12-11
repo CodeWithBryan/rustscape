@@ -604,6 +604,13 @@ impl cmd::Host for CommandHost<'_> {
         if body.class == DEVELOPMENT && body.lambda == SETLEVEL {
             return self.setlevel(player, args);
         }
+        if body.class == super::items::shooting_star::PLUGIN_CLASS {
+            self.player_only(player)?;
+            return self
+                .live
+                .shooting_star_command(u32::from(body.lambda), player)
+                .map_err(bind);
+        }
         if body.class == QUEST_COMMANDS {
             return self.quest_command(body.lambda, player, args);
         }

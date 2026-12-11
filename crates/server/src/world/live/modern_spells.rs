@@ -724,6 +724,23 @@ impl m::Host for ModernHost<'_> {
         crate::inventory::item::definition_alchemy(&definition, high, &self.live.inner.items)
             .map_err(bind)
     }
+    fn mta_alch_cost(&mut self, item: crate::world::mta::alchemist::Item) -> Result<i32> {
+        Ok(self.live.round.mta.statics.alchemist.costs[item.ordinal()])
+    }
+    fn mta_free_convert(&mut self) -> Result<Option<crate::world::mta::alchemist::Item>> {
+        Ok(self.live.round.mta.statics.alchemist.free)
+    }
+    fn send_dialogue_lines(&mut self, lines: &[&str]) -> Result<()> {
+        // DialogueInterpreter.sendDialogue(lines...) (super::talk).
+        let p = self.p.clone();
+        let lines = super::talk::lines(lines);
+        let interpreter = self.live.interpreter_of(&p);
+        let sent = interpreter
+            .send_dialogue(self.live, Some(&lines))
+            .map(|_| ());
+        self.live.drain_all();
+        sent.map_err(bind)
+    }
 }
 
 /// `SpellListeners.run`'s `MovementPulse(player, node, Pathfinder.SMART)`:
@@ -900,17 +917,12 @@ impl Live {
     }
 }
 
-/// The listeners other classes register under the standard and lunar books
-/// that the live world does not run: MTAListeners' playground alchemy and
-/// the `LunarListeners` bodies whose services are not bound yet. The
-/// id-specific keys are looked up before the generic ones, as
-/// `SpellListeners.run` does.
-pub fn other_registration(book: &str, button: i32, kind: i32, id: i32) -> Option<&'static str> {
-    use m::kind as k;
-    const MTA_ALCH: [i32; 5] = [6893, 6894, 6895, 6896, 6897];
+/// The listeners other classes register under the lunar book that the
+/// live world does not run: the `LunarListeners` bodies whose services are
+/// not bound yet (none now). MTAListeners' playground alchemy is a modern
+/// listener (`m::Listener::MtaAlchemy`).
+pub fn other_registration(book: &str, button: i32, kind: i32, _id: i32) -> Option<&'static str> {
     match book {
-        "modern" => (kind == k::ITEM && (button == 13 || button == 34) && MTA_ALCH.contains(&id))
-            .then_some("MTAListeners alchemy (Mage Training Arena)"),
         "lunar" => {
             use crate::world::spells::lunar::{self as l, Listener as L};
             match l::registered(button, kind)? {

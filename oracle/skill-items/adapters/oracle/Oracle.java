@@ -111,6 +111,27 @@ public final class Oracle {
         new content.global.handlers.item.withitem.HaySackOnSpear().defineListeners();
         new content.global.handlers.item.withitem.OilFishingRodListener().defineListeners();
         new content.global.handlers.item.withitem.PoisonedWeaponListeners().defineListeners();
+        new content.global.handlers.item.withitem.FruitCuttingListener().defineListeners();
+        new content.global.handlers.item.BoltPouchListener().defineListeners();
+        new content.global.handlers.iface.BoltPouchInterface().defineInterfaceListeners();
+        {
+            // FurClothingInterface: ClassScanner's PLUGIN branch, newInstance(null) (ComponentDefinition.put).
+            W.trace = new JSONArray();
+            content.global.handlers.iface.FurClothingInterface fur = new content.global.handlers.iface.FurClothingInterface();
+            Object instance = fur.newInstance(null);
+            JSONArray row = new JSONArray();
+            row.add("component");
+            row.add(instance == fur);
+            row.add(W.trace);
+            REGISTERED.add(row);
+        }
+        {
+            JSONArray row = new JSONArray();
+            row.add("iface");
+            row.add(new JSONArray() {{ addAll(new java.util.TreeSet<>(W.ifaceOn.keySet())); }});
+            row.add(new JSONArray() {{ addAll(new java.util.TreeSet<>(W.ifaceOpen.keySet())); }});
+            REGISTERED.add(row);
+        }
         for (W.OnRegistration r : W.ons) {
             JSONArray row = new JSONArray();
             row.add("on");
@@ -160,6 +181,7 @@ public final class Oracle {
         W.pulse = null;
         W.pulses.clear();
         W.action = null;
+        W.file = null;
         JSONArray results = new JSONArray();
         for (Object o : (JSONArray) c.get("ops")) {
             JSONObject op = (JSONObject) o;
@@ -357,6 +379,52 @@ public final class Oracle {
             case "set":
                 W.state.putAll((JSONObject) new JSONParser().parse(((JSONObject) op.get("state")).toJSONString()));
                 return null;
+            case "itemOn": {
+                // InteractionListeners' option lookup on an item: the ITEM registration of the id with the option, its
+                // lambda with the item ([id, amount]).
+                int id = number(op, "id");
+                String option = (String) op.get("option");
+                JSONArray a = (JSONArray) op.get("item");
+                Item item = new Item(((Number) a.get(0)).intValue(), ((Number) a.get(1)).intValue());
+                for (W.OnRegistration r : W.ons) {
+                    if (r.id != id || !r.type.equals("ITEM")) continue;
+                    for (String o : r.options) if (o.equals(option)) return r.handler.invoke(PLAYER, item);
+                }
+                return "unhandled";
+            }
+            case "ifaceOpen": {
+                // InterfaceListeners' onOpen of the interface.
+                int iface = number(op, "iface");
+                if (!W.ifaceOpen.containsKey(iface)) return "unhandled";
+                return W.ifaceOpen.get(iface).invoke(PLAYER, new core.game.component.Component(iface));
+            }
+            case "ifaceButton": {
+                // InterfaceListeners' on(interface): its handler with the opcode, button and slot (item -1).
+                int iface = number(op, "iface");
+                if (!W.ifaceOn.containsKey(iface)) return "unhandled";
+                return W.ifaceOn.get(iface).invoke(PLAYER, new core.game.component.Component(iface), number(op, "opcode"),
+                    number(op, "button"), number(op, "slot"), -1);
+            }
+            case "componentOpen": {
+                // Component.open's plugin.open(player, component) of the interface's ComponentDefinition plugin.
+                int iface = number(op, "iface");
+                if (!W.componentPlugins.containsKey(iface)) return "unhandled";
+                W.componentPlugins.get(iface).open(PLAYER, new core.game.component.Component(iface));
+                return null;
+            }
+            case "componentHandle": {
+                // The interface's ComponentDefinition plugin's handle(player, component, opcode, button, slot, itemId).
+                int iface = number(op, "iface");
+                if (!W.componentPlugins.containsKey(iface)) return "unhandled";
+                return W.componentPlugins.get(iface).handle(PLAYER, new core.game.component.Component(iface),
+                    number(op, "opcode"), number(op, "button"), number(op, "slot"), number(op, "item"));
+            }
+            case "fileNext": {
+                // The interpreter's handle(component, button) of the DialogueFile opened last: its handle, then its stage.
+                if (W.file == null) return "no file";
+                W.file.handle(number(op, "iface"), number(op, "button"));
+                return W.file.getStage();
+            }
             case "next": {
                 // The Continue packet: handle(interfaceId, buttonId) of the open dialogue.
                 if (dialogue == null) return "no dialogue";

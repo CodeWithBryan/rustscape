@@ -4,6 +4,7 @@
 //! recording world does (oracle/modern-spells/adapters), and every recorded
 //! call is logged in the same form; each operation's result, log,
 //! inventory and attributes must equal the original's.
+use rs09_server::world::mta::{alchemist, listeners as mta};
 use rs09_server::world::spells::book::{SpellBook, SpellbookChangeSource};
 use rs09_server::world::spells::lunar::{self as l, Consumable, Local, Who};
 use rs09_server::world::spells::modern::{
@@ -299,6 +300,27 @@ impl Host for World {
     fn inventory_add(&mut self, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["add", id, amount]));
         Ok(self.put(id, amount))
+    }
+    fn mta_alch_cost(&mut self, item: alchemist::Item) -> Result<i32> {
+        Ok(self.state["costs"][item.ordinal()].as_i64().unwrap() as i32)
+    }
+    fn mta_free_convert(&mut self) -> Result<Option<alchemist::Item>> {
+        const NAMES: [&str; 5] = [
+            "LEATHER_BOOTS",
+            "ADAMANT_KITESHIELD",
+            "ADAMANT_HELM",
+            "EMERALD",
+            "RUNE_LONGSWORD",
+        ];
+        Ok(self
+            .state
+            .get("free")
+            .and_then(|v| v.as_str())
+            .map(|name| alchemist::Item::ALL[NAMES.iter().position(|n| *n == name).unwrap()]))
+    }
+    fn send_dialogue_lines(&mut self, lines: &[&str]) -> Result<()> {
+        self.emit(json!(["interpreterDialogue", lines.join("|")]));
+        Ok(())
     }
     fn has_space_for(&mut self, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["hasSpaceFor", id, amount]));
@@ -930,6 +952,27 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
         "contactOpen" => Ok(json!(nc::on_open(world)?)),
         "contactClose" => Ok(json!(nc::on_close(world)?)),
         "contactButton" => Ok(json!(nc::on_button(world, int("button"))?)),
+        "mazeListeners" => Ok(json!([
+            [
+                [rs09_server::world::mta::MAZE_GUARDIAN],
+                "NPC",
+                [mta::MAZE_OPTION]
+            ],
+            [
+                [rs09_server::world::mta::MAZE_GUARDIAN],
+                "setDest:NPC",
+                [mta::MAZE_OPTION]
+            ]
+        ])),
+        "mazeTalk" => {
+            let id = op["node"]["id"].as_i64().unwrap() as i32;
+            Ok(json!(mta::maze_talk(world, id)?))
+        }
+        "mazeDest" => {
+            let player = loc(&world.state["loc"]).unwrap();
+            let guardian = loc(&world.state["npc"]["at"]).unwrap();
+            Ok(json!(mta::maze_destination(player, guardian)))
+        }
         "altar" => {
             let target = node(world, &op["node"]);
             Ok(json!(l::pray_at_altar(world, target.id())?))
@@ -1000,6 +1043,14 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
             Ok(json!(p::spell_charge_run(world)?))
         }
         other => panic!("op {other}"),
+    }
+}
+
+impl mta::MazeHost for World {
+    fn open_dialogue(&mut self, id: i32, _npc: i32) -> Result<()> {
+        // The recording interpreter's open(id, args...) logs the key alone.
+        self.emit(json!(["openDialogue", id]));
+        Ok(())
     }
 }
 

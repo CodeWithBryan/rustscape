@@ -1,0 +1,7 @@
+# The Enchantment Guardian in the Enchanting Chamber
+# (EnchantmentGuardianDialogue, docs/mta-dialogues.md): the
+# three answers of his menu back to it, and "Thanks, bye!".
+[[target]]
+npc = 3100
+at = [3363, 9648, 0]
+reach = ["you deposit into the hole.", "the floor.", "that you picked up in the room removed."]

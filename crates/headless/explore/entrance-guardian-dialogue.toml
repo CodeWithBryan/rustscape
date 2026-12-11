@@ -1,0 +1,7 @@
+# The Entrance Guardian of the Mage Training Arena (EntranceGuardianDialogue,
+# docs/mta-dialogues.md): a new player's story to the hat, and "None".
+[[target]]
+npc = 3097
+at = [3363, 3306, 0]
+reach = ["Okay. Thanks!"]
+gains = [[6885, 1]]

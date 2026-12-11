@@ -4,8 +4,8 @@
 //! recording world does, and every recorded call is logged in the same form;
 //! each operation's result and log must equal the original's.
 use rs09_server::world::skill_items::{
-    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, ecto, ghost, godsword,
-    granite, impjar, pickaxe, spirit_shield, usewith, withitem,
+    self as items, Error, ITEM_TYPE, Result, ammo, anvil, barb_spear, bolt_pouch, ecto, fruit, fur,
+    ghost, godsword, granite, impjar, pickaxe, spirit_shield, usewith, withitem,
 };
 use serde_json::{Map, Value, json};
 
@@ -26,6 +26,10 @@ pub struct World {
     ghost_npc: bool,
     /// The event items in their slots, by slot.
     event_at: std::collections::HashMap<i32, godsword::EventItem>,
+    /// The FruitCuttingDialogue openDialogue opened last.
+    file: Option<fruit::Dialogue>,
+    /// The bolt pouch's destroy action, when it is the action added last.
+    pouch_action: Option<(i32, i32)>,
 }
 
 #[derive(Clone)]
@@ -51,6 +55,11 @@ impl World {
     }
     fn number(&self, key: &str) -> i64 {
         self.state[key].as_i64().unwrap()
+    }
+    /// The case's `ammo` ([id, amount], or none).
+    fn ammo(&self) -> Option<(i32, i32)> {
+        let a = self.state.get("ammo")?.as_array()?;
+        Some((a[0].as_i64()? as i32, a[1].as_i64()? as i32))
     }
     fn held(&self, id: i32) -> i64 {
         self.state["held"]
@@ -427,6 +436,7 @@ impl items::Host for World {
     fn add_sigil_action(&mut self, used: (i32, i32)) -> Result<()> {
         self.emit(json!(["addDialogueAction"]));
         self.action = Some(used);
+        self.pouch_action = None;
         Ok(())
     }
     fn send_item_dialogue(&mut self, item: i32, message: &str) -> Result<()> {
@@ -552,6 +562,153 @@ impl items::Host for World {
             return Err(Error::Index);
         }
         self.emit(json!(["replaceSlot", id, slot]));
+        Ok(())
+    }
+    fn open_fruit_dialogue(&mut self, dialogue: fruit::Dialogue) -> Result<()> {
+        // The adapter's openDialogue: recorded, the file kept, handle(0, -1).
+        self.emit(json!(["openDialogue", "DialogueFile"]));
+        self.file = Some(dialogue);
+        fruit::handle(self, &dialogue, fruit::START_DIALOGUE, -1)
+    }
+    fn send_item_on_interface(
+        &mut self,
+        iface: i32,
+        child: i32,
+        item: i32,
+        amount: i32,
+    ) -> Result<()> {
+        self.emit(json!(["sendItemOnInterface", iface, child, item, amount]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.emit(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn get_varbit(&mut self, id: i32) -> Result<i32> {
+        let v = self
+            .state
+            .get("varbits")
+            .and_then(|v| v.get(id.to_string()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0) as i32;
+        self.emit(json!(["getVarbit", id, v]));
+        Ok(v)
+    }
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()> {
+        self.state
+            .entry("varbits")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .unwrap()
+            .insert(id.to_string(), json!(value));
+        self.emit(json!(["setVarbit", id, value, save]));
+        Ok(())
+    }
+    fn remove_attribute(&mut self, key: &str) -> Result<()> {
+        if let Some(attrs) = self.state.get_mut("attrs").and_then(Value::as_object_mut) {
+            attrs.remove(key);
+        }
+        self.emit(json!(["removeAttribute", key]));
+        Ok(())
+    }
+    fn produce_ground_item(&mut self, id: i32, amount: i32) -> Result<()> {
+        let z = self.state.get("z").and_then(Value::as_i64).unwrap_or(0);
+        self.emit(json!(["produceGroundItem", id, amount, 0, 0, z]));
+        Ok(())
+    }
+    fn equipped_ammo(&mut self) -> Result<Option<(i32, i32)>> {
+        let ammo = self.ammo();
+        self.emit(json!([
+            "getItemFromEquipment",
+            "AMMO",
+            ammo.map_or(-1, |a| a.0)
+        ]));
+        Ok(ammo)
+    }
+    fn amount_in_equipment(&mut self, id: i32) -> Result<i32> {
+        let amount = match self.ammo() {
+            Some((a, n)) if a == id => n,
+            _ => 0,
+        };
+        self.emit(json!(["amountInEquipment", id, amount]));
+        Ok(amount)
+    }
+    fn replace_equipment_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["apiReplaceSlot", slot, id, amount, "EQUIPMENT"]));
+        if slot == bolt_pouch::AMMO_SLOT {
+            self.state.insert("ammo".into(), json!([id, amount]));
+        }
+        Ok(())
+    }
+    fn log_error(&mut self, origin: &str, message: &str) -> Result<()> {
+        self.emit(json!(["log", origin, "ERR", message]));
+        Ok(())
+    }
+    fn item_has_requirement(&mut self, id: i32) -> Result<bool> {
+        let met = self.state.get("req") != Some(&Value::Bool(false));
+        self.emit(json!(["hasRequirement", id, true, true, met]));
+        Ok(met)
+    }
+    fn unequip(&mut self, slot: i32, id: i32) -> Result<()> {
+        self.emit(json!(["unequip", slot, id]));
+        if self.state.get("unequip") != Some(&Value::Bool(false)) {
+            self.state.remove("ammo");
+        }
+        Ok(())
+    }
+    fn equip_add(&mut self, id: i32, amount: i32, slot: i32) -> Result<bool> {
+        let added = self.state.get("equip") != Some(&Value::Bool(false));
+        if added && slot == bolt_pouch::AMMO_SLOT {
+            self.state.insert("ammo".into(), json!([id, amount]));
+        }
+        self.emit(json!(["equipAdd", id, amount, true, slot, added]));
+        Ok(added)
+    }
+    fn send_destroy_item(&mut self, id: i32, message: &str) -> Result<()> {
+        self.emit(json!(["sendDestroyItem", id, message]));
+        Ok(())
+    }
+    fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()> {
+        self.emit(json!(["addDialogueAction"]));
+        self.pouch_action = Some(item);
+        self.action = None;
+        Ok(())
+    }
+    fn generate_items(
+        &mut self,
+        items: &[Option<(i32, i32)>],
+        options: &[&str],
+        iface: i32,
+        child: i32,
+        x: i32,
+        y: i32,
+        key: i32,
+    ) -> Result<()> {
+        let items: Vec<Value> = items
+            .iter()
+            .map(|i| match i {
+                Some((id, amount)) => json!([id, amount]),
+                None => Value::Null,
+            })
+            .collect();
+        self.emit(json!([
+            "generateItems",
+            items,
+            options,
+            iface,
+            child,
+            x,
+            y,
+            key
+        ]));
+        Ok(())
+    }
+    fn finish_diary_task(&mut self, diary: i32, level: i32, index: i32) -> Result<()> {
+        let name = match diary {
+            fur::VARROCK => "VARROCK",
+            _ => return Err(Error::Binding(format!("diary {diary}"))),
+        };
+        self.emit(json!(["finishTask", name, level, index]));
         Ok(())
     }
     fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
@@ -735,10 +892,18 @@ fn registrations() -> Value {
                 ]))
                 .collect::<Vec<_>>()
         ],
+        [
+            "component",
+            true,
+            [["componentPut", fur::INTERFACE, fur::CLASS]]
+        ],
+        ["iface", [bolt_pouch::INTERFACE], [bolt_pouch::INTERFACE]],
         ["on", "SCENERY", ecto::LOADER, ["fill"]],
         ["on", "SCENERY", ecto::GRINDER, ["wind"]],
         ["on", "SCENERY", ecto::GRINDER, ["status"]],
         ["on", "SCENERY", ecto::BIN, ["empty"]],
+        ["on", "ITEM", bolt_pouch::POUCH, ["open"]],
+        ["on", "ITEM", bolt_pouch::POUCH, ["destroy"]],
         [
             "ectoplasm",
             true,
@@ -814,6 +979,13 @@ fn registrations() -> Value {
             "ITEM",
             [withitem::CLEANING_CLOTH],
             withitem::poisoned()
+        ],
+        ["onUseWith", "ITEM", fruit::cutable(), [fruit::KNIFE]],
+        [
+            "onUseWith",
+            "ITEM",
+            [bolt_pouch::POUCH],
+            bolt_pouch::ALLOWED.to_vec()
         ]
     ])
 }
@@ -917,12 +1089,62 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                     (withitem::CLEANING_CLOTH, w) if withitem::poisoned().contains(&w) => {
                         withitem::clean(world, with)?
                     }
+                    (u, fruit::KNIFE) if fruit::cutable().contains(&u) => {
+                        fruit::use_with(world, u)?
+                    }
+                    (bolt_pouch::POUCH, w) if bolt_pouch::ALLOWED.contains(&w) => {
+                        bolt_pouch::store(world, w)?
+                    }
                     _ => continue,
                 };
                 return Ok(json!(handled));
             }
             Ok(json!("unhandled"))
         }
+        "itemOn" => {
+            let item = (
+                op["item"][0].as_i64().unwrap() as i32,
+                op["item"][1].as_i64().unwrap() as i32,
+            );
+            Ok(json!(
+                match (int(op, "id"), op["option"].as_str().unwrap()) {
+                    (bolt_pouch::POUCH, "open") => bolt_pouch::open(world)?,
+                    (bolt_pouch::POUCH, "destroy") => bolt_pouch::destroy(world, item)?,
+                    _ => return Ok(json!("unhandled")),
+                }
+            ))
+        }
+        "ifaceOpen" => match int(op, "iface") {
+            bolt_pouch::INTERFACE => Ok(json!(bolt_pouch::on_open(world)?)),
+            _ => Ok(json!("unhandled")),
+        },
+        "ifaceButton" => match int(op, "iface") {
+            bolt_pouch::INTERFACE => Ok(json!(bolt_pouch::button(world, int(op, "button"))?)),
+            _ => Ok(json!("unhandled")),
+        },
+        "componentOpen" => match int(op, "iface") {
+            fur::INTERFACE => {
+                fur::open(world)?;
+                Ok(Value::Null)
+            }
+            _ => Ok(json!("unhandled")),
+        },
+        "componentHandle" => match int(op, "iface") {
+            fur::INTERFACE => Ok(json!(fur::handle(
+                world,
+                int(op, "opcode"),
+                int(op, "slot")
+            )?)),
+            _ => Ok(json!("unhandled")),
+        },
+        "fileNext" => match world.file {
+            // The DialogueFile's handle; its stage never changes.
+            Some(d) => {
+                fruit::handle(world, &d, fruit::START_DIALOGUE, int(op, "button"))?;
+                Ok(json!(fruit::START_DIALOGUE))
+            }
+            None => Ok(json!("no file")),
+        },
         "getAll" => match world.handler.clone() {
             Some(Handler::Ammo(used)) => Ok(json!(ammo::get_all(world, used)?)),
             Some(Handler::Spear(d)) => Ok(json!(barb_spear::get_all(world, &d)?)),
@@ -1021,6 +1243,11 @@ fn step(world: &mut World, op: &Value) -> Result<Value> {
                 _ => return Ok(json!("unhandled")),
             }))
         }
+        "action" if world.pouch_action.is_some() => {
+            let item = world.pouch_action.unwrap();
+            bolt_pouch::destroy_action(world, item, int(op, "button"))?;
+            Ok(Value::Null)
+        }
         "action" => match world.action {
             Some(used) => {
                 spirit_shield::attach_action(world, used, int(op, "button"))?;
@@ -1108,6 +1335,8 @@ pub fn replay(case: &Value) -> Value {
         action: None,
         ghost_npc: false,
         event_at: Default::default(),
+        file: None,
+        pouch_action: None,
     };
     let mut results = Vec::new();
     for op in case["ops"].as_array().unwrap() {

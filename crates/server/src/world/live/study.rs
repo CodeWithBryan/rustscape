@@ -5,8 +5,7 @@
 //! manager) and TelescopePlugin ("observe" on the three telescopes).
 //!
 //! [`super::house::Visitor`] is the library's `Study` host. Not ported,
-//! answered by name: `ShootingStarPlugin.getStar()` (the shooting star is
-//! not installed, so "observe" is refused before any effect) and the Varrock
+//! answered by name: the Varrock
 //! diary task of a Varrock tablet made on a mahogany lectern (a named skip).
 use super::{
     P,
@@ -167,7 +166,11 @@ impl Study for Visitor<'_> {
         Ok(())
     }
     fn star_ticks(&mut self) -> Result<i32> {
-        refuse("ShootingStarPlugin.getStar (the shooting star)")
+        // ShootingStarPlugin.getStar().ticks (super::items::shooting_star).
+        match self.live.shooting_star_ticks() {
+            Some(ticks) => Ok(ticks),
+            None => refuse("ShootingStarPlugin.getStar (the plugin is not installed)"),
+        }
     }
     fn study_random(&mut self, min: i32, max: i32) -> Result<i32> {
         Chapel::random_between(self, min, max)
