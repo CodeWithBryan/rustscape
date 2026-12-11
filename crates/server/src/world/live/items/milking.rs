@@ -244,6 +244,10 @@ impl Live {
             super::super::benches::ARMOUR_STAND_HANDLER => {
                 Some(self.armour_stand_use(player, event).map_err(bind))
             }
+            // AnimationRoom's UseWithHandler (super::warriors_guild).
+            super::warriors_guild::ANIMATOR_HANDLER => {
+                Some(self.wg_animator_use(player, event).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))
@@ -385,6 +389,10 @@ impl Live {
             }
             // GrindItemPlugin's pulse and HerbTarPulse: SkillPulse.stop().
             if let Some(result) = self.herblore_tool_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // ShootingStarMiningPulse.stop().
+            if let Some(result) = self.star_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // WoodcuttingSkillPulse.stop().

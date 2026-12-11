@@ -1553,6 +1553,30 @@ impl Live {
         Some(result.map_err(bind))
     }
 
+    /// `ForceMovement.run(entity, destination).setDirection(direction)` for
+    /// other content (the Warriors' Guild's animator): the movement from the
+    /// entity's location, then the direction set on the returned movement.
+    pub fn force_movement_to(
+        &mut self,
+        p: &P,
+        destination: fm::Location,
+        direction: fm::Direction,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            None,
+            Some(destination),
+            fm::RunForm::Destination,
+        );
+        self.inner.drain(p);
+        ran.map(|movement| movement.write().direction = Some(direction))
+            .map_err(bind)
+    }
+
     /// `ForceMovement.run(player, start, destination, WALK_ANIMATION,
     /// animation, direction, pathSpeed)` for other content (the pitfall's
     /// jump): the movement is a world pulse kept and run as a shortcut's

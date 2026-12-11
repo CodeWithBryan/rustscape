@@ -41,12 +41,13 @@
 //!   `PlayerSaver.saveFamiliarManager`'s current familiar is read off the
 //!   manager before each save.
 //!
-//! Not ported here (refused by name): the familiar dialogues (343823 and
-//! the per-NPC "interact"), the dismiss dialogue (`DismissDialoguePlugin`;
-//! the tab's "Dismiss now" works) and the incubator (obelisks and pouch
-//! creation are `world::summoning`, super::items::summoning; pet feeding and
+//! The familiar dialogues ("interact", "interact-with" and the tab's
+//! "Dismiss") are [`dialogues`]; an id no class registers opens nothing.
+//! The incubator is separate (obelisks and pouch creation are
+//! `world::summoning`, super::items::summoning; pet feeding and
 //! `FamiliarItemOptionPlugin` are [`pets`]).
 pub mod compost;
+pub mod dialogues;
 pub mod handlers;
 pub mod pets;
 pub mod pouches;
@@ -323,6 +324,10 @@ pub struct FamiliarWorld {
     /// handlers' log), by token; forgotten when destroyed.
     pub kept_grounds: BTreeMap<usize, crate::world::ground_item::Handle>,
     pub next_kept_ground: usize,
+    /// The familiar dialogues' world pulses (the kitten's chase, the
+    /// remote viewer's view and reset): the player, the tick due and the
+    /// body (`dialogues::Pending`, `Live::familiar_dialogue_pulses`).
+    pub dialogue_pulses: Vec<(P, i32, dialogues::Pending)>,
 }
 
 /// A copy of a saved familiar (`ActiveFamiliar` has no `Clone`).
@@ -872,12 +877,20 @@ impl Live {
                 manager.pickup(self)?;
             }
             "interact-with" => {
-                return refuse("FamiliarDialoguePlugin (dialogue 343823)");
+                // player.getDialogueInterpreter().open(343823):
+                // KittenInteractDialogue when the scan registered it.
+                let id = crate::world::summoning::dialogues::KITTEN_DIALOGUE[0];
+                let interpreter = self.interpreter_of(p);
+                let opened = interpreter.open(self, id, &[]).map(|_| ()).map_err(bind);
+                self.inner.drain(p);
+                opened?;
             }
             "interact" => {
                 // player.getDialogueInterpreter().open(npc.getId(), npc):
                 // the dialogues this world registers (the compost mound's,
-                // super::compost); the other familiars' are not ported.
+                // super::compost; the others', super::familiars::dialogues).
+                // An id no class registers opens nothing, as the original's
+                // interpreter answers false.
                 let id = self
                     .inner
                     .npcs
@@ -885,9 +898,6 @@ impl Live {
                     .get(&npc.node())
                     .map(|r| r.id)
                     .ok_or(Error::Null)?;
-                if !self.round.talk.registry.contains(id) {
-                    return refuse("a familiar's own dialogue (DialogueInterpreter.open(npc id))");
-                }
                 let interpreter = self.interpreter_of(p);
                 let opened = interpreter
                     .open(self, id, &[crate::world::dialogue::Arg::Npc(npc.clone())])
@@ -977,7 +987,16 @@ impl Live {
             53 => {
                 if manager.has_familiar() {
                     if opcode == 155 {
-                        return refuse("DismissDialoguePlugin (the \"dismiss_dial\" dialogue)");
+                        // player.getDialogueInterpreter().open("dismiss_dial")
+                        // (DismissDialoguePlugin, super::familiars::dialogues).
+                        let interpreter = self.interpreter_of(p);
+                        let name: Vec<u16> = "dismiss_dial".encode_utf16().collect();
+                        let opened = interpreter
+                            .open_named(self, Some(&name), &[])
+                            .map(|_| ())
+                            .map_err(bind);
+                        self.inner.drain(p);
+                        opened?;
                     } else if opcode == 196 {
                         // Dismiss now.
                         let familiar = manager.familiar().ok_or(Error::Null)?;

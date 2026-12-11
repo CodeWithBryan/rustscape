@@ -265,7 +265,7 @@ the original's uncaught exception: `StartupError::Failed`.
 | 18 | ClassScanner.loadSideEffectfulPlugins | in part: PickupPlugin (the `take` handler) and the prototypes and ids of ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC and IceGiantNPC; 1,492 other plugins named |
 | 19 | ShopParser | native |
 | 20 | DropTableParser | native (`world::drop_tables::parser`, generators from the world) |
-| 21 | NPCSpawner | in part (`npcs`): NPCs of the registered AbstractNPC classes constructed as those classes (`npcs.subclasses` matches the original's), every other NPC a base NPC; zone updates, NPC interaction defaults, slayer tasks, magic autocast spells and the SkillRestore timer counted as not ported |
+| 21 | NPCSpawner | in part (`npcs`): NPCs of the registered AbstractNPC classes constructed as those classes (`npcs.subclasses` matches the original's), every other NPC a base NPC; zone updates, NPC interaction defaults, slayer tasks and the SkillRestore timer counted as not ported; `configure` records a magic NPC's spells (`NpcSpell`: a new DefaultCombatSpell, the `spell_id` modern spell) and DarkWizardNPC and InfernalMageNPC are registered with their `init`'s autocast spell |
 | 22 | DoorConfigLoader | native (`world::doors`) |
 | 23 | GroundSpawnLoader | in part (`ground`): 717 spawns; ground items' option tables hold only the native `take` handler |
 | 24 | MusicConfigLoader | native |

@@ -188,6 +188,8 @@ pub enum Class {
     HighwayMan,
     IceGiant,
     DarkWizard,
+    /// `content.global.skill.slayer.InfernalMageNPC`.
+    InfernalMage,
 }
 
 /// `getIds()` of each class.
@@ -233,10 +235,12 @@ pub mod ids {
     pub const ICE_GIANT: [i32; 5] = [111, 3072, 4685, 4686, 4687];
     /// `DarkWizardNPC.ID`.
     pub const DARK_WIZARD: [i32; 2] = [172, 174];
+    /// `Tasks.INFERNAL_MAGES.getNpcs()` (InfernalMageNPC's ids).
+    pub const INFERNAL_MAGE: [i32; 5] = [1643, 1644, 1645, 1646, 1647];
 }
 
 impl Class {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -247,6 +251,7 @@ impl Class {
         Self::HighwayMan,
         Self::IceGiant,
         Self::DarkWizard,
+        Self::InfernalMage,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -261,6 +266,7 @@ impl Class {
             Self::HighwayMan => "content.global.handlers.npc.HighwayManNPC",
             Self::IceGiant => "content.global.handlers.npc.IceGiantNPC",
             Self::DarkWizard => "content.global.handlers.npc.DarkWizardNPC",
+            Self::InfernalMage => "content.global.skill.slayer.InfernalMageNPC",
         }
     }
     pub fn named(name: &str) -> Option<Self> {
@@ -279,6 +285,7 @@ impl Class {
             Self::HighwayMan => &ids::HIGHWAY_MAN,
             Self::IceGiant => &ids::ICE_GIANT,
             Self::DarkWizard => &ids::DARK_WIZARD,
+            Self::InfernalMage => &ids::INFERNAL_MAGE,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).

@@ -55,15 +55,25 @@ pub enum Kind {
     /// of the Charge spell): not one of the engine's fourteen, registered by
     /// [`register_content`].
     SpellCharge,
+    /// `content.global.activity.shootingstar.StarBonus` (the star sprite's
+    /// `PersistTimer(1, "shootingstar:bonus")`), registered by
+    /// [`register_content`].
+    StarBonus,
 }
 
 impl Kind {
     /// The content timers beyond [`Kind::ALL`] these bindings run, by class
     /// name.
-    pub const CONTENT: [(Self, &'static str); 1] = [(
-        Self::SpellCharge,
-        "content.global.skill.magic.modern.SpellCharge",
-    )];
+    pub const CONTENT: [(Self, &'static str); 2] = [
+        (
+            Self::SpellCharge,
+            "content.global.skill.magic.modern.SpellCharge",
+        ),
+        (
+            Self::StarBonus,
+            "content.global.activity.shootingstar.StarBonus",
+        ),
+    ];
 
     pub const ALL: [Self; 14] = [
         Self::AntiMacro,
@@ -100,6 +110,7 @@ impl Kind {
             Self::SpellbookSwap => "SpellbookSwap",
             Self::Teleblock => "Teleblock",
             Self::SpellCharge => "SpellCharge",
+            Self::StarBonus => "StarBonus",
         }
     }
 
@@ -121,6 +132,7 @@ impl Kind {
             Self::SpellbookSwap => "spellbook:swap",
             Self::Teleblock => "teleblock",
             Self::SpellCharge => "magic:spellcharge",
+            Self::StarBonus => "shootingstar:bonus",
         }
     }
 
@@ -155,6 +167,8 @@ impl Kind {
             SpellbookSwap => (200, false, false, false),
             // PersistTimer(700, "magic:spellcharge").
             SpellCharge => (700, false, false, false),
+            // PersistTimer(1, "shootingstar:bonus").
+            StarBonus => (1, false, false, false),
         };
         let mut timer = Timer::new(
             interval,
@@ -200,6 +214,8 @@ pub enum State<E, R> {
         paused: bool,
         next_random: Option<R>,
     },
+    /// StarBonus's `ticksLeft`.
+    StarBonus { ticks_left: i32 },
 }
 
 impl<E, R> State<E, R> {
@@ -229,6 +245,7 @@ impl<E, R> State<E, R> {
                 paused: false,
                 next_random: None,
             },
+            Kind::StarBonus => Self::StarBonus { ticks_left: 1500 },
             _ => Self::None,
         }
     }
@@ -929,7 +946,11 @@ fn get_timer<E: Clone + Send + Sync + 'static, R: Send + Sync + 'static>(
             })?;
         }
         // getTimer is not overridden: retrieveInstance.
-        Kind::AntiMacro | Kind::SkillRestore | Kind::SpellbookSwap | Kind::SpellCharge => {}
+        Kind::AntiMacro
+        | Kind::SkillRestore
+        | Kind::SpellbookSwap
+        | Kind::SpellCharge
+        | Kind::StarBonus => {}
     }
     Ok(timer)
 }
@@ -1064,6 +1085,34 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 }
                 Ok(false)
             }
+            Kind::StarBonus => {
+                // The warnings at 500 and 0 ticks left (players only), then
+                // `ticksLeft-- > 0` (world::shooting_star::bonus_run).
+                let ticks = self.fields(timer, |s| match s {
+                    State::StarBonus { ticks_left } => *ticks_left,
+                    _ => 0,
+                })?;
+                if self.is_player() {
+                    let entity = self.entity.clone();
+                    if ticks == 500 {
+                        self.host.send_message(
+                            &entity,
+                            "<col=f0f095>You have 5 minutes of your mining bonus left</col>",
+                        )?;
+                    } else if ticks == 0 {
+                        self.host.send_message(
+                            &entity,
+                            "<col=FF0000>Your mining bonus has run out!</col>",
+                        )?;
+                    }
+                }
+                self.fields(timer, |s| {
+                    if let State::StarBonus { ticks_left } = s {
+                        *ticks_left = ticks_left.wrapping_sub(1);
+                    }
+                })?;
+                Ok(ticks > 0)
+            }
         }
     }
     fn initial_delay(&mut self, timer: &Handle, _: &mut Manager, _: &mut S) -> Result<i32> {
@@ -1120,6 +1169,14 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 put(root, "healPerTick", Json::Text(per_tick.to_string()))
             }
             Kind::SkillRestore => Err(Error::Type),
+            Kind::StarBonus => {
+                // `root["ticksLeft"] = ticksLeft.toString()` (no base save).
+                let ticks = self.fields(timer, |s| match s {
+                    State::StarBonus { ticks_left } => *ticks_left,
+                    _ => 0,
+                })?;
+                put(root, "ticksLeft", Json::Text(ticks.to_string()))
+            }
             _ => super::save_base(timer, root, state, self),
         }
     }
@@ -1174,6 +1231,15 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 })
             }
             Kind::SkillRestore => Err(Error::Type),
+            Kind::StarBonus => {
+                // `ticksLeft = root["ticksLeft"].toString().toInt()`.
+                let value = integer(data, "ticksLeft")?;
+                self.fields(timer, |s| {
+                    if let State::StarBonus { ticks_left } = s {
+                        *ticks_left = value;
+                    }
+                })
+            }
             _ => super::parse_base(timer, data),
         }
     }

@@ -17,8 +17,12 @@ pub(super) async fn skill_items_scenario(address: std::net::SocketAddr, saves: &
     lava_firelighter_part(address, saves).await;
     poison_part(address, saves).await;
     imp_jar_part(address, saves).await;
+    imp_still_part(address, saves).await;
     ectophial_part(address, saves).await;
     decant_part(address, saves).await;
+    fruit_part(address, saves).await;
+    bolt_pouch_part(address, saves).await;
+    fur_clothing_part(address, saves).await;
 }
 
 /// The items held in the inventory, by id.
@@ -1260,5 +1264,341 @@ async fn decant_part(address: std::net::SocketAddr, saves: &std::path::Path) {
         .await;
     eprintln!("decant: poured a keg into a beer glass and combined two kegs");
     three.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// FruitCutting (world::skill_items::fruit): `fruitman` uses a pineapple on
+/// the knife (interface 140 opens with "Slice the pineapple"), clicks its
+/// slice line (child 2: the file's button 1) for four pineapple rings, uses
+/// the knife on a lemon and dices it (child 3) into lemon chunks, then
+/// chops the banana at once (no interface).
+async fn fruit_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "fruitman",
+        [3222, 3218, 0],
+        &[(0, 2114, 1), (1, 946, 1), (2, 2102, 1), (3, 1963, 1)],
+    );
+    let mut one = enter(address, "fruitman").await;
+    one.until_pinging(Duration::from_secs(10), "the fruit", |c| {
+        count(c, 2114) == 1
+    })
+    .await;
+    let from = one.messages.len();
+    let opened = one.opened.len();
+    one.send(use_item_on_item(2114, 0, 946, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 140", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 140)
+            && c.texts.iter().any(|(_, _, t)| t == "Slice the pineapple")
+    })
+    .await;
+    one.send(continue_option(140, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the pineapple rings", |c| {
+        count(c, 2118) == 4 && count(c, 2114) == 0
+    })
+    .await;
+    let opened = one.opened.len();
+    let lemon = one.slot_of(93, 2102).unwrap();
+    one.send(use_item_on_item(946, 1, 2102, lemon)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 140 again", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 140)
+            && c.texts.iter().any(|(_, _, t)| t == "Dice the lemon")
+    })
+    .await;
+    one.send(continue_option(140, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the lemon chunks", |c| {
+        count(c, 2104) == 1 && count(c, 2102) == 0
+    })
+    .await;
+    let banana = one.slot_of(93, 1963).unwrap();
+    one.send(use_item_on_item(1963, banana, 946, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the sliced banana", |c| {
+        count(c, 3162) == 1 && count(c, 1963) == 0
+    })
+    .await;
+    for line in [
+        "You cut the pineapple into slices.",
+        "You cut the lemon into chunks.",
+        "You deftly chop the banana into slices.",
+    ] {
+        assert!(said(&one, from, line), "fruitman: {line:?}");
+    }
+    eprintln!("fruitman: pineapple rings, lemon chunks, sliced banana");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// BoltPouchListener and BoltPouchInterface (world::skill_items::bolt_pouch):
+/// `pouchman` stores bronze bolts (bolts on the pouch) and iron bolts (the
+/// pouch on the bolts) in the pouch's first two slots, opens it (interface
+/// 433 with "Bronze bolts" and "Iron bolts"), wields the first slot (the
+/// ammo slot holds the 20 bronze bolts), removes the second (the iron bolts
+/// back), unwields the ammo, stores the bronze bolts again and destroys the
+/// pouch: "Yes" on the destroy dialogue removes it and drops the stored
+/// bolts on the ground.
+async fn bolt_pouch_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "pouchman",
+        [3222, 3218, 0],
+        &[(0, 9433, 1), (1, 877, 20), (2, 9140, 10)],
+    );
+    let mut one = enter(address, "pouchman").await;
+    one.until_pinging(Duration::from_secs(10), "the bolts", |c| {
+        amount(c, 877) == 20 && amount(c, 9140) == 10
+    })
+    .await;
+    let from = one.messages.len();
+    one.send(use_item_on_item(877, 1, 9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the bronze bolts stored", |c| {
+        amount(c, 877) == 0
+    })
+    .await;
+    one.send(use_item_on_item(9433, 0, 9140, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the iron bolts stored", |c| {
+        amount(c, 9140) == 0
+    })
+    .await;
+    let opened = one.opened.len();
+    one.send(item_option1(9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "interface 433", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 433)
+            && c.texts.iter().any(|(_, _, t)| t == "Bronze bolts")
+            && c.texts.iter().any(|(_, _, t)| t == "Iron bolts")
+    })
+    .await;
+    one.send(if_button(155, 433, 3, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the bronze bolts wielded", |c| {
+        c.containers.get(&94).and_then(|s| s.get(&13)) == Some(&(877, 20))
+    })
+    .await;
+    one.send(if_button(155, 433, 8, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the iron bolts removed", |c| {
+        amount(c, 9140) == 10
+    })
+    .await;
+    one.send(if_button(155, 433, 19, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the ammo unwielded", |c| {
+        amount(c, 877) == 20 && c.containers.get(&94).and_then(|s| s.get(&13)).is_none()
+    })
+    .await;
+    for line in [
+        "You store some bolts in your pouch.",
+        "You wield some bolts from your bolt pouch.",
+        "You remove all the bolts from the second slot of your bolt pouch.",
+    ] {
+        assert!(said(&one, from, line), "pouchman: {line:?}");
+    }
+    one.send(close_interface()).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let bronze = one.slot_of(93, 877).unwrap();
+    one.send(use_item_on_item(877, bronze, 9433, 0)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the bronze bolts stored again",
+        |c| amount(c, 877) == 0,
+    )
+    .await;
+    let opened = one.opened.len();
+    one.send(item_option5(9433, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the destroy dialogue", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 94)
+    })
+    .await;
+    one.send(continue_option(94, 3)).await;
+    one.until_pinging(Duration::from_secs(10), "the pouch destroyed", |c| {
+        count(c, 9433) == 0
+    })
+    .await;
+    eprintln!("pouchman: stored, opened, wielded, removed, unwielded, destroyed");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// FurClothingInterface (world::skill_items::fur), opened by AsyffDialogue
+/// (world::content::varrock::asyff_dialogue): `furman` asks Asyff for
+/// hunting clothing (interface 477 opens with "Polar kebbit" and "Dashing
+/// kebbit" green), buys a polar camo top (two furs and 20 coins), values
+/// the spottier cape, fails to buy five tops for want of fur, and buys the
+/// spottier cape (the Varrock diary's task 2, 2).
+async fn fur_clothing_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "furman",
+        [3280, 3397, 0],
+        &[
+            (0, 995, 10000),
+            (1, 10117, 1),
+            (2, 10117, 1),
+            (3, 10117, 1),
+            (4, 10117, 1),
+            (5, 10127, 1),
+            (6, 10127, 1),
+        ],
+    );
+    let mut one = enter(address, "furman").await;
+    one.until_pinging(Duration::from_secs(10), "the furs", |c| {
+        count(c, 10117) == 4 && count(c, 10127) == 2
+    })
+    .await;
+    let from = one.messages.len();
+    talk_to_any(&mut one, &[554], "Now you look like someone", 242).await;
+    for (expect, chatbox) in [
+        ("Err...what are you saying exactly?", 64),
+        ("like to peruse my selection of garments.", 242),
+        ("for interesting or unusual new materials.", 243),
+        ("Can you make clothing suitable for hunting in?", 232),
+    ] {
+        converse(&mut one, 554, Press::Next, expect, chatbox).await;
+    }
+    let hunting = "Can you make clothing suitable for hunting in?";
+    converse(
+        &mut one,
+        554,
+        Press::Pick(hunting),
+        "suitable for hunting?",
+        64,
+    )
+    .await;
+    let opened = one.opened.len();
+    converse(
+        &mut one,
+        554,
+        Press::Next,
+        "<col=66ff33>Polar kebbit</col> ",
+        477,
+    )
+    .await;
+    one.until_pinging(Duration::from_secs(10), "interface 477", |c| {
+        c.opened[opened..].iter().any(|(_, i)| *i == 477)
+            && c.texts
+                .iter()
+                .any(|(_, _, t)| t == "<col=66ff33>Dashing kebbit</col> ")
+    })
+    .await;
+    // Buy 1 (196) of slot 34, the polar camo top.
+    one.send(if_button(196, 477, 26, 34)).await;
+    one.until_pinging(Duration::from_secs(10), "the polar camo top bought", |c| {
+        count(c, 10065) == 1
+    })
+    .await;
+    assert_eq!(
+        (count(&one, 10117), amount(&one, 995)),
+        (2, 9980),
+        "furman: the furs and coins after the top ({:?})",
+        one.containers.get(&93)
+    );
+    // Value (155) of slot 357, the spottier cape.
+    one.send(if_button(155, 477, 26, 357)).await;
+    let value = "Spottier cape requires 2 dashing kebbit fur and costs 800 coins.";
+    one.until_pinging(Duration::from_secs(10), "the cape's value", |c| {
+        said(c, from, value)
+    })
+    .await;
+    // Buy 5 (124) tops: ten furs needed, two held.
+    let texts = one.texts.len();
+    one.send(if_button(124, 477, 26, 34)).await;
+    one.until_pinging(Duration::from_secs(10), "not enough fur", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t == "You don't have enough fur for that.")
+    })
+    .await;
+    assert_eq!(count(&one, 10065), 1, "furman: no second top");
+    one.send(close_interface()).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // The chatbox closed: open the interface again through Asyff and buy the cape.
+    talk_to_any(&mut one, &[554], "Now you look like someone", 242).await;
+    for (expect, chatbox) in [
+        ("Err...what are you saying exactly?", 64),
+        ("like to peruse my selection of garments.", 242),
+        ("for interesting or unusual new materials.", 243),
+        ("Can you make clothing suitable for hunting in?", 232),
+    ] {
+        converse(&mut one, 554, Press::Next, expect, chatbox).await;
+    }
+    converse(
+        &mut one,
+        554,
+        Press::Pick(hunting),
+        "suitable for hunting?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        554,
+        Press::Next,
+        "<col=66ff33>Dashing kebbit</col> ",
+        477,
+    )
+    .await;
+    one.send(if_button(196, 477, 26, 357)).await;
+    one.until_pinging(Duration::from_secs(10), "the spottier cape bought", |c| {
+        count(c, 10071) == 1
+    })
+    .await;
+    assert_eq!(
+        (count(&one, 10127), amount(&one, 995)),
+        (0, 9180),
+        "furman: the furs and coins after the cape ({:?})",
+        one.containers.get(&93)
+    );
+    eprintln!("furman: talked, opened 477, bought a top, valued, refused, bought the cape");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ImpJarCreatePlugin's lamp oil still (world::skill_items::impjar), the
+/// still's wrapper 5908 in Rimmington's chemist's house: `stillman` refines
+/// swamp tar into lamp oil (varp 425 to 32), fills an oil lamp, refines imp
+/// repellent (the vial back, varp 64) and turns a butterfly jar into an
+/// impling jar (varp 0).
+async fn imp_still_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const STILL: (i32, i32, i32) = (5908, 2937, 3210);
+    write_save(
+        &saves.join("players"),
+        "traceone",
+        "stillman",
+        [2937, 3209, 0],
+        &[(0, 1939, 2), (1, 4525, 1), (2, 11262, 1), (3, 10012, 1)],
+    );
+    let mut one = enter(address, "stillman").await;
+    one.until_pinging(Duration::from_secs(10), "the tar", |c| amount(c, 1939) == 2)
+        .await;
+    let from = one.messages.len();
+    let (id, x, y) = STILL;
+    one.send(use_with_scenery(1939, 0, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(30), "the lamp oil refined", |c| {
+        amount(c, 1939) == 1 && said(c, from, "You refine some swamp tar into lamp oil.")
+    })
+    .await;
+    one.send(use_with_scenery(4525, 1, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the lamp filled", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&1)).map(|i| i.0) == Some(4522)
+    })
+    .await;
+    one.send(use_with_scenery(11262, 2, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the repellent refined", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&2)).map(|i| i.0) == Some(229)
+    })
+    .await;
+    one.send(use_with_scenery(10012, 3, id, x, y)).await;
+    one.until_pinging(Duration::from_secs(20), "the impling jar", |c| {
+        c.containers.get(&93).and_then(|s| s.get(&3)).map(|i| i.0) == Some(11260)
+    })
+    .await;
+    for line in [
+        "You fill the item with oil.",
+        "You refine some imp repellent.",
+        "You turn the butterfly jar into an impling jar.",
+    ] {
+        assert!(said(&one, from, line), "stillman: {line:?}");
+    }
+    eprintln!("stillman: lamp oil, a filled lamp, refined repellent, an impling jar");
+    one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -1,0 +1,45 @@
+# The familiars' "Interact" dialogues (docs/summoning-dialogues.md): the character's saved familiar spawns beside it
+# at login. The lava titan's (LavaTitanOptionPlugin opens 8700), the kyatt's (SpiritKyattOptionPlugin opens 7365) and
+# the graahk's (SpiritGraahkOptionPlugin opens 7364; its Chat opens SpiritGraahkDialogueFile at Summoning 67+):
+# Chat and Teleport; a kitten's FamiliarDialoguePlugin conversation.
+[[target]]
+npc = 7341
+at = [3226, 3146, 0]
+label = "lava titan"
+familiar = true
+skills = [[23, 99]]
+reach = ["Teleport to Lava Maze"]
+
+[[target]]
+npc = 7365
+at = [3226, 3146, 0]
+label = "spirit kyatt"
+familiar = true
+skills = [[23, 99]]
+reach = ["Teleport"]
+
+[[target]]
+npc = 7363
+at = [3226, 3146, 0]
+label = "spirit graahk, Summoning 99"
+familiar = true
+skills = [[23, 99]]
+reach = ["Teleport"]
+
+[[target]]
+npc = 7363
+at = [3226, 3146, 0]
+label = "spirit graahk, Summoning 60"
+familiar = true
+skills = [[23, 60]]
+reach = ["Teleport"]
+
+# MacawNPC's MacawDialogue (opened by the macaw's "Interact"): Chat, Remote view (RemoteViewDialogue's five directions,
+# each a RemoteViewer that locks the player for 18 ticks) and Withdraw (the beast of burden's interface).
+[[target]]
+npc = 6851
+at = [3226, 3146, 0]
+label = "macaw"
+familiar = true
+skills = [[23, 99]]
+reach = ["Gimme the rum!", "Straight up"]
