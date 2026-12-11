@@ -1,0 +1,156 @@
+//! Pyramid Plunder (`pyramidplunder`, docs/pyramid-plunder.md): the guardian
+//! mummy's "Start-minigame" opens GuardianMummyDialogue for a first-timer,
+//! whose "I know what I'm doing" branch joins the minigame (room 1's
+//! entrance); an urn's "Search" there (looted or a bite, by the shared
+//! generator), and the tomb door's "Leave Tomb" with the leave DialogueFile
+//! back outside the pyramid. The chest and sarcophagus are not used: one
+//! roll in 25 spawns an attacker class that is not ported.
+use super::*;
+
+const MUMMY: i32 = 4476;
+/// Room 1: its entrance, a tile past the spear trap, an urn (base 16518,
+/// varbit 2346, the sealed urn 16501 at 0) and its tomb door.
+const ENTRANCE: [i32; 3] = [1927, 4477, 0];
+const INSIDE: [i32; 3] = [1924, 4468, 0];
+const URN: [i32; 2] = [1923, 4468];
+const TOMB_DOOR: [i32; 2] = [1927, 4478];
+const OUTSIDE: [i32; 3] = [3288, 2802, 0];
+
+fn thief(save: &mut Value) {
+    save["skills"][17]["static"] = Value::String("99".into());
+    save["skills"][17]["dynamic"] = Value::String("99".into());
+    save["skills"][17]["experience"] = Value::String("0".into());
+    save["skills"][3]["static"] = Value::String("99".into());
+    save["skills"][3]["dynamic"] = Value::String("99".into());
+    save["skills"][3]["experience"] = Value::String("13034431".into());
+}
+
+fn said(c: &Client, from: usize, what: &str) -> bool {
+    c.messages[from..].iter().any(|(_, m)| m == what)
+}
+
+pub(super) async fn pyramid_plunder_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let (mut one, mummy) = near_npc_of(
+        address,
+        saves,
+        "ppthief",
+        [1968, 4424, 2],
+        &[],
+        thief,
+        &[MUMMY],
+    )
+    .await;
+    // "Start-minigame" (the third option) before the mummy was spoken to:
+    // GuardianMummyDialogue.
+    let from = one.texts.len();
+    npc_action_until(
+        &mut one,
+        "the mummy's sigh",
+        |_| Some(mummy),
+        |i| npc_option(3, i),
+        |c| {
+            c.texts[from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Not another one"))
+        },
+    )
+    .await;
+    tutor_continue(&mut one, "Another what?").await;
+    tutor_continue(&mut one, "archaeologist").await;
+    tutor_continue(&mut one, "That's a shame").await;
+    tutor_continue(&mut one, "keep you out of mischief").await;
+    tutor_continue(&mut one, "I know what I'm doing").await;
+    tutor_choose(&mut one, "I know what I'm doing", "I know what I'm doing").await;
+    tutor_continue(&mut one, "Alright, fine.").await;
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until(Duration::from_secs(15), "room 1's entrance", |c| {
+        c.position() == ENTRANCE
+    })
+    .await;
+    eprintln!("ppthief joined Pyramid Plunder");
+
+    // Past the spear trap: an urn's "Search".
+    one.send(command(&format!(
+        "tele {} {} {}",
+        INSIDE[0], INSIDE[1], INSIDE[2]
+    )))
+    .await;
+    one.until(Duration::from_secs(10), "past the trap", |c| {
+        c.position() == INSIDE
+    })
+    .await;
+    let xp = |c: &Client| c.skills.get(&17).map_or(0, |(_, e)| *e);
+    let before = xp(&one);
+    let from = one.messages.len();
+    one.send(scenery_option(1, 16518, URN[0], URN[1])).await;
+    one.until(Duration::from_secs(15), "the urn's search", |c| {
+        said(c, from, "You successfully loot the urn.")
+            || said(
+                c,
+                from,
+                "You've been bitten by something moving around in the urn.",
+            )
+    })
+    .await;
+    if said(&one, from, "You successfully loot the urn.") {
+        one.until(
+            Duration::from_secs(5),
+            "the urn's experience and artefact",
+            |c| {
+                xp(c) > before
+                    && [9026, 9032, 9036, 9030, 9038, 9042, 9028, 9034, 9040]
+                        .iter()
+                        .any(|id| c.slot_of(93, *id).is_some())
+            },
+        )
+        .await;
+        eprintln!("ppthief looted the urn: {} experience", xp(&one) - before);
+    } else {
+        eprintln!("ppthief was bitten by the urn");
+    }
+
+    // The tomb door: the leave dialogue, then outside.
+    one.send(command(&format!(
+        "tele {} {} {}",
+        ENTRANCE[0], ENTRANCE[1], ENTRANCE[2]
+    )))
+    .await;
+    one.until(Duration::from_secs(10), "back at the entrance", |c| {
+        c.position() == ENTRANCE
+    })
+    .await;
+    let from = one.texts.len();
+    one.send(scenery_option(1, 16458, TOMB_DOOR[0], TOMB_DOOR[1]))
+        .await;
+    one.until(Duration::from_secs(15), "the leave options", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t.contains("I'm sure I want to leave"))
+    })
+    .await;
+    tutor_choose_then(&mut one, "I'm sure I want to leave").await;
+    one.until(Duration::from_secs(15), "outside the pyramid", |c| {
+        c.position() == OUTSIDE
+    })
+    .await;
+    eprintln!("ppthief left the tomb");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// Chooses the option whose text holds `option`.
+async fn tutor_choose_then(one: &mut Client, option: &str) {
+    let pointer = one
+        .texts
+        .iter()
+        .rev()
+        .find(|(_, _, t)| t.contains(option))
+        .map(|(_, p, _)| *p)
+        .unwrap_or_else(|| panic!("no option {option:?}"));
+    one.send(continue_option(pointer >> 16, pointer & 0xffff))
+        .await;
+}

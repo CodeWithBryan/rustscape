@@ -168,7 +168,7 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
 - Live (`world/live/study.rs`): LecternPlugin and TelescopePlugin are the definition handlers of "study" and
   "observe" when the class scan names them, TeleTabInterface's onOpen and button listeners those of interface 400
   when the content-interface scan names it; the pulses run on the world pulser and the player's pulse manager. The
-  telescope is refused by name (`ShootingStarPlugin.getStar`: the shooting star is not ported) and the Varrock
+  telescope reads `ShootingStarPlugin.getStar().ticks` (docs/shooting-stars.md) and the Varrock
   diary step is skipped by name (the achievement diaries are not ported).
 - The portal chamber (`world/construction/portal.rs`): PortalChamberPlugin ("direct-portal" on the scrying pool
   13639 and the teleport foci 13640 and 13641, in building mode only ("You can currently only do this in building

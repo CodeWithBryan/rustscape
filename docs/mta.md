@@ -109,7 +109,11 @@ Live (`world/live/items/mta.rs`: `MtaWorld`, `Arena` as `mta::Host`,
   pulser's turn, the deviation docs/smoke-dungeon.md names;
 - the private dragonstones as ground items whose `isAutoSpawn`, `isActive`
   and `respawn` overrides are answered from `Grounds::mta_stones`
-  (`respawn` queues the stone in `mta_respawned` for the tick);
+  (`respawn` queues the stone in `mta_respawned` for the tick); a stone
+  whose owner logged out still respawns: its private construction packet
+  is dropped (the original writes it to the closed session), live_world
+  `mtaarena` logs out in the chamber and reads the log tap until the
+  respawn has run;
 - EnchantSpell's `Shapes.forItem` and `incrementPoints` (super::magic_plugins),
   refused by name only when the arena is not installed;
 - `MTAShop`: the rewards guardian's "trade-with" (its fourth option) and

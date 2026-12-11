@@ -2,7 +2,7 @@
 
 Compiled unchanged: AbstractNPC and IdleAbstractNPC (core/game/node/entity/npc), the generic NPC classes ShopNPC,
 BankerNPC (with its listeners, destination override and companion), CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC,
-HighwayManNPC, IceGiantNPC and DarkWizardNPC, the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
+HighwayManNPC, IceGiantNPC, DarkWizardNPC and InfernalMageNPC (content/global/skill/slayer), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
 gnome cooking job table (GnomeCookingJob, GnomeCookingConstants), with the unchanged OptionHandler, Plugin, IntType,
 core.api.Container and Direction. The members named in `markers` are original text inserted into the adapters of
 adapters.py at generation time (NPC.create, the Skills ids, BankBoothListener.BANK_BOOTHS, the BarcrawlType constants'
@@ -52,6 +52,7 @@ UNCHANGED = [
     H + 'HighwayManNPC.java',
     H + 'IceGiantNPC.java',
     H + 'DarkWizardNPC.java',
+    'content/global/skill/slayer/InfernalMageNPC.java',
     H + 'NPCDisturbPlugin.java',
     H + 'HairCutPlugin.java',
     'content/minigame/gnomecooking/GnomeCookingJob.kt',
@@ -66,7 +67,7 @@ SCOPE = (
     'The NPC classes and listeners listed in `unchanged` compiled unchanged on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28 (NPCs, Items and Scenery values checked against the suffixes of the names used), with '
     'the unchanged OptionHandler, Plugin, IntType, core.api.Container and Direction. Original text inserted into '
-    'adapters at generation time: NPC.create (both overloads), the Skills ids, BankBoothListener.BANK_BOOTHS, the '
+    'adapters at generation time: NPC.create (both overloads), Tasks.INFERNAL_MAGES (its level and NPC ids), the Skills ids, BankBoothListener.BANK_BOOTHS, the '
     'BarcrawlType constants with their NPC ids and BarcrawlType.forId. Everything else is a recording adapter '
     'answering from the case: the NPC constructor and the NPC/Entity members the classes reach (init, tick, '
     'handleTickActions, finalizeDeath, onAttack, onImpact, getSwingHandler, walks, aggression, direction, transform, '
@@ -98,7 +99,12 @@ def markers():
     if len(types) != 10:
         raise RuntimeError(f'BarcrawlType constants changed: {types}')
     constants = ', '.join(f'{name}({ids.replace("new int[]{", "").replace("}", "")})' for name, ids in types)
+    tasks = read('content/global/skill/slayer/Tasks.java')
+    mages = re.search(r'INFERNAL_MAGES\((\d+), (new int\[\] \{[^}]*\})', tasks)
+    if mages is None:
+        raise RuntimeError('Tasks.INFERNAL_MAGES changed')
     return {
+        'ORIGINAL_INFERNAL_MAGES': f'public static final Tasks INFERNAL_MAGES = new Tasks({mages.group(1)}, {mages.group(2)});',
         'ORIGINAL_NPC_CREATE': c.method(npc, 'public static NPC create(int id, Location location, Direction direction, Object... objects) {')
         + '\n    ' + c.method(npc, 'public static NPC create(int id, Location location, Object... objects) {'),
         'ORIGINAL_SKILL_IDS': lines(read('core/game/node/entity/skill/Skills.java'), 'public static final int ATTACK = 0,'),

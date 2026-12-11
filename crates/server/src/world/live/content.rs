@@ -42,6 +42,9 @@ pub struct ContentWorld {
     /// subclass fields (world::equipment_registers), made when a player
     /// first swings with one ([`Live::equipment_handler`]).
     pub equipment_handlers: BTreeMap<usize, crate::world::equipment_registers::Subclass>,
+    /// Each nechryael's `deathSpawns` attribute (an `ArrayList<NPC>`),
+    /// by node ([`super::nechryael`]).
+    pub death_spawns: BTreeMap<Node, Vec<P>>,
 }
 
 impl ContentWorld {
@@ -55,6 +58,7 @@ impl ContentWorld {
             familiar_handlers: Default::default(),
             transient_npcs: Default::default(),
             equipment_handlers: BTreeMap::new(),
+            death_spawns: BTreeMap::new(),
         }
     }
 }
@@ -136,6 +140,9 @@ impl Live {
     /// FarmingPatchZone, SpotManager, ImplingController, the fires,
     /// GraveController.
     pub fn content_tick_listeners(&mut self) -> Result<(), String> {
+        // ShootingStarPlugin (super::items::shooting_star): first in the
+        // scan's order.
+        self.shooting_star_tick()?;
         // FarmingPatchZone (super::items::patch_zone).
         self.patch_zone_tick()?;
         // SpotManager (super::items::barbarian).
@@ -144,6 +151,8 @@ impl Live {
         self.implings_tick()?;
         // CropCircleController, with Puro Puro's pulses (super::items::puro).
         self.puro_tick()?;
+        // PyramidPlunderMinigame (super::items::pyramid_plunder).
+        self.plunder_tick()?;
         // The ashes of the fires that went out (super::items::firemaking).
         self.firemaking_tick()?;
         self.graves_tick()

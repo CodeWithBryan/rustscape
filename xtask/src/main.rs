@@ -263,6 +263,11 @@ fn main() -> Result<()> {
         Some("brimhaven-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "brimhaven-dialogues")?
         }
+        Some("pyramid-plunder-oracle") => profile_oracle::generate(root, &args, "pyramid-plunder")?,
+        Some("rogues-den-oracle") => profile_oracle::generate(root, &args, "rogues-den")?,
+        Some("ranging-guild-oracle") => profile_oracle::generate(root, &args, "ranging-guild")?,
+        Some("shooting-star-oracle") => profile_oracle::generate(root, &args, "shooting-star")?,
+        Some("warriors-guild-oracle") => profile_oracle::generate(root, &args, "warriors-guild")?,
         Some("smoke-dungeon-oracle") => profile_oracle::generate(root, &args, "smoke-dungeon")?,
         Some("mta-oracle") => profile_oracle::generate(root, &args, "mta")?,
         Some("blast-furnace-oracle") => profile_oracle::generate(root, &args, "blast-furnace")?,
@@ -385,6 +390,10 @@ fn main() -> Result<()> {
         Some("consumables-oracle") => profile_oracle::generate(root, &args, "consumables")?,
         Some("force-movement-oracle") => profile_oracle::generate(root, &args, "force-movement")?,
         Some("npc-classes-oracle") => profile_oracle::generate(root, &args, "npc-classes")?,
+        Some("nechryael-oracle") => profile_oracle::generate(root, &args, "nechryael")?,
+        Some("summoning-dialogues-oracle") => {
+            profile_oracle::generate(root, &args, "summoning-dialogues")?
+        }
         Some("dialogue-dsl-oracle") => profile_oracle::generate(root, &args, "dialogue-dsl")?,
         Some("special-attacks-oracle") => profile_oracle::generate(root, &args, "special-attacks")?,
         Some("dragonfire-oracle") => profile_oracle::generate(root, &args, "dragonfire")?,

@@ -1,0 +1,50 @@
+# Asyff (554, AsyffDialogue in world/content/varrock, docs/asyff-dialogue.md),
+# Varrock's fancy-dress shop owner: the greeting, the question, two laughs,
+# the four options, and "Can you make clothing suitable for hunting in?",
+# whose answer ends the dialogue and opens the hunter outfits interface (477,
+# FurClothingInterface in world::skill_items::fur): holding two polar kebbit
+# furs, its open colours "Polar kebbit" green. The scenario logs out with the
+# interface open.
+npc = 554
+at = [3280, 3397, 0]
+character = "asyff"
+inventory = [[0, 10117, 1], [1, 10117, 1]]
+items = 2
+holds = [[10117, 1], [10117, 1]]
+end = "stay"
+
+[[step]]
+press = "talk"
+expect = "Now you look like someone who goes to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Err...what are you saying exactly?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "like to peruse my selection of garments."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "for interesting or unusual new materials."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can you make clothing suitable for hunting in?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Can you make clothing suitable for hunting in?"
+expect = "Can you make clothing suitable for hunting?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "<col=66ff33>Polar kebbit</col> "
+chatbox = 477

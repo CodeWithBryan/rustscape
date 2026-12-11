@@ -141,8 +141,12 @@ public class SpellBookManager {
 ''',
     'content/global/skill/slayer/Tasks.java': r'''package content.global.skill.slayer;
 public class Tasks {
+    /* ORIGINAL_INFERNAL_MAGES */
     public int levelReq;
+    public int[] npcs;
     public Tasks(int levelReq) { this.levelReq = levelReq; }
+    public Tasks(int levelReq, int[] npcs) { this.levelReq = levelReq; this.npcs = npcs; }
+    public int[] getNpcs() { return npcs; }
 }
 ''',
     # The NPC base class: constructor, the members the subclasses reach and the original NPC.create.
