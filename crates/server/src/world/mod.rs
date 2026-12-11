@@ -134,6 +134,7 @@ pub mod prayer_altar;
 pub mod prepared_animation;
 pub mod prepared_masks;
 pub mod projectiles;
+pub mod pyramid_plunder;
 pub mod quests;
 pub mod quick_chat;
 pub mod ranging_guild;

@@ -2016,6 +2016,13 @@ reach with `dev = false`.
   RangingGuildPlugin's competition pulse and WarningInterface
   (docs/ranging-guild.md); the other classes' dialogues, NPC handlers and
   other plugins are not installed.
+  Pyramid Plunder is installed (`items/pyramid_plunder.rs` over
+  `world/pyramid_plunder.rs`, docs/pyramid-plunder.md; the library is
+  replayed against the JVM corpus `fixtures/pyramid-plunder`, the live
+  binding runs live_world's `pyramidplunder`): PyramidPlunderMinigame's
+  handlers, pulses, tick and logout listeners, PlunderData with the guardian
+  mummy, GuardianMummyDialogue and the leave-tomb file. The attacking
+  mummy and swarm are refused by name; the sceptres are not ported.
   The Rogues' Den is installed (`items/rogues_den.rs` over
   `world/rogues_den.rs`, docs/rogues-den.md; the library is replayed
   against the JVM corpus `fixtures/rogues-den`, the live binding runs

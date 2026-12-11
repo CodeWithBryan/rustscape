@@ -1482,6 +1482,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Pyramid Plunder (pyramid-plunder)"
+xtask = ["pyramid-plunder-oracle", "--check"]
+inputs = [
+  "oracle/pyramid-plunder/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/pyramid-plunder/**",
+]
+
+[[check]]
 name = "Reproduce original ThievingGuidePlugin (rogues-den)"
 xtask = ["rogues-den-oracle", "--check"]
 inputs = [

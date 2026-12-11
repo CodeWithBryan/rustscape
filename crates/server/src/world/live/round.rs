@@ -123,6 +123,9 @@ pub struct Round {
     pub chests: super::items::chests::ChestWorld,
     /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
     pub ranging: super::items::ranging_guild::RangingWorld,
+    /// PlunderData and PyramidPlunderMinigame's pulses
+    /// (super::items::pyramid_plunder).
+    pub plunder: super::items::pyramid_plunder::PlunderWorld,
     /// ThievingGuidePlugin's pulses (super::items::rogues_den).
     pub rogues_den: super::items::rogues_den::DenWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
@@ -210,6 +213,7 @@ impl super::host::Live {
             }
             *owner != node
         });
+        self.plunder_forget(node);
         self.round
             .rogues_den
             .pulses
