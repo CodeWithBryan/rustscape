@@ -52,6 +52,11 @@ impl LogTap {
     pub fn enable(&self) {
         self.0.on.store(true, Ordering::SeqCst);
     }
+    /// Stops copying lines (a test that wanted them for one part only);
+    /// what was copied stays readable.
+    pub fn disable(&self) {
+        self.0.on.store(false, Ordering::SeqCst);
+    }
     pub fn is_on(&self) -> bool {
         self.0.on.load(Ordering::Relaxed)
     }

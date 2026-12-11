@@ -36,6 +36,12 @@ use std::{
 };
 use tokio::time::timeout;
 
+/// The live world's log tap (rs09_server::world::live::log_tap), for a part
+/// that must see a line the world logs only on its own thread (mtaarena's
+/// offline dragonstone respawn). Off unless a part enables it.
+static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
+    std::sync::OnceLock::new();
+
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/nechryael.rs"]
@@ -707,6 +713,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         quest_probe: true,
     })
     .expect("the live world boots");
+    let _ = LOG_TAP.set(running.log_tap());
     eprintln!(
         "booted in {} ms (start-up complete: {}, partial steps {:?}, {} NPCs)",
         booted.elapsed().as_millis(),
@@ -5402,7 +5409,79 @@ async fn mta_arena_scenario(address: std::net::SocketAddr, saves: &std::path::Pa
     })
     .await;
     eprintln!("mtaone left the chamber, the dragonstone cleaned");
+    // The dragonstone's respawn pulse after its owner left: back in the
+    // chamber, the stone taken again and a logout from inside before the
+    // respawn (45 ticks in dev mode). The respawn's private construction
+    // packet goes to no session (the original writes it to the departed
+    // player's closed session), so the world keeps ticking and the owner
+    // logs in again.
+    one.send(scenery_option(1, 10779, 3360, 3318)).await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the Enchantment Chamber again",
+        |c| c.position() == [3363, 9649, 0] && c.ground_ids(stone).contains(&6903),
+    )
+    .await;
+    one.send(take(6903, stone[0], stone[1])).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the second dragonstone taken",
+        |c| c.slot_of(93, 6903).is_some() && !c.ground_ids(stone).contains(&6903),
+    )
+    .await;
+    let tap = LOG_TAP.get().cloned();
+    if let Some(tap) = &tap {
+        tap.enable();
+        let _ = tap.take_world();
+    }
     one.writer.close(1000, "logout").await.unwrap();
+    drop(one);
+    eprintln!("mtaone took a dragonstone and logged out inside the chamber");
+    // The tap keeps the latest 1024 world lines (ZoneMonitor.move's answers
+    // fill it within seconds): read it every second.
+    let mut failed = Vec::new();
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if let Some(tap) = &tap {
+            let mut lines = tap.take_world();
+            lines.extend(tap.take_for("mtaone"));
+            failed.extend(
+                lines
+                    .into_iter()
+                    .filter(|l| l.contains("printStackTrace") || l.contains("$respawn")),
+            );
+        }
+    }
+    if let Some(tap) = &tap {
+        tap.disable();
+    }
+    assert!(
+        failed.is_empty(),
+        "the dragonstone's respawn after its owner left failed: {failed:?}"
+    );
+    let (code, again) = Client::login(address, "mtaone").await;
+    assert_eq!(
+        code, 2,
+        "mtaone's login after its dragonstone's respawn pulse ran"
+    );
+    let mut again = again.unwrap();
+    again
+        .until(
+            Duration::from_secs(10),
+            "the lobby after the respawn",
+            |c| c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164),
+        )
+        .await;
+    again.send(button(378, 140)).await;
+    again
+        .until(
+            Duration::from_secs(10),
+            "the rebuild after the respawn",
+            |c| c.base.is_some() && !c.updates.is_empty(),
+        )
+        .await;
+    eprintln!("mtaone logged in again after its dragonstone respawned offline");
+    again.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
