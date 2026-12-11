@@ -451,6 +451,9 @@ pub mod projectiles;
 #[path = "../pulses.rs"]
 pub mod pulses;
 
+#[path = "../pyramid_plunder.rs"]
+pub mod pyramid_plunder;
+
 #[path = "../quests.rs"]
 pub mod quests;
 
