@@ -105,6 +105,7 @@ pub mod login;
 pub mod map_chunk_render;
 pub mod mapscape;
 pub mod movement;
+pub mod mta;
 pub mod navigation;
 pub mod nechryael;
 pub mod npc;

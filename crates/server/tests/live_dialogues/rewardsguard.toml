@@ -1,0 +1,25 @@
+# The Rewards Guardian (3103, RewardsGuardianDialogue in world/content/minigame,
+# docs/mta-dialogues.md) upstairs in the Mage Training Arena: a player who has
+# not started the arena is sent to the Entrance Guardian.
+npc = 3103
+at = [3362, 3316, 1]
+
+[[step]]
+press = "talk"
+expect = "Hi."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Greetings. Have you spoken to my fellow Guardian"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Nope."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, you need to talk to him first."
+chatbox = 241

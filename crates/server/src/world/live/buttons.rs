@@ -261,6 +261,13 @@ impl interface_packets::Context for Buttons<'_> {
                 .slayer_reward_button(&Self::p(p), id, b.button)
                 .map_err(ui);
         }
+        // MTAShopPlugin on the arena shop's 197 (super::items::mta).
+        if plugin.value::<super::items::mta::ShopPlugin>().is_some() {
+            return self
+                .live
+                .mta_shop_button(&Self::p(p), b.opcode, b.slot)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // SmeltingInterface on 311 (super::items::smelting).
         if plugin
             .value::<super::items::smelting::SmeltPlugin>()

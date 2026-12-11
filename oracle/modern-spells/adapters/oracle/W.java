@@ -31,6 +31,8 @@ public final class W {
     /** Every single-id registration's handler, by id (SpellTablets registers two), and all registrations in order. */
     public static java.util.Map<Integer, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> interactions = new java.util.HashMap<>();
     public static JSONArray registrations = new JSONArray();
+    /** The destination handler MTAListeners' setDest registered. */
+    public static kotlin.jvm.functions.Function2<core.game.node.entity.Entity, core.game.node.Node, core.game.world.map.Location> destination;
     /** NPCContactInterface's listeners: onOpen, onClose and on (the component's buttons), and their registrations. */
     public static kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.component.Component, Boolean> ifaceOpen, ifaceClose;
     public static kotlin.jvm.functions.Function6<core.game.node.entity.player.Player, core.game.component.Component, Integer, Integer, Integer, Integer, Boolean> ifaceButton;

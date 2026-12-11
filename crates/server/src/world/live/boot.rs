@@ -454,6 +454,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
         quest_scripts: Vec::new(),
@@ -523,6 +524,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             pyramid: Default::default(),
             brim: Default::default(),
             hunter: Default::default(),
+            mta_installed: false,
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -688,6 +690,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
     live.install_smoke_dungeon()?;
+    live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;
     live.install_pet_plugins()?;

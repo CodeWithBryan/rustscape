@@ -72,7 +72,11 @@ impl ground::Context for Sync<'_> {
         Ok(self.0.walk.ground.spawns.get(item).map(|_| false))
     }
     fn virtual_active(&mut self, item: &Ground) -> ground::Result<Option<bool>> {
-        // GroundSpawn.isActive() is true.
+        // GroundSpawn.isActive() is true; so is a dragonstone's
+        // (super::items::mta).
+        if self.0.walk.ground.is_mta_stone(item) {
+            return Ok(Some(true));
+        }
         Ok(self.0.walk.ground.spawns.get(item).map(|_| true))
     }
 }

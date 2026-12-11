@@ -343,6 +343,9 @@ pub mod modern_spells;
 #[path = "../movement.rs"]
 pub mod movement;
 
+#[path = "../mta.rs"]
+pub mod mta;
+
 #[path = "../navigation.rs"]
 pub mod navigation;
 

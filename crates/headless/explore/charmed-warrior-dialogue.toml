@@ -1,0 +1,21 @@
+# The charmed warriors of the Mage Training Arena (CharmedWarriorDialogue,
+# docs/mta-dialogues.md): each type's lines to the end.
+[[target]]
+npc = 3106
+at = [3360, 3307, 1]
+reach = ["Oh, HA HA, very funny."]
+
+[[target]]
+npc = 3107
+at = [3361, 3307, 0]
+reach = ["Well, I can't really see YOU."]
+
+[[target]]
+npc = 3104
+at = [3364, 3311, 0]
+reach = ["What do you think?"]
+
+[[target]]
+npc = 3105
+at = [3367, 3305, 1]
+reach = ["Er, whatever."]

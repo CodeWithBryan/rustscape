@@ -138,6 +138,8 @@ pub enum SceneryPlugin {
     Hunter,
     /// RunecraftingPlugin (super::items::runecrafting).
     Runecrafting,
+    /// MageTrainingArenaPlugin (super::items::mta).
+    Mta,
     /// ObeliskOptionPlugin (super::items::summoning).
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
@@ -196,6 +198,7 @@ impl SceneryPlugin {
             Self::Agility(course) => course.class(),
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
+            Self::Mta => crate::world::mta::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
@@ -254,6 +257,8 @@ impl SceneryPlugin {
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
+            // MageTrainingArenaPlugin.isWalk(): false.
+            Self::Mta => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -297,6 +302,8 @@ impl SceneryPlugin {
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
+            // MageTrainingArenaPlugin.isWalk(player, node): not a GroundItem.
+            Self::Mta => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -338,6 +345,7 @@ impl SceneryPlugin {
             | Self::HouseStorage
             | Self::HouseBenches => true,
             Self::Runecrafting => true,
+            Self::Mta => true,
         }
     }
 }
@@ -463,6 +471,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Runecrafting);
+        }
+        if handler.value::<super::items::mta::MtaPlugin>().is_some() {
+            return Ok(SceneryPlugin::Mta);
         }
         if handler
             .value::<super::items::summoning::ObeliskPlugin>()

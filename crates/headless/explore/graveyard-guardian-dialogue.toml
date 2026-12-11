@@ -1,0 +1,7 @@
+# The Graveyard Guardian in the Creature Graveyard (GraveyardGuardianDialogue,
+# docs/mta-dialogues.md): the three answers of his menu back to
+# it, and "Thanks, bye!".
+[[target]]
+npc = 3101
+at = [3364, 9646, 1]
+reach = ["increase your stay here.", "to help you in your future spell casting.", "that you picked up in the room removed."]
