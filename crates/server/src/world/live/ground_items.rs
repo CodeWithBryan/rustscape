@@ -340,6 +340,12 @@ impl manager::Context for World<'_> {
         old_amount: i32,
     ) -> Result<()> {
         let player = player.ok_or(Error::Null)?;
+        if !self.players.contains_key(&player.node) {
+            // A departed dropper (a dragonstone's respawn after its owner
+            // logged out, super::items::mta): the original writes the
+            // packet to the player's closed session, which sends nothing.
+            return Ok(());
+        }
         let frames = manager::direct_frames(self, kind, Some(player.clone()), item, old_amount)
             .map_err(|e| Error::Binding(e.to_string()))?;
         for frame in frames {
