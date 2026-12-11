@@ -150,6 +150,9 @@ impl Live {
             .map_err(|e| format!("GraveController.tick: {e:?}"))?;
         // SmokeDungeon's world pulse (super::items::smoke_dungeon).
         self.smoke_tick()?;
+        // The Mage Training Arena's room pulses and dragonstone respawns
+        // (super::items::mta).
+        self.mta_tick()?;
         Ok(())
     }
 

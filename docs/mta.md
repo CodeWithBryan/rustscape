@@ -35,6 +35,9 @@ the alchemist sessions) are `mta::Statics`, held by the host.
   rs09-server --test all suite::mta::`. Preserve the 169 cases. For
   `listeners.rs` run `cargo xtask modern-spells-oracle --check` and
   `suite::modern_spells::` (the 73 `mta-` cases) and live_world
+  `mtaalchemy`. For the live binding (`world/live/items/mta.rs`, the
+  `Decision::Mta` of `world/live/content_zones.rs`, `Grounds::mta_stones`)
+  run `suite::zone_claims::` and live_world `mtaarena`, `mtashop` and
   `mtaalchemy`.
 - Keep the original's quirks: `RandomFunction.random(3) < 3` is always
   true, so a pulse with no free item always draws one and the next clears
@@ -78,14 +81,65 @@ modern-spells-oracle`, `suite::modern_spells::`; docs/spells.md has its
 rules), because the alchemy runs through the standard book's
 `SpellListeners.run`.
 
-## Not ported
+## Live, and not ported
 
-Live (`world/live/items/mta.rs`, `MtaWorld`): the arena's statics, with
-the playground's prices shuffled at install when `MageTrainingArenaPlugin`
-is in the scan, and MTAListeners' playground alchemy over them (live_world
-`mtaalchemy`). The rest of the plugin, the zones, the shop, the pulses
-and the theatre are not bound yet: `rs09-server --world` refuses them by
-name; the playground's free convert stays unset while its pulse does not
-run. MTAListeners' maze guardian "talk-to" is not live (the guardian lives
-only in the theatre, and its destination reads the moving NPC's tile, see
-docs/content-porting.md).
+Live (`world/live/items/mta.rs`: `MtaWorld`, `Arena` as `mta::Host`,
+`MtaArea` as the rooms' MapZone behaviour), installed when
+`MageTrainingArenaPlugin` is in the scan:
+
+- the arena's statics, with the playground's prices shuffled at install
+  (EnchantingZone's class load first), and MTAListeners' playground
+  alchemy over them (live_world `mtaalchemy`);
+- `newInstance`'s option handlers in its order: the entrance doorway
+  10721 (`AgilityHandler.walk` through `content_agility_walk`), the four
+  portals' "enter" (`MTAType.enter`), the rewards guardian's "trade-with"
+  and the maze guardian's "talk-to" (super::ported::npc_options' deferred
+  call), the progress hat's "destroy"/"talk-to", the statue's
+  "observe"/"reset";
+- the Alchemists' Playground, the Enchantment Chamber and the Creature
+  Graveyard as zones of the live monitors (`ZoneBuilder.configure`: their
+  borders, enter, leave, teleport, the graveyard's death), and their
+  `interact`: a scenery option through super::content_zones'
+  `Decision::Mta` (deferred with the whole world, like BrimhavenArena), an
+  inventory item through super::items' zone check (the playground's
+  "isn't yours to wield");
+- the rooms' pulses (prices and free item, the bonus shape, the falling
+  bones) and the dragonstones' respawn pulses on the content tick, after
+  the smoke dungeon's (`mta_tick`): `Pulse.update`'s counting, not at the
+  pulser's turn, the deviation docs/smoke-dungeon.md names;
+- the private dragonstones as ground items whose `isAutoSpawn`, `isActive`
+  and `respawn` overrides are answered from `Grounds::mta_stones`
+  (`respawn` queues the stone in `mta_respawned` for the tick);
+- EnchantSpell's `Shapes.forItem` and `incrementPoints` (super::magic_plugins),
+  refused by name only when the arena is not installed;
+- `MTAShop`: the rewards guardian's "trade-with" (its fourth option) and
+  RewardsGuardianDialogue's open reach `shop::open`: the shop's own
+  Component(197) with `ShopPlugin` (MTAShopPlugin: value 155, buy 196 through
+  super::super::buttons) and `ShopClose` (the viewers' close event, queued in
+  `Inner::mta_shop_closed` because the interfaces' context has no arena, and
+  drained before every `MTAShop.update` caller reads the viewers), the
+  items through `InterfaceContainer.generateItems` (super::super::banks, a
+  new key per update as in the original), the points pulse (`Pulse(1,
+  player)`) and the restock pulse (`Pulse(100)` from install) on the
+  content tick.
+
+live_world `mtaarena` plays the entrance, the playground (the wield
+refusal, a cupboard, the collector's deposit with its points, experience
+and earnings, the exit's bank reward and item clean-up) and the chamber
+(the private dragonstone taken and cleaned on the way out). live_world
+`mtashop` opens the rewards shop with its stock and points, values the
+beginner wand, buys it, buys the apprentice wand as its upgrade and is
+refused a second one it cannot afford.
+
+Refused by name in the live world: the Telekinetic Theatre (its static
+`configure` builds a dynamic copy of region 13463 at install, skipped;
+its portal, the statue's options, `getZone`/`setUp`, the camera, the
+mover and the maze guardian's dialogue with its node), the progress hat's "destroy" (ProgressHatDialogue
+opened with the item node) and `MTAZone.canRequest` (no request asks a
+zone here). The guardians' dialogues open only where their own ports are
+live (docs/content-index.md). An NPC option's `getDestination` is
+OptionHandler's null here, so the maze guardian's tile beyond it is not
+used (the guardian lives only in the theatre). MTAListeners' maze guardian
+"talk-to" is not live (its destination reads the moving NPC's tile, see
+docs/content-porting.md). The binding has no JVM corpus of its own (the
+library's is fixtures/mta).

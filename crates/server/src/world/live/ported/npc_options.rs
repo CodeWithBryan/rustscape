@@ -152,6 +152,30 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        if class == crate::world::mta::PLUGIN_CLASS {
+            // MageTrainingArenaPlugin's "trade-with" and "talk-to"
+            // (super::super::items::mta): always true.
+            let npc = P(call.npc.clone());
+            let id = self
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node())
+                .map_or(-1, |row| row.id);
+            let at = self
+                .inner
+                .state
+                .node_location(npc.node())
+                .ok()
+                .flatten()
+                .map_or([0; 3], |l| l.coordinates());
+            if let Err(e) = self.mta_handle(&p, id, at, false, &call.option) {
+                self.inner
+                    .log_line(format!("MageTrainingArenaPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         let Some(handler) = content::npc_option_handler::<Live>(class) else {
             self.inner
                 .log_line(format!("{class}: no native port of the NPC option handler"));

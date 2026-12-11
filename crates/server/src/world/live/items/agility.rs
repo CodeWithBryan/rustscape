@@ -3511,3 +3511,31 @@ impl Live {
         host.face_location(at)
     }
 }
+
+impl Live {
+    /// `AgilityHandler.walk(player, -1, start, end, Animation(anim), 0.0,
+    /// null)` for content outside the courses (MageTrainingArenaPlugin's
+    /// maze guardian passage, super::mta).
+    pub fn content_agility_walk(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        end: fm::Location,
+        animation: i32,
+    ) -> std::result::Result<(), String> {
+        let mut h = Agile::new(self, Some(p.clone()));
+        ag::walk(
+            &mut h,
+            ag::Walk {
+                course_index: -1,
+                start,
+                end,
+                animation: Some(animation),
+                experience: 0.0,
+                message: None,
+                infinite_run: false,
+            },
+        )
+        .map_err(|e| format!("AgilityHandler.walk: {e:?}"))
+    }
+}

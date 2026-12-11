@@ -2038,6 +2038,8 @@ async fn drive(
                 "lunarswap" => lunar_swap_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
                 "mtaalchemy" => mta_alchemy_scenario(address, saves).await,
+                "mtaarena" => mta_arena_scenario(address, saves).await,
+                "mtashop" => mta_shop_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
@@ -2193,6 +2195,8 @@ async fn drive(
     lunar_swap_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
     mta_alchemy_scenario(address, saves).await;
+    mta_arena_scenario(address, saves).await;
+    mta_shop_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
@@ -5227,6 +5231,230 @@ async fn mta_alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::
         inventory_amount(&one, 8890) - low
     );
     assert_eq!(inventory_amount(&one, 995), 0, "no ordinary coins");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MageTrainingArenaPlugin and the rooms in the live world
+/// (docs/mta.md): `mtaone` (Magic 70, the arena started, the progress hat,
+/// 150 arena coins and a pair of the playground's boots) walks through the
+/// entrance doorway 10721, takes the Alchemists' Playground portal 10780
+/// (the message, (3366, 9623, 2), the overlay 194), is told the boots are
+/// not its to wield, searches a cupboard, deposits the coins at the
+/// collector 10734 (1 pizazz point, 300 magic experience, 10 coins earned)
+/// and leaves by the exit portal 10782: the 10 coins in its bank, the
+/// arena items cleaned. Then the Enchantment Chamber portal 10779: its
+/// private dragonstone at (3373, 9651, 0), taken, and cleaned on the way
+/// out. The dialogues are matched by their first words: the live line
+/// wrap (docs/dialogue-line-wrap.md) splits them.
+async fn mta_arena_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtaone",
+        [3363, 3298, 0],
+        &[(0, 6885, 1), (1, 8890, 150), (2, 6893, 1)],
+        &[(6, 70)],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+        },
+    );
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let shown = |c: &Client, from: usize, text: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(text))
+    };
+    let mut one = enter_welcomed(address, "mtaone", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(scenery_option(1, 10721, 3363, 3299)).await;
+    one.until_pinging(Duration::from_secs(15), "through the entrance", |c| {
+        c.position() == [3363, 3300, 0]
+    })
+    .await;
+    eprintln!("mtaone walked through the entrance doorway");
+    // AgilityHandler.walk's lock ends a tick after the step.
+    let mut ping = Instant::now();
+    for _ in 0..10 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10780, 3363, 3321)).await;
+    one.until_pinging(Duration::from_secs(30), "the Alchemists' Playground", |c| {
+        c.position() == [3366, 9623, 2]
+            && said(c, from, "You've entered the Alchemists' Playground.")
+            && c.opened.iter().any(|(_, id)| *id == 194)
+    })
+    .await;
+    eprintln!("mtaone entered the Alchemists' Playground");
+    let texts = one.texts.len();
+    one.send(item_option2(6893, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the arena's boots kept", |c| {
+        shown(c, texts, "This item isn't yours to wield")
+    })
+    .await;
+    assert_eq!(
+        one.slot_of(93, 6893),
+        Some(2),
+        "the boots stay in the inventory"
+    );
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10795, 3369, 9636)).await;
+    one.until_pinging(Duration::from_secs(20), "the cupboard searched", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m.starts_with("You found: ") || m == "The cupboard is empty.")
+    })
+    .await;
+    eprintln!(
+        "mtaone searched the cupboard: {:?}",
+        one.messages[from..]
+            .iter()
+            .map(|(_, m)| m)
+            .collect::<Vec<_>>()
+    );
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 10734, 3364, 9650)).await;
+    one.until_pinging(Duration::from_secs(30), "the coins deposited", |c| {
+        shown(c, texts, "You've just deposited 150 coins,")
+            && c.slot_of(93, 8890).is_none()
+            && c.skills.get(&6).is_some_and(|s| s.1 >= magic + 300)
+    })
+    .await;
+    eprintln!("mtaone deposited 150 coins at the collector");
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 10782, 3367, 9623)).await;
+    one.until_pinging(Duration::from_secs(30), "out of the playground", |c| {
+        c.position() == [3363, 3320, 0]
+            && shown(c, texts, "You've been awarded 10 coins")
+            && c.slot_of(93, 6893).is_none()
+    })
+    .await;
+    eprintln!("mtaone left the playground with 10 coins in its bank");
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10779, 3360, 3318)).await;
+    one.until_pinging(Duration::from_secs(30), "the Enchantment Chamber", |c| {
+        c.position() == [3363, 9649, 0]
+            && said(c, from, "You've entered the Enchantment Chamber.")
+            && c.opened.iter().any(|(_, id)| *id == 195)
+    })
+    .await;
+    let stone = [3373, 9651, 0];
+    one.until_pinging(Duration::from_secs(10), "the private dragonstone", |c| {
+        c.ground_ids(stone).contains(&6903)
+    })
+    .await;
+    one.send(take(6903, stone[0], stone[1])).await;
+    one.until_pinging(Duration::from_secs(20), "the dragonstone taken", |c| {
+        c.slot_of(93, 6903).is_some() && !c.ground_ids(stone).contains(&6903)
+    })
+    .await;
+    eprintln!("mtaone took its dragonstone in the Enchantment Chamber");
+    one.send(scenery_option(1, 10782, 3363, 9650)).await;
+    one.until_pinging(Duration::from_secs(30), "out of the chamber", |c| {
+        c.position() == [3361, 3318, 0] && c.slot_of(93, 6903).is_none()
+    })
+    .await;
+    eprintln!("mtaone left the chamber, the dragonstone cleaned");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MTAShop in the live world (docs/mta.md): `mtashop` (the arena started,
+/// 100/100/1000/100 Pizazz Points) trades with the Rewards Guardian 3103
+/// (its fourth option):
+/// interface 197 opens with its 24 items stocked at 100 and the points
+/// (children 8-11: Telekinetic, Enchantment, Alchemist, Graveyard). Value
+/// on the beginner wand names its prices; Buy takes it (99 left, 70 points
+/// in the telekinetic slot); the apprentice wand is bought as its upgrade
+/// (the beginner wand taken, 10 telekinetic points left); a second
+/// apprentice wand is refused ("You cannot afford that item.").
+async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let (mut one, guardian) = near_npc_of(
+        address,
+        saves,
+        "mtashop",
+        [3362, 3316, 1],
+        &[],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+            save["activityData"]["pizazzPoints"] = serde_json::json!([100, 100, 1000, 100]);
+        },
+        &[3103],
+    )
+    .await;
+    let point = |c: &Client, from: usize, child: i32, text: &str| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, p, t)| *p == (197 << 16 | child) && t == text)
+    };
+    // Every MTAShop.update sends the items under a new key
+    // (InterfaceContainer.index): the latest is the highest.
+    let stock = |c: &Client, id: i32| {
+        c.containers
+            .iter()
+            .filter(|(_, slots)| slots.len() == 24)
+            .max_by_key(|(key, _)| **key)
+            .and_then(|(_, slots)| slots.values().find(|(i, _)| *i == id).map(|(_, a)| *a))
+    };
+    let texts = one.texts.len();
+    let from = one.messages.len();
+    // Trade-with is the guardian's fourth option.
+    npc_action_until(
+        &mut one,
+        "the rewards guardian's shop",
+        |_| Some(guardian),
+        |i| npc_option(4, i),
+        |c| c.opened.iter().any(|(_, id)| *id == 197),
+    )
+    .await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the shop's stock and points",
+        |c| {
+            stock(c, 6908) == Some(100)
+                && point(c, texts, 8, "100")
+                && point(c, texts, 9, "1000")
+                && point(c, texts, 11, "100")
+        },
+    )
+    .await;
+    eprintln!("mtashop opened the rewards shop");
+    one.send(if_button(155, 197, 16, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the wand's value", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The Beginner wand costs 30 Telekinetic, 30 Alchemist,")
+            && c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "300 Enchantment and 30 Graveyard Pizazz Points.")
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(if_button(196, 197, 16, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the beginner wand bought", |c| {
+        c.slot_of(93, 6908).is_some() && stock(c, 6908) == Some(99) && point(c, texts, 8, "70")
+    })
+    .await;
+    eprintln!("mtashop bought a beginner wand");
+    let texts = one.texts.len();
+    one.send(if_button(196, 197, 16, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the apprentice wand bought", |c| {
+        c.slot_of(93, 6910).is_some()
+            && c.slot_of(93, 6908).is_none()
+            && point(c, texts, 8, "10")
+            && point(c, texts, 9, "100")
+    })
+    .await;
+    eprintln!("mtashop upgraded to an apprentice wand");
+    let from = one.messages.len();
+    one.send(if_button(196, 197, 16, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the second wand refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You cannot afford that item.")
+    })
+    .await;
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

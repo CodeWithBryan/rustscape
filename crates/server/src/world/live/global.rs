@@ -2338,6 +2338,18 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // MageTrainingArenaPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Mta => match call.target.as_ref() {
+                    Some(object) => {
+                        let (id, at) = {
+                            let o = object.read();
+                            (o.id, o.location.coordinates())
+                        };
+                        self.mta_handle(&p, id, at, false, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
                 // PortalOptionPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::HousePortal => match call.target.as_ref() {
                     Some(object) => {

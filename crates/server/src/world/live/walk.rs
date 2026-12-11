@@ -105,6 +105,9 @@ pub struct Walk {
     /// Hunter's trap framework (super::items::hunter): with the scene, so
     /// the NPC movement hooks reach it.
     pub hunter: super::items::hunter::HunterState,
+    /// MageTrainingArenaPlugin is installed (super::items::mta): the
+    /// recorded arena rooms' `interact` runs (super::content_zones).
+    pub mta_installed: bool,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -296,6 +299,14 @@ pub enum Deferred {
     PuroPush(NodeHandle, crate::world::doors::Handle),
     /// PhasmatysZone's worship of the Ectofuntus (super::items::skill_items).
     EctoWorship(NodeHandle),
+    /// An arena room's `interact` took a scenery option (it answered
+    /// true): its body with the whole world (super::items::mta).
+    MtaInteract(
+        NodeHandle,
+        crate::world::doors::Handle,
+        String,
+        crate::world::mta::Room,
+    ),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -1176,6 +1187,9 @@ impl player_walk::Services for WalkHost<'_> {
                 }
                 // RunecraftingPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
+                // MageTrainingArenaPlugin.getDestination: null but for the
+                // maze guardian (an NPC).
+                super::scenery::SceneryPlugin::Mta => return Ok(None),
                 // PortalOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.

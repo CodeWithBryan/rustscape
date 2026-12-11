@@ -353,6 +353,24 @@ impl Live {
                     self.ecto_worship(&player)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::MtaInteract(player, object, option, room) => {
+                    let (id, name) = {
+                        let o = object.read();
+                        (o.id, o.name.clone())
+                    };
+                    Some(
+                        self.mta_interact(
+                            &P(player),
+                            room,
+                            id,
+                            name.as_deref(),
+                            &option,
+                            Some(&object),
+                        )
+                        .map(|_| ())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                    )
+                }
                 Deferred::PuroPush(player, object) => Some(
                     self.puro_push(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

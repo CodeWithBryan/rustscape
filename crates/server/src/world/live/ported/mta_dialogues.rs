@@ -1,8 +1,8 @@
 //! The live world's answers to `world::content::minigame::mta_dialogues::Host`
 //! (the Mage Training Arena dialogues, docs/mta-dialogues.md): the saved
-//! ActivityData's `startedMta` and Pizazz Points, and `NPC.clear()`. The
-//! arena's shop and the Telekinetic Theatre are not bound live yet
-//! (docs/mta.md): their calls refuse by name.
+//! ActivityData's `startedMta` and Pizazz Points, `NPC.clear()` and the
+//! arena's shop (super::super::items::mta). The Telekinetic Theatre is not
+//! bound live yet (docs/mta.md): its calls refuse by name.
 use super::super::{P, host::Live};
 use crate::world::{
     content::{self, minigame::mta_dialogues},
@@ -38,10 +38,14 @@ impl mta_dialogues::Host for Live {
             .and_then(|i| points.get(i).copied())
             .ok_or(Error::Index)
     }
-    fn mta_shop_open(&mut self, _: &NodeHandle) -> Result<()> {
-        Err(content::refused(
-            "MTAShop.open (the Mage Training Arena shop is not bound live)",
-        ))
+    fn mta_shop_open(&mut self, player: &NodeHandle) -> Result<()> {
+        if !self.round.mta.installed {
+            return Err(content::refused(
+                "MTAShop.open (MageTrainingArenaPlugin is not installed)",
+            ));
+        }
+        let p = self.content_player(player)?;
+        self.mta_shop_open(&p).map_err(bind)
     }
     fn mta_telekinetic_zone(&mut self, _: &NodeHandle) -> Result<()> {
         Err(content::refused(

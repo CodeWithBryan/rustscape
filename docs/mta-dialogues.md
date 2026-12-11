@@ -56,7 +56,7 @@ The four that reach outside the dialogue library share one trait, `world::conten
 | --- | --- | --- | --- |
 | `ActivityData.isStartedMta()`, `setStartedMta(v)` | `mta_started`, `mta_set_started` | overlay ActivityData (`startedMta`) | the saved `activityData.startedMta` |
 | `ActivityData.getPizazzPoints(i)` | `mta_pizazz_points` | overlay ActivityData (`pizazz`) | the saved `pizazzPoints[i]` (out of range: Index) |
-| `MageTrainingArenaPlugin.SHOP.open(player)` | `mta_shop_open` | kit MTAShop | refused: "MTAShop.open (the Mage Training Arena shop is not bound live)" |
+| `MageTrainingArenaPlugin.SHOP.open(player)` | `mta_shop_open` | kit MTAShop | `Live::mta_shop_open` (docs/mta.md); refused by name when MageTrainingArenaPlugin is not installed |
 | `TelekineticZone.getZone(player).setUp()` | `mta_telekinetic_zone`, `mta_telekinetic_set_up` | kit TelekineticZone | refused: "TelekineticZone.getZone (the Telekinetic Theatre is not bound live)" |
 | `npc.clear()` | `npc_clear` | overlay NPC | `Live::npc_clear` |
 | `player.hasItem(item)`, `getInventory().add(item, player)`, `containsItem`, `remove` | `has_item`, `add_or_drop` helpers over the shared `container_*` and `ground_create_player` services | overlay Player, Container, GroundItemManager (copies of the Elnock Inquisitor overlay's) | the shared services |
@@ -74,8 +74,8 @@ other port initialises (`content/minigame/mta/MageTrainingArenaPlugin.java`, `MT
 - `ProgressHatDialogue` and `MazeGuardianDialogue` are ported and replayed but not live: the hat's dialogue opens only
   from the hat's item options and the Maze Guardian only in the Telekinetic Theatre, both MageTrainingArenaPlugin
   handlers the live world does not install yet (docs/mta.md).
-- Live, the Rewards Guardian's trade ("Can I trade my Pizazz Points please?" to its end) refuses at `MTAShop.open`,
-  which closes the dialogue (the shop is not bound live).
+- Live, the Rewards Guardian's trade ("Can I trade my Pizazz Points please?" to its end) opens the bound shop
+  (docs/mta.md); no scenario walks the dialogue to it (live_world `mtashop` opens it with "trade-with").
 - The explorer cannot set a save's `startedMta`, so the started-player branches of the Entrance and Rewards Guardians
   are covered by the corpora, not by the explorer.
 - Keep (Entrance Guardian): stage 0's `stage++` comes before the `isStartedMta()` read, so a failing read leaves stage

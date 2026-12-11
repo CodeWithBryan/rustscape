@@ -355,7 +355,29 @@ impl Ctx<'_> {
                 Some(crate::player::attributes::AttributeValue::Bool(true))
             ),
             item_value,
+            mta: self.0.round.mta.installed,
         };
+        // An arena room's `interact` (super::items::mta) runs here, with the
+        // whole world.
+        if facts.mta {
+            let [x, y, z] = location.coordinates();
+            let decision = super::content_zones::decide_for(
+                x,
+                y,
+                z,
+                kind,
+                target,
+                option,
+                &facts,
+                installed_asked,
+            );
+            if let super::content_zones::Decision::Mta(room) = decision {
+                return self
+                    .0
+                    .mta_interact(p, room, target.id, target.name, option, None)
+                    .map_err(|e| listeners::Error::Binding(format!("{e:?}")));
+            }
+        }
         super::content_zones::entity_interact(
             &mut self.0.inner.not_ported,
             location,
@@ -1209,6 +1231,24 @@ impl item_option::Context for Ctx<'_> {
             return self
                 .0
                 .runecrafting_handle(&p, &node, None, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        if Live::is_mta_plugin(&h) {
+            // MageTrainingArenaPlugin.handle(player, node, option)
+            // (super::items::mta): the progress hat, the theatre's statue.
+            let p = self.player_of(player)?;
+            let (id, at, ground) = match node {
+                Node::Item(item) => (item.read().id(), [0; 3], false),
+                Node::Ground(g) => {
+                    let g = g.read();
+                    let at = g.location.as_ref().ok_or(Error::Null)?.coordinates();
+                    (g.item.read().id(), at, true)
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .mta_handle(&p, id, at, ground, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_swamp_toad_plugin(&h) {
