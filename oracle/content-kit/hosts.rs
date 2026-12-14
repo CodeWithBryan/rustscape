@@ -329,6 +329,48 @@ impl content::Services for Model {
         self.emit("ContentAPI.amountInEquipment", vec![json!(0), json!(id)])?;
         worn_amount(self, id)
     }
+    /// ContentAPI `hasAnItem` (oracle/content-kit/stand-ins/core/api/
+    /// ContentAPIHasAnItem.kt): the inventory, the equipment, the active
+    /// bank, the inactive one when asked, each id in turn; then the case's
+    /// "pohStorage" when asked.
+    fn api_has_an_item(
+        &mut self,
+        _: &NodeHandle,
+        ids: &[i32],
+        inactive: bool,
+        poh: bool,
+    ) -> Result<Option<i32>> {
+        let args = vec![json!(0), json!(ids), json!(inactive), json!(poh)];
+        self.emit("ContentAPI.hasAnItem", args)?;
+        let (active, other) = if self.source["useSecondaryBank"] == json!(true) {
+            ("bankSecondary", "bank")
+        } else {
+            ("bank", "bankSecondary")
+        };
+        let mut space = vec!["inventory", "equipment", active];
+        if inactive {
+            space.push(other);
+        }
+        for kind in space {
+            for id in ids {
+                if amount_of(self, kind, *id) >= 1 {
+                    return Ok(Some(*id));
+                }
+            }
+        }
+        if poh {
+            let stored = self.source["pohStorage"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            for id in ids {
+                if stored.iter().any(|v| v.as_i64() == Some(i64::from(*id))) {
+                    return Ok(Some(*id));
+                }
+            }
+        }
+        Ok(None)
+    }
     fn api_free_slots(&mut self, _: &NodeHandle) -> Result<i32> {
         self.emit("ContentAPI.freeSlots", vec![json!(0)])?;
         free(self, "inventory").map(|n| n as i32)
@@ -1754,6 +1796,14 @@ impl content::varrock::asyff_dialogue::Host for Model {
         let component = self.new_component(id);
         let args = vec![json!(0), json!(id), json!(component), json!(false)];
         self.emit("openComponent", args)
+    }
+}
+
+impl content::wiztower::wizard_korvak_dialogue::Host for Model {
+    /// `player.pouchManager.repair(targetPouchId)`.
+    fn player_pouch_manager_repair_pouch(&mut self, _: &NodeHandle, id: i32) -> Result<bool> {
+        self.emit("pouchManager.repair", vec![json!(id)])?;
+        Ok(self.source["pouchRepair"] == json!(true))
     }
 }
 

@@ -1,0 +1,74 @@
+# Wizard Korvak (8029, docs/wizard-korvak-dialogue.md): the pouch sale's one-per-size rule. A
+# character holding a large pouch (and no degraded pouch) asks for a repair, is offered a sale,
+# owns no medium pouch anywhere (hasAnItem over the inventory, the equipment and both banks,
+# ContentAPI's ported body over the live containers), asks for a large pouch and is refused
+# because hasAnItem finds the one held; nothing is taken.
+npc = 8029
+at = [1695, 5463, 2]
+character = "korvakowned"
+inventory = [[0, 5512, 1], [1, 995, 25000]]
+items = 2
+holds = [[5512, 1], [995, 25000]]
+
+[[step]]
+press = "talk"
+expect = "AAAAAAAAAAH!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Don't sneak up on me like that."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Uh, sorry."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Can you restore my essence pouches for me?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can you restore my essence pouches for me?"
+expect = "Can you restore my essence pouches for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You don't have any pouches that need repair"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'd like to buy a pouch."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'd like to buy a pouch."
+expect = "I'd like to buy a pouch."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, coins to fund my rock collection."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Which pouch would you like to buy?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Buy a large pouch for 25,000 gp."
+expect = "I'd like to buy a large pouch."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You already own a large pouch!"
+chatbox = 244

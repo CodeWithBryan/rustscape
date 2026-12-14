@@ -301,6 +301,17 @@ pub trait Services: dialogue_dsl::Host {
         player: &dialogue::NodeHandle,
         id: i32,
     ) -> dialogue::Result<i32>;
+    /// ContentAPI `hasAnItem(player, ids, checkInactiveBank, checkPOH)`: the
+    /// found id (`ContainerisedItem.itemId` with a container, so
+    /// `exists()`), or `None` for `ContainerisedItem(null, -1)`. The
+    /// container itself is not handed back (no port removes through it yet).
+    fn api_has_an_item(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        ids: &[i32],
+        check_inactive_bank: bool,
+        check_poh: bool,
+    ) -> dialogue::Result<Option<i32>>;
     /// ContentAPI `freeSlots(player)`.
     fn api_free_slots(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<i32>;
     /// ContentAPI `hasSpaceFor(player, item)`.

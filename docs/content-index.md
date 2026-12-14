@@ -71,6 +71,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Maze Guardian (`MazeGuardianDialogue`, Mage Training Arena; not live) | `world/content/minigame/maze_guardian_dialogue.rs` | [mta-dialogues.md](mta-dialogues.md) | `maze-guardian-dialogue` | 192 | `suite::content_dialogues::minigame::maze_guardian_dialogue` |
 | Mining Guild dwarf (`MiningGuildDwarf`) | `world/content/falador/mining_guild_dwarf.rs` | [mining-guild-dwarf.md](mining-guild-dwarf.md), [guild-doors.md](guild-doors.md) | `mining-guild-dwarf` | 578 | `suite::content_dialogues::falador::mining_guild_dwarf` |
 | Asyff, the Varrock fancy-dress shop owner (`AsyffDialogue`, opening the hunter outfits interface 477) | `world/content/varrock/asyff_dialogue.rs`, `world/live/ported/asyff_dialogue.rs` | [asyff-dialogue.md](asyff-dialogue.md), [skill-items.md](skill-items.md) | `asyff-dialogue` | 619 | `suite::content_dialogues::varrock::asyff_dialogue` |
+| Wizard Korvak, the Runecrafting Guild's pouch repairer (`WizardKorvakDialogue` with its DialogueLabeller file, a listener) | `world/content/wiztower/wizard_korvak_dialogue.rs`, `world/live/ported/wizard_korvak_dialogue.rs` | [wizard-korvak-dialogue.md](wizard-korvak-dialogue.md) | `wizard-korvak-dialogue` | 1972 | `suite::content_listeners::wiztower::wizard_korvak_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).
