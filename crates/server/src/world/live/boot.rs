@@ -525,6 +525,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             brim: Default::default(),
             hunter: Default::default(),
             mta_installed: false,
+            mta_theatres: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),

@@ -2086,6 +2086,8 @@ async fn drive(
                 "mtaalchemy" => mta_alchemy_scenario(address, saves).await,
                 "mtaarena" => mta_arena_scenario(address, saves).await,
                 "mtashop" => mta_shop_scenario(address, saves).await,
+                "mtatheatre" => mta_theatre_scenario(address, saves).await,
+                "mtahat" => mta_hat_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
@@ -2254,6 +2256,8 @@ async fn drive(
     mta_alchemy_scenario(address, saves).await;
     mta_arena_scenario(address, saves).await;
     mta_shop_scenario(address, saves).await;
+    mta_theatre_scenario(address, saves).await;
+    mta_hat_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
@@ -5584,6 +5588,309 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|(_, m)| m == "You cannot afford that item.")
     })
     .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// TelekineticZone in the live world (docs/mta.md): `mtatele` (Magic 70,
+/// the arena started, the progress hat, air and law runes) takes the
+/// Telekinetic Theatre portal 10778: its own copy of region 13463 is built
+/// and it lands on a random maze's start (the message, the overlay 198),
+/// with the statue 6888 on the maze's statue tile. From the walkway on the
+/// side getDir() names it casts Telekinetic Grab on the statue (the first
+/// tile with a clear projectile path): the statue slides along the maze
+/// until blocked (an air and a law rune, the spell's experience). The
+/// statue's "reset" puts it back, "observe" gives the camera hint, and the
+/// maze's exit portal takes it to (3363, 3316, 0). A maze whose statue no
+/// tried walkway tile reaches is left and the theatre entered again (a new
+/// copy, another random maze).
+async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    // Maze: start, statue (TelekineticZone.Maze) and the exit portal beside
+    // the start, local to the copy.
+    const MAZES: [([i32; 3], [i32; 3], [i32; 3]); 10] = [
+        ([8, 54, 0], [15, 41, 0], [7, 54, 0]),
+        ([34, 49, 1], [22, 53, 1], [35, 49, 1]),
+        ([54, 34, 1], [48, 22, 1], [55, 34, 1]),
+        ([50, 42, 1], [46, 49, 1], [49, 42, 1]),
+        ([46, 32, 0], [45, 14, 0], [46, 33, 0]),
+        ([26, 26, 0], [15, 16, 0], [25, 26, 0]),
+        ([51, 52, 0], [40, 48, 0], [52, 52, 0]),
+        ([31, 37, 2], [18, 54, 2], [32, 37, 2]),
+        ([40, 16, 2], [20, 10, 2], [41, 16, 2]),
+        ([27, 29, 1], [23, 20, 1], [28, 29, 1]),
+    ];
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtatele",
+        [3363, 3317, 0],
+        &[(0, 6885, 1), (1, 556, 10), (2, 563, 10)],
+        &[(6, 70)],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+        },
+    );
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let mut one = enter_welcomed(address, "mtatele", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let mut ping = Instant::now();
+    // Each entry is a new copy with a random maze; a maze whose walkway
+    // has no clear projectile path to the statue from the tiles tried is
+    // left by its exit portal and the theatre entered again.
+    let mut grabbed = None;
+    for _ in 0..6 {
+        let from = one.messages.len();
+        one.send(scenery_option(1, 10778, 3363, 3315)).await;
+        one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
+            said(c, from, "You've entered the Telekinetic Theatre.")
+                && c.opened.iter().any(|(_, id)| *id == 198)
+                && (c.position()[0] - 3363).abs() > 64
+        })
+        .await;
+        let at = one.position();
+        let local = [at[0] & 63, at[1] & 63, at[2]];
+        let (base, statue, portal) = MAZES
+            .iter()
+            .copied()
+            .find(|(b, _, _)| *b == local)
+            .unwrap_or_else(|| panic!("mtatele: no maze starts at {local:?} ({at:?})"));
+        let origin = [at[0] - base[0], at[1] - base[1], 0];
+        let statue = [origin[0] + statue[0], origin[1] + statue[1], statue[2]];
+        let portal = [origin[0] + portal[0], origin[1] + portal[1], portal[2]];
+        eprintln!("mtatele entered the theatre at {at:?}, the statue at {statue:?}");
+        one.until_pinging(Duration::from_secs(10), "the statue", |c| {
+            c.ground_ids(statue).contains(&6888)
+        })
+        .await;
+        // getDir() from the maze's start: the side the statue slides to.
+        let dir: [i32; 2] = match base {
+            [8, 54, 0] | [54, 34, 1] | [46, 32, 0] | [26, 26, 0] | [27, 29, 1] => [0, 1],
+            [50, 42, 1] | [31, 37, 2] => [0, -1],
+            _ => [1, 0],
+        };
+        let mut spots = Vec::new();
+        for k in [0, 1, -1, 2, -2] {
+            spots.push(if dir[0] == 0 {
+                [statue[0] + k, at[1], at[2]]
+            } else {
+                [at[0], statue[1] + k, at[2]]
+            });
+        }
+        for spot in spots {
+            one.send(actions::worldspace_walk(spot[0], spot[1], false))
+                .await;
+            for _ in 0..20 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            let from = one.messages.len();
+            one.send(spell_on_ground(192, 19, 6888, statue[0], statue[1]))
+                .await;
+            let mut moved = Vec::new();
+            for _ in 0..40 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+                if said(&one, from, "I can't reach that.") {
+                    break;
+                }
+                moved = (1..20)
+                    .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+                    .filter(|t| one.ground_ids(*t).contains(&6888))
+                    .collect();
+                if !moved.is_empty() && !one.ground_ids(statue).contains(&6888) {
+                    break;
+                }
+            }
+            if let Some(to) = moved.first() {
+                eprintln!(
+                    "mtatele grabbed the statue from {:?}: it slid to {to:?}",
+                    one.position()
+                );
+                grabbed = Some((statue, dir, portal, *to));
+                break;
+            }
+        }
+        if grabbed.is_some() {
+            break;
+        }
+        eprintln!("mtatele found no clear path to this maze's statue: out and in again");
+        one.send(scenery_option(1, 10782, portal[0], portal[1]))
+            .await;
+        one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+            c.position() == [3363, 3316, 0]
+        })
+        .await;
+    }
+    let (statue, dir, portal, slid) =
+        grabbed.unwrap_or_else(|| panic!("mtatele: no maze's statue was reached"));
+    // The mover pulse ends once the statue is blocked; the grab took an air
+    // and a law rune and gave its experience.
+    one.until_pinging(Duration::from_secs(20), "the statue at rest", |c| {
+        inventory_amount(c, 556) == 9
+            && inventory_amount(c, 563) == 9
+            && c.skills.get(&6).is_some_and(|s| s.1 > magic)
+    })
+    .await;
+    let mut rest = slid;
+    for _ in 0..30 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+        if let Some(t) = (1..25)
+            .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+            .rfind(|t| one.ground_ids(*t).contains(&6888))
+        {
+            rest = t;
+        }
+    }
+    // The statue's fourth option, "reset": back on the maze's statue tile.
+    one.send(ground_option4(6888, rest[0], rest[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue reset", |c| {
+        c.ground_ids(statue).contains(&6888) && !c.ground_ids(rest).contains(&6888)
+    })
+    .await;
+    eprintln!("mtatele reset the statue to {statue:?}");
+    // Its third, "observe": the camera and the hint.
+    let from = one.messages.len();
+    one.send(take(6888, statue[0], statue[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue observed", |c| {
+        said(
+            c,
+            from,
+            "Click observe on the guardian to reset your camera, or use the command ::reset !",
+        )
+    })
+    .await;
+    // TelekineticZone.parseCommand: "::reset" resets the camera (opcode 24).
+    let frames = one.frames.len();
+    one.send(command("reset")).await;
+    one.until_pinging(Duration::from_secs(15), "the ::reset camera reset", |c| {
+        c.frames[frames..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("mtatele reset the camera with ::reset");
+    // TelekineticGuardianDialogue: the guardian 3098 the maze spawned (a
+    // walking runtime NPC of the copy), his tips and "Thanks, bye!".
+    talk_to_any(&mut one, &[3098], "Hi.", 64).await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Got any tips that may help me?",
+        232,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Got any tips that may help me?"),
+        "Got any tips that may help me?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Have a good look at the maze",
+        244,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "won't be progressing", 243).await;
+    converse(&mut one, 0, Press::Next, "I see.", 64).await;
+    converse(&mut one, 0, Press::Next, "Thanks, bye!", 232).await;
+    converse(&mut one, 0, Press::Pick("Thanks, bye!"), "Thanks, bye!", 64).await;
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    for _ in 0..10 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    eprintln!("mtatele talked to the Telekinetic Guardian");
+    // The maze's exit portal (one tile beside its start).
+    one.send(scenery_option(1, 10782, portal[0], portal[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+        c.position() == [3363, 3316, 0]
+    })
+    .await;
+    eprintln!("mtatele left the theatre by its exit portal");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ProgressHatDialogue in the live world (docs/mta-dialogues.md): `mtahat`
+/// (the progress hat 6885 in its first slot, Pizazz Points 7/12/15/31)
+/// talks to the hat (its "talk-to", MageTrainingArenaPlugin opening 3096
+/// with no argument) to its point totals and the end. Its "destroy" is
+/// DropListener's (an InteractionListener, run before the plugin's handler
+/// in the original too), so the dialogue's destroy branch is not reached.
+async fn mta_hat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtahat",
+        [3363, 3298, 0],
+        &[(0, 6885, 1)],
+        &[],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+            save["activityData"]["pizazzPoints"] = serde_json::json!([7, 12, 15, 31]);
+        },
+    );
+    let mut one = enter_welcomed(address, "mtahat", 1).await;
+    // The chatbox closes on the last Continue and nothing more is said.
+    async fn ends(one: &mut Client) {
+        let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+        let (frames, texts) = (one.frames.len(), one.texts.len());
+        one.send(continue_option(last >> 16, 5)).await;
+        one.pump(Duration::from_secs(2)).await;
+        assert!(
+            one.frames[frames..].iter().any(|f| f.opcode == 149),
+            "mtahat: the end closes the chatbox"
+        );
+        assert_eq!(
+            one.texts.len(),
+            texts,
+            "mtahat: nothing is said after the end"
+        );
+    }
+    async fn item_step(one: &mut Client, frame: Frame, expect: &str, chatbox: i32) {
+        let from = one.texts.len();
+        one.send(frame).await;
+        one.until_pinging(Duration::from_secs(20), expect, |c| {
+            c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+        })
+        .await;
+        let at = one.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(expect))
+            .map(|(_, p, _)| *p)
+            .unwrap();
+        assert_eq!(at >> 16, chatbox, "mtahat: {expect:?}'s chatbox");
+    }
+    // "talk-to" (the hat's first option).
+    item_step(
+        &mut one,
+        item_option1(6885, 0),
+        "Mr Progress Hat... sir?",
+        64,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "Can't you see I'm busy?", 241).await;
+    converse(&mut one, 0, Press::Next, "But you're just a hat?", 65).await;
+    let from = one.texts.len();
+    converse(&mut one, 0, Press::Next, "Ok, I suppose it's my job.", 243).await;
+    let totals = said_since(&one, from).join(" ");
+    for part in [
+        "7 Telekinetic, 12 Alchemist,",
+        "15 Enchantment, and 31 Graveyard Pizazz Points.",
+    ] {
+        assert!(totals.contains(part), "mtahat: {part:?} in {totals:?}");
+    }
+    converse(&mut one, 0, Press::Next, "Thank you!", 64).await;
+    ends(&mut one).await;
+    eprintln!("mtahat heard its Pizazz Point totals");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

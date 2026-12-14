@@ -22,7 +22,7 @@ pub const NPC_3102: i32 = 3102;
 pub const PORT: content::Port = content::Port {
     class: "content.minigame.mta.MazeGuardianDialogue",
     topic: "maze-guardian-dialogue",
-    live: false,
+    live: true,
 };
 /// MageTrainingArenaPlugin's `newInstance` defines it (`ClassScanner.definePlugins`).
 pub const DEFINED_BY: &str = "content.minigame.mta.MageTrainingArenaPlugin";
