@@ -50,6 +50,8 @@ mod familiar_dialogues;
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/pyramid_plunder.rs"]
+mod pyramid_plunder;
 #[path = "live_world/ranging_guild.rs"]
 mod ranging_guild;
 #[path = "live_world/rogues_den.rs"]
@@ -2051,6 +2053,7 @@ async fn drive(
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
+                "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "familiardialogues" => {
@@ -2229,6 +2232,7 @@ async fn drive(
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
+    pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;
@@ -5761,6 +5765,14 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         )
     })
     .await;
+    // TelekineticZone.parseCommand: "::reset" resets the camera (opcode 24).
+    let frames = one.frames.len();
+    one.send(command("reset")).await;
+    one.until_pinging(Duration::from_secs(15), "the ::reset camera reset", |c| {
+        c.frames[frames..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("mtatele reset the camera with ::reset");
     // TelekineticGuardianDialogue: the guardian 3098 the maze spawned (a
     // walking runtime NPC of the copy), his tips and "Thanks, bye!".
     talk_to_any(&mut one, &[3098], "Hi.", 64).await;

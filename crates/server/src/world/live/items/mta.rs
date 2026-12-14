@@ -947,7 +947,12 @@ impl Host for Arena<'_> {
             Some(player.0.clone()),
         )
         .map_err(fail)?;
-        self.live.walk.ground.mta_statues.push(g.clone());
+        // A statue the mover destroyed leaves the registry once nothing else
+        // holds it (the registry's own handle is the only one left), so the
+        // registry does not grow with every tile a statue moves.
+        let statues = &mut self.live.walk.ground.mta_statues;
+        statues.retain(|s| !s.read().removed || s.strong_count() > 1);
+        statues.push(g.clone());
         Ok(GroundRef(g))
     }
     fn ground_location(&mut self, g: &GroundRef) -> Result<Loc> {
@@ -1111,6 +1116,25 @@ impl zones::Behavior<Live> for MtaArea {
             return Ok(true);
         };
         mta::zone_teleport(&mut h, &p, kind).map_err(zerr)
+    }
+    fn parse_command(
+        &self,
+        _: &Zone<Live>,
+        host: &mut Live,
+        player: Option<&NodeHandle>,
+        name: Option<&str>,
+        _: &[String],
+    ) -> zones::Result<bool> {
+        // TelekineticZone's parseCommand ("reset" leaves the statue's
+        // camera); the other rooms keep MapZone's false.
+        if self.0 != Room::Telekinetic {
+            return Ok(false);
+        }
+        let (Some(player), Some(name)) = (player, name) else {
+            return Ok(false);
+        };
+        let mut h = Arena { live: host };
+        telekinetic::parse_command(&mut h, &player.node, name).map_err(zerr)
     }
     fn death(
         &self,
