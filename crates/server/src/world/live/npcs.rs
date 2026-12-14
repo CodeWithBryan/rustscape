@@ -426,6 +426,14 @@ impl Live {
         let result = self.with_walk_host(|state, host| npc_walk::tick(state, host, node));
         // timers.processTimers(), the last step of Entity.tick before
         // updateMasks.prepare, when the walking call reached it.
+        // BlastFurnaceForemanNPC.handleTickActions's own part, after the
+        // kernel's (super::items::blast_furnace).
+        if result.is_ok()
+            && reaches_entity_tick
+            && let Some(foreman) = self.blast_foreman_tick(node)
+        {
+            foreman.map_err(npc::Error::Binding)?;
+        }
         if result.is_ok() && self.npc_timers_due.contains(&node) {
             self.npc_timers_due.retain(|n| *n != node);
             self.process_npc_timers(p)

@@ -5,7 +5,8 @@
 //! breaks on the way), cools the bars with the water, takes them from the
 //! dispenser's bar stock and climbs up; its save carries the furnace state.
 //! `bfpay` (Smithing 1) pays the 2500 gp fee through the door dialogue and
-//! comes back in on the entrance timer without paying again.
+//! comes back in on the entrance timer without paying again. The foreman
+//! (BlastFurnaceForemanNPC) calls out one of his messages meanwhile.
 use super::*;
 
 const ENTRANCE: [i32; 3] = [1940, 4958, 0];
@@ -33,6 +34,7 @@ const IRON_ORE: i32 = 440;
 const IRON_BAR: i32 = 2351;
 const IRON_ORE_NPC: i32 = 2556;
 const COINS: i32 = 995;
+const FOREMAN: i32 = 2553;
 
 fn skills(levels: &[(usize, i32)]) -> impl FnOnce(&mut Value) + '_ {
     move |save: &mut Value| {
@@ -136,9 +138,10 @@ async fn next(one: &mut Client, expect: &str) {
 
 pub(super) async fn blast_furnace_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
-    write_save_with(
+    // The tutorial complete: before it addExperience caps a skill at 175
+    // experience, which the repairs' Crafting would reach.
+    write_spell_save(
         &players,
-        "traceone",
         "bfone",
         EXIT,
         &[
@@ -151,9 +154,10 @@ pub(super) async fn blast_furnace_scenario(address: std::net::SocketAddr, saves:
             (6, IRON_ORE, 1),
             (7, IRON_ORE, 1),
         ],
-        skills(&[(2, 60), (11, 60), (12, 60), (13, 60), (16, 60)]),
+        &[(2, 60), (11, 60), (12, 60), (13, 60), (16, 60)],
+        |_| {},
     );
-    let mut one = enter(address, "bfone").await;
+    let mut one = enter_welcomed(address, "bfone", 8).await;
 
     // Smithing 60: the stairs take bfone straight down.
     scenery(&mut one, 1, STAIRS_DOWN).await;
@@ -244,6 +248,21 @@ pub(super) async fn blast_furnace_scenario(address: std::net::SocketAddr, saves:
     .await;
     one.send(close_interface()).await;
     eprintln!("bfone took five iron bars");
+
+    // BlastFurnaceForemanNPC: one tick in 20 the foreman calls out one of
+    // his messages (seen over the whole visit).
+    one.until_pinging(Duration::from_secs(90), "the foreman's chat", |c| {
+        c.npc_masks.iter().any(|(i, m)| {
+            c.npcs.actors.get(i).is_some_and(|n| n.type_id == FOREMAN)
+                && m.chat.as_deref().is_some_and(|t| {
+                    rs09_server::world::blast_furnace::FOREMAN_MESSAGES
+                        .iter()
+                        .any(|f| f.as_bytes() == t)
+                })
+        })
+    })
+    .await;
+    eprintln!("bfone heard the foreman");
 
     // Up the stairs and out; the save keeps the furnace state.
     scenery(&mut one, 1, STAIRS_UP).await;

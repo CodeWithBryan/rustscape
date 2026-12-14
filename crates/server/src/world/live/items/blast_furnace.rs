@@ -51,6 +51,8 @@ pub const LISTENERS_CLASS: &str = "content.minigame.blastfurnace.BlastFurnaceLis
 pub const INTERFACE_CLASS: &str = "content.minigame.blastfurnace.BlastFurnaceInterfaceListener";
 /// `BlastFurnaceDoorDialogue` and the belt's anonymous DialogueFile.
 pub const DOOR_CLASS: &str = "content.region.misc.keldagrim.handlers.BlastFurnaceDoorDialogue";
+/// `BlastFurnaceForemanNPC` (an AbstractNPC of 2553).
+pub const FOREMAN_CLASS: &str = "content.region.misc.keldagrim.dialogue.BlastFurnaceForemanNPC";
 pub const BELT_CLASS: &str =
     "content.minigame.blastfurnace.BlastFurnaceListeners$defineListeners$11$1";
 
@@ -105,6 +107,8 @@ pub struct BlastWorld {
     /// interface listener are installed.
     pub installed: bool,
     pub listeners: bool,
+    /// `BlastFurnaceForemanNPC` is the class of the foreman NPCs (2553).
+    pub foreman: bool,
     pub interfaces: bool,
     /// The companion's statics, players and NPCs by node.
     pub furnace: Furnace<usize, Npc>,
@@ -120,6 +124,9 @@ pub struct BlastWorld {
     /// An `openInterface` of this binding is opening (its onOpen is
     /// recorded, then run with the world).
     pub opening: bool,
+    /// BlastFurnaceForemanDialogue's flashing pulses
+    /// (live/ported/blast_furnace_foreman_dialogue.rs).
+    pub flashes: Vec<super::super::ported::blast_furnace_foreman_dialogue::Flash>,
 }
 
 /// A belt ore's NPC (compared by node).
@@ -648,6 +655,44 @@ impl Chat for Blaster<'_> {
     }
 }
 
+/// `world::blast_furnace::ForemanHost` over the live world.
+struct Foreman<'a> {
+    live: &'a mut Live,
+}
+
+impl bf::Random for Foreman<'_> {
+    fn random(&mut self, bound: i32) -> Result<i32> {
+        Ok(rf::random(&mut self.live.inner.generators, bound))
+    }
+    fn next_bool(&mut self) -> Result<bool> {
+        Ok(rf::Source::next_boolean(&mut self.live.inner.generators))
+    }
+}
+
+impl bf::ForemanHost for Foreman<'_> {
+    type N = P;
+    fn npc_base_tick(&mut self, _: &P) -> Result<()> {
+        // NPC.handleTickActions: run by the NPC tick kernel right before.
+        Ok(())
+    }
+    fn foreman_message(&mut self) -> Result<usize> {
+        // MESSAGES.random(): Kotlin's Random.Default is the world thread's
+        // ThreadLocalRandom.
+        let size = bf::FOREMAN_MESSAGES.len() as i32;
+        let index = self
+            .live
+            .inner
+            .generators
+            .thread_local_next_int(size)
+            .ok_or(Error::Null)?;
+        usize::try_from(index).map_err(|_| Error::Index)
+    }
+    fn send_chat(&mut self, npc: &P, message: &str, delay: i32) -> Result<()> {
+        use crate::world::content::{Actor, Services};
+        Services::api_send_chat(self.live, Actor::Npc(npc), message, delay).map_err(fail)
+    }
+}
+
 fn pulse_class(kind: PulseKind) -> &'static str {
     match kind {
         PulseKind::Pump => {
@@ -906,6 +951,9 @@ impl Live {
                 .map_err(|e| format!("{name}: {e:?}"))?;
             self.inner.blast.installed = true;
         }
+        if crate::startup::scan::section("scan.initializable").contains(&FOREMAN_CLASS) {
+            self.inner.blast.foreman = true;
+        }
         if content.contains(&INTERFACE_CLASS) {
             let err = |e| format!("{INTERFACE_CLASS}: {e:?}");
             self.listeners
@@ -958,6 +1006,31 @@ impl Live {
             self.inner.blast.listeners = true;
         }
         Ok(())
+    }
+
+    /// `BlastFurnaceForemanNPC.handleTickActions()` of an NPC, if it is a
+    /// foreman: after the NPC tick kernel, whose own handleTickActions is
+    /// the `super` call (so the base tick is not run again here).
+    pub fn blast_foreman_tick(&mut self, node: usize) -> Option<std::result::Result<(), String>> {
+        if !self.inner.blast.foreman
+            || self
+                .inner
+                .npcs
+                .rows
+                .get(&node)
+                .is_none_or(|row| row.id != bf::FOREMAN)
+        {
+            return None;
+        }
+        let npc = match self.inner.state.retain_node(node) {
+            Ok(npc) => npc,
+            Err(e) => return Some(Err(format!("BlastFurnaceForemanNPC: {e:?}"))),
+        };
+        let mut host = Foreman { live: self };
+        Some(
+            bf::foreman_tick(&mut host, &P(npc))
+                .map_err(|e| format!("BlastFurnaceForemanNPC.handleTickActions: {e:?}")),
+        )
     }
 
     /// BlastFurnace.tick() (a tick listener in the scan's order), after the

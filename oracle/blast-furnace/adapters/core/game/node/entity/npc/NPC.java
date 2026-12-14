@@ -8,7 +8,7 @@ import oracle.W;
 public class NPC extends Entity {
     private boolean walks = true;
 
-    private NPC(int id, Location location) {
+    protected NPC(int id, Location location) {
         super(W.nextNpc(), id, location);
     }
 

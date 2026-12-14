@@ -39,7 +39,9 @@ UNMODIFIED = [
     BF + "BlastFurnaceListeners.kt",
     BF + "BlastFurnaceInterfaceListener.kt",
     "content/global/skill/smithing/smelting/Bar.java",
+    "content/region/misc/keldagrim/dialogue/BlastFurnaceForemanNPC.kt",
     "core/tools/DialogueConst.kt",
+    "core/plugin/Initializable.java",
 ]
 KELDAGRIM = "content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt"
 # Read for provenance only: adapters stand in for these.
@@ -50,6 +52,7 @@ OBSERVED = [
     "core/api/PersistPlayer.kt",
     "core/api/TickListener.kt",
     "core/game/dialogue/DialogueFile.kt",
+    "core/game/node/entity/npc/AbstractNPC.java",
     "core/game/dialogue/DialogueTopic.kt",
     "core/game/interaction/InteractionListener.kt",
     "core/game/interaction/InterfaceListener.kt",
@@ -66,14 +69,18 @@ SCOPE = (
     "the companion: placeAllOre, the player states, addOreToBelt, the belt counts, getNeededCoal, getBarForOreId, "
     "getNpcForOre, getEntranceFee, enter, insideBorders), BlastConsts, BlastState, BFOreContainer, BFPlayerState, "
     "BFBeltOre, BFSceneryController, BFTempEntranceTimer, BlastFurnaceListeners, BlastFurnaceInterfaceListener, Bar and "
-    "KeldagrimPlugin's BlastFurnaceDoorDialogue (spliced unchanged), compiled with JDK 11 over recording adapters; each "
+    "KeldagrimPlugin's BlastFurnaceDoorDialogue (spliced unchanged) and BlastFurnaceForemanNPC (the prototype's getIds, "
+    "construct, handleTickActions), compiled with JDK 11 over recording adapters; each "
     "case runs in a class loader of its own (fresh companion statics). ContentAPI, the players (declared levels, "
     "varbits, a 28-slot inventory with declared stackables, equipment, run energy, lifepoints, the timer's presence), "
     "the declared scenery (replaced and removed in place), NPC.create/init/clear, RandomFunction (declared draws), the "
     "listeners' and interfaces' registration, DialogueFile's end/options/showTopics, the pulses (run by the driver), "
-    "forceMove (its callback run by the driver) and queueScript (recorded, not run) are recording adapters; they are "
+    "forceMove (its callback run by the driver), queueScript (recorded, not run), AbstractNPC (its base "
+    "handleTickActions recorded, not run) and sendChat (a message of the foreman's MESSAGES recorded as its membership: "
+    "MESSAGES.random() draws from Kotlin's unseeded Random.Default) are recording adapters; they are "
     "service inputs, not ports. Not established: the area's zone, the pulses' scheduling, the forced movement, the "
-    "dialogue framework's topic jumps, the interfaces' contents, BlastFurnaceForemanDialogue and BlastFurnaceForemanNPC."
+    "dialogue framework's topic jumps, the interfaces' contents, which foreman message is chosen, and "
+    "BlastFurnaceForemanDialogue (a content-kit corpus of its own)."
 )
 
 def artifact(lock, name, candidates):

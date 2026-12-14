@@ -11,7 +11,8 @@ the pedaler, the visuals and the bars, and the companion's `placeAllOre`,
 with their pulses and `forceMove` callbacks, the coke, the stove, the belt and its
 DialogueFile, ore on the belt, the gauge, the dispenser, water on the dispenser, the
 four repairs, the sink, the two destinations) and `BlastFurnaceInterfaceListener`
-(the bar stock 28 and the gauge 30).
+(the bar stock 28 and the gauge 30); and `BlastFurnaceForemanNPC`
+(content/region/misc/keldagrim/dialogue: `getIds`, `construct`, `handleTickActions`).
 
 | original | here |
 |---|---|
@@ -26,6 +27,7 @@ four repairs, the sink, the two destinations) and `BlastFurnaceInterfaceListener
 | `BlastFurnaceInterfaceListener` | `open_bar_stock`, `open_gauge`, `close_gauge`, `bar_stock_button` |
 | `BFTempEntranceTimer.run` | `timer_run` |
 | `BlastFurnaceDoorDialogue` | `door_dialogue` |
+| `BlastFurnaceForemanNPC` (`MESSAGES`, `handleTickActions`) | `FOREMAN`, `FOREMAN_MESSAGES`, `foreman_tick` (over `ForemanHost`) |
 
 Every call outside the classes is a `Host` (and `Chat`, for the two DialogueFiles)
 method named after the call.
@@ -59,11 +61,17 @@ Deviations of the binding, each scoped to the live world:
 - `onClose(30)`'s `pulseManager.clear()` stops only the player's gauge pulses.
 - `onOpen(28)`/`onOpen(30)` run after `openInterface` returns, not inside it; an
   `onOpen` of those interfaces opened any other way is refused (not_ported).
+- `BlastFurnaceForemanNPC.handleTickActions`: its own part (the 1-in-20 roll on
+  the shared generator, then `MESSAGES.random()` on the world thread's
+  ThreadLocalRandom, as Kotlin's `Random.Default`, and the NPC's ForceChat) runs
+  right after the NPC tick kernel, whose handleTickActions is the `super` call,
+  instead of inside it (`Live::blast_foreman_tick`, live/npcs.rs). It applies to
+  every NPC 2553 when the scan lists the class.
 
 ## Rules for changes
 
 - Run `cargo xtask blast-furnace-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::blast_furnace::`. Preserve the 103 cases.
+  rs09-server --test all suite::blast_furnace::`. Preserve the 108 cases (5 of them the foreman's NPC).
 - Keep the original's quirks: `BFOreContainer.addOre` decrements `maxAdd` only when
   ore is left, so a container with no space still takes the first ore;
   `convertToBars` reads only the first 28 slots (bronze can fill 56: the rest is
@@ -91,8 +99,11 @@ Deviations of the binding, each scoped to the live world:
   tools, a full stove, someone else pumping or pedalling), the hot-air damage at
   100 degrees, the area's leave on logout and the entrance timer's expiry (1000
   ticks).
-- `BlastFurnaceForemanDialogue` and `BlastFurnaceForemanNPC` (the foreman's talk,
-  his fee and his random chat).
+- The foreman's dialogue, `BlastFurnaceForemanDialogue`, is a content-kit port of
+  its own (docs/blast-furnace-foreman-dialogue.md). His NPC's chat is not exercised
+  by a live_world scenario (one tick in 20, a random message): the corpus covers the
+  roll and the chat, not which message is chosen (Kotlin's unseeded `Random.Default`,
+  recorded as membership of `MESSAGES`).
 - The corpus does not establish the area's zone (borders only), the pulses'
   scheduling, the forced movement, the dialogue framework's topic jumps, the
   interfaces' contents or `splitLines` of the dialogue texts (recorded unsplit).
