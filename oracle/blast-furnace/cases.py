@@ -246,4 +246,12 @@ def requests():
          + [o("iface.button", id=28, button=b) for b in (43, 44, 40, 41, 36, 38, 33, 35, 30, 32, 27, 29, 24, 26, 21, 23, 1)],
          players={"a": player()}, stackable=[])
     case("unregistered", [INIT, o("handle", type="SCENERY", id=9100, option="search"), o("use", used=1925, target=9093)])
+    # BlastFurnaceForemanNPC: the scan's prototype and construct, then handleTickActions (the base tick, then a chat
+    # one tick in 20).
+    FOREMAN = o("foreman.new", id=2553, loc=[1944, 4958, 0])
+    case("foreman-new", [FOREMAN])
+    case("foreman-new-other", [o("foreman.new", id=1, loc=None)])
+    case("foreman-chat", [FOREMAN, o("foreman.tick")], random=[0])
+    case("foreman-quiet", [FOREMAN] + [o("foreman.tick")] * 3, random=[1, 19, 10])
+    case("foreman-ticks", [FOREMAN] + [o("foreman.tick")] * 6, random=[5, 0, 0, 19, -1, 20])
     return cases

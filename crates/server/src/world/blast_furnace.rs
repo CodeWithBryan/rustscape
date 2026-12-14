@@ -466,6 +466,46 @@ pub trait Random {
     fn next_bool(&mut self) -> Result<bool>;
 }
 
+/// `NPCs.BLAST_FURNACE_FOREMAN_2553`: `BlastFurnaceForemanNPC.getIds()`.
+pub const FOREMAN: i32 = 2553;
+
+/// `BlastFurnaceForemanNPC.MESSAGES`.
+pub const FOREMAN_MESSAGES: [&str; 8] = [
+    "Somebody fix the conveyor belt!",
+    "Somebody work the conveyor belt!",
+    "Somebody fix that pipe!",
+    "Somebody operate the pump!",
+    "Somebody refuel the stove!",
+    "Keep the temperature controlled.",
+    "Work faster!",
+    "That's, it keep it going.",
+];
+
+/// The calls `BlastFurnaceForemanNPC` (content/region/misc/keldagrim/dialogue)
+/// makes.
+pub trait ForemanHost: Random {
+    type N;
+    /// `super.handleTickActions()` (NPC's).
+    fn npc_base_tick(&mut self, npc: &Self::N) -> Result<()>;
+    /// `MESSAGES.random()`: an index into [`FOREMAN_MESSAGES`], drawn from
+    /// Kotlin's `Random.Default` (not RandomFunction's generator).
+    fn foreman_message(&mut self) -> Result<usize>;
+    /// ContentAPI `sendChat(entity, message, delay)`.
+    fn send_chat(&mut self, npc: &Self::N, message: &str, delay: i32) -> Result<()>;
+}
+
+/// `BlastFurnaceForemanNPC.handleTickActions()`: the NPC's own, then one
+/// tick in 20 (`RandomFunction.random(20) < 1`) a random message.
+pub fn foreman_tick<H: ForemanHost + ?Sized>(h: &mut H, npc: &H::N) -> Result<()> {
+    h.npc_base_tick(npc)?;
+    if h.random(20)? < 1 {
+        let index = h.foreman_message()?;
+        let message = FOREMAN_MESSAGES.get(index).ok_or(Error::Index)?;
+        h.send_chat(npc, message, -1)?;
+    }
+    Ok(())
+}
+
 /// `RandomFunction.roll(chance)`.
 pub fn roll<R: Random + ?Sized>(r: &mut R, chance: i32) -> Result<bool> {
     if chance <= 1 {
@@ -840,12 +880,22 @@ pub fn parse_player<H: Host>(
     data: &serde_json::Value,
 ) -> Result<()> {
     let uid = h.uid(p)?;
-    f.states.remove(&uid);
+    parse_states(&mut f.states, uid, data)
+}
+
+/// [`parse_player`] over the companion's `playerStates` and the player's
+/// uid.
+pub fn parse_states<N>(
+    states: &mut BTreeMap<i32, PlayerState<N>>,
+    uid: i32,
+    data: &serde_json::Value,
+) -> Result<()> {
+    states.remove(&uid);
     let Some(root) = data.get(SAVE_KEY) else {
         return Ok(());
     };
     let root = root.as_object().ok_or(Error::Cast)?;
-    let state = player_state(h, f, p)?;
+    let state = states.entry(uid).or_default();
     state.belt.clear();
     if let Some(cont) = root.get("bf-ore-cont") {
         if !cont.is_object() {

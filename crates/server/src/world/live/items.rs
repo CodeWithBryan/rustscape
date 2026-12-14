@@ -44,6 +44,7 @@ use std::collections::HashMap;
 pub mod agility;
 pub mod altar;
 pub mod barbarian;
+pub mod blast_furnace;
 pub mod bones;
 pub mod brewing;
 pub mod brimhaven_dialogues;
@@ -2219,6 +2220,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<warriors_guild::DustHands>().is_some() {
             return self.0.wg_dust_hands(p, n).map_err(lerr);
         }
+        // BlastFurnaceListeners' `on` lambdas (super::blast_furnace).
+        if let Some(on) = f.value::<blast_furnace::BlastOn>() {
+            return self.0.blast_on(on.0, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2267,6 +2272,11 @@ impl listeners::Context for Ctx<'_> {
                 }
             };
             return self.0.imp_box_use(&player, used).map_err(lerr);
+        }
+        // BlastFurnaceListeners' ore on the belt and water on the
+        // dispenser (super::blast_furnace).
+        if let Some(which) = f.value::<blast_furnace::BlastUse>() {
+            return self.0.blast_use(*which, p, used).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).

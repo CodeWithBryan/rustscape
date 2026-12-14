@@ -20,6 +20,12 @@ fun rewardXP(player: Player, skill: Int, amount: Double) { W.emit("xp", player.n
 fun impact(entity: Entity, amount: Int) { W.emit("impact", entity.name, amount) }
 fun sendMessage(player: Player, message: String) { W.emit("message", player.name, message) }
 fun sendDialogue(player: Player, message: String) { W.emit("dialogue", player.name, message) }
+// BlastFurnaceForemanNPC's chat: MESSAGES.random() draws from Kotlin's unseeded Random.Default, so a message of
+// MESSAGES is recorded as its membership ("MESSAGES"), any other as itself.
+fun sendChat(entity: Entity, message: String, delay: Int = -1) {
+    val known = content.region.misc.keldagrim.dialogue.BlastFurnaceForemanNPC.MESSAGES.contains(message)
+    W.emit("sendChat", entity.name, if (known) "MESSAGES" else message, delay)
+}
 fun getWorldTicks(): Int = W.ticks()
 fun getStatLevel(entity: Entity, skill: Int): Int = entity.skills.getStaticLevel(skill)
 fun getDynLevel(entity: Entity, skill: Int): Int = entity.skills.getLevel(skill)

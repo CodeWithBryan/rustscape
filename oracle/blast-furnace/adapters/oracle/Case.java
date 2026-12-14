@@ -9,6 +9,7 @@ import content.minigame.blastfurnace.BlastFurnace;
 import content.minigame.blastfurnace.BlastFurnaceInterfaceListener;
 import content.minigame.blastfurnace.BlastFurnaceListeners;
 import content.minigame.blastfurnace.BlastState;
+import content.region.misc.keldagrim.dialogue.BlastFurnaceForemanNPC;
 import core.game.component.Component;
 import core.game.dialogue.DialogueFile;
 import core.game.node.Node;
@@ -33,6 +34,7 @@ import org.json.simple.parser.JSONParser;
 public final class Case {
     private static final Map<String, Player> players = new HashMap<>();
     private static BlastFurnace furnace;
+    private static BlastFurnaceForemanNPC foreman;
     private static BFOreContainer container = new BFOreContainer();
     private static BlastState state = new BlastState();
     private static final String[] STATE_FIELDS = {"disableBreaking", "forceBreaking", "potPipeBroken", "pumpPipeBroken", "beltBroken",
@@ -213,6 +215,23 @@ public final class Case {
             }
             case "neededCoal":
                 return f.getNeededCoal(bar(op));
+            case "foreman.new": {
+                // ClassScanner's NPC branch: the no-argument prototype, then construct(id, location).
+                BlastFurnaceForemanNPC prototype = new BlastFurnaceForemanNPC(0, null);
+                JSONArray ids = new JSONArray();
+                for (int id : prototype.getIds()) ids.add(id);
+                Object at = op.get("loc");
+                foreman = (BlastFurnaceForemanNPC) prototype.construct(num(op, "id"), at == null ? null : W.toLoc(at));
+                JSONArray out = new JSONArray();
+                out.add(ids);
+                out.add(foreman.name);
+                out.add(foreman.getId());
+                out.add(foreman.getLocation() == null ? null : W.loc(foreman.getLocation()));
+                return out;
+            }
+            case "foreman.tick":
+                foreman.handleTickActions();
+                return null;
             case "npcFor":
                 return f.getNpcForOre(num(op, "id"));
             case "inside":

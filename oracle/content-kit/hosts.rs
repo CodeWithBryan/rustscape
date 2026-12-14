@@ -1757,4 +1757,30 @@ impl content::varrock::asyff_dialogue::Host for Model {
     }
 }
 
+/// BlastFurnaceForemanDialogue's overlay (oracle/blast-furnace-foreman-dialogue/stand-ins):
+/// setComponentVisibility, and submitIndividualPulse recording the pulse's
+/// delay then running it twice.
+impl content::keldagrim::blast_furnace_foreman_dialogue::Host for Model {
+    fn set_component_visibility(
+        &mut self,
+        _: &NodeHandle,
+        iface: i32,
+        child: i32,
+        hide: bool,
+    ) -> Result<()> {
+        let args = vec![json!(0), json!(iface), json!(child), json!(hide)];
+        self.emit("ContentAPI.setComponentVisibility", args)
+    }
+    fn submit_flash_pulse(&mut self, player: &NodeHandle, child: i32) -> Result<()> {
+        self.emit("ContentAPI.submitIndividualPulse", vec![json!(0), json!(1)])?;
+        let mut on = true;
+        for _ in 0..2 {
+            content::keldagrim::blast_furnace_foreman_dialogue::flash(
+                self, player, child, &mut on,
+            )?;
+        }
+        Ok(())
+    }
+}
+
 // content-scaffold: recording hosts

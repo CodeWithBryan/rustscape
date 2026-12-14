@@ -446,8 +446,32 @@ fn throws(e: Error) -> Value {
     })
 }
 
+/// BlastFurnaceForemanNPC over the adapters: the base tick recorded, a
+/// message of MESSAGES recorded as its membership.
+impl bf::ForemanHost for World {
+    type N = String;
+    fn npc_base_tick(&mut self, npc: &String) -> Result<()> {
+        self.emit(json!(["npcTick", npc]));
+        Ok(())
+    }
+    fn foreman_message(&mut self) -> Result<usize> {
+        Ok(0)
+    }
+    fn send_chat(&mut self, npc: &String, message: &str, delay: i32) -> Result<()> {
+        let text = if bf::FOREMAN_MESSAGES.contains(&message) {
+            "MESSAGES"
+        } else {
+            message
+        };
+        self.emit(json!(["sendChat", npc, text, delay]));
+        Ok(())
+    }
+}
+
 struct Replay {
     w: World,
+    /// The constructed foreman's label.
+    foreman: Option<String>,
     f: F,
     container: OreContainer,
     state: BlastState,
@@ -630,6 +654,20 @@ impl Replay {
                 json!(bf::bar_for_ore(n("id"), n("coal"), n("level")).map(|b| BARS[b].name))
             }
             "neededCoal" => json!(bf::needed_coal(bar(op))),
+            "foreman.new" => {
+                // The prototype, then construct(id, location): each an NPC
+                // labelled in creation order.
+                w.npcs += 1;
+                let label = format!("npc{}", w.npcs);
+                w.npcs += 1;
+                self.foreman = Some(label.clone());
+                json!([[bf::FOREMAN], label, n("id"), op["loc"]])
+            }
+            "foreman.tick" => {
+                let npc = self.foreman.clone().ok_or(Error::Null)?;
+                bf::foreman_tick(w, &npc)?;
+                Value::Null
+            }
             "npcFor" => json!(bf::npc_for_ore(n("id"))),
             "inside" => json!(bf::inside(w.location(&p)?)),
             "c.addOre" => json!(self.container.add_ore(n("id"), n("amount"))?),
@@ -693,6 +731,7 @@ pub fn replay(case: &Value) -> Value {
             dialogue: None,
             cached: BTreeMap::new(),
         },
+        foreman: None,
         f: F::default(),
         container: OreContainer::default(),
         state: BlastState::default(),

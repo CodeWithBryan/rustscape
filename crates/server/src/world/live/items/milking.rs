@@ -316,6 +316,11 @@ impl Live {
             if let Some(result) = self.hunter_net_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // The pump's and pedals' pulses: their stop()
+            // (super::blast_furnace).
+            if let Some(result) = self.blast_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // FalconryCatchPulse: its stop() (the animation reset, unlock).
             if let Some(result) = self.falconry_pulse_stopped(pulse) {
                 return result.map_err(bind);
