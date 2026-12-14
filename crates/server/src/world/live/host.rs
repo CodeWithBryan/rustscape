@@ -638,6 +638,14 @@ impl repository::Host<P> for Live {
                 })?;
                 continue;
             }
+            // PyramidPlunderMinigame (super::items::pyramid_plunder).
+            if self.logout_listeners[i] == crate::world::pyramid_plunder::CLASS
+                && self.round.plunder.installed
+            {
+                self.plunder_logout(p)
+                    .map_err(repository::Error::Exception)?;
+                continue;
+            }
             self.inner
                 .not_ported
                 .skip("GameWorld.logoutListeners (content listeners by class name)");
@@ -1909,6 +1917,10 @@ impl driver::Host<P> for Live {
             }
             // ArcheryCompetitionPulse (super::items::ranging_guild).
             if let Some(result) = self.ranging_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
+            if let Some(result) = self.plunder_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).

@@ -93,6 +93,7 @@ pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
+pub mod pyramid_plunder;
 pub mod ranging_guild;
 pub mod rogues_den;
 pub mod runecrafting;
@@ -1972,6 +1973,10 @@ impl listeners::Context for Ctx<'_> {
                 return Err(listeners::Error::Type);
             };
             return self.0.consume(&player, item).map_err(lerr);
+        }
+        // PyramidPlunderMinigame's handlers (super::pyramid_plunder).
+        if let Some(f) = f.value::<pyramid_plunder::PlunderFn>() {
+            return self.0.plunder_on(f.0, p, n).map_err(lerr);
         }
         if let Some(shop) = f.value::<super::shopping::ShopListener>() {
             let (Node::Player(player), Node::Npc(npc)) = (p, n) else {

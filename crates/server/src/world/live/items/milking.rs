@@ -276,6 +276,10 @@ impl Live {
     pub fn content_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Result<()> {
         let pulses = &mut self.round.milking.pulses;
         let Some(at) = pulses.iter().position(|(h, _)| h.same(pulse)) else {
+            // PyramidPlunderMinigame's pulses: Pulse.stop().
+            if self.plunder_pulse_stopped(pulse) {
+                return Ok(());
+            }
             // BuildingUtils' build pulse: Pulse.stop().
             if self.house_build_stopped(pulse) {
                 return Ok(());
