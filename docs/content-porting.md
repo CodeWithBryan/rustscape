@@ -295,8 +295,8 @@ two keys; no other recorded call or answer of any content corpus changed, and ev
 
 **Proof.** The content_services suite runs every member over the recording host and a test-only probe dialogue
 (world/content/probe.rs: not original content, no `PORT`) through its passes. live_world's `everyday` scenario
-registers the probe for Fayeth (2342, a farmer whose dialogue waits on farming; the probe replaces it in that test
-world only) through `boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the
+registers the probe for the Doomsayer (3777, whose DoomsayerDialogue is not ported; Fayeth, 2342, served until
+GardenerDialoguePlugin was ported; the probe replaces it in that test world only) through `boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the
 varp packet, the NPC's ForceChat and animation, the player's animation, the experience, the game messages, an
 `addItemOrDrop` that fills the inventory and drops a bucket, the bank, the equipment read, `openNpcShop` opening the
 general store, and the saved attribute.
@@ -383,6 +383,16 @@ a port's own: its block in `oracle/content-kit/hosts.rs`). A new action is `ops/
 `dialogue.rs`; a new helper is `helpers/<name>.java`. A changed kit file changes the provenance of the ports that use
 it (below): rerun every content oracle, regenerate those whose `--check` reports a provenance difference, and check
 their corpora are byte-identical, or explain why not.
+
+GardenerDialoguePlugin (docs/gardener-dialogue-plugin.md) added the farming stand-ins
+(`stand-ins/content/global/skill/farming`: FarmingPatch with its constants inserted from the pinned source and
+`getPatchFor` recorded, Patch's `plantable`/`isGrown`/`clear` answered from the case's "patches", Plantable,
+FarmerPayOptionDialogue recorded at its construction and first handle) and `stand-ins/content/global/dialogue/
+KotlinRandom.kt` (Kotlin's `Array.random()` for content in that package, recorded `kotlinRandom` and answered from the
+case's "kdraws"; natively a port's own `kotlin_random`, never `random_next_int`). A DialoguePlugin that does not
+override `newInstance` gets the base class's reflective one, which prints a failed construction as
+`InvocationTargetException` and answers null: natively `Err` from `Plugin::new` becomes
+`stack_trace(Binding(content::INVOCATION_TARGET))` and `Ok(None)`.
 
 ### A port's own stand-ins (overlay)
 

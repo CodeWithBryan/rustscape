@@ -711,7 +711,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
             "probedark".into(),
             "everyday".into(),
         ],
-        content_probe: Some(2342),
+        content_probe: Some(3777),
         quest_probe: true,
     })
     .expect("the live world boots");
@@ -23964,8 +23964,9 @@ async fn mikasi_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
 
 /// The everyday shared content services live (world/content/everyday.rs):
 /// the test-only probe dialogue (world/content/probe.rs, registered for
-/// Fayeth, 2342, by `Options::content_probe`: a farmer whose own dialogue
-/// waits on farming, so no port registers 2342 first) gives a pot and a
+/// the Doomsayer, 3777, by `Options::content_probe`: his DoomsayerDialogue
+/// is not ported, so no port registers 3777 first; Fayeth, 2342, served
+/// until GardenerDialoguePlugin was ported) gives a pot and a
 /// bucket and takes 10 of 100 coins, stores
 /// and reads back an attribute and a varp, makes the NPC say a line and wave,
 /// makes the player nod, rewards Cooking experience and sends a game message
@@ -23978,10 +23979,10 @@ async fn everyday_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
         address,
         saves,
         "everyday",
-        [3196, 3229, 0],
+        [3230, 3229, 0],
         &[(0, probe::COINS, 100)],
         |_| {},
-        2342,
+        3777,
     )
     .await;
     converse(&mut one, npc, Press::Talk, "Everyday services probe.", 241).await;

@@ -20,6 +20,7 @@ pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
 mod asyff_dialogue;
 mod estate_agent_dialogue;
 mod everyday;
+mod gardener_dialogue_plugin;
 mod harlan_dialogue;
 pub mod listeners;
 mod lumbridge_cook_dialogue;

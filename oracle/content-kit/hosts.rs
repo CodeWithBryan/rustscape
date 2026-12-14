@@ -19,6 +19,7 @@ use rs09_server::{
         content::{self, lumbridge::tutors::Container},
         dialogue::{self as d, NodeHandle, Result, Text},
         dialogue_dsl::Host as _,
+        farming::FarmingPatch,
         player_managers::diary_data::TYPES,
     },
 };
@@ -1804,6 +1805,76 @@ impl content::wiztower::wizard_korvak_dialogue::Host for Model {
     fn player_pouch_manager_repair_pouch(&mut self, _: &NodeHandle, id: i32) -> Result<bool> {
         self.emit("pouchManager.repair", vec![json!(id)])?;
         Ok(self.source["pouchRepair"] == json!(true))
+    }
+}
+
+/// GardenerDialoguePlugin's farming calls, as the kit's farming stand-ins
+/// (oracle/content-kit/stand-ins/content/global/skill/farming) record and
+/// answer them: the case's "patches" (name -> {"plantable", "grown"}) and
+/// "kdraws".
+impl content::global::gardener_dialogue_plugin::Host for Model {
+    fn farming_patch_for(&mut self, _: &NodeHandle, patch: FarmingPatch) -> Result<()> {
+        self.emit(
+            "FarmingPatch.getPatchFor",
+            vec![json!(patch.name()), json!(true)],
+        )
+    }
+    fn patch_plantable(&mut self, _: &NodeHandle, patch: FarmingPatch) -> Result<bool> {
+        self.emit("Patch.plantable", vec![json!(patch.name())])?;
+        Ok(self.source["patches"][patch.name()]["plantable"] == json!(true))
+    }
+    fn patch_is_grown(&mut self, _: &NodeHandle, patch: FarmingPatch) -> Result<bool> {
+        self.emit("Patch.isGrown", vec![json!(patch.name())])?;
+        Ok(self.source["patches"][patch.name()]["grown"] == json!(true))
+    }
+    fn patch_clear(&mut self, _: &NodeHandle, patch: FarmingPatch) -> Result<()> {
+        self.emit("Patch.clear", vec![json!(patch.name())])
+    }
+    fn farmer_pay_option_dialogue(
+        &mut self,
+        _: &NodeHandle,
+        patch: FarmingPatch,
+    ) -> Result<d::File<Self>> {
+        self.emit(
+            "FarmerPayOptionDialogue",
+            vec![json!(patch.name()), json!(false)],
+        )?;
+        Ok(d::File::new(PayOptionStandIn))
+    }
+    fn kotlin_random(&mut self, size: i32) -> Result<i32> {
+        self.emit("kotlinRandom", vec![json!(size)])?;
+        let next = self
+            .source
+            .get_mut("kdraws")
+            .and_then(J::as_array_mut)
+            .filter(|draws| !draws.is_empty())
+            .map(|draws| draws.remove(0));
+        Ok(next.and_then(|v| v.as_i64()).map_or(0, |v| v as i32))
+    }
+}
+
+/// The kit's FarmerPayOptionDialogue stand-in: its handle recorded, then
+/// `end()`.
+struct PayOptionStandIn;
+impl d::FileBody<Model> for PayOptionStandIn {
+    fn class_name(&self) -> &str {
+        "FarmerPayOptionDialogue"
+    }
+    fn handle(
+        &self,
+        host: &mut Model,
+        this: &d::File<Model>,
+        component: i32,
+        button: i32,
+    ) -> Result<()> {
+        host.emit(
+            "FarmerPayOptionDialogue.handle",
+            vec![json!(component), json!(button)],
+        )?;
+        this.end(host)
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
     }
 }
 

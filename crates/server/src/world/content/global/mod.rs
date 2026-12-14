@@ -3,6 +3,7 @@
 pub mod carved_evil_turnip_listener;
 pub mod dark_mage_dialogue;
 pub mod estate_agent_dialogue;
+pub mod gardener_dialogue_plugin;
 pub mod man_dialogue_plugin;
 pub mod slayer_master_dialogue;
 pub mod tanners;

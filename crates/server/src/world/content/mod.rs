@@ -449,6 +449,11 @@ pub fn random_between<H: Services>(host: &mut H, a: i32, b: i32) -> dialogue::Re
 /// (`Live::end_refused_dialogue`).
 pub const REFUSED: &str = "not ported in the live world: ";
 
+/// The message of the failure DialoguePlugin's reflective `newInstance`
+/// prints (`InvocationTargetException`, the constructor's failure wrapped)
+/// for a class that does not override it.
+pub const INVOCATION_TARGET: &str = "InvocationTargetException";
+
 /// A named refusal: `what` is the original call and what it needs
 /// (`"Skillcape.purchase (skillcape content)"`). Never answer such a call
 /// with a fabricated success.
