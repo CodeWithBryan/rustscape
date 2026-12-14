@@ -30807,7 +30807,7 @@ async fn trawler_scenario(address: std::net::SocketAddr, saves: &std::path::Path
     let mut items = vec![(0, 1941, 200), (1, 583, 1)];
     items.extend((2..10).map(|slot| (slot, 954, 1)));
     let mut crew = vec![];
-    for name in ["trawlone", "trawltwo"] {
+    for name in ["trawlquit", "trawlone", "trawltwo"] {
         write_save_with(
             &players,
             "traceone",
@@ -30830,8 +30830,27 @@ async fn trawler_scenario(address: std::net::SocketAddr, saves: &std::path::Path
                     ));
             },
         );
-        let c = enter_welcomed(address, name, 10).await;
+        let mut c = enter_welcomed(address, name, 10).await;
         assert_eq!(inventory_amount(&c, 1941), 200, "a stack of swamp paste");
+        if name == "trawlquit" {
+            // A passenger who boards and logs out before the boat leaves
+            // goes with the live slot: the boat's list is empty again, so
+            // the crew's first passenger hears the boat's departure time
+            // below (and no countdown reaches the gone player).
+            let before = save_stamp(&players, name);
+            let from = c.texts.len();
+            c.send(scenery_option(1, 2178, 2675, 3170)).await;
+            c.until_pinging(Duration::from_secs(20), "on the waiting boat", |c| {
+                c.position()[..2] == [2672, 3170]
+                    && c.players.plane == 1
+                    && said(c, from, "Trawler will leave in 2 minutes.")
+            })
+            .await;
+            tutor_logout(c).await;
+            logout_save(&players, name, before, "the logout", None, |_| true).await;
+            eprintln!("trawlquit boarded the waiting boat and logged out");
+            continue;
+        }
         crew.push(c);
     }
     // Both board within the waiting time; the first to board hears when

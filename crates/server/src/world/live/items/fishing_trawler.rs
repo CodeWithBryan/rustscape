@@ -988,6 +988,17 @@ impl Live {
         result.map_err(|e| format!("TrawlerLoot.addLootAndMessage: {e:?}"))
     }
 
+    /// A player left the world: a waiting passenger leaves the boat's list.
+    /// The original keeps the logged-out Player in `waitingPlayers` (the
+    /// waiting area has no leave handling) and starts a session with it; the
+    /// live world has no player object without its slot, so the passenger
+    /// goes with the slot (a deviation, scoped to logout while waiting).
+    pub fn trawler_forget(&mut self, node: usize) {
+        if let Some(state) = self.round.trawler.state.as_mut() {
+            state.waiting.retain(|p| *p != node);
+        }
+    }
+
     /// The player's "ft-logout" listener, if registered.
     pub fn trawler_logout_listener(&mut self, p: &P) -> std::result::Result<(), String> {
         let node = p.node();

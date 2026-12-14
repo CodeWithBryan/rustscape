@@ -81,7 +81,11 @@ overlay 366 and component 368 with varp 391, the inventory and bank, the
 action locks, the appearance's render animations (`setDefaultAnimations`)
 and Kotlin's `Random.Default` (the world thread's ThreadLocalRandom,
 `nextInt` and `nextBoolean`). Dev mode waits 30 ticks for the boat
-(`WAIT_TIME_DEV`).
+(`WAIT_TIME_DEV`). Deviation: a passenger who logs out while waiting
+leaves `waiting` with its live slot (`Live::trawler_forget` from
+`round_logout`); the original keeps the logged-out Player in
+`waitingPlayers` and starts the session with it, which the live world,
+having no player without its slot, cannot do.
 
 live_world `trawler` plays one whole game as players would, with a crew of
 two (a leak opens about every ten ticks: one player filling and bailing
