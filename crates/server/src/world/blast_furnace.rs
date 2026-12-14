@@ -840,12 +840,22 @@ pub fn parse_player<H: Host>(
     data: &serde_json::Value,
 ) -> Result<()> {
     let uid = h.uid(p)?;
-    f.states.remove(&uid);
+    parse_states(&mut f.states, uid, data)
+}
+
+/// [`parse_player`] over the companion's `playerStates` and the player's
+/// uid.
+pub fn parse_states<N>(
+    states: &mut BTreeMap<i32, PlayerState<N>>,
+    uid: i32,
+    data: &serde_json::Value,
+) -> Result<()> {
+    states.remove(&uid);
     let Some(root) = data.get(SAVE_KEY) else {
         return Ok(());
     };
     let root = root.as_object().ok_or(Error::Cast)?;
-    let state = player_state(h, f, p)?;
+    let state = states.entry(uid).or_default();
     state.belt.clear();
     if let Some(cont) = root.get("bf-ore-cont") {
         if !cont.is_object() {

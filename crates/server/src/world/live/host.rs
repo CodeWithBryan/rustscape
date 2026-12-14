@@ -1934,6 +1934,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.ranging_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // BlastFurnaceListeners' pulses (super::items::blast_furnace).
+            if let Some(result) = self.blast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).
             if let Some(result) = self.rogues_den_pulse_body(pulse) {
                 return result.map_err(fail);

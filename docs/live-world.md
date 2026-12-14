@@ -2031,6 +2031,13 @@ reach with `dev = false`.
   against the JVM corpus `fixtures/rogues-den`, the live binding runs
   live_world's `roguesden`): ThievingGuidePlugin's wall safes, floor trap
   and door, with its two world pulses.
+  The Blast Furnace is installed (`items/blast_furnace.rs` over
+  `world/blast_furnace.rs`, docs/blast-furnace.md; the library is replayed
+  against the JVM corpus `fixtures/blast-furnace`, the live binding runs
+  live_world's `blastfurnace`): its MapArea zone, tick listener, save hook,
+  listeners, the bar stock and gauge interfaces, the entrance timer, the
+  belt ore NPCs and the scenery swaps; the foreman's dialogue and NPC are
+  not installed.
   The Ranging Guild is installed (`items/ranging_guild.rs` over
   `world/ranging_guild.rs`, docs/ranging-guild.md; the library is replayed
   against the JVM corpus `fixtures/ranging-guild`, the live binding runs
