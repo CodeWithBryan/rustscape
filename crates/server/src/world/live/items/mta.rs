@@ -616,6 +616,14 @@ impl Host for Arena<'_> {
         let p = self.p(p)?;
         let state = &mut self.live.inner.state;
         let locks = state.locks(&p.0).map_err(fail)?;
+        // The library's lock(MAX_VALUE) is `player.lock()`: Lock.lock()'s
+        // lock(Integer.MAX_VALUE - GameWorld.getTicks()), an indefinite
+        // lock only `unlock()` (the mover's stop) releases.
+        if ticks == i32::MAX {
+            return locks
+                .lock_forever(state, &mut action_locks::Clock)
+                .map_err(fail);
+        }
         locks
             .lock(ticks, state, &mut action_locks::Clock)
             .map_err(fail)
@@ -1300,6 +1308,14 @@ impl Live {
             return None;
         }
         room_of_class(class)
+    }
+
+    /// A player left the world: its TelekineticZone (the unsaved
+    /// "tele-zone" attribute, kept across an exit by the portal) and its
+    /// latest theatre zone go with the Player object.
+    pub fn mta_logout(&mut self, node: usize) {
+        self.round.mta.theatres.remove(&node);
+        self.round.mta.theatre_zones.remove(&node);
     }
 
     /// TelekineticGrabSpell's `TelekineticZone.getZone(player).moveStatue()`.

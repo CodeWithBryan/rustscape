@@ -224,6 +224,8 @@ impl super::host::Live {
             *owner != node
         });
         self.plunder_forget(node);
+        // The player's TelekineticZone, also after leaving the theatre.
+        self.mta_logout(node);
         self.round
             .rogues_den
             .pulses
