@@ -5761,6 +5761,14 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         )
     })
     .await;
+    // TelekineticZone.parseCommand: "::reset" resets the camera (opcode 24).
+    let frames = one.frames.len();
+    one.send(command("reset")).await;
+    one.until_pinging(Duration::from_secs(15), "the ::reset camera reset", |c| {
+        c.frames[frames..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("mtatele reset the camera with ::reset");
     // TelekineticGuardianDialogue: the guardian 3098 the maze spawned (a
     // walking runtime NPC of the copy), his tips and "Thanks, bye!".
     talk_to_any(&mut one, &[3098], "Hi.", 64).await;

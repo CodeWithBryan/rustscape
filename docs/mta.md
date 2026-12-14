@@ -149,8 +149,12 @@ beginner wand, buys it, buys the apprentice wand as its upgrade and is
 refused a second one it cannot afford. live_world `mtatheatre` enters
 the theatre (a random maze of the player's own copy, the overlay 198,
 the statue), grabs the statue from the maze's side (it slides until
-blocked), uses the statue's options and leaves by the maze's exit
-portal.
+blocked), uses the statue's options, resets the observe camera with
+`::reset` (TelekineticZone's `parseCommand`, the theatre MapZone's
+`parse_command`) and leaves by the maze's exit portal. A statue the mover
+destroyed leaves `Grounds::mta_statues` at the next statue's construction
+once the registry holds its last handle (a still-referenced one keeps its
+`isActive` override).
 
 The dialogues `handle` opens with its node (the maze guardian's talk-to,
 the hat's "destroy") get the option's node (`OptionNode`, the NPC or the
