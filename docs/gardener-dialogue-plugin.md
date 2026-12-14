@@ -66,4 +66,6 @@ FarmingPatch (its constants inserted from the pinned source, `getPatchFor` recor
 - The real `getPatchFor`, Patch and the payment conversation are fixtures/farming's, not this corpus's.
 - Live, `gardener` buys a rake from Fayeth (the coins and the rake checked) and `gardenercrops` asks Elstan to look
   after his north-western allotment and reaches the payment dialogue's empty-patch answer. The chop, the advice and
-  the other sales are established by the corpus only. No dialogue-explorer target is written for this port yet.
+  the other sales are established by the corpus only. The explorer target
+  `crates/headless/explore/gardener-dialogue-plugin.toml` walks Fayeth with and without coins and Elstan (75 paths, all
+  ok).

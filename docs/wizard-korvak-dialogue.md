@@ -66,4 +66,6 @@ the rest fail a call of the dialogue library or the listener kit under it.
   (hasAnItem over the live containers finds the one held; nothing taken). A completed sale, the repairs and the medium
   pouch are established by the corpus only (the sale ends without a line after its exec, which the data-driven
   format cannot wait on). The Runecrafting Guild itself (its entry, other wizards, the token exchange) is not
-  ported. No dialogue-explorer target is written for this port yet.
+  ported. The explorer target
+  `crates/headless/explore/wizard-korvak-dialogue.toml` walks four states (nothing held, the omni items, 50,000 coins,
+  a degraded large pouch with 12,000 coins: 24 paths, all ok, the sales and the repair's coins among them).
