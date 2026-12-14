@@ -1,0 +1,6 @@
+# The Rewards Guardian of the Mage Training Arena (RewardsGuardianDialogue,
+# docs/mta-dialogues.md): a player who has not started the arena.
+[[target]]
+npc = 3103
+at = [3362, 3316, 1]
+reach = ["Well, you need to talk to him first."]

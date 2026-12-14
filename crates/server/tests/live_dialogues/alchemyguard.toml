@@ -1,0 +1,42 @@
+# The Alchemy Guardian (3099, AlchemyGuardianDialogue in world/content/minigame,
+# docs/mta-dialogues.md), in the Alchemists' Playground: the
+# greeting, the menu, "What are the rewards?" back to the menu, then "Thanks, bye!".
+npc = 3099
+at = [3364, 9628, 2]
+
+[[step]]
+press = "talk"
+expect = "Hi."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What are the rewards?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What are the rewards?"
+expect = "What are the rewards?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "1 Alchemist Pizazz Point for every 100"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "will not be able to take more than 1000 coins back out"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Got any tips that may help me?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Thanks, bye!"
+expect = "Thanks, bye!"
+chatbox = 64

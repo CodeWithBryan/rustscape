@@ -374,6 +374,14 @@ pub trait Host {
     fn alchemizable(&mut self, id: i32) -> Result<bool>;
     /// `ItemDefinition.getAlchemyValue(high)` (a plain read).
     fn alchemy_value(&mut self, id: i32, high: bool) -> Result<i32>;
+    /// MTAListeners: `AlchemistItem.getCost()` (a plain read of the
+    /// playground's shuffled cost).
+    fn mta_alch_cost(&mut self, item: crate::world::mta::alchemist::Item) -> Result<i32>;
+    /// MTAListeners: `AlchemistZone.freeConvert` (a plain read).
+    fn mta_free_convert(&mut self) -> Result<Option<crate::world::mta::alchemist::Item>>;
+    /// `player.dialogueInterpreter.sendDialogue(lines...)`
+    /// ("interpreterDialogue", the lines joined by '|').
+    fn send_dialogue_lines(&mut self, lines: &[&str]) -> Result<()>;
 }
 
 /// The charge-orb skill dialogue: the orb's row in [`CHARGE_ORBS`] and the
@@ -405,6 +413,9 @@ pub enum Listener {
     BonesToBananas,
     BonesToPeaches,
     ChargeOrb,
+    /// `MTASpellListeners`' low (false) or high (true) alchemy on one of
+    /// the playground's items (world::mta::listeners).
+    MtaAlchemy(bool),
     /// A `LunarListeners` body.
     Lunar(super::lunar::Listener),
 }
@@ -505,6 +516,17 @@ fn registered(button: i32, kind: i32, id: Option<i32>) -> Option<Listener> {
     use Listener::*;
     match id {
         Some(id) => {
+            if kind == self::kind::ITEM {
+                // MTASpellListeners' onCast(LOW/HIGH_ALCHEMY, ITEM, *MTA_ALCH_ITEMS).
+                let high = match button {
+                    b::LOW_ALCHEMY => false,
+                    b::HIGH_ALCHEMY => true,
+                    _ => return None,
+                };
+                return crate::world::mta::listeners::ALCH_ITEMS
+                    .contains(&id)
+                    .then_some(MtaAlchemy(high));
+            }
             if kind != self::kind::OBJECT {
                 return None;
             }
@@ -554,6 +576,11 @@ pub fn registrations() -> Vec<String> {
         for kind in [kind::NONE, kind::ITEM] {
             if registered(button, kind, None).is_some() {
                 keys.push(format!("modern:{button}:{kind}=10"));
+            }
+        }
+        for id in crate::world::mta::listeners::ALCH_ITEMS {
+            if registered(button, kind::ITEM, Some(id)).is_some() {
+                keys.push(format!("modern:{button}:{}:{id}=10", kind::ITEM));
             }
         }
         for orb in &CHARGE_ORBS {
@@ -786,6 +813,7 @@ fn invoke<H: super::lunar::Host>(
             requires(h, 40, &[(LAW, 1), (AIR, 1), (EARTH, 1)])?;
             house_teleport(h)
         }
+        MtaAlchemy(high) => crate::world::mta::listeners::alchemy(h, item(), high),
         LowAlchemy | HighAlchemy => {
             let Some(item) = item() else {
                 return Ok(());

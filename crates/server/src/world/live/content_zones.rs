@@ -139,6 +139,24 @@ pub struct Facts {
     /// `((Item) target).getValue()` (BountyHunterActivity's "drop"), when
     /// the caller could read it; `None` refuses that branch by name.
     pub item_value: Option<i64>,
+    /// MageTrainingArenaPlugin is installed (super::items::mta): the
+    /// Alchemists' Playground's, the Enchantment Chamber's and the Creature
+    /// Graveyard's `interact` run instead of being refused.
+    pub mta: bool,
+}
+
+/// The arena room a recorded zone class names, when its `interact` runs in
+/// this world (the Telekinetic Theatre's stays refused).
+fn mta_room(class: &str) -> Option<crate::world::mta::Room> {
+    use crate::world::mta::{Room, alchemist, enchanting, graveyard};
+    [
+        (alchemist::CLASS, Room::Alchemist),
+        (enchanting::CLASS, Room::Enchanting),
+        (graveyard::CLASS, Room::Graveyard),
+    ]
+    .into_iter()
+    .find(|(c, _)| *c == class)
+    .map(|(_, r)| r)
 }
 
 /// The scenery ids BrimhavenArena.interact takes.
@@ -371,6 +389,9 @@ pub enum Decision {
     /// target)` and true. The caller opens it when the key has a dialogue
     /// plugin and refuses it by this name otherwise.
     Ghost(String),
+    /// An arena room's `interact` takes the target (it answers true): run
+    /// with the whole world (super::items::mta), right after the caller.
+    Mta(crate::world::mta::Room),
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -398,6 +419,19 @@ fn null_name(row: &zone_claims::Row, kind: Kind, id: i32, option: &str) -> Decis
 /// at (x, y, z), in the region's list order, as far as this world answers
 /// it. The installed zones are asked by the caller's monitor.
 pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision {
+    decide_scenery(x, y, z, target, option, false)
+}
+
+/// [`decide`] with MageTrainingArenaPlugin installed or not
+/// ([`Facts::mta`]).
+pub fn decide_scenery(
+    x: i32,
+    y: i32,
+    z: i32,
+    target: &Target,
+    option: &str,
+    mta: bool,
+) -> Decision {
     decide_for(
         x,
         y,
@@ -405,7 +439,10 @@ pub fn decide(x: i32, y: i32, z: i32, target: &Target, option: &str) -> Decision
         Kind::Scenery,
         target,
         option,
-        &Facts::default(),
+        &Facts {
+            mta,
+            ..Facts::default()
+        },
         true,
     )
 }
@@ -581,6 +618,11 @@ pub fn decide_for(
             }
         };
         if refused {
+            if facts.mta
+                && let Some(room) = mta_room(row.interact)
+            {
+                return Decision::Mta(room);
+            }
             return Decision::Refused(refusal(row, kind, target.id, option));
         }
     }
@@ -640,7 +682,7 @@ pub fn scenery_interact(
         wrapper: wrapper_id(object),
         name: name.as_deref(),
     };
-    match decide(x, y, z, &target, option) {
+    match decide_scenery(x, y, z, &target, option, walk.mta_installed) {
         Decision::False => Ok(false),
         Decision::Swap(next) => {
             phasmatys_trapdoor(walk, object, next)?;
@@ -672,6 +714,21 @@ pub fn scenery_interact(
                 "not ported in the live world: PhasmatysZone.interact (worship) from an InteractionListeners arrival"
                     .into(),
             ),
+        },
+        Decision::Mta(room) => match arena {
+            Some((deferred, player)) => {
+                deferred.push(super::walk::Deferred::MtaInteract(
+                    player,
+                    object.clone(),
+                    option.to_owned(),
+                    room,
+                ));
+                Ok(true)
+            }
+            None => Err(format!(
+                "not ported in the live world: {}.interact from an InteractionListeners arrival",
+                room.name()
+            )),
         },
         Decision::Arena => match arena {
             Some((deferred, player)) => {
@@ -744,6 +801,12 @@ pub fn entity_interact(
         // first (super::items, super::ground_items' legacy NPC path); here
         // it stays refused.
         Decision::Ghost(what) => Err(what),
+        // The callers with the arena installed run it first
+        // (super::items' zone check).
+        Decision::Mta(room) => Err(format!(
+            "unexpected {} take of a {kind:?} target",
+            room.name()
+        )),
     }
 }
 

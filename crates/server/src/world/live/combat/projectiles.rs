@@ -181,6 +181,31 @@ impl Live {
         })
     }
 
+    /// `template.transform(source, location)`: from the source's centre to
+    /// the location, speed `(int) (46 + distance * 5)` (a player source),
+    /// the template's other numbers.
+    pub fn projectile_to_location(
+        &self,
+        template: &crate::startup::loaders::ranged::ProjectileTemplate,
+        source: &P,
+        to: Location,
+    ) -> Option<Projectile> {
+        let from = self.center_location(source.node())?;
+        let speed = (46.0 + cs::distance(from.coordinates(), to.coordinates()) * 5.0) as i32;
+        Some(Projectile {
+            source_location: Some(from),
+            victim: None,
+            end_location: Some(to),
+            id: template.projectile_id,
+            start_height: template.start_height,
+            end_height: template.end_height,
+            start_delay: template.start_delay,
+            speed,
+            angle: template.angle,
+            distance: template.distance,
+        })
+    }
+
     /// `Projectile.send()`: `RegionManager.getRegionChunk(sourceLocation)
     /// .flag(new ProjectileUpdateFlag(this))`.
     pub fn projectile_send(&mut self, projectile: Projectile) -> cs::Result<()> {

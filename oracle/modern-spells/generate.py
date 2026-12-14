@@ -64,6 +64,7 @@ UNMODIFIED = [
     "content/global/skill/magic/MagicAltarListener.kt",
     "content/global/handlers/iface/NPCContactInterface.kt",
     "content/global/skill/magic/SpellbookSwapDialogue.java",
+    "content/minigame/mta/MTAListeners.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -101,6 +102,8 @@ OBSERVED = [
     "core/game/system/timer/PersistTimer.kt",
     "core/tools/RandomFunction.java",
     "content/minigame/mta/impl/EnchantingZone.java",
+    "content/minigame/mta/impl/AlchemistZone.java",
+    "core/game/world/map/Direction.java",
     "content/minigame/mta/impl/TelekineticZone.java",
     "content/minigame/mta/MageTrainingArenaPlugin.java",
     "content/minigame/bountyhunter/BountyHunterActivity.java",

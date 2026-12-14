@@ -1,0 +1,6 @@
+# Asyff (AsyffDialogue, docs/asyff-dialogue.md), Varrock's fancy-dress shop
+# owner: the greeting, the four options, the shop, the hunter outfits
+# interface (477), leaving, and the talk about feathers.
+[[target]]
+npc = 554
+at = [3280, 3397, 0]

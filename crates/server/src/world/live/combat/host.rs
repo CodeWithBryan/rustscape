@@ -828,6 +828,12 @@ impl cp::Host for Live {
                 .is_attackable(self, attacker, style, message)
                 .map_err(|e| Error::Binding(format!("{e:?}")));
         }
+        // AnimatedArmour.isAttackable (super::super::items::warriors_guild).
+        if self.wg_is_armour(victim) {
+            return self
+                .wg_armour_attackable(victim, attacker, style, message)
+                .map_err(|e| Error::Binding(format!("{e:?}")));
+        }
         npc_behaviour::combat::is_attackable(self, victim, attacker, style, message)
     }
     fn face(&mut self, entity: &P, target: Option<&P>) -> Result<()> {

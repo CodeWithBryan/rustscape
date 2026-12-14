@@ -140,6 +140,9 @@ impl Live {
     /// FarmingPatchZone, SpotManager, ImplingController, the fires,
     /// GraveController.
     pub fn content_tick_listeners(&mut self) -> Result<(), String> {
+        // ShootingStarPlugin (super::items::shooting_star): first in the
+        // scan's order.
+        self.shooting_star_tick()?;
         // FarmingPatchZone (super::items::patch_zone).
         self.patch_zone_tick()?;
         // SpotManager (super::items::barbarian).
@@ -148,12 +151,17 @@ impl Live {
         self.implings_tick()?;
         // CropCircleController, with Puro Puro's pulses (super::items::puro).
         self.puro_tick()?;
+        // PyramidPlunderMinigame (super::items::pyramid_plunder).
+        self.plunder_tick()?;
         // The ashes of the fires that went out (super::items::firemaking).
         self.firemaking_tick()?;
         self.graves_tick()
             .map_err(|e| format!("GraveController.tick: {e:?}"))?;
         // SmokeDungeon's world pulse (super::items::smoke_dungeon).
         self.smoke_tick()?;
+        // The Mage Training Arena's room pulses and dragonstone respawns
+        // (super::items::mta).
+        self.mta_tick()?;
         Ok(())
     }
 

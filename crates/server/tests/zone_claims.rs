@@ -156,6 +156,27 @@ fn decisions() {
         content_zones::decide(x, y, duel.rect.plane, &t(1, "Anything"), "Open"),
         Decision::Refused(_)
     ));
+    // The arena rooms: refused without MageTrainingArenaPlugin, taken by
+    // their `interact` with it (super::items::mta); the Telekinetic
+    // Theatre's stays refused.
+    use rs09_server::world::mta::Room;
+    let cupboard = t(10795, "Cupboard");
+    assert!(matches!(
+        content_zones::decide(3369, 9636, 2, &cupboard, "Search"),
+        Decision::Refused(_)
+    ));
+    assert_eq!(
+        content_zones::decide_scenery(3369, 9636, 2, &cupboard, "Search", true),
+        Decision::Mta(Room::Alchemist)
+    );
+    assert_eq!(
+        content_zones::decide_scenery(3363, 9650, 0, &t(10782, "Exit Portal"), "Enter", true),
+        Decision::Mta(Room::Enchanting)
+    );
+    assert_eq!(
+        content_zones::decide_scenery(3354, 9639, 1, &t(10735, "Food chute"), "Deposit", true),
+        Decision::Mta(Room::Graveyard)
+    );
 }
 
 /// `at` against the recorded borders: inclusive corners, one tile outside,

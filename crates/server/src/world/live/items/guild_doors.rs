@@ -14,10 +14,10 @@
 //! DoorActionHandler's `handleAutowalkDoorWithLocation` over the door
 //! binding (super::doors), and ClimbActionHandler (world::global_handlers::climb).
 //!
-//! Refused by name (docs/guild-doors.md): RangingGuildPlugin's targets (the
-//! archery competition: `getArcheryTargets` and ArcheryCompetitionPulse)
-//! and its tower ladder (WarningInterface 564, which needs TowerArcher),
-//! and a dialogue key with no ported plugin. The classes' other members
+//! RangingGuildPlugin's targets and tower ladder reach the archery
+//! competition, the pulse and WarningInterface of super::ranging_guild.
+//! Refused by name (docs/guild-doors.md): a dialogue key with no ported
+//! plugin. The classes' other members
 //! (dialogues, NPC option handlers, JewelleryRechargePlugin) are not
 //! installed. `getDestination` is run in the walk host (live/walk.rs),
 //! where the movement pulse asks it. The binding has no JVM corpus.
@@ -279,18 +279,33 @@ impl Host for Guilder<'_> {
         self.live.inner.message(&self.p, text).map_err(fail)
     }
     fn archery_targets(&mut self) -> Result<i32> {
-        refuse(
-            "Player.getArcheryTargets (RangingGuildPlugin's archery competition: the judge, its tickets and ArcheryCompetitionPulse)",
-        )
+        // Player.getArcheryTargets: the canonical profile's field
+        // (super::ranging_guild).
+        self.live
+            .inner
+            .with_profile(&self.p, |f| f.flags.archery_targets)
+            .map_err(fail)
     }
-    fn run_archery_pulse(&mut self, _: &Node) -> Result<()> {
-        refuse("RangingGuildPlugin's ArcheryCompetitionPulse (the archery competition)")
+    fn run_archery_pulse(&mut self, target: &Node) -> Result<()> {
+        let p = self.p.clone();
+        self.live
+            .run_archery_pulse(&p, target.location)
+            .map_err(fail)
     }
-    fn set_ladder_attribute(&mut self, _: &Node) -> Result<()> {
-        refuse("RangingGuildPlugin's tower ladder (its WarningInterface 564 and the TowerArcher)")
+    fn set_ladder_attribute(&mut self, ladder: &Node) -> Result<()> {
+        let p = self.p.clone();
+        self.live.ranging_ladder_attribute(&p, ladder.id);
+        Ok(())
     }
-    fn open_interface(&mut self, _: i32) -> Result<()> {
-        refuse("RangingGuildPlugin's tower ladder (its WarningInterface 564 and the TowerArcher)")
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        // getInterfaceManager().open(new Component(id)): WarningInterface's
+        // 564 (super::ranging_guild).
+        let p = self.p.clone();
+        let opened = crate::world::player_death::Host::open_component(self.live, &p.0, id)
+            .map(|_| ())
+            .map_err(fail);
+        self.live.inner.drain(&p);
+        opened
     }
 }
 

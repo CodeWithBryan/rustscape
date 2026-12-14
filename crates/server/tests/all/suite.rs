@@ -349,6 +349,9 @@ pub mod modern_spells;
 #[path = "../movement.rs"]
 pub mod movement;
 
+#[path = "../mta.rs"]
+pub mod mta;
+
 #[path = "../navigation.rs"]
 pub mod navigation;
 
@@ -454,8 +457,14 @@ pub mod projectiles;
 #[path = "../pulses.rs"]
 pub mod pulses;
 
+#[path = "../pyramid_plunder.rs"]
+pub mod pyramid_plunder;
+
 #[path = "../quests.rs"]
 pub mod quests;
+
+#[path = "../ranging_guild.rs"]
+pub mod ranging_guild;
 
 #[path = "../rebuild.rs"]
 pub mod rebuild;
@@ -468,6 +477,9 @@ pub mod region_queries;
 
 #[path = "../repository.rs"]
 pub mod repository;
+
+#[path = "../rogues_den.rs"]
+pub mod rogues_den;
 
 #[path = "../runecrafting.rs"]
 pub mod runecrafting;
@@ -507,6 +519,9 @@ pub mod settings;
 
 #[path = "../shared_ownership.rs"]
 pub mod shared_ownership;
+
+#[path = "../shooting_star.rs"]
+pub mod shooting_star;
 
 #[path = "../shops.rs"]
 pub mod shops;
@@ -597,6 +612,9 @@ pub mod walk_request;
 
 #[path = "../walking.rs"]
 pub mod walking;
+
+#[path = "../warriors_guild.rs"]
+pub mod warriors_guild;
 
 #[path = "../wield_requirements.rs"]
 pub mod wield_requirements;

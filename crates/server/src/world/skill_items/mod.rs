@@ -11,7 +11,9 @@
 //! the ghost disciple's `GhostDiscipleDialogue` and `TokenCollectOption`
 //! ([`ghost`]), small item-on-item listeners ([`withitem`]), the
 //! godsword's hilts ([`godsword`]), the firelighter and lava scale
-//! plugins ([`usewith`]) and the imp jar plugin ([`impjar`]).
+//! plugins ([`usewith`]), the imp jar plugin ([`impjar`]) and
+//! `FruitCutting` ([`fruit`]) and the bolt pouch's `BoltPouchListener`
+//! and `BoltPouchInterface` ([`bolt_pouch`]).
 //!
 //! Differential corpus: `fixtures/skill-items` (oracle/skill-items),
 //! replayed by `tests/skill_items.rs` over these functions with the
@@ -21,7 +23,10 @@
 pub mod ammo;
 pub mod anvil;
 pub mod barb_spear;
+pub mod bolt_pouch;
 pub mod ecto;
+pub mod fruit;
+pub mod fur;
 pub mod ghost;
 pub mod godsword;
 pub mod granite;
@@ -226,6 +231,66 @@ pub trait Host {
     /// `player.inventory.replace(Item(id), slot)` (fired; a slot outside
     /// the container throws).
     fn replace_slot(&mut self, id: i32, slot: i32) -> Result<()>;
+    /// ContentAPI `openDialogue(player, FruitCuttingDialogue(...))`: the
+    /// interpreter closes, opens the file and handles it with (0, -1)
+    /// ([`fruit::handle`]).
+    fn open_fruit_dialogue(&mut self, dialogue: fruit::Dialogue) -> Result<()>;
+    /// ContentAPI `sendItemOnInterface(player, iface, child, item, amount)`.
+    fn send_item_on_interface(
+        &mut self,
+        iface: i32,
+        child: i32,
+        item: i32,
+        amount: i32,
+    ) -> Result<()>;
+    /// ContentAPI `openInterface(player, id)`.
+    fn open_interface(&mut self, id: i32) -> Result<()>;
+    /// ContentAPI `getVarbit(player, id)`.
+    fn get_varbit(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `setVarbit(player, id, value, save)`.
+    fn set_varbit(&mut self, id: i32, value: i32, save: bool) -> Result<()>;
+    /// ContentAPI `removeAttribute(player, key)`.
+    fn remove_attribute(&mut self, key: &str) -> Result<()>;
+    /// ContentAPI `produceGroundItem(player, id, amount, player.location)`.
+    fn produce_ground_item(&mut self, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getItemFromEquipment(player, EquipmentSlot.AMMO)`: the
+    /// ammo's (id, amount).
+    fn equipped_ammo(&mut self) -> Result<Option<(i32, i32)>>;
+    /// ContentAPI `amountInEquipment(player, id)`.
+    fn amount_in_equipment(&mut self, id: i32) -> Result<i32>;
+    /// ContentAPI `replaceSlot(player, slot, Item(id, amount), container =
+    /// EQUIPMENT)`.
+    fn replace_equipment_slot(&mut self, slot: i32, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `log(origin, Log.ERR, message)`.
+    fn log_error(&mut self, origin: &str, message: &str) -> Result<()>;
+    /// `Item(id).definition.hasRequirement(player, true, true)`.
+    fn item_has_requirement(&mut self, id: i32) -> Result<bool>;
+    /// `EquipHandler.unequip(player, slot, itemId)`.
+    fn unequip(&mut self, slot: i32, id: i32) -> Result<()>;
+    /// `player.equipment.add(Item(id, amount), true, slot)`.
+    fn equip_add(&mut self, id: i32, amount: i32, slot: i32) -> Result<bool>;
+    /// `player.dialogueInterpreter.sendDestroyItem(id, message)`.
+    fn send_destroy_item(&mut self, id: i32, message: &str) -> Result<()>;
+    /// ContentAPI `addDialogueAction(player, action)` of the pouch's destroy
+    /// lambda, with its event item (id, amount) ([`bolt_pouch::destroy_action`]).
+    fn add_pouch_destroy_action(&mut self, item: (i32, i32)) -> Result<()>;
+    /// `InterfaceContainer.generateItems(player, items, options, iface,
+    /// child, x, y, key)` of items (id, amount) or nulls (its answer, the
+    /// key, is not used).
+    #[allow(clippy::too_many_arguments)]
+    fn generate_items(
+        &mut self,
+        items: &[Option<(i32, i32)>],
+        options: &[&str],
+        iface: i32,
+        child: i32,
+        x: i32,
+        y: i32,
+        key: i32,
+    ) -> Result<()>;
+    /// `player.achievementDiaryManager.finishTask(player, type, level,
+    /// index)` of the diary type's ordinal.
+    fn finish_diary_task(&mut self, diary: i32, level: i32, index: i32) -> Result<()>;
 }
 
 /// `Skills.SMITHING`.
