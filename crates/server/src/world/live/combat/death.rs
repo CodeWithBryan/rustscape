@@ -81,8 +81,17 @@ impl Live {
     }
 }
 
-/// `Entity.startDeath(killer)` from `ImpactHandler.handleImpact`.
+/// `Entity.startDeath(killer)` from `ImpactHandler.handleImpact`, with
+/// KolodionNPC's override (super::super::items::mage_arena).
 pub fn start_death(live: &mut Live, entity: &P, killer: Option<&P>) -> cs::Result<()> {
+    if let Some(result) = live.kolodion_start_death(entity, killer) {
+        return result;
+    }
+    start_death_base(live, entity, killer)
+}
+
+/// `Entity.startDeath(killer)` itself (a subclass's `super.startDeath`).
+pub fn start_death_base(live: &mut Live, entity: &P, killer: Option<&P>) -> cs::Result<()> {
     let result = npc_death::entity_start_death(live, &entity.0, killer.map(|k| &k.0));
     live.settle_death_logs();
     result.map(|_| ()).map_err(bind)

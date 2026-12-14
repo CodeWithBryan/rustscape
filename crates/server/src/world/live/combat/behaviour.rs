@@ -66,10 +66,13 @@ impl Live {
                     })
                 })
                 .unwrap_or_else(|| Arc::new(DefaultBehaviour));
-            // PitfallNPC's class (super::super::items::pitfall).
+            // PitfallNPC's class (super::super::items::pitfall) and
+            // KolodionNPC's (super::super::items::mage_arena).
             let class: Arc<dyn crate::world::npc_behaviour::NpcClass<Live>> =
                 if self.is_pitfall_npc(id) {
                     Arc::new(super::super::items::pitfall::PitfallNpcClass)
+                } else if self.is_kolodion(node) {
+                    Arc::new(super::super::items::mage_arena::KolodionClass)
                 } else {
                     Arc::new(PlainNpc)
                 };

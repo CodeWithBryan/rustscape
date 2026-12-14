@@ -217,6 +217,9 @@ pub mod familiars;
 #[path = "../farming.rs"]
 pub mod farming;
 
+#[path = "../fishing_trawler.rs"]
+pub mod fishing_trawler;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 
@@ -333,6 +336,9 @@ pub mod live_npc_timers;
 
 #[path = "../live_spell_effects.rs"]
 pub mod live_spell_effects;
+
+#[path = "../mage_arena.rs"]
+pub mod mage_arena;
 
 #[path = "../map_chunk_render.rs"]
 pub mod map_chunk_render;

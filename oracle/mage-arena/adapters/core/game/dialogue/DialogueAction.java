@@ -1,0 +1,8 @@
+package core.game.dialogue;
+
+import core.game.node.entity.player.Player;
+
+/** Adapter: the original interface. */
+public interface DialogueAction {
+    void handle(Player player, int buttonId);
+}

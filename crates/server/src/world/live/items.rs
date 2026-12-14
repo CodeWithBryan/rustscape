@@ -72,6 +72,7 @@ pub mod farmers;
 pub mod farming;
 pub mod firemaking;
 pub mod fishing;
+pub mod fishing_trawler;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
@@ -85,6 +86,7 @@ pub mod implings;
 pub mod incubator;
 pub mod ingredients;
 pub mod leprechaun;
+pub mod mage_arena;
 pub mod milking;
 pub mod mining;
 pub mod mta;
@@ -1215,6 +1217,27 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_mage_arena_plugin(&h) {
+            // MageArenaPlugin.handle(player, cape, option) (super::mage_arena).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::mage_arena::Target::Item {
+                    id: item.read().id(),
+                },
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    crate::world::mage_arena::Target::Ground {
+                        item: g.clone(),
+                        id,
+                    }
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .mage_arena_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_puro_option(&h) {
             // PuroOptionHandler.handle(player, item, option) (super::items::puro).
             let p = self.player_of(player)?;
@@ -2080,6 +2103,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
+        if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {
+            return self.0.trawler_on(lambda.0, p, n).map_err(lerr);
         }
         // BrewingListener's "turn", "Drain" and "Level" (super::brewing).
         if let Some(lambda) = f.value::<brewing::Lambda>() {
