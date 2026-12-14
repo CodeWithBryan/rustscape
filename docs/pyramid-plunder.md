@@ -3,7 +3,9 @@
 Scope: the pinned `content/minigame/pyramidplunder` Kotlin: `PyramidPlunderMinigame` (every `defineListeners`
 handler, its three anonymous pulses and its `runTask`s, the TickListener `tick`, the LogoutListener `logout`,
 `join`), `PlunderUtils`, `PlunderData` (the shared state and its initialiser: the guardian mummy and the first
-entrance) and `GuardianMummyDialogue`, with the leave-tomb DialogueFile defined inside the minigame. Not ported:
+entrance) and `GuardianMummyDialogue`, with the leave-tomb DialogueFile defined inside the minigame, and
+`content/region/desert/sophanem/dialogue/TarikDialogue.kt` (Tarik, NPC 4478, whose "Tumeken?" line sets the
+saved "tarik-spoken-to" attribute that the pyramid's entrances check; without it no player could enter). Not ported:
 `PyramidPlunderMummyNPC` and `PyramidPlunderSwarmNPC` (the attackers of the sarcophagus and the chest),
 `PharaohSceptre`, `SimonScepterInteraction` and `RechargeSceptre` (the sceptre's teleports and recharge).
 
@@ -59,7 +61,9 @@ entrance) and `GuardianMummyDialogue`, with the leave-tomb DialogueFile defined 
   around room x 4 and x 2), every artefact band of each tier in each room and an urn without a varbit; the
   sarcophagus (the sceptre, expulsion while pushing or before the reward); the chest; the tomb doors (an occupied
   next room, a logout before the lock gives); leaving; the pyramid's entrances; the mummy, `join` and every
-  dialogue path; ticks across the time limit with several players (HashMap order), the overlay and the entrance
+  dialogue path; Tarik's three first answers to the end (the attribute at "Tumeken?"), a press after the end, an
+  unknown button, a reopen, and the entrance searched after Tarik was heard out or cut off one line before or
+  after "Tumeken?"; ticks across the time limit with several players (HashMap order), the overlay and the entrance
   switch; logout. `tests/pyramid_plunder.rs` replays every case over this module.
 - What it does not establish (`scope` in the provenance): the option dispatch, the pulse runner, the dialogue
   interpreter, combat, NPCs, teleports, varbits, the overlay, poison or experience in a world.
@@ -72,8 +76,8 @@ and tasks run on the player's pulse manager with their bodies in live/host.rs's 
 by the manager, no `stop()` override); `tick` is a content tick listener after CropCircleController (the scan's
 `listeners.tick` order) and `logout` a world logout listener by class name. PlunderData's initialiser runs at
 install: the guardian mummy (4476) is constructed at 1968,4428,2 with `isNeverWalks` and `init()`, and the
-first entrance drawn. GuardianMummyDialogue is a native DialoguePlugin (key 4476) and the leave-tomb file a
-native DialogueFile. The host: the player's location and levels, the walking queue, the face mask, the
+first entrance drawn. GuardianMummyDialogue and TarikDialogue are native DialoguePlugins (keys 4476 and 4478,
+initialised in scan.initializable order) and the leave-tomb file a native DialogueFile. The host: the player's location and levels, the walking queue, the face mask, the
 interface manager (overlay 428 and the ResetInterface frame), varps and varbits, ContentAPI `teleport`, the
 scenery definitions' varbit, ContentAPI over the live binding (messages, the Boolean attributes, the inventory,
 `addItemOrDrop`, the animator, the lock, experience), the interpreter's `sendDialogue`, the impact handler's
@@ -87,11 +91,15 @@ code (which no run repeats), so their order is the JDK's for those keys. Refused
 `PyramidPlunderMummyNPC` (sarcophagus) and `PyramidPlunderSwarmNPC` (chest) spawns fail the handler's task
 with "not ported in the live world" and the rest of that task does not run.
 
-live_world `pyramidplunder`: `ppthief` (Thieving 99) uses "Start-minigame" on the guardian mummy, goes through
+live_world `pyramidplunder`: first `pptarik`, a new player outside the pyramid, searches the north entrance
+(cache location 16543 at 3288,2799) and is refused ("find out more about this place"), talks to Tarik through
+"Do you know anything about this pyramid?" to his last line, then searches the same entrance again and is put
+inside (the guardian's room or an empty one, as the current entrance decides). Then `ppthief` (Thieving 99) uses "Start-minigame" on the guardian mummy, goes through
 GuardianMummyDialogue to "I know what I'm doing", joins (room 1's entrance), searches an urn past the spear
 trap (moved there with `::tele`; looted with experience and an artefact, or bitten, by the shared generator)
-and leaves through the tomb door's dialogue to 3288,2802. No check covers the traps, the chest, the
-sarcophagus, the doors between rooms, the pyramid entrances, the time limit or the overlay's varbits.
+and leaves through the tomb door's dialogue to 3288,2802. The explorer target
+`crates/headless/explore/tarik-dialogue.toml` walks Tarik's three branches. No check covers the traps, the chest, the
+sarcophagus, the doors between rooms, which entrance is the current one, the time limit or the overlay's varbits.
 
 ## Not ported
 

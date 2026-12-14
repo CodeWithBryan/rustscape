@@ -286,12 +286,43 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::MtaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    let call = (|| {
+                        let p = P(self
+                            .inner
+                            .state
+                            .retain_node(player)
+                            .map_err(|e| format!("{e:?}"))?);
+                        let (id, at) = {
+                            let g = item.read();
+                            let id = g.item.read().id();
+                            (id, g.location.as_ref().map(|l| l.coordinates()))
+                        };
+                        let at = at.ok_or("a ground item without a location")?;
+                        self.mta_handle(&p, id, at, true, &option)
+                            .map(|_| ())
+                            .map_err(|e| format!("{e:?}"))
+                    })();
+                    Some(call.map_err(interfaces::Error::Binding))
+                }
                 Deferred::HunterGround {
                     player,
                     item,
                     option,
                 } => {
                     self.hunter_ground_option(player, item, &option);
+                    None
+                }
+                Deferred::MageArenaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.mage_arena_ground_option(player, item, &option);
                     None
                 }
                 Deferred::RegionMove(node, from, to) => Some(
@@ -673,6 +704,9 @@ impl repository::Host<P> for Live {
             .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))?;
+        // Fishing Trawler's "ft-logout" listener (super::items::fishing_trawler).
+        self.trawler_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("ft-logout listener: {e}")))?;
         // The Warriors' Guild's "animation-room" and "cyclopes" listeners
         // (super::items::warriors_guild).
         self.wg_logout_listeners(p)
@@ -1919,6 +1953,15 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.ranging_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // BlastFurnaceListeners' pulses (super::items::blast_furnace).
+            if let Some(result) = self.blast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceForemanDialogue's flashing pulses
+            // (super::ported::blast_furnace_foreman_dialogue).
+            if let Some(result) = self.foreman_flash_body(pulse) {
+                return result.map_err(fail);
+            }
             // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
             if let Some(result) = self.plunder_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -2063,6 +2106,18 @@ impl driver::Host<P> for Live {
             // BattlestaffListener's task, GlassCraftingPulse and GlassMakePulse
             // (super::items::crafting_wares).
             if let Some(result) = self.crafting_ware_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Fishing Trawler's world pulses and its listeners' pulses
+            // (super::items::fishing_trawler).
+            if let Some(result) = self.trawler_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            if let Some(result) = self.trawler_player_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Mage Arena's world pulses (super::items::mage_arena).
+            if let Some(result) = self.mage_arena_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ZogreFletchingListeners' runTask (super::items::fletching_zogre).

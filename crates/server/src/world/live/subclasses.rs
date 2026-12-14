@@ -101,6 +101,10 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
+        // KolodionNPC.handleTickActions (super::items::mage_arena).
+        if let Some(result) = self.kolodion_tick(npc) {
+            return result;
+        }
         // AnimatedArmour.handleTickActions (super::items::warriors_guild),
         // then the NPC tick.
         if let Some(result) = self.wg_armour_tick(npc) {
@@ -213,6 +217,10 @@ pub fn swing_handler(
         .rows
         .get(&npc.node())
         .and_then(|row| row.class);
+    // KolodionNPC.getSwingHandler (super::items::mage_arena).
+    if live.is_kolodion(npc.node()) {
+        return Ok(live.kolodion_handler());
+    }
     match class {
         None => match live.slayer_class(npc).and_then(|c| c.handler()) {
             // BansheeNPC's, AberrantSpectreNPC's, BasiliskNPC's,

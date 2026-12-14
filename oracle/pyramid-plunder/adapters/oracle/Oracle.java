@@ -62,6 +62,8 @@ public final class Oracle {
         // The class scan's DialoguePlugin.init(): the plugin kept under its ids.
         DialoguePlugin mummy = new GuardianMummyDialogue(null);
         for (int id : mummy.getIds()) PLUGINS.put(id, mummy);
+        DialoguePlugin tarik = new content.region.desert.sophanem.dialogue.TarikDialogue(null);
+        for (int id : tarik.getIds()) PLUGINS.put(id, tarik);
         // A pulse body that throws is printed by Pulse.update; the log is not part of the corpus.
         System.setErr(new PrintStream(java.io.OutputStream.nullOutputStream()));
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));

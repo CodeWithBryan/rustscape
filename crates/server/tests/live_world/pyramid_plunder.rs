@@ -5,6 +5,12 @@
 //! generator), and the tomb door's "Leave Tomb" with the leave DialogueFile
 //! back outside the pyramid. The chest and sarcophagus are not used: one
 //! roll in 25 spawns an attacker class that is not ported.
+//!
+//! First, entry from outside (`tarik_part`): a new player's Search on the
+//! pyramid's north entrance is refused until Tarik (TarikDialogue) has told
+//! them about the pyramid; after his "Do you know anything about this
+//! pyramid?" branch ("Tumeken?" sets "tarik-spoken-to") the same Search
+//! opens a door into the pyramid (the guardian's room or an empty one).
 use super::*;
 
 const MUMMY: i32 = 4476;
@@ -15,6 +21,12 @@ const INSIDE: [i32; 3] = [1924, 4468, 0];
 const URN: [i32; 2] = [1923, 4468];
 const TOMB_DOOR: [i32; 2] = [1927, 4478];
 const OUTSIDE: [i32; 3] = [3288, 2802, 0];
+const TARIK: i32 = 4478;
+/// The north entrance: the cache's location 16543 (shown as 16484 or its
+/// open form through varbit 2371) north of the pyramid.
+const NORTH_ENTRANCE: [i32; 2] = [3288, 2799];
+const GUARDIAN_ROOM: [i32; 3] = [1968, 4420, 2];
+const EMPTY_ROOM: [i32; 3] = [1934, 4450, 2];
 
 fn thief(save: &mut Value) {
     save["skills"][17]["static"] = Value::String("99".into());
@@ -33,6 +45,7 @@ pub(super) async fn pyramid_plunder_scenario(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
 ) {
+    tarik_part(address, saves).await;
     let (mut one, mummy) = near_npc_of(
         address,
         saves,
@@ -153,4 +166,132 @@ async fn tutor_choose_then(one: &mut Client, option: &str) {
         .unwrap_or_else(|| panic!("no option {option:?}"));
     one.send(continue_option(pointer >> 16, pointer & 0xffff))
         .await;
+}
+
+/// A new player outside the pyramid: the entrance refuses, Tarik's pyramid
+/// branch to its end, then the entrance's search opens a door inside.
+/// Continue on the last chatbox, then wait for `what` in the next one's
+/// lines joined: Tarik's long lines are split (and wrapped) across a
+/// chatbox's lines, so a phrase may straddle two of them.
+async fn tarik_continue(one: &mut Client, what: &str) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let from = one.texts.len();
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until(Duration::from_secs(15), what, |c| {
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined.join(" ").contains(what)
+    })
+    .await;
+}
+
+async fn tarik_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let (mut one, tarik) = near_npc_of(
+        address,
+        saves,
+        "pptarik",
+        [3288, 2801, 0],
+        &[],
+        thief,
+        &[TARIK],
+    )
+    .await;
+    let from = one.texts.len();
+    one.send(scenery_option(
+        1,
+        16543,
+        NORTH_ENTRANCE[0],
+        NORTH_ENTRANCE[1],
+    ))
+    .await;
+    one.until(Duration::from_secs(15), "the entrance's refusal", |c| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, _, t)| t.contains("I should probably try to find out more"))
+    })
+    .await;
+    one.send(close_interface()).await;
+    one.pump(Duration::from_secs(1)).await;
+
+    let from = one.texts.len();
+    npc_action_until(
+        &mut one,
+        "Tarik's Ouch",
+        |_| Some(tarik),
+        |i| npc_option(1, i),
+        |c| c.texts[from..].iter().any(|(_, _, t)| t.contains("Ouch!")),
+    )
+    .await;
+    tutor_continue(&mut one, "Are you alright?").await;
+    tutor_continue(&mut one, "Just a scratch.").await;
+    tutor_continue(&mut one, "Do you know anything about this pyramid?").await;
+    tutor_choose(
+        &mut one,
+        "Do you know anything about this pyramid?",
+        "So what's in the pyramid?",
+    )
+    .await;
+    for line in [
+        "something odd about",
+        "a Mummy waiting",
+        "What about this Mummy?",
+        "I don't think he likes",
+        "Bah, I laugh",
+        "laughing a lot",
+        "I managed to get into one room",
+        "thieving level of 21",
+        "poisonous snakes in the",
+        "It all sounds like fun",
+        "artefacts",
+        "You mean Simon Templeton?",
+        "legitimate",
+        "I'll find a way.",
+        "magic sceptre",
+        "piqued my interest",
+        "Not a lot.",
+        "Tumeken?",
+        "the sun god",
+        "rich and powerful",
+        "magical powers.",
+        "What are they?",
+        "when I find it!",
+        "Not if I find it first!",
+        "a share of the",
+        "I'll think about it...",
+    ] {
+        tarik_continue(&mut one, line).await;
+    }
+    tutor_ends(&mut one).await;
+    eprintln!("pptarik heard Tarik out");
+
+    let from = one.messages.len();
+    one.send(scenery_option(
+        1,
+        16543,
+        NORTH_ENTRANCE[0],
+        NORTH_ENTRANCE[1],
+    ))
+    .await;
+    one.until(Duration::from_secs(60), "a door into the pyramid", |c| {
+        said(c, from, "You find a door! You open it.")
+            && [GUARDIAN_ROOM, EMPTY_ROOM].contains(&c.position())
+    })
+    .await;
+    assert!(
+        said(
+            &one,
+            from,
+            "You use your thieving skills to search the stone panel."
+        ),
+        "the entrance's search after Tarik"
+    );
+    eprintln!(
+        "pptarik entered the pyramid at {:?} ({})",
+        one.position(),
+        if one.position() == GUARDIAN_ROOM {
+            "the guardian's room"
+        } else {
+            "an empty room"
+        }
+    );
+    tutor_logout(one).await;
 }

@@ -2310,6 +2310,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // MageArenaPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::MageArena => match call.target.as_ref() {
+                    Some(object) => self
+                        .mage_arena_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // SlayerTowerPlugin's and SlayerPlugin's handle(player, node, option).
                 super::scenery::SceneryPlugin::SlayerEntrance(class) => {
                     match call.target.as_ref() {

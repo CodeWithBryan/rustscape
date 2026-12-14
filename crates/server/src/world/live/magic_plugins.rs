@@ -515,7 +515,11 @@ impl p::Host for ModernHost<'_> {
         Ok(())
     }
     fn move_statue(&mut self) -> Result<()> {
-        refuse("TelekineticZone.moveStatue (the Mage Training Arena)")
+        if !self.live.round.mta.installed {
+            return refuse("TelekineticZone.moveStatue (MageTrainingArenaPlugin is not installed)");
+        }
+        let p = self.p.clone();
+        self.live.mta_move_statue(&p).map_err(bind)
     }
     fn bounty(&mut self) -> Result<Option<Bounty>> {
         // entity.getExtension(BountyHunterActivity.class): the activity is

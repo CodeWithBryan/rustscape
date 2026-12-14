@@ -36,9 +36,9 @@ the alchemist sessions) are `mta::Statics`, held by the host.
   `listeners.rs` run `cargo xtask modern-spells-oracle --check` and
   `suite::modern_spells::` (the 73 `mta-` cases) and live_world
   `mtaalchemy`. For the live binding (`world/live/items/mta.rs`, the
-  `Decision::Mta` of `world/live/content_zones.rs`, `Grounds::mta_stones`)
-  run `suite::zone_claims::` and live_world `mtaarena`, `mtashop` and
-  `mtaalchemy`.
+  `Decision::Mta` of `world/live/content_zones.rs`, `Grounds::mta_stones`
+  and `mta_statues`) run `suite::zone_claims::` and live_world
+  `mtaarena`, `mtashop`, `mtatheatre`, `mtahat` and `mtaalchemy`.
 - Keep the original's quirks: `RandomFunction.random(3) < 3` is always
   true, so a pulse with no free item always draws one and the next clears
   it; the alchemist session's indexer starts at 1 and cycles 0..7, with
@@ -125,7 +125,20 @@ Live (`world/live/items/mta.rs`: `MtaWorld`, `Arena` as `mta::Host`,
   items through `InterfaceContainer.generateItems` (super::super::banks, a
   new key per update as in the original), the points pulse (`Pulse(1,
   player)`) and the restock pulse (`Pulse(100)` from install) on the
-  content tick.
+  content tick;
+- the Telekinetic Theatre: `configure` builds a copy of region 13463
+  (`dynamic_region::create`, the static ZONE's at install, then one per
+  `setZone`) with its own MapZone (`MtaArea(Room::Telekinetic)`, uid the
+  name's `hashCode`) registered on the copy's region, the zone object in
+  `MtaWorld::theatres` (the "tele-zone" attribute, dropped at logout), the
+  copy's region id in `Walk::mta_theatres` so MTAZone's `interact` takes
+  its exit portal (super::content_zones), the statue a private ground
+  item whose `isActive` is `!isRemoved()` (`Grounds::mta_statues`), its
+  "observe"/"reset" through super::ground_items' `MtaGround` (isWalk false
+  for the statue), TelekineticGrabSpell's `moveStatue` (super::magic_plugins)
+  with the mover pulse (`Pulse(1, player)`) on the content tick and
+  `Pathfinder.find` over the live walk, the camera packets, the guardians
+  as runtime NPCs and the five-maze dialogue action.
 
 live_world `mtaarena` plays the entrance, the playground (the wield
 refusal, a cupboard, the collector's deposit with its points, experience
@@ -133,14 +146,23 @@ and earnings, the exit's bank reward and item clean-up) and the chamber
 (the private dragonstone taken and cleaned on the way out). live_world
 `mtashop` opens the rewards shop with its stock and points, values the
 beginner wand, buys it, buys the apprentice wand as its upgrade and is
-refused a second one it cannot afford.
+refused a second one it cannot afford. live_world `mtatheatre` enters
+the theatre (a random maze of the player's own copy, the overlay 198,
+the statue), grabs the statue from the maze's side (it slides until
+blocked), uses the statue's options, resets the observe camera with
+`::reset` (TelekineticZone's `parseCommand`, the theatre MapZone's
+`parse_command`) and leaves by the maze's exit portal. A statue the mover
+destroyed leaves `Grounds::mta_statues` at the next statue's construction
+once the registry holds its last handle (a still-referenced one keeps its
+`isActive` override).
 
-Refused by name in the live world: the Telekinetic Theatre (its static
-`configure` builds a dynamic copy of region 13463 at install, skipped;
-its portal, the statue's options, `getZone`/`setUp`, the camera, the
-mover and the maze guardian's dialogue with its node), the progress hat's "destroy" (ProgressHatDialogue
-opened with the item node) and `MTAZone.canRequest` (no request asks a
-zone here). The guardians' dialogues open only where their own ports are
+The dialogues `handle` opens with its node (the maze guardian's talk-to,
+the hat's "destroy") get the option's node (`OptionNode`, the NPC or the
+inventory item); the hat's "destroy" is reached only through DropListener
+first, as in the original (docs/mta-dialogues.md). No scenario solves a
+maze, so the win, the maze guardian and his next-maze `setUp` run live
+without one. Refused by name in the live world: `MTAZone.canRequest` (no
+request asks a zone here). The guardians' dialogues open only where their own ports are
 live (docs/content-index.md). An NPC option's `getDestination` is
 OptionHandler's null here, so the maze guardian's tile beyond it is not
 used (the guardian lives only in the theatre). MTAListeners' maze guardian

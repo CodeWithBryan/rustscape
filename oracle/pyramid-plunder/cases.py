@@ -1,5 +1,6 @@
 """Designed Pyramid Plunder corpus: the minigame's registrations, every handler, its pulses, the tick and logout
-listeners, join, PlunderData's initialiser and GuardianMummyDialogue."""
+listeners, join, PlunderData's initialiser, GuardianMummyDialogue and TarikDialogue (which sets the "tarik-spoken-to"
+attribute the entrances check)."""
 import copy
 
 THIEVING, STRENGTH = 17, 2
@@ -11,6 +12,7 @@ CHARMED = [16513, 16514, 16515]
 ENTRANCES = [16484, 16487, 16490, 16493]
 SARCOPHAGUS, CHEST, TOMB_DOOR, LEAVE, EXIT, SPEAR = 16495, 16473, 16475, 16458, 16459, 16517
 MUMMY = 4476
+TARIK = 4478
 DOOR_VARBITS = [2366, 2367, 2368, 2369]
 ENTRANCE_VARBITS = [2371, 2372, 2373, 2374]
 # The rooms' entrances and spear directions (PlunderData.rooms).
@@ -244,6 +246,18 @@ def requests():
     case(to_questions + [dialogue(5), dialogue(1), dialogue(1)])
     case(talk + [dialogue(1)] * 5 + [dialogue(4), dialogue(1)])
     case([dict(op="open", player=0, key=1)])
+
+    # --- Tarik: each first answer to the end (the attribute at "Tumeken?"), a press after the end, an unknown
+    # button at the menu, and the entrance searched afterwards (talked to in full, or stopped before "Tumeken?").
+    tarik = [dict(op="open", player=0, key=TARIK)] + [dialogue(1)] * 3
+    search = [interact(ENTRANCES[0], "search", scenery(ENTRANCES[0], [3289, 2801, 0])), PULSES, PULSES, PULSES, PULSES]
+    outside = [player(location=[3288, 2802, 0])]
+    for button, presses in [(1, 35), (2, 27), (3, 26)]:
+        case(tarik + [dialogue(button)] + [dialogue(1)] * presses + [dialogue(1)] + search, outside, draws=[1])
+    case(tarik + [dialogue(3)] + [dialogue(1)] * 17 + search, outside, draws=[1])
+    case(tarik + [dialogue(3)] + [dialogue(1)] * 18 + search, outside, draws=[1])
+    case(tarik + [dialogue(4), dialogue(0), dialogue(2), dialogue(1)])
+    case([dict(op="open", player=0, key=TARIK), dict(op="open", player=0, key=TARIK), dialogue(1)])
 
     # --- The tick: time running out, the overlay, expulsion order and the entrance switch. ---
     for time in [0, 1, 2, 500]:

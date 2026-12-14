@@ -1,7 +1,9 @@
 //! Pyramid Plunder (`content.minigame.pyramidplunder`): PyramidPlunderMinigame
 //! (its InteractionListener handlers and their pulses, its TickListener and
 //! LogoutListener members, `join`), PlunderUtils, PlunderData (the shared
-//! state and its initialiser) and GuardianMummyDialogue.
+//! state and its initialiser), GuardianMummyDialogue and TarikDialogue
+//! (`content.region.desert.sophanem.dialogue`: the "tarik-spoken-to"
+//! attribute the pyramid's entrances check).
 //!
 //! Differential corpus: `fixtures/pyramid-plunder` (oracle/pyramid-plunder),
 //! replayed by `tests/pyramid_plunder.rs` over these functions with the
@@ -16,6 +18,7 @@
 /// The scanned classes.
 pub const CLASS: &str = "content.minigame.pyramidplunder.PyramidPlunderMinigame";
 pub const DIALOGUE_CLASS: &str = "content.minigame.pyramidplunder.GuardianMummyDialogue";
+pub const TARIK_DIALOGUE_CLASS: &str = "content.region.desert.sophanem.dialogue.TarikDialogue";
 /// The leave-tomb DialogueFile (an anonymous object of the 10th lambda).
 pub const LEAVE_FILE_CLASS: &str =
     "content.minigame.pyramidplunder.PyramidPlunderMinigame$defineListeners$10$1";
@@ -52,6 +55,8 @@ pub const TOMB_DOOR: i32 = 16475;
 pub const LEAVE_DOOR: i32 = 16458;
 pub const EXIT_DOOR: i32 = 16459;
 pub const GUARDIAN_MUMMY: i32 = 4476;
+/// `NPCs.TARIK_4478` (TarikDialogue's id).
+pub const TARIK: i32 = 4478;
 
 /// Items.
 pub const SNAKE_CHARM: i32 = 4605;
@@ -206,7 +211,7 @@ impl<P> Data<P> {
     }
 }
 
-/// The FacialExpressions GuardianMummyDialogue names.
+/// The FacialExpressions GuardianMummyDialogue and TarikDialogue name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Expr {
     OldNotInterested,
@@ -214,6 +219,13 @@ pub enum Expr {
     Neutral,
     Friendly,
     Annoyed,
+    Worried,
+    HalfWorried,
+    HalfThinking,
+    Thinking,
+    Happy,
+    Laugh,
+    Suspicious,
 }
 impl Expr {
     pub const fn name(self) -> &'static str {
@@ -223,6 +235,13 @@ impl Expr {
             Self::Neutral => "NEUTRAL",
             Self::Friendly => "FRIENDLY",
             Self::Annoyed => "ANNOYED",
+            Self::Worried => "WORRIED",
+            Self::HalfWorried => "HALF_WORRIED",
+            Self::HalfThinking => "HALF_THINKING",
+            Self::Thinking => "THINKING",
+            Self::Happy => "HAPPY",
+            Self::Laugh => "LAUGH",
+            Self::Suspicious => "SUSPICIOUS",
         }
     }
 }
@@ -1460,6 +1479,285 @@ pub fn mummy_handle<H: Talk + ?Sized>(
             h.set_attribute(p, "/save:pp:mummy-spoken-to")?;
         }
         _ => {}
+    }
+    Ok(true)
+}
+
+// ---- TarikDialogue ----
+
+/// TarikDialogue's `open(args)`.
+pub fn tarik_open<H: Talk + ?Sized>(h: &mut H, p: &H::P) -> Result<bool> {
+    h.npcl(p, Expr::Worried, "Ouch!")?;
+    Ok(true)
+}
+
+/// TarikDialogue's `handle(interfaceId, buttonId)`; `stage` is the plugin's.
+/// Each line is `npcl`/`playerl` (or ContentAPI `sendDialogue`) followed by
+/// its `also` block, as in the source.
+pub fn tarik_handle<H: Talk + ?Sized>(
+    h: &mut H,
+    p: &H::P,
+    stage: &mut i32,
+    button: i32,
+) -> Result<bool> {
+    use Expr::*;
+    // (stage, npc?, expression, text, next stage or None for stage + 1)
+    const LINES: &[(i32, bool, Expr, &str, Option<i32>)] = &[
+        (0, false, HalfWorried, "Are you alright?", None),
+        (
+            1,
+            true,
+            Friendly,
+            "I'm fine, I'm fine. Just a scratch.",
+            None,
+        ),
+        (10, true, Friendly, "Me? I'm Tarik.", None),
+        (
+            11,
+            false,
+            HalfAsking,
+            "That hat you're wearing doesn't look like it comes from around here?",
+            None,
+        ),
+        (
+            12,
+            true,
+            Friendly,
+            "It was a present, my employer thought it would suit me. I'm not sure what it does, though it does keep the sun off very well.",
+            None,
+        ),
+        (13, false, Friendly, "Who is your employer then?", None),
+        (
+            14,
+            true,
+            Friendly,
+            "Simon Templeton, though I haven't seen him since the town gates were closed off.",
+            None,
+        ),
+        (
+            15,
+            false,
+            HalfThinking,
+            "Simon Templeton ... that name seems familiar?",
+            None,
+        ),
+        (
+            16,
+            true,
+            Friendly,
+            "He's an archaeologist, I worked as an assistant for him. Though I work for myself now.",
+            None,
+        ),
+        (17, false, Friendly, "So what have you been up to?", None),
+        (
+            18,
+            true,
+            Friendly,
+            "Simon suggested that there might be riches to be found in that pyramid over there.",
+            Some(30),
+        ),
+        (
+            20,
+            true,
+            Neutral,
+            "I've been investigating that pyramid over there.",
+            Some(30),
+        ),
+        (
+            30,
+            true,
+            HalfThinking,
+            "Well, I'm not sure. First of all there's something odd about the doors on the place. There's four of them - but three of them lead to an empty tomb. The other one is guarded by something.",
+            None,
+        ),
+        (
+            31,
+            true,
+            Thinking,
+            "If I make it through the door there's a Mummy waiting. But which door the right one is seems to change, it's all quite confusing.",
+            None,
+        ),
+        (32, false, HalfAsking, "What about this Mummy?", None),
+        (
+            33,
+            true,
+            Friendly,
+            "I don't think he likes people. However he does allow you to enter some of the rooms in the tomb. They are dangerous though.",
+            None,
+        ),
+        (
+            34,
+            false,
+            Happy,
+            "Bah, I laugh in the face of danger!",
+            None,
+        ),
+        (
+            35,
+            true,
+            Friendly,
+            "Well, if you go into that pyramid then you'll be laughing a lot then. It's full of poisonous snakes and scarabs, and rather nasty Mummies as well. You could die in there.",
+            None,
+        ),
+        (
+            36,
+            true,
+            Friendly,
+            "I managed to get into one room, but the next room was harder. My lockpicking skills weren't good enough, maybe I should have brought a lockpick.",
+            None,
+        ),
+        (
+            38,
+            true,
+            Neutral,
+            "There are also lots of poisonous snakes in the urns. They'll bite you if they can. You might be able to charm them if you know how. I'd bring some antipoison anyway if I were you.",
+            None,
+        ),
+        (
+            39,
+            false,
+            Friendly,
+            "It all sounds like fun to me. So is there anything valuable in there?",
+            None,
+        ),
+        (
+            40,
+            true,
+            Neutral,
+            "There are lots of artefacts, you should be able to sell them on the black market, I mean, to a legitimate trader, for some money.",
+            None,
+        ),
+        (41, false, Neutral, "You mean Simon Templeton?", None),
+        (
+            42,
+            true,
+            Neutral,
+            "Well, he's a 'legitimate' as you can get, if you can get out of this city and get to him.",
+            None,
+        ),
+        (
+            43,
+            false,
+            Friendly,
+            "I'll find a way. Is there anything else of value in there?",
+            None,
+        ),
+        (
+            44,
+            true,
+            Suspicious,
+            "I have heard a rumour that there is a valuable magic sceptre in there as well.",
+            None,
+        ),
+        (
+            45,
+            false,
+            HalfThinking,
+            "Ah, now you have piqued my interest. What do you know about this sceptre?",
+            None,
+        ),
+        (
+            46,
+            true,
+            Suspicious,
+            "Not a lot. It is apparently made of gold and covered in jewels, and used to be owned by one of Tumeken's sons.",
+            None,
+        ),
+        (
+            48,
+            true,
+            Neutral,
+            "Tumeken, the sun god and head of the gods. His sons were the rulers, chosen by him to rule in his name.",
+            None,
+        ),
+        (
+            49,
+            false,
+            HalfThinking,
+            "So these sons were rich and powerful then? This sceptre should be pretty good then.",
+            None,
+        ),
+        (
+            50,
+            true,
+            Neutral,
+            "Hmmm. Well it is supposed to have some magical powers.",
+            None,
+        ),
+        (
+            51,
+            false,
+            HalfAsking,
+            "Magical powers? This sounds good. What are they?",
+            None,
+        ),
+        (52, true, Laugh, "I'll let you know when I find it!", None),
+        (53, false, Annoyed, "Not if I find it first!", None),
+        (
+            54,
+            true,
+            Friendly,
+            "Hey! If you find it I deserve a share of the profits! You wouldn't have known it existed without my help.",
+            None,
+        ),
+        (
+            55,
+            false,
+            Neutral,
+            "I'll think about it... Right, I think I'd better investigate this place.",
+            Some(END_DIALOGUE),
+        ),
+    ];
+    match *stage {
+        2 => {
+            h.send_options(
+                p,
+                "Select an Option",
+                &[
+                    "Who are you then?",
+                    "How did you injure yourself?",
+                    "Do you know anything about this pyramid?",
+                ],
+            )?;
+            *stage += 1;
+        }
+        3 => match button {
+            1 => {
+                h.playerl(p, Friendly, "Who are you then?")?;
+                *stage = 10;
+            }
+            2 => {
+                h.playerl(p, HalfWorried, "How did you injure yourself?")?;
+                *stage = 20;
+            }
+            3 => {
+                h.playerl(p, HalfAsking, "So what's in the pyramid?")?;
+                *stage = 30;
+            }
+            _ => {}
+        },
+        37 => {
+            h.send_dialogue(
+                p,
+                "The first room in the pyramid requires a thieving level of 21. Each subsequent room requires an extra 10 levels to enter.",
+            )?;
+            *stage += 1;
+        }
+        47 => {
+            h.playerl(p, HalfAsking, "Tumeken?")?;
+            h.set_attribute(p, "/save:tarik-spoken-to")?;
+            *stage += 1;
+        }
+        s => {
+            if let Some(&(_, npc, expr, text, next)) = LINES.iter().find(|l| l.0 == s) {
+                if npc {
+                    h.npcl(p, expr, text)?;
+                } else {
+                    h.playerl(p, expr, text)?;
+                }
+                *stage = next.unwrap_or(s + 1);
+            }
+        }
     }
     Ok(true)
 }

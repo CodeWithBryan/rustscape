@@ -190,7 +190,8 @@ impl Live {
                 .ok()
                 .flatten()
                 .map_or([0; 3], |l| l.coordinates());
-            if let Err(e) = self.mta_handle(&p, id, at, false, &call.option) {
+            let node = Some(super::super::items::mta::OptionNode::Npc(npc));
+            if let Err(e) = self.mta_handle_node(&p, id, at, false, &call.option, node) {
                 self.inner
                     .log_line(format!("MageTrainingArenaPlugin failed: {e:?}"));
             }

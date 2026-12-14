@@ -89,7 +89,7 @@ a scenery target refuses those targets by name; the others answer false.
 | BarrowsActivityPlugin | 6702-6712, the wrapper ids 6727/6724/6746/6743, 6714, 6733, the sarcophagi 6821/6771/6773/6822/6772/6823, the chest 6774/6775 | refused (id or wrapper id) |
 | ClanWarsChallengeRoom | 28213 | refused |
 | DuelArenaActivity | 3192 | refused |
-| EnchantingZone / GraveyardZone / TelekineticZone | 10799-10803 / 10735, 10725-10728 / none, each with MTAZone's 10782 | EnchantingZone and GraveyardZone **ported** as AlchemistZone (`Decision::Mta`); TelekineticZone refused |
+| EnchantingZone / GraveyardZone / TelekineticZone | 10799-10803 / 10735, 10725-10728 / none, each with MTAZone's 10782 | EnchantingZone and GraveyardZone **ported** as AlchemistZone (`Decision::Mta`); TelekineticZone has no recorded borders (each theatre is a zone of its own copy of region 13463): with the arena installed its exit portal 10782 inside a copy (`Walk::mta_theatres`) is `Decision::Mta(Telekinetic)`, docs/mta.md |
 | PCLanderZone | 14314, 25629, 25630 | refused |
 | PuroPuroPlugin | 25016, 25029, 25019, 25018, 25020, 25021 | **ported** (`Decision::Puro`: true, `pushThrough` runs right after the scenery option with the whole world, docs/hunter.md); from an InteractionListeners arrival refused |
 | GodwarsMapzone | 26439, 26384, 26303, 26293/26295/26297/26299, 26296/26300, 26286-26289, 26425-26428 | refused |

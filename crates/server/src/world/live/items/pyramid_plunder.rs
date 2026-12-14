@@ -134,6 +134,13 @@ fn expression(e: Expr) -> FacialExpression {
         Expr::Neutral => FacialExpression::Neutral,
         Expr::Friendly => FacialExpression::Friendly,
         Expr::Annoyed => FacialExpression::Annoyed,
+        Expr::Worried => FacialExpression::Worried,
+        Expr::HalfWorried => FacialExpression::HalfWorried,
+        Expr::HalfThinking => FacialExpression::HalfThinking,
+        Expr::Thinking => FacialExpression::Thinking,
+        Expr::Happy => FacialExpression::Happy,
+        Expr::Laugh => FacialExpression::Laugh,
+        Expr::Suspicious => FacialExpression::Suspicious,
     }
 }
 
@@ -507,11 +514,36 @@ impl FileBody<Live> for LeaveFile {
     }
 }
 
-/// GuardianMummyDialogue as a native DialoguePlugin: its `stage`.
+/// Which ported DialoguePlugin a [`MummyDialogue`] runs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Talker {
+    /// GuardianMummyDialogue.
+    Mummy,
+    /// TarikDialogue.
+    Tarik,
+}
+impl Talker {
+    fn class(self) -> &'static str {
+        match self {
+            Talker::Mummy => pp::DIALOGUE_CLASS,
+            Talker::Tarik => pp::TARIK_DIALOGUE_CLASS,
+        }
+    }
+}
+
+/// GuardianMummyDialogue or TarikDialogue as a native DialoguePlugin: its
+/// `stage`.
 pub struct MummyDialogue {
+    talker: Talker,
     stage: Mutex<i32>,
 }
 impl MummyDialogue {
+    fn new(talker: Talker) -> Self {
+        MummyDialogue {
+            talker,
+            stage: Mutex::new(0),
+        }
+    }
     fn run<T>(
         &self,
         host: &mut Live,
@@ -529,15 +561,18 @@ impl MummyDialogue {
         host.inner.drain(&P(player));
         *self.stage.lock().map_err(|_| d::Error::Null)? = stage;
         this.set_stage(stage);
-        result.map_err(|e| dialogue_error(pp::DIALOGUE_CLASS, e))
+        result.map_err(|e| dialogue_error(self.talker.class(), e))
     }
 }
 impl PluginBody<Live> for MummyDialogue {
     fn class_name(&self) -> &str {
-        pp::DIALOGUE_CLASS
+        self.talker.class()
     }
     fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> d::Result<Vec<i32>> {
-        Ok(vec![pp::GUARDIAN_MUMMY])
+        Ok(vec![match self.talker {
+            Talker::Mummy => pp::GUARDIAN_MUMMY,
+            Talker::Tarik => pp::TARIK,
+        }])
     }
     fn new_instance(
         &self,
@@ -545,21 +580,20 @@ impl PluginBody<Live> for MummyDialogue {
         _: &Plugin<Live>,
         player: Option<d::NodeHandle>,
     ) -> d::Result<Option<Plugin<Live>>> {
-        Plugin::new(
-            host,
-            player,
-            MummyDialogue {
-                stage: Mutex::new(0),
-            },
-        )
-        .map(Some)
+        Plugin::new(host, player, MummyDialogue::new(self.talker)).map(Some)
     }
     fn open(&self, host: &mut Live, this: &Plugin<Live>, _: &[Arg<Live>]) -> d::Result<bool> {
-        self.run(host, this, |h, p, _| pp::mummy_open(h, &p))
+        let talker = self.talker;
+        self.run(host, this, |h, p, _| match talker {
+            Talker::Mummy => pp::mummy_open(h, &p),
+            Talker::Tarik => pp::tarik_open(h, &p),
+        })
     }
     fn handle(&self, host: &mut Live, this: &Plugin<Live>, _: i32, button: i32) -> d::Result<bool> {
-        self.run(host, this, |h, p, stage| {
-            pp::mummy_handle(h, &p, stage, button)
+        let talker = self.talker;
+        self.run(host, this, |h, p, stage| match talker {
+            Talker::Mummy => pp::mummy_handle(h, &p, stage, button),
+            Talker::Tarik => pp::tarik_handle(h, &p, stage, button),
         })
     }
     fn as_any(&self) -> &dyn std::any::Any {
@@ -570,7 +604,8 @@ impl PluginBody<Live> for MummyDialogue {
 impl Live {
     /// PyramidPlunderMinigame's `defineListeners` and PlunderData's
     /// initialiser (the guardian mummy, the first entrance), and
-    /// GuardianMummyDialogue's `init()`, if the class scan names them.
+    /// GuardianMummyDialogue's and TarikDialogue's `init()`, if the class scan
+    /// names them.
     pub fn install_pyramid_plunder(&mut self) -> std::result::Result<(), String> {
         let err = |e: &dyn std::fmt::Debug| format!("{}: {e:?}", pp::CLASS);
         if crate::startup::scan::section("scan.contentInterfaces").contains(&pp::CLASS) {
@@ -623,13 +658,19 @@ impl Live {
             self.round.plunder.data = Some(Data::new(entrance));
             self.round.plunder.installed = true;
         }
-        if crate::startup::scan::section("scan.initializable").contains(&pp::DIALOGUE_CLASS) {
+        // The class scan's DialoguePlugin init() of GuardianMummyDialogue and
+        // TarikDialogue, in scan.initializable order.
+        let scanned = crate::startup::scan::section("scan.initializable");
+        for class in scanned {
+            let talker = match class {
+                c if c == pp::DIALOGUE_CLASS => Talker::Mummy,
+                c if c == pp::TARIK_DIALOGUE_CLASS => Talker::Tarik,
+                _ => continue,
+            };
             let registry = self.round.talk.registry.clone();
-            Plugin::prototype(MummyDialogue {
-                stage: Mutex::new(0),
-            })
-            .init(self, &registry)
-            .map_err(|e| format!("{}: {e:?}", pp::DIALOGUE_CLASS))?;
+            Plugin::prototype(MummyDialogue::new(talker))
+                .init(self, &registry)
+                .map_err(|e| format!("{}: {e:?}", talker.class()))?;
         }
         Ok(())
     }

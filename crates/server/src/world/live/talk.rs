@@ -1841,6 +1841,11 @@ impl Live {
             let [x, y, z] = self.shop_destination(&P(npc.clone())).map_err(lerr)?;
             return Ok(Some(Location::new(x, y, z)));
         }
+        // BlastFurnaceListeners' setDest (super::items::blast_furnace).
+        if let Some(dest) = function.value::<super::items::blast_furnace::BlastDest>() {
+            let [x, y, z] = dest.0;
+            return Ok(Some(Location::new(x, y, z)));
+        }
         let Some(destination) = function.value::<Destination>() else {
             return Err(listeners::Error::Binding(
                 "not ported in the live world: a destination override this world did not register"

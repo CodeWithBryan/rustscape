@@ -2119,8 +2119,16 @@ pub struct ForceMove {
     start_tick: i32,
     dest_tick: i32,
     mask_set: bool,
-    /// The callback: StaySeated's (super::super::workshop), else none.
-    then: Option<crate::world::construction::workshop::Arrival>,
+    /// The callback: StaySeated's (super::super::workshop), the Blast
+    /// Furnace's pump or pedals (super::blast_furnace), else none.
+    then: Option<ForceThen>,
+}
+
+/// A forceMove callback this world runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForceThen {
+    Workshop(crate::world::construction::workshop::Arrival),
+    Blast(crate::world::blast_furnace::PulseKind),
 }
 
 impl Agile<'_> {
@@ -2286,8 +2294,16 @@ impl Live {
             result.map_err(|e| crate::scripts::Error::Binding(format!("forceMove: {e:?}")))?;
         // The callback runs once the player has been moved.
         if done && let Some(then) = m.then.take() {
-            self.workshop_arrived(p, then).map_err(|e| {
-                crate::scripts::Error::Binding(format!("forceMove's callback: {e:?}"))
+            let called = match then {
+                ForceThen::Workshop(arrival) => self
+                    .workshop_arrived(p, arrival)
+                    .map_err(|e| format!("{e:?}")),
+                ForceThen::Blast(kind) => self
+                    .blast_force_arrived(p, kind)
+                    .map_err(|e| format!("{e:?}")),
+            };
+            called.map_err(|e| {
+                crate::scripts::Error::Binding(format!("forceMove's callback: {e}"))
             })?;
         }
         Ok(done)
@@ -2305,7 +2321,7 @@ impl Live {
         dest_arrive: i32,
         dir: fm::Direction,
         anim: i32,
-        then: crate::world::construction::workshop::Arrival,
+        then: ForceThen,
     ) -> Result<()> {
         let mut host = Agile::new(self, Some(p.clone()));
         gr::Host::force_move(
@@ -2780,6 +2796,16 @@ impl Live {
         }
         self.drain_all();
         done.map_err(bind)
+    }
+
+    /// `AgilityHandler.walk(player, courseIndex, start, end, animation,
+    /// experience, message, infiniteRun)` from other content (the Mage
+    /// Arena's pools, super::mage_arena).
+    pub fn agility_walk(&mut self, p: &P, walk: ag::Walk) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = ag::walk(&mut host, walk);
+        self.inner.drain(p);
+        result
     }
 
     /// AgilityPyramidZone.move's RollingBlock: `setDirection`, then the

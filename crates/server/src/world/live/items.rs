@@ -44,6 +44,7 @@ use std::collections::HashMap;
 pub mod agility;
 pub mod altar;
 pub mod barbarian;
+pub mod blast_furnace;
 pub mod bones;
 pub mod brewing;
 pub mod brimhaven_dialogues;
@@ -71,6 +72,7 @@ pub mod farmers;
 pub mod farming;
 pub mod firemaking;
 pub mod fishing;
+pub mod fishing_trawler;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
@@ -84,6 +86,7 @@ pub mod implings;
 pub mod incubator;
 pub mod ingredients;
 pub mod leprechaun;
+pub mod mage_arena;
 pub mod milking;
 pub mod mining;
 pub mod mta;
@@ -1214,6 +1217,27 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_mage_arena_plugin(&h) {
+            // MageArenaPlugin.handle(player, cape, option) (super::mage_arena).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::mage_arena::Target::Item {
+                    id: item.read().id(),
+                },
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    crate::world::mage_arena::Target::Ground {
+                        item: g.clone(),
+                        id,
+                    }
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .mage_arena_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_puro_option(&h) {
             // PuroOptionHandler.handle(player, item, option) (super::items::puro).
             let p = self.player_of(player)?;
@@ -1254,18 +1278,18 @@ impl item_option::Context for Ctx<'_> {
             // MageTrainingArenaPlugin.handle(player, node, option)
             // (super::items::mta): the progress hat, the theatre's statue.
             let p = self.player_of(player)?;
-            let (id, at, ground) = match node {
-                Node::Item(item) => (item.read().id(), [0; 3], false),
+            let (id, at, ground, item) = match node {
+                Node::Item(item) => (item.read().id(), [0; 3], false, Some(item.clone())),
                 Node::Ground(g) => {
                     let g = g.read();
                     let at = g.location.as_ref().ok_or(Error::Null)?.coordinates();
-                    (g.item.read().id(), at, true)
+                    (g.item.read().id(), at, true, None)
                 }
                 _ => return Err(Error::Cast),
             };
             return self
                 .0
-                .mta_handle(&p, id, at, ground, option)
+                .mta_handle_node(&p, id, at, ground, option, item.map(mta::OptionNode::Item))
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_swamp_toad_plugin(&h) {
@@ -2080,6 +2104,10 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
+        if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {
+            return self.0.trawler_on(lambda.0, p, n).map_err(lerr);
+        }
         // BrewingListener's "turn", "Drain" and "Level" (super::brewing).
         if let Some(lambda) = f.value::<brewing::Lambda>() {
             return self.0.brewing_handle(lambda.0, p, None, n).map_err(lerr);
@@ -2219,6 +2247,10 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<warriors_guild::DustHands>().is_some() {
             return self.0.wg_dust_hands(p, n).map_err(lerr);
         }
+        // BlastFurnaceListeners' `on` lambdas (super::blast_furnace).
+        if let Some(on) = f.value::<blast_furnace::BlastOn>() {
+            return self.0.blast_on(on.0, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2267,6 +2299,11 @@ impl listeners::Context for Ctx<'_> {
                 }
             };
             return self.0.imp_box_use(&player, used).map_err(lerr);
+        }
+        // BlastFurnaceListeners' ore on the belt and water on the
+        // dispenser (super::blast_furnace).
+        if let Some(which) = f.value::<blast_furnace::BlastUse>() {
+            return self.0.blast_use(*which, p, used).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).
