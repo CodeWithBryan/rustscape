@@ -1,0 +1,22 @@
+# GardenerDialoguePlugin (docs/gardener-dialogue-plugin.md): Fayeth, the
+# Lumbridge tree gardener, with and without the coins for a sale; Elstan, the
+# south Falador allotment gardener, whose crop question asks which allotment
+# and opens the payment dialogue.
+[[target]]
+npc = 2342
+at = [3197, 3229, 0]
+label = "Fayeth, 100 coins"
+inventory = [[0, 995, 100]]
+gains = [[5341, 1]]
+
+[[target]]
+npc = 2342
+at = [3197, 3229, 0]
+label = "Fayeth, no coins"
+reach = ["That depends on whether I have it to sell."]
+
+[[target]]
+npc = 2323
+at = [3055, 3304, 0]
+label = "Elstan"
+reach = ["Would you look after my crops for me?"]
