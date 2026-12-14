@@ -1158,7 +1158,7 @@ NPC creation (`::npc`), scenery and region queries (`::object`,
 books (`::stats`), action locks, the swing handlers' calculations, skills
 reads, diaries, quests, ironman, slayer, clue and stats counters, compost
 bins and brewing (`::grow` and `::diseasecrops` run the CropGrowth timer of
-docs/farming.md), cutscenes, permadeath, trawler loot, news, the Grand
+docs/farming.md), cutscenes, permadeath, news, the Grand
 Exchange queries, private messages and the bot repository. A field read of
 those sets without a result (`direction`, the diaries, a chunk's static
 objects, an NPC's fields) refuses the whole command: every later call fails
@@ -1942,8 +1942,8 @@ reach with `dev = false`.
   ActivityManager with a new instance zone at every start, FalconryPlugin
   as a content NPC handler, its equipment plugin, FalconryCatchPulse as a
   content pulse, the return pulse after the catch pulses and
-  PiscFalconryListener's map area; ActivityManager holds only falconry,
-  another name is refused by name; Matthias's dialogue 5093 is the
+  PiscFalconryListener's map area; ActivityManager holds only falconry
+  and the fishing trawler, another name is refused by name; Matthias's dialogue 5093 is the
   MathiasFlaconryDialogue port, docs/mathias-flaconry-dialogue.md). The impling
   classes (`items/implings.rs`: ImplingController as a tick listener, the
   spawner and impling behaviours' hooks dispatched on the NPC's id,
@@ -1998,6 +1998,18 @@ reach with `dev = false`.
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick
   listeners) and the well and rope handler.
+  Fishing Trawler is installed (`items/fishing_trawler.rs` over
+  `world/fishing_trawler.rs`, docs/fishing-trawler.md "Live world"; the
+  library is replayed against `fixtures/fishing-trawler`, the live binding
+  is not): the waiting boat, the sessions on copies of regions 8011 and
+  7755, the eight listeners, NetLootDialogue, NetRepairDialogue, the
+  "ft-logout" listener and `::rolltrawlerloot` (live_world `trawler`, a
+  whole game). The Mage Arena is installed (`items/mage_arena.rs` over
+  `world/mage_arena.rs`, docs/mage-arena.md "Live world"; the library is
+  replayed against `fixtures/mage-arena`, the live binding is not):
+  MageArenaPlugin's statues, pools and capes, the "mage arena" zone, the
+  three dialogues and the Kolodion fight (KolodionSession, KolodionNPC with
+  its swing handler); MageArenaNPC is not bound (live_world `magearena`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM

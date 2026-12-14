@@ -632,22 +632,27 @@ pub fn is_walk<G>(target: &Target<G>) -> bool {
 pub fn destination<H: Host>(h: &mut H, p: &H::P, id: i32, at: Loc) -> Result<Option<Loc>> {
     match id {
         2878 => {
-            let [x, y, _] = h.location(p)?;
-            let (dest, dir) = if y <= 4718 {
-                ([2542, 4718, 0], Dir::North)
-            } else if y == 4722 {
-                ([2542, 4722, 0], Dir::South)
-            } else if x <= 2541 {
-                ([2540, 4720, 0], Dir::East)
-            } else {
-                ([2544, 4720, 0], Dir::West)
-            };
+            let (dest, dir) = pool_destination(h.location(p)?);
             h.set_location_attribute(p, "mb-loc", dest)?;
             h.set_direction_attribute(p, "mb-dir", dir)?;
             Ok(Some(dest))
         }
         2873..=2875 => Ok(Some(transform(at, 0, -2))),
         _ => Ok(None),
+    }
+}
+
+/// The pool 2878's `getDestination` from the player's location: the tile
+/// ("mb-loc") and the direction ("mb-dir") of the step into it.
+pub fn pool_destination([x, y, _]: Loc) -> (Loc, Dir) {
+    if y <= 4718 {
+        ([2542, 4718, 0], Dir::North)
+    } else if y == 4722 {
+        ([2542, 4722, 0], Dir::South)
+    } else if x <= 2541 {
+        ([2540, 4720, 0], Dir::East)
+    } else {
+        ([2544, 4720, 0], Dir::West)
     }
 }
 

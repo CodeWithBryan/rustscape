@@ -294,6 +294,14 @@ impl Live {
                     self.hunter_ground_option(player, item, &option);
                     None
                 }
+                Deferred::MageArenaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.mage_arena_ground_option(player, item, &option);
+                    None
+                }
                 Deferred::RegionMove(node, from, to) => Some(
                     self.region_move(&node, from, to)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
@@ -647,6 +655,9 @@ impl repository::Host<P> for Live {
             .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))?;
+        // Fishing Trawler's "ft-logout" listener (super::items::fishing_trawler).
+        self.trawler_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("ft-logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -2009,6 +2020,18 @@ impl driver::Host<P> for Live {
             // BattlestaffListener's task, GlassCraftingPulse and GlassMakePulse
             // (super::items::crafting_wares).
             if let Some(result) = self.crafting_ware_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Fishing Trawler's world pulses and its listeners' pulses
+            // (super::items::fishing_trawler).
+            if let Some(result) = self.trawler_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            if let Some(result) = self.trawler_player_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Mage Arena's world pulses (super::items::mage_arena).
+            if let Some(result) = self.mage_arena_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ZogreFletchingListeners' runTask (super::items::fletching_zogre).

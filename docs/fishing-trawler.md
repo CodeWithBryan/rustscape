@@ -63,8 +63,41 @@ says is `tickMurphy`'s and the pulses' overhead chat, ported here.
 - Not established: pulse scheduling, the dynamic region copy, NPC
   movement, scenery replacement, interfaces and the bank in a world.
 
+## Live world
+
+`world/live/items/fishing_trawler.rs` binds the module when the class scan
+names its classes: FishingTrawlerActivity's MapArea (the waiting boat's
+borders) and its `configure` (the waiting pulse on `GameWorld.Pulser`),
+FishingTrawlerSession's MapArea zone (registered on each session's copied
+region), the eight listeners of FishingTrawlerInteractionHandler (their
+pulses on the player's pulse manager), NetLootDialogue and
+NetRepairDialogue, the "ft-logout" listener (run by `Player.clear`) and
+MiscCommandSet's `::rolltrawlerloot` (`TrawlerLoot.addLootAndMessage`). A
+player's "ft-session" attribute is the session's index kept by node beside
+the attributes (the attribute map holds no live objects); "/save:ft-rolls"
+and the stats counters are saved attributes. Joined: `DynamicRegion.create`
+(regions 8011 and 7755), runtime NPCs (Murphy, the gulls), SceneryBuilder,
+overlay 366 and component 368 with varp 391, the inventory and bank, the
+action locks, the appearance's render animations (`setDefaultAnimations`)
+and Kotlin's `Random.Default` (the world thread's ThreadLocalRandom,
+`nextInt` and `nextBoolean`). Dev mode waits 30 ticks for the boat
+(`WAIT_TIME_DEV`).
+
+live_world `trawler` plays one whole game as players would, with a crew of
+two (a leak opens about every ten ticks: one player filling and bailing
+alone sinks): the gangplank, the waiting boat, the session's start for both
+(the copy, the overlay and tutorial component, Murphy and the gulls), then
+the ten minutes: leaks filled with swamp paste, the water bailed and the
+buckets emptied, the ripped net repaired with rope up the ladder (once; a
+hole the player cannot reach, walled in by others on the deck's edge, is
+left to the bucket); the end's teleport to Port Khazard with the saved
+rolls, the reward net ("Skip Junk Items?", the bank and the Fishing
+experience) and, with no rolls left, the guilty dialogue. The binding has
+no JVM corpus of its own. Not exercised live: the sinking (SwapBoatPulse,
+the barrels to the shore) and a logout during a game (the library's cases
+cover them).
+
 ## Not ported
 
 - `FishingTrawlerRewardInterface` (interface 367): never registered by the
   original.
-- The live binding: see "Live world" (added with the live commit).

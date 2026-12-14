@@ -128,6 +128,10 @@ impl Live {
         if let Some(kind) = self.content.slayer_handlers.get(handler) {
             return Some(kind.overrides());
         }
+        // KolodionNPC.SWING_HANDLER (super::items::mage_arena).
+        if let Some(o) = self.kolodion_overrides(handler) {
+            return Some(o);
+        }
         if let Some(o) = super::familiars::handlers::overrides(self, handler) {
             return Some(o);
         }

@@ -379,6 +379,10 @@ impl Live {
             if let Some(result) = self.crafting_ware_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // Fishing Trawler's listener pulses: no stop() override.
+            if let Some(result) = self.trawler_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // ZogreFletchingListeners' runTask: no stop() override.
             if let Some(result) = self.zogre_pulse_stopped(pulse) {
                 return result.map_err(bind);

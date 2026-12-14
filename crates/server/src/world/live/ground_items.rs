@@ -663,6 +663,15 @@ impl WalkHost<'_> {
             .handler(id)
             .is_ok_and(|h| Live::is_hunter_plugin(&h))
     }
+    /// Whether a ground item's option handler is MageArenaPlugin (a god
+    /// cape's "take", super::items::mage_arena).
+    fn ground_mage_arena(&self, id: usize) -> bool {
+        self.walk
+            .ground
+            .options
+            .handler(id)
+            .is_ok_and(|h| Live::is_mage_arena_plugin(&h))
+    }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
@@ -715,8 +724,8 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // A global handler's OptionHandler (super::scenery).
             return self.scenery_handler(id).map(|h| h.is_walk());
         }
-        // HunterPlugin.isWalk(): false.
-        if self.ground_hunter(id) {
+        // HunterPlugin.isWalk() and MageArenaPlugin.isWalk(): false.
+        if self.ground_hunter(id) || self.ground_mage_arena(id) {
             return Ok(false);
         }
         // PickupPlugin is an OptionHandler: isWalk() is true.
@@ -744,8 +753,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_walk_for());
         }
-        // HunterPlugin.isWalk(player, node): a GroundItem walks.
-        if self.ground_hunter(id) {
+        // HunterPlugin.isWalk(player, node) and MageArenaPlugin.isWalk(player,
+        // node): a GroundItem walks.
+        if self.ground_hunter(id) || self.ground_mage_arena(id) {
             return Ok(true);
         }
         self.pickup_program(id).map(|_| false)
@@ -765,7 +775,7 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
         }
-        if self.ground_hunter(id) {
+        if self.ground_hunter(id) || self.ground_mage_arena(id) {
             return Ok(true);
         }
         self.pickup_program(id).map(|_| true)
@@ -788,6 +798,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         if self.ground_hunter(id) {
             return Ok("HunterPlugin".into());
+        }
+        if self.ground_mage_arena(id) {
+            return Ok("MageArenaPlugin".into());
         }
         self.pickup_program(id).map(|_| "PickupPlugin".into())
     }
@@ -862,6 +875,19 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             let player = p.ok_or(legacy::Error::Null)?;
             let item = state.ground(target_node).map_err(lerror)?;
             self.deferred.push(super::walk::Deferred::HunterGround {
+                player,
+                item,
+                option: option.to_owned(),
+            });
+            return Ok(true);
+        }
+        if self.ground_mage_arena(id) {
+            // MageArenaPlugin.handle(player, node, option) of a cape on the
+            // ground, run with the whole world right after this walking call
+            // returns (super::items::mage_arena).
+            let player = p.ok_or(legacy::Error::Null)?;
+            let item = state.ground(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::MageArenaGround {
                 player,
                 item,
                 option: option.to_owned(),

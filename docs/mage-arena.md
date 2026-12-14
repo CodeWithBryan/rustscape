@@ -67,6 +67,48 @@ kept by the host (`Host::session_of`); a KolodionNPC's own fields are in
 - Not established: pulse scheduling, combat, spell casting, NPC spawning,
   ground items, zone membership and interfaces in a world.
 
+## Live world
+
+`world/live/items/mage_arena.rs` binds the module when the class scan names
+MageArenaPlugin: the "mage arena" zone (MageArenaZone's borders, its
+RANDOM_EVENTS restriction and `leave`), the three dialogue plugins, and
+MageArenaPlugin's handlers: the statues' "pray at" (GodType.pray, its
+dialogue action and pulse, the cape on the ground), the pools' "step-into"
+(`getDestination`'s "mb-loc" and "mb-dir" attributes as a Location and a
+Direction object, the dialogue action, AgilityHandler.walk and the
+entering, wet-boots and pool pulses), the capes' "drop" (an inventory
+item's option handler) and "take" (a ground item's, dispatched as
+HunterPlugin's ground traps are; PickupHandler.take or
+GroundItemManager.destroy). KolodionDialogue's `startFight` starts the
+fight: `Entity.teleport(location, 3)` as a world pulse, KolodionSession (a
+player's session index kept by node beside the attributes) and its start
+pulse, and KolodionNPC as a plain runtime NPC that the arena's state lists:
+its `handleTickActions` runs after `NPC.tick()` (in the original the extra
+lines run inside the tick, right after the base `handleTickActions`),
+`startDeath` from the impact handler, `getSwingHandler` as one
+MagicSwingHandler object whose `impact` draws a new spell four times in
+ten, `isAttackable` and `canSelectTarget` as its NPC class;
+`setRandomSpell` writes the NPC row's spell and autocast spell
+(SpellBook.MODERN 41 to 43), which the NPC magic casts (docs/spells.md).
+The transformation pulse (`NPC.transform`, the death and appear
+animations, the positioned graphics, `fullRestore`, the impact handler's
+disabled ticks) ends at the END form with the stage 2 and the teleport to
+2540,4717.
+
+live_world `magearena`: Claws of Guthix outside the arena refused and
+inside cast and counted (the saved god casts); Kolodion's, Lundail's and
+the Chamber Guardian's talk; then a fighter at stage 1 asks Kolodion to
+fight ("Hi."), is teleported into the arena, beats the five forms with
+Fire Blast (each form's appearance and chat checked) and is sent back to
+the pools; the pool 2878 takes them into the Chamber of the gods, Guthix's
+statue gives the cape, which is taken, and the Chamber Guardian hands over
+Guthix's staff (the saved stage 3, form 5). The binding has no JVM corpus
+of its own.
+
 ## Not ported
 
-- The live binding: see "Live world" (added with the live commit, if any).
+- MageArenaNPC in the live world: the battle mages (912 to 914) stay plain
+  NPCs (no `init` spell or magic style, no tick chat, no
+  `canSelectTarget`).
+- MageArenaZone.continueAttack in the live world: the zone monitor's
+  `continueAttack` passes no combat style here.

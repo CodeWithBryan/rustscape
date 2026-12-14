@@ -1254,8 +1254,11 @@ impl sets::Host for CommandHost<'_> {
     fn permadeath(&mut self, _: &P) -> Result<()> {
         refuse("Permadeath from a command set")
     }
-    fn trawler_loot(&mut self, _: &P, _: i32, _: i32, _: bool) -> Result<()> {
-        refuse("TrawlerLoot from a command set")
+    fn trawler_loot(&mut self, p: &P, level: i32, rolls: i32, skip_junk: bool) -> Result<()> {
+        // TrawlerLoot.addLootAndMessage (super::items::fishing_trawler).
+        self.live
+            .trawler_loot(p, level, rolls, skip_junk)
+            .map_err(|e| Error::Binding(Some(e)))
     }
     fn rules_and_info(&mut self, _: &P) -> Result<i32> {
         refuse("RulesAndInfo.setBaseRulesAndInfo from a command set")

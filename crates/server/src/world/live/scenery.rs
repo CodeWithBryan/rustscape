@@ -118,6 +118,8 @@ pub enum SceneryPlugin {
     GuildDoor(crate::world::guild_doors::Guild),
     /// SlayerTowerPlugin and SlayerPlugin (super::items::slayer_entrances).
     SlayerEntrance(crate::world::slayer_entrances::Class),
+    /// MageArenaPlugin (super::items::mage_arena).
+    MageArena,
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
@@ -180,6 +182,7 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
             Self::SlayerEntrance(class) => class.class(),
+            Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::Churn => crate::world::cooking_recipes::CHURN_OPTION_CLASS,
@@ -244,6 +247,8 @@ impl SceneryPlugin {
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
+            // MageArenaPlugin.isWalk(): false.
+            Self::MageArena => false,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -285,6 +290,8 @@ impl SceneryPlugin {
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
+            // MageArenaPlugin.isWalk(player, node): not an Item.
+            Self::MageArena => true,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -324,6 +331,7 @@ impl SceneryPlugin {
             | Self::HouseStorage
             | Self::HouseBenches => true,
             Self::Runecrafting => true,
+            Self::MageArena => true,
         }
     }
 }
@@ -393,6 +401,12 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::items::guild_doors::GuildDoorPlugin>() {
             return Ok(SceneryPlugin::GuildDoor(plugin.0));
+        }
+        if handler
+            .value::<super::items::mage_arena::MageArenaPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::MageArena);
         }
         if let Some(plugin) =
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()

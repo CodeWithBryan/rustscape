@@ -94,6 +94,10 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// Fishing Trawler's state (super::items::fishing_trawler).
+    pub trawler: super::items::fishing_trawler::TrawlerWorld,
+    /// The Mage Arena's pulses (super::items::mage_arena).
+    pub mage_arena: super::items::mage_arena::MageArenaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).

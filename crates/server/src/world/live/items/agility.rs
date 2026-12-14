@@ -2758,6 +2758,16 @@ impl Live {
         done.map_err(bind)
     }
 
+    /// `AgilityHandler.walk(player, courseIndex, start, end, animation,
+    /// experience, message, infiniteRun)` from other content (the Mage
+    /// Arena's pools, super::mage_arena).
+    pub fn agility_walk(&mut self, p: &P, walk: ag::Walk) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = ag::walk(&mut host, walk);
+        self.inner.drain(p);
+        result
+    }
+
     /// AgilityPyramidZone.move's RollingBlock: `setDirection`, then the
     /// hook's `handle(player, loc)`.
     pub fn pyramid_trap(&mut self, p: &P, at: fm::Location, dest: fm::Location) -> Result<()> {
