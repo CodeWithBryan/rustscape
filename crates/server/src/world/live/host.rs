@@ -286,6 +286,29 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::MtaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    let call = (|| {
+                        let p = P(self
+                            .inner
+                            .state
+                            .retain_node(player)
+                            .map_err(|e| format!("{e:?}"))?);
+                        let (id, at) = {
+                            let g = item.read();
+                            let id = g.item.read().id();
+                            (id, g.location.as_ref().map(|l| l.coordinates()))
+                        };
+                        let at = at.ok_or("a ground item without a location")?;
+                        self.mta_handle(&p, id, at, true, &option)
+                            .map(|_| ())
+                            .map_err(|e| format!("{e:?}"))
+                    })();
+                    Some(call.map_err(interfaces::Error::Binding))
+                }
                 Deferred::HunterGround {
                     player,
                     item,
@@ -361,6 +384,24 @@ impl Live {
                     self.ecto_worship(&player)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::MtaInteract(player, object, option, room) => {
+                    let (id, name) = {
+                        let o = object.read();
+                        (o.id, o.name.clone())
+                    };
+                    Some(
+                        self.mta_interact(
+                            &P(player),
+                            room,
+                            id,
+                            name.as_deref(),
+                            &option,
+                            Some(&object),
+                        )
+                        .map(|_| ())
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                    )
+                }
                 Deferred::PuroPush(player, object) => Some(
                     self.puro_push(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
@@ -628,6 +669,14 @@ impl repository::Host<P> for Live {
                 })?;
                 continue;
             }
+            // PyramidPlunderMinigame (super::items::pyramid_plunder).
+            if self.logout_listeners[i] == crate::world::pyramid_plunder::CLASS
+                && self.round.plunder.installed
+            {
+                self.plunder_logout(p)
+                    .map_err(repository::Error::Exception)?;
+                continue;
+            }
             self.inner
                 .not_ported
                 .skip("GameWorld.logoutListeners (content listeners by class name)");
@@ -658,6 +707,10 @@ impl repository::Host<P> for Live {
         // Fishing Trawler's "ft-logout" listener (super::items::fishing_trawler).
         self.trawler_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("ft-logout listener: {e}")))?;
+        // The Warriors' Guild's "animation-room" and "cyclopes" listeners
+        // (super::items::warriors_guild).
+        self.wg_logout_listeners(p)
+            .map_err(repository::Error::Exception)?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1200,6 +1253,10 @@ impl login::Host<P> for Live {
             // BarcrawlManager.login (super::barcrawl).
             self.barcrawl_login(p);
             return Ok(());
+        }
+        if class == super::items::shooting_star::PLUGIN_CLASS {
+            // ShootingStarPlugin.login (super::items::shooting_star).
+            return self.shooting_star_login(p).map_err(login::Error::Exception);
         }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
@@ -1892,6 +1949,27 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.chest_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // ArcheryCompetitionPulse (super::items::ranging_guild).
+            if let Some(result) = self.ranging_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceListeners' pulses (super::items::blast_furnace).
+            if let Some(result) = self.blast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceForemanDialogue's flashing pulses
+            // (super::ported::blast_furnace_foreman_dialogue).
+            if let Some(result) = self.foreman_flash_body(pulse) {
+                return result.map_err(fail);
+            }
+            // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
+            if let Some(result) = self.plunder_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ThievingGuidePlugin's pulses (super::items::rogues_den).
+            if let Some(result) = self.rogues_den_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // StallThiefPulse (super::items::stalls).
             if let Some(result) = self.stall_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -1943,6 +2021,14 @@ impl driver::Host<P> for Live {
             }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Warriors' Guild's pulses (super::items::warriors_guild).
+            if let Some(result) = self.wg_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ShootingStarMiningPulse (super::items::shooting_star).
+            if let Some(result) = self.star_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // WoodcuttingSkillPulse (super::items::woodcutting).

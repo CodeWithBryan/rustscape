@@ -41,6 +41,9 @@ fn refuse<T>(what: &str) -> Result<T> {
 pub struct InterfaceContainer {
     pub exchange: Exchange,
     pub pending_open: PendingOpen<P>,
+    /// BoltPouchInterface's onOpen(433): (armed by the pouch's "open",
+    /// reached by `runOpen`), run by items::skill_items after the open.
+    pub pouch_open: (bool, bool),
 }
 
 /// BankDepositBoxInterface's onOpen(11) between `InterfaceListeners.runOpen`

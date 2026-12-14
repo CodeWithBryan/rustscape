@@ -36,14 +36,32 @@ use std::{
 };
 use tokio::time::timeout;
 
+/// The live world's log tap (rs09_server::world::live::log_tap), for a part
+/// that must see a line the world logs only on its own thread (mtaarena's
+/// offline dragonstone respawn). Off unless a part enables it.
+static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
+    std::sync::OnceLock::new();
+
+#[path = "live_world/blast_furnace.rs"]
+mod blast_furnace;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/nechryael.rs"]
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/pyramid_plunder.rs"]
+mod pyramid_plunder;
+#[path = "live_world/ranging_guild.rs"]
+mod ranging_guild;
+#[path = "live_world/rogues_den.rs"]
+mod rogues_den;
+#[path = "live_world/shooting_star.rs"]
+mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
+#[path = "live_world/warriors_guild.rs"]
+mod warriors_guild;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -704,6 +722,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         quest_probe: true,
     })
     .expect("the live world boots");
+    let _ = LOG_TAP.set(running.log_tap());
     eprintln!(
         "booted in {} ms (start-up complete: {}, partial steps {:?}, {} NPCs)",
         booted.elapsed().as_millis(),
@@ -1621,7 +1640,17 @@ async fn drive(
         f.write(Direction::ServerToClient, None, &mut wire).unwrap();
         hex(&wire)
     };
-    let mine: Vec<String> = one.frames.iter().map(wire).collect();
+    // ShootingStarPlugin.login's message: the trace's new character logs in
+    // before the world's first tick (no star yet), the live world has ticked
+    // and dropped one before this login, so its line is taken out of the
+    // native entries (docs/shooting-stars.md).
+    let star_message = hex(b"has just crashed near the ");
+    let mine: Vec<String> = one
+        .frames
+        .iter()
+        .map(wire)
+        .filter(|h| !h.contains(&star_message))
+        .collect();
     let mut removed: HashMap<&str, usize> = HashMap::new();
     let mut quest_tab = 0;
     // The ids (as written) of the varps the skipped quest tab entries set:
@@ -2026,8 +2055,14 @@ async fn drive(
                 "nomilk" => milk_without_bucket_scenario(address, saves).await,
                 "gather" => gather_scenario(address, saves).await,
                 "skillitems" => skill_items::skill_items_scenario(address, saves).await,
+                "shootingstar" => shooting_star::shooting_star_scenario(address, saves).await,
+                "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
+                "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
+                "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
+                "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2058,6 +2093,11 @@ async fn drive(
                 "lunarcontact" => lunar_contact_scenario(address, saves).await,
                 "lunarswap" => lunar_swap_scenario(address, saves).await,
                 "alchemy" => alchemy_scenario(address, saves).await,
+                "mtaalchemy" => mta_alchemy_scenario(address, saves).await,
+                "mtaarena" => mta_arena_scenario(address, saves).await,
+                "mtashop" => mta_shop_scenario(address, saves).await,
+                "mtatheatre" => mta_theatre_scenario(address, saves).await,
+                "mtahat" => mta_hat_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
@@ -2192,8 +2232,14 @@ async fn drive(
     cook_recipes_scenario(address, saves).await;
     gather_scenario(address, saves).await;
     skill_items::skill_items_scenario(address, saves).await;
+    shooting_star::shooting_star_scenario(address, saves).await;
+    warriors_guild::warriors_guild_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
+    ranging_guild::ranging_guild_scenario(address, saves).await;
+    rogues_den::rogues_den_scenario(address, saves).await;
+    blast_furnace::blast_furnace_scenario(address, saves).await;
+    pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;
@@ -2218,6 +2264,11 @@ async fn drive(
     lunar_contact_scenario(address, saves).await;
     lunar_swap_scenario(address, saves).await;
     alchemy_scenario(address, saves).await;
+    mta_alchemy_scenario(address, saves).await;
+    mta_arena_scenario(address, saves).await;
+    mta_shop_scenario(address, saves).await;
+    mta_theatre_scenario(address, saves).await;
+    mta_hat_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
@@ -5197,6 +5248,660 @@ async fn alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path
         1,
         "no nature rune used on coins"
     );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MTAListeners' playground alchemy through the standard book's listener
+/// (`world::mta::listeners`): `mtalch` (magic 70) low-alchs the arena's
+/// leather boots into one of the playground's shuffled prices in its own
+/// coins (8890) with three fire runes and a nature rune (31 experience),
+/// then high-alchs a rune longsword (five fire runes, 65 experience).
+async fn mta_alchemy_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const PRICES: [i32; 7] = [1, 5, 8, 10, 15, 20, 30];
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtalch",
+        [3222, 3218, 0],
+        &[(0, 554, 11), (1, 561, 3), (2, 6893, 1), (3, 6897, 1)],
+        &[(6, 70)],
+        |_| {},
+    );
+    let mut one = enter_welcomed(address, "mtalch", 4).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(spell_on_item(192, 13, 2, 6893)).await;
+    one.until(
+        Duration::from_secs(5),
+        "the playground's low alchemy",
+        |c| {
+            c.slot_of(93, 6893).is_none()
+                && PRICES.contains(&inventory_amount(c, 8890))
+                && inventory_amount(c, 554) == 8
+                && inventory_amount(c, 561) == 2
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31)
+        },
+    )
+    .await;
+    let low = inventory_amount(&one, 8890);
+    one.pump(Duration::from_secs(4)).await;
+    one.send(spell_on_item(192, 34, 3, 6897)).await;
+    one.until(
+        Duration::from_secs(5),
+        "the playground's high alchemy",
+        |c| {
+            c.slot_of(93, 6897).is_none()
+                && PRICES.contains(&(inventory_amount(c, 8890) - low))
+                && inventory_amount(c, 554) == 3
+                && inventory_amount(c, 561) == 1
+                && c.skills.get(&6).is_some_and(|s| s.1 == magic + 31 + 65)
+        },
+    )
+    .await;
+    eprintln!(
+        "mtalch: the boots gave {low}, the longsword {} coins",
+        inventory_amount(&one, 8890) - low
+    );
+    assert_eq!(inventory_amount(&one, 995), 0, "no ordinary coins");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MageTrainingArenaPlugin and the rooms in the live world
+/// (docs/mta.md): `mtaone` (Magic 70, the arena started, the progress hat,
+/// 150 arena coins and a pair of the playground's boots) walks through the
+/// entrance doorway 10721, takes the Alchemists' Playground portal 10780
+/// (the message, (3366, 9623, 2), the overlay 194), is told the boots are
+/// not its to wield, searches a cupboard, deposits the coins at the
+/// collector 10734 (1 pizazz point, 300 magic experience, 10 coins earned)
+/// and leaves by the exit portal 10782: the 10 coins in its bank, the
+/// arena items cleaned. Then the Enchantment Chamber portal 10779: its
+/// private dragonstone at (3373, 9651, 0), taken, and cleaned on the way
+/// out. The dialogues are matched by their first words: the live line
+/// wrap (docs/dialogue-line-wrap.md) splits them.
+async fn mta_arena_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtaone",
+        [3363, 3298, 0],
+        &[(0, 6885, 1), (1, 8890, 150), (2, 6893, 1)],
+        &[(6, 70)],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+        },
+    );
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let shown = |c: &Client, from: usize, text: &str| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(text))
+    };
+    let mut one = enter_welcomed(address, "mtaone", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    one.send(scenery_option(1, 10721, 3363, 3299)).await;
+    one.until_pinging(Duration::from_secs(15), "through the entrance", |c| {
+        c.position() == [3363, 3300, 0]
+    })
+    .await;
+    eprintln!("mtaone walked through the entrance doorway");
+    // AgilityHandler.walk's lock ends a tick after the step.
+    let mut ping = Instant::now();
+    for _ in 0..10 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10780, 3363, 3321)).await;
+    one.until_pinging(Duration::from_secs(30), "the Alchemists' Playground", |c| {
+        c.position() == [3366, 9623, 2]
+            && said(c, from, "You've entered the Alchemists' Playground.")
+            && c.opened.iter().any(|(_, id)| *id == 194)
+    })
+    .await;
+    eprintln!("mtaone entered the Alchemists' Playground");
+    let texts = one.texts.len();
+    one.send(item_option2(6893, 2)).await;
+    one.until_pinging(Duration::from_secs(10), "the arena's boots kept", |c| {
+        shown(c, texts, "This item isn't yours to wield")
+    })
+    .await;
+    assert_eq!(
+        one.slot_of(93, 6893),
+        Some(2),
+        "the boots stay in the inventory"
+    );
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10795, 3369, 9636)).await;
+    one.until_pinging(Duration::from_secs(20), "the cupboard searched", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m.starts_with("You found: ") || m == "The cupboard is empty.")
+    })
+    .await;
+    eprintln!(
+        "mtaone searched the cupboard: {:?}",
+        one.messages[from..]
+            .iter()
+            .map(|(_, m)| m)
+            .collect::<Vec<_>>()
+    );
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 10734, 3364, 9650)).await;
+    one.until_pinging(Duration::from_secs(30), "the coins deposited", |c| {
+        shown(c, texts, "You've just deposited 150 coins,")
+            && c.slot_of(93, 8890).is_none()
+            && c.skills.get(&6).is_some_and(|s| s.1 >= magic + 300)
+    })
+    .await;
+    eprintln!("mtaone deposited 150 coins at the collector");
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 10782, 3367, 9623)).await;
+    one.until_pinging(Duration::from_secs(30), "out of the playground", |c| {
+        c.position() == [3363, 3320, 0]
+            && shown(c, texts, "You've been awarded 10 coins")
+            && c.slot_of(93, 6893).is_none()
+    })
+    .await;
+    eprintln!("mtaone left the playground with 10 coins in its bank");
+    let from = one.messages.len();
+    one.send(scenery_option(1, 10779, 3360, 3318)).await;
+    one.until_pinging(Duration::from_secs(30), "the Enchantment Chamber", |c| {
+        c.position() == [3363, 9649, 0]
+            && said(c, from, "You've entered the Enchantment Chamber.")
+            && c.opened.iter().any(|(_, id)| *id == 195)
+    })
+    .await;
+    let stone = [3373, 9651, 0];
+    one.until_pinging(Duration::from_secs(10), "the private dragonstone", |c| {
+        c.ground_ids(stone).contains(&6903)
+    })
+    .await;
+    one.send(take(6903, stone[0], stone[1])).await;
+    one.until_pinging(Duration::from_secs(20), "the dragonstone taken", |c| {
+        c.slot_of(93, 6903).is_some() && !c.ground_ids(stone).contains(&6903)
+    })
+    .await;
+    eprintln!("mtaone took its dragonstone in the Enchantment Chamber");
+    one.send(scenery_option(1, 10782, 3363, 9650)).await;
+    one.until_pinging(Duration::from_secs(30), "out of the chamber", |c| {
+        c.position() == [3361, 3318, 0] && c.slot_of(93, 6903).is_none()
+    })
+    .await;
+    eprintln!("mtaone left the chamber, the dragonstone cleaned");
+    // The dragonstone's respawn pulse after its owner left: back in the
+    // chamber, the stone taken again and a logout from inside before the
+    // respawn (45 ticks in dev mode). The respawn's private construction
+    // packet goes to no session (the original writes it to the departed
+    // player's closed session), so the world keeps ticking and the owner
+    // logs in again.
+    one.send(scenery_option(1, 10779, 3360, 3318)).await;
+    one.until_pinging(
+        Duration::from_secs(30),
+        "the Enchantment Chamber again",
+        |c| c.position() == [3363, 9649, 0] && c.ground_ids(stone).contains(&6903),
+    )
+    .await;
+    one.send(take(6903, stone[0], stone[1])).await;
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the second dragonstone taken",
+        |c| c.slot_of(93, 6903).is_some() && !c.ground_ids(stone).contains(&6903),
+    )
+    .await;
+    let tap = LOG_TAP.get().cloned();
+    if let Some(tap) = &tap {
+        tap.enable();
+        let _ = tap.take_world();
+    }
+    one.writer.close(1000, "logout").await.unwrap();
+    drop(one);
+    eprintln!("mtaone took a dragonstone and logged out inside the chamber");
+    // The tap keeps the latest 1024 world lines (ZoneMonitor.move's answers
+    // fill it within seconds): read it every second.
+    let mut failed = Vec::new();
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if let Some(tap) = &tap {
+            let mut lines = tap.take_world();
+            lines.extend(tap.take_for("mtaone"));
+            failed.extend(
+                lines
+                    .into_iter()
+                    .filter(|l| l.contains("printStackTrace") || l.contains("$respawn")),
+            );
+        }
+    }
+    if let Some(tap) = &tap {
+        tap.disable();
+    }
+    assert!(
+        failed.is_empty(),
+        "the dragonstone's respawn after its owner left failed: {failed:?}"
+    );
+    let (code, again) = Client::login(address, "mtaone").await;
+    assert_eq!(
+        code, 2,
+        "mtaone's login after its dragonstone's respawn pulse ran"
+    );
+    let mut again = again.unwrap();
+    again
+        .until(
+            Duration::from_secs(10),
+            "the lobby after the respawn",
+            |c| c.base.is_some() && c.frames.iter().any(|f| f.opcode == 164),
+        )
+        .await;
+    again.send(button(378, 140)).await;
+    again
+        .until(
+            Duration::from_secs(10),
+            "the rebuild after the respawn",
+            |c| c.base.is_some() && !c.updates.is_empty(),
+        )
+        .await;
+    eprintln!("mtaone logged in again after its dragonstone respawned offline");
+    again.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// MTAShop in the live world (docs/mta.md): `mtashop` (the arena started,
+/// 100/100/1000/100 Pizazz Points) trades with the Rewards Guardian 3103
+/// (its fourth option):
+/// interface 197 opens with its 24 items stocked at 100 and the points
+/// (children 8-11: Telekinetic, Enchantment, Alchemist, Graveyard). Value
+/// on the beginner wand names its prices; Buy takes it (99 left, 70 points
+/// in the telekinetic slot); the apprentice wand is bought as its upgrade
+/// (the beginner wand taken, 10 telekinetic points left); a second
+/// apprentice wand is refused ("You cannot afford that item.").
+async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let (mut one, guardian) = near_npc_of(
+        address,
+        saves,
+        "mtashop",
+        [3362, 3316, 1],
+        &[],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+            save["activityData"]["pizazzPoints"] = serde_json::json!([100, 100, 1000, 100]);
+        },
+        &[3103],
+    )
+    .await;
+    let point = |c: &Client, from: usize, child: i32, text: &str| {
+        c.texts[from..]
+            .iter()
+            .any(|(_, p, t)| *p == (197 << 16 | child) && t == text)
+    };
+    // Every MTAShop.update sends the items under a new key
+    // (InterfaceContainer.index): the latest is the highest.
+    let stock = |c: &Client, id: i32| {
+        c.containers
+            .iter()
+            .filter(|(_, slots)| slots.len() == 24)
+            .max_by_key(|(key, _)| **key)
+            .and_then(|(_, slots)| slots.values().find(|(i, _)| *i == id).map(|(_, a)| *a))
+    };
+    let texts = one.texts.len();
+    let from = one.messages.len();
+    // Trade-with is the guardian's fourth option.
+    npc_action_until(
+        &mut one,
+        "the rewards guardian's shop",
+        |_| Some(guardian),
+        |i| npc_option(4, i),
+        |c| c.opened.iter().any(|(_, id)| *id == 197),
+    )
+    .await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the shop's stock and points",
+        |c| {
+            stock(c, 6908) == Some(100)
+                && point(c, texts, 8, "100")
+                && point(c, texts, 9, "1000")
+                && point(c, texts, 11, "100")
+        },
+    )
+    .await;
+    eprintln!("mtashop opened the rewards shop");
+    one.send(if_button(155, 197, 16, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the wand's value", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "The Beginner wand costs 30 Telekinetic, 30 Alchemist,")
+            && c.messages[from..]
+                .iter()
+                .any(|(_, m)| m == "300 Enchantment and 30 Graveyard Pizazz Points.")
+    })
+    .await;
+    let texts = one.texts.len();
+    one.send(if_button(196, 197, 16, 0)).await;
+    one.until_pinging(Duration::from_secs(10), "the beginner wand bought", |c| {
+        c.slot_of(93, 6908).is_some() && stock(c, 6908) == Some(99) && point(c, texts, 8, "70")
+    })
+    .await;
+    eprintln!("mtashop bought a beginner wand");
+    let texts = one.texts.len();
+    one.send(if_button(196, 197, 16, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the apprentice wand bought", |c| {
+        c.slot_of(93, 6910).is_some()
+            && c.slot_of(93, 6908).is_none()
+            && point(c, texts, 8, "10")
+            && point(c, texts, 9, "100")
+    })
+    .await;
+    eprintln!("mtashop upgraded to an apprentice wand");
+    let from = one.messages.len();
+    one.send(if_button(196, 197, 16, 1)).await;
+    one.until_pinging(Duration::from_secs(10), "the second wand refused", |c| {
+        c.messages[from..]
+            .iter()
+            .any(|(_, m)| m == "You cannot afford that item.")
+    })
+    .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// TelekineticZone in the live world (docs/mta.md): `mtatele` (Magic 70,
+/// the arena started, the progress hat, air and law runes) takes the
+/// Telekinetic Theatre portal 10778: its own copy of region 13463 is built
+/// and it lands on a random maze's start (the message, the overlay 198),
+/// with the statue 6888 on the maze's statue tile. From the walkway on the
+/// side getDir() names it casts Telekinetic Grab on the statue (the first
+/// tile with a clear projectile path): the statue slides along the maze
+/// until blocked (an air and a law rune, the spell's experience). The
+/// statue's "reset" puts it back, "observe" gives the camera hint, and the
+/// maze's exit portal takes it to (3363, 3316, 0). A maze whose statue no
+/// tried walkway tile reaches is left and the theatre entered again (a new
+/// copy, another random maze).
+async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    // Maze: start, statue (TelekineticZone.Maze) and the exit portal beside
+    // the start, local to the copy.
+    const MAZES: [([i32; 3], [i32; 3], [i32; 3]); 10] = [
+        ([8, 54, 0], [15, 41, 0], [7, 54, 0]),
+        ([34, 49, 1], [22, 53, 1], [35, 49, 1]),
+        ([54, 34, 1], [48, 22, 1], [55, 34, 1]),
+        ([50, 42, 1], [46, 49, 1], [49, 42, 1]),
+        ([46, 32, 0], [45, 14, 0], [46, 33, 0]),
+        ([26, 26, 0], [15, 16, 0], [25, 26, 0]),
+        ([51, 52, 0], [40, 48, 0], [52, 52, 0]),
+        ([31, 37, 2], [18, 54, 2], [32, 37, 2]),
+        ([40, 16, 2], [20, 10, 2], [41, 16, 2]),
+        ([27, 29, 1], [23, 20, 1], [28, 29, 1]),
+    ];
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtatele",
+        [3363, 3317, 0],
+        &[(0, 6885, 1), (1, 556, 10), (2, 563, 10)],
+        &[(6, 70)],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+        },
+    );
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let mut one = enter_welcomed(address, "mtatele", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let mut ping = Instant::now();
+    // Each entry is a new copy with a random maze; a maze whose walkway
+    // has no clear projectile path to the statue from the tiles tried is
+    // left by its exit portal and the theatre entered again.
+    let mut grabbed = None;
+    for _ in 0..6 {
+        let from = one.messages.len();
+        one.send(scenery_option(1, 10778, 3363, 3315)).await;
+        one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
+            said(c, from, "You've entered the Telekinetic Theatre.")
+                && c.opened.iter().any(|(_, id)| *id == 198)
+                && (c.position()[0] - 3363).abs() > 64
+        })
+        .await;
+        let at = one.position();
+        let local = [at[0] & 63, at[1] & 63, at[2]];
+        let (base, statue, portal) = MAZES
+            .iter()
+            .copied()
+            .find(|(b, _, _)| *b == local)
+            .unwrap_or_else(|| panic!("mtatele: no maze starts at {local:?} ({at:?})"));
+        let origin = [at[0] - base[0], at[1] - base[1], 0];
+        let statue = [origin[0] + statue[0], origin[1] + statue[1], statue[2]];
+        let portal = [origin[0] + portal[0], origin[1] + portal[1], portal[2]];
+        eprintln!("mtatele entered the theatre at {at:?}, the statue at {statue:?}");
+        one.until_pinging(Duration::from_secs(10), "the statue", |c| {
+            c.ground_ids(statue).contains(&6888)
+        })
+        .await;
+        // getDir() from the maze's start: the side the statue slides to.
+        let dir: [i32; 2] = match base {
+            [8, 54, 0] | [54, 34, 1] | [46, 32, 0] | [26, 26, 0] | [27, 29, 1] => [0, 1],
+            [50, 42, 1] | [31, 37, 2] => [0, -1],
+            _ => [1, 0],
+        };
+        let mut spots = Vec::new();
+        for k in [0, 1, -1, 2, -2] {
+            spots.push(if dir[0] == 0 {
+                [statue[0] + k, at[1], at[2]]
+            } else {
+                [at[0], statue[1] + k, at[2]]
+            });
+        }
+        for spot in spots {
+            one.send(actions::worldspace_walk(spot[0], spot[1], false))
+                .await;
+            for _ in 0..20 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            let from = one.messages.len();
+            one.send(spell_on_ground(192, 19, 6888, statue[0], statue[1]))
+                .await;
+            let mut moved = Vec::new();
+            for _ in 0..40 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+                if said(&one, from, "I can't reach that.") {
+                    break;
+                }
+                moved = (1..20)
+                    .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+                    .filter(|t| one.ground_ids(*t).contains(&6888))
+                    .collect();
+                if !moved.is_empty() && !one.ground_ids(statue).contains(&6888) {
+                    break;
+                }
+            }
+            if let Some(to) = moved.first() {
+                eprintln!(
+                    "mtatele grabbed the statue from {:?}: it slid to {to:?}",
+                    one.position()
+                );
+                grabbed = Some((statue, dir, portal, *to));
+                break;
+            }
+        }
+        if grabbed.is_some() {
+            break;
+        }
+        eprintln!("mtatele found no clear path to this maze's statue: out and in again");
+        one.send(scenery_option(1, 10782, portal[0], portal[1]))
+            .await;
+        one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+            c.position() == [3363, 3316, 0]
+        })
+        .await;
+    }
+    let (statue, dir, portal, slid) =
+        grabbed.unwrap_or_else(|| panic!("mtatele: no maze's statue was reached"));
+    // The mover pulse ends once the statue is blocked; the grab took an air
+    // and a law rune and gave its experience.
+    one.until_pinging(Duration::from_secs(20), "the statue at rest", |c| {
+        inventory_amount(c, 556) == 9
+            && inventory_amount(c, 563) == 9
+            && c.skills.get(&6).is_some_and(|s| s.1 > magic)
+    })
+    .await;
+    let mut rest = slid;
+    for _ in 0..30 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+        if let Some(t) = (1..25)
+            .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+            .rfind(|t| one.ground_ids(*t).contains(&6888))
+        {
+            rest = t;
+        }
+    }
+    // The statue's fourth option, "reset": back on the maze's statue tile.
+    one.send(ground_option4(6888, rest[0], rest[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue reset", |c| {
+        c.ground_ids(statue).contains(&6888) && !c.ground_ids(rest).contains(&6888)
+    })
+    .await;
+    eprintln!("mtatele reset the statue to {statue:?}");
+    // Its third, "observe": the camera and the hint.
+    let from = one.messages.len();
+    one.send(take(6888, statue[0], statue[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue observed", |c| {
+        said(
+            c,
+            from,
+            "Click observe on the guardian to reset your camera, or use the command ::reset !",
+        )
+    })
+    .await;
+    // TelekineticZone.parseCommand: "::reset" resets the camera (opcode 24).
+    let frames = one.frames.len();
+    one.send(command("reset")).await;
+    one.until_pinging(Duration::from_secs(15), "the ::reset camera reset", |c| {
+        c.frames[frames..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("mtatele reset the camera with ::reset");
+    // TelekineticGuardianDialogue: the guardian 3098 the maze spawned (a
+    // walking runtime NPC of the copy), his tips and "Thanks, bye!".
+    talk_to_any(&mut one, &[3098], "Hi.", 64).await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Got any tips that may help me?",
+        232,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Got any tips that may help me?"),
+        "Got any tips that may help me?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Have a good look at the maze",
+        244,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "won't be progressing", 243).await;
+    converse(&mut one, 0, Press::Next, "I see.", 64).await;
+    converse(&mut one, 0, Press::Next, "Thanks, bye!", 232).await;
+    converse(&mut one, 0, Press::Pick("Thanks, bye!"), "Thanks, bye!", 64).await;
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    for _ in 0..10 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    eprintln!("mtatele talked to the Telekinetic Guardian");
+    // The maze's exit portal (one tile beside its start).
+    one.send(scenery_option(1, 10782, portal[0], portal[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+        c.position() == [3363, 3316, 0]
+    })
+    .await;
+    eprintln!("mtatele left the theatre by its exit portal");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ProgressHatDialogue in the live world (docs/mta-dialogues.md): `mtahat`
+/// (the progress hat 6885 in its first slot, Pizazz Points 7/12/15/31)
+/// talks to the hat (its "talk-to", MageTrainingArenaPlugin opening 3096
+/// with no argument) to its point totals and the end. Its "destroy" is
+/// DropListener's (an InteractionListener, run before the plugin's handler
+/// in the original too), so the dialogue's destroy branch is not reached.
+async fn mta_hat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtahat",
+        [3363, 3298, 0],
+        &[(0, 6885, 1)],
+        &[],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+            save["activityData"]["pizazzPoints"] = serde_json::json!([7, 12, 15, 31]);
+        },
+    );
+    let mut one = enter_welcomed(address, "mtahat", 1).await;
+    // The chatbox closes on the last Continue and nothing more is said.
+    async fn ends(one: &mut Client) {
+        let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+        let (frames, texts) = (one.frames.len(), one.texts.len());
+        one.send(continue_option(last >> 16, 5)).await;
+        one.pump(Duration::from_secs(2)).await;
+        assert!(
+            one.frames[frames..].iter().any(|f| f.opcode == 149),
+            "mtahat: the end closes the chatbox"
+        );
+        assert_eq!(
+            one.texts.len(),
+            texts,
+            "mtahat: nothing is said after the end"
+        );
+    }
+    async fn item_step(one: &mut Client, frame: Frame, expect: &str, chatbox: i32) {
+        let from = one.texts.len();
+        one.send(frame).await;
+        one.until_pinging(Duration::from_secs(20), expect, |c| {
+            c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+        })
+        .await;
+        let at = one.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(expect))
+            .map(|(_, p, _)| *p)
+            .unwrap();
+        assert_eq!(at >> 16, chatbox, "mtahat: {expect:?}'s chatbox");
+    }
+    // "talk-to" (the hat's first option).
+    item_step(
+        &mut one,
+        item_option1(6885, 0),
+        "Mr Progress Hat... sir?",
+        64,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "Can't you see I'm busy?", 241).await;
+    converse(&mut one, 0, Press::Next, "But you're just a hat?", 65).await;
+    let from = one.texts.len();
+    converse(&mut one, 0, Press::Next, "Ok, I suppose it's my job.", 243).await;
+    let totals = said_since(&one, from).join(" ");
+    for part in [
+        "7 Telekinetic, 12 Alchemist,",
+        "15 Enchantment, and 31 Graveyard Pizazz Points.",
+    ] {
+        assert!(totals.contains(part), "mtahat: {part:?} in {totals:?}");
+    }
+    converse(&mut one, 0, Press::Next, "Thank you!", 64).await;
+    ends(&mut one).await;
+    eprintln!("mtahat heard its Pizazz Point totals");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }

@@ -1,0 +1,7 @@
+# Tarik in Sophanem (TarikDialogue, NPC 4478, ported with Pyramid Plunder:
+# docs/pyramid-plunder.md). His three first answers all end in the pyramid
+# branch; "Tumeken?" sets "tarik-spoken-to", which the pyramid's entrances
+# check. Reach texts are short substrings: the live line wrap moves words.
+[[target]]
+npc = 4478
+reach = ["Me? I'm Tarik.", "investigating that pyramid", "thieving level of 21", "Tumeken?", "I'll think about it..."]

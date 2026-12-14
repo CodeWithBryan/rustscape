@@ -181,7 +181,7 @@ impl Workshop for Visitor<'_> {
                 30,
                 dir,
                 anim,
-                arrival,
+                super::items::agility::ForceThen::Workshop(arrival),
             )
             .map_err(|e| Error::Service(format!("{e:?}")))
     }

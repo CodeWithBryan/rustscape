@@ -73,6 +73,14 @@ pub struct Grounds {
     /// item keeps its dropper's node after the player left, and the
     /// original reads the dropper's details from it.
     pub accounts: HashMap<Node, (i32, String)>,
+    /// EnchantingZone's dragonstones (super::items::mta): their anonymous
+    /// GroundItem overrides (`isAutoSpawn`, `isActive`: true; `respawn`:
+    /// queued in `mta_respawned` for the arena's tick).
+    pub mta_stones: Vec<Ground>,
+    pub mta_respawned: Vec<Ground>,
+    /// TelekineticZone's statues: their anonymous GroundItem's `isActive`
+    /// is `!isRemoved()`.
+    pub mta_statues: Vec<Ground>,
 }
 
 impl Grounds {
@@ -92,10 +100,25 @@ impl Grounds {
             types,
             runner,
             accounts: HashMap::new(),
+            mta_stones: Vec::new(),
+            mta_respawned: Vec::new(),
+            mta_statues: Vec::new(),
         }
     }
     /// The native option handler bound to an option's handler id, if it is
     /// `PickupPlugin` (the one natively registered item option handler).
+    /// One of EnchantingZone's dragonstones.
+    pub fn is_mta_stone(&self, item: &Ground) -> bool {
+        self.mta_stones.iter().any(|g| g.same(item))
+    }
+    /// A Telekinetic Theatre statue's `isActive()` (`!isRemoved()`), or
+    /// `None` for another item.
+    pub fn mta_statue_active(&self, item: &Ground) -> Option<bool> {
+        self.mta_statues
+            .iter()
+            .any(|g| g.same(item))
+            .then(|| !item.read().removed)
+    }
     pub fn program(&self, id: usize) -> Option<pickup::Program> {
         let handler = self.options.handler(id).ok()?;
 
@@ -275,7 +298,13 @@ impl ground::Context for World<'_> {
         Ok(self.ground.spawns.get(item).map(|_| false))
     }
     fn virtual_active(&mut self, item: &Ground) -> ground::Result<Option<bool>> {
-        // GroundSpawn.isActive() is true.
+        // GroundSpawn.isActive() is true; so is a dragonstone's.
+        if self.ground.is_mta_stone(item) {
+            return Ok(Some(true));
+        }
+        if let Some(active) = self.ground.mta_statue_active(item) {
+            return Ok(Some(active));
+        }
         Ok(self.ground.spawns.get(item).map(|_| true))
     }
 }
@@ -326,6 +355,12 @@ impl manager::Context for World<'_> {
         old_amount: i32,
     ) -> Result<()> {
         let player = player.ok_or(Error::Null)?;
+        if !self.players.contains_key(&player.node) {
+            // A departed dropper (a dragonstone's respawn after its owner
+            // logged out, super::items::mta): the original writes the
+            // packet to the player's closed session, which sends nothing.
+            return Ok(());
+        }
         let frames = manager::direct_frames(self, kind, Some(player.clone()), item, old_amount)
             .map_err(|e| Error::Binding(e.to_string()))?;
         for frame in frames {
@@ -334,9 +369,17 @@ impl manager::Context for World<'_> {
         Ok(())
     }
     fn auto_spawn(&mut self, item: &Ground) -> Result<bool> {
-        Ok(self.ground.spawns.get(item).is_some() || ground::is_auto_spawn(item))
+        Ok(self.ground.spawns.get(item).is_some()
+            || self.ground.is_mta_stone(item)
+            || ground::is_auto_spawn(item))
     }
     fn respawn(&mut self, item: &Ground) -> Result<()> {
+        if self.ground.is_mta_stone(item) {
+            // EnchantingZone's respawn(): its pulse is submitted by the
+            // arena's tick (super::items::mta).
+            self.ground.mta_respawned.push(item.clone());
+            return Ok(());
+        }
         if let Some(spawn) = self.ground.spawns.get(item) {
             let registry = self.ground.spawns.clone();
             registry.respawn(self, &spawn)?;
@@ -672,6 +715,15 @@ impl WalkHost<'_> {
             .handler(id)
             .is_ok_and(|h| Live::is_mage_arena_plugin(&h))
     }
+    /// Whether a ground item's option handler is MageTrainingArenaPlugin
+    /// (the theatre statue's "observe"/"reset", super::items::mta).
+    fn ground_mta(&self, id: usize) -> bool {
+        self.walk
+            .ground
+            .options
+            .handler(id)
+            .is_ok_and(|h| Live::is_mta_plugin(&h))
+    }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
@@ -724,8 +776,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // A global handler's OptionHandler (super::scenery).
             return self.scenery_handler(id).map(|h| h.is_walk());
         }
-        // HunterPlugin.isWalk() and MageArenaPlugin.isWalk(): false.
-        if self.ground_hunter(id) || self.ground_mage_arena(id) {
+        // HunterPlugin.isWalk() and MageArenaPlugin.isWalk(): false; so is
+        // MageTrainingArenaPlugin's.
+        if self.ground_hunter(id) || self.ground_mage_arena(id) || self.ground_mta(id) {
             return Ok(false);
         }
         // PickupPlugin is an OptionHandler: isWalk() is true.
@@ -733,7 +786,7 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     }
     fn handler_walk_for(
         &mut self,
-        _: &mut State,
+        state: &mut State,
         id: usize,
         _: Option<Node>,
         node: Option<Node>,
@@ -758,6 +811,13 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.ground_hunter(id) || self.ground_mage_arena(id) {
             return Ok(true);
         }
+        // MageTrainingArenaPlugin.isWalk(player, node): not to the statue.
+        if self.ground_mta(id) {
+            let item = node
+                .and_then(|n| state.ground(n).ok())
+                .map(|g| g.read().item.read().id());
+            return Ok(item != Some(crate::world::mta::telekinetic::STATUE));
+        }
         self.pickup_program(id).map(|_| false)
     }
     fn handler_delayed(
@@ -775,7 +835,7 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
         }
-        if self.ground_hunter(id) || self.ground_mage_arena(id) {
+        if self.ground_hunter(id) || self.ground_mage_arena(id) || self.ground_mta(id) {
             return Ok(true);
         }
         self.pickup_program(id).map(|_| true)
@@ -801,6 +861,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         if self.ground_mage_arena(id) {
             return Ok("MageArenaPlugin".into());
+        }
+        if self.ground_mta(id) {
+            return Ok("MageTrainingArenaPlugin".into());
         }
         self.pickup_program(id).map(|_| "PickupPlugin".into())
     }
@@ -888,6 +951,19 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             let player = p.ok_or(legacy::Error::Null)?;
             let item = state.ground(target_node).map_err(lerror)?;
             self.deferred.push(super::walk::Deferred::MageArenaGround {
+                player,
+                item,
+                option: option.to_owned(),
+            });
+            return Ok(true);
+        }
+        if self.ground_mta(id) {
+            // MageTrainingArenaPlugin.handle(player, node, option) of the
+            // statue, run with the whole world right after this walking
+            // call returns (super::items::mta).
+            let player = p.ok_or(legacy::Error::Null)?;
+            let item = state.ground(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::MtaGround {
                 player,
                 item,
                 option: option.to_owned(),
@@ -994,6 +1070,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             // No legacy target here is dropped: BountyHunterActivity's value
             // branch ("drop") is not reached from this path.
             item_value: None,
+            // The arena rooms take no NPC, player or ground target here
+            // (super::items::mta): left refused if one would.
+            mta: false,
         };
         let node = target;
         let target = cz::Target {

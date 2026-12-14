@@ -1553,6 +1553,30 @@ impl Live {
         Some(result.map_err(bind))
     }
 
+    /// `ForceMovement.run(entity, destination).setDirection(direction)` for
+    /// other content (the Warriors' Guild's animator): the movement from the
+    /// entity's location, then the direction set on the returned movement.
+    pub fn force_movement_to(
+        &mut self,
+        p: &P,
+        destination: fm::Location,
+        direction: fm::Direction,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            None,
+            Some(destination),
+            fm::RunForm::Destination,
+        );
+        self.inner.drain(p);
+        ran.map(|movement| movement.write().direction = Some(direction))
+            .map_err(bind)
+    }
+
     /// `ForceMovement.run(player, start, destination, WALK_ANIMATION,
     /// animation, direction, pathSpeed)` for other content (the pitfall's
     /// jump): the movement is a world pulse kept and run as a shortcut's
@@ -2095,8 +2119,16 @@ pub struct ForceMove {
     start_tick: i32,
     dest_tick: i32,
     mask_set: bool,
-    /// The callback: StaySeated's (super::super::workshop), else none.
-    then: Option<crate::world::construction::workshop::Arrival>,
+    /// The callback: StaySeated's (super::super::workshop), the Blast
+    /// Furnace's pump or pedals (super::blast_furnace), else none.
+    then: Option<ForceThen>,
+}
+
+/// A forceMove callback this world runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForceThen {
+    Workshop(crate::world::construction::workshop::Arrival),
+    Blast(crate::world::blast_furnace::PulseKind),
 }
 
 impl Agile<'_> {
@@ -2262,8 +2294,16 @@ impl Live {
             result.map_err(|e| crate::scripts::Error::Binding(format!("forceMove: {e:?}")))?;
         // The callback runs once the player has been moved.
         if done && let Some(then) = m.then.take() {
-            self.workshop_arrived(p, then).map_err(|e| {
-                crate::scripts::Error::Binding(format!("forceMove's callback: {e:?}"))
+            let called = match then {
+                ForceThen::Workshop(arrival) => self
+                    .workshop_arrived(p, arrival)
+                    .map_err(|e| format!("{e:?}")),
+                ForceThen::Blast(kind) => self
+                    .blast_force_arrived(p, kind)
+                    .map_err(|e| format!("{e:?}")),
+            };
+            called.map_err(|e| {
+                crate::scripts::Error::Binding(format!("forceMove's callback: {e}"))
             })?;
         }
         Ok(done)
@@ -2281,7 +2321,7 @@ impl Live {
         dest_arrive: i32,
         dir: fm::Direction,
         anim: i32,
-        then: crate::world::construction::workshop::Arrival,
+        then: ForceThen,
     ) -> Result<()> {
         let mut host = Agile::new(self, Some(p.clone()));
         gr::Host::force_move(
@@ -3519,5 +3559,33 @@ impl Live {
     ) -> Result<()> {
         let mut host = Agile::new(self, Some(p.clone()));
         host.face_location(at)
+    }
+}
+
+impl Live {
+    /// `AgilityHandler.walk(player, -1, start, end, Animation(anim), 0.0,
+    /// null)` for content outside the courses (MageTrainingArenaPlugin's
+    /// maze guardian passage, super::mta).
+    pub fn content_agility_walk(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        end: fm::Location,
+        animation: i32,
+    ) -> std::result::Result<(), String> {
+        let mut h = Agile::new(self, Some(p.clone()));
+        ag::walk(
+            &mut h,
+            ag::Walk {
+                course_index: -1,
+                start,
+                end,
+                animation: Some(animation),
+                experience: 0.0,
+                message: None,
+                infinite_run: false,
+            },
+        )
+        .map_err(|e| format!("AgilityHandler.walk: {e:?}"))
     }
 }

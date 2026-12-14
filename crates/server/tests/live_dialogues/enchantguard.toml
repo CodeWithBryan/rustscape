@@ -1,0 +1,43 @@
+# The Enchantment Guardian (3100, EnchantmentGuardianDialogue in
+# world/content/minigame, docs/mta-dialogues.md), in the
+# Enchanting Chamber: the greeting, the menu, "What are the rewards?" back to
+# the menu, then "Thanks, bye!".
+npc = 3100
+at = [3363, 9648, 0]
+
+[[step]]
+press = "talk"
+expect = "Greetings young one. How can I enlighten you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What do I have to do in this room?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What are the rewards?"
+expect = "What are the rewards?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "enchantment spells, you will get Enchantment Pizazz"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "orbs in the floor."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks, bye!"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Thanks, bye!"
+expect = "Thanks, bye!"
+chatbox = 64

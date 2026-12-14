@@ -258,11 +258,28 @@ impl p::Host for ModernHost<'_> {
     fn monitor(&mut self, _: &str, _: &str) -> Result<()> {
         refuse("PlayerMonitor.log (the enchant's slot-replacement alert)")
     }
-    fn shape_for(&mut self, _: i32) -> Result<Option<Shape>> {
-        refuse("EnchantingZone.Shapes (the Mage Training Arena)")
+    fn shape_for(&mut self, item: i32) -> Result<Option<Shape>> {
+        // EnchantingZone.Shapes.forItem (super::items::mta): the bonus shape
+        // is read from the arena's statics, built when it is installed.
+        if !self.live.round.mta.installed {
+            return refuse("EnchantingZone.Shapes (MageTrainingArenaPlugin is not installed)");
+        }
+        Ok(self.live.mta_shape_is_bonus(item).map(
+            |bonus| {
+                if bonus { Shape::Bonus } else { Shape::Shape }
+            },
+        ))
     }
-    fn mta_points(&mut self, _: i32, _: i32) -> Result<()> {
-        refuse("EnchantingZone.incrementPoints (the Mage Training Arena)")
+    fn mta_points(&mut self, index: i32, points: i32) -> Result<()> {
+        if !self.live.round.mta.installed {
+            return refuse(
+                "EnchantingZone.incrementPoints (MageTrainingArenaPlugin is not installed)",
+            );
+        }
+        let p = self.p.clone();
+        self.live
+            .mta_enchant_points(&p, index, points)
+            .map_err(bind)
     }
     fn open_interface(&mut self, id: i32) -> Result<()> {
         let opened = crate::world::player_death::Host::open_interface(self.live, &self.p.0, id)
@@ -498,7 +515,11 @@ impl p::Host for ModernHost<'_> {
         Ok(())
     }
     fn move_statue(&mut self) -> Result<()> {
-        refuse("TelekineticZone.moveStatue (the Mage Training Arena)")
+        if !self.live.round.mta.installed {
+            return refuse("TelekineticZone.moveStatue (MageTrainingArenaPlugin is not installed)");
+        }
+        let p = self.p.clone();
+        self.live.mta_move_statue(&p).map_err(bind)
     }
     fn bounty(&mut self) -> Result<Option<Bounty>> {
         // entity.getExtension(BountyHunterActivity.class): the activity is

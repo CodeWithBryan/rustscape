@@ -32,6 +32,22 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   spell's use of it are covered by the modern-spells corpus
   (docs/spells.md), not by the 2,311 cases here; run `suite::modern_spells::`
   and the live_world `charge` scenario after changing it.
+- `Kind::StarBonus` (the star sprite's `PersistTimer(1,
+  "shootingstar:bonus")`, `ticksLeft` 1500) is content too, the second
+  entry of `Kind::CONTENT`. Its `run` (players only: the warnings at 500 and
+  0 ticks left, then `ticksLeft-- > 0`), `save` and `parse` are covered by
+  the shooting-star corpus (docs/shooting-stars.md,
+  `world::shooting_star::bonus_run`), not by the cases here; run
+  `suite::shooting_star::` and the live_world `shootingstar` scenario after
+  changing it.
+- `Kind::BlastEntrance` (`BFTempEntranceTimer`, `PersistTimer(1000,
+  "bf-tempentrance")`) is the third entry of `Kind::CONTENT`. Its `run`
+  (players only) is the Host's `blast_entrance_run`, which only the live world
+  provides (`world::blast_furnace::timer_run`: out of the area when still
+  inside, then false); elsewhere it is refused. It is covered by the
+  blast-furnace corpus (docs/blast-furnace.md), not by the cases here; run
+  `suite::blast_furnace::` and the live_world `blastfurnace` scenario after
+  changing it.
 
 ## Overview
 

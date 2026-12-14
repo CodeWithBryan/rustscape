@@ -1470,6 +1470,66 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original RangingGuildPlugin (ranging-guild)"
+xtask = ["ranging-guild-oracle", "--check"]
+inputs = [
+  "oracle/ranging-guild/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ranging-guild/**",
+]
+
+[[check]]
+name = "Reproduce original Pyramid Plunder (pyramid-plunder)"
+xtask = ["pyramid-plunder-oracle", "--check"]
+inputs = [
+  "oracle/pyramid-plunder/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/pyramid-plunder/**",
+]
+
+[[check]]
+name = "Reproduce original ThievingGuidePlugin (rogues-den)"
+xtask = ["rogues-den-oracle", "--check"]
+inputs = [
+  "oracle/rogues-den/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/rogues-den/**",
+]
+
+[[check]]
+name = "Reproduce original shooting stars: ShootingStar, ShootingStarMiningPulse, ShootingStarPlugin, StarBonus, StarChartPlugin, StarSpriteDialogue (shooting-star)"
+xtask = ["shooting-star-oracle", "--check"]
+inputs = [
+  "oracle/shooting-star/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/shooting-star/**",
+]
+
+[[check]]
+name = "Reproduce original Warriors' Guild: WarriorsGuild, WGuildListeners, DummyRoom, ShotPutRoom, DustHandListeners, AnimationRoom, AnimatedArmour, CyclopesRoom, BarrelRoom, CatapultRoom (warriors-guild)"
+xtask = ["warriors-guild-oracle", "--check"]
+inputs = [
+  "oracle/warriors-guild/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/warriors-guild/**",
+]
+
+[[check]]
 name = "Reproduce original SmokeDungeon (smoke-dungeon)"
 xtask = ["smoke-dungeon-oracle", "--check"]
 inputs = [
@@ -1479,6 +1539,30 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/smoke-dungeon/**",
+]
+
+[[check]]
+name = "Reproduce original Mage Training Arena: MageTrainingArenaPlugin, MTAType, MTAZone, MTAShop and the four rooms (mta)"
+xtask = ["mta-oracle", "--check"]
+inputs = [
+  "oracle/mta/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/mta/**",
+]
+
+[[check]]
+name = "Reproduce original Blast Furnace: BlastFurnace, BlastState, BFOreContainer, BFPlayerState, BFBeltOre, the listeners and the door dialogue (blast-furnace)"
+xtask = ["blast-furnace-oracle", "--check"]
+inputs = [
+  "oracle/blast-furnace/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/blast-furnace/**",
 ]
 
 [[check]]

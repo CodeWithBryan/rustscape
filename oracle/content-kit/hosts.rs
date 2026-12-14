@@ -1702,4 +1702,85 @@ impl content::minigame::elnock_inquisitor_dialogue::Host for Model {
     }
 }
 
+/// The Mage Training Arena dialogues' overlay (oracle/mta-dialogues/stand-ins)
+/// and the kit's content/minigame/mta stand-ins: ActivityData's startedMta
+/// and getPizazzPoints, MTAShop.open, TelekineticZone.getZone and setUp, and
+/// NPC.clear.
+impl content::minigame::mta_dialogues::Host for Model {
+    fn mta_started(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("isStartedMta", vec![json!(0)])?;
+        let key = "startedMta";
+        Ok(match self.kit.get(key) {
+            Some(v) => v == &json!(true),
+            None => self.source[key] == json!(true),
+        })
+    }
+    fn mta_set_started(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("setStartedMta", vec![json!(0), json!(value)])?;
+        self.kit.insert("startedMta".into(), json!(value));
+        Ok(())
+    }
+    fn mta_pizazz_points(&mut self, _: &NodeHandle, index: i32) -> Result<i32> {
+        self.emit("getPizazzPoints", vec![json!(0), json!(index)])?;
+        let points = match self.source.get("pizazz") {
+            Some(J::Array(l)) => l
+                .iter()
+                .take(4)
+                .map(|v| v.as_i64().unwrap_or(0) as i32)
+                .collect(),
+            _ => vec![0; 4],
+        };
+        points.get(index as usize).copied().ok_or(d::Error::Index)
+    }
+    fn mta_shop_open(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("mtaShopOpen", vec![json!(0)])
+    }
+    fn mta_telekinetic_zone(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("telekineticZone", vec![json!(0)])
+    }
+    fn mta_telekinetic_set_up(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("telekineticSetUp", vec![json!(0)])
+    }
+    fn npc_clear(&mut self, npc: &usize) -> Result<()> {
+        self.emit("npcClear", vec![json!(npc)])
+    }
+}
+
+impl content::varrock::asyff_dialogue::Host for Model {
+    fn open_fur_component(&mut self, player: &NodeHandle, id: i32) -> Result<()> {
+        // player.getInterfaceManager().open(new Component(id)), as the
+        // port's overlay InterfaceManager records it.
+        d::Host::manager(self, player)?;
+        let component = self.new_component(id);
+        let args = vec![json!(0), json!(id), json!(component), json!(false)];
+        self.emit("openComponent", args)
+    }
+}
+
+/// BlastFurnaceForemanDialogue's overlay (oracle/blast-furnace-foreman-dialogue/stand-ins):
+/// setComponentVisibility, and submitIndividualPulse recording the pulse's
+/// delay then running it twice.
+impl content::keldagrim::blast_furnace_foreman_dialogue::Host for Model {
+    fn set_component_visibility(
+        &mut self,
+        _: &NodeHandle,
+        iface: i32,
+        child: i32,
+        hide: bool,
+    ) -> Result<()> {
+        let args = vec![json!(0), json!(iface), json!(child), json!(hide)];
+        self.emit("ContentAPI.setComponentVisibility", args)
+    }
+    fn submit_flash_pulse(&mut self, player: &NodeHandle, child: i32) -> Result<()> {
+        self.emit("ContentAPI.submitIndividualPulse", vec![json!(0), json!(1)])?;
+        let mut on = true;
+        for _ in 0..2 {
+            content::keldagrim::blast_furnace_foreman_dialogue::flash(
+                self, player, child, &mut on,
+            )?;
+        }
+        Ok(())
+    }
+}
+
 // content-scaffold: recording hosts

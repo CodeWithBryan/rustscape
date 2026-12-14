@@ -105,6 +105,12 @@ pub struct Walk {
     /// Hunter's trap framework (super::items::hunter): with the scene, so
     /// the NPC movement hooks reach it.
     pub hunter: super::items::hunter::HunterState,
+    /// MageTrainingArenaPlugin is installed (super::items::mta): the
+    /// recorded arena rooms' `interact` runs (super::content_zones).
+    pub mta_installed: bool,
+    /// The region ids of the Telekinetic Theatres' copies of 13463
+    /// (super::items::mta): MTAZone's `interact` takes their exit portal.
+    pub mta_theatres: std::collections::HashSet<i32>,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -235,6 +241,13 @@ pub enum Deferred {
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
+    /// MageTrainingArenaPlugin's option on a ground item (the theatre's
+    /// statue, super::items::mta).
+    MtaGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// HunterPlugin's option on a ground item (a trap's "lay"), run with
     /// the whole world (super::items::hunter).
     HunterGround {
@@ -303,6 +316,14 @@ pub enum Deferred {
     PuroPush(NodeHandle, crate::world::doors::Handle),
     /// PhasmatysZone's worship of the Ectofuntus (super::items::skill_items).
     EctoWorship(NodeHandle),
+    /// An arena room's `interact` took a scenery option (it answered
+    /// true): its body with the whole world (super::items::mta).
+    MtaInteract(
+        NodeHandle,
+        crate::world::doors::Handle,
+        String,
+        crate::world::mta::Room,
+    ),
 }
 
 /// `player_walk::Services` and `script_runtime::Bindings` over disjoint parts
@@ -1026,6 +1047,13 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Wheel => return Ok(None),
                 // FireOvenPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Oven => return Ok(None),
+                // StarChartOptions has no getDestination override.
+                super::scenery::SceneryPlugin::StarChart => return Ok(None),
+                // ShotPutRoom's handler's getDestination; DummyRoom and
+                // CyclopesRoom's handler have none.
+                super::scenery::SceneryPlugin::WarriorsGuild(room) => {
+                    return Ok(room.destination(&object.read()));
+                }
                 // DairyChurnOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Churn => return Ok(None),
                 // WeaveOptionPlugin has no getDestination override.
@@ -1196,6 +1224,9 @@ impl player_walk::Services for WalkHost<'_> {
                 }
                 // RunecraftingPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Runecrafting => return Ok(None),
+                // MageTrainingArenaPlugin.getDestination: null but for the
+                // maze guardian (an NPC).
+                super::scenery::SceneryPlugin::Mta => return Ok(None),
                 // PortalOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.
@@ -1220,6 +1251,8 @@ impl player_walk::Services for WalkHost<'_> {
                 // ToolsPlugin and ClockmakersBenchPlugin have no getDestination override.
                 super::scenery::SceneryPlugin::HouseBenches => return Ok(None),
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
+                // ThievingGuidePlugin has no getDestination override.
+                super::scenery::SceneryPlugin::RoguesDen => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.

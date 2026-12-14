@@ -68,6 +68,10 @@ pub struct Round {
     pub woodcutting: super::items::woodcutting::WoodcuttingWorld,
     /// MiningListener and ProspectListener (super::items::mining).
     pub mining: super::items::mining::MiningWorld,
+    /// Shooting stars (super::items::shooting_star).
+    pub stars: super::items::shooting_star::StarWorld,
+    /// The Warriors' Guild (super::items::warriors_guild).
+    pub wg: super::items::warriors_guild::WgWorld,
     /// FishingNPC's attributes (super::fishing_spots).
     pub fishing_spots: super::fishing_spots::FishingSpotWorld,
     /// Barbarian fishing (super::items::barbarian).
@@ -98,6 +102,8 @@ pub struct Round {
     pub trawler: super::items::fishing_trawler::TrawlerWorld,
     /// The Mage Arena's pulses (super::items::mage_arena).
     pub mage_arena: super::items::mage_arena::MageArenaWorld,
+    /// The Mage Training Arena's statics (super::items::mta).
+    pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
@@ -125,6 +131,13 @@ pub struct Round {
     pub milking: super::items::milking::MilkingWorld,
     /// ThievableChestPlugin and its trap pulse (super::items::chests).
     pub chests: super::items::chests::ChestWorld,
+    /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
+    pub ranging: super::items::ranging_guild::RangingWorld,
+    /// PlunderData and PyramidPlunderMinigame's pulses
+    /// (super::items::pyramid_plunder).
+    pub plunder: super::items::pyramid_plunder::PlunderWorld,
+    /// ThievingGuidePlugin's pulses (super::items::rogues_den).
+    pub rogues_den: super::items::rogues_den::DenWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
@@ -205,6 +218,22 @@ impl super::host::Live {
             *owner != node
         });
         self.walk.hunter.pulses.retain(|(handle, owner, _)| {
+            if *owner == node {
+                crate::pulses::stop_base(handle);
+            }
+            *owner != node
+        });
+        self.plunder_forget(node);
+        self.round
+            .rogues_den
+            .pulses
+            .retain(|(handle, owner, _, _)| {
+                if *owner == node {
+                    crate::pulses::stop_base(handle);
+                }
+                *owner != node
+            });
+        self.round.ranging.pulses.retain(|(handle, owner, _)| {
             if *owner == node {
                 crate::pulses::stop_base(handle);
             }
