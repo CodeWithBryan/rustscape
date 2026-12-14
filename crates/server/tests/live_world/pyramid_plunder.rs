@@ -170,6 +170,20 @@ async fn tutor_choose_then(one: &mut Client, option: &str) {
 
 /// A new player outside the pyramid: the entrance refuses, Tarik's pyramid
 /// branch to its end, then the entrance's search opens a door inside.
+/// Continue on the last chatbox, then wait for `what` in the next one's
+/// lines joined: Tarik's long lines are split (and wrapped) across a
+/// chatbox's lines, so a phrase may straddle two of them.
+async fn tarik_continue(one: &mut Client, what: &str) {
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    let from = one.texts.len();
+    one.send(continue_option(last >> 16, 5)).await;
+    one.until(Duration::from_secs(15), what, |c| {
+        let joined: Vec<&str> = c.texts[from..].iter().map(|(_, _, t)| t.as_str()).collect();
+        joined.join(" ").contains(what)
+    })
+    .await;
+}
+
 async fn tarik_part(address: std::net::SocketAddr, saves: &std::path::Path) {
     let (mut one, tarik) = near_npc_of(
         address,
@@ -244,7 +258,7 @@ async fn tarik_part(address: std::net::SocketAddr, saves: &std::path::Path) {
         "a share of the",
         "I'll think about it...",
     ] {
-        tutor_continue(&mut one, line).await;
+        tarik_continue(&mut one, line).await;
     }
     tutor_ends(&mut one).await;
     eprintln!("pptarik heard Tarik out");
