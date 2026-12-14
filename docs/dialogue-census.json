@@ -7,6 +7,7 @@
   "upstream.server": "9921b98d49308edd0489dd50ee98011d53914a57"
  },
  "ported": {
+  "content.global.dialogue.GardenerDialoguePlugin": "kit: content::global::gardener_dialogue_plugin",
   "content.global.dialogue.ManDialoguePlugin": "kit: content::global::man_dialogue_plugin",
   "content.global.handlers.npc.BankerDialogueLabellerFile": "dialogue_dsl::banker (live)",
   "content.global.skill.construction.EstateAgentDialogue": "kit: content::global::estate_agent_dialogue",
@@ -17,10 +18,22 @@
   "content.global.skill.runecrafting.abyss.ZamorakMageDialogue": "kit: content::global::zamorak_mage_dialogue",
   "content.global.skill.slayer.SlayerMasterDialogue": "kit: content::global::slayer_master_dialogue",
   "content.global.skill.smithing.DragonShieldDialogue": "skill_items::anvil (live)",
+  "content.minigame.mta.AlchemyGuardianDialogue": "kit: content::minigame::alchemy_guardian_dialogue",
+  "content.minigame.mta.CharmedWarriorDialogue": "kit: content::minigame::charmed_warrior_dialogue",
+  "content.minigame.mta.EnchantmentGuardianDialogue": "kit: content::minigame::enchantment_guardian_dialogue",
+  "content.minigame.mta.EntranceGuardianDialogue": "kit: content::minigame::entrance_guardian_dialogue",
+  "content.minigame.mta.GraveyardGuardianDialogue": "kit: content::minigame::graveyard_guardian_dialogue",
+  "content.minigame.mta.MazeGuardianDialogue": "kit: content::minigame::maze_guardian_dialogue",
+  "content.minigame.mta.ProgressHatDialogue": "kit: content::minigame::progress_hat_dialogue",
+  "content.minigame.mta.RewardsGuardianDialogue": "kit: content::minigame::rewards_guardian_dialogue",
+  "content.minigame.mta.TelekineticGuardianDialogue": "kit: content::minigame::telekinetic_guardian_dialogue",
   "content.minigame.puropuro.ElnockInquisitorDialogue": "kit: content::minigame::elnock_inquisitor_dialogue",
   "content.minigame.puropuro.FairyAerykaDialogue": "kit: content::minigame::fairy_aeryka_dialogue",
   "content.minigame.puropuro.WanderingImplingDialogue": "kit: content::minigame::wandering_impling_dialogue",
+  "content.region.asgarnia.dialogue.CapelessMasterCrafterDialogue": "kit: content::asgarnia::capeless_master_crafter_dialogue",
   "content.region.asgarnia.dialogue.TannerDialogue": "kit: content::asgarnia::tanner_dialogue",
+  "content.region.asgarnia.dwarfmine.dialogue.MiningSkillCapeDwarfDialogue": "kit: content::dwarfmine::mining_skill_cape_dwarf_dialogue",
+  "content.region.asgarnia.falador.dialogue.MiningGuildDwarf": "kit: content::falador::mining_guild_dwarf",
   "content.region.asgarnia.taverley.dialogue.KaqemeexDialogue": "kit: content::taverley::kaqemeex_dialogue",
   "content.region.asgarnia.taverley.dialogue.PikkupstixDialogue": "kit: content::taverley::pikkupstix_dialogue",
   "content.region.asgarnia.taverley.dialogue.SanfewDialogue": "kit: content::taverley::sanfew_dialogue",
@@ -28,6 +41,7 @@
   "content.region.desert.alkharid.dialogue.EllisDialogue": "kit: content::alkharid::ellis_dialogue",
   "content.region.kandarin.pisc.dialogue.MathiasFlaconryDialogue": "kit: content::pisc::mathias_flaconry_dialogue",
   "content.region.kandarin.quest.barbariantraining.OttoGodblessedDialogueFile": "dialogue_dsl::otto (live)",
+  "content.region.misc.keldagrim.dialogue.BlastFurnaceForemanDialogue": "kit: content::keldagrim::blast_furnace_foreman_dialogue",
   "content.region.misthalin.lumbridge.dialogue.BarfyBill": "kit: content::lumbridge::barfy_bill",
   "content.region.misthalin.lumbridge.dialogue.CandleSellerDialogue": "kit: content::lumbridge::candle_seller_dialogue",
   "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue": "kit: content::lumbridge::cooking_tutor_dialogue",
@@ -51,51 +65,53 @@
   "content.region.misthalin.lumbridge.quest.cooksassistant.GillieGroatsDialogue": "kit: content::lumbridge::gillie_groats_dialogue",
   "content.region.misthalin.lumbridge.quest.cooksassistant.LumbridgeCookDialogue": "kit: content::lumbridge::lumbridge_cook_dialogue",
   "content.region.misthalin.lumbridge.quest.cooksassistant.MillieMillerDialogue": "kit: content::lumbridge::millie_miller_dialogue",
+  "content.region.misthalin.varrock.dialogue.AsyffDialogue": "kit: content::varrock::asyff_dialogue",
   "content.region.misthalin.varrock.dialogue.SmithingApparenticeDialogue": "kit: content::varrock::smithing_apparentice_dialogue",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$AuburyDialoguePlugin": "kit: content::wiztower::aubury_dialogue_plugin",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$SedridorDialogue": "kit: content::wiztower::sedridor_dialogue",
   "content.region.morytania.canifis.dialogue.SbottDialogue": "kit: content::canifis::sbott_dialogue",
-  "content.region.morytania.phas.dialogue.GhostDiscipleDialogue": "skill_items::ghost (live)"
+  "content.region.morytania.phas.dialogue.GhostDiscipleDialogue": "skill_items::ghost (live)",
+  "content.region.wilderness.dialogue.CapeMerchantDialogue": "kit: content::wilderness::cape_merchant_dialogue"
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1199,
+  "not_ported": 1182,
   "status": {
-   "other": 282,
-   "plain": 417,
-   "quest": 500
+   "other": 274,
+   "plain": 410,
+   "quest": 498
   },
   "reach": {
-   "kit": 721,
-   "kit (args)": 64,
+   "kit": 709,
+   "kit (args)": 61,
    "kit (from a plugin)": 153,
-   "kit (key)": 50,
+   "kit (key)": 49,
    "listener-layer": 70,
-   "other-opener": 141
+   "other-opener": 140
   },
   "npcs": 3566,
   "spawned": 3225,
-  "waves": 74,
-  "ready_files": 323,
-  "ready_classes": 347
+  "waves": 71,
+  "ready_files": 315,
+  "ready_classes": 339
  },
  "gaps": [
   {
    "group": "quests",
    "batch": "Quests",
-   "alone": 218,
+   "alone": 221,
    "with_quests": 0,
-   "partly": 282,
-   "total": 500,
+   "partly": 277,
+   "total": 498,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
    "group": "containers",
    "batch": "Everyday verbs",
-   "alone": 22,
-   "with_quests": 27,
-   "partly": 125,
-   "total": 147,
+   "alone": 20,
+   "with_quests": 24,
+   "partly": 93,
+   "total": 113,
    "note": "inventory/bank/equipment reads and changes (ContentAPI inInventory/addItem/removeItem/...; the Java getInventory() chains beyond the tutors' five)"
   },
   {
@@ -103,8 +119,8 @@
    "batch": "Case by case",
    "alone": 17,
    "with_quests": 6,
-   "partly": 82,
-   "total": 99,
+   "partly": 80,
+   "total": 97,
    "note": "members no rule recognizes yet (listed per class; add a rule)"
   },
   {
@@ -126,6 +142,15 @@
    "note": "Skillcape.purchase/isMaster and trimming (Harlan's purchase is a named refusal today)"
   },
   {
+   "group": "dialogue-api",
+   "batch": "Everyday verbs",
+   "alone": 7,
+   "with_quests": 20,
+   "partly": 78,
+   "total": 85,
+   "note": "ContentAPI dialogue helpers (sendItemDialogue, sendNPCDialogue, openDialogue, ...)"
+  },
+  {
    "group": "npc-control",
    "batch": "NPCs and the world",
    "alone": 7,
@@ -135,19 +160,10 @@
    "note": "the talking NPC's own state: animate, face, attack, transform, clear, walk"
   },
   {
-   "group": "dialogue-api",
-   "batch": "Everyday verbs",
-   "alone": 6,
-   "with_quests": 19,
-   "partly": 79,
-   "total": 85,
-   "note": "ContentAPI dialogue helpers (sendItemDialogue, sendNPCDialogue, openDialogue, ...)"
-  },
-  {
    "group": "diaries",
    "batch": "Diaries and emotes",
    "alone": 6,
-   "with_quests": 2,
+   "with_quests": 3,
    "partly": 36,
    "total": 42,
    "note": "achievement diary tasks and rewards"
@@ -180,15 +196,6 @@
    "note": "secondary bank accounts, PIN settings, the GE collection box and guide prices"
   },
   {
-   "group": "interfaces",
-   "batch": "Everyday verbs",
-   "alone": 4,
-   "with_quests": 4,
-   "partly": 59,
-   "total": 63,
-   "note": "opening/closing interfaces, overlays, component text"
-  },
-  {
    "group": "content:PhasmatysZone",
    "batch": "Case by case",
    "alone": 4,
@@ -196,6 +203,15 @@
    "partly": 1,
    "total": 5,
    "note": ""
+  },
+  {
+   "group": "interfaces",
+   "batch": "Everyday verbs",
+   "alone": 3,
+   "with_quests": 4,
+   "partly": 58,
+   "total": 61,
+   "note": "opening/closing interfaces, overlays, component text"
   },
   {
    "group": "world-queries",
@@ -214,15 +230,6 @@
    "partly": 25,
    "total": 28,
    "note": "cutscenes, the camera, ActivityManager and minigame lobbies"
-  },
-  {
-   "group": "saved-data",
-   "batch": "Everyday verbs",
-   "alone": 3,
-   "with_quests": 0,
-   "partly": 22,
-   "total": 25,
-   "note": "saved activity/global data (getSavedData, getGlobalData)"
   },
   {
    "group": "tutorial-island",
@@ -256,8 +263,8 @@
    "batch": "NPCs and the world",
    "alone": 2,
    "with_quests": 0,
-   "partly": 104,
-   "total": 106,
+   "partly": 103,
+   "total": 105,
    "note": "pulses and queued scripts (GameWorld.Pulser, queueScript, delayScript)"
   },
   {
@@ -270,6 +277,15 @@
    "note": "player attribute reads and writes beyond dialogue::Host::set_attribute"
   },
   {
+   "group": "saved-data",
+   "batch": "Everyday verbs",
+   "alone": 2,
+   "with_quests": 0,
+   "partly": 20,
+   "total": 22,
+   "note": "saved activity/global data (getSavedData, getGlobalData)"
+  },
+  {
    "group": "player-identity",
    "batch": "Everyday verbs",
    "alone": 2,
@@ -277,6 +293,15 @@
    "partly": 4,
    "total": 6,
    "note": "username, rights, gender and appearance"
+  },
+  {
+   "group": "jobs",
+   "batch": "Skills and systems",
+   "alone": 2,
+   "with_quests": 0,
+   "partly": 1,
+   "total": 3,
+   "note": "the jobs (Work-for) system"
   },
   {
    "group": "ground-items",
@@ -396,15 +421,6 @@
    "note": ""
   },
   {
-   "group": "content:TelekineticZone",
-   "batch": "Case by case",
-   "alone": 1,
-   "with_quests": 0,
-   "partly": 0,
-   "total": 1,
-   "note": ""
-  },
-  {
    "group": "content:TrawlerLoot",
    "batch": "Case by case",
    "alone": 1,
@@ -462,7 +478,7 @@
    "group": "audio",
    "batch": "Everyday verbs",
    "alone": 0,
-   "with_quests": 0,
+   "with_quests": 2,
    "partly": 16,
    "total": 16,
    "note": "music, jingles and sounds"
@@ -565,24 +581,6 @@
    "partly": 4,
    "total": 4,
    "note": "switching spellbooks"
-  },
-  {
-   "group": "farming",
-   "batch": "Skills and systems",
-   "alone": 0,
-   "with_quests": 0,
-   "partly": 3,
-   "total": 3,
-   "note": "farming patches, gardeners and tool stores"
-  },
-  {
-   "group": "jobs",
-   "batch": "Skills and systems",
-   "alone": 0,
-   "with_quests": 0,
-   "partly": 3,
-   "total": 3,
-   "note": "the jobs (Work-for) system"
   },
   {
    "group": "chat",
@@ -720,15 +718,6 @@
    "note": ""
   },
   {
-   "group": "content:MageTrainingArenaPlugin",
-   "batch": "Case by case",
-   "alone": 0,
-   "with_quests": 0,
-   "partly": 1,
-   "total": 1,
-   "note": ""
-  },
-  {
    "group": "content:MysteriousRuinListener",
    "batch": "Case by case",
    "alone": 0,
@@ -799,6 +788,15 @@
    "partly": 1,
    "total": 1,
    "note": ""
+  },
+  {
+   "group": "farming",
+   "batch": "Skills and systems",
+   "alone": 0,
+   "with_quests": 0,
+   "partly": 1,
+   "total": 1,
+   "note": "farming patches, gardeners and tool stores"
   }
  ],
  "batches": [
@@ -808,10 +806,10 @@
     "quests"
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
-   "alone": 218,
-   "unlocked_in_order": 218,
-   "cumulative": 218,
-   "touches": 500
+   "alone": 221,
+   "unlocked_in_order": 221,
+   "cumulative": 221,
+   "touches": 498
   },
   {
    "batch": "Everyday verbs",
@@ -838,10 +836,10 @@
     "varps"
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
-   "alone": 59,
-   "unlocked_in_order": 149,
-   "cumulative": 367,
-   "touches": 367
+   "alone": 54,
+   "unlocked_in_order": 141,
+   "cumulative": 362,
+   "touches": 349
   },
   {
    "batch": "NPCs and the world",
@@ -854,19 +852,19 @@
     "world-queries"
    ],
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
-   "alone": 15,
-   "unlocked_in_order": 108,
-   "cumulative": 475,
-   "touches": 194
+   "alone": 16,
+   "unlocked_in_order": 107,
+   "cumulative": 469,
+   "touches": 193
   },
   {
    "batch": "Case by case",
    "groups": [],
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
-   "unlocked_in_order": 78,
-   "cumulative": 553,
-   "touches": 133
+   "unlocked_in_order": 76,
+   "cumulative": 545,
+   "touches": 129
   },
   {
    "batch": "Travel",
@@ -876,7 +874,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 12,
    "unlocked_in_order": 63,
-   "cumulative": 616,
+   "cumulative": 608,
    "touches": 74
   },
   {
@@ -891,7 +889,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
    "unlocked_in_order": 52,
-   "cumulative": 668,
+   "cumulative": 660,
    "touches": 60
   },
   {
@@ -903,7 +901,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 8,
    "unlocked_in_order": 49,
-   "cumulative": 717,
+   "cumulative": 709,
    "touches": 50
   },
   {
@@ -917,7 +915,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 23,
    "unlocked_in_order": 37,
-   "cumulative": 754,
+   "cumulative": 746,
    "touches": 39
   },
   {
@@ -931,10 +929,10 @@
     "spellbooks"
    ],
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
-   "alone": 5,
-   "unlocked_in_order": 28,
-   "cumulative": 782,
-   "touches": 28
+   "alone": 7,
+   "unlocked_in_order": 26,
+   "cumulative": 772,
+   "touches": 26
   }
  ],
  "waves": [
@@ -1179,16 +1177,6 @@
    ],
    "files": [
     {
-     "file": "content/region/asgarnia/dialogue/CapelessMasterCrafterDialogue.kt",
-     "classes": [
-      "CapelessMasterCrafterDialogue"
-     ],
-     "ids": [
-      2732
-     ],
-     "services": []
-    },
-    {
      "file": "content/region/asgarnia/dialogue/CuffsDialogue.java",
      "classes": [
       "CuffsDialogue"
@@ -1217,24 +1205,7 @@
       3240
      ],
      "services": []
-    }
-   ]
-  },
-  {
-   "wave": 5,
-   "areas": [
-    "asgarnia/dialogue"
-   ],
-   "module_areas": [
-    "asgarnia"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/asgarnia/mod.rs",
-     "new_area": false
-    }
-   ],
-   "files": [
+    },
     {
      "file": "content/region/asgarnia/dialogue/LakkiDwarfDialogue.java",
      "classes": [
@@ -1268,7 +1239,7 @@
    ]
   },
   {
-   "wave": 6,
+   "wave": 5,
    "areas": [
     "asgarnia/dwarfmine"
    ],
@@ -1278,7 +1249,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/dwarfmine/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -1329,7 +1300,7 @@
    ]
   },
   {
-   "wave": 7,
+   "wave": 6,
    "areas": [
     "asgarnia/dwarfmine"
    ],
@@ -1339,7 +1310,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/dwarfmine/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -1352,24 +1323,6 @@
       4563
      ],
      "services": []
-    },
-    {
-     "file": "content/region/asgarnia/dwarfmine/dialogue/MiningSkillCapeDwarfDialogue.java",
-     "classes": [
-      "MiningSkillCapeDwarfDialogue"
-     ],
-     "ids": [
-      3295
-     ],
-     "services": [
-      "tutors::Host::add_item",
-      "tutors::Host::contains_item",
-      "tutors::Host::free_slots",
-      "tutors::Host::inventory_remove",
-      "tutors::Host::mastered_skills",
-      "tutors::Host::static_level",
-      "tutors::dispatch_message (the dialogue host)"
-     ]
     },
     {
      "file": "content/region/asgarnia/dwarfmine/dialogue/NurmofDialogue.kt",
@@ -1397,7 +1350,7 @@
    ]
   },
   {
-   "wave": 8,
+   "wave": 7,
    "areas": [
     "asgarnia/falador"
    ],
@@ -1407,7 +1360,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/falador/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -1477,7 +1430,7 @@
    ]
   },
   {
-   "wave": 9,
+   "wave": 8,
    "areas": [
     "asgarnia/falador"
    ],
@@ -1487,7 +1440,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/falador/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -1554,35 +1507,6 @@
      ]
     },
     {
-     "file": "content/region/asgarnia/falador/dialogue/MiningGuildDwarf.java",
-     "classes": [
-      "MiningGuildDwarf"
-     ],
-     "ids": [
-      382
-     ],
-     "services": [
-      "tutors::Host::static_level"
-     ]
-    }
-   ]
-  },
-  {
-   "wave": 10,
-   "areas": [
-    "asgarnia/falador"
-   ],
-   "module_areas": [
-    "falador"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/falador/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
-    {
      "file": "content/region/asgarnia/falador/dialogue/PartyPeteDialoguePlugin.java",
      "classes": [
       "PartyPeteDialoguePlugin"
@@ -1594,7 +1518,24 @@
       "content::Services::animate / graphics / visualize",
       "content::Services::settings_name"
      ]
-    },
+    }
+   ]
+  },
+  {
+   "wave": 9,
+   "areas": [
+    "asgarnia/falador"
+   ],
+   "module_areas": [
+    "falador"
+   ],
+   "spread": [
+    {
+     "file": "crates/server/src/world/content/falador/mod.rs",
+     "new_area": false
+    }
+   ],
+   "files": [
     {
      "file": "content/region/asgarnia/falador/dialogue/SarahFarmingPlugin.java",
      "classes": [
@@ -1652,7 +1593,7 @@
    ]
   },
   {
-   "wave": 11,
+   "wave": 10,
    "areas": [
     "asgarnia/goblinvillage",
     "asgarnia/taverley",
@@ -1725,7 +1666,7 @@
    ]
   },
   {
-   "wave": 12,
+   "wave": 11,
    "areas": [
     "asgarnia/portsarim"
    ],
@@ -1811,7 +1752,7 @@
    ]
   },
   {
-   "wave": 13,
+   "wave": 12,
    "areas": [
     "asgarnia/rimmington"
    ],
@@ -1865,7 +1806,7 @@
    ]
   },
   {
-   "wave": 14,
+   "wave": 13,
    "areas": [
     "desert/alkharid"
    ],
@@ -1950,7 +1891,7 @@
    ]
   },
   {
-   "wave": 15,
+   "wave": 14,
    "areas": [
     "desert/alkharid"
    ],
@@ -2045,7 +1986,7 @@
    ]
   },
   {
-   "wave": 16,
+   "wave": 15,
    "areas": [
     "desert/dialogue",
     "desert/quest"
@@ -2086,7 +2027,7 @@
    ]
   },
   {
-   "wave": 17,
+   "wave": 16,
    "areas": [
     "desert/nardah"
    ],
@@ -2143,7 +2084,7 @@
    ]
   },
   {
-   "wave": 18,
+   "wave": 17,
    "areas": [
     "desert/pollniv"
    ],
@@ -2206,7 +2147,7 @@
    ]
   },
   {
-   "wave": 19,
+   "wave": 18,
    "areas": [
     "desert/pollniv"
    ],
@@ -2253,7 +2194,7 @@
    ]
   },
   {
-   "wave": 20,
+   "wave": 19,
    "areas": [
     "desert/sophanem"
    ],
@@ -2302,7 +2243,7 @@
    ]
   },
   {
-   "wave": 21,
+   "wave": 20,
    "areas": [
     "fremennik/jatizso"
    ],
@@ -2385,7 +2326,7 @@
    ]
   },
   {
-   "wave": 22,
+   "wave": 21,
    "areas": [
     "fremennik/lunarisle"
    ],
@@ -2463,7 +2404,7 @@
    ]
   },
   {
-   "wave": 23,
+   "wave": 22,
    "areas": [
     "fremennik/neitiznot"
    ],
@@ -2532,7 +2473,7 @@
    ]
   },
   {
-   "wave": 24,
+   "wave": 23,
    "areas": [
     "fremennik/neitiznot"
    ],
@@ -2599,7 +2540,7 @@
    ]
   },
   {
-   "wave": 25,
+   "wave": 24,
    "areas": [
     "fremennik/rellekka"
    ],
@@ -2638,7 +2579,7 @@
    ]
   },
   {
-   "wave": 26,
+   "wave": 25,
    "areas": [
     "global/skill/construction",
     "global/skill/summoning"
@@ -2676,7 +2617,7 @@
    ]
   },
   {
-   "wave": 27,
+   "wave": 26,
    "areas": [
     "kandarin/ardougne"
    ],
@@ -2749,11 +2690,24 @@
      "services": [
       "content::Services::container_* (content::Container)"
      ]
+    },
+    {
+     "file": "content/region/kandarin/ardougne/dialogue/PenguinKeeperDialogue.kt",
+     "classes": [
+      "PenguinKeeperDialogue"
+     ],
+     "ids": [
+      6891
+     ],
+     "services": [
+      "content::Services::api_<the same name> (ContentAPI over the live binding)",
+      "content::Services::api_get_stat_level / api_get_dyn_level"
+     ]
     }
    ]
   },
   {
-   "wave": 28,
+   "wave": 27,
    "areas": [
     "kandarin/ardougne"
    ],
@@ -2829,11 +2783,21 @@
       28
      ],
      "services": []
+    },
+    {
+     "file": "content/region/kandarin/ardougne/quest/plaguecity/dialogue/mourners/MournerArdougneWallDialogue.kt",
+     "classes": [
+      "MournerArdougneWallDialogue"
+     ],
+     "ids": [
+      719
+     ],
+     "services": []
     }
    ]
   },
   {
-   "wave": 29,
+   "wave": 28,
    "areas": [
     "kandarin/ardougne"
    ],
@@ -2847,16 +2811,6 @@
     }
    ],
    "files": [
-    {
-     "file": "content/region/kandarin/ardougne/quest/plaguecity/dialogue/mourners/MournerArdougneWallDialogue.kt",
-     "classes": [
-      "MournerArdougneWallDialogue"
-     ],
-     "ids": [
-      719
-     ],
-     "services": []
-    },
     {
      "file": "content/region/kandarin/ardougne/westardougne/dialogue/CarlaDialogue.kt",
      "classes": [
@@ -2911,7 +2865,7 @@
    ]
   },
   {
-   "wave": 30,
+   "wave": 29,
    "areas": [
     "kandarin/catherby",
     "kandarin/pisc"
@@ -2966,7 +2920,7 @@
    ]
   },
   {
-   "wave": 31,
+   "wave": 30,
    "areas": [
     "kandarin/dialogue",
     "kandarin/quest"
@@ -3050,7 +3004,7 @@
    ]
   },
   {
-   "wave": 32,
+   "wave": 31,
    "areas": [
     "kandarin/feldip"
    ],
@@ -3129,7 +3083,7 @@
    ]
   },
   {
-   "wave": 33,
+   "wave": 32,
    "areas": [
     "kandarin/gnomestronghold"
    ],
@@ -3220,7 +3174,7 @@
    ]
   },
   {
-   "wave": 34,
+   "wave": 33,
    "areas": [
     "kandarin/seers"
    ],
@@ -3306,7 +3260,7 @@
    ]
   },
   {
-   "wave": 35,
+   "wave": 34,
    "areas": [
     "kandarin/witchhaven"
    ],
@@ -3375,7 +3329,7 @@
    ]
   },
   {
-   "wave": 36,
+   "wave": 35,
    "areas": [
     "kandarin/yanille"
    ],
@@ -3441,7 +3395,7 @@
    ]
   },
   {
-   "wave": 37,
+   "wave": 36,
    "areas": [
     "karamja/brimhaven"
    ],
@@ -3526,7 +3480,7 @@
    ]
   },
   {
-   "wave": 38,
+   "wave": 37,
    "areas": [
     "karamja/dialogue",
     "karamja/handlers"
@@ -3601,7 +3555,7 @@
    ]
   },
   {
-   "wave": 39,
+   "wave": 38,
    "areas": [
     "karamja/shilo",
     "karamja/tzhaar"
@@ -3662,11 +3616,10 @@
    ]
   },
   {
-   "wave": 40,
+   "wave": 39,
    "areas": [
     "minigame/duel",
-    "minigame/magearena",
-    "minigame/mta"
+    "minigame/magearena"
    ],
    "module_areas": [
     "minigame"
@@ -3720,95 +3673,11 @@
       "content::Services::open_shop",
       "content::Services::settings_name"
      ]
-    },
-    {
-     "file": "content/minigame/mta/AlchemyGuardianDialogue.java",
-     "classes": [
-      "AlchemyGuardianDialogue"
-     ],
-     "ids": [
-      3099
-     ],
-     "services": []
     }
    ]
   },
   {
-   "wave": 41,
-   "areas": [
-    "minigame/mta",
-    "minigame/pestcontrol"
-   ],
-   "module_areas": [
-    "minigame"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/minigame/mod.rs",
-     "new_area": false
-    }
-   ],
-   "files": [
-    {
-     "file": "content/minigame/mta/CharmedWarriorDialogue.java",
-     "classes": [
-      "CharmedWarriorDialogue"
-     ],
-     "ids": [
-      3104,
-      3105,
-      3106,
-      3107
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/mta/EnchantmentGuardianDialogue.java",
-     "classes": [
-      "EnchantmentGuardianDialogue"
-     ],
-     "ids": [
-      3100
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/mta/GraveyardGuardianDialogue.java",
-     "classes": [
-      "GraveyardGuardianDialogue"
-     ],
-     "ids": [
-      3101
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/mta/TelekineticGuardianDialogue.java",
-     "classes": [
-      "TelekineticGuardianDialogue"
-     ],
-     "ids": [
-      3098
-     ],
-     "services": []
-    },
-    {
-     "file": "content/minigame/pestcontrol/OutpostSquireDialogue.java",
-     "classes": [
-      "OutpostSquireDialogue"
-     ],
-     "ids": [
-      3791,
-      3792,
-      3793,
-      3801
-     ],
-     "services": []
-    }
-   ]
-  },
-  {
-   "wave": 42,
+   "wave": 40,
    "areas": [
     "minigame/pestcontrol",
     "minigame/sorceress"
@@ -3823,6 +3692,19 @@
     }
    ],
    "files": [
+    {
+     "file": "content/minigame/pestcontrol/OutpostSquireDialogue.java",
+     "classes": [
+      "OutpostSquireDialogue"
+     ],
+     "ids": [
+      3791,
+      3792,
+      3793,
+      3801
+     ],
+     "services": []
+    },
     {
      "file": "content/minigame/pestcontrol/SquireMagicDialougue.java",
      "classes": [
@@ -3864,7 +3746,7 @@
    ]
   },
   {
-   "wave": 43,
+   "wave": 41,
    "areas": [
     "misc/apeatoll"
    ],
@@ -3945,7 +3827,7 @@
    ]
   },
   {
-   "wave": 44,
+   "wave": 42,
    "areas": [
     "misc/entrana"
    ],
@@ -4006,7 +3888,7 @@
    ]
   },
   {
-   "wave": 45,
+   "wave": 43,
    "areas": [
     "misc/etceteria"
    ],
@@ -4035,7 +3917,7 @@
    ]
   },
   {
-   "wave": 46,
+   "wave": 44,
    "areas": [
     "misc/keldagrim"
    ],
@@ -4045,7 +3927,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/keldagrim/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -4127,7 +4009,7 @@
    ]
   },
   {
-   "wave": 47,
+   "wave": 45,
    "areas": [
     "misc/keldagrim"
    ],
@@ -4137,7 +4019,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/keldagrim/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -4216,7 +4098,7 @@
    ]
   },
   {
-   "wave": 48,
+   "wave": 46,
    "areas": [
     "misc/keldagrim"
    ],
@@ -4226,7 +4108,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/keldagrim/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -4297,7 +4179,7 @@
    ]
   },
   {
-   "wave": 49,
+   "wave": 47,
    "areas": [
     "misc/miscellania"
    ],
@@ -4366,7 +4248,7 @@
    ]
   },
   {
-   "wave": 50,
+   "wave": 48,
    "areas": [
     "misc/miscellania"
    ],
@@ -4441,7 +4323,7 @@
    ]
   },
   {
-   "wave": 51,
+   "wave": 49,
    "areas": [
     "misc/miscellania"
    ],
@@ -4514,7 +4396,7 @@
    ]
   },
   {
-   "wave": 52,
+   "wave": 50,
    "areas": [
     "misc/mosle"
    ],
@@ -4568,7 +4450,7 @@
    ]
   },
   {
-   "wave": 53,
+   "wave": 51,
    "areas": [
     "misc/piratecove"
    ],
@@ -4625,7 +4507,7 @@
    ]
   },
   {
-   "wave": 54,
+   "wave": 52,
    "areas": [
     "misc/zanaris"
    ],
@@ -4713,7 +4595,7 @@
    ]
   },
   {
-   "wave": 55,
+   "wave": 53,
    "areas": [
     "misthalin/barbvillage"
    ],
@@ -4770,7 +4652,7 @@
    ]
   },
   {
-   "wave": 56,
+   "wave": 54,
    "areas": [
     "misthalin/dialogue",
     "misthalin/wiztower"
@@ -4813,7 +4695,7 @@
    ]
   },
   {
-   "wave": 57,
+   "wave": 55,
    "areas": [
     "misthalin/digsite"
    ],
@@ -4875,7 +4757,7 @@
    ]
   },
   {
-   "wave": 58,
+   "wave": 56,
    "areas": [
     "misthalin/dorgeshuun"
    ],
@@ -4936,7 +4818,7 @@
    ]
   },
   {
-   "wave": 59,
+   "wave": 57,
    "areas": [
     "misthalin/draynor"
    ],
@@ -5005,7 +4887,7 @@
    ]
   },
   {
-   "wave": 60,
+   "wave": 58,
    "areas": [
     "misthalin/edgeville"
    ],
@@ -5059,7 +4941,7 @@
    ]
   },
   {
-   "wave": 61,
+   "wave": 59,
    "areas": [
     "misthalin/lumbridge"
    ],
@@ -5110,7 +4992,7 @@
    ]
   },
   {
-   "wave": 62,
+   "wave": 60,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5189,7 +5071,7 @@
    ]
   },
   {
-   "wave": 63,
+   "wave": 61,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5273,7 +5155,7 @@
    ]
   },
   {
-   "wave": 64,
+   "wave": 62,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5358,7 +5240,7 @@
    ]
   },
   {
-   "wave": 65,
+   "wave": 63,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5448,7 +5330,7 @@
    ]
   },
   {
-   "wave": 66,
+   "wave": 64,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5542,7 +5424,7 @@
    ]
   },
   {
-   "wave": 67,
+   "wave": 65,
    "areas": [
     "misthalin/varrock"
    ],
@@ -5579,7 +5461,7 @@
    ]
   },
   {
-   "wave": 68,
+   "wave": 66,
    "areas": [
     "morytania/burghderott",
     "morytania/phas"
@@ -5622,7 +5504,7 @@
    ]
   },
   {
-   "wave": 69,
+   "wave": 67,
    "areas": [
     "morytania/canifis"
    ],
@@ -5685,7 +5567,7 @@
    ]
   },
   {
-   "wave": 70,
+   "wave": 68,
    "areas": [
     "morytania/dialogue"
    ],
@@ -5737,7 +5619,7 @@
    ]
   },
   {
-   "wave": 71,
+   "wave": 69,
    "areas": [
     "tirranwn/dialogue"
    ],
@@ -5812,7 +5694,7 @@
    ]
   },
   {
-   "wave": 72,
+   "wave": 70,
    "areas": [
     "tirranwn/dialogue"
    ],
@@ -5881,7 +5763,7 @@
    ]
   },
   {
-   "wave": 73,
+   "wave": 71,
    "areas": [
     "tirranwn/dialogue"
    ],
@@ -5926,44 +5808,6 @@
       1206
      ],
      "services": []
-    }
-   ]
-  },
-  {
-   "wave": 74,
-   "areas": [
-    "wilderness/dialogue"
-   ],
-   "module_areas": [
-    "wilderness"
-   ],
-   "spread": [
-    {
-     "file": "crates/server/src/world/content/wilderness/mod.rs",
-     "new_area": true
-    }
-   ],
-   "files": [
-    {
-     "file": "content/region/wilderness/dialogue/CapeMerchantDialogue.java",
-     "classes": [
-      "CapeMerchantDialogue"
-     ],
-     "ids": [
-      1778,
-      1779,
-      1780,
-      1781,
-      1782,
-      1783,
-      1784,
-      1785,
-      1786,
-      1787
-     ],
-     "services": [
-      "content::Services::open_shop"
-     ]
     }
    ]
   }
@@ -6062,20 +5906,18 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     }
    ],
    "own_gaps": [
-    "containers",
     "jobs"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "jobs"
    ],
    "quests": [],
-   "status": "other:containers+jobs",
+   "status": "other:jobs",
    "ported": "",
    "kit": "other-opener",
    "in_flight": ""
@@ -6110,20 +5952,18 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     }
    ],
    "own_gaps": [
-    "containers",
     "jobs"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "jobs"
    ],
    "quests": [],
-   "status": "other:containers+jobs",
+   "status": "other:jobs",
    "ported": "",
    "kit": "other-opener",
    "in_flight": ""
@@ -7733,7 +7573,7 @@
     "JUNGLE_POTION"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::global::gardener_dialogue_plugin",
    "kit": "kit (key)",
    "in_flight": ""
   },
@@ -10559,7 +10399,7 @@
     "JUNGLE_POTION"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with GardenerDialoguePlugin",
    "kit": "other-opener",
    "in_flight": ""
   },
@@ -14005,7 +13845,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::alchemy_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14046,7 +13886,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::charmed_warrior_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14080,7 +13920,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::enchantment_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14146,7 +13986,7 @@
    ],
    "quests": [],
    "status": "other:containers+saved-data",
-   "ported": "",
+   "ported": "kit: content::minigame::entrance_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14180,7 +14020,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::graveyard_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14222,7 +14062,7 @@
    ],
    "quests": [],
    "status": "other:content:TelekineticZone",
-   "ported": "",
+   "ported": "kit: content::minigame::maze_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -14275,7 +14115,7 @@
    ],
    "quests": [],
    "status": "other:saved-data",
-   "ported": "",
+   "ported": "kit: content::minigame::progress_hat_dialogue",
    "kit": "kit (args)",
    "in_flight": ""
   },
@@ -14327,7 +14167,7 @@
    ],
    "quests": [],
    "status": "other:content:MageTrainingArenaPlugin+saved-data",
-   "ported": "",
+   "ported": "kit: content::minigame::rewards_guardian_dialogue",
    "kit": "kit (args)",
    "in_flight": ""
   },
@@ -14359,7 +14199,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::minigame::telekinetic_guardian_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -19390,16 +19230,14 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     }
    ],
    "own_gaps": [
-    "containers",
     "quests"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "quests"
    ],
    "quests": [
@@ -19511,7 +19349,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::asgarnia::capeless_master_crafter_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -20361,7 +20199,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::dwarfmine::mining_skill_cape_dwarf_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -21252,7 +21090,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::falador::mining_guild_dwarf",
    "kit": "kit (args)",
    "in_flight": ""
   },
@@ -23734,7 +23572,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "queueScript()",
@@ -23763,14 +23601,12 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "pulses-and-scripts",
     "quests"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "pulses-and-scripts",
     "quests"
@@ -23817,7 +23653,6 @@
     "content.region.asgarnia.mudskipperpoint.dialogue.SkippyBucketDialogue"
    ],
    "gaps": [
-    "containers",
     "dialogue-api",
     "pulses-and-scripts",
     "quests"
@@ -23912,7 +23747,6 @@
     "content.region.kandarin.yanille.quest.thehandinthesand.dialogue.HITSBettyDialogueFile"
    ],
    "gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "unclassified",
@@ -23965,7 +23799,6 @@
     "content.region.kandarin.yanille.quest.thehandinthesand.dialogue.HITSBettyDialogueFile"
    ],
    "gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "unclassified",
@@ -33290,7 +33123,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -33329,14 +33162,12 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "quests",
     "saved-data",
     "unclassified"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "quests",
     "saved-data",
     "unclassified"
@@ -37214,18 +37045,14 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     }
    ],
-   "own_gaps": [
-    "containers"
-   ],
+   "own_gaps": [],
    "creates": [],
-   "gaps": [
-    "containers"
-   ],
+   "gaps": [],
    "quests": [],
-   "status": "other:containers",
+   "status": "plain",
    "ported": "",
    "kit": "kit",
    "in_flight": ""
@@ -38710,7 +38537,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inEquipment()",
@@ -38734,18 +38561,16 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "npc-control",
     "pulses-and-scripts"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "npc-control",
     "pulses-and-scripts"
    ],
    "quests": [],
-   "status": "other:containers+npc-control+pulses-and-scripts",
+   "status": "other:npc-control+pulses-and-scripts",
    "ported": "",
    "kit": "kit",
    "in_flight": ""
@@ -39168,7 +38993,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inEquipmentOrInventory()",
@@ -39798,7 +39623,6 @@
     "content.region.kandarin.ardougne.quest.plaguecity.dialogue.mourners.MournerKidnapDialogueFile"
    ],
    "gaps": [
-    "containers",
     "movement",
     "pulses-and-scripts",
     "quests",
@@ -39843,7 +39667,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "removeItem()",
@@ -39862,7 +39686,6 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "movement",
     "quests",
@@ -39870,7 +39693,6 @@
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "movement",
     "quests",
@@ -40021,7 +39843,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "hasSpaceFor()",
@@ -40045,14 +39867,12 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "world-queries"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "world-queries"
@@ -40158,7 +39978,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inEquipmentOrInventory()",
@@ -40625,7 +40445,6 @@
     "content.region.kandarin.ardougne.quest.plaguecity.dialogue.mourners.MournerKidnapDialogueFile"
    ],
    "gaps": [
-    "containers",
     "movement",
     "pulses-and-scripts",
     "quests",
@@ -40695,7 +40514,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "player.getLocation().x",
@@ -40734,7 +40553,6 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "movement",
     "pulses-and-scripts",
     "quests",
@@ -40743,7 +40561,6 @@
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "movement",
     "pulses-and-scripts",
     "quests",
@@ -42033,7 +41850,6 @@
     "content.region.kandarin.quest.scorpioncatcher.SCThormacDialogue"
    ],
    "gaps": [
-    "containers",
     "dialogue-api",
     "interfaces",
     "quests"
@@ -48352,7 +48168,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "hasSpaceFor()",
@@ -48386,13 +48202,11 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "quests"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "quests"
    ],
@@ -49211,7 +49025,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -49261,7 +49075,6 @@
    ],
    "own_gaps": [
     "animations",
-    "containers",
     "dialogue-api",
     "graphics",
     "movement",
@@ -49273,7 +49086,6 @@
    "creates": [],
    "gaps": [
     "animations",
-    "containers",
     "dialogue-api",
     "graphics",
     "movement",
@@ -49767,7 +49579,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -49801,7 +49613,6 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "locks",
     "pulses-and-scripts",
     "unclassified",
@@ -49809,14 +49620,13 @@
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "locks",
     "pulses-and-scripts",
     "unclassified",
     "world-queries"
    ],
    "quests": [],
-   "status": "other:containers+locks+pulses-and-scripts+unclassified+world-queries",
+   "status": "other:locks+pulses-and-scripts+unclassified+world-queries",
    "ported": "",
    "kit": "listener-layer",
    "in_flight": ""
@@ -52830,7 +52640,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -52854,16 +52664,14 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api"
    ],
    "quests": [],
-   "status": "other:containers+dialogue-api",
+   "status": "other:dialogue-api",
    "ported": "",
    "kit": "kit",
    "in_flight": ""
@@ -52944,7 +52752,6 @@
    "gaps": [
     "animations",
     "audio",
-    "containers",
     "content:ZavisticRarveBellSpawn",
     "dialogue-api",
     "locks",
@@ -53031,7 +52838,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -53112,7 +52919,6 @@
    "own_gaps": [
     "animations",
     "audio",
-    "containers",
     "dialogue-api",
     "locks",
     "pulses-and-scripts",
@@ -53123,7 +52929,6 @@
    "gaps": [
     "animations",
     "audio",
-    "containers",
     "dialogue-api",
     "locks",
     "pulses-and-scripts",
@@ -53167,7 +52972,6 @@
     "content.region.kandarin.yanille.quest.thehandinthesand.dialogue.BertDialogueFile"
    ],
    "gaps": [
-    "containers",
     "quests",
     "shops",
     "skills"
@@ -53234,7 +53038,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "hasLevelStat()",
@@ -53278,14 +53082,12 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "quests",
     "shops",
     "skills"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "quests",
     "shops",
     "skills"
@@ -53482,7 +53284,6 @@
    ],
    "gaps": [
     "audio",
-    "containers",
     "quests"
    ],
    "quests": [
@@ -53533,7 +53334,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -53558,13 +53359,11 @@
    ],
    "own_gaps": [
     "audio",
-    "containers",
     "quests"
    ],
    "creates": [],
    "gaps": [
     "audio",
-    "containers",
     "quests"
    ],
    "quests": [
@@ -53634,7 +53433,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -53663,7 +53462,6 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "unclassified",
@@ -53671,7 +53469,6 @@
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "quests",
     "unclassified",
@@ -56495,7 +56292,6 @@
     "content.region.misc.entrana.dialogue.MazionDialogueFile"
    ],
    "gaps": [
-    "containers",
     "quests"
    ],
    "quests": [
@@ -56545,7 +56341,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "setQuestStage()",
@@ -56554,12 +56350,10 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "quests"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "quests"
    ],
    "quests": [
@@ -56880,7 +56674,7 @@
    ],
    "quests": [],
    "status": "other:interfaces+pulses-and-scripts",
-   "ported": "",
+   "ported": "kit: content::keldagrim::blast_furnace_foreman_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -57485,7 +57279,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -57503,15 +57297,11 @@
      "service": "content::Services::api_send_message"
     }
    ],
-   "own_gaps": [
-    "containers"
-   ],
+   "own_gaps": [],
    "creates": [],
-   "gaps": [
-    "containers"
-   ],
+   "gaps": [],
    "quests": [],
-   "status": "other:containers",
+   "status": "plain",
    "ported": "",
    "kit": "listener-layer",
    "in_flight": ""
@@ -67695,7 +67485,7 @@
    ],
    "quests": [],
    "status": "other:interfaces",
-   "ported": "",
+   "ported": "kit: content::varrock::asyff_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -71466,7 +71256,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -71600,7 +71390,6 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "dialogue-api",
     "locks",
     "npc-control",
@@ -71610,7 +71399,6 @@
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "dialogue-api",
     "locks",
     "npc-control",
@@ -72741,7 +72529,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "inInventory()",
@@ -72770,13 +72558,11 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "diaries",
     "quests"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "diaries",
     "quests"
    ],
@@ -74941,7 +74727,7 @@
     {
      "call": "hasAnItem()",
      "group": "containers",
-     "service": "none"
+     "service": "content::Services::api_<the same name> (ContentAPI over the live binding)"
     },
     {
      "call": "hasSpaceFor()",
@@ -74970,18 +74756,16 @@
     }
    ],
    "own_gaps": [
-    "containers",
     "content:WizardKorvakDialogue",
     "unclassified"
    ],
    "creates": [],
    "gaps": [
-    "containers",
     "content:WizardKorvakDialogue",
     "unclassified"
    ],
    "quests": [],
-   "status": "other:containers+content:WizardKorvakDialogue+unclassified",
+   "status": "other:content:WizardKorvakDialogue+unclassified",
    "ported": "",
    "kit": "listener-layer",
    "in_flight": ""
@@ -78301,7 +78085,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::wilderness::cape_merchant_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -84806,7 +84590,7 @@
    "option_handlers": [
     "talk-to: content/region/kandarin/quest/waterfall/GolrieDialogue.kt"
    ],
-   "status": "other:containers+locks+pulses-and-scripts+unclassified+world-queries"
+   "status": "other:locks+pulses-and-scripts+unclassified+world-queries"
   },
   {
    "id": 307,
@@ -85949,7 +85733,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:containers+npc-control+pulses-and-scripts"
+   "status": "other:npc-control+pulses-and-scripts"
   },
   {
    "id": 371,
@@ -86231,7 +86015,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 383,
@@ -89214,7 +88998,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:interfaces"
+   "status": "ported"
   },
   {
    "id": 555,
@@ -108421,7 +108205,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1779,
@@ -108447,7 +108231,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1780,
@@ -108473,7 +108257,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1781,
@@ -108499,7 +108283,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1782,
@@ -108525,7 +108309,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1783,
@@ -108551,7 +108335,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1784,
@@ -108577,7 +108361,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1785,
@@ -108603,7 +108387,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1786,
@@ -108629,7 +108413,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1787,
@@ -108655,7 +108439,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 1793,
@@ -119025,7 +118809,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:interfaces+pulses-and-scripts"
+   "status": "ported"
   },
   {
    "id": 2564,
@@ -121290,7 +121074,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 2733,
@@ -123533,7 +123317,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:saved-data"
+   "status": "ported"
   },
   {
    "id": 3097,
@@ -123558,7 +123342,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:containers+saved-data"
+   "status": "ported"
   },
   {
    "id": 3098,
@@ -123577,7 +123361,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3099,
@@ -123602,7 +123386,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3100,
@@ -123627,7 +123411,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3101,
@@ -123652,7 +123436,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3102,
@@ -123674,7 +123458,7 @@
     "talk-to: content/minigame/mta/MTAListeners.kt",
     "talk-to: content/minigame/mta/MageTrainingArenaPlugin.java"
    ],
-   "status": "other:content:TelekineticZone"
+   "status": "ported"
   },
   {
    "id": 3103,
@@ -123702,7 +123486,7 @@
    "option_handlers": [
     "trade-with: content/minigame/mta/MageTrainingArenaPlugin.java"
    ],
-   "status": "other:content:MageTrainingArenaPlugin+saved-data"
+   "status": "ported"
   },
   {
    "id": 3104,
@@ -123728,7 +123512,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3105,
@@ -123754,7 +123538,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3106,
@@ -123780,7 +123564,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3107,
@@ -123806,7 +123590,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3108,
@@ -126392,7 +126176,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 3296,
@@ -133465,7 +133249,7 @@
    "option_handlers": [
     "talk-to: content/region/misc/keldagrim/dialogue/HirkoDialogue.kt"
    ],
-   "status": "other:containers"
+   "status": "plain"
   },
   {
    "id": 4560,
@@ -138322,7 +138106,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:containers+dialogue-api"
+   "status": "other:dialogue-api"
   },
   {
    "id": 5112,
@@ -154542,7 +154326,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "other:containers"
+   "status": "plain"
   },
   {
    "id": 6893,
@@ -162889,7 +162673,7 @@
    "option_handlers": [
     "talk-to: content/region/misthalin/wiztower/handlers/rcguild/WizardKorvakDialogue.kt"
    ],
-   "status": "other:containers+content:WizardKorvakDialogue+unclassified"
+   "status": "other:content:WizardKorvakDialogue+unclassified"
   },
   {
    "id": 8030,
