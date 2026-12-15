@@ -1,0 +1,78 @@
+# Ship travel (docs/ships.md): the seamen's SeamanDialoguePlugin (376-378), the customs
+# officer's CustomsOfficerDialogue (380, Karamja and Brimhaven), Captain Barnaby's
+# CaptainBarnabyDialogue (spawn 381, shown as 4974) and MonkOfEntranaDialogue (Port Sarim
+# 2728/657/2729, Entrana 2730/658/2731). Pirate's Treasure is quest index 23; the fares need
+# its stage 100 from the save. A paid fare ends in ShipTravelPulse (the 299 interface and the
+# teleport), which closes the chatbox. The game messages (the Pay-fare notice, "You pay 30
+# coins and board the ship.", the rum confiscation) are not chatbox text, so the paid paths
+# are proven by `gains`.
+[[target]]
+npc = 376
+label = "Seaman, no Pirate's Treasure"
+reach = ["Do you want to go on a trip to Karamja?"]
+
+[[target]]
+npc = 376
+label = "Seaman, Pirate's Treasure done, 30 coins"
+quests = [[23, 100]]
+inventory = [[0, 995, 30]]
+reach = ["The trip will cost you 30 coins."]
+gains = [[995, -30]]
+
+[[target]]
+npc = 377
+label = "Seaman, Pirate's Treasure done, no coins"
+quests = [[23, 100]]
+reach = ["Sorry, I don't have enough coins for that."]
+
+[[target]]
+npc = 380
+label = "Customs officer (Karamja), 30 coins"
+at = [2953, 3147, 0]
+inventory = [[0, 995, 30]]
+reach = ["Can I journey on this ship?", "Does Karamja have unusual customs then?"]
+gains = [[995, -30]]
+
+[[target]]
+npc = 380
+label = "Customs officer (Karamja), 30 coins and three rum"
+at = [2953, 3147, 0]
+inventory = [[0, 995, 30], [1, 431, 1], [2, 431, 1], [3, 431, 1]]
+reach = ["Aha, trying to smuggle rum are we?", "Umm... it's for personal use?"]
+gains = [[431, -2]]
+
+[[target]]
+npc = 380
+label = "Customs officer (Karamja), no coins"
+at = [2953, 3147, 0]
+reach = ["Sorry, I don't seem to have enough coins."]
+
+[[target]]
+npc = 381
+label = "Captain Barnaby, Pirate's Treasure done, 30 coins"
+quests = [[23, 100]]
+inventory = [[0, 995, 30]]
+reach = ["Do you want to go on a trip to Brimhaven?"]
+gains = [[995, -30]]
+
+[[target]]
+npc = 381
+label = "Captain Barnaby, no coins"
+quests = [[23, 100]]
+reach = ["Sorry, I don't seem to have enough coins."]
+
+[[target]]
+npc = 2728
+label = "Monk of Entrana (Port Sarim), nothing banned"
+reach = ["The monk quickly searches you.", "All is satisfactory. You may board the boat now."]
+
+[[target]]
+npc = 2728
+label = "Monk of Entrana (Port Sarim), a bronze dagger"
+inventory = [[0, 1205, 1]]
+reach = ["NO WEAPONS OR ARMOUR are permitted on holy"]
+
+[[target]]
+npc = 2730
+label = "Monk of Entrana (Entrana)"
+reach = ["Do you wish to leave holy Entrana?", "Okay, let's board..."]

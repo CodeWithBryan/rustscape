@@ -2934,7 +2934,7 @@ impl Agile<'_> {
 }
 
 /// HintIconManager over the live world with a Location as the target node.
-struct LocationIcons<'a>(&'a mut Live);
+pub(in crate::world::live) struct LocationIcons<'a>(pub &'a mut Live);
 impl crate::world::player_managers::hint_icons::Host for LocationIcons<'_> {
     type Player = P;
     type Entity = crate::world::player_walk::NodeHandle;

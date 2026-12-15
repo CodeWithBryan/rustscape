@@ -1,0 +1,38 @@
+# Tutorial Island's start and skip (docs/tutorial-island.md): Skippy's SkipTutorialDialogue
+# (2796) and Terrova's TutorialMagicTutorDialogueFile (946) at the stages it reads (the saved
+# "tutorial:stage"). The explorer's world skips TutorialLoginCheck (Options::skip_tutorial_login),
+# so the characters log in where the target puts them with the stage given here. Skippy's skip
+# and Terrova's leave teleport the player. Reach texts are short substrings: the owner's dialogue
+# line wrap moves words between lines.
+[[target]]
+npc = 2796
+label = "Skippy, stage 0"
+attributes = { "tutorial:stage" = 0 }
+reach = ["Hey, would you like to skip to the end?", "Yes, I'd like to skip the tutorial."]
+
+[[target]]
+npc = 946
+label = "Terrova, stage 67"
+attributes = { "tutorial:stage" = 67 }
+reach = ["Good day, newcomer. My name is Terrova."]
+
+[[target]]
+npc = 946
+label = "Terrova, stage 69"
+attributes = { "tutorial:stage" = 69 }
+reach = ["called Wind Strike.", "Terrova gives you 15 air runes and 15 mind runes!"]
+gains = [[556, 15], [558, 15]]
+
+[[target]]
+npc = 946
+label = "Terrova, stage 70, no runes"
+attributes = { "tutorial:stage" = 70 }
+reach = ["You receive some spare runes."]
+gains = [[556, 5], [558, 5]]
+
+[[target]]
+npc = 946
+label = "Terrova, stage 71"
+attributes = { "tutorial:stage" = 71 }
+reach = ["Welcome to Lumbridge!"]
+gains = [[1351, 1]]

@@ -411,6 +411,16 @@ impl Live {
                 }
                 continue;
             }
+            if name == crate::world::content::tutisland::skippy::DIALOGUE_CLASS {
+                // SkipTutorialDialogue (super::super::tutorial: Tutorial
+                // Island's corpus is tests/tutorial.rs, not a content PORT).
+                let plugin = crate::world::content::tutisland::skippy::prototype::<Live>();
+                if let Err(e) = plugin.init(self, &registry) {
+                    self.inner
+                        .log_line(format!("printStackTrace {name}.init: {e:?}"));
+                }
+                continue;
+            }
             let defined: Vec<&str> = content::live_defined_by(name).collect();
             let scanned = content::live_dialogues().any(|class| class == name);
             for class in scanned.then_some(name).into_iter().chain(defined) {

@@ -106,6 +106,10 @@ handle!(Close, WeakClose);
 /// from the close call; the event does not capture the player used to install it.
 pub struct Unclosable;
 impl NativeObject for Unclosable {}
+/// CharacterDesign's stateless close event on its interface (771): the
+/// player's `char-design:accepted` (false when unset).
+pub struct DesignAccepted;
+impl NativeObject for DesignAccepted {}
 /// Stateless lambda at InterfaceManager.openSingleTab's one call site.
 pub struct SingleTabClose;
 impl NativeObject for SingleTabClose {}

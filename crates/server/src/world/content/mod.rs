@@ -72,6 +72,7 @@ pub mod sophanem;
 pub mod taverley;
 pub mod tirranwn;
 pub mod trollheim;
+pub mod tutisland;
 pub mod varrock;
 pub mod wilderness;
 pub mod witchhaven;

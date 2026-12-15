@@ -544,6 +544,9 @@ pub mod settings;
 #[path = "../shared_ownership.rs"]
 pub mod shared_ownership;
 
+#[path = "../ships.rs"]
+pub mod ships;
+
 #[path = "../shooting_star.rs"]
 pub mod shooting_star;
 
@@ -627,6 +630,9 @@ pub mod timers;
 
 #[path = "../trade.rs"]
 pub mod trade;
+
+#[path = "../tutorial.rs"]
+pub mod tutorial;
 
 #[path = "../update_masks.rs"]
 pub mod update_masks;

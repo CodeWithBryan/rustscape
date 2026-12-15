@@ -79,6 +79,10 @@ pub struct LiveCommands {
     pub bank_size: i32,
     /// `ServerConstants.NEW_PLAYER_ANNOUNCEMENT`.
     pub new_player_announcement: bool,
+    /// `ServerConstants.XP_RATES` (TutorialMagicTutorDialogue, super::tutorial).
+    pub xp_rates: bool,
+    /// `ServerConstants.IRONMAN` (TutorialMagicTutorDialogue, super::tutorial).
+    pub ironman: bool,
     /// Ported bodies this world does not run: their registry entries carry
     /// their own `origin` as a content body, so the rights check runs and
     /// the body is refused before any of it.
@@ -270,6 +274,8 @@ impl LiveCommands {
             // A constant of ServerConstants the configuration never sets.
             bank_size: crate::player::core_data::DEFAULT_BANK_SIZE,
             new_player_announcement: flag("NEW_PLAYER_ANNOUNCEMENT")?,
+            xp_rates: flag("XP_RATES")?,
+            ironman: flag("IRONMAN")?,
             withheld,
         })
     }

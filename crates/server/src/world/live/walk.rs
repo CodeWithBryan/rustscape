@@ -1251,6 +1251,8 @@ impl player_walk::Services for WalkHost<'_> {
                 // MageTrainingArenaPlugin.getDestination: null but for the
                 // maze guardian (an NPC).
                 super::scenery::SceneryPlugin::Mta => return Ok(None),
+                // PortsObjectPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::Ports => return Ok(None),
                 // PortalOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.

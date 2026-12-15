@@ -71,6 +71,16 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // CustomsOfficerPlugin's "pay-fare" (super::super::items::ships).
+        if class == crate::world::ships::CUSTOMS_PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.ships_customs_option(&p, &npc) {
+                self.inner
+                    .log_line(format!("CustomsOfficerPlugin failed: {e}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // SorceressApprenticePlugin's "teleport"
         // (super::super::items::sorceress_garden).
         if class == crate::world::sorceress_garden::APPRENTICE_PLUGIN_CLASS {

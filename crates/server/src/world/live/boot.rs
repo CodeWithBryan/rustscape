@@ -61,6 +61,11 @@ pub struct Options {
     /// ContentAPI startQuest/finishQuest for the sender
     /// (world/live/quests.rs). `rs09-server` leaves it false.
     pub quest_probe: bool,
+    /// Test only: leave `TutorialLoginCheck` out of the login listeners, as
+    /// if the class scan had not reached it (world/live/tutorial.rs), for
+    /// test worlds whose fresh characters must not start Tutorial Island's
+    /// stage 0. `rs09-server` leaves it false.
+    pub skip_tutorial_login: bool,
 }
 
 /// The start-up's report, for the caller.
@@ -452,6 +457,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             as i32,
         quests,
         quest_probe: options.quest_probe,
+        skip_tutorial_login: options.skip_tutorial_login,
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
@@ -714,6 +720,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_region_access()?;
     live.install_smoke_dungeon()?;
     live.install_fishing_trawler()?;
+    // Ship travel's listeners, dialogue plugins and option handlers
+    // (items::ships).
+    live.install_ships()?;
     live.install_mage_arena()?;
     live.install_all_fired_up()?;
     live.install_fist_of_guthix()?;
