@@ -71,6 +71,12 @@ live_world `jobs`: see the scenario's module doc
 handed in and paid; a chicken job taken from the Ranged tutor and a kill
 counted by the NPCKilled hook.
 
+Dialogue explorer: `crates/headless/explore/jobs.toml` walks StartJobDialogueFile
+through "work-for" (option slot 3) on Aggie, the Ranged tutor and the
+Woodcutting tutor (task list offered, taken, refused with a full inventory;
+a job given). CheckJobDialogueFile needs a job held in memory, which no
+save can give, so the live_world `jobs` scenario covers it.
+
 ## Not ported
 
 - The "daily-jobs-tracking" archive in the live world is this world's,
