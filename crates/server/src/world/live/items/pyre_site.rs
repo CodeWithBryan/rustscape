@@ -13,8 +13,12 @@
 //!   table (`gathering::tools`: static Woodcutting level, the weapon slot,
 //!   the inventory, then the inferno adze at Firemaking 92).
 //! - The spirits are transient NPCs (`npc_new_transient`, NPC.init with no
-//!   class); FerociousBarbarianNPC's tick replaces the NPC's tick as the
-//!   other content NPC classes' do (`subclasses::npc_class_tick`).
+//!   class); FerociousBarbarianNPC's handleTickActions replaces the NPC's
+//!   inside the NPC tick (`npcs::npc_tick_of`; the kernel's behaviour query
+//!   answers false for the spirit), so Entity.tick still walks the spirit,
+//!   runs its timers and prepares its masks.
+//! - A player's attribute entry goes at logout (`round_logout`), as the
+//!   unsaved attribute goes with the original's Player.
 //! - The listener's `setDest(SCENERY, [25286])` names no option, so the
 //!   original registers no override; nothing is registered here either.
 use super::{super::host::Live, Ctx, Node, P, everyday::Everyday};

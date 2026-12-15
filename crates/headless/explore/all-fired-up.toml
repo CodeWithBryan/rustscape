@@ -1,0 +1,33 @@
+# All Fired Up's dialogues (BeaconTenderDialogue, KingRoaldDialogue with
+# KingRoaldAFUMiniDialogue, docs/all-fired-up.md). A new character has no lit
+# beacon, so a keeper only greets ("Carry on, adventurer."); the Monastery
+# keeper (8071) below Prayer 53 and Nanuq (8076) below Summoning 81 refuse.
+# King Roald with a saved "afu-mini:ring" hands over the ring of fire; without
+# it his options name quest files that are not ported (refused by name).
+[[target]]
+npc = 8067
+label = "Jolly Boar keeper, no lit beacon"
+reach = ["Hello, adventurer.", "Carry on, adventurer."]
+
+[[target]]
+npc = 8071
+label = "Monastery keeper, Prayer 1"
+reach = ["I will aid you when your devotion is"]
+
+[[target]]
+npc = 8071
+label = "Monastery keeper, Prayer 53"
+skills = [[5, 53]]
+reach = ["Carry on, adventurer."]
+
+[[target]]
+npc = 8076
+label = "Nanuq, Summoning 1"
+reach = ["Awwf uurrrhur"]
+
+[[target]]
+npc = 648
+label = "King Roald, ring of fire earned"
+attributes = { "afu-mini:ring" = true }
+reach = ["I lit 6 beacons at once!"]
+gains = [[13659, 1]]

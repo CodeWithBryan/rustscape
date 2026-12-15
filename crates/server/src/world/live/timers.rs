@@ -653,6 +653,14 @@ impl<'a> content::Host for Host<'a> {
     fn ticks(&mut self) -> Result<i32> {
         Ok(self.inner().ticks)
     }
+    fn blast_entrance_run(&mut self, player: &P) -> Result<()> {
+        // BFTempEntranceTimer.run (super::items::blast_furnace).
+        self.release(player)?;
+        self.ctx
+            .live
+            .blast_timer_run(player)
+            .map_err(|e| Error::Binding(format!("BFTempEntranceTimer.run: {e:?}")))
+    }
     fn modal_open(&mut self, player: &P) -> Result<bool> {
         self.player(player)?;
         let manager = self.inner().canonical(player).player.manager();

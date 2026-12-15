@@ -58,6 +58,9 @@ plugin of 732 (`live/buttons.rs`), and ReggieDialogue (7601).
 `allow_token_purchase` is read from the world settings (false in the
 template's default.conf). The binding has no JVM corpus of its own.
 
+Dialogue explorer: `crates/headless/explore/fist-of-guthix.toml` (Reggie:
+the shop and "Nevermind."; 2 paths, all ok).
+
 live_world `fistofguthix`: see the scenario's module doc
 (`crates/server/tests/live_world/fist_of_guthix.rs`).
 

@@ -248,6 +248,45 @@ impl Live {
             super::warriors_guild::ANIMATOR_HANDLER => {
                 Some(self.wg_animator_use(player, event).map_err(bind))
             }
+            // The gnome cooking UseWithHandlers (super::gnome_restaurant):
+            // `event.used` an Item, `usedWith` an Item or the range.
+            super::gnome_restaurant::USE_HANDLER_BASE
+                ..=super::gnome_restaurant::USE_HANDLER_LAST => {
+                let class = super::gnome_restaurant::use_class(handler)?;
+                let Node::Item(used) = &event.used else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: a gnome cooking handler's used node".into(),
+                    )));
+                };
+                let used = {
+                    let u = used.read();
+                    (u.id(), u.amount())
+                };
+                let with = match &event.with {
+                    Node::Item(i) => {
+                        let i = i.read();
+                        (i.id(), i.amount())
+                    }
+                    Node::Scenery(o) => (o.read().id, 1),
+                    _ => {
+                        return Some(Err(Error::Binding(
+                            "a gnome cooking handler used with an entity".into(),
+                        )));
+                    }
+                };
+                Some(self.gnome_use(class, player, used, with).map_err(bind))
+            }
+            // SqirkJuicePlugin.handle (super::sorceress_garden):
+            // `event.getUsedItem()` and `getBaseItem()` are Items.
+            super::sorceress_garden::JUICE_HANDLER => {
+                let (Node::Item(used), Node::Item(_)) = (&event.used, &event.with) else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: SqirkJuicePlugin's (Item) event nodes".into(),
+                    )));
+                };
+                let used = used.read().id();
+                Some(self.garden_juice(player, used).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))
@@ -314,6 +353,11 @@ impl Live {
             }
             // BNetPulse: SkillPulse.stop() (no animation reset).
             if let Some(result) = self.hunter_net_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // The pump's and pedals' pulses: their stop()
+            // (super::blast_furnace).
+            if let Some(result) = self.blast_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // FalconryCatchPulse: its stop() (the animation reset, unlock).

@@ -73,6 +73,11 @@ fn error_name(e: &Error) -> &'static str {
         Error::Cast => "Cast",
         Error::Number => "Number",
         Error::IllegalArgument(_) => "IllegalArgument",
+        // The reflective DialoguePlugin.newInstance prints the wrapped
+        // constructor failure (content::INVOCATION_TARGET).
+        Error::Binding(m) if m == rs09_server::world::content::INVOCATION_TARGET => {
+            "InvocationTargetException"
+        }
         Error::Binding(_) => "Binding",
     }
 }

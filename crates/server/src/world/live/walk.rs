@@ -110,9 +110,14 @@ pub struct Walk {
     /// Hunter's trap framework (super::items::hunter): with the scene, so
     /// the NPC movement hooks reach it.
     pub hunter: super::items::hunter::HunterState,
+    /// The Vinesweeper binding's statics (super::items::vinesweeper).
+    pub vinesweeper: super::items::vinesweeper::VsWorld,
     /// MageTrainingArenaPlugin is installed (super::items::mta): the
     /// recorded arena rooms' `interact` runs (super::content_zones).
     pub mta_installed: bool,
+    /// The region ids of the Telekinetic Theatres' copies of 13463
+    /// (super::items::mta): MTAZone's `interact` takes their exit portal.
+    pub mta_theatres: std::collections::HashSet<i32>,
 }
 
 /// `scene::Services` for collision queries. The scenery services (doors,
@@ -243,6 +248,13 @@ pub enum Deferred {
     /// A ported content NPC option handler (its scanned class) reached by
     /// the legacy arrival (super::ported).
     ContentNpcHandler(super::familiars::NpcHandlerCall, &'static str),
+    /// MageTrainingArenaPlugin's option on a ground item (the theatre's
+    /// statue, super::items::mta).
+    MtaGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// HunterPlugin's option on a ground item (a trap's "lay"), run with
     /// the whole world (super::items::hunter).
     HunterGround {
@@ -1259,6 +1271,9 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // ThievingGuidePlugin has no getDestination override.
                 super::scenery::SceneryPlugin::RoguesDen => return Ok(None),
+                // SorceressGardenObject and SorceressApprenticePlugin have no
+                // getDestination override.
+                super::scenery::SceneryPlugin::Garden(_) => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.

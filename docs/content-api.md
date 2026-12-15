@@ -93,7 +93,9 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
   services call (`content::Services`'s `api_*` members, docs/content-porting.md
   "Shared services") and the global handlers' `anyInEquipment`
   (LoginValidationPlugin's quest point cape check at every login): `Item`, the canonical player's containers
-  (add/remove/contains/containItems/getAmount/toArray/get/freeSlots/hasSpaceFor; containItems for `hasAnItem`, the jobs system),
+  (add/remove/contains/containItems/getAmount/toArray/get/freeSlots/hasSpaceFor;
+  containItems for `hasAnItem`, whose POH search, `StorageContainer.contains`,
+  stays refused because the member carries no player),
   `GroundItemManager.create`, `Player.sendMessages`, an NPC's
   `Entity.sendChat`, `Animator.animate`/`forceAnimation` and
   `Entity.visualize`, `Entity.lock` (the native action locks), a player's

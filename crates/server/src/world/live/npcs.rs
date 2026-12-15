@@ -81,6 +81,10 @@ impl npc_walk::Services for WalkHost<'_> {
                     // FishingNPC.tick, which Live::npc_tick_of ran with the
                     // whole world right before this kernel, answers false.
                     false
+                } else if id == Some(crate::world::pyre_site::FEROCIOUS_SPIRIT) {
+                    // FerociousBarbarianNPC overrides handleTickActions
+                    // (no super call), which Live::npc_tick_of ran.
+                    false
                 } else if self.walk.barbarian_spots.contains(&node) {
                     // BarbFishingSpot overrides handleTickActions, which
                     // Live::npc_tick_of ran too: nothing else happens here.
@@ -288,8 +292,28 @@ impl npc_walk::Services for WalkHost<'_> {
         state: &mut State,
         node: Node,
     ) -> npc::Result<Option<Location>> {
-        // HunterNPC.getMovementDestination (super::items::hunter).
         let id = self.npcs.rows.get(&node).map(|row| row.id);
+        // VinesweeperNPC.getMovementDestination (super::items::vinesweeper).
+        if let Some(id) = id
+            && self.walk.vinesweeper.npcs
+        {
+            let location = state
+                .actor(node)
+                .map_err(nerror)?
+                .queue
+                .entity()
+                .location
+                .ok_or(npc::Error::Null)?;
+            if let Some([x, y, z]) = super::items::vinesweeper::movement_destination(
+                &mut self.walk.vinesweeper,
+                id,
+                node,
+                location.coordinates(),
+            ) {
+                return Ok(Some(Location::new(x, y, z)));
+            }
+        }
+        // HunterNPC.getMovementDestination (super::items::hunter).
         if !self.walk.hunter.installed
             || id.and_then(crate::world::hunter::Trap::get_node).is_none()
         {
@@ -417,15 +441,41 @@ impl Live {
                 return Ok(());
             }
         }
+        // VinesweeperNPC.handleTickActions' own part, right before the
+        // kernel's (super::items::vinesweeper).
+        if reaches_entity_tick && let Some(result) = self.vinesweeper_npc_tick(node) {
+            result.map_err(npc::Error::Binding)?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // BarbFishingSpot.handleTickActions (super::items::barbarian).
         if reaches_entity_tick && self.walk.barbarian_spots.contains(&node) {
             self.barbarian_spot_tick(p)?;
+        }
+        // FerociousBarbarianNPC.handleTickActions (super::items::pyre_site)
+        // in place of NPC's: the kernel's behaviour query answers false for
+        // the spirit (WalkHost::npc_query), and Entity.tick (walking,
+        // timers, masks) follows. A cleared spirit moves no further.
+        if reaches_entity_tick && let Some(result) = self.pyre_spirit_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
         }
         // HunterNPC.getMovementDestination's trap owners (super::items::hunter).
         self.hunter_npc_snapshot(node);
         let result = self.with_walk_host(|state, host| npc_walk::tick(state, host, node));
         // timers.processTimers(), the last step of Entity.tick before
         // updateMasks.prepare, when the walking call reached it.
+        // BlastFurnaceForemanNPC.handleTickActions's own part, after the
+        // kernel's (super::items::blast_furnace).
+        if result.is_ok()
+            && reaches_entity_tick
+            && let Some(foreman) = self.blast_foreman_tick(node)
+        {
+            foreman.map_err(npc::Error::Binding)?;
+        }
         if result.is_ok() && self.npc_timers_due.contains(&node) {
             self.npc_timers_due.retain(|n| *n != node);
             self.process_npc_timers(p)

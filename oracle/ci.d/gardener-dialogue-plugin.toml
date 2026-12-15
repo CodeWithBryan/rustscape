@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original GardenerDialoguePlugin content (gardener-dialogue-plugin)"
+xtask = ["gardener-dialogue-plugin-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

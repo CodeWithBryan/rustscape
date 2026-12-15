@@ -1129,6 +1129,14 @@ impl Live {
         self.with_pouches(player, |host, pouches| pouch::repair(host, pouches, None))
     }
 
+    /// `player.pouchManager.repair(targetPouchId)` (WizardKorvakDialogue):
+    /// that pouch alone.
+    pub fn pouch_repair(&mut self, player: &P, id: i32) -> Result<bool> {
+        self.with_pouches(player, |host, pouches| {
+            pouch::repair(host, pouches, Some(id))
+        })
+    }
+
     /// Runs `f` over the player's persisted pouches (taken out of the
     /// profile for the call and put back after it).
     fn with_pouches<T>(
@@ -1623,4 +1631,14 @@ impl crate::world::entrana::Host for EntranaHost<'_> {
         let definition = definition.read();
         Ok(definition.options.as_ref().map(|o| o.read().clone()))
     }
+}
+
+/// `ItemDefinition.canEnterEntrana(player)` for the world's other bindings
+/// (super::vinesweeper's portal).
+pub fn can_enter_entrana(
+    live: &mut Live,
+    p: &P,
+) -> std::result::Result<bool, crate::world::entrana::Error> {
+    let mut host = EntranaHost { live, p: p.clone() };
+    crate::world::entrana::can_enter_entrana(&mut host)
 }

@@ -58,12 +58,27 @@ impl Live {
                 .rows
                 .get(&npc.node())
                 .map_or(-1, |row| row.id);
-            match self.leprechaun_option(&p, id, &call.option) {
+            self.walk.vinesweeper.teleporter = Some(npc.node());
+            let result = self.leprechaun_option(&p, id, &call.option);
+            self.walk.vinesweeper.teleporter = None;
+            match result {
                 Ok(_) => {}
                 Err(e) => self.inner.log_line(format!(
                     "{} failed: {e:?}",
                     crate::world::farming::leprechaun::HANDLER_SIMPLE_NAME
                 )),
+            }
+            self.inner.drain(&p);
+            return;
+        }
+        // SorceressApprenticePlugin's "teleport"
+        // (super::super::items::sorceress_garden).
+        if class == crate::world::sorceress_garden::APPRENTICE_PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.garden_apprentice(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner
+                    .log_line(format!("SorceressApprenticePlugin failed: {e:?}"));
             }
             self.inner.drain(&p);
             return;
@@ -190,7 +205,8 @@ impl Live {
                 .ok()
                 .flatten()
                 .map_or([0; 3], |l| l.coordinates());
-            if let Err(e) = self.mta_handle(&p, id, at, false, &call.option) {
+            let node = Some(super::super::items::mta::OptionNode::Npc(npc));
+            if let Err(e) = self.mta_handle_node(&p, id, at, false, &call.option, node) {
                 self.inner
                     .log_line(format!("MageTrainingArenaPlugin failed: {e:?}"));
             }

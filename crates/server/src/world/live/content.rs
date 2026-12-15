@@ -149,6 +149,8 @@ impl Live {
         self.barbarian_tick();
         // ImplingController (super::items::implings).
         self.implings_tick()?;
+        // BlastFurnace (super::items::blast_furnace).
+        self.blast_tick()?;
         // CropCircleController, with Puro Puro's pulses (super::items::puro).
         self.puro_tick()?;
         // PyramidPlunderMinigame (super::items::pyramid_plunder).

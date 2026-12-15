@@ -209,6 +209,10 @@ pub struct Inner {
     pub barcrawl: super::barcrawl::BarcrawlWorld,
     /// The players' job managers and the jobs' archive (super::items::jobs).
     pub jobs: super::items::jobs::JobsWorld,
+    /// The Blast Furnace's statics and binding state (super::items::blast_furnace).
+    pub blast: super::items::blast_furnace::BlastWorld,
+    /// The Runecrafting Guild binding's state (super::items::rc_guild).
+    pub rc_guild: super::items::rc_guild::RcWorld,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -465,6 +469,8 @@ impl Inner {
                 jobs_hook: None,
                 jobs: None,
                 jobs_saved: Vec::new(),
+                blast_hook: None,
+                blast: None,
             },
             failures: Vec::new(),
             farming,
@@ -498,7 +504,18 @@ impl Inner {
             jobs_hook: super::items::jobs::hook_index(),
             jobs: self.jobs.managers.get(&p.node()).copied(),
             jobs_saved: Vec::new(),
+            // BlastFurnace's hook: the companion's `playerStates`, out for
+            // the call, with the player's uid.
+            blast_hook: super::items::blast_furnace::hook_index()
+                .filter(|_| self.blast.installed && !self.blast.busy),
+            blast: None,
         };
+        if rest.blast_hook.is_some()
+            && let Some(slot) = self.players.get(&p.node())
+        {
+            let states = std::mem::take(&mut self.blast.furnace.states);
+            rest.blast = Some((slot.uid, states));
+        }
         let had_slayer = rest.slayer.is_some();
         let had_barcrawl = rest.barcrawl.is_some();
         let clock = self.clock.clone();
@@ -539,6 +556,9 @@ impl Inner {
                 .player
                 .attributes()
                 .set_integer(key, value);
+        }
+        if let Some((_, states)) = rest.blast {
+            self.blast.furnace.states = states;
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -648,6 +668,34 @@ impl interfaces::Context for Inner {
             }
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
+            }
+            // BlastFurnaceInterfaceListener's onOpen(28) and onOpen(30)
+            // (super::items::blast_furnace): run with the world right
+            // after the binding's openInterface returns.
+            if let Some(l) = callback.value::<super::items::blast_furnace::BlastIface>() {
+                use super::items::blast_furnace::BlastIface;
+                if matches!(*l, BlastIface::OpenBarStock | BlastIface::OpenGauge)
+                    && self.blast.opening
+                {
+                    return Ok(());
+                }
+                return Err(interfaces::Error::Binding(
+                    "not ported in the live world: a Blast Furnace onOpen outside its openInterface"
+                        .into(),
+                ));
+            }
+            // TokenExchangeInterface's onOpen(779) and MapTableInterface's
+            // onOpen(780) and onOpen(778) (super::items::rc_guild): run
+            // with the world right after the binding's open returns.
+            if let Some(l) = callback.value::<super::items::rc_guild::RcIface>() {
+                if self.rc_guild.opening {
+                    let p = self.current()?;
+                    self.rc_guild.opened.push((p.0.node, component.read().id));
+                    return Ok(());
+                }
+                return Err(interfaces::Error::Binding(format!(
+                    "not ported in the live world: the Runecrafting Guild's {l:?} outside its binding's open"
+                )));
             }
             // ImpBoxListener's onOpen(478) (super::items::imp_box).
             if callback
@@ -767,6 +815,27 @@ impl interfaces::Context for Inner {
                 interfaces::close_single_tab(self, &manager)?;
                 return Ok(true);
             }
+            // MapTableInterface's onClose(780) (super::items::rc_guild):
+            // `player.interfaceManager.closeSingleTab()`, true.
+            if callback
+                .value::<super::items::rc_guild::RcIface>()
+                .is_some_and(|l| *l == super::items::rc_guild::RcIface::CloseMap)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
+            }
+            // BlastFurnaceInterfaceListener's onClose(30)
+            // (super::items::blast_furnace): `pulseManager.clear()`, true.
+            if callback
+                .value::<super::items::blast_furnace::BlastIface>()
+                .is_some()
+            {
+                let p = self.current()?;
+                self.blast_close_gauge(p.node());
+                return Ok(true);
+            }
             // NPCContactInterface's onClose(429) (super::npc_contact).
             if callback
                 .value::<super::npc_contact::ContactListener>()
@@ -804,6 +873,15 @@ impl interfaces::Context for Inner {
     ) -> interfaces::Result<()> {
         if plugin.value::<super::items::mta::ShopPlugin>().is_some() {
             // MTAShopPlugin does not override ComponentPlugin.open.
+            return Ok(());
+        }
+        if plugin
+            .value::<super::items::gnome_restaurant::GnomeIface>()
+            .is_some()
+        {
+            // The gnome cooking interfaces' open runs after the open in
+            // their openers (super::items::gnome_restaurant's
+            // open_interface), the only openers of 434 to 437.
             return Ok(());
         }
         if plugin.value::<super::slayer::SlayerRewards>().is_some() {
@@ -2268,6 +2346,17 @@ pub struct Rest {
     pub jobs_hook: Option<usize>,
     pub jobs: Option<crate::world::jobs::Manager>,
     pub jobs_saved: Vec<(&'static str, i32)>,
+    /// The same for BlastFurnace: the player's uid and the companion's
+    /// `playerStates` (super::items::blast_furnace).
+    pub blast_hook: Option<usize>,
+    #[allow(clippy::type_complexity)]
+    pub blast: Option<(
+        i32,
+        std::collections::BTreeMap<
+            i32,
+            crate::world::blast_furnace::PlayerState<super::items::blast_furnace::Npc>,
+        >,
+    )>,
 }
 /// A BarcrawlManager save hook's exception.
 fn barcrawl_error(e: crate::world::content::kandarin::barcrawl::SaveError) -> save::Error {
@@ -2324,6 +2413,21 @@ impl Remaining for Rest {
                 .extend(crate::world::jobs::save_values(&manager));
             return Ok(());
         }
+        if Some(hook) == self.blast_hook {
+            // BlastFurnace.savePlayer: `save["bf-state"] = state.toJson()`
+            // when the player has a state.
+            let Some((uid, states)) = &self.blast else {
+                return Ok(());
+            };
+            if let Some(state) = states.get(uid) {
+                let json = super::items::blast_furnace::to_java(
+                    &crate::world::blast_furnace::state_json(state),
+                );
+                root.put(crate::world::blast_furnace::SAVE_KEY, json)
+                    .map_err(|_| save::Error::Type)?;
+            }
+            return Ok(());
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
@@ -2361,6 +2465,21 @@ impl Remaining for Rest {
             // nothing keeps; its reads of the parsed attributes change
             // nothing (docs/jobs.md).
             return Ok(());
+        }
+        if Some(hook) == self.blast_hook {
+            // BlastFurnace.parsePlayer.
+            let Some((uid, states)) = &mut self.blast else {
+                return Ok(());
+            };
+            let data = super::items::blast_furnace::from_java(root);
+            return crate::world::blast_furnace::parse_states(states, *uid, &data).map_err(|e| {
+                match e {
+                    crate::world::blast_furnace::Error::Index => save::Error::Index,
+                    crate::world::blast_furnace::Error::Null => save::Error::Null,
+                    crate::world::blast_furnace::Error::NumberFormat => save::Error::Number,
+                    _ => save::Error::Type,
+                }
+            });
         }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");

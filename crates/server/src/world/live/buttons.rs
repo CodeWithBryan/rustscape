@@ -151,6 +151,20 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.bolt_pouch_button(&callback, player, button) {
             return result.map_err(ui);
         }
+        // BlastFurnaceInterfaceListener's on(28)
+        // (super::items::blast_furnace).
+        if let Some(result) = self.live.blast_button(&callback, player, button.button) {
+            return result.map_err(ui);
+        }
+        // TokenExchangeInterface's on(779) and MapTableInterface's on(778)
+        // (super::items::rc_guild).
+        if let Some(result) = self.live.rc_guild_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
+        // Vinesweeper's on(686) (super::items::vinesweeper).
+        if let Some(result) = self.live.vinesweeper_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // ImpBoxListener's on(478) (super::items::imp_box).
         if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
             return result.map_err(ui);
@@ -325,6 +339,16 @@ impl interface_packets::Context for Buttons<'_> {
             .is_some()
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
+        }
+        // The gnome cooking interfaces 434 to 437 (super::items::gnome_restaurant).
+        let gnome = plugin
+            .value::<super::items::gnome_restaurant::GnomeIface>()
+            .map(|g| *g);
+        if let Some(super::items::gnome_restaurant::GnomeIface(iface)) = gnome {
+            return self
+                .live
+                .gnome_button(iface, &Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
         // CatapultRoom's ComponentPlugin on 411 (super::items::warriors_guild).
         if plugin

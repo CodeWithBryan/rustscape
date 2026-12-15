@@ -908,6 +908,9 @@ pub enum Script {
     Silver(super::items::crafting_stations::SilverScript),
     /// ToolLeprechaunInterface's amount handlers (`farming::leprechaun::input`).
     Leprechaun(super::items::leprechaun::LeprechaunScript),
+    /// TokenExchangeInterface's Buy-X handler (`rc_guild::exchange_input`).
+    RcGuild(super::items::rc_guild::RcScript),
+    Vinesweeper(super::items::vinesweeper::VsScript),
     /// PortalDialogue's friend's name handler, of its player
     /// (`construction::town::friend`).
     Friend(NodeHandle),
@@ -1121,6 +1124,32 @@ impl input::Context for Prompt<'_> {
                     .leprechaun_amount(&script, &value)
                     .map_err(|e| match e {
                         crate::world::farming::Error::Cast => input::Error::Type,
+                        other => ierror(other),
+                    })
+            }
+            Script::RcGuild(script) => {
+                // The handler's `value as Int`.
+                let value = match &value {
+                    Response::Int(n) => Some(*n),
+                    Response::Text(_) => None,
+                };
+                self.live
+                    .rc_guild_amount(&script, value)
+                    .map_err(|e| match e {
+                        crate::world::rc_guild::Error::Cast => input::Error::Type,
+                        other => ierror(other),
+                    })
+            }
+            Script::Vinesweeper(script) => {
+                // The lambdas' `value as Int` / `amount: Int`.
+                let value = match &value {
+                    Response::Int(n) => Some(*n),
+                    Response::Text(_) => None,
+                };
+                self.live
+                    .vinesweeper_amount(&script, value)
+                    .map_err(|e| match e {
+                        crate::world::vinesweeper::Error::Cast => input::Error::Type,
                         other => ierror(other),
                     })
             }
@@ -1445,6 +1474,53 @@ impl Live {
             utf16(prompt),
             Script::Friend(owner.clone()),
         );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, InputType.AMOUNT, prompt, handler)` of
+    /// TokenExchangeInterface's Buy-X.
+    pub fn rc_guild_prompt(
+        &mut self,
+        p: &P,
+        prompt: &str,
+        script: super::items::rc_guild::RcScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            InputType::Amount,
+            utf16(prompt),
+            Script::RcGuild(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// Vinesweeper's amount prompts. Blinkin's roots (`first`):
+    /// `sendInputDialogue(player, InputType.AMOUNT, first, handler)`, then
+    /// `dialogueInterpreter.sendInput(false, "Enter the amount:")`. The
+    /// reward shop's Buy-X: `setAttribute("runscript", handler)`, then the
+    /// same `sendInput`.
+    pub fn vinesweeper_prompt(
+        &mut self,
+        p: &P,
+        first: Option<&str>,
+        script: super::items::vinesweeper::VsScript,
+    ) -> input::Result<()> {
+        use input::Context as _;
+        let owner = p.0.clone();
+        let mut prompt = Prompt { live: self };
+        let result = (|| {
+            let script = Script::Vinesweeper(script);
+            match first {
+                Some(text) => {
+                    input::send(&mut prompt, &owner, InputType::Amount, utf16(text), script)?
+                }
+                None => prompt.set_script(&owner, script)?,
+            }
+            let interpreter = prompt.interpreter(&owner)?;
+            prompt.send_input(interpreter, false, utf16("Enter the amount:"))
+        })();
         self.inner.drain(p);
         result
     }
@@ -1839,6 +1915,11 @@ impl Live {
                 return Err(listeners::Error::Type);
             };
             let [x, y, z] = self.shop_destination(&P(npc.clone())).map_err(lerr)?;
+            return Ok(Some(Location::new(x, y, z)));
+        }
+        // BlastFurnaceListeners' setDest (super::items::blast_furnace).
+        if let Some(dest) = function.value::<super::items::blast_furnace::BlastDest>() {
+            let [x, y, z] = dest.0;
             return Ok(Some(Location::new(x, y, z)));
         }
         let Some(destination) = function.value::<Destination>() else {
