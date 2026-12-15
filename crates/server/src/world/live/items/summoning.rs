@@ -606,15 +606,18 @@ impl training_room::Host for Room<'_> {
         Ok(())
     }
     fn in_cutscene(&mut self) -> Result<bool> {
-        // Only FluffyCutscene.open sets "in-cutscene" here, and the
-        // activity framework is not installed: never set.
-        Ok(false)
+        // `player.getAttribute("in-cutscene", null) != null`: FluffyCutscene
+        // sets it (super::super::activities).
+        let p = self.0.p.clone();
+        Ok(self.0.live.has_in_cutscene(&p))
     }
     fn cutscene_stop(&mut self) -> Result<()> {
-        Err(Error::Binding(format!(
-            "{}CutscenePlugin.stop (the activity framework is not installed)",
-            crate::world::content::REFUSED
-        )))
+        // `((CutscenePlugin) getAttribute("in-cutscene")).stop(true)`.
+        let p = self.0.p.clone();
+        let cutscene = self.0.live.in_cutscene_of(&p).ok_or(Error::Cast)?;
+        let stopped = self.0.live.cutscene_stop_of(&cutscene, true);
+        self.0.live.inner.drain(&p);
+        stopped.map_err(fail)
     }
     fn remove(&mut self, item: (i32, i32)) -> Result<bool> {
         self.0.remove_all(&[item])
@@ -691,12 +694,12 @@ impl training_room::Host for Room<'_> {
         sent.map(|_| ()).map_err(fail)
     }
     fn activity_start(&mut self, name: &str) -> Result<()> {
-        // ActivityManager.start(player, "fluffy cutscene", false): the
-        // activity framework is not installed in --world (docs/activities.md).
-        Err(Error::Binding(format!(
-            "{}ActivityManager.start(\"{name}\") (FluffyCutscene: the activity framework is not installed)",
-            crate::world::content::REFUSED
-        )))
+        // ActivityManager.start(player, name, false) (super::super::activities);
+        // its answer is ignored.
+        let p = self.0.p.clone();
+        let started = self.0.live.activity_start(&p, name, false);
+        self.0.live.drain_all();
+        started.map(|_| ()).map_err(fail)
     }
 }
 
@@ -706,7 +709,8 @@ const WOLF_WHISTLE_INDEX: i32 = 146;
 impl Live {
     /// `SummoningTrainingRoom.newInstance(null)`, if the class scan names
     /// it: the handler on its seven "option:" keys.
-    /// `ActivityManager.register(new FluffyCutscene())` is not installed.
+    /// Then `ActivityManager.register(new FluffyCutscene())`
+    /// (super::super::activities).
     pub fn install_training_room(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
         if !scanned.contains(&training_room::CLASS) {
@@ -721,7 +725,7 @@ impl Live {
                 crate::definitions::property::Property::OptionHandler(plugin.clone()),
             );
         }
-        Ok(())
+        self.register_fluffy()
     }
 
     /// `SummoningTrainingRoom.handle(player, node, option)`.

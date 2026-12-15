@@ -117,6 +117,8 @@ pub struct Round {
     pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
     pub zogre: super::items::fletching_zogre::ZogreWorld,
+    /// The activity and cutscene framework (super::activities).
+    pub activities: super::activities::ActivityWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
@@ -176,6 +178,9 @@ pub struct Round {
     pub smithing: super::items::smithing::SmithingWorld,
     /// The region access handlers (super::items::region_access).
     pub access: super::items::region_access::AccessWorld,
+    /// KalphiteEntranceHandler's teleport pulses
+    /// (super::items::dungeon_entrances).
+    pub dungeon_pulses: Vec<super::items::dungeon_entrances::TeleportPulse>,
     /// `ServerConstants.SECOND_BANK`.
     pub second_bank: bool,
 }

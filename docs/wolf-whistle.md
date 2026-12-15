@@ -9,11 +9,11 @@ the dialogue that drives it and the training room's scenery are ported, each che
 | `WolfWhistle` | `world/content/taverley/wolf_whistle.rs` | `quests` (docs/quests.md), and run by `pikkupstix-dialogue` |
 | `PikkupstixDialogue` (6971) | `world/content/taverley/pikkupstix_dialogue.rs` | `pikkupstix-dialogue` |
 | `SummoningTrainingRoom` (the trapdoor, the ladders, the stairs, the dead body) | `world/summoning/training_room.rs` | `summoning` (its room cases, docs/summoning.md) |
+| `SummoningTrainingRoom.FluffyCutscene` and its `FluffyDialogue` (392932) | `world/summoning/fluffy.rs`, bound in `world/live/activities.rs` | `fluffy-cutscene` |
 
-The quest is gated through the quest framework: stages 10 to 20 and 50 to 60 are `FluffyCutscene`'s (the giant
-wolpertinger upstairs), a `CutscenePlugin` started by `ActivityManager.start`, and the activity and cutscene
-frameworks are not installed in `rs09-server --world` (docs/activities.md). Climbing the stairs at those stages is
-refused by name; a player reaches stage 20 or 60 only through `::setqueststage`. Every other stage is played live.
+Stages 10 to 20 and 50 to 60 are `FluffyCutscene`'s (the giant wolpertinger upstairs), a `CutscenePlugin` started
+by `ActivityManager.start` when the stairs are climbed. The activity framework is installed in `rs09-server --world`
+for it (docs/activities.md), so the whole quest is played live, start to finish, with no `::setqueststage`.
 
 ## What is ported
 
@@ -40,22 +40,28 @@ refused by name; a player reaches stage 20 or 60 only through `::setqueststage`.
 Quest calls go through the quest framework (`rune_mysteries::Host::rune_quest` and `quest_value`, any quest), never
 the save.
 
-## Refused by name in the live world
+## FluffyCutscene in the live world
 
-- `ActivityManager.start(player, "fluffy cutscene", false)`: the stairs at stages 10 and 50 (with no familiar and,
-  at 50, the pouch and scroll held). Logged as `not ported in the live world: ActivityManager.start("fluffy
-  cutscene") (FluffyCutscene: the activity framework is not installed)`; nothing else happens.
-- `CutscenePlugin.stop(true)` (the ladder down at stage 50 inside the cutscene): unreachable, since only
-  `FluffyCutscene.open` sets "in-cutscene".
-- `GroundItemManager.create(item, player)` inside `WolfWhistle.finish` (the 275 charms on a full inventory): the
-  quest host holds no ground item manager, so a full inventory at the finish is refused by name. Pikkupstix's own
-  drops (the supplies, the key, the cape) work.
+- The stairs (28572) at stage 10, or at 50 with the pouch and scroll held and no familiar, run
+  `ActivityManager.start(player, "fluffy cutscene", false)`: a new instance copies region 11573
+  (`DynamicRegion.create`, its NPCs copied), the fade's StartPulse moves the player to `base.transform(46, 50, 1)`
+  and `open()` opens FluffyDialogue with the cutscene, sets "wolf-dial" and "in-cutscene" (the cutscene object) and
+  locks the player. FluffyDialogue creates the wolpertinger (6990), moves the camera and runs its six pulses on the
+  world pulser (`world/live/activities.rs`, `Live::activity_pulse_body`).
+- Stage 10 ends with `end()`, the cutscene's `stop(true)` and stage 20; stage 50's dialogue lifts the lock at
+  its stage 5, sets "in-cutscene" again at -5 and closes. `SummonFamiliarPlugin` then summons the spirit wolf (an
+  unfinished quest may summon while "in-cutscene" is set); the wolf keeps the cutscene (`SpiritWolfNPC.cutscene`,
+  kept per familiar NPC in `ActivityWorld::wolves`): it spawns at `base.transform(44, 52, 1)` facing
+  `base.transform(42, 53, 1)`, does not follow and `call()` answers true. Its Howl on 6990 runs the "wolf-dial"
+  dialogue's `handle(0, 0)` (any other NPC: "You can't do this right now."); the dialogue takes one howl scroll,
+  plays the wolpertinger's death, and at its end dismisses the wolf, sets stage 60 and stops the cutscene.
+- `GroundItemManager.create(item, player)` inside `WolfWhistle.finish` (the 275 charms on a full inventory) is
+  still refused by name: the quest host holds no ground item manager. Pikkupstix's own drops work.
 
 ## Not ported
 
-`FluffyCutscene` and `FluffyDialogue` (the dynamic region, the giant wolpertinger and the spirit wolf's howl), the
-activity framework they need, and familiar special moves in combat (the spirit wolf's Howl is not performed: the
-familiar classes' `specialMove` bodies are refused, docs/familiars.md).
+The familiar special moves in combat are docs/familiars.md's and docs/summoning.md's; the Kotlin `Cutscene`
+utility's services stay refused (docs/activities.md), and FluffyCutscene uses none of them.
 
 ## The corpora
 
@@ -68,6 +74,12 @@ familiar classes' `specialMove` bodies are refused, docs/familiars.md).
 - `quests` (docs/quests.md): `WolfWhistle`'s journal at every stage band (with the items, the attribute and the
   levels that change it), its finish (the charms fitting or not), its start and every branch of its config.
 - `summoning` (docs/summoning.md): 85 training room cases.
+- `fluffy-cutscene` (`cargo xtask fluffy-cutscene-oracle --check`, replayed by `suite::fluffy_cutscene::`): 232
+  cases, 4,594 operations. `SummoningTrainingRoom.java` compiled unchanged with `Pulse.java`, `Plugin.java` and
+  `Initializable.java` over recording adapters (oracle/fluffy-cutscene/adapters): FluffyCutscene's `newInstance`,
+  `configure`, `register`, `open`, `end`, spawn and start locations; FluffyDialogue's `open` (no argument, another
+  object, the cutscene), every stage of both quest stages, the six pulses tick by tick with the checked nodes, the
+  howl scroll held or not, the familiar present or not, and nulls and failures injected along the way.
 
 ## The live scenarios
 
@@ -75,9 +87,15 @@ familiar classes' `specialMove` bodies are refused, docs/familiars.md).
   wolf pouch and a howl scroll hears Pikkupstix's story and starts the quest (stage 10), hears the reminder, then
   from stage 30 (`set`) hands over the bones for the supplies (40), shows the pouch and scroll (50), and from stage
   60 (`set`) hears the rest and finishes with the reward screen and the point; the save keeps stage 100.
+- `RS09_LIVE_SCENARIOS=wolfwhistleplay` (tests/live_world/wolf_whistle.rs): a fresh character plays the quest start
+  to finish with no `::setqueststage`: the story (10), the stairs' first cutscene through every FluffyDialogue line
+  (20), Pikkupstix (30), the dead body's wolf bones at 2853, 3473, the supplies and key (40), the trapdoor, two
+  spirit wolf pouches infused and ten howl scrolls made at the cellar obelisk (28716), the pouch and scroll shown
+  (50), the second cutscene with the wolf summoned and its Howl on the wolpertinger (one scroll taken, 60), and the
+  finish; the save keeps stage 100.
 - `RS09_LIVE_SCENARIOS=wolf_whistle_shop`: with the quest done, Pikkupstix's "Can I buy some Summoning supplies?"
   opens his shop (620).
-- The `summoning` scenario's training room part: the trapdoor locked and the stairs' cutscene refused at stage 10;
+- The `summoning` scenario's training room part: the trapdoor locked at stage 10;
   at stage 40 the trapdoor opened with the key, the climb to the obelisk cellar and back, and the trapdoor closed.
 
 Both quest scenarios use the runner's `configs` rows, since WolfWhistle overrides `getConfig`. Logging in sends
@@ -87,12 +105,15 @@ varp 1178 natively, so the login-tick comparison counts 61 native quest tab entr
 
 - Run `suite::content_dialogues::taverley::pikkupstix_dialogue`, `cargo xtask pikkupstix-dialogue-oracle --check`,
   `suite::quests::` and `cargo xtask quests-oracle --check`, `suite::summoning::` and `cargo xtask
-  summoning-oracle --check` for the training room, and the live_world `wolf_whistle`, `wolf_whistle_shop` and
-  `summoning` scenarios. Preserve the 2,058 Pikkupstix cases, the quests corpus's 8,085 and the summoning corpus's
+  summoning-oracle --check` for the training room, and the live_world `wolf_whistle`, `wolf_whistle_shop`,
+  `wolfwhistleplay` and `summoning` scenarios. Preserve the 2,058 Pikkupstix cases, the quests corpus's 8,085 and the summoning corpus's
   1,989.
 - Keep each stage's call order: the stage set before the supplies are given (30), the key checked in the inventory,
   then the bank, then the attribute (40), the supplies' `taken-summoning-supplies` set before each item (50), and
   `end()` before `finish` (60). The dialogue reads `getStage` again for each test, as the original does.
 - `WolfWhistle.getConfig` reads varp 1178 itself; keep its completion values (32989, 28893) and the open bit.
-- The cutscene start and stop stay refusals by name until the activity framework is installed; never advance a
-  stage in their place.
+- FluffyCutscene and FluffyDialogue: run `suite::fluffy_cutscene::`, `cargo xtask fluffy-cutscene-oracle --check`
+  (preserve the 232 cases and 4,594 operations), `suite::activities::`, `suite::familiars::` and the live_world
+  `wolfwhistleplay` scenario. Keep FluffyDialogue's `close()` as the plugin's (the interpreter keeps the dialogue),
+  `quest` assigned only once `open` gets past the cast of `args[0]` (`handle` fails as a null `quest` before),
+  the pulses' checked nodes (`player, fluffy` and `player, fluffy, wolf`), and the Howl taking no scroll itself.

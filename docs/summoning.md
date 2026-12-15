@@ -51,9 +51,10 @@
   unsaved; 28653's "climb-down" at stage 50 stops a running cutscene
   instead of climbing; "climb-down" and "climb" answer false away from
   2927, 3444 and 2209, 5349; the search reads `hasSpaceFor` before
-  `containsItem` and adds the bones only when none are held. Keep the
-  refusals of `ActivityManager.start("fluffy cutscene")` and
-  `CutscenePlugin.stop` by name until the activity framework is installed.
+  `containsItem` and adds the bones only when none are held. The stairs'
+  `ActivityManager.start("fluffy cutscene")` and the ladder's
+  `CutscenePlugin.stop` run the live FluffyCutscene (docs/wolf-whistle.md
+  has its rules).
 - Pets (`world/summoning/pets.rs`, FamiliarFeedPlugin and
   FamiliarItemOptionPlugin; live binding `world/live/familiars/pets.rs`):
   keep `FEED_FOODS` and `FEED_NPCS` the original's arrays in order (60 and
@@ -337,7 +338,7 @@
 | `SummoningPouch` (slot, pouch, level, create experience, items; `forSlot`, `get`) and `SummoningScroll` (`forId`, `forItemId`, `forPouch`) | `data` (the familiar members of `SummoningPouch.get` stay in `live/familiars/pouches.rs`) |
 | `familiar/BurdenInterfacePlugin` (665 and 671) | `burden::handle`, `burden::input` |
 | `CS2Mapping.load` | `live::items::summoning::decode_cs2` (no corpus) |
-| `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene` not ported) |
+| `SummoningTrainingRoom` (`newInstance`'s seven handler keys, `handle`) | `training_room::OPTIONS`, `training_room::handle` (`FluffyCutscene`: `fluffy`, docs/wolf-whistle.md) |
 | `familiar/FamiliarFeedPlugin` (`newInstance`, `handle`) | `pets::FEED_FOODS`, `pets::FEED_NPCS`, `pets::feed` |
 | `familiar/FamiliarItemOptionPlugin` (`newInstance`, `handle`) | `pets::register_item_options`, `pets::item_option` |
 | `pet/IncubatorEgg`, `pet/IncubatorTimer` (`parse`, `save`, `onRegister`, `run`, the companion), `pet/IncubatorHandler` | `incubator::Egg`, `incubator::Incubator`, `incubator::{egg_for, register_egg, remove_egg, varbit_for_region}`, `incubator::{inspect, take_egg, egg_on_incubator}` |
@@ -420,10 +421,11 @@ The training room is live (`SceneryPlugin::TrainingRoom`, installed by
 trapdoor at 2927, 3444 is object 4039, whose varp 1178 child is 28675 or
 28676): the quest stage is the save's Wolf Whistle stage, the climbs are the
 global handlers' `climbLadder` and `climb`. `ActivityManager.start("fluffy
-cutscene")` (the stairs at stages 10 and 50) is refused by name; nothing sets
-"in-cutscene" here, so the ladder's `stop` is unreachable. The live_world
-`summoning` scenario's training room part: at stage 10 the trapdoor is
-locked and the stairs' cutscene is refused (the player stays downstairs); at
+cutscene")` (the stairs at stages 10 and 50) starts FluffyCutscene through
+the activity framework installed live (docs/wolf-whistle.md, played by the
+live_world `wolfwhistleplay` scenario); its "in-cutscene" makes the ladder's
+`stop` reachable. The live_world `summoning` scenario's training room part:
+at stage 10 the trapdoor is locked; at
 stage 40 "Open" takes the key and sets 1178 to 4101, "Climb-down" reaches the
 obelisk cellar at 2209, 5348, the cellar ladder climbs back to 2926, 3444 and
 "Close" sets 1178 to 2053. Pikkupstix and the quest are docs/wolf-whistle.md.
@@ -964,9 +966,7 @@ hit, and
 
 ## Not ported
 
-Here: `FluffyCutscene` and its `FluffyDialogue` (the wolpertinger cutscenes
-of Wolf Whistle's stages 10 and 50; the activity and cutscene frameworks are
-not installed in the live world, docs/activities.md), and every familiar class but the seventy-seven of `specials`
+Here: every familiar class but the seventy-seven of `specials`
 (summoning a pouch without a class, the phoenix's, answers `Invalid
 familiar`; `SpiritPengatriceNPC` is not `@Initializable` and is never
 scanned). Of the seventy-seven, the "Interact" dialogues other than the compost
@@ -976,11 +976,7 @@ titan's, the kyatt's, the graahk's, `BeaverDialogue`, the macaw's
 `KittenInteractDialogue` is there too, and the carved evil turnip listener
 is docs/carved-evil-turnip-listener.md) are every familiar dialogue the
 pinned source has; an "Interact" with no dialogue opens nothing, as there.
-Of the eleven combat classes: the Wolf Whistle cutscene branches
-(`SpiritWolfNPC`'s `init`, `startFollowing`, `call`, `getSpawnLocation` and
-Howl's cutscene branch; "in-cutscene" is never set in this world: the
-cutscene's `stop` and the "wolf-dial" dialogue are refused by name),
-`MinotaurFamiliarNPC.fireEvent`, and a special on an
+Of the eleven combat classes: `MinotaurFamiliarNPC.fireEvent`, and a special on an
 inventory item for a class other than the four item classes (refused by
 name: the original runs those classes' bodies with an item node, most
 failing their entity cast). The minotaurs'

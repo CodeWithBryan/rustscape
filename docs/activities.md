@@ -31,8 +31,12 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   Host service with no default (the host is the zones and dynamic_region
   host); PlayerCamera and the ContentAPI dialogue functions are services;
   pulses dispatch by identity through activities::Pulses. Content
-  activities and cutscenes are Content/Script implementations, none ported;
-  nothing installs the framework in `--world`.
+  activities and cutscenes are Content/Script implementations;
+  `Content::end` is overridable (FluffyCutscene's `end()` calls
+  `plugin::end_base` first, as `super.end()`). The framework is installed in
+  `--world` for FluffyCutscene only (world/live/activities.rs): changes to
+  it also run the `fluffy-cutscene` suite and oracle and the live_world
+  `wolfwhistleplay` scenario.
 
 ## Overview
 
@@ -185,21 +189,27 @@ NPC map's growth threshold, the death hook's unhook); all fourteen fail it
 
 ## Not ported or not joined
 
-- Nothing installs the framework in `rs09-server --world`, and no content
-  activity or cutscene is ported. Installing means: the live host implements
-  `activities::Host` (it already is the zones host; it must become
-  `dynamic_region::Host`, see docs/dynamic-regions.md), answers
-  `create_instance` with `dynamic_region::create` on its scene, the minimap
-  with `dynamic_scene::minimap_state`, the tab, overlay and close services
-  with `world/interfaces` (`remove_tabs`, `restore_tabs`,
-  `open_default_tabs`, `open_overlay`, `close_overlay`, `close`), attributes
-  with the canonical player's attribute store, AntiMacro with
-  `timers::content::antimacro::{pause, unpause}`, the dialogue services with
-  `world/dialogue` (an added action runs `cutscene::run_continue`), the
-  logout listener map with `cutscene::logout_listener`, the SelfDeath event
-  with `cutscene::death_hook`; its `pulses::Context::pulse`/`stop` dispatch
-  `activities::run_pulse`/`stop_pulse` and it calls `Pulses::sweep`; the
-  start-up registers content activities through `manager::register`.
+- The framework is installed in `rs09-server --world` for one content
+  activity, `FluffyCutscene` (Wolf Whistle, docs/wolf-whistle.md), registered
+  by the training room's `newInstance` (`Live::register_fluffy`). The live
+  host (`world/live/activities.rs`) implements `activities::Host`:
+  `create_instance` is `dynamic_region::create` on the live scene (the
+  template's NPCs read before the build and copied with
+  `NPC.create(id, location, direction)` right after it), the minimap, tabs,
+  overlay and close go through `world/interfaces`, attributes through the
+  canonical player's store; framework pulses go to the driver's pulser
+  (`region_activity::Host::submit_pulse` now submits them) and run through
+  `activities::run_pulse`/`stop_pulse` with `Pulses::sweep` after each run.
+  `ActivityManager.start` is reached through `Live::activity_start` (the
+  falconry binding's entry, which hands "fluffy cutscene" on).
+- Refused by name in the live world (no content reaches them): the Kotlin
+  `Cutscene` utility's services (`Cutscene.move`, `addNPC`, `getObject`,
+  PlayerCamera, the ContentAPI dialogue functions, `DialogueInterpreter.addAction`,
+  AntiMacro, the SelfDeath hook, the logout listener), `LOG_CUTSCENE`,
+  `DynamicRegion.create(ZoneBorders)` and an NPC's `setSpawnLocation`; an
+  NPC's safe-zone and safe-respawn writes are skipped by name (only a
+  player's death reads them). No other content activity is registered:
+  every other `ActivityManager.start` name is refused as before.
 - PlayerCamera and the ContentAPI dialogue functions belong to the
   ContentAPI port (core/api); here they are services. CameraViewPacket
   itself is native (world/command_packets.rs).

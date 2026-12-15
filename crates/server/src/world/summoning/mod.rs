@@ -9,10 +9,12 @@
 //!
 //! Differential corpus: `fixtures/summoning` (oracle/summoning), replayed by
 //! `tests/summoning.rs`. See docs/summoning.md.
+pub mod bogrog;
 pub mod burden;
 pub mod creation;
 pub mod data;
 pub mod dialogues;
+pub mod fluffy;
 pub mod incubator;
 pub mod pets;
 pub mod specials;

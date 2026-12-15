@@ -517,7 +517,8 @@ impl<H: Host> Familiar<H> {
     /// `init()`: `init(getSpawnLocation(), true)`.
     pub fn init(&self, host: &mut H) -> Result<()> {
         let loc = self.spawn_location(host)?;
-        self.init_at(host, loc, true)
+        self.init_at(host, loc, true)?;
+        host.init_after(self)
     }
 
     /// `handleTickActions()`, the class's (a pet's is its own).
@@ -1056,6 +1057,9 @@ impl<H: Host> Familiar<H> {
     /// `call()`: teleport next to the owner (hidden in a follower-free
     /// zone); false when there is no room.
     pub fn call(&self, host: &mut H) -> Result<bool> {
+        if let Some(answer) = host.call_override(self)? {
+            return Ok(answer);
+        }
         let Some(destination) = self.spawn_location(host)? else {
             return Ok(false);
         };
@@ -1095,6 +1099,9 @@ impl<H: Host> Familiar<H> {
 
     /// `getSpawnLocation()`.
     pub fn spawn_location(&self, host: &mut H) -> Result<Option<Loc>> {
+        if let Some(answer) = host.spawn_location_override(self)? {
+            return Ok(answer);
+        }
         let owner = self.owner_or_null()?;
         host.spawn_location(&owner, &self.npc())
     }

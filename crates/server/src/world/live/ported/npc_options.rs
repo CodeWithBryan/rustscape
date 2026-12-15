@@ -188,6 +188,21 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        if class == crate::world::dungeon_entrances::Class::Saniboch.class() {
+            // SanibochPlugin's "pay" (super::super::items::dungeon_entrances):
+            // the dialogue at stage 35, then false.
+            match self.saniboch_pay(&p) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self
+                        .inner
+                        .message(&p, crate::world::legacy_interaction::NOTHING);
+                }
+                Err(e) => self.inner.log_line(format!("SanibochPlugin failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         if class == super::super::slayer::REWARDS_MASTER_CLASS {
             // SlayerMasterPlugin (super::super::slayer): always true.
             if let Err(e) = self.slayer_master_rewards(&p) {

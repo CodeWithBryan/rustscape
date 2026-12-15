@@ -1882,6 +1882,10 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.agility_pulse_stop(pulse) {
             return result.map_err(fail);
         }
+        // The activity framework's pulses (super::activities).
+        if let Some(result) = self.activity_pulse_stop(pulse) {
+            return result.map_err(fail);
+        }
         pulses::stop_base(pulse);
         Ok(())
     }
@@ -1912,6 +1916,11 @@ impl driver::Host<P> for Live {
             }
             // SystemUpdate's pulse (super::system).
             if let Some(result) = self.system_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The activity framework's and the cutscenes' pulses
+            // (super::activities).
+            if let Some(result) = self.activity_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // Combat pulses, impact pulses and death tasks (super::combat).
@@ -2075,6 +2084,11 @@ impl driver::Host<P> for Live {
             }
             // ArmourSuitNPC's pulses (super::items::region_access).
             if let Some(result) = self.access_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // KalphiteEntranceHandler's teleport pulse
+            // (super::items::dungeon_entrances).
+            if let Some(result) = self.dungeon_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // The Warriors' Guild's pulses (super::items::warriors_guild).

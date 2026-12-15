@@ -541,6 +541,25 @@ pub trait Host: Sized {
     fn start_following_override(&mut self, _familiar: &Familiar<Self>) -> Result<bool> {
         Ok(false)
     }
+    /// The class's `getSpawnLocation()` override (SpiritWolfNPC's during
+    /// the Wolf Whistle cutscene): `Some` with its answer when it returns
+    /// before the base body.
+    fn spawn_location_override(
+        &mut self,
+        _familiar: &Familiar<Self>,
+    ) -> Result<Option<Option<Loc>>> {
+        Ok(None)
+    }
+    /// The class's `call()` override (SpiritWolfNPC's during the cutscene):
+    /// `Some` with its answer when it returns before the base body.
+    fn call_override(&mut self, _familiar: &Familiar<Self>) -> Result<Option<bool>> {
+        Ok(None)
+    }
+    /// What the class's `init()` override does after `super.init()`
+    /// (SpiritWolfNPC's during the cutscene); nothing unless it overrides it.
+    fn init_after(&mut self, _familiar: &Familiar<Self>) -> Result<()> {
+        Ok(())
+    }
     /// The class's `isAllowed(owner, item)` override before it calls
     /// `BurdenBeast`'s (false refuses). No class of this corpus has one.
     fn allowed_override(
