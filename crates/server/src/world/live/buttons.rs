@@ -362,6 +362,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .ranging_warning_button(&Self::p(p), b.button)
                 .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
+        // FOGRewardsInterface on 732 (super::items::fist_of_guthix).
+        if plugin
+            .value::<super::items::fist_of_guthix::RewardsPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .fog_rewards_button(&Self::p(p), b.opcode, b.button)
+                .map_err(interfaces::Error::Binding);
+        }
         // FurClothingInterface on 477 (super::items::skill_items).
         if plugin
             .value::<super::items::skill_items::FurPlugin>()

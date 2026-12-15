@@ -458,6 +458,8 @@ impl World {
             } => json!({"paused": paused, "nextRandom": next_random}),
             // Not one of this corpus's timers (docs/shooting-stars.md).
             State::StarBonus { ticks_left } => json!({"ticksLeft": ticks_left}),
+            // Not one of this corpus's timers (docs/all-fired-up.md).
+            State::Afu { burn } => json!({"burnTicks": burn.to_vec()}),
         }
     }
 

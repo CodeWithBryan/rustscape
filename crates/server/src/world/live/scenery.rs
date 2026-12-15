@@ -703,13 +703,21 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
         );
         Ok(false)
     }
-    fn scenery_plugin(&mut self, _: &mut State, _: Node, object: &Handle) -> Result<bool> {
+    fn scenery_plugin(&mut self, _: &mut State, player: Node, object: &Handle) -> Result<bool> {
         // PluginInteractionManager.handle: a content plugin the original
         // registers for this object (crate::world::door_claims, from the
         // booted original) is asked before the option handler and its walk,
         // whatever the option; it is not ported, so the click is refused
         // here, before any walk.
         let id = object.read().id;
+        // FogInteractionHandler's ladders: its handle (the ClimbPulse) runs
+        // with the whole world right after this call and answers true
+        // (super::items::fist_of_guthix).
+        if self.walk.fog_ladders && crate::world::fist_of_guthix::LADDERS.contains(&id) {
+            self.deferred
+                .push(super::walk::Deferred::FogLadder(player, object.clone()));
+            return Ok(true);
+        }
         if let Some(owner) = crate::world::door_claims::plugin(id) {
             return Err(Error::Binding(format!(
                 "not ported in the live world: PluginInteractionManager's {owner} for scenery {id}"

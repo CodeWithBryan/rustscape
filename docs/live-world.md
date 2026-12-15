@@ -2019,6 +2019,22 @@ reach with `dev = false`.
   MageArenaPlugin's statues, pools and capes, the "mage arena" zone, the
   three dialogues and the Kolodion fight (KolodionSession, KolodionNPC with
   its swing handler); MageArenaNPC is not bound (live_world `magearena`).
+  All Fired Up's beacon network is installed (`items/all_fired_up.rs` over
+  `world/all_fired_up.rs`, docs/all-fired-up.md "Live world"; the library
+  is replayed against `fixtures/all-fired-up`, the live binding is not):
+  the beacons' "add-logs" and "light" with their queued scripts, the
+  AFUTimer (`timers::content::Kind::AfuTimer`), the windbreaks' "repair",
+  the rocks' "climb", BeaconTenderDialogue and KingRoaldDialogue with
+  KingRoaldAFUMiniDialogue. Refused by name: the quest files King Roald
+  opens (KingRoaldAFUDialogue, KingRoaldArravDialogue,
+  KingRoaldPIPDialogue) (live_world `allfiredup`).
+  Fist of Guthix's ladders and rewards are installed
+  (`items/fist_of_guthix.rs` over `world/fist_of_guthix.rs`,
+  docs/fist-of-guthix.md "Live world"; the library is replayed against
+  `fixtures/fist-of-guthix`, the live binding is not): FogInteractionHandler
+  (30204, 30203 with its ClimbPulse), FOGRewardsInterface (732) and
+  ReggieDialogue (7601). The game (FOGActivityPlugin) is not registered by
+  the original and is not installed (live_world `fistofguthix`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM
