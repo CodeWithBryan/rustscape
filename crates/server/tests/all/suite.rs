@@ -238,6 +238,9 @@ pub mod global_items;
 #[path = "../global_items2.rs"]
 pub mod global_items2;
 
+#[path = "../gnome_restaurant.rs"]
+pub mod gnome_restaurant;
+
 #[path = "../grand_exchange.rs"]
 pub mod grand_exchange;
 
