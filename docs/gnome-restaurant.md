@@ -65,6 +65,10 @@ thread; the ComponentPlugins' `open` runs in this binding's interface opener (th
 not from the interfaces' context; a pulse whose player left stops; `setAttribute`'s AttributeSetEvent is not
 dispatched.
 
+Dialogue explorer: `crates/headless/explore/gnome-restaurant.toml` (Aluft Gianne Snr at the tutorial stages and
+with the tutorial done, Aluft Gianne Jr before and after the tutorial starts, Blurberry at the fruit blast stages and
+after the tutorial; 12 targets, 13 paths, all ok).
+
 live_world `gnomerestaurant`: `gcdeliver` (the tutorial done, nine points, every job item held) takes an easy
 job from Aluft Gianne Snr, checks it on the Aluft Aloft box, is teleported (`::tele`) to the job's gnome and
 delivers: "Thank you!", the item taken, the coin tip, the food delivery token with its message, the token's
