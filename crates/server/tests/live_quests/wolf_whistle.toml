@@ -2,11 +2,10 @@
 # in his house in Taverley and starts the quest (stage 10), hears the reminder, then, from stage
 # 30 (`set`), hands over the two wolf bones and gets the supplies and the trapdoor key (40),
 # shows the spirit wolf pouch and howl scroll (50), and, from stage 60 (`set`), hears the rest and
-# finishes with the reward screen and the point. Stages 10 -> 20 and 50 -> 60 are FluffyCutscene's,
-# and the activity framework is not installed in --world (docs/activities.md): climbing the stairs
-# at those stages is refused by name (the `summoning` scenario's training room part), so the
-# scenario sets them. The bones, pouch and scroll come with the character; the pouch and scroll
-# are made at the obelisk in the `summoning` scenario.
+# finishes with the reward screen and the point. Stages 10 -> 20 and 50 -> 60 are FluffyCutscene's;
+# this dialogue scenario sets them, and the `wolfwhistleplay` live_world scenario plays them
+# (tests/live_world/wolf_whistle.rs). The bones, pouch and scroll come with the character; the pouch
+# and scroll are made at the obelisk in the `summoning` scenario.
 quest = "WOLF_WHISTLE"
 npc = 6971
 at = [2925, 3443, 0]

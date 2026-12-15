@@ -52,6 +52,9 @@ pub mod barcrawl;
 #[path = "../blast_furnace.rs"]
 pub mod blast_furnace;
 
+#[path = "../bogrog.rs"]
+pub mod bogrog;
+
 #[path = "../books.rs"]
 pub mod books;
 
@@ -231,6 +234,9 @@ pub mod fist_of_guthix;
 
 #[path = "../fletching.rs"]
 pub mod fletching;
+
+#[path = "../fluffy_cutscene.rs"]
+pub mod fluffy_cutscene;
 
 #[path = "../force_movement.rs"]
 pub mod force_movement;

@@ -82,6 +82,10 @@ pub trait Content<H: Host>: Send + Sync + 'static {
     fn open(&self, _host: &mut H, _core: &Arc<Core<H>>) -> Result<()> {
         Ok(())
     }
+    /// CutscenePlugin.end(): [`end_base`] (FluffyCutscene overrides it).
+    fn end(&self, host: &mut H, core: &Arc<Core<H>>) -> Result<()> {
+        end_base(host, core)
+    }
     /// CutscenePlugin.fade(): nothing.
     fn fade(&self, _host: &mut H, _core: &Arc<Core<H>>) -> Result<()> {
         Ok(())
@@ -660,10 +664,14 @@ pub fn unpause<H: Host>(host: &mut H, core: &Arc<Core<H>>) -> Result<()> {
 fn player_of<H: Host>(core: &Arc<Core<H>>) -> Result<NodeHandle> {
     core.player().ok_or(Error::Null)
 }
-/// `end()`: every NPC of the instance cleared (planes 0 to 3, each list
-/// assembled first), the minimap back to 0, the tabs restored, the player
-/// unlocked and the walking queue reset.
+/// `end()`, a virtual call: the content's override, else [`end_base`].
 pub fn end<H: Host>(host: &mut H, core: &Arc<Core<H>>) -> Result<()> {
+    core.content.end(host, core)
+}
+/// CutscenePlugin.end(): every NPC of the instance cleared (planes 0 to 3,
+/// each list assembled first), the minimap back to 0, the tabs restored,
+/// the player unlocked and the walking queue reset.
+pub fn end_base<H: Host>(host: &mut H, core: &Arc<Core<H>>) -> Result<()> {
     if let Some(region) = core.region() {
         for z in 0..dynamic_region::PLANES {
             for npc in dynamic_region::assemble_npc_list(&region, z)? {

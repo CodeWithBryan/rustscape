@@ -89,7 +89,9 @@ impl<H: content::Host> PluginBody<H> for SanibochDialogue {
         }
         Ok(true)
     }
-    fn handle(&self, host: &mut H, this: &Plugin<H>, _interface: i32, button: i32) -> Result<bool> {
+    // The original passes interfaceId on unchanged to its own handle call.
+    #[allow(clippy::only_used_in_recursion)]
+    fn handle(&self, host: &mut H, this: &Plugin<H>, interface: i32, button: i32) -> Result<bool> {
         match this.stage() {
             0 => {
                 options(
@@ -271,7 +273,7 @@ impl<H: content::Host> PluginBody<H> for SanibochDialogue {
                         this.set_stage(36);
                     } else {
                         this.set_stage(12);
-                        self.handle(host, this, _interface, 1)?;
+                        self.handle(host, this, interface, 1)?;
                     }
                 }
             }

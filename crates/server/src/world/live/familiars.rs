@@ -452,9 +452,6 @@ fn construct_class(
     let Class::Content(content) = class else {
         return Err(Error::Binding("Pet has no construct(owner, id)".into()));
     };
-    // SpiritWolfNPC also reads the owner's "in-cutscene" attribute (the
-    // Wolf Whistle cutscene, not ported: never set here), so its cutscene
-    // branches of init, startFollowing, call and getSpawnLocation never run.
     let c = content.construction();
     let spec = Spec {
         attack_style: c.attack_style,
@@ -470,7 +467,20 @@ fn construct_class(
         (None, Some(container_size)) => Shape::Burden { container_size },
         (None, None) => Shape::Plain,
     };
+    // SpiritWolfNPC's constructor: `cutscene = owner.getAttribute("in-cutscene",
+    // null)`, which its init, startFollowing, call, getSpawnLocation and
+    // specialMove read (super::activities keeps it by the familiar's NPC).
+    let cutscene = match (&owner, content) {
+        (Some(o), sp::Class::SpiritWolf) => host.in_cutscene_of(o),
+        _ => None,
+    };
     let familiar = Familiar::new(host, class, owner, spec, shape)?;
+    if let Some(cutscene) = cutscene {
+        host.round
+            .activities
+            .wolves
+            .insert(familiar.npc().node(), cutscene);
+    }
     for (skill_id, bonus) in c.boosts {
         familiar.add_boost(fm::SkillBonus {
             skill: skill_id,
@@ -798,17 +808,11 @@ impl Live {
 
     /// SummonFamiliarPlugin.handle(player, item, "summon").
     pub fn summon_option(&mut self, p: &P, item: Item) -> Result<bool> {
-        // QuestRepository.isComplete(WOLF_WHISTLE): the stage the save holds
-        // (no quest class is registered; nothing in this world advances it).
+        // QuestRepository.isComplete(WOLF_WHISTLE): the stage the save holds.
         let complete = self.wolf_whistle_stage(p)? >= 100;
-        if !complete && self.inner.attribute(p.node(), "in-cutscene").is_some() {
-            // `getAttribute("in-cutscene", null) != null`: only the Wolf
-            // Whistle cutscene sets it, and cutscenes are not ported.
-            return refuse(
-                "SummonFamiliarPlugin inside a cutscene (the in-cutscene attribute: cutscenes are not ported)",
-            );
-        }
-        if !complete {
+        // `getAttribute("in-cutscene", null) == null`: FluffyCutscene sets
+        // it (super::activities), so the spirit wolf can be summoned there.
+        if !complete && !self.has_in_cutscene(p) {
             fm::Host::packet_message(
                 self,
                 p,
@@ -2239,6 +2243,10 @@ impl fm::Host for Live {
         sp::special_move(&mut host, class, special.node.as_ref()).map_err(specials::to_framework)
     }
     fn start_following_override(&mut self, familiar: &Familiar<Self>) -> Result<bool> {
+        // SpiritWolfNPC.startFollowing: nothing during the cutscene.
+        if self.wolf_cutscene_base(familiar.npc().node()).is_some() {
+            return Ok(true);
+        }
         // BeaverNPC.startFollowing: nothing while it multi-chops.
         let Class::Content(class) = familiar.class() else {
             return Ok(false);
@@ -2247,6 +2255,43 @@ impl fm::Host for Live {
             class,
             familiar.class_field(sp::scenery::MULTI_CHOP),
         ))
+    }
+    fn spawn_location_override(
+        &mut self,
+        familiar: &Familiar<Self>,
+    ) -> Result<Option<Option<Loc>>> {
+        // SpiritWolfNPC.getSpawnLocation: cutscene.getBase().transform(44, 52, 1).
+        Ok(match self.wolf_cutscene_base(familiar.npc().node()) {
+            None => None,
+            Some(base) => {
+                let base = base.ok_or(Error::Null)?;
+                Some(Some(crate::world::summoning::fluffy::transform(
+                    base, 44, 52, 1,
+                )))
+            }
+        })
+    }
+    fn call_override(&mut self, familiar: &Familiar<Self>) -> Result<Option<bool>> {
+        // SpiritWolfNPC.call: true during the cutscene.
+        Ok(self.wolf_cutscene_base(familiar.npc().node()).map(|_| true))
+    }
+    fn init_after(&mut self, familiar: &Familiar<Self>) -> Result<()> {
+        // SpiritWolfNPC.init: during the cutscene, the teleport location
+        // and the facing.
+        let Some(base) = self.wolf_cutscene_base(familiar.npc().node()) else {
+            return Ok(());
+        };
+        let base = base.ok_or(Error::Null)?;
+        let npc = familiar.npc();
+        let at = crate::world::summoning::fluffy::transform(base, 44, 52, 1);
+        fm::Host::set_teleport_location(self, &npc, at)?;
+        let [x, y, z] = crate::world::summoning::fluffy::transform(base, 42, 53, 1);
+        self.npc_face_location(
+            npc.node(),
+            Some(crate::world::doors::Location::new(x, y, z)),
+        )
+        .map(|_| ())
+        .map_err(bind)
     }
     fn ids(&mut self, familiar: &Familiar<Self>) -> Result<Vec<i32>> {
         match familiar.class() {
