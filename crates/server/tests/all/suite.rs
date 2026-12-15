@@ -538,6 +538,9 @@ pub mod settings;
 #[path = "../shared_ownership.rs"]
 pub mod shared_ownership;
 
+#[path = "../ships.rs"]
+pub mod ships;
+
 #[path = "../shooting_star.rs"]
 pub mod shooting_star;
 
