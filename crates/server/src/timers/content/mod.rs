@@ -59,6 +59,11 @@ pub enum Kind {
     /// `PersistTimer(1, "shootingstar:bonus")`), registered by
     /// [`register_content`].
     StarBonus,
+    /// `content.minigame.allfiredup.AFUTimer` (the burning beacons'
+    /// `PersistTimer(1, "AFU timer", isSoft = true)`), registered by
+    /// [`register_content`]; its run is the host's
+    /// ([`Host::afu_timer_run`], `world::all_fired_up::timer_run`).
+    AfuTimer,
     /// `content.minigame.blastfurnace.BFTempEntranceTimer`
     /// (`PersistTimer(1000, "bf-tempentrance")`), registered by
     /// [`register_content`].
@@ -68,7 +73,7 @@ pub enum Kind {
 impl Kind {
     /// The content timers beyond [`Kind::ALL`] these bindings run, by class
     /// name.
-    pub const CONTENT: [(Self, &'static str); 3] = [
+    pub const CONTENT: [(Self, &'static str); 4] = [
         (
             Self::SpellCharge,
             "content.global.skill.magic.modern.SpellCharge",
@@ -77,6 +82,7 @@ impl Kind {
             Self::StarBonus,
             "content.global.activity.shootingstar.StarBonus",
         ),
+        (Self::AfuTimer, "content.minigame.allfiredup.AFUTimer"),
         (
             Self::BlastEntrance,
             "content.minigame.blastfurnace.BFTempEntranceTimer",
@@ -119,6 +125,7 @@ impl Kind {
             Self::Teleblock => "Teleblock",
             Self::SpellCharge => "SpellCharge",
             Self::StarBonus => "StarBonus",
+            Self::AfuTimer => "AFUTimer",
             Self::BlastEntrance => "BFTempEntranceTimer",
         }
     }
@@ -142,6 +149,7 @@ impl Kind {
             Self::Teleblock => "teleblock",
             Self::SpellCharge => "magic:spellcharge",
             Self::StarBonus => "shootingstar:bonus",
+            Self::AfuTimer => "AFU timer",
             Self::BlastEntrance => "bf-tempentrance",
         }
     }
@@ -179,6 +187,8 @@ impl Kind {
             SpellCharge => (700, false, false, false),
             // PersistTimer(1, "shootingstar:bonus").
             StarBonus => (1, false, false, false),
+            // PersistTimer(1, "AFU timer", isSoft = true).
+            AfuTimer => (1, true, false, false),
             // PersistTimer(BlastConsts.FEE_ENTRANCE_DURATION = 1000, ..).
             BlastEntrance => (1000, false, false, false),
         };
@@ -228,6 +238,8 @@ pub enum State<E, R> {
     },
     /// StarBonus's `ticksLeft`.
     StarBonus { ticks_left: i32 },
+    /// AFUTimer's `burnTicks`.
+    Afu { burn: [i32; 14] },
 }
 
 impl<E, R> State<E, R> {
@@ -258,6 +270,7 @@ impl<E, R> State<E, R> {
                 next_random: None,
             },
             Kind::StarBonus => Self::StarBonus { ticks_left: 1500 },
+            Kind::AfuTimer => Self::Afu { burn: [0; 14] },
             _ => Self::None,
         }
     }
@@ -497,6 +510,11 @@ pub trait Host {
     fn exception(&mut self, error: &Error) -> Result<()>;
     /// `sendMessage(player, text)`.
     fn send_message(&mut self, player: &Self::Entity, text: &str) -> Result<()>;
+    /// `AFUTimer.run(player)` past its player check: the burning beacons'
+    /// counters one tick down (`world::all_fired_up::timer_run`).
+    fn afu_timer_run(&mut self, _player: &Self::Entity, _burn: &mut [i32; 14]) -> Result<bool> {
+        Err(binding("AFUTimer.run: no beacon host"))
+    }
     /// `Player.debug(text)`.
     fn debug(&mut self, player: &Self::Entity, text: &str) -> Result<()>;
     /// `playAudio(player, id, delay, loops)` (no location, radius 8).
@@ -972,6 +990,7 @@ fn get_timer<E: Clone + Send + Sync + 'static, R: Send + Sync + 'static>(
         | Kind::SpellbookSwap
         | Kind::SpellCharge
         | Kind::StarBonus
+        | Kind::AfuTimer
         | Kind::BlastEntrance => {}
     }
     Ok(timer)
@@ -1145,6 +1164,28 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 })?;
                 Ok(ticks > 0)
             }
+            Kind::AfuTimer => {
+                // `if (entity !is Player)`: the error and the stop; a
+                // player's beacons tick down in the host
+                // (world::all_fired_up::timer_run).
+                if !self.is_player() {
+                    self.host
+                        .log(Level::Error, "How did a non-Player light an AFU beacon?")?;
+                    return Ok(false);
+                }
+                let mut burn = self.fields(timer, |s| match s {
+                    State::Afu { burn } => *burn,
+                    _ => [0; 14],
+                })?;
+                let entity = self.entity.clone();
+                let result = self.host.afu_timer_run(&entity, &mut burn);
+                self.fields(timer, |s| {
+                    if let State::Afu { burn: field } = s {
+                        *field = burn;
+                    }
+                })?;
+                result
+            }
         }
     }
     fn initial_delay(&mut self, timer: &Handle, _: &mut Manager, _: &mut S) -> Result<i32> {
@@ -1201,6 +1242,16 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 put(root, "healPerTick", Json::Text(per_tick.to_string()))
             }
             Kind::SkillRestore => Err(Error::Type),
+            Kind::AfuTimer => {
+                // `root["beacons"]`: the fourteen counters as numbers (no
+                // base save).
+                let burn = self.fields(timer, |s| match s {
+                    State::Afu { burn } => *burn,
+                    _ => [0; 14],
+                })?;
+                let array = Json::Array(burn.iter().map(|t| Json::Int(i64::from(*t))).collect());
+                put(root, "beacons", array)
+            }
             Kind::StarBonus => {
                 // `root["ticksLeft"] = ticksLeft.toString()` (no base save).
                 let ticks = self.fields(timer, |s| match s {
@@ -1263,6 +1314,24 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                 })
             }
             Kind::SkillRestore => Err(Error::Type),
+            Kind::AfuTimer => {
+                // `burnTicks[i] = beacons[i].toString().toInt()` for 0..13.
+                let beacons = match data.get("beacons") {
+                    Some(Json::Array(a)) => a.clone(),
+                    Some(_) => return Err(Error::Type),
+                    None => return Err(Error::Null),
+                };
+                let mut burn = [0; 14];
+                for (i, slot) in burn.iter_mut().enumerate() {
+                    let text = beacons.get(i).ok_or(Error::Index)?.text();
+                    *slot = rs09_game_core::java_string::parse_i32(&text).ok_or(Error::Number)?;
+                }
+                self.fields(timer, |s| {
+                    if let State::Afu { burn: field } = s {
+                        *field = burn;
+                    }
+                })
+            }
             Kind::StarBonus => {
                 // `ticksLeft = root["ticksLeft"].toString().toInt()`.
                 let value = integer(data, "ticksLeft")?;

@@ -42,6 +42,7 @@ use rs09_protocol::game::{ClientAction, Frame, updates};
 use std::collections::HashMap;
 
 pub mod agility;
+pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
 pub mod blast_furnace;
@@ -73,6 +74,7 @@ pub mod farming;
 pub mod firemaking;
 pub mod fishing;
 pub mod fishing_trawler;
+pub mod fist_of_guthix;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
@@ -2103,6 +2105,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
+        if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
+            return self.0.all_fired_up_on(*lambda, p, n).map_err(lerr);
         }
         // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
         if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {

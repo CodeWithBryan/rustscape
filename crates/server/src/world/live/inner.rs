@@ -132,6 +132,8 @@ pub struct WorldSettings {
     pub ms_secret_key: String,
     /// `GameWorld.settings.skillcape_perks`.
     pub skillcape_perks: bool,
+    /// `GameWorld.settings.allow_token_purchase` (Reggie's tokens).
+    pub allow_token_purchase: bool,
 }
 
 /// What the live hosts answer from.
