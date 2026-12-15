@@ -1,0 +1,6 @@
+# The Blast Furnace foreman (BlastFurnaceForemanDialogue,
+# docs/blast-furnace-foreman-dialogue.md), inside the Blast Furnace.
+[[target]]
+npc = 2553
+at = [1942, 4958, 0]
+reach = ["Splendid!", "Feel free to use the furnace.", "I can't let you use the furnace.", "go hang around"]

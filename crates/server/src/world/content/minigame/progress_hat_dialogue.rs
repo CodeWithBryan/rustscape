@@ -23,7 +23,7 @@ pub const NPC_3096: i32 = 3096;
 pub const PORT: content::Port = content::Port {
     class: "content.minigame.mta.ProgressHatDialogue",
     topic: "progress-hat-dialogue",
-    live: false,
+    live: true,
 };
 /// MageTrainingArenaPlugin's `newInstance` defines it (`ClassScanner.definePlugins`).
 pub const DEFINED_BY: &str = "content.minigame.mta.MageTrainingArenaPlugin";

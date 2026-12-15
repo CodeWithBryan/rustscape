@@ -64,12 +64,16 @@ pub enum Kind {
     /// [`register_content`]; its run is the host's
     /// ([`Host::afu_timer_run`], `world::all_fired_up::timer_run`).
     AfuTimer,
+    /// `content.minigame.blastfurnace.BFTempEntranceTimer`
+    /// (`PersistTimer(1000, "bf-tempentrance")`), registered by
+    /// [`register_content`].
+    BlastEntrance,
 }
 
 impl Kind {
     /// The content timers beyond [`Kind::ALL`] these bindings run, by class
     /// name.
-    pub const CONTENT: [(Self, &'static str); 3] = [
+    pub const CONTENT: [(Self, &'static str); 4] = [
         (
             Self::SpellCharge,
             "content.global.skill.magic.modern.SpellCharge",
@@ -79,6 +83,10 @@ impl Kind {
             "content.global.activity.shootingstar.StarBonus",
         ),
         (Self::AfuTimer, "content.minigame.allfiredup.AFUTimer"),
+        (
+            Self::BlastEntrance,
+            "content.minigame.blastfurnace.BFTempEntranceTimer",
+        ),
     ];
 
     pub const ALL: [Self; 14] = [
@@ -118,6 +126,7 @@ impl Kind {
             Self::SpellCharge => "SpellCharge",
             Self::StarBonus => "StarBonus",
             Self::AfuTimer => "AFUTimer",
+            Self::BlastEntrance => "BFTempEntranceTimer",
         }
     }
 
@@ -141,6 +150,7 @@ impl Kind {
             Self::SpellCharge => "magic:spellcharge",
             Self::StarBonus => "shootingstar:bonus",
             Self::AfuTimer => "AFU timer",
+            Self::BlastEntrance => "bf-tempentrance",
         }
     }
 
@@ -179,6 +189,8 @@ impl Kind {
             StarBonus => (1, false, false, false),
             // PersistTimer(1, "AFU timer", isSoft = true).
             AfuTimer => (1, true, false, false),
+            // PersistTimer(BlastConsts.FEE_ENTRANCE_DURATION = 1000, ..).
+            BlastEntrance => (1000, false, false, false),
         };
         let mut timer = Timer::new(
             interval,
@@ -473,6 +485,15 @@ pub trait Host {
 
     /// `GameWorld.ticks` (`getWorldTicks()`).
     fn ticks(&mut self) -> Result<i32>;
+    /// BFTempEntranceTimer's `run(entity)` of a player
+    /// (world::blast_furnace::timer_run): the world's, refused where the
+    /// furnace is not bound.
+    fn blast_entrance_run(&mut self, player: &Self::Entity) -> Result<()> {
+        let _ = player;
+        Err(Error::Binding(
+            "not ported: BFTempEntranceTimer.run outside the live world".into(),
+        ))
+    }
     /// `Player.hasModalOpen()`.
     fn modal_open(&mut self, player: &Self::Entity) -> Result<bool>;
     /// `entity.scripts.delay`.
@@ -969,7 +990,8 @@ fn get_timer<E: Clone + Send + Sync + 'static, R: Send + Sync + 'static>(
         | Kind::SpellbookSwap
         | Kind::SpellCharge
         | Kind::StarBonus
-        | Kind::AfuTimer => {}
+        | Kind::AfuTimer
+        | Kind::BlastEntrance => {}
     }
     Ok(timer)
 }
@@ -1101,6 +1123,16 @@ impl<S, H: Host> Context<S> for Natives<'_, H> {
                     self.host
                         .send_message(&entity, "Your magical charge fades away.")?;
                     self.host.play_audio(&entity, 1650, 0, 1)?;
+                }
+                Ok(false)
+            }
+            Kind::BlastEntrance => {
+                // `if (entity !is Player) return false`; the body (the
+                // teleport out of the furnace) is the world's
+                // (world::blast_furnace::timer_run); false.
+                if self.is_player() {
+                    let entity = self.entity.clone();
+                    self.host.blast_entrance_run(&entity)?;
                 }
                 Ok(false)
             }

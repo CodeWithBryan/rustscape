@@ -458,6 +458,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
+        blast: Default::default(),
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
@@ -528,6 +529,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             brim: Default::default(),
             hunter: Default::default(),
             mta_installed: false,
+            mta_theatres: Default::default(),
         },
         login_listeners: names("listeners.login"),
         logout_listeners: names("listeners.logout"),
@@ -678,6 +680,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // ShootingStarPlugin, StarSpriteDialogue and StarChartPlugin
     // (items::shooting_star).
     live.install_shooting_stars(constant_bool(&configuration, "SHOOTING_STAR_RING")?)?;
+    // BlastFurnace, BlastFurnaceListeners and
+    // BlastFurnaceInterfaceListener (items::blast_furnace).
+    live.install_blast_furnace()?;
     // The Warriors' Guild's rooms (items::warriors_guild).
     live.install_warriors_guild()?;
     live.round.runecrafting.formula_revision =

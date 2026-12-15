@@ -294,6 +294,29 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::MtaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    let call = (|| {
+                        let p = P(self
+                            .inner
+                            .state
+                            .retain_node(player)
+                            .map_err(|e| format!("{e:?}"))?);
+                        let (id, at) = {
+                            let g = item.read();
+                            let id = g.item.read().id();
+                            (id, g.location.as_ref().map(|l| l.coordinates()))
+                        };
+                        let at = at.ok_or("a ground item without a location")?;
+                        self.mta_handle(&p, id, at, true, &option)
+                            .map(|_| ())
+                            .map_err(|e| format!("{e:?}"))
+                    })();
+                    Some(call.map_err(interfaces::Error::Binding))
+                }
                 Deferred::HunterGround {
                     player,
                     item,
@@ -1936,6 +1959,15 @@ impl driver::Host<P> for Live {
             }
             // ArcheryCompetitionPulse (super::items::ranging_guild).
             if let Some(result) = self.ranging_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceListeners' pulses (super::items::blast_furnace).
+            if let Some(result) = self.blast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceForemanDialogue's flashing pulses
+            // (super::ported::blast_furnace_foreman_dialogue).
+            if let Some(result) = self.foreman_flash_body(pulse) {
                 return result.map_err(fail);
             }
             // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).

@@ -207,6 +207,8 @@ pub struct Inner {
     pub slayer: super::slayer::SlayerWorld,
     /// The players' barcrawl managers and pulses (super::barcrawl).
     pub barcrawl: super::barcrawl::BarcrawlWorld,
+    /// The Blast Furnace's statics and binding state (super::items::blast_furnace).
+    pub blast: super::items::blast_furnace::BlastWorld,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -460,6 +462,8 @@ impl Inner {
                 slayer: None,
                 barcrawl_hook: None,
                 barcrawl: None,
+                blast_hook: None,
+                blast: None,
             },
             failures: Vec::new(),
             farming,
@@ -490,7 +494,18 @@ impl Inner {
             slayer: self.slayer.managers.remove(&p.node()),
             barcrawl_hook: super::barcrawl::hook_index(),
             barcrawl: self.barcrawl.managers.remove(&p.node()),
+            // BlastFurnace's hook: the companion's `playerStates`, out for
+            // the call, with the player's uid.
+            blast_hook: super::items::blast_furnace::hook_index()
+                .filter(|_| self.blast.installed && !self.blast.busy),
+            blast: None,
         };
+        if rest.blast_hook.is_some()
+            && let Some(slot) = self.players.get(&p.node())
+        {
+            let states = std::mem::take(&mut self.blast.furnace.states);
+            rest.blast = Some((slot.uid, states));
+        }
         let had_slayer = rest.slayer.is_some();
         let had_barcrawl = rest.barcrawl.is_some();
         let clock = self.clock.clone();
@@ -523,6 +538,9 @@ impl Inner {
         }
         if let (true, Some(manager)) = (had_barcrawl, rest.barcrawl) {
             self.barcrawl.managers.insert(p.node(), manager);
+        }
+        if let Some((_, states)) = rest.blast {
+            self.blast.furnace.states = states;
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -632,6 +650,21 @@ impl interfaces::Context for Inner {
             }
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
+            }
+            // BlastFurnaceInterfaceListener's onOpen(28) and onOpen(30)
+            // (super::items::blast_furnace): run with the world right
+            // after the binding's openInterface returns.
+            if let Some(l) = callback.value::<super::items::blast_furnace::BlastIface>() {
+                use super::items::blast_furnace::BlastIface;
+                if matches!(*l, BlastIface::OpenBarStock | BlastIface::OpenGauge)
+                    && self.blast.opening
+                {
+                    return Ok(());
+                }
+                return Err(interfaces::Error::Binding(
+                    "not ported in the live world: a Blast Furnace onOpen outside its openInterface"
+                        .into(),
+                ));
             }
             // ImpBoxListener's onOpen(478) (super::items::imp_box).
             if callback
@@ -749,6 +782,16 @@ impl interfaces::Context for Inner {
                 let p = self.current()?;
                 let manager = self.canonical(&p).player.manager();
                 interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
+            }
+            // BlastFurnaceInterfaceListener's onClose(30)
+            // (super::items::blast_furnace): `pulseManager.clear()`, true.
+            if callback
+                .value::<super::items::blast_furnace::BlastIface>()
+                .is_some()
+            {
+                let p = self.current()?;
+                self.blast_close_gauge(p.node());
                 return Ok(true);
             }
             // NPCContactInterface's onClose(429) (super::npc_contact).
@@ -2247,6 +2290,17 @@ pub struct Rest {
     /// The same for BarcrawlManager (super::barcrawl).
     pub barcrawl_hook: Option<usize>,
     pub barcrawl: Option<crate::world::content::kandarin::barcrawl::Manager>,
+    /// The same for BlastFurnace: the player's uid and the companion's
+    /// `playerStates` (super::items::blast_furnace).
+    pub blast_hook: Option<usize>,
+    #[allow(clippy::type_complexity)]
+    pub blast: Option<(
+        i32,
+        std::collections::BTreeMap<
+            i32,
+            crate::world::blast_furnace::PlayerState<super::items::blast_furnace::Npc>,
+        >,
+    )>,
 }
 /// A BarcrawlManager save hook's exception.
 fn barcrawl_error(e: crate::world::content::kandarin::barcrawl::SaveError) -> save::Error {
@@ -2294,6 +2348,21 @@ impl Remaining for Rest {
             let manager = self.barcrawl.clone().unwrap_or_default();
             return manager.save(root).map_err(barcrawl_error);
         }
+        if Some(hook) == self.blast_hook {
+            // BlastFurnace.savePlayer: `save["bf-state"] = state.toJson()`
+            // when the player has a state.
+            let Some((uid, states)) = &self.blast else {
+                return Ok(());
+            };
+            if let Some(state) = states.get(uid) {
+                let json = super::items::blast_furnace::to_java(
+                    &crate::world::blast_furnace::state_json(state),
+                );
+                root.put(crate::world::blast_furnace::SAVE_KEY, json)
+                    .map_err(|_| save::Error::Type)?;
+            }
+            return Ok(());
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
@@ -2324,6 +2393,21 @@ impl Remaining for Rest {
             let mut scratch = crate::world::content::kandarin::barcrawl::Manager::default();
             let manager = self.barcrawl.as_mut().unwrap_or(&mut scratch);
             return manager.parse(root).map_err(barcrawl_error);
+        }
+        if Some(hook) == self.blast_hook {
+            // BlastFurnace.parsePlayer.
+            let Some((uid, states)) = &mut self.blast else {
+                return Ok(());
+            };
+            let data = super::items::blast_furnace::from_java(root);
+            return crate::world::blast_furnace::parse_states(states, *uid, &data).map_err(|e| {
+                match e {
+                    crate::world::blast_furnace::Error::Index => save::Error::Index,
+                    crate::world::blast_furnace::Error::Null => save::Error::Null,
+                    crate::world::blast_furnace::Error::NumberFormat => save::Error::Number,
+                    _ => save::Error::Type,
+                }
+            });
         }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");

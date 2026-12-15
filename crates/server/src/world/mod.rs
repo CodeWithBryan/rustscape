@@ -13,6 +13,7 @@ pub mod animation;
 pub mod api_utils;
 pub mod appearance;
 pub mod bank_interface;
+pub mod blast_furnace;
 pub mod bone_burying;
 pub mod books;
 pub mod bots;

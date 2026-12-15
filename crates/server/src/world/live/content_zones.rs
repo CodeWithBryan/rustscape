@@ -682,7 +682,15 @@ pub fn scenery_interact(
         wrapper: wrapper_id(object),
         name: name.as_deref(),
     };
-    match decide_scenery(x, y, z, &target, option, walk.mta_installed) {
+    // A Telekinetic Theatre is a zone of its own dynamic region (no
+    // recorded borders): MTAZone.interact takes its exit portal.
+    let theatre = walk.mta_theatres.contains(&(((x >> 6) << 8) | (y >> 6)));
+    let decision = if theatre && id == crate::world::mta::EXIT_PORTAL {
+        Decision::Mta(crate::world::mta::Room::Telekinetic)
+    } else {
+        decide_scenery(x, y, z, &target, option, walk.mta_installed)
+    };
+    match decision {
         Decision::False => Ok(false),
         Decision::Swap(next) => {
             phasmatys_trapdoor(walk, object, next)?;

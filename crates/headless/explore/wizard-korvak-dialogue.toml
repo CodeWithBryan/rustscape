@@ -1,0 +1,30 @@
+# Wizard Korvak (WizardKorvakDialogue, docs/wizard-korvak-dialogue.md) in the
+# Runecrafting Guild: the greeting and the option lists with nothing held, the
+# omni-talisman's fourth option with a silver tiara and a battlestaff, the
+# pouch sale with 50,000 coins and the repair of a degraded large pouch.
+[[target]]
+npc = 8029
+at = [1695, 5463, 2]
+label = "nothing held"
+reach = ["Don't sneak up on me like that."]
+
+[[target]]
+npc = 8029
+at = [1695, 5463, 2]
+label = "omni-talisman, tiara and staff"
+inventory = [[0, 13649, 1], [1, 5525, 1], [2, 1391, 1]]
+reach = ["Which would you like to make?"]
+
+[[target]]
+npc = 8029
+at = [1695, 5463, 2]
+label = "50000 coins"
+inventory = [[0, 995, 50000]]
+gains = [[995, -25000]]
+
+[[target]]
+npc = 8029
+at = [1695, 5463, 2]
+label = "degraded large pouch, 12000 coins"
+inventory = [[0, 5513, 1], [1, 995, 12000]]
+gains = [[995, -9000]]

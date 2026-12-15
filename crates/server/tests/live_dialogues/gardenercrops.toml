@@ -1,0 +1,39 @@
+# Elstan (2323), the south Falador allotment gardener (GardenerDialoguePlugin,
+# docs/gardener-dialogue-plugin.md): "Would you look after my crops for me?" asks which of his two
+# allotments, then opens FarmerPayOptionDialogue (no quick pay) on the north-western one, which says
+# the patch is empty (world::farming's payment dialogue over the CropGrowth map).
+npc = 2323
+at = [3055, 3304, 0]
+character = "gardenercrop"
+
+[[step]]
+press = "talk"
+expect = "Would you look after my crops for me?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Would you look after my crops for me?"
+expect = "Would you look after my crops for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I might. Which one were you thinking of?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The north-western allotment."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "The north-western allotment."
+expect = "The north-western allotment."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You don't have anything planted in that patch."
+chatbox = 242

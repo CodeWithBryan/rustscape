@@ -77,6 +77,9 @@ impl ground::Context for Sync<'_> {
         if self.0.walk.ground.is_mta_stone(item) {
             return Ok(Some(true));
         }
+        if let Some(active) = self.0.walk.ground.mta_statue_active(item) {
+            return Ok(Some(active));
+        }
         Ok(self.0.walk.ground.spawns.get(item).map(|_| true))
     }
 }

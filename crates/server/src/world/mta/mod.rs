@@ -325,7 +325,8 @@ pub trait Host {
     /// `AgilityHandler.walk(player, -1, start, end, new Animation(anim),
     /// 0.0, null)` ("agilityWalk").
     fn agility_walk(&mut self, p: &Self::P, start: Loc, end: Loc, anim: i32) -> Result<()>;
-    /// `player.lock(ticks)` ("lock"); `lock()` is `lock(MAX_VALUE)`.
+    /// `player.lock(ticks)` ("lock"); `lock()` is `lock(MAX_VALUE)`, which a
+    /// host answers with the indefinite lock (`Lock.lock()`), not a duration.
     fn lock(&mut self, p: &Self::P, ticks: i32) -> Result<()>;
     /// `player.unlock()` ("unlock").
     fn unlock(&mut self, p: &Self::P) -> Result<()>;
