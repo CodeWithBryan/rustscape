@@ -1,5 +1,7 @@
 //! Native replay of the region access corpus (TaverlyDungeonPlugin,
-//! ArmourSuitNPC, GnomeStrongholdPlugin, GnomeStrongholdLadderListener).
+//! ArmourSuitNPC, GnomeStrongholdPlugin, GnomeStrongholdLadderListener,
+//! WildernessDitchPlugin, WildernessInterfacePlugin, KeldagrimOptionHandlers,
+//! ShantayPassPlugin with its ShantayComponentPlugin, ShantayOptionPlugin).
 //!
 //! The case's declared state answers every query, exactly as the oracle's
 //! recording world does, and every recorded call is logged in the same form;
@@ -8,7 +10,8 @@
 //! order (ArmourSuitNPC's registered prototype is one), the AbstractNPC
 //! mapping, the submitted pulses and TaverlyDungeonPlugin's `ARMOUR_SUITS`.
 use rs09_server::world::region_access::{
-    self as ra, Class, Error, Host, LadderClimb, LadderHost, Node, Result, Suits,
+    self as ra, Class, DialogueArgs, DitchHost, Error, Host, LadderClimb, LadderHost, Node, Result,
+    ShantayHost, Suits,
 };
 use serde_json::{Map, Value, json};
 
@@ -23,9 +26,14 @@ enum Submitted {
     Suit(usize),
     Charge(Node),
     Ladder(LadderClimb),
+    Ditch(Node),
 }
 
 struct World {
+    /// The declared inventory (id to amount), when the case declares one.
+    items: std::collections::BTreeMap<i32, i32>,
+    /// The scenery attributes (wildy_ditch, wildy_gate).
+    scenery_attributes: std::collections::HashMap<String, Node>,
     interaction_locked: bool,
     movement_locked: bool,
     levels: Map<String, Value>,
@@ -72,6 +80,7 @@ impl Host for World {
     fn remove_attribute(&mut self, key: &str) -> Result<()> {
         self.trace.push(json!(["removeAttribute", key]));
         self.attributes.remove(key);
+        self.scenery_attributes.remove(key);
         Ok(())
     }
     fn message(&mut self, text: &str) -> Result<()> {
@@ -197,7 +206,7 @@ impl Host for World {
         course_index: i32,
         start: [i32; 3],
         end: [i32; 3],
-        animation: i32,
+        animation: Option<i32>,
         experience: f64,
     ) -> Result<()> {
         self.trace.push(json!([
@@ -238,6 +247,178 @@ impl Host for World {
             path_speed
         ]));
         self.trace.push(json!(["endAnimation", -1]));
+        Ok(())
+    }
+}
+
+fn scenery_value(node: &Node) -> Value {
+    json!([node.id, node.location, node.rotation])
+}
+
+impl DitchHost for World {
+    fn run_ditch_pulse(&mut self, node: &Node) -> Result<()> {
+        self.trace
+            .push(json!(["movementPulse", node.id, null, null]));
+        self.pulses.push(Submitted::Ditch(*node));
+        self.trace.push(json!(["run", "STANDARD"]));
+        Ok(())
+    }
+    fn face(&mut self, at: [i32; 3]) -> Result<()> {
+        self.trace.push(json!(["faceLocation", at]));
+        Ok(())
+    }
+    fn scenery_attribute(&mut self, key: &str) -> Result<Option<Node>> {
+        self.trace.push(json!(["getAttribute", key]));
+        Ok(self.scenery_attributes.get(key).copied())
+    }
+    fn set_scenery_attribute(&mut self, key: &str, node: &Node) -> Result<()> {
+        self.trace
+            .push(json!(["setAttribute", key, scenery_value(node)]));
+        self.scenery_attributes.insert(key.into(), *node);
+        Ok(())
+    }
+    fn jump(&mut self, start: [i32; 3], end: [i32; 3], animation: i32, speed: i32) -> Result<()> {
+        self.trace.push(json!([
+            "forceMove",
+            start,
+            end,
+            null,
+            animation,
+            null,
+            10,
+            speed
+        ]));
+        self.trace.push(json!(["endAnimation", null]));
+        Ok(())
+    }
+    fn play_audio(&mut self, id: i32, delay: i32) -> Result<()> {
+        self.trace.push(json!(["playAudio", id, delay, 1]));
+        Ok(())
+    }
+    fn close_interface(&mut self) -> Result<()> {
+        self.trace.push(json!(["close"]));
+        Ok(())
+    }
+    fn teleport(&mut self, to: [i32; 3]) -> Result<()> {
+        self.trace.push(json!(["teleport", to]));
+        Ok(())
+    }
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        self.trace.push(json!(["openDialogue", id]));
+        Ok(())
+    }
+}
+
+impl World {
+    fn amount(&self, id: i32) -> i32 {
+        self.items.get(&id).copied().unwrap_or(0)
+    }
+    fn set_amount(&mut self, id: i32, amount: i32) {
+        if amount == 0 {
+            self.items.remove(&id);
+        } else {
+            self.items.insert(id, amount);
+        }
+    }
+}
+
+impl ShantayHost for World {
+    fn open_bank(&mut self) -> Result<()> {
+        self.trace.push(json!(["bankOpen"]));
+        Ok(())
+    }
+    fn handle_door(&mut self, door: &Node) -> Result<()> {
+        self.trace
+            .push(json!(["handleDoor", door.id, door.location]));
+        Ok(())
+    }
+    fn open_dialogue_with(&mut self, id: i32, args: DialogueArgs) -> Result<()> {
+        let args = match args {
+            DialogueArgs::NullTrue => json!([null, true]),
+            DialogueArgs::Npc(npc) => json!([format!("npc:{npc}")]),
+        };
+        self.trace.push(json!(["openDialogue", id, args]));
+        Ok(())
+    }
+    fn send_plain_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        self.trace.push(json!(["sendDialogue", lines]));
+        Ok(())
+    }
+    fn send_dialogues(
+        &mut self,
+        npc: i32,
+        expression: i32,
+        hide: bool,
+        lines: &[&str],
+    ) -> Result<()> {
+        self.trace
+            .push(json!(["sendDialogues", npc, expression, hide, lines]));
+        Ok(())
+    }
+    fn send_item_message(&mut self, item: i32, lines: &[&str]) -> Result<()> {
+        self.trace.push(json!(["sendItemMessage", item, lines]));
+        Ok(())
+    }
+    fn send_npc_dialogue(
+        &mut self,
+        npc: i32,
+        text: &str,
+        expression: i32,
+        hide: bool,
+    ) -> Result<()> {
+        self.trace
+            .push(json!(["sendNPCDialogue", npc, text, expression, hide]));
+        Ok(())
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        self.trace.push(json!(["sendMessage", text]));
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        self.trace.push(json!(["openInterface", id]));
+        Ok(())
+    }
+    fn inventory_contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.trace.push(json!(["contains", id, amount]));
+        Ok(self.amount(id) >= amount)
+    }
+    fn inventory_contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.trace.push(json!(["containsItem", id, amount]));
+        Ok(self.amount(id) >= amount)
+    }
+    fn inventory_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        self.trace.push(json!(["remove", id, amount]));
+        let have = self.amount(id);
+        if have < amount {
+            return Ok(false);
+        }
+        self.set_amount(id, have - amount);
+        Ok(true)
+    }
+    fn inventory_add(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.trace.push(json!(["add", id, amount]));
+        let have = self.amount(id);
+        self.set_amount(id, have + amount);
+        Ok(())
+    }
+    fn force_move_api(
+        &mut self,
+        start: [i32; 3],
+        dest: [i32; 3],
+        start_arrive: i32,
+        dest_arrive: i32,
+        animation: i32,
+    ) -> Result<()> {
+        self.trace.push(json!([
+            "forceMoveApi",
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            null,
+            animation,
+            false
+        ]));
         Ok(())
     }
 }
@@ -309,13 +490,19 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 return Ok(json!([]));
             }
             let class = Class::of_class(name).unwrap();
-            Ok(Value::Array(
+            let mut rows: Vec<Value> = class
+                .keys()
+                .iter()
+                .map(|(id, key)| json!([id, key]))
+                .collect();
+            rows.extend(
                 class
-                    .keys()
+                    .npc_keys()
                     .iter()
-                    .map(|(id, key)| json!([id, key]))
-                    .collect(),
-            ))
+                    .map(|(id, key)| json!(["npcOption", id, key])),
+            );
+            rows.extend(class.component().map(|id| json!(["component", id])));
+            Ok(Value::Array(rows))
         }
         "handle" => {
             if !op["player"].is_null() {
@@ -328,7 +515,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 rotation: op["rotation"].as_i64().unwrap_or(0) as i32,
             };
             let mut suits = std::mem::take(&mut w.suits);
-            let handled = ra::handle(w, class, &mut suits, &node);
+            let handled = ra::handle(w, class, &mut suits, &node, op["option"].as_str().unwrap());
             w.suits = suits;
             handled.map(Value::from)
         }
@@ -336,7 +523,41 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             Submitted::Suit(npc) => ra::suit_pulse(w, &npc).map(Value::from),
             Submitted::Charge(node) => ra::charge_pulse(w, &node).map(Value::from),
             Submitted::Ladder(climb) => ra::ladder_pulse(w, &climb).map(Value::from),
+            // The MovementPulse's pulse(): handleDitch, then true.
+            Submitted::Ditch(node) => ra::ditch_jump(w, &node).map(|()| Value::from(true)),
         },
+        "button" => {
+            w.player = tile(&op["player"]);
+            let button = op["button"].as_i64().unwrap() as i32;
+            match op["component"].as_i64().unwrap() as i32 {
+                ra::WARNING_COMPONENT => ra::warning_button(w, button).map(Value::from),
+                ra::SHANTAY_COMPONENT => ra::shantay_button(w, button).map(Value::from),
+                other => panic!("no component plugin {other}"),
+            }
+        }
+        "npcHandle" => {
+            w.player = tile(&op["player"]);
+            let class = Class::of_class(op["class"].as_str().unwrap()).unwrap();
+            let node = Node {
+                id: op["node"].as_i64().unwrap() as i32,
+                location: tile(&op["at"]),
+                rotation: 0,
+            };
+            let mut suits = std::mem::take(&mut w.suits);
+            let handled = ra::handle(w, class, &mut suits, &node, op["option"].as_str().unwrap());
+            w.suits = suits;
+            handled.map(Value::from)
+        }
+        "attribute" => {
+            let node = Node {
+                id: op["node"].as_i64().unwrap() as i32,
+                location: tile(&op["at"]),
+                rotation: op["rotation"].as_i64().unwrap_or(0) as i32,
+            };
+            w.scenery_attributes
+                .insert(op["key"].as_str().unwrap().into(), node);
+            Ok(Value::Null)
+        }
         "interact" => {
             w.player = tile(&op["player"]);
             let node = Node {
@@ -378,6 +599,14 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
 pub fn replay(case: &Value) -> Value {
     let state = &case["state"];
     let mut w = World {
+        items: state["items"]
+            .as_object()
+            .map_or_else(Default::default, |m| {
+                m.iter()
+                    .map(|(k, v)| (k.parse().unwrap(), v.as_i64().unwrap() as i32))
+                    .collect()
+            }),
+        scenery_attributes: Default::default(),
         interaction_locked: state["interactionLocked"].as_bool().unwrap_or(false),
         movement_locked: state["movementLocked"].as_bool().unwrap_or(false),
         levels: state["levels"].as_object().unwrap().clone(),

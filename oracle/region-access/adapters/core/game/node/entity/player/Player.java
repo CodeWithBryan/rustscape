@@ -11,12 +11,27 @@ public final class Player extends Entity {
     @Override public int getId() { return 0; }
     @Override public Location getLocation() { return W.player(); }
     public PacketDispatch getPacketDispatch() { return dispatch; }
+    private final core.game.node.entity.impl.Properties properties = new core.game.node.entity.impl.Properties();
+    public core.game.node.entity.impl.Properties getProperties() { return properties; }
+    private final core.game.dialogue.DialogueInterpreter dialogues = new core.game.dialogue.DialogueInterpreter();
+    public core.game.dialogue.DialogueInterpreter getDialogueInterpreter() { return dialogues; }
+    private final core.game.node.entity.player.link.InterfaceManager interfaces = new core.game.node.entity.player.link.InterfaceManager();
+    public core.game.node.entity.player.link.InterfaceManager getInterfaceManager() { return interfaces; }
+    private final core.game.container.Container inventory = new core.game.container.Container();
+    public core.game.container.Container getInventory() { return inventory; }
+    private final core.game.container.impl.BankContainer bank = new core.game.container.impl.BankContainer();
+    public core.game.container.impl.BankContainer getBank() { return bank; }
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(String key) {
+        W.emit("getAttribute", key);
+        return (T) W.attribute(key);
+    }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key, T fallback) {
         W.emit("getAttribute", key);
         Object v = W.attribute(key);
         return v == null ? fallback : (T) v;
     }
-    public void setAttribute(String key, Object value) { W.emit("setAttribute", key, value); W.setAttribute(key, value); }
+    public void setAttribute(String key, Object value) { W.emit("setAttribute", key, W.value(value)); W.setAttribute(key, value); }
     public void removeAttribute(String key) { W.emit("removeAttribute", key); W.setAttribute(key, null); }
 }

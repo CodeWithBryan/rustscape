@@ -2011,7 +2011,14 @@ reach with `dev = false`.
   not): TaverlyDungeonPlugin with ArmourSuitNPC, GnomeStrongholdPlugin's
   gate, tree doors and rocks, and GnomeStrongholdLadderListener as the
   PluginInteractionManager step for 1747/1746 (any other such ladder now
-  falls through to its option handler instead of being refused).
+  falls through to its option handler instead of being refused),
+  WildernessDitchPlugin's "cross" on 23271 with WildernessInterfacePlugin
+  on component 382, and KeldagrimOptionHandlers' tunnel entrance and exit
+  (5973, 5998, 5014; the GE trapdoor 28094 is refused by name:
+  GETrapdoorDialogue and KeldagrimCartMethods are not ported), and
+  ShantayPassPlugin (the gates, the chest, the jail door, the guard's
+  "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
+  (ShantayDialogue and ShantayGuard are not ported: refused by name).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick

@@ -15,6 +15,7 @@ public final class Location {
         if (other.z != z) return false;
         return getDistance(this, other) <= dist;
     }
+    public double getDistance(Location other) { return getDistance(this, other); }
     public static double getDistance(Location first, Location second) {
         int xDiff = first.x - second.x;
         int yDiff = first.y - second.y;

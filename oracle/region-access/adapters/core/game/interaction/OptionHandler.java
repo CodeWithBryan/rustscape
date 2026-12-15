@@ -7,5 +7,6 @@ import core.plugin.Plugin;
 public abstract class OptionHandler implements Plugin<Object> {
     public abstract boolean handle(Player player, Node node, String option);
     public Location getDestination(Node node, Node n) { return null; }
+    public boolean isWalk() { return true; }
     @Override public Object fireEvent(String identifier, Object... args) { return null; }
 }

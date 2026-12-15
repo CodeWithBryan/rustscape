@@ -116,6 +116,17 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // ShantayPassPlugin's "bribe" and ShantayOptionPlugin's "buy-pass"
+        // (super::super::items::region_access).
+        if let Some(access) = crate::world::region_access::Class::of_class(class) {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.region_access_npc_option(&p, &npc, access, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner.log_line(format!("{class} failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // HunterNetPlugin's "catch" (super::super::items::hunter).
         if class == crate::world::hunter::bnet::NET_PLUGIN_CLASS {
             if let Err(e) = self.hunter_catch(&p, call.npc.node) {

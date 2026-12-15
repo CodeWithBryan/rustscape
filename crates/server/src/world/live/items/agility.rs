@@ -1645,6 +1645,33 @@ impl Live {
         ran.map_err(bind)
     }
 
+    /// `ForceMovement.run(e, start, destination, animation, speed)` (the
+    /// walk start animation, the direction from start to destination),
+    /// answering the movement (the wilderness ditch clears its
+    /// `endAnimation`).
+    pub fn force_movement_speed(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        animation: i32,
+        speed: i32,
+    ) -> Bound<fm::Handle> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::AnimationSpeed(Some(fm::create_animation(animation)), speed);
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map_err(bind)
+    }
+
     /// SteppingStoneShortcut's queued script.
     pub fn agility_stepping_queued(
         &mut self,

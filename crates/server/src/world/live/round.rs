@@ -41,6 +41,12 @@ pub enum Pending {
     /// GnomeStrongholdLadderListener's MovementPulse body
     /// (super::items::region_access).
     GnomeLadder(crate::world::region_access::LadderClimb),
+    /// WildernessDitchPlugin's MovementPulse body: the ditch and its handle
+    /// (super::items::region_access).
+    Ditch(
+        crate::world::region_access::Node,
+        crate::world::doors::Handle,
+    ),
 }
 
 /// A pending arrival: its option handle (the identity the walk host finds
