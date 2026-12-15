@@ -32,6 +32,14 @@ UNMODIFIED = [
     "core/game/system/task/Pulse.java",
     "content/region/kandarin/gnomestronghold/handlers/GnomeStrongholdPlugin.java",
     "content/region/kandarin/gnomestronghold/handlers/GnomeStrongholdLadderListener.kt",
+    "content/region/wilderness/handlers/WildernessDitchPlugin.java",
+    "content/region/wilderness/handlers/WildernessInterfacePlugin.java",
+    "content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt",
+    "content/region/desert/handlers/ShantayPassPlugin.java",
+    "content/region/desert/handlers/ShantayOptionPlugin.java",
+    "core/game/dialogue/FacialExpression.java",
+    "core/tools/TickUtils.kt",
+    "core/api/Container.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -42,6 +50,25 @@ OBSERVED = [
     "core/game/global/action/ClimbActionHandler.java",
     "core/game/node/entity/lock/ActionLocks.java",
     "core/game/node/entity/impl/PulseManager.java",
+    "core/game/node/entity/impl/PulseType.java",
+    "core/plugin/ClassScanner.kt",
+    "core/game/component/Component.java",
+    "core/game/component/ComponentPlugin.java",
+    "core/game/component/ComponentDefinition.java",
+    "core/game/node/entity/player/link/InterfaceManager.java",
+    "core/game/world/map/Location.kt",
+    "core/game/dialogue/DialogueInterpreter.java",
+    "core/game/dialogue/DialoguePlugin.java",
+    "core/game/dialogue/DialogueFile.kt",
+    "core/tools/DialogueConst.kt",
+    "core/game/node/item/Item.java",
+    "content/minigame/blastfurnace/BlastFurnace.kt",
+    "content/region/misc/keldagrim/handlers/KeldagrimCartMethods.kt",
+    "core/game/node/entity/impl/Properties.java",
+    "core/cache/def/impl/NPCDefinition.java",
+    "core/game/container/Container.java",
+    "core/game/container/impl/BankContainer.java",
+    "core/game/global/action/DoorActionHandler.java",
     "core/api/ContentAPI.kt",
     "core/cache/def/impl/SceneryDefinition.java",
     "core/game/interaction/OptionHandler.java",
@@ -57,7 +84,6 @@ OBSERVED = [
     "core/game/node/scenery/SceneryBuilder.java",
     "core/game/world/GameWorld.kt",
     "core/game/world/map/RegionManager.kt",
-    "core/game/world/map/Location.kt",
     "core/plugin/Plugin.java",
     "core/plugin/Initializable.java",
     "core/game/node/entity/skill/Skills.java",
@@ -87,7 +113,24 @@ SCOPE = (
     "GnomeStrongholdLadderListener (PluginInteraction for ladders 1747/1746) is driven through its handle(player, node) "
     "with PluginInteraction, PluginInteractionManager.register, MovementPulse's constructor (it records the destination "
     "override's answer), PulseManager.run, ActionLocks, faceLocation and ClimbActionHandler.climb as recording "
-    "adapters; the driver runs the movement pulse's pulse() by its index (no walk to the approach tile is established)."
+    "adapters; the driver runs the movement pulse's pulse() by its index (no walk to the approach tile is established). "
+    "WildernessDitchPlugin (23271 \"cross\") and WildernessInterfacePlugin (component 382, defined through "
+    "ClassScanner.definePlugin) are driven through handle, the movement pulse's pulse() and the component's handle "
+    "with ComponentDefinition.put, InterfaceManager.close, PulseManager.run with its PulseType, playAudio and "
+    "Location.getDistance as adapters; the scenery attributes wildy_ditch and wildy_gate are declared by an attribute "
+    "op where content outside this corpus would set them. handleBotDitch (bots) is not driven. KeldagrimPlugin.kt is "
+    "compiled unchanged; only KeldagrimOptionHandlers is driven (its handle by option and id, with "
+    "Properties.setTeleportLocation and DialogueInterpreter.open recorded); GETrapdoorDialogue and "
+    "BlastFurnaceDoorDialogue compile against shape-only adapters and are not driven. "
+    "ShantayPassPlugin (with its ShantayComponentPlugin on 565) and ShantayOptionPlugin are compiled unchanged and "
+    "driven through handle (a scenery, or an NPC for the NPC option keys: npcHandle), getDestination and the "
+    "component's handle, with NPCDefinition's handler map, ComponentDefinition.forId().setPlugin, the inventory over "
+    "the case's declared items, the bank's open, DialogueInterpreter's open, sendDialogue, sendDialogues (recorded at "
+    "the overload every other reaches) and sendItemMessage, InterfaceManager.open, and ContentAPI's handleDoor, "
+    "sendMessage, sendNPCDialogue (whole messages: splitLines is not covered) and forceMove as recording adapters; "
+    "inInventory and removeItem keep their bodies for the inventory. The dialogues they open (ShantayDialogue 836, "
+    "ShantayGuard 838) are not driven. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
+    "each in registration order."
 )
 
 def artifact(lock, name, candidates):

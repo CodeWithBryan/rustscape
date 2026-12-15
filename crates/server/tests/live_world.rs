@@ -2094,6 +2094,9 @@ async fn drive(
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
+                "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
+                "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
+                "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
@@ -2280,6 +2283,9 @@ async fn drive(
     blast_furnace::blast_furnace_scenario(address, saves).await;
     rc_guild::rc_guild_scenario(address, saves).await;
     region_access::gnome_stronghold_scenario(address, saves).await;
+    region_access::wilderness_ditch_scenario(address, saves).await;
+    region_access::keldagrim_scenario(address, saves).await;
+    region_access::shantay_pass_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

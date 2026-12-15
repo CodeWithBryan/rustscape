@@ -7,7 +7,13 @@ WEST = [2888, 9830, 0]
 GNOME = "content.region.kandarin.gnomestronghold.handlers.GnomeStrongholdPlugin"
 GATE = (2459, 3383, 0)
 LADDERS = "content.region.kandarin.gnomestronghold.handlers.GnomeStrongholdLadderListener"
+DITCH = "content.region.wilderness.handlers.WildernessDitchPlugin"
+DITCH_AT = (3087, 3520, 0)
+KELDAGRIM = "content.region.misc.keldagrim.handlers.KeldagrimOptionHandlers"
 EAST = [2890, 9830, 0]
+SHANTAY = "content.region.desert.handlers.ShantayPassPlugin"
+SHANTAY_OPTION = "content.region.desert.handlers.ShantayOptionPlugin"
+GATES_AT = {35542: (3302, 3116, 0), 35543: (3304, 3116, 0), 35544: (3306, 3116, 0), 35400: (3303, 3116, 0)}
 
 
 def census(out):
@@ -19,9 +25,11 @@ def census(out):
     return dict(sorted(kinds.items()))
 
 
-def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=()):
+def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=(), items=None):
     out = dict(objects=dict(objects or {}), player=list(player or WEST), attributes=dict(attributes or {}),
                attacking=list(attacking or []), inCombat=list(in_combat or []), levels=dict(levels or {}))
+    if items is not None:
+        out["items"] = {str(k): v for k, v in items.items()}
     for lock in locks:
         out[lock] = True
     return out
@@ -130,4 +138,87 @@ def requests():
         case(f"ladder-{name}", ladders + [climb(node, at)] + pulse)
     for locks in [("interactionLocked",), ("movementLocked",), ("interactionLocked", "movementLocked")]:
         case(f"ladder-locked-{'-'.join(locks)}", ladders + [climb(1747, (2408, 3435, 0))], locks=locks)
+    # WildernessDitchPlugin (23271 "cross"): near (distance < 3) it jumps at once, else a MovementPulse whose pulse()
+    # jumps; each rotation from either side. WildernessInterfacePlugin (382) defined by the same registration.
+    ditch = [reg(DITCH)]
+
+    def cross(player, rotation, at=DITCH_AT):
+        return handle(DITCH, 23271, "cross", at, player, rotation)
+
+    case("ditch-register", ditch)
+    x, y, _ = DITCH_AT
+    for rotation in range(4):
+        for name, player in [("south", [x, y - 1, 0]), ("on", [x, y, 0]), ("north", [x, y + 2, 0]),
+                             ("west", [x - 1, y, 0]), ("east", [x + 2, y, 0]), ("diagonal", [x + 2, y + 2, 0]),
+                             ("upper-plane", [x, y - 1, 1])]:
+            case(f"ditch-{rotation}-{name}", ditch + [cross(player, rotation)])
+        for name, player in [("far-south", [x, y - 3, 0]), ("far-east", [x + 3, y, 0]), ("far-diagonal", [x + 3, y + 3, 0])]:
+            case(f"ditch-{rotation}-{name}", ditch + [cross(player, rotation), dict(op="pulse", index=0)])
+
+    def button(number, player=(x, y - 1, 0), opcode=155):
+        return dict(op="button", component=382, button=number, opcode=opcode, player=list(player))
+
+    def attribute(key, node, at, rotation=0):
+        return dict(op="attribute", key=key, node=node, at=list(at), rotation=rotation)
+
+    for rotation in (0, 1):
+        case(f"warning-ditch-{rotation}", ditch + [attribute("wildy_ditch", 23271, DITCH_AT, rotation), button(18),
+                                                     button(18)])
+    case("warning-other-button", ditch + [attribute("wildy_ditch", 23271, DITCH_AT), button(17), button(18)])
+    case("warning-gate", ditch + [attribute("wildy_gate", 1596, (3008, 3849, 0)), button(18), button(18)])
+    case("warning-both", ditch + [attribute("wildy_ditch", 23271, DITCH_AT), attribute("wildy_gate", 1596, (3008, 3849, 0)),
+                                  button(18), button(18)])
+    case("warning-none", ditch + [button(18)])
+    # KeldagrimOptionHandlers: each registered key, each id under another option, an unknown id.
+    keld = [reg(KELDAGRIM)]
+    case("keldagrim-register", keld)
+    for node, option in [(5973, "go-through"), (5998, "go-through"), (9084, "climb-down"), (9138, "climb-up"),
+                         (28094, "open"), (5014, "enter"), (5973, "enter"), (5014, "go-through"), (28094, "close"),
+                         (5998, "open"), (1234, "go-through")]:
+        case(f"keldagrim-{node}-{option}", keld + [handle(KELDAGRIM, node, option, (2730, 3713, 0), (2730, 3714, 0))])
+    # ShantayPassPlugin: every gate's options from each side, the jail door, the chest, the guard's bribe, an unknown
+    # option; its component 565; getDestination. ShantayOptionPlugin: Shantay's buy-pass.
+    shantay = [reg(SHANTAY)]
+    case("shantay-register", shantay)
+    case("shantay-option-register", [reg(SHANTAY_OPTION)])
+    north, south, line = (3304, 3117, 0), (3304, 3115, 0), (3304, 3116, 0)
+    for node, at in GATES_AT.items():
+        case(f"shantay-{node}-look-at", shantay + [handle(SHANTAY, node, "look-at", at, north)])
+        for side, player in [("north", north), ("south", south), ("line", line)]:
+            case(f"shantay-{node}-go-through-{side}", shantay + [handle(SHANTAY, node, "go-through", at, player)])
+    for side, player in [("north", north), ("south", south), ("line", line), ("far-north", (3304, 3120, 0))]:
+        for name, items in [("none", {}), ("pass", {1854: 1}), ("passes", {1854: 2})]:
+            case(f"shantay-quick-pass-{side}-{name}", shantay + [handle(SHANTAY, 35543, "quick-pass", GATES_AT[35543], player),
+                                                               handle(SHANTAY, 35543, "quick-pass", GATES_AT[35543], player)],
+                 items=items)
+    case("shantay-chest", shantay + [handle(SHANTAY, 2693, "open", (3308, 3120, 0), (3308, 3119, 0))])
+    jail = (3300, 3123, 0)
+    for name, player, attributes in [("free", (3299, 3123, 0), {}), ("jailed-inside", (3299, 3123, 0), {"shantay-jail": True}),
+                                     ("jailed-outside", (3300, 3123, 0), {"shantay-jail": True}),
+                                     ("not-jailed-outside", (3301, 3123, 0), {"shantay-jail": False})]:
+        case(f"shantay-jail-door-{name}", shantay + [handle(SHANTAY, 35401, "open", jail, player),
+                                                     handle(SHANTAY, 35401, "open", jail, player)], attributes=attributes)
+    case("shantay-gate-open", shantay + [handle(SHANTAY, 35543, "open", GATES_AT[35543], north)])
+    case("shantay-unknown-option", shantay + [handle(SHANTAY, 35543, "talk-to", GATES_AT[35543], north)])
+    case("shantay-bribe", shantay + [dict(op="npcHandle", node=838, option="bribe", at=[3304, 3118, 0], player=list(north),
+                                          **{"class": SHANTAY})])
+    case("shantay-npc-quick-pass", shantay + [dict(op="npcHandle", node=838, option="quick-pass", at=[3304, 3118, 0],
+                                                   player=list(north), **{"class": SHANTAY})], items={1854: 1})
+    for name, items in [("none", {}), ("four", {995: 4}), ("five", {995: 5}), ("ten", {995: 10}), ("with-pass", {995: 5, 1854: 1})]:
+        case(f"shantay-buy-pass-{name}", [reg(SHANTAY_OPTION),
+                                          dict(op="npcHandle", node=836, option="buy-pass", at=[3304, 3123, 0], player=[3304, 3122, 0],
+                                               **{"class": SHANTAY_OPTION}),
+                                          dict(op="npcHandle", node=836, option="buy-pass", at=[3304, 3123, 0], player=[3304, 3122, 0],
+                                               **{"class": SHANTAY_OPTION})], items=items)
+
+    def shantay_button(number, opcode=155):
+        return dict(op="button", component=565, button=number, opcode=opcode, player=list(north))
+
+    for name, items in [("none", {}), ("pass", {1854: 1})]:
+        case(f"shantay-component-{name}", shantay + [shantay_button(17), shantay_button(18), shantay_button(16),
+                                                     shantay_button(0)], items=items)
+    for node, at in list(GATES_AT.items()) + [(35401, jail), (2693, (3308, 3120, 0))]:
+        for side, player in [("north", north), ("south", south), ("line", line)]:
+            case(f"shantay-destination-{node}-{side}", shantay + [dict(op="destination", node=node, at=list(at), player=list(player),
+                                                                       **{"class": SHANTAY})])
     return cases

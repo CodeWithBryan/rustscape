@@ -1983,6 +1983,10 @@ impl Live {
             Pending::GnomeLadder(climb) => self
                 .gnome_ladder_arrival(node, climb)
                 .map_err(listeners::Error::Binding),
+            // WildernessDitchPlugin's MovementPulse arrived.
+            Pending::Ditch(ditch, handle) => self
+                .ditch_arrival(node, ditch, handle)
+                .map_err(listeners::Error::Binding),
         };
         drop(lease);
         if let Some(p) = self.player_of(node) {
