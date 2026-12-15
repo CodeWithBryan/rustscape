@@ -58,6 +58,8 @@ mod npc_magic;
 mod pyramid_plunder;
 #[path = "live_world/ranging_guild.rs"]
 mod ranging_guild;
+#[path = "live_world/rc_guild.rs"]
+mod rc_guild;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
 #[path = "live_world/shooting_star.rs"]
@@ -2074,6 +2076,7 @@ async fn drive(
                 "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
                 "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
+                "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2253,6 +2256,7 @@ async fn drive(
     all_fired_up::all_fired_up_scenario(address, saves).await;
     fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
+    rc_guild::rc_guild_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
