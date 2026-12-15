@@ -1374,6 +1374,7 @@ xtask = ["fluffy-cutscene-oracle", "--check"]
 inputs = [
   "oracle/fluffy-cutscene/**",
   "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
   "oracle/login/generate.py",
   "oracle/auth/json.lock.json",
   "fixtures/fluffy-cutscene/**",
@@ -1385,6 +1386,7 @@ xtask = ["bogrog-oracle", "--check"]
 inputs = [
   "oracle/bogrog/**",
   "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
   "oracle/login/generate.py",
   "oracle/login/kotlin.lock.json",
   "oracle/auth/json.lock.json",
