@@ -2334,6 +2334,13 @@ impl Live {
                         None => Err(Error::Null),
                     }
                 }
+                // The region access classes' handle(player, node, option).
+                super::scenery::SceneryPlugin::RegionAccess(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .region_access_handle(&p, class, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self

@@ -1703,3 +1703,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/gnome-restaurant/**",
 ]
+
+[[check]]
+name = "Reproduce original region access handlers (region-access)"
+xtask = ["region-access-oracle", "--check"]
+inputs = [
+  "oracle/region-access/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/region-access/**",
+]

@@ -522,6 +522,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             spell_motions: Vec::new(),
             fog_ladders: false,
             fog_climbs: Vec::new(),
+            gnome_ladders: false,
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
@@ -709,6 +710,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.define_champions_guild_door()?;
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
+    live.install_region_access()?;
     live.install_smoke_dungeon()?;
     live.install_fishing_trawler()?;
     live.install_mage_arena()?;

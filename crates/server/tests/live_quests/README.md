@@ -46,6 +46,12 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # containing `message`; optional `holds` as for press
 click = [199, 4]             # an item [id, slot]'s first option; `message` and
                              # optional `holds` as for use
+walk = [2884, 9814]          # a click on the ground: waits on that tile
+scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walked to:
+                             # waits for each of `message` (a game message containing
+                             # it), `reach` ([x, y] or [x, y, z], the player's tile),
+                             # `sees` (an NPC type in view) and `adds` (a scenery id added
+                             # in a chunk update); at least one; optional `holds`
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is
