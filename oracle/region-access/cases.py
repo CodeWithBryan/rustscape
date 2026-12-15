@@ -225,6 +225,7 @@ def requests():
             case(f"shantay-destination-{node}-{side}", shantay + [dict(op="destination", node=node, at=list(at), player=list(player),
                                                                        **{"class": SHANTAY})])
     shantay_dialogues(case)
+    keldagrim_leftovers(case)
     return cases
 
 
@@ -310,3 +311,50 @@ def shantay_dialogues(case):
         case(f"guard-proceed-{name}", [opened(g, [None, True], north)] + talk(1, 1, 1, 1), items=items)
     case("guard-proceed-south", [opened(g, [None, True], (3303, 3115, 0))] + talk(1, 1, 1) + [pulse((3303, 3117, 0))],
          items={1854: 1})
+
+
+LISTENERS = "content.region.misc.keldagrim.handlers.KeldagrimListeners"
+TRAPDOOR = "content.region.misc.keldagrim.handlers.GETrapdoorDialogue"
+
+
+def keldagrim_leftovers(case):
+    """KeldagrimListeners (the doorways 23286/23287 "enter"), GETrapdoorDialogue (visited or not, each option and stage)
+    and KeldagrimCartMethods' two rides: refused without The Giant Dwarf, else every tick of each pulse."""
+    listen = [dict(op="listen", **{"class": LISTENERS})]
+    case("keldagrim-listeners-define", listen)
+    case("keldagrim-listeners-define-twice", listen + listen)
+    for index, door, at in [(0, 23286, (2768, 10162, 0)), (1, 23287, (2940, 10178, 0)), (1, 23286, (2768, 10162, 0))]:
+        case(f"keldagrim-listener-{index}-{door}", listen + [dict(op="listener", index=index, node=door, at=list(at),
+                                                                    player=[at[0], at[1] + 1, at[2]])])
+
+    def opened(player=(3140, 3504, 0)):
+        return dict(op="dialogue", args=[], player=list(player), **{"class": TRAPDOOR})
+
+    def talk(*buttons):
+        return [dict(op="talk", button=b) for b in buttons]
+
+    def ticks(n, player=None):
+        out = []
+        for _ in range(n):
+            op = dict(op="pulse", index=0)
+            if player is not None:
+                op["player"] = list(player)
+            out.append(op)
+        return out
+
+    case("trapdoor-ids", [dict(op="ids", **{"class": TRAPDOOR})])
+    case("trapdoor-not-visited", [opened()] + talk(1, 1))
+    case("trapdoor-visited-false", [opened()] + talk(2), attributes={"keldagrim-visited": False})
+    visited = {"keldagrim-visited": True}
+    case("trapdoor-nevermind", [opened()] + talk(2, 2), attributes=visited)
+    case("trapdoor-other-button", [opened()] + talk(3, 1, 0), attributes=visited)
+    case("trapdoor-travel-no-quest", [opened()] + talk(1), attributes=visited)
+    case("trapdoor-travel", [opened()] + talk(1) + ticks(35, (2915, 10175, 0)), attributes=visited, locks=("requirement",))
+    case("trapdoor-travel-twice", [opened()] + talk(1, 1) + ticks(3), attributes=visited, locks=("requirement",))
+    case("cart-to-no-quest", [dict(op="cart")])
+    case("cart-to", [dict(op="cart", player=[3140, 3504, 0])] + ticks(20) + ticks(15, (2916, 10175, 0)),
+         locks=("requirement",))
+    for dest in [(3140, 3507, 0), (2875, 9871, 0), (2997, 9837, 0)]:
+        case(f"cart-from-{dest[0]}", [dict(op="cart", dest=list(dest), player=[2908, 10170, 0])] + ticks(28),
+             locks=("requirement",))
+    case("cart-from-no-quest", [dict(op="cart", dest=[3140, 3507, 0])])

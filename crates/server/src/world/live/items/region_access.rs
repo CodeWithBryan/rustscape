@@ -40,7 +40,8 @@
 //!   `wildy_ditch`/`wildy_gate` are [`AccessWorld::scenery_attributes`];
 //!   WildernessInterfacePlugin is [`WarningPlugin`] on 382.
 //! - KeldagrimOptionHandlers: teleports set `teleportLocation`; the GE
-//!   trapdoor's GETrapdoorDialogue is refused by name.
+//!   trapdoor's GETrapdoorDialogue is [`TrapdoorTalk`], its cart rides
+//!   world pulses; KeldagrimListeners' lambdas are [`KeldagrimDoorway`]s.
 //! - ShantayPassPlugin and ShantayOptionPlugin: the NPC option keys are
 //!   content NPC handlers (super::super::ported::npc_options), reaching
 //!   [`Live::region_access_npc_option`]; ShantayComponentPlugin is
@@ -53,6 +54,7 @@ use super::{super::host::Live, P, doors::Opener};
 use crate::world::content::{everyday::Container as Holding, lumbridge::tutors};
 use crate::world::dialogue::{self as dlg, Plugin, PluginBody};
 use crate::world::region_access::dialogues::{self as dl, TalkHost};
+use crate::world::region_access::keldagrim::{self as kg, CartHost, Ride};
 use crate::world::region_access::{DialogueArgs, DitchHost, ShantayHost};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -110,7 +112,15 @@ pub enum AccessPulse {
     Jail(P, Plugin<Live>),
     /// ShantayGuard's walk pulse: its player and the destination.
     Pass(P, [i32; 3]),
+    /// A KeldagrimCartMethods ride: its player and its state.
+    Cart(P, Ride<P>),
 }
+
+/// KeldagrimListeners' `on(DOORWAY_x, SCENERY, "enter")` lambda, by its
+/// registration index.
+#[derive(Clone, Copy, Debug)]
+pub struct KeldagrimDoorway(pub usize);
+impl crate::world::component_objects::NativeObject for KeldagrimDoorway {}
 
 fn fail(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
@@ -254,13 +264,7 @@ impl DitchHost for Access<'_> {
         Ok(())
     }
     fn open_dialogue(&mut self, id: i32) -> Result<()> {
-        if id == ra::GE_TRAPDOOR_DIALOGUE {
-            // GETrapdoorDialogue (KeldagrimCartMethods' cart ride behind it)
-            // is not ported: refused by name.
-            return Err(Error::Binding(
-                "not ported in the live world: GETrapdoorDialogue (the Grand Exchange trapdoor 28094)".into(),
-            ));
-        }
+        // GETrapdoorDialogue (22381232) is TrapdoorTalk when the scan names it.
         let p = self.player()?;
         let interpreter = self.live.interpreter_of(&p);
         interpreter
@@ -776,6 +780,13 @@ impl Live {
                     .map_err(|e| format!("{}: {e:?}", which.class_name()))?;
             }
         }
+        // GETrapdoorDialogue: ClassScanner.definePlugin, init() under its id.
+        if scanned.contains(&kg::TRAPDOOR_DIALOGUE_CLASS) {
+            let registry = self.round.talk.registry.clone();
+            Plugin::prototype(TrapdoorTalk::default())
+                .init(self, &registry)
+                .map_err(|e| format!("{}: {e:?}", kg::TRAPDOOR_DIALOGUE_CLASS))?;
+        }
         // GnomeStrongholdLadderListener: PluginInteractionManager.register(this, OBJECT).
         self.walk.gnome_ladders = scanned.contains(&ra::LADDER_CLASS);
         for class in Class::ALL {
@@ -907,6 +918,33 @@ impl Live {
                     };
                     let done = dl::pass_pulse(&mut host, dest);
                     self.inner.drain(&p);
+                    done
+                }
+            }
+            AccessPulse::Cart(p, mut ride) => {
+                if !self.inner.players.contains_key(&p.node()) {
+                    // The original's Pulse() has no node check and goes on
+                    // with a player who left; here the ride stops, clearing
+                    // a cart already put down.
+                    if let Ride::To { counter, cart } = &ride
+                        && *counter > 19
+                    {
+                        let _ = self.npc_clear_base(&cart.0);
+                    }
+                    Ok(true)
+                } else {
+                    let mut host = Access {
+                        live: self,
+                        p: Some(p.clone()),
+                        door: None,
+                        npc: None,
+                        plugin: None,
+                    };
+                    let done = kg::ride_pulse(&mut host, &mut ride);
+                    self.inner.drain(&p);
+                    if let Some(entry) = self.round.access.pulses.get_mut(at) {
+                        entry.1 = AccessPulse::Cart(p, ride);
+                    }
                     done
                 }
             }
@@ -1246,6 +1284,88 @@ impl TalkHost for Access<'_> {
     }
 }
 
+impl CartHost for Access<'_> {
+    fn has_requirement(&mut self, quest: &str) -> Result<bool> {
+        let p = self.player()?;
+        let met =
+            crate::world::login::Host::has_requirement(self.live, &p, quest, true).map_err(fail);
+        self.live.inner.drain(&p);
+        met
+    }
+    fn close_component(&mut self, id: i32) -> Result<()> {
+        let p = self.player()?;
+        let component = self.live.inner.registry.component(id);
+        self.live
+            .inner
+            .close_component_of(&p, &component)
+            .map(drop)
+            .map_err(fail)
+    }
+    fn ride_cart(&mut self, ride: bool) -> Result<()> {
+        let p = self.player()?;
+        super::super::appearance::ride_cart(&self.live.inner, &p, ride).map_err(fail)
+    }
+    fn walk_reset(&mut self) -> Result<()> {
+        let node = self.player()?.node();
+        self.live
+            .with_walk(|world| crate::world::movement::Context::walk_reset(world, None, node, None))
+            .map_err(fail)
+    }
+    fn walk_add_path(&mut self, x: i32, y: i32) -> Result<()> {
+        let node = self.player()?.node();
+        self.live
+            .with_walk(|world| world.queue_add(node, x, y))
+            .map_err(fail)
+    }
+    fn new_npc(&mut self, id: i32) -> Result<P> {
+        // NPC(id): NPC(id, null), facing south; not in the world until init().
+        self.live
+            .npc_construct_transient(id, None, Some(Direction::South))
+            .map(P)
+            .map_err(fail)
+    }
+    fn npc_set_location(&mut self, npc: &P, [x, y, z]: [i32; 3]) -> Result<()> {
+        self.live
+            .npc_set_location_field(npc.node(), Some(Location::new(x, y, z)));
+        Ok(())
+    }
+    fn npc_set_direction(&mut self, npc: &P, direction: &str) -> Result<()> {
+        let direction = match direction {
+            "WEST" => Direction::West,
+            other => return Err(Error::Binding(format!("Direction.{other}"))),
+        };
+        let actor = self.live.inner.state.actor(npc.node()).map_err(fail)?;
+        actor.queue.state.write().entity.direction = Some(direction);
+        Ok(())
+    }
+    fn submit_cart_pulse(&mut self, ride: Ride<P>) -> Result<()> {
+        // GameWorld.Pulser.submit(TravelTo/FromKeldagrimPulse(..)): Pulse(),
+        // delay 1, no node check.
+        let p = self.player()?;
+        let class = match ride {
+            Ride::To { .. } => kg::TO_PULSE_CLASS,
+            Ride::From { .. } => kg::FROM_PULSE_CLASS,
+        };
+        let handle = Shared::new(pulses::Pulse::new(
+            kg::PULSE_DELAY,
+            None,
+            pulses::Class::Other,
+            class.to_owned(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        self.live
+            .round
+            .access
+            .pulses
+            .push((handle, AccessPulse::Cart(p, ride)));
+        Ok(())
+    }
+}
+
 impl Access<'_> {
     /// A world pulse with the player as its node check.
     fn submit_player_pulse(
@@ -1357,5 +1477,123 @@ impl PluginBody<Live> for ShantayTalk {
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+}
+
+/// GETrapdoorDialogue as a native DialoguePlugin: its stage between screens.
+#[derive(Default)]
+pub struct TrapdoorTalk {
+    stage: Mutex<i32>,
+}
+impl TrapdoorTalk {
+    fn run(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        f: impl FnOnce(&mut Access<'_>, i32) -> Result<i32>,
+    ) -> dlg::Result<bool> {
+        let player = P(this.player().ok_or(dlg::Error::Null)?);
+        let stage = *self.stage.lock().map_err(|_| dlg::Error::Null)?;
+        let mut h = Access {
+            live: host,
+            p: Some(player.clone()),
+            door: None,
+            npc: None,
+            plugin: Some(this.clone()),
+        };
+        let result = f(&mut h, stage);
+        host.inner.drain(&player);
+        let stage = result.map_err(|e| match e {
+            Error::Null => dlg::Error::Null,
+            Error::Index => dlg::Error::Index,
+            Error::Binding(t) => {
+                dlg::Error::Binding(format!("{}: {t}", kg::TRAPDOOR_DIALOGUE_CLASS))
+            }
+        })?;
+        this.set_stage(stage);
+        *self.stage.lock().map_err(|_| dlg::Error::Null)? = stage;
+        Ok(true)
+    }
+}
+impl PluginBody<Live> for TrapdoorTalk {
+    fn class_name(&self) -> &str {
+        kg::TRAPDOOR_DIALOGUE_CLASS
+    }
+    fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> dlg::Result<Vec<i32>> {
+        Ok(kg::trapdoor_ids().to_vec())
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _: &Plugin<Live>,
+        player: Option<dlg::NodeHandle>,
+    ) -> dlg::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, TrapdoorTalk::default()).map(Some)
+    }
+    fn open(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: &[dlg::Arg<Live>],
+    ) -> dlg::Result<bool> {
+        self.run(host, this, |h, _| kg::trapdoor_open(h))
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: i32,
+        button: i32,
+    ) -> dlg::Result<bool> {
+        self.run(host, this, |h, stage| {
+            kg::trapdoor_handle(h, stage, button).map(|()| stage)
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl Live {
+    /// KeldagrimListeners' `defineListeners`, if the scan names the class:
+    /// its two "enter" lambdas in the InteractionListeners registry.
+    pub fn define_keldagrim_listeners(&mut self) -> std::result::Result<(), String> {
+        use crate::world::interaction_listeners::{self as listeners, Function, FunctionKind};
+        let scanned = crate::startup::scan::section("scan.contentInterfaces");
+        if !scanned.contains(&kg::LISTENERS_CLASS) {
+            return Ok(());
+        }
+        let registry = self.item_actions.listeners.clone();
+        let enter: Vec<Vec<u16>> = vec![kg::ENTER.encode_utf16().collect()];
+        for (index, (id, _)) in kg::DOORWAYS.iter().enumerate() {
+            registry
+                .add(
+                    &super::super::global::RootCasing,
+                    *id,
+                    listeners::Kind::Scenery.ordinal(),
+                    &enter,
+                    Function::new(
+                        FunctionKind::On,
+                        kg::LAMBDAS[index],
+                        KeldagrimDoorway(index),
+                    ),
+                )
+                .map_err(|e| format!("{}: {e:?}", kg::LISTENERS_CLASS))?;
+        }
+        Ok(())
+    }
+
+    /// A KeldagrimListeners lambda: the teleport.
+    pub fn keldagrim_enter(&mut self, player: &P, index: usize) -> Result<bool> {
+        let mut host = Access {
+            live: self,
+            p: Some(player.clone()),
+            door: None,
+            npc: None,
+            plugin: None,
+        };
+        let entered = kg::enter(&mut host, index);
+        self.inner.drain(player);
+        entered
     }
 }

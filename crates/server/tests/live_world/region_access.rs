@@ -529,3 +529,151 @@ pub(super) async fn shantay_dialogue_scenario(
     eprintln!("shantayguard: through ({:?})", g.position());
     g.writer.close(1000, "logout").await.unwrap();
 }
+
+/// KeldagrimListeners' doorways: 23287 (in the cart tunnel) and 23286 (in
+/// Keldagrim; the cache puts it on plane 1, on a bridge tile).
+const DOOR_TO_KELDAGRIM: (i32, [i32; 2]) = (23287, [2942, 10179]);
+const DOOR_FROM_KELDAGRIM: (i32, [i32; 2]) = (23286, [2434, 5535]);
+/// The Grand Exchange trapdoor (KeldagrimOptionHandlers' "open").
+const GE_TRAPDOOR: (i32, [i32; 2]) = (28094, [3141, 3507]);
+/// Cook's Assistant (1 point) and Druidic Ritual (4) by their quest
+/// index: The Giant Dwarf is not a registered quest, so hasRequirement asks
+/// its requirements' levels and five quest points.
+const FIVE_POINTS: [i32; 2] = [14, 47];
+
+fn keldagrim_save(save: &mut Value, visited: bool, points: bool) {
+    if points {
+        let stages = save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages");
+        for quest in FIVE_POINTS {
+            stages.push(serde_json::json!({"questId": quest.to_string(), "questStage": "100"}));
+        }
+    }
+    if !save["attributes"].is_array() {
+        save["attributes"] = serde_json::json!([]);
+    }
+    if visited {
+        save["attributes"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "keldagrim-visited", "type": "bool", "value": true}));
+    }
+}
+
+/// Keldagrim's leftovers (`keldagrimcart`, docs/region-access.md):
+/// `keldoor` goes through the doorway 23287 (to 2435,5535) and back through
+/// 23286 (to 2941,10179) (KeldagrimListeners). `keldnew` opens the Grand
+/// Exchange trapdoor without having visited Keldagrim ("Perhaps I should
+/// visit Keldagrim first."). `keldlow` (visited, without The Giant Dwarf's
+/// requirements) is refused the ride by hasRequirement's message.
+/// `keldcart` (visited, with the requirements' levels and five quest
+/// points) opens it and takes "Travel to Keldagrim": TravelToKeldagrimPulse fades,
+/// rides the cart from 2942,10175 west and puts the player down a tile north
+/// of where the ride ends (y 10176).
+pub(super) async fn keldagrim_cart_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let players = saves.join("players");
+
+    write_spell_save(&players, "keldoor", [2943, 10179, 0], &[], &[], |_| {});
+    let mut door = enter_welcomed(address, "keldoor", 0).await;
+    option_until(
+        &mut door,
+        "keldoor",
+        DOOR_TO_KELDAGRIM,
+        "into Keldagrim",
+        |c| c.position() == [2435, 5535, 0],
+    )
+    .await;
+    door.pump(Duration::from_secs(2)).await;
+    option_until(
+        &mut door,
+        "keldoor",
+        DOOR_FROM_KELDAGRIM,
+        "out of Keldagrim",
+        |c| c.position() == [2941, 10179, 0],
+    )
+    .await;
+    door.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(&players, "keldnew", [3141, 3505, 0], &[], &[], |save| {
+        keldagrim_save(save, false, true)
+    });
+    let mut new = enter_welcomed(address, "keldnew", 0).await;
+    let from = new.texts.len();
+    option_until(
+        &mut new,
+        "keldnew",
+        GE_TRAPDOOR,
+        "the trapdoor refused",
+        |c| shown(c, from).contains("Perhaps I should visit Keldagrim first."),
+    )
+    .await;
+    new.writer.close(1000, "logout").await.unwrap();
+
+    // Without The Giant Dwarf's requirements (its skill levels):
+    // hasRequirement's message, no ride.
+    write_spell_save(&players, "keldlow", [3141, 3505, 0], &[], &[], |save| {
+        keldagrim_save(save, true, false)
+    });
+    let mut low = enter_welcomed(address, "keldlow", 0).await;
+    let from = low.texts.len();
+    option_until(
+        &mut low,
+        "keldlow",
+        GE_TRAPDOOR,
+        "the trapdoor's options",
+        |c| shown(c, from).contains("Travel to Keldagrim"),
+    )
+    .await;
+    let messages = low.messages.len();
+    low.send(continue_option(228, 2)).await;
+    low.until_pinging(Duration::from_secs(20), "the requirement refused", |c| {
+        said(
+            c,
+            messages,
+            "You need the pre-reqs for The Giant Dwarf to access this.",
+        )
+    })
+    .await;
+    low.pump(Duration::from_secs(2)).await;
+    assert_eq!(low.position(), [3141, 3506, 0], "no ride");
+    low.writer.close(1000, "logout").await.unwrap();
+
+    // QuestRequirements' GIANT_DWARF: Crafting 12, Firemaking 16, Magic 33,
+    // Thieving 14, and five quest points.
+    let levels = [(12, 12), (11, 16), (6, 33), (17, 14)];
+    write_spell_save(
+        &players,
+        "keldcart",
+        [3141, 3505, 0],
+        &[],
+        &levels,
+        |save| keldagrim_save(save, true, true),
+    );
+    let mut cart = enter_welcomed(address, "keldcart", 0).await;
+    let from = cart.texts.len();
+    option_until(
+        &mut cart,
+        "keldcart",
+        GE_TRAPDOOR,
+        "the trapdoor's options",
+        |c| shown(c, from).contains("Travel to Keldagrim"),
+    )
+    .await;
+    let opened = cart.opened.len();
+    cart.send(continue_option(228, 2)).await;
+    cart.until_pinging(Duration::from_secs(60), "the cart ride", |c| {
+        let [x, y, z] = c.position();
+        z == 0 && y == 10176 && (2900..=2943).contains(&x)
+    })
+    .await;
+    assert!(
+        cart.opened[opened..].iter().any(|(_, id)| *id == 115),
+        "the ride's fade (115)"
+    );
+    eprintln!("keldcart: rode to Keldagrim ({:?})", cart.position());
+    cart.writer.close(1000, "logout").await.unwrap();
+}

@@ -2015,8 +2015,8 @@ reach with `dev = false`.
   falls through to its option handler instead of being refused),
   WildernessDitchPlugin's "cross" on 23271 with WildernessInterfacePlugin
   on component 382, and KeldagrimOptionHandlers' tunnel entrance and exit
-  (5973, 5998, 5014; the GE trapdoor 28094 is refused by name:
-  GETrapdoorDialogue and KeldagrimCartMethods are not ported), and
+  (5973, 5998, 5014; the GE trapdoor 28094 opens GETrapdoorDialogue and
+  KeldagrimCartMethods' cart ride), KeldagrimListeners' doorways, and
   ShantayPassPlugin (the gates, the chest, the jail door, the guard's
   "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
   and ShantayDialogue/ShantayGuard as native dialogue plugins (the pass

@@ -39,6 +39,8 @@ UNMODIFIED = [
     "content/region/desert/handlers/ShantayOptionPlugin.java",
     "content/region/desert/dialogue/ShantayDialogue.java",
     "content/region/desert/dialogue/ShantayGuard.java",
+    "content/region/misc/keldagrim/handlers/KeldagrimListeners.kt",
+    "content/region/misc/keldagrim/handlers/KeldagrimCartMethods.kt",
     "core/game/dialogue/FacialExpression.java",
     "core/tools/TickUtils.kt",
     "core/api/Container.kt",
@@ -65,8 +67,12 @@ OBSERVED = [
     "core/tools/DialogueConst.kt",
     "core/game/node/item/Item.java",
     "content/minigame/blastfurnace/BlastFurnace.kt",
-    "content/region/misc/keldagrim/handlers/KeldagrimCartMethods.kt",
     "core/game/node/entity/impl/Properties.java",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/interaction/IntType.kt",
+    "content/data/Quests.kt",
+    "core/game/node/entity/player/link/appearance/Appearance.java",
+    "core/game/node/entity/impl/WalkingQueue.java",
     "core/cache/def/impl/NPCDefinition.java",
     "core/game/container/Container.java",
     "core/game/container/impl/BankContainer.java",
@@ -122,9 +128,16 @@ SCOPE = (
     "with ComponentDefinition.put, InterfaceManager.close, PulseManager.run with its PulseType, playAudio and "
     "Location.getDistance as adapters; the scenery attributes wildy_ditch and wildy_gate are declared by an attribute "
     "op where content outside this corpus would set them. handleBotDitch (bots) is not driven. KeldagrimPlugin.kt is "
-    "compiled unchanged; only KeldagrimOptionHandlers is driven (its handle by option and id, with "
-    "Properties.setTeleportLocation and DialogueInterpreter.open recorded); GETrapdoorDialogue and "
-    "BlastFurnaceDoorDialogue compile against shape-only adapters and are not driven. "
+    "compiled unchanged; KeldagrimOptionHandlers is driven (its handle by option and id, with "
+    "Properties.setTeleportLocation and DialogueInterpreter.open recorded), and GETrapdoorDialogue as the interpreter "
+    "does (getIds, newInstance(player), open, handle(0, button), the stage after each; options through the "
+    "interpreter's recorded sendOptions); BlastFurnaceDoorDialogue compiles against shape-only adapters and is not "
+    "driven. KeldagrimListeners and KeldagrimCartMethods (with TravelToKeldagrimPulse and TravelFromKeldagrimPulse) "
+    "are compiled unchanged: InteractionListener.on is a recording adapter keeping the handler (invoked with the "
+    "player and a scenery), hasRequirement is recorded with the quest's name and answered by the case's requirement "
+    "flag (QuestReq is not covered), and NPC(id) with its location, direction, init and clear, Appearance.rideCart, "
+    "WalkingQueue.reset and addPath and InterfaceManager.open/close(Component) are recording adapters; each pulse's "
+    "body is run by index tick by tick (no walk, fade, cart animation or NPC spawn in a world is established). "
     "ShantayPassPlugin (with its ShantayComponentPlugin on 565) and ShantayOptionPlugin are compiled unchanged and "
     "driven through handle (a scenery, or an NPC for the NPC option keys: npcHandle), getDestination and the "
     "component's handle, with NPCDefinition's handler map, ComponentDefinition.forId().setPlugin, the inventory over "

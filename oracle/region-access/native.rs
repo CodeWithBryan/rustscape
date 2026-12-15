@@ -10,6 +10,7 @@
 //! order (ArmourSuitNPC's registered prototype is one), the AbstractNPC
 //! mapping, the submitted pulses and TaverlyDungeonPlugin's `ARMOUR_SUITS`.
 use rs09_server::world::region_access::dialogues::{self as dl, TalkHost};
+use rs09_server::world::region_access::keldagrim::{self as kg, CartHost, Ride};
 use rs09_server::world::region_access::{
     self as ra, Class, DialogueArgs, DitchHost, Error, Host, LadderClimb, LadderHost, Node, Result,
     ShantayHost, Suits,
@@ -32,9 +33,17 @@ enum Submitted {
     Jail,
     /// ShantayGuard's walk pulse to its destination.
     Pass([i32; 3]),
+    /// A KeldagrimCartMethods ride.
+    Cart(Ride<usize>),
 }
 
 struct World {
+    /// The open GETrapdoorDialogue's stage.
+    trapdoor: Option<i32>,
+    /// InteractionListener.on's registrations so far.
+    listeners: usize,
+    /// The case's hasRequirement answer.
+    requirement: bool,
     /// The open dialogue (ShantayDialogue or ShantayGuard) and its fields.
     talk: Option<(dl::Which, dl::Talk)>,
     /// `Repository.findNPC`'s ids (the case's "found").
@@ -477,6 +486,53 @@ impl TalkHost for World {
     }
 }
 
+impl CartHost for World {
+    fn has_requirement(&mut self, quest: &str) -> Result<bool> {
+        self.trace.push(json!(["hasRequirement", quest, true]));
+        Ok(self.requirement)
+    }
+    fn close_component(&mut self, id: i32) -> Result<()> {
+        self.trace.push(json!(["closeInterface", id]));
+        Ok(())
+    }
+    fn ride_cart(&mut self, ride: bool) -> Result<()> {
+        self.trace.push(json!(["rideCart", ride]));
+        Ok(())
+    }
+    fn walk_reset(&mut self) -> Result<()> {
+        self.trace.push(json!(["walkReset"]));
+        Ok(())
+    }
+    fn walk_add_path(&mut self, x: i32, y: i32) -> Result<()> {
+        self.trace.push(json!(["addPath", x, y]));
+        Ok(())
+    }
+    fn new_npc(&mut self, id: i32) -> Result<usize> {
+        let index = self.npcs.len();
+        self.npcs.push(Npc {
+            at: [0, 0, 0],
+            suit: false,
+            active: true,
+        });
+        self.trace.push(json!(["npc", id, index]));
+        Ok(index)
+    }
+    fn npc_set_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
+        self.trace.push(json!(["npcLocation", npc, at]));
+        self.npcs[*npc].at = at;
+        Ok(())
+    }
+    fn npc_set_direction(&mut self, npc: &usize, direction: &str) -> Result<()> {
+        self.trace.push(json!(["direction", npc, direction]));
+        Ok(())
+    }
+    fn submit_cart_pulse(&mut self, ride: Ride<usize>) -> Result<()> {
+        self.pulses.push(Submitted::Cart(ride));
+        self.trace.push(json!(["submit", kg::PULSE_DELAY, -1]));
+        Ok(())
+    }
+}
+
 /// The dialogue class of a case's `class`.
 fn which(class: &str) -> dl::Which {
     match class {
@@ -582,7 +638,56 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             w.suits = suits;
             handled.map(Value::from)
         }
+        "ids" if op["class"] == kg::TRAPDOOR_DIALOGUE_CLASS => Ok(json!(kg::trapdoor_ids())),
         "ids" => Ok(json!(which(op["class"].as_str().unwrap()).ids())),
+        "dialogue" if op["class"] == kg::TRAPDOOR_DIALOGUE_CLASS => {
+            w.player = tile(&op["player"]);
+            let stage = kg::trapdoor_open(w)?;
+            w.trapdoor = Some(stage);
+            Ok(json!([true, stage]))
+        }
+        "talk" if w.trapdoor.is_some() => {
+            let stage = w.trapdoor.unwrap();
+            kg::trapdoor_handle(w, stage, op["button"].as_i64().unwrap() as i32)?;
+            Ok(json!([true, stage]))
+        }
+        "listen" => {
+            assert_eq!(op["class"], kg::LISTENERS_CLASS);
+            let rows: Vec<Value> = kg::DOORWAYS
+                .iter()
+                .map(|(id, _)| {
+                    w.listeners += 1;
+                    json!(["on", id, "SCENERY", [kg::ENTER], w.listeners - 1])
+                })
+                .collect();
+            Ok(Value::Array(rows))
+        }
+        "listener" => {
+            w.player = tile(&op["player"]);
+            kg::enter(w, index() % kg::DOORWAYS.len()).map(Value::from)
+        }
+        "cart" => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            match op.get("dest") {
+                Some(dest) => kg::leave_keldagrim_to(w, tile(dest))?,
+                None => kg::go_to_keldagrim(w)?,
+            }
+            Ok(Value::Null)
+        }
+        "pulse" if matches!(w.pulses[index()], Submitted::Cart(_)) => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            let Submitted::Cart(ride) = &w.pulses[index()] else {
+                unreachable!()
+            };
+            let mut ride = ride.clone();
+            let done = kg::ride_pulse(w, &mut ride);
+            w.pulses[index()] = Submitted::Cart(ride);
+            done.map(Value::from)
+        }
         "dialogue" => {
             w.player = tile(&op["player"]);
             let kind = which(op["class"].as_str().unwrap());
@@ -632,7 +737,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             Submitted::Ladder(climb) => ra::ladder_pulse(w, &climb).map(Value::from),
             // The MovementPulse's pulse(): handleDitch, then true.
             Submitted::Ditch(node) => ra::ditch_jump(w, &node).map(|()| Value::from(true)),
-            Submitted::Jail | Submitted::Pass(_) => unreachable!(),
+            Submitted::Jail | Submitted::Pass(_) | Submitted::Cart(_) => unreachable!(),
         },
         "button" => {
             w.player = tile(&op["player"]);
@@ -708,6 +813,9 @@ pub fn replay(case: &Value) -> Value {
     let state = &case["state"];
     let mut w = World {
         talk: None,
+        trapdoor: None,
+        listeners: 0,
+        requirement: state["requirement"].as_bool().unwrap_or(false),
         found: state["found"].as_array().map_or_else(Vec::new, |ids| {
             ids.iter().map(|v| v.as_i64().unwrap() as i32).collect()
         }),

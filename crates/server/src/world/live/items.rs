@@ -2003,6 +2003,11 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<firemaking::LightLogs>().is_some() {
             return self.0.firemaking_light(p, n).map_err(lerr);
         }
+        // KeldagrimListeners' doorways (super::region_access).
+        if let Some(door) = f.value::<region_access::KeldagrimDoorway>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.keldagrim_enter(&player, door.0).map_err(lerr);
+        }
         // ChampionsGuildDoor's "open" (super::guild_doors).
         if f.value::<guild_doors::ChampionsDoor>().is_some() {
             let player = self.player_of(p).map_err(lerr)?;

@@ -2111,6 +2111,7 @@ async fn drive(
                 "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
+                "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
                 "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
@@ -2309,6 +2310,7 @@ async fn drive(
     region_access::keldagrim_scenario(address, saves).await;
     region_access::shantay_pass_scenario(address, saves).await;
     region_access::shantay_dialogue_scenario(address, saves).await;
+    region_access::keldagrim_cart_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

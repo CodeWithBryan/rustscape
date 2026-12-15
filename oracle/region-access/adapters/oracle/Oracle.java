@@ -65,6 +65,7 @@ public final class Oracle {
         W.npcs.clear();
         W.pulses.clear();
         W.components.clear();
+        W.listeners.clear();
         core.game.node.entity.npc.AbstractNPC.reset();
         java.lang.reflect.Field suits = Class.forName("content.region.asgarnia.taverley.handlers.TaverlyDungeonPlugin").getDeclaredField("ARMOUR_SUITS");
         suits.setAccessible(true);
@@ -130,6 +131,28 @@ public final class Oracle {
                 if (op.get("player") != null) W.state.put("player", op.get("player"));
                 Location at = HANDLERS.get((String) op.get("class")).getDestination(PLAYER, scenery(op));
                 return at == null ? null : W.tile(at);
+            }
+            case "listen": {
+                // ClassScanner's InteractionListener branch: the no-argument constructor, then defineListeners().
+                W.registrations = new JSONArray();
+                Object listener = Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
+                ((core.game.interaction.InteractionListener) listener).defineListeners();
+                return W.registrations;
+            }
+            case "listener":
+                // A registered handler, invoked with the player and the clicked scenery.
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                return W.listeners.get(((Number) op.get("index")).intValue()).invoke(PLAYER, scenery(op));
+            case "cart": {
+                // KeldagrimCartMethods' goToKeldagrim(player) or leaveKeldagrimTo(player, dest).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                JSONArray dest = (JSONArray) op.get("dest");
+                if (dest == null) {
+                    content.region.misc.keldagrim.handlers.KeldagrimCartMethods.goToKeldagrim(PLAYER);
+                } else {
+                    content.region.misc.keldagrim.handlers.KeldagrimCartMethods.leaveKeldagrimTo(PLAYER, Location.create(((Number) dest.get(0)).intValue(), ((Number) dest.get(1)).intValue(), ((Number) dest.get(2)).intValue()));
+                }
+                return null;
             }
             case "ids": {
                 // ClassScanner.definePlugin: the prototype's getIds (DialogueInterpreter.add).

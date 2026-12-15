@@ -6,7 +6,7 @@ import core.plugin.Plugin;
 /**
  * Adapter: the fields and helpers ShantayDialogue and ShantayGuard use (the player's interpreter, the NPC, the
  * stage; player(...) through the interpreter as the original's), end() and close() recorded; GETrapdoorDialogue
- * compiles against it (not driven).
+ * too (options through the interpreter, as the original's).
  */
 public abstract class DialoguePlugin implements Plugin<Player> {
     protected Player player;
@@ -27,6 +27,7 @@ public abstract class DialoguePlugin implements Plugin<Player> {
     /** The chatbox closed and 137 opened, finished: recorded. */
     public boolean close() { oracle.W.emit("close"); return true; }
     public Component player(final String... messages) { return interpreter.sendDialogues(player, null, messages); }
-    public Component options(final String... options) { return null; }
+    /** The original's body. */
+    public Component options(final String... options) { return interpreter.sendOptions("Select an Option", options); }
     @Override public Object fireEvent(String identifier, Object... args) { return null; }
 }

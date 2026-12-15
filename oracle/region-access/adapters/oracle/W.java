@@ -31,6 +31,15 @@ public final class W {
         out.add(s.getId()); out.add(tile(s.getLocation())); out.add(s.getRotation());
         return out;
     }
+    /** InteractionListener.on's handlers, in registration order. */
+    public static final List<kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean>> listeners = new ArrayList<>();
+    @SuppressWarnings("unchecked")
+    public static void listen(int id, String type, String[] options, kotlin.jvm.functions.Function2<core.game.node.entity.player.Player, core.game.node.Node, Boolean> handler) {
+        JSONArray row = new JSONArray();
+        row.add("on"); row.add(id); row.add(type); row.add(lines(options)); row.add(listeners.size());
+        registrations.add(row);
+        listeners.add(handler);
+    }
     public static JSONObject state;
     public static JSONArray trace;
 
