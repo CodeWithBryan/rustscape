@@ -65,13 +65,17 @@ content scan names PyreSiteListener) and answers the Host:
 - `SkillingTool.getHatchet` is checked with the gathering tools' table
   (static Woodcutting level, the weapon slot, the inventory; the inferno
   adze at Firemaking 92).
-- The spirits are transient NPCs; FerociousBarbarianNPC's tick replaces the
-  NPC tick (`subclasses::npc_class_tick`), its `isAttackable` answers before
+- The spirits are transient NPCs; FerociousBarbarianNPC's
+  `handleTickActions` runs in place of the NPC's inside the NPC tick
+  (`npcs::npc_tick_of`, the kernel's behaviour query answering false for
+  752), so `Entity.tick` (walking, timers, masks) still runs; its
+  `isAttackable` answers before
   the NPC's (`combat/host.rs`) and its `finalizeDeath` runs the NPC's, then
   removes the target's attribute (`subclasses::npc_finalize_death`). The
   `barbtraining:ferocious-spirit` attribute holds an NPC, so it lives in
   `round.pyre`, not the player's attribute store (it is not saved in the
-  original either).
+  original either); `round_logout` drops the player's entry, as the
+  attribute goes with the original's Player.
 - The reward is `global_items2::random::get_chance_item` over the shared
   generators; the dragon full helm's news is `Repository.sendNews`; the
   arctic pine's Fremennik hard task is the diary manager's `finishTask`.

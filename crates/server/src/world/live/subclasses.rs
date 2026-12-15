@@ -105,10 +105,8 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
-        // FerociousBarbarianNPC.handleTickActions (super::items::pyre_site).
-        if let Some(result) = self.pyre_spirit_tick(npc) {
-            return result;
-        }
+        // FerociousBarbarianNPC.handleTickActions runs inside the NPC tick
+        // (Live::npc_tick_of), which keeps Entity.tick.
         // KolodionNPC.handleTickActions (super::items::mage_arena).
         if let Some(result) = self.kolodion_tick(npc) {
             return result;

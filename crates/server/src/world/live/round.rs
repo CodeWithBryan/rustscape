@@ -230,6 +230,9 @@ impl super::host::Live {
         });
         self.plunder_forget(node);
         self.garden_forget(node);
+        // The player's `barbtraining:ferocious-spirit` attribute (not saved)
+        // goes with the Player; the spirit's own tick clears the spirit.
+        self.round.pyre.attribute.remove(&node);
         // A Fishing Trawler passenger still waiting for the boat.
         self.trawler_forget(node);
         // The player's TelekineticZone, also after leaving the theatre.
