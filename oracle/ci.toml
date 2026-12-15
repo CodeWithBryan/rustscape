@@ -1369,6 +1369,31 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original FluffyCutscene and FluffyDialogue: the Wolf Whistle cutscene (fluffy-cutscene)"
+xtask = ["fluffy-cutscene-oracle", "--check"]
+inputs = [
+  "oracle/fluffy-cutscene/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/fluffy-cutscene/**",
+]
+
+[[check]]
+name = "Reproduce original BogrogPlugin and BogrogPouchSwapper: Bogrog's pouch swap (bogrog)"
+xtask = ["bogrog-oracle", "--check"]
+inputs = [
+  "oracle/bogrog/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "fixtures/bogrog/**",
+]
+
+[[check]]
 name = "Reproduce original combat familiar classes: their special moves and pulses (familiar-specials)"
 xtask = ["familiar-specials-oracle", "--check"]
 inputs = [

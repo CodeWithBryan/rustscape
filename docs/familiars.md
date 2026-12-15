@@ -293,11 +293,13 @@ default-true trait method this corpus never overrides), `specialMove`, a
 forager's items, `getRandom`, `handlePassiveAction` and the ibis's
 `produceItem`; none overrides the base `handleFamiliarTick` or
 `adjustPlayerBattle`, and the desert wyrm's and giant ent's
-`configureFamiliar` are named as not ported; the wolf's Wolf Whistle cutscene branches never run
-because the cutscene is not ported), `SummoningPouch.get` (generated from the pinned enum by
+`configureFamiliar` are named as not ported; the wolf's Wolf Whistle cutscene branches run
+live through the class-override hooks `start_following_override`, `spawn_location_override`, `call_override`
+and `init_after`, which answer from the wolf's cutscene kept in `world/live/activities.rs`, docs/wolf-whistle.md),
+`SummoningPouch.get` (generated from the pinned enum by
 `tools/port_summoning_pouches.py`, which `--check` compares again),
 `SummonFamiliarPlugin` (Wolf Whistle read from the quest stage the save
-holds, index 146), `FamiliarNPCOptionPlugin`'s "pick-up", the summoning
+holds, index 146; an unfinished quest may summon while "in-cutscene" is set), `FamiliarNPCOptionPlugin`'s "pick-up", the summoning
 tab's call, withdraw-all and "Dismiss now", `RegionManager.getSpawnLocation`,
 the beast of burden interface, and the familiar combat rules with the hit
 pulse (docs/summoning.md, "Combat familiar special moves" and "Skilling
