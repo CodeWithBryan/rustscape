@@ -256,6 +256,7 @@ fn main() -> Result<()> {
         Some("farming-oracle") => profile_oracle::generate(root, &args, "farming")?,
         Some("hunter-oracle") => profile_oracle::generate(root, &args, "hunter")?,
         Some("barcrawl-oracle") => profile_oracle::generate(root, &args, "barcrawl")?,
+        Some("tutorial-oracle") => profile_oracle::generate(root, &args, "tutorial")?,
         Some("slayer-oracle") => profile_oracle::generate(root, &args, "slayer")?,
         Some("modern-spells-oracle") => profile_oracle::generate(root, &args, "modern-spells")?,
         Some("runecrafting-oracle") => profile_oracle::generate(root, &args, "runecrafting")?,
@@ -263,6 +264,7 @@ fn main() -> Result<()> {
         Some("brimhaven-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "brimhaven-dialogues")?
         }
+        Some("ships-oracle") => profile_oracle::generate(root, &args, "ships")?,
         Some("pyramid-plunder-oracle") => profile_oracle::generate(root, &args, "pyramid-plunder")?,
         Some("rogues-den-oracle") => profile_oracle::generate(root, &args, "rogues-den")?,
         Some("sorceress-garden-oracle") => {
@@ -443,7 +445,7 @@ fn main() -> Result<()> {
             profile_oracle::generate(root, &args, name.strip_suffix("-oracle").unwrap())?
         }
         _ => println!(
-            "cargo xtask <bootstrap | oracle [--check] | cache-oracle [--check] | cache-fetch | play-world [--output DIR] [--force] [--tutorial-start] [--python PATH] | test-world <start [--name N] [--port P] [--data DIR] | stop --name N [--clean] | stop --all | list> | census <tours [--check] | run [--only N,...] [--no-build] | report> | client-smoke [--data DIR] [--no-build] [--show] [--npc NAME] | cache-audit [--jvm] | network-oracle [--check] | input-oracle [--check] | headless-lifecycle-oracle [--check] | network-interop | network-smoke [--clients N] [--output DIR] | login-oracle [--check] | login-interop | auth-oracle [--check] | auth-interop | sql-oracle [--check] | config-oracle [--check] | player-oracle [--check] | saved-data-oracle [--check] | attributes-oracle [--check] | ironman-oracle [--check] | bank-oracle [--check] | bank-interface-oracle [--check] | input-prompt-oracle [--check] | plain-dialogue-oracle [--check] | dialogue-oracle [--check] | interaction-listeners-oracle [--check] | variables-oracle [--check] | bank-pin-oracle [--check] | skills-oracle [--check] | skills-bench | item-oracle [--check] | item-audit | item-samples | item-config-oracle [--check] | item-config-audit [--output DIR] | inventory-oracle [--check] | container-ownership-oracle [--check] | container-listeners-oracle [--check] | owned-player-oracle [--check] | equipment-oracle [--check] | player-appearance-oracle [--check] | appearance-writer-oracle [--check] | inventory-listener-oracle [--check] | player-inventory-oracle [--check] | timers-oracle [--check] | core-profile-oracle [--check] | player-save-oracle [--check] | timer-registry-oracle [--check] | string-case-oracle [--check] | pulses-oracle [--check] | scripts-oracle [--check] | script-runtime-oracle [--check] | action-locks-oracle [--check] | projectile-oracle [--check] | combat-swing-oracle [--check] | combat-pulse-oracle [--check] | game-packets-oracle [--check] | doors-oracle [--check] | scenery-oracle [--check] | clipping-oracle [--check] | chunk-oracle [--check] | landscape-oracle [--check] | mapscape-oracle [--check] | scenery-definition-oracle [--check] | scenery-definition-samples | scenery-definition-audit | scenery-node-oracle [--check] | region-load-oracle [--check] | region-queries-oracle [--check] | update-masks-oracle [--check] | npc-masks-oracle [--check] | prepared-masks-oracle [--check] | animator-oracle [--check] | animator-audit [--output DIR] | scene-oracle [--check] | scene-audit [--output DIR] | player-render-oracle [--check] | appearance-oracle [--check] | walking-oracle [--check] | pathfinding-oracle [--check] | movement-oracle [--check] | path-dispatch-oracle [--check] | navigation-oracle [--check] | walk-request-oracle [--check] | scenery-action-oracle [--check] | legacy-interaction-oracle [--check] | interaction-options-oracle [--check] | ground-action-oracle [--check] | ground-options-oracle [--check] | scenery-options-oracle [--check] | ground-target-oracle [--check] | item-option-registry-oracle [--check] | interaction-runtime-oracle [--check] | world-pulses-oracle [--check] | map-chunk-render-oracle [--check] | chunk-sync-oracle [--check] | clear-chunk-oracle [--check] | pickup-oracle [--check] | ground-items-oracle [--check] | ground-manager-oracle [--check] | ground-spawn-oracle [--check] | ground-spawn-loader-oracle [--check] | tick-oracle [--check] | player-walk-oracle [--check] | world-update-oracle [--check] | npc-render-oracle [--check] | npc-definition-oracle [--check] | npc-definition-audit | npc-init-oracle [--check] | entity-regions-oracle [--check] | interfaces-oracle [--check] | settings-oracle [--check] | npc-tick-oracle [--check] | npc-spawns-oracle [--check] | drop-tables-oracle [--check] | world-trace-oracle [--check] | startup-loaders-oracle [--check] | startup-draws-oracle [--check] | canonical-player-oracle [--check] | world-login-oracle [--check] | npc-death-oracle [--check] | player-death-oracle [--check] | npc-behaviour-oracle [--check] | zones-oracle [--check] | repository-oracle [--check] | social-oracle [--check] | dumb-path-oracle [--check] | trade-oracle [--check] | shops-oracle [--check] | prayer-oracle [--check] | teleport-oracle [--check] | wilderness-oracle [--check] | spells-oracle [--check] | modern-spells-oracle [--check] | content-timers-oracle [--check] | player-tabs-oracle [--check] | grand-exchange-oracle [--check] | player-managers-oracle [--check] | packet-handlers-oracle [--check] | commands-oracle [--check] | command-sets-oracle [--check] | global-handlers-oracle [--check] | global-items-oracle [--check] | global-items2-oracle [--check] | consumables-oracle [--check] | force-movement-oracle [--check] | npc-classes-oracle [--check] | dialogue-dsl-oracle [--check] | special-attacks-oracle [--check] | dragonfire-oracle [--check] | equipment-registers-oracle [--check] | wield-requirements-oracle [--check] | defence-animation-oracle [--check] | dynamic-regions-oracle [--check] | construction-house-oracle [--check] | activities-oracle [--check] | books-oracle [--check] | familiars-oracle [--check] | content-api-oracle [--check] | bots-oracle [--check] | cooking-recipes-oracle [--check] | projectiles-oracle [--check] | npc-runtime-oracle [--check] | helpers-oracle [--check] | entity-events-oracle [--check] | attack-chase-oracle [--check] | api-utils-oracle [--check] | quests-oracle [--check] | content-scaffold <dialogue|listener|generic> <source> | content-scaffold quest <QuestClass> | <topic>-oracle [--check] | inventory | bench>\nPython-based oracle commands accept --python PATH and --java-home PATH."
+            "cargo xtask <bootstrap | oracle [--check] | cache-oracle [--check] | cache-fetch | play-world [--output DIR] [--force] [--lumbridge-start] [--python PATH] | test-world <start [--name N] [--port P] [--data DIR] | stop --name N [--clean] | stop --all | list> | census <tours [--check] | run [--only N,...] [--no-build] | report> | client-smoke [--data DIR] [--no-build] [--show] [--npc NAME] | cache-audit [--jvm] | network-oracle [--check] | input-oracle [--check] | headless-lifecycle-oracle [--check] | network-interop | network-smoke [--clients N] [--output DIR] | login-oracle [--check] | login-interop | auth-oracle [--check] | auth-interop | sql-oracle [--check] | config-oracle [--check] | player-oracle [--check] | saved-data-oracle [--check] | attributes-oracle [--check] | ironman-oracle [--check] | bank-oracle [--check] | bank-interface-oracle [--check] | input-prompt-oracle [--check] | plain-dialogue-oracle [--check] | dialogue-oracle [--check] | interaction-listeners-oracle [--check] | variables-oracle [--check] | bank-pin-oracle [--check] | skills-oracle [--check] | skills-bench | item-oracle [--check] | item-audit | item-samples | item-config-oracle [--check] | item-config-audit [--output DIR] | inventory-oracle [--check] | container-ownership-oracle [--check] | container-listeners-oracle [--check] | owned-player-oracle [--check] | equipment-oracle [--check] | player-appearance-oracle [--check] | appearance-writer-oracle [--check] | inventory-listener-oracle [--check] | player-inventory-oracle [--check] | timers-oracle [--check] | core-profile-oracle [--check] | player-save-oracle [--check] | timer-registry-oracle [--check] | string-case-oracle [--check] | pulses-oracle [--check] | scripts-oracle [--check] | script-runtime-oracle [--check] | action-locks-oracle [--check] | projectile-oracle [--check] | combat-swing-oracle [--check] | combat-pulse-oracle [--check] | game-packets-oracle [--check] | doors-oracle [--check] | scenery-oracle [--check] | clipping-oracle [--check] | chunk-oracle [--check] | landscape-oracle [--check] | mapscape-oracle [--check] | scenery-definition-oracle [--check] | scenery-definition-samples | scenery-definition-audit | scenery-node-oracle [--check] | region-load-oracle [--check] | region-queries-oracle [--check] | update-masks-oracle [--check] | npc-masks-oracle [--check] | prepared-masks-oracle [--check] | animator-oracle [--check] | animator-audit [--output DIR] | scene-oracle [--check] | scene-audit [--output DIR] | player-render-oracle [--check] | appearance-oracle [--check] | walking-oracle [--check] | pathfinding-oracle [--check] | movement-oracle [--check] | path-dispatch-oracle [--check] | navigation-oracle [--check] | walk-request-oracle [--check] | scenery-action-oracle [--check] | legacy-interaction-oracle [--check] | interaction-options-oracle [--check] | ground-action-oracle [--check] | ground-options-oracle [--check] | scenery-options-oracle [--check] | ground-target-oracle [--check] | item-option-registry-oracle [--check] | interaction-runtime-oracle [--check] | world-pulses-oracle [--check] | map-chunk-render-oracle [--check] | chunk-sync-oracle [--check] | clear-chunk-oracle [--check] | pickup-oracle [--check] | ground-items-oracle [--check] | ground-manager-oracle [--check] | ground-spawn-oracle [--check] | ground-spawn-loader-oracle [--check] | tick-oracle [--check] | player-walk-oracle [--check] | world-update-oracle [--check] | npc-render-oracle [--check] | npc-definition-oracle [--check] | npc-definition-audit | npc-init-oracle [--check] | entity-regions-oracle [--check] | interfaces-oracle [--check] | settings-oracle [--check] | npc-tick-oracle [--check] | npc-spawns-oracle [--check] | drop-tables-oracle [--check] | world-trace-oracle [--check] | startup-loaders-oracle [--check] | startup-draws-oracle [--check] | canonical-player-oracle [--check] | world-login-oracle [--check] | npc-death-oracle [--check] | player-death-oracle [--check] | npc-behaviour-oracle [--check] | zones-oracle [--check] | repository-oracle [--check] | social-oracle [--check] | dumb-path-oracle [--check] | trade-oracle [--check] | shops-oracle [--check] | prayer-oracle [--check] | teleport-oracle [--check] | wilderness-oracle [--check] | spells-oracle [--check] | modern-spells-oracle [--check] | content-timers-oracle [--check] | player-tabs-oracle [--check] | grand-exchange-oracle [--check] | player-managers-oracle [--check] | packet-handlers-oracle [--check] | commands-oracle [--check] | command-sets-oracle [--check] | global-handlers-oracle [--check] | global-items-oracle [--check] | global-items2-oracle [--check] | consumables-oracle [--check] | force-movement-oracle [--check] | npc-classes-oracle [--check] | dialogue-dsl-oracle [--check] | special-attacks-oracle [--check] | dragonfire-oracle [--check] | equipment-registers-oracle [--check] | wield-requirements-oracle [--check] | defence-animation-oracle [--check] | dynamic-regions-oracle [--check] | construction-house-oracle [--check] | activities-oracle [--check] | books-oracle [--check] | familiars-oracle [--check] | content-api-oracle [--check] | bots-oracle [--check] | cooking-recipes-oracle [--check] | projectiles-oracle [--check] | npc-runtime-oracle [--check] | helpers-oracle [--check] | entity-events-oracle [--check] | attack-chase-oracle [--check] | api-utils-oracle [--check] | quests-oracle [--check] | content-scaffold <dialogue|listener|generic> <source> | content-scaffold quest <QuestClass> | <topic>-oracle [--check] | inventory | bench>\nPython-based oracle commands accept --python PATH and --java-home PATH."
         ),
     }
     Ok(())
@@ -498,17 +500,18 @@ fn oracles(root: &Path, args: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// `play-world [--output DIR] [--force] [--tutorial-start] [--python PATH]`:
+/// `play-world [--output DIR] [--force] [--lumbridge-start] [--python PATH]`:
 /// the world folder `rs09-server --world` boots from (default
 /// runs/play/world-data), written by the world-trace oracle's world_template
 /// through tools/play_world.py. An existing folder is kept unless --force.
-/// Every run sets its `new_player_location` (Lumbridge unless
-/// --tutorial-start). See docs/play-locally.md.
+/// Every run sets its `new_player_location` (Tutorial Island, as shipped,
+/// unless --lumbridge-start; `--tutorial-start` is accepted and is the
+/// default). See docs/play-locally.md.
 fn play_world(root: &Path, args: &[String]) -> Result<()> {
     let mut python = std::env::var_os("RS09_PYTHON").unwrap_or_else(|| "python".into());
     let mut output = root.join("runs/play/world-data");
     let mut force = false;
-    let mut tutorial_start = false;
+    let mut tutorial_start = true;
     let mut options = args[1..].iter();
     while let Some(option) = options.next() {
         match option.as_str() {
@@ -516,6 +519,7 @@ fn play_world(root: &Path, args: &[String]) -> Result<()> {
             "--python" => python = options.next().ok_or("missing Python executable")?.into(),
             "--force" => force = true,
             "--tutorial-start" => tutorial_start = true,
+            "--lumbridge-start" => tutorial_start = false,
             other => return Err(format!("unknown play-world option {other}").into()),
         }
     }
@@ -561,7 +565,7 @@ fn write_world_folder(
 /// The play world folder (runs/play/world-data) for a test world to boot
 /// from: written when it is missing, otherwise left exactly as it is. Unlike
 /// `play-world`, it never sets `new_player_location`, so a test run does not
-/// change a person's play folder (a `--tutorial-start` setting included).
+/// change a person's play folder (a `--lumbridge-start` setting included).
 fn ensure_play_world(root: &Path) -> Result<PathBuf> {
     let python = std::env::var_os("RS09_PYTHON").unwrap_or_else(|| "python".into());
     let output = root.join("runs/play/world-data");
@@ -574,10 +578,11 @@ fn ensure_play_world(root: &Path) -> Result<PathBuf> {
 const TUTORIAL_ISLAND: &str = "3094,3107,0";
 const LUMBRIDGE: &str = "3222,3218,0";
 
-/// Local play starts new characters in Lumbridge, through the original's own
-/// `new_player_location` setting (`ServerConstants.START_LOCATION`), unless
-/// `--tutorial-start` keeps the shipped Tutorial Island start. The tutorial
-/// is not ported, so there is no way off the island in game.
+/// Local play starts new characters on Tutorial Island, as shipped (the
+/// original's own `new_player_location`, `ServerConstants.START_LOCATION`):
+/// Skippy's skip and Terrova's leave are ported (docs/tutorial-island.md).
+/// `--lumbridge-start` starts them in Lumbridge instead; they have still not
+/// completed the tutorial there (the 175 experience cap stays).
 fn set_new_player_location(world: &Path, tutorial_start: bool) -> Result<()> {
     let path = world.join("worldprops/default.conf");
     let text = fs::read_to_string(&path)?;

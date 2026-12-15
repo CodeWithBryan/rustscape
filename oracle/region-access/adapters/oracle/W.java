@@ -20,6 +20,17 @@ public final class W {
     /** The case's NPCs, in creation order, and the pulses submitted to the world pulser. */
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<Pulse> pulses = new ArrayList<>();
+    /** ComponentDefinition.put's plugins by component id. */
+    public static final java.util.Map<Integer, core.game.component.ComponentPlugin> components = new java.util.HashMap<>();
+    /** An attribute value as the trace shows it: a node as [id, tile, rotation]. */
+    @SuppressWarnings("unchecked")
+    public static Object value(Object v) {
+        if (!(v instanceof core.game.node.scenery.Scenery)) return v;
+        core.game.node.scenery.Scenery s = (core.game.node.scenery.Scenery) v;
+        JSONArray out = new JSONArray();
+        out.add(s.getId()); out.add(tile(s.getLocation())); out.add(s.getRotation());
+        return out;
+    }
     public static JSONObject state;
     public static JSONArray trace;
 
@@ -42,6 +53,24 @@ public final class W {
         JSONArray row = new JSONArray();
         row.add("npc"); row.add(id);
         registrations.add(row);
+    }
+    @SuppressWarnings("unchecked")
+    public static void registerNpcOption(int id, String key) {
+        JSONArray row = new JSONArray();
+        row.add("npcOption"); row.add(id); row.add(key);
+        registrations.add(row);
+    }
+    /** The declared inventory amount of an item (0 when the case names none). */
+    public static int amount(int id) {
+        JSONObject items = (JSONObject) state.get("items");
+        Object v = items == null ? null : items.get(String.valueOf(id));
+        return v == null ? 0 : ((Number) v).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    public static void setAmount(int id, int amount) {
+        JSONObject items = (JSONObject) state.get("items");
+        if (items == null) { items = new JSONObject(); state.put("items", items); }
+        if (amount == 0) items.remove(String.valueOf(id)); else items.put(String.valueOf(id), (long) amount);
     }
     public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
     /** The declared per-NPC flag (a list by creation index; false past its end). */

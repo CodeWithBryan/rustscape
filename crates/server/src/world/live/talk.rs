@@ -625,7 +625,12 @@ impl dsl::Host for Live {
         component: &interfaces::Handle,
         event: CloseEvent,
     ) -> d::Result<()> {
-        let CloseEvent::Unclosable = event;
+        if event == CloseEvent::DesignAccepted {
+            component.write().close_event = Some(interfaces::CloseEvent::new(
+                crate::world::component_objects::DesignAccepted,
+            ));
+            return Ok(());
+        }
         component.write().close_event = Some(interfaces::CloseEvent::new(
             crate::world::component_objects::Unclosable,
         ));
@@ -1982,6 +1987,10 @@ impl Live {
             // GnomeStrongholdLadderListener's MovementPulse arrived.
             Pending::GnomeLadder(climb) => self
                 .gnome_ladder_arrival(node, climb)
+                .map_err(listeners::Error::Binding),
+            // WildernessDitchPlugin's MovementPulse arrived.
+            Pending::Ditch(ditch, handle) => self
+                .ditch_arrival(node, ditch, handle)
                 .map_err(listeners::Error::Binding),
         };
         drop(lease);

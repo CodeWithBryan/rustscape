@@ -81,6 +81,7 @@ fn seeded_character_kills_a_lumbridge_goblin_and_gains_experience() {
         event_probe: Vec::new(),
         content_probe: None,
         quest_probe: false,
+        skip_tutorial_login: true,
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();

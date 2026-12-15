@@ -1265,7 +1265,12 @@ impl gh::Host for GHost<'_> {
             .map_err(bind)
     }
     fn character_design(&mut self, player: &Self::Node, button: i32) -> Result<()> {
-        refuse("character_design")
+        // CharacterDesign.handleButtons (super::tutorial).
+        let p = self.player(player)?;
+        self.live
+            .character_design_button(&p, button)
+            .map(|_| ())
+            .map_err(bind)
     }
     fn configure_game_world(&mut self, player: &Self::Node) -> Result<()> {
         // LoginConfiguration.configureGameWorld after the lobby's play
@@ -2382,6 +2387,15 @@ impl Live {
                         };
                         self.runecrafting_handle(&p, &node, None, &call.option)
                             .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
+                // PortsObjectPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Ports => match call.target.as_ref() {
+                    Some(object) => {
+                        let id = object.read().id;
+                        self.ships_ports_handle(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(e)))
                     }
                     None => Err(Error::Null),
                 },

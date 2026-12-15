@@ -85,11 +85,15 @@ pub enum Value<H: Host> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloseEvent {
     Unclosable,
+    /// CharacterDesign's event on its interface (771): closes only once
+    /// `char-design:accepted` is set (`player.getAttribute(key, false)`).
+    DesignAccepted,
 }
 /// `CloseEvent.close(player, c)` for an event created here.
 pub fn close_event<H: Host>(host: &mut H, event: CloseEvent, player: &NodeHandle) -> Result<bool> {
     match event {
         CloseEvent::Unclosable => Ok(!host.attribute_bool(player, "close_c_", false)?),
+        CloseEvent::DesignAccepted => host.attribute_bool(player, "char-design:accepted", false),
     }
 }
 
@@ -97,22 +101,45 @@ type HookBody<H> = dyn Fn(&mut H, &NodeHandle) -> Result<()> + Send + Sync;
 /// The `EventHook<DialogueCloseEvent>` DialogueLabeller.afterClose hooks on a
 /// player. The host runs [`CloseHook::process`] when that player dispatches a
 /// DialogueCloseEvent (Entity.dispatch over a copy of the hook list).
-pub struct CloseHook<H: Host>(Arc<HookBody<H>>);
+///
+/// A hook made by [`CloseHook::object`] is a Kotlin `object` hook (one
+/// instance, such as Tutorial Island's `TutorialDialogPreserver`): every copy
+/// of it is the same hook, and its `process` does not unhook it.
+pub struct CloseHook<H: Host>(Arc<HookBody<H>>, Option<&'static str>);
 impl<H: Host> Clone for CloseHook<H> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self(self.0.clone(), self.1)
     }
 }
 impl<H: Host> CloseHook<H> {
     pub fn new(f: impl Fn(&mut H, &NodeHandle) -> Result<()> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(f))
+        Self(Arc::new(f), None)
+    }
+    /// An `object` hook named `name`: the same hook as every other of that
+    /// name, never unhooked by its own `process`.
+    pub fn object(
+        name: &'static str,
+        f: impl Fn(&mut H, &NodeHandle) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(f), Some(name))
+    }
+    /// The `object` hook's name.
+    pub fn name(&self) -> Option<&'static str> {
+        self.1
     }
     pub fn same(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        match (self.1, other.1) {
+            (Some(a), Some(b)) => a == b,
+            (None, None) => Arc::ptr_eq(&self.0, &other.0),
+            _ => false,
+        }
     }
-    /// `process(entity, event)`: unhooks itself, then runs the callback.
+    /// `process(entity, event)`: DialogueLabeller's hook unhooks itself,
+    /// then runs the callback; an `object` hook only runs it.
     pub fn process(&self, host: &mut H, entity: &NodeHandle) -> Result<()> {
-        host.unhook(entity, self)?;
+        if self.1.is_none() {
+            host.unhook(entity, self)?;
+        }
         (self.0)(host, entity)
     }
 }

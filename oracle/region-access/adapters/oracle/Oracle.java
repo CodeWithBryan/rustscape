@@ -61,6 +61,7 @@ public final class Oracle {
         SCENERIES.clear();
         W.npcs.clear();
         W.pulses.clear();
+        W.components.clear();
         core.game.node.entity.npc.AbstractNPC.reset();
         java.lang.reflect.Field suits = Class.forName("content.region.asgarnia.taverley.handlers.TaverlyDungeonPlugin").getDeclaredField("ARMOUR_SUITS");
         suits.setAccessible(true);
@@ -89,15 +90,39 @@ public final class Oracle {
                 ((core.plugin.Plugin<Object>) plugin).newInstance(null);
                 if (plugin instanceof OptionHandler) HANDLERS.put((String) op.get("class"), (OptionHandler) plugin);
                 if (plugin instanceof core.game.interaction.PluginInteraction) INTERACTIONS.put((String) op.get("class"), (core.game.interaction.PluginInteraction) plugin);
-                return W.registrations;
+                // Grouped by kind, each in registration order: the scenery keys, the NPC option keys, the rest.
+                JSONArray grouped = new JSONArray();
+                for (Object row : W.registrations) if (((JSONArray) row).get(0) instanceof Number) grouped.add(row);
+                for (Object row : W.registrations) if ("npcOption".equals(((JSONArray) row).get(0))) grouped.add(row);
+                for (Object row : W.registrations) if (!(((JSONArray) row).get(0) instanceof Number) && !"npcOption".equals(((JSONArray) row).get(0))) grouped.add(row);
+                return grouped;
             }
             case "handle":
                 if (op.get("player") != null) W.state.put("player", op.get("player"));
                 return HANDLERS.get((String) op.get("class")).handle(PLAYER, scenery(op), (String) op.get("option"));
+            case "npcHandle": {
+                // An NPC option: the handler stored on the NPC's definition, its handle(player, npc, option).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                JSONArray at = (JSONArray) op.get("at");
+                core.game.node.entity.npc.NPC npc = new core.game.node.entity.npc.NPC(((Number) op.get("node")).intValue(),
+                        Location.create(((Number) at.get(0)).intValue(), ((Number) at.get(1)).intValue(), ((Number) at.get(2)).intValue()));
+                return HANDLERS.get((String) op.get("class")).handle(PLAYER, npc, (String) op.get("option"));
+            }
             case "interact":
                 // PluginInteractionManager.handle(player, node): the OBJECT plugin's handle.
                 if (op.get("player") != null) W.state.put("player", op.get("player"));
                 return INTERACTIONS.get((String) op.get("class")).handle(PLAYER, scenery(op));
+            case "button": {
+                // The component plugin's handle(player, component, opcode, button, slot, itemId).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                int id = ((Number) op.get("component")).intValue();
+                return W.components.get(id).handle(PLAYER, new core.game.component.Component(id), ((Number) op.get("opcode")).intValue(),
+                        ((Number) op.get("button")).intValue(), -1, -1);
+            }
+            case "attribute":
+                // A scenery attribute set before the step (by content outside this corpus).
+                W.setAttribute((String) op.get("key"), scenery(op));
+                return null;
             case "destination": {
                 if (op.get("player") != null) W.state.put("player", op.get("player"));
                 Location at = HANDLERS.get((String) op.get("class")).getDestination(PLAYER, scenery(op));

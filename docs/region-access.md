@@ -4,7 +4,11 @@ Scope: the pinned `content/region/asgarnia/taverley/handlers/TaverlyDungeonPlugi
 `ArmourSuitNPC.java` (the suits-of-armour gate), and
 `content/region/kandarin/gnomestronghold/handlers/GnomeStrongholdPlugin.java` and
 `GnomeStrongholdLadderListener.kt` (the Gnome Stronghold's main gate, the Grand Tree's doors, the rocks and the
-ladder at 2408,3435): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
+ladder at 2408,3435), `content/region/wilderness/handlers/WildernessDitchPlugin.java` and
+`WildernessInterfacePlugin.java` (the ditch 23271 and the warning interface 382), and
+`content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt`'s `KeldagrimOptionHandlers` (the Keldagrim tunnel's
+entrance and exit), and `content/region/desert/handlers/ShantayPassPlugin.java` (with its `ShantayComponentPlugin`)
+and `ShantayOptionPlugin.java` (the Shantay Pass): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
 
 | original | here |
 |---|---|
@@ -15,12 +19,18 @@ ladder at 2408,3435): their handlers, the keys `newInstance` puts on definitions
 | its two anonymous pulses (the charge back to 1000) | `charge_pulse` |
 | `getDestination` (OptionHandler's null for TaverlyDungeonPlugin) | `destination` |
 | `GnomeStrongholdLadderListener.handle`, its MovementPulse's `pulse` | `ladder_is_this`, `ladder_handle`, `ladder_pulse` |
+| `WildernessDitchPlugin.handle`, `handleDitch`, its MovementPulse's `pulse` | `ditch_handle`, `ditch_jump` |
+| `WildernessInterfacePlugin.handle` (382), `handleDitch`, `handleGate` | `warning_button`, `warning_ditch` |
+| `KeldagrimOptionHandlers.handle` | `keldagrim_handle` |
+| `ShantayPassPlugin.handle`, `getDestination`; `ShantayComponentPlugin.handle` (565) | `shantay_handle`, `destination`; `shantay_button` |
+| `ShantayOptionPlugin.handle` (Shantay's "buy-pass") | `shantay_buy_pass` |
 
 ## Rules for changes
 
 - Run `cargo xtask region-access-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
-  suite::region_access::`; the live binding runs live_world's `gnomestronghold` scenario and the `druidic_ritual`
-  quest scenario (which walks through the Taverley gate). Preserve the 69 cases (232 operations).
+  suite::region_access::`; the live binding runs live_world's `gnomestronghold`, `wildernessditch`, `keldagrim` and `shantaypass`
+  scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 192 cases
+  (524 operations).
 - Keep the original's quirks: TaverlyDungeonPlugin answers false for ids other than 2143/2144; from the west with
   `spawned_suits` unset it recreates only the suits that are gone (none recreated: it walks through instead), each
   `NPC.create(453, spot)` stored, `init()` (ArmourSuitNPC's: `setRespawn(false)`, its 50-tick pulse), then the
@@ -33,19 +43,52 @@ ladder at 2408,3435): their handlers, the keys `newInstance` puts on definitions
   tree door walks two tiles by `y <= 3491`; the rocks check Agility 37 only after choosing the direction (the
   refusal message says "climb down" either way); ForceMovement south with the climb or descend animation, path
   speed 13, then the RESET end animation.
+- WildernessDitchPlugin: `getDistance` ignores the plane; closer than 3 jumps at once, else a MovementPulse (STANDARD)
+  whose `pulse()` jumps. The jump faces the ditch, sets `wildy_ditch` to the scenery, then reads it back and removes
+  it; the rotation's parity picks the axis, `y <= ditch y` (or `x > ditch x`) the side; start and end are on plane 0
+  whatever the player's plane; ForceMovement.run(start, end, 6132, 20) with the end animation cleared, then
+  JUMP2 (2462) with delay 30. The warning interface (382) is never opened by the ditch (the original's warning is
+  commented out); its handle closes the interface first, answers true for every button and only button 18 jumps the
+  kept ditch, else walks through the kept `wildy_gate` (handleAutowalkDoor). handleBotDitch is not ported (bots).
+- KeldagrimOptionHandlers answers true for every id and option, does nothing for the climb options it registers on
+  9084 and 9138 (those ladders do nothing), teleports with 5973/5998 "go-through" and 5014 "enter", and opens
+  GETrapdoorDialogue (22381232) on 28094 "open".
+- ShantayPassPlugin answers true for every option. "open" opens the bank on the chest 2693; on any other id it reads
+  `shantay-jail` twice (removed between when set and the player's x is over 3299): unset, ContentAPI handleDoor;
+  set, ShantayDialogue (836) opened with `(null, true)`. "bribe" opens ShantayGuard (838) with the NPC. "look-at" is
+  the four red warning lines. "go-through" south of y 3117 sends "You go through the gate." and walks two tiles north
+  (AgilityHandler.walk, course 0, no animation, no experience); from y 3117 it opens 565. "quick-pass" north of
+  3116 needs the pass (`inInventory`, else the guard's sendNPCDialogue) and removes it, then the message; from 3116 or
+  south it moves without a check. Both then forceMove two tiles (north of 3116: south) with startArrive 0, destArrive
+  `ticksToCycles(2)` = 60 and the default animation 819. getDestination: 35543/35544 one tile west, 35542 one tile
+  east, on the player's side (north only when strictly north); none for 35400 and the rest.
+- ShantayComponentPlugin (565): button 17 closes, then without the pass the guard's three lines (sendDialogues 838,
+  no expression), with it ShantayGuard opened with `(null, true)`; button 18 closes and postpones; any other button
+  does nothing. All true.
+- ShantayOptionPlugin: removes five coins (the whole Item: four coins are not enough), then adds the pass and the
+  item message; else the player's "Sorry, I don't seem to have enough money.".
 - GnomeStrongholdLadderListener answers only for 1747 at 2408,3435,0 and 1746 at 2408,3435,1; any other 1747/1746
   answers false so the ladder's option handler runs. A locked player (interaction, then movement) is refused with
   true.
 
 ## Evidence, and what it does not show
 
-- `fixtures/region-access/oracle.jsonl` (69 cases, 232 operations) is recorded by
+- `fixtures/region-access/oracle.jsonl` (192 cases, 524 operations) is recorded by
   `oracle/region-access/generate.py` (`cargo xtask region-access-oracle`): the four classes and the core's `Pulse`
   compiled unchanged over recording adapters (the definitions' handler map, AbstractNPC's mapping, NPC create,
   init, clear, setRespawn, the combat pulse's attack and isAttacking, the pulser's submit, handleAutowalkDoor,
   RegionManager.getObject, SceneryBuilder, Scenery's charge, Skills.hasLevel, ForceMovement.run,
   AgilityHandler.walk, Pathfinder.find with Path.walk, PluginInteraction and its manager, MovementPulse's
-  constructor, PulseManager.run, ActionLocks, faceLocation and ClimbActionHandler.climb).
+  constructor, PulseManager.run with its PulseType, ActionLocks, faceLocation, ClimbActionHandler.climb,
+  ComponentDefinition.put, InterfaceManager.close, playAudio, Location.getDistance, Properties.setTeleportLocation
+  and DialogueInterpreter.open). The scenery attributes `wildy_ditch` and `wildy_gate` are declared by an
+  `attribute` op where content outside the corpus would set them; GETrapdoorDialogue and BlastFurnaceDoorDialogue
+  compile against shape-only adapters and are not driven. ShantayPassPlugin and ShantayOptionPlugin are compiled
+  unchanged with FacialExpression, TickUtils and core.api.Container; NPCDefinition's handler map,
+  `ComponentDefinition.forId().setPlugin`, the inventory (over the case's declared items), the bank's open, the
+  interpreter's open, sendDialogue, sendDialogues and sendItemMessage, InterfaceManager.open and ContentAPI's
+  handleDoor, sendMessage, sendNPCDialogue and forceMove are recording adapters (inInventory and removeItem keep
+  their bodies). An NPC option is driven by `npcHandle`.
   `tests/region_access.rs` replays every case over this module.
 - What it does not establish (`scope` in the provenance): option dispatch, the door walk, NPC spawning, combat,
   pulse scheduling (the delay and node checks), forced movement, path walking, the ladder's walk to its approach
@@ -59,7 +102,26 @@ when the scan names it (the suits are runtime NPCs, their `clear` is reached thr
 and tree door pulses are world pulses; GnomeStrongholdLadderListener as PluginInteractionManager's OBJECT plugin
 step (`scenery_plugin` in live/scenery.rs): false at once for any other 1747/1746 (before, every 1747/1746 ladder
 in the world was refused by name), its handle for the two ladders with the whole world, the MovementPulse as a
-location motion to the approach tile.
+location motion to the approach tile. WildernessDitchPlugin's "cross" handler on 23271, its MovementPulse as an
+option motion to the ditch whose arrival (`Pending::Ditch`) jumps (ForceMovement.run with speed 20 over the live
+ForceMovement pulse, its end animation cleared; the JUMP2 sound), the scenery attributes `wildy_ditch`/`wildy_gate`
+kept per player in `AccessWorld::scenery_attributes`; WildernessInterfacePlugin on component 382 (live/buttons.rs).
+KeldagrimOptionHandlers' keys; its teleports set `teleportLocation`; the GE trapdoor 28094 "open"
+(GETrapdoorDialogue and KeldagrimCartMethods' cart ride behind it) is refused by name. ShantayPassPlugin's scenery
+keys, its "bribe" and ShantayOptionPlugin's "buy-pass" as NPC definition handlers (super::super::ported::npc_options),
+ShantayComponentPlugin on 565 (live/buttons.rs); the bank is the live bank, handleDoor the door binding, forceMove the
+live ContentAPI forceMove, the dialogues the live interpreter (ShantayDialogue and ShantayGuard are opened through
+it: they are not ported, so the interpreter refuses them by name).
+
+live_world `wildernessditch`: `ditchfar` clicks the ditch at 3087,3521 from two tiles south (the option's walk up to
+the ditch, then the jump to 3087,3523) and back from the north (to 3087,3520). The handler's own MovementPulse (three
+tiles or more away) is not reached live: the option walk (isWalk) brings the player next to the ditch first, as in
+the original. live_world `keldagrim`:
+`keldtunnel` goes through 5973 (to 2838,10125), back through 5998 (to 2780,10161) and out through 5014 (to
+2730,3713). live_world `shantaypass`: `shantay` buys a pass from Shantay (five coins), reads the gate 35544,
+hands the pass over by "quick-pass" from the north (walked to 3305,3117, forced to 3305,3115), goes back through
+from the south (walked to 3305,3117), opens the warning 565 by "go-through" from the north and stays out (button 18),
+and is refused "quick-pass" without a pass.
 
 live_world `gnomestronghold` (tests/live_world/region_access.rs): `gnomegate` walks up to gate 190 from the south
 and is walked through and back; `gnometree` through the Grand Tree's door 1967 and back; `gnomelow` (Agility 36) is
@@ -72,6 +134,16 @@ the cauldron, so TaverlyDungeonPlugin's handler is installed but no live check r
 suits never come to life there). The `druidic_ritual` scenario walks from the dungeon ladder through 31841.
 
 ## Not ported
+
+- The wilderness warning interface 382 is never opened by any ported content (the ditch's warning is commented out
+  in the original; the gates that set `wildy_gate` are not ported), so its live binding is reached by no live check.
+  `handleBotDitch` (bots) is not ported.
+- ShantayDialogue (836: talk-to, the jail and its fine) and ShantayGuard (838: talk-to, the pass check behind
+  "proceed" on 565 and "bribe") are not ported: opening them is refused by name, so the gate's way into the desert from
+  the north is only "quick-pass"; Shantay's shop and the Shantay jail are not reachable. The Shantay Pass's other
+  content (the desert heat, the rug merchants) is elsewhere or not ported.
+- GETrapdoorDialogue (the Grand Exchange trapdoor 28094) and KeldagrimCartMethods (the cart rides), and everything
+  else of Keldagrim (KeldagrimListeners, its NPCs and dialogues): not ported; 28094 is refused by name.
 
 Nothing else of Taverley Dungeon or the Gnome Stronghold: the agility course is world::agility's
 (docs/agility.md), the Gnome Stronghold's NPCs and dialogues are elsewhere or not ported.
