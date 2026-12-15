@@ -1726,3 +1726,15 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/jobs/**",
 ]
+
+[[check]]
+name = "Reproduce original dungeon entrance handlers (dungeon-entrances)"
+xtask = ["dungeon-entrances-oracle", "--check"]
+inputs = [
+  "oracle/dungeon-entrances/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/dungeon-entrances/**",
+]
