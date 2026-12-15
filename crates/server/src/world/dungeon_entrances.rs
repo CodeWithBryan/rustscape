@@ -723,11 +723,11 @@ fn kalphite_climb<H: Host + ?Sized>(h: &mut H, node: &Node) -> Result<()> {
 /// KalphiteEntranceHandler's UseWithHandler `handle(event)`: the rope used
 /// on a tunnel entrance (`event.getUsedWith()`), removed with its amount.
 pub fn use_rope<H: Host + ?Sized>(h: &mut H, item: (i32, i32), with: &Node) -> Result<bool> {
-    if with.id == TUNNEL_ENTRANCE || with.id == LAIR_ENTRANCE {
-        if h.inventory_remove(item.0, item.1)? {
-            h.replace_for(with, with.id + 1, ROPED_TICKS)?;
-            return Ok(true);
-        }
+    if (with.id == TUNNEL_ENTRANCE || with.id == LAIR_ENTRANCE)
+        && h.inventory_remove(item.0, item.1)?
+    {
+        h.replace_for(with, with.id + 1, ROPED_TICKS)?;
+        return Ok(true);
     }
     Ok(false)
 }
