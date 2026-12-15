@@ -38,6 +38,9 @@ pub enum Pending {
     UseWith(crate::world::packet_handlers::use_with::Body<super::items::Node>),
     /// AgilityHandler.walk's movement pulse body (`AgilityHandler$7`).
     Agility(crate::world::agility::AgilityPulse),
+    /// GnomeStrongholdLadderListener's MovementPulse body
+    /// (super::items::region_access).
+    GnomeLadder(crate::world::region_access::LadderClimb),
 }
 
 /// A pending arrival: its option handle (the identity the walk host finds
@@ -135,6 +138,8 @@ pub struct Round {
     pub chests: super::items::chests::ChestWorld,
     /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
     pub ranging: super::items::ranging_guild::RangingWorld,
+    /// ShipTravelPulses (super::items::ships).
+    pub ships: super::items::ships::ShipsWorld,
     /// PlunderData and PyramidPlunderMinigame's pulses
     /// (super::items::pyramid_plunder).
     pub plunder: super::items::pyramid_plunder::PlunderWorld,
@@ -163,6 +168,8 @@ pub struct Round {
     pub smelting: super::items::smelting::SmeltingWorld,
     /// SmithingPlugin and SmithingInterface (super::items::smithing).
     pub smithing: super::items::smithing::SmithingWorld,
+    /// The region access handlers (super::items::region_access).
+    pub access: super::items::region_access::AccessWorld,
     /// `ServerConstants.SECOND_BANK`.
     pub second_bank: bool,
 }
@@ -199,6 +206,8 @@ impl super::host::Live {
         self.inner.slayer.managers.remove(&node);
         // Its BarcrawlManager (saved already) and pending drink pulses too.
         self.inner.barcrawl.managers.remove(&node);
+        // Its JobManager (the "job-manager" attribute) goes with the Player.
+        self.inner.jobs.managers.remove(&node);
         self.inner
             .barcrawl
             .pulses

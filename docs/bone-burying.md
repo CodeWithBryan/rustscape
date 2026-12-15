@@ -47,5 +47,5 @@ reading the pinned sources.
 `world/live/items/bones.rs` registers the listener at boot when
 `BoneBuryListener` is in the scan and runs the queued script on the
 player's ScriptProcessor. `BoneBuryEvent` is dispatched (docs/entity-events.md);
-`JobManager`'s hook is content and not registered, so its bone burying jobs
-see nothing.
+`JobManager`'s hook is registered at login when the jobs system is
+installed (docs/jobs.md), so its bone burying jobs count the bones.

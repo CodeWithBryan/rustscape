@@ -328,6 +328,9 @@ pub mod item_on_object;
 #[path = "../item_option_registry.rs"]
 pub mod item_option_registry;
 
+#[path = "../jobs.rs"]
+pub mod jobs;
+
 #[path = "../landscape.rs"]
 pub mod landscape;
 
@@ -487,6 +490,9 @@ pub mod rc_guild;
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 
+#[path = "../region_access.rs"]
+pub mod region_access;
+
 #[path = "../region_load.rs"]
 pub mod region_load;
 
@@ -537,6 +543,9 @@ pub mod settings;
 
 #[path = "../shared_ownership.rs"]
 pub mod shared_ownership;
+
+#[path = "../ships.rs"]
+pub mod ships;
 
 #[path = "../shooting_star.rs"]
 pub mod shooting_star;

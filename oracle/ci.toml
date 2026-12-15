@@ -1703,3 +1703,38 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/gnome-restaurant/**",
 ]
+
+[[check]]
+name = "Reproduce original region access handlers (region-access)"
+xtask = ["region-access-oracle", "--check"]
+inputs = [
+  "oracle/region-access/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/region-access/**",
+]
+
+[[check]]
+name = "Reproduce original jobs system: JobManager, the work-for and task list listeners, StartJob and CheckJob dialogue files (jobs)"
+xtask = ["jobs-oracle", "--check"]
+inputs = [
+  "oracle/jobs/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/jobs/**",
+]
+
+[[check]]
+name = "Reproduce original ship travel (Ships, ShipTravelPulse, the seamen, customs officer, Captain Barnaby, the Entrana monks and PortsObjectPlugin) (ships)"
+xtask = ["ships-oracle", "--check"]
+inputs = [
+  "oracle/ships/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ships/**",
+]

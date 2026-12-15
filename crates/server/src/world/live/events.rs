@@ -6,8 +6,8 @@
 //! DialogueLabeller.afterClose's close hook (world/dialogue_dsl), the
 //! SkillRestore and SpellbookSwap timers' hooks (timers::content) and
 //! DarkZone's UsedWith hook (world/dark_zone). Content registers its hooks
-//! from login listeners (the diaries, hunter, jobs; slayer's is bound in
-//! super::slayer), quests,
+//! from login listeners (the diaries, hunter; slayer's is bound in
+//! super::slayer, the jobs' in super::items::jobs), quests,
 //! cutscenes and random events, none of which is ported: those
 //! registrations are refused or skipped by name where they would happen
 //! (`GameWorld.loginListeners` in host.rs), so a dispatch reaches exactly
@@ -47,6 +47,10 @@ pub enum LiveHook {
     DarkZone(Zone<Live>),
     /// SlayerManager's `EventHook<NPCKillEvent>` (super::slayer).
     Slayer,
+    /// JobManager's `EventHook<BoneBuryEvent>` and `EventHook<NPCKillEvent>`
+    /// (super::items::jobs).
+    JobsBoneBuried,
+    JobsNpcKilled,
     /// A test probe (`boot::Options::event_probe`, never set by
     /// `rs09-server`): one per class, telling the player each dispatch it
     /// reaches as a game message, so a test sees where a site dispatches.
@@ -61,6 +65,8 @@ impl ev::Hook for LiveHook {
             (Self::DarkZone(a), Self::DarkZone(b)) => a.same(b),
             (Self::Probe(a), Self::Probe(b)) => a == b,
             (Self::Slayer, Self::Slayer) => true,
+            (Self::JobsBoneBuried, Self::JobsBoneBuried) => false,
+            (Self::JobsNpcKilled, Self::JobsNpcKilled) => false,
             _ => false,
         }
     }
@@ -77,6 +83,8 @@ impl LiveHook {
             Self::DarkZone(_) => "DarkZone's UsedWith hook",
             Self::Probe(_) => "the test probe",
             Self::Slayer => "SlayerManager's NPCKilled hook",
+            Self::JobsBoneBuried => "JobManager's BoneBuried hook",
+            Self::JobsNpcKilled => "JobManager's NPCKilled hook",
         }
     }
 }
@@ -100,6 +108,11 @@ pub enum LiveEvent {
         bone: i32,
     },
     Teleport,
+    /// `JobAssignmentEvent(jobType, employerNpc)`: the type's ordinal.
+    JobAssignment {
+        job_type: i32,
+        npc: Node,
+    },
     LitFire {
         log: i32,
     },
@@ -194,6 +207,7 @@ impl LiveEvent {
             Self::NpcKill { .. } => EventClass::NpcKill,
             Self::BoneBury { .. } => EventClass::BoneBury,
             Self::Teleport => EventClass::Teleport,
+            Self::JobAssignment { .. } => EventClass::JobAssignment,
             Self::LitFire { .. } => EventClass::LitFire,
             Self::LitLightSource { .. } => EventClass::LitLightSource,
             Self::Interaction { .. } => EventClass::Interaction,
@@ -231,6 +245,7 @@ impl LiveEvent {
             Self::ResourceProduced { item, amount } => format!(" {item} {amount}"),
             Self::NpcKill { npc } => format!(" {npc}"),
             Self::BoneBury { bone } => format!(" {bone}"),
+            Self::JobAssignment { job_type, npc } => format!(" {job_type} {npc}"),
             Self::LitFire { log } => format!(" {log}"),
             Self::LitLightSource { light } => format!(" {light}"),
             Self::Interaction { option } => format!(" {option}"),
@@ -506,6 +521,12 @@ impl ev::Host for LiveEvents<'_> {
             (LiveHook::Slayer, LiveEvent::NpcKill { npc }) => live
                 .slayer_kill(&P(entity.clone()), *npc)
                 .map_err(|e| EventError::Message(format!("SlayerManager.process: {e:?}"))),
+            (LiveHook::JobsBoneBuried, LiveEvent::BoneBury { bone }) => live
+                .jobs_bone_buried(&P(entity.clone()), *bone)
+                .map_err(EventError::Message),
+            (LiveHook::JobsNpcKilled, LiveEvent::NpcKill { npc }) => live
+                .jobs_npc_killed(&P(entity.clone()), *npc)
+                .map_err(EventError::Message),
             (LiveHook::DarkZone(_), LiveEvent::UseWith { used, with }) => {
                 dark_zone::process_use_with(live, entity, *used, *with)
                     .map_err(|e| EventError::Message(format!("{e:?}")))

@@ -264,6 +264,7 @@ fn main() -> Result<()> {
         Some("brimhaven-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "brimhaven-dialogues")?
         }
+        Some("ships-oracle") => profile_oracle::generate(root, &args, "ships")?,
         Some("pyramid-plunder-oracle") => profile_oracle::generate(root, &args, "pyramid-plunder")?,
         Some("rogues-den-oracle") => profile_oracle::generate(root, &args, "rogues-den")?,
         Some("sorceress-garden-oracle") => {
@@ -281,10 +282,12 @@ fn main() -> Result<()> {
         Some("all-fired-up-oracle") => profile_oracle::generate(root, &args, "all-fired-up")?,
         Some("fist-of-guthix-oracle") => profile_oracle::generate(root, &args, "fist-of-guthix")?,
         Some("pyre-site-oracle") => profile_oracle::generate(root, &args, "pyre-site")?,
+        Some("jobs-oracle") => profile_oracle::generate(root, &args, "jobs")?,
         Some("mta-oracle") => profile_oracle::generate(root, &args, "mta")?,
         Some("blast-furnace-oracle") => profile_oracle::generate(root, &args, "blast-furnace")?,
         Some("rc-guild-oracle") => profile_oracle::generate(root, &args, "rc-guild")?,
         Some("vinesweeper-oracle") => profile_oracle::generate(root, &args, "vinesweeper")?,
+        Some("region-access-oracle") => profile_oracle::generate(root, &args, "region-access")?,
         Some("slayer-entrances-oracle") => {
             profile_oracle::generate(root, &args, "slayer-entrances")?
         }

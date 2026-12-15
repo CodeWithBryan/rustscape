@@ -88,6 +88,7 @@ pub mod imp_box;
 pub mod implings;
 pub mod incubator;
 pub mod ingredients;
+pub mod jobs;
 pub mod leprechaun;
 pub mod mage_arena;
 pub mod milking;
@@ -103,10 +104,12 @@ pub mod pyramid_plunder;
 pub mod pyre_site;
 pub mod ranging_guild;
 pub mod rc_guild;
+pub mod region_access;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod ships;
 pub mod shooting_star;
 pub mod skill_items;
 pub mod slayer_entrances;
@@ -2130,6 +2133,10 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // WorkForInteractionListener's and TaskListReadListener's (super::jobs).
+        if let Some(lambda) = f.value::<jobs::JobsOn>() {
+            return self.0.jobs_on(*lambda, p, n).map_err(lerr);
+        }
         // PyreSiteListener's "construct" (super::pyre_site).
         if f.value::<pyre_site::Construct>().is_some() {
             return self.0.pyre_site_on(p, n).map_err(lerr);
@@ -2137,6 +2144,10 @@ impl listeners::Context for Ctx<'_> {
         // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
         if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
             return self.0.all_fired_up_on(*lambda, p, n).map_err(lerr);
+        }
+        // The ship classes' listeners (super::ships).
+        if let Some(listener) = f.value::<ships::ShipListener>() {
+            return self.0.ships_on(listener.0, p, n).map_err(lerr);
         }
         // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
         if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {

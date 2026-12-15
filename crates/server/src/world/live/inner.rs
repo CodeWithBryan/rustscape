@@ -209,6 +209,8 @@ pub struct Inner {
     pub slayer: super::slayer::SlayerWorld,
     /// The players' barcrawl managers and pulses (super::barcrawl).
     pub barcrawl: super::barcrawl::BarcrawlWorld,
+    /// The players' job managers and the jobs' archive (super::items::jobs).
+    pub jobs: super::items::jobs::JobsWorld,
     /// The Blast Furnace's statics and binding state (super::items::blast_furnace).
     pub blast: super::items::blast_furnace::BlastWorld,
     /// The Runecrafting Guild binding's state (super::items::rc_guild).
@@ -466,6 +468,9 @@ impl Inner {
                 slayer: None,
                 barcrawl_hook: None,
                 barcrawl: None,
+                jobs_hook: None,
+                jobs: None,
+                jobs_saved: Vec::new(),
                 blast_hook: None,
                 blast: None,
             },
@@ -498,6 +503,9 @@ impl Inner {
             slayer: self.slayer.managers.remove(&p.node()),
             barcrawl_hook: super::barcrawl::hook_index(),
             barcrawl: self.barcrawl.managers.remove(&p.node()),
+            jobs_hook: super::items::jobs::hook_index(),
+            jobs: self.jobs.managers.get(&p.node()).copied(),
+            jobs_saved: Vec::new(),
             // BlastFurnace's hook: the companion's `playerStates`, out for
             // the call, with the player's uid.
             blast_hook: super::items::blast_furnace::hook_index()
@@ -542,6 +550,14 @@ impl Inner {
         }
         if let (true, Some(manager)) = (had_barcrawl, rest.barcrawl) {
             self.barcrawl.managers.insert(p.node(), manager);
+        }
+        // JobManager.savePlayer's setAttribute calls, made after the
+        // attributes were written (the next save writes them).
+        for (key, value) in std::mem::take(&mut rest.jobs_saved) {
+            self.canonical(p)
+                .player
+                .attributes()
+                .set_integer(key, value);
         }
         if let Some((_, states)) = rest.blast {
             self.blast.furnace.states = states;
@@ -2341,6 +2357,11 @@ pub struct Rest {
     /// The same for BarcrawlManager (super::barcrawl).
     pub barcrawl_hook: Option<usize>,
     pub barcrawl: Option<crate::world::content::kandarin::barcrawl::Manager>,
+    /// JobManager's hook index, the player's stored manager (None: the
+    /// login listener never stored one) and the attributes its save sets.
+    pub jobs_hook: Option<usize>,
+    pub jobs: Option<crate::world::jobs::Manager>,
+    pub jobs_saved: Vec<(&'static str, i32)>,
     /// The same for BlastFurnace: the player's uid and the companion's
     /// `playerStates` (super::items::blast_furnace).
     pub blast_hook: Option<usize>,
@@ -2399,6 +2420,15 @@ impl Remaining for Rest {
             let manager = self.barcrawl.clone().unwrap_or_default();
             return manager.save(root).map_err(barcrawl_error);
         }
+        if Some(hook) == self.jobs_hook {
+            // JobManager.savePlayer: getInstance's manager (a new one for a
+            // player the login listener never reached) into four saved
+            // attributes, set once this save has written the attributes.
+            let manager = self.jobs.unwrap_or_default();
+            self.jobs_saved
+                .extend(crate::world::jobs::save_values(&manager));
+            return Ok(());
+        }
         if Some(hook) == self.blast_hook {
             // BlastFurnace.savePlayer: `save["bf-state"] = state.toJson()`
             // when the player has a state.
@@ -2444,6 +2474,13 @@ impl Remaining for Rest {
             let mut scratch = crate::world::content::kandarin::barcrawl::Manager::default();
             let manager = self.barcrawl.as_mut().unwrap_or(&mut scratch);
             return manager.parse(root).map_err(barcrawl_error);
+        }
+        if Some(hook) == self.jobs_hook {
+            // JobManager.parsePlayer: the save is parsed before the login
+            // listener stores a manager, so getInstance's is a new one that
+            // nothing keeps; its reads of the parsed attributes change
+            // nothing (docs/jobs.md).
+            return Ok(());
         }
         if Some(hook) == self.blast_hook {
             // BlastFurnace.parsePlayer.

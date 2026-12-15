@@ -464,6 +464,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
+        jobs: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
         quest_scripts: Vec::new(),
@@ -528,6 +529,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             spell_motions: Vec::new(),
             fog_ladders: false,
             fog_climbs: Vec::new(),
+            gnome_ladders: false,
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
@@ -715,12 +717,17 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.define_champions_guild_door()?;
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
+    live.install_region_access()?;
     live.install_smoke_dungeon()?;
     live.install_fishing_trawler()?;
+    // Ship travel's listeners, dialogue plugins and option handlers
+    // (items::ships).
+    live.install_ships()?;
     live.install_mage_arena()?;
     live.install_all_fired_up()?;
     live.install_fist_of_guthix()?;
     live.install_pyre_site()?;
+    live.install_jobs()?;
     live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;

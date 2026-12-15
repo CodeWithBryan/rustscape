@@ -2005,6 +2005,13 @@ reach with `dev = false`.
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
   actions (registered; the spade's dig option that would run them,
   SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  The region access handlers are installed (`items/region_access.rs` over
+  `world/region_access.rs`, docs/region-access.md; the library is replayed
+  against the JVM corpus `fixtures/region-access`, the live binding is
+  not): TaverlyDungeonPlugin with ArmourSuitNPC, GnomeStrongholdPlugin's
+  gate, tree doors and rocks, and GnomeStrongholdLadderListener as the
+  PluginInteractionManager step for 1747/1746 (any other such ladder now
+  falls through to its option handler instead of being refused).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick
@@ -2047,12 +2054,29 @@ reach with `dev = false`.
   PyreSiteListener's "construct" on 25286, its ritual script, the peaceful
   and ferocious spirits (FerociousBarbarianNPC's tick, isAttackable and
   finalizeDeath) (live_world `pyreship`).
+  The jobs system is installed (`items/jobs.rs` over `world/jobs.rs`,
+  docs/jobs.md "Live world"; the library is replayed against
+  `fixtures/jobs`, the live binding is not): JobManager's login listener,
+  its BoneBuried and NPCKilled hooks and its save, "work-for" on the
+  employers, the task list's "read" and StartJob/CheckJob dialogue files.
+  The "daily-jobs-tracking" archive is this world's, in memory, never
+  saved or reset (live_world `jobs`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM
   corpus `fixtures/brimhaven-dialogues`, the live binding is not): native
   DialogueFiles opened by BrimhavenListeners. Refused by name inside them:
   `Skillcape.purchase` and the AchievementDiary reward calls.
+  Ship travel is installed (`items/ships.rs` over `world/ships.rs`,
+  docs/ships.md; the library is replayed against the JVM corpus
+  `fixtures/ships`, the live binding runs live_world's `shipkaramja`,
+  `shipentrana` and `shipbrimhaven`): SeamanDialoguePlugin,
+  CustomsOfficerDialogue and MonkOfEntranaDialogue as native dialogue
+  plugins, CaptainBarnabyDialogue and EntranaListeners' file as native
+  DialogueFiles, SeamanListener's, CaptainBarnabyListener's and
+  EntranaListeners' listeners, CustomsOfficerPlugin's NPC option handler,
+  PortsObjectPlugin's scenery handlers and ShipTravelPulse. Refused by name:
+  `QuestData.getDragonSlayerAttribute` (the Crandor gangplank).
   The guild doors are installed (`items/guild_doors.rs` over
   `world/guild_doors.rs`, docs/guild-doors.md; the library is replayed
   against the JVM corpus `fixtures/guild-doors`, the live binding is not):

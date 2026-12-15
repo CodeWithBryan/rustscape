@@ -1,0 +1,119 @@
+package oracle;
+
+import core.game.interaction.OptionHandler;
+import core.game.node.entity.player.Player;
+import core.game.node.scenery.Scenery;
+import core.game.world.map.Location;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+
+/** Drives the region access handlers over the recording world, one JSON case per line. */
+public final class Oracle {
+    private static final Player PLAYER = new Player();
+    private static final Map<String, OptionHandler> HANDLERS = new HashMap<>();
+    private static final Map<String, core.game.interaction.PluginInteraction> INTERACTIONS = new HashMap<>();
+
+    public static void main(String[] args) throws Throwable {
+        JSONParser parser = new JSONParser();
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        PrintStream out = new PrintStream(System.out, false, "UTF-8");
+        for (String line; (line = in.readLine()) != null; ) {
+            if (line.isEmpty()) continue;
+            JSONObject c = (JSONObject) parser.parse(line);
+            c.put("expected", run(c));
+            out.println(c.toJSONString());
+        }
+        out.flush();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONArray run(JSONObject c) throws Throwable {
+        // A copy: the replacements write to the world, the case keeps its declared state.
+        W.state = (JSONObject) new JSONParser().parse(((JSONObject) c.get("state")).toJSONString());
+        reset();
+        JSONArray results = new JSONArray();
+        for (Object o : (JSONArray) c.get("ops")) {
+            JSONObject op = (JSONObject) o;
+            W.trace = new JSONArray();
+            JSONObject result = new JSONObject();
+            try {
+                result.put("result", step(op));
+            } catch (RuntimeException e) {
+                result.put("throws", e instanceof NullPointerException ? "Null" : e.getClass().getName());
+            }
+            result.put("trace", W.trace);
+            results.add(result);
+        }
+        return results;
+    }
+
+    /** Every case starts from a fresh JVM state: the classes' statics, the NPC mapping, the NPCs and pulses. */
+    private static void reset() throws Throwable {
+        HANDLERS.clear();
+        INTERACTIONS.clear();
+        SCENERIES.clear();
+        W.npcs.clear();
+        W.pulses.clear();
+        core.game.node.entity.npc.AbstractNPC.reset();
+        java.lang.reflect.Field suits = Class.forName("content.region.asgarnia.taverley.handlers.TaverlyDungeonPlugin").getDeclaredField("ARMOUR_SUITS");
+        suits.setAccessible(true);
+        java.util.Arrays.fill((Object[]) suits.get(null), null);
+    }
+
+    /** The case's sceneries by id and tile: one object per click target, as the world keeps it (its charge persists). */
+    private static final Map<String, Scenery> SCENERIES = new HashMap<>();
+
+    private static Scenery scenery(JSONObject op) {
+        JSONArray at = (JSONArray) op.get("at");
+        Location location = Location.create(((Number) at.get(0)).intValue(), ((Number) at.get(1)).intValue(), ((Number) at.get(2)).intValue());
+        Object rotation = op.get("rotation");
+        int id = ((Number) op.get("node")).intValue();
+        int r = rotation == null ? 0 : ((Number) rotation).intValue();
+        return SCENERIES.computeIfAbsent(id + "@" + at.toJSONString() + "@" + r, k -> new Scenery(id, location, r));
+    }
+
+    private static Object step(JSONObject op) throws Throwable {
+        String kind = (String) op.get("op");
+        switch (kind) {
+            case "register": {
+                // ClassScanner: the no-argument constructor, then newInstance(null).
+                W.registrations = new JSONArray();
+                Object plugin = Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
+                ((core.plugin.Plugin<Object>) plugin).newInstance(null);
+                if (plugin instanceof OptionHandler) HANDLERS.put((String) op.get("class"), (OptionHandler) plugin);
+                if (plugin instanceof core.game.interaction.PluginInteraction) INTERACTIONS.put((String) op.get("class"), (core.game.interaction.PluginInteraction) plugin);
+                return W.registrations;
+            }
+            case "handle":
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                return HANDLERS.get((String) op.get("class")).handle(PLAYER, scenery(op), (String) op.get("option"));
+            case "interact":
+                // PluginInteractionManager.handle(player, node): the OBJECT plugin's handle.
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                return INTERACTIONS.get((String) op.get("class")).handle(PLAYER, scenery(op));
+            case "destination": {
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                Location at = HANDLERS.get((String) op.get("class")).getDestination(PLAYER, scenery(op));
+                return at == null ? null : W.tile(at);
+            }
+            case "pulse":
+                // The submitted pulse's body (Pulse.update's delay and node checks are the core's).
+                return W.pulses.get(((Number) op.get("index")).intValue()).pulse();
+            case "clear":
+                W.npcs.get(((Number) op.get("index")).intValue()).clear();
+                return null;
+            case "deactivate":
+                W.npcs.get(((Number) op.get("index")).intValue()).active = false;
+                return null;
+            default:
+                throw new IllegalArgumentException(kind);
+        }
+    }
+}

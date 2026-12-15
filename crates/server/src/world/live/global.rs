@@ -2339,6 +2339,13 @@ impl Live {
                         None => Err(Error::Null),
                     }
                 }
+                // The region access classes' handle(player, node, option).
+                super::scenery::SceneryPlugin::RegionAccess(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .region_access_handle(&p, class, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // DoorManagingPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Door => match call.target.as_ref() {
                     Some(door) => self
@@ -2380,6 +2387,15 @@ impl Live {
                         };
                         self.runecrafting_handle(&p, &node, None, &call.option)
                             .map_err(|e| Error::Binding(Some(format!("{e:?}"))))
+                    }
+                    None => Err(Error::Null),
+                },
+                // PortsObjectPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Ports => match call.target.as_ref() {
+                    Some(object) => {
+                        let id = object.read().id;
+                        self.ships_ports_handle(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(e)))
                     }
                     None => Err(Error::Null),
                 },
