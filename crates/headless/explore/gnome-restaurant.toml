@@ -1,0 +1,81 @@
+# Gnome Restaurant (docs/gnome-restaurant.md): AluftGianneSnrDialogue (850) at
+# each tutorial stage and with the tutorial done (the job menu),
+# AluftGianneJrDialogue (4572) before and after the tutorial starts, and
+# BlurberryDialogue (848) at the fruit blast stages and after the tutorial.
+# The stages are the saved `gnome_cooking:gnome-cooking:tutorial:stage`;
+# the tutorial's end is `gnome_cooking:gnome-cooking:tutorial:complete`.
+[[target]]
+npc = 850
+label = "Snr, no tutorial"
+reach = ["Who are you and what do you want?"]
+
+[[target]]
+npc = 850
+label = "Snr, stage 0"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 0 }
+gains = [[2164, 1], [2152, 1]]
+
+[[target]]
+npc = 850
+label = "Snr, stage 10 without the batta"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 10 }
+reach = ["haven't got the batta yet."]
+
+[[target]]
+npc = 850
+label = "Snr, stage 10 with the toad batta"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 10 }
+inventory = [[0, 2255, 1]]
+gains = [[2255, -1], [2165, 1]]
+
+[[target]]
+npc = 850
+label = "Snr, stage 15 with the toad crunchies"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 15 }
+inventory = [[0, 2217, 1]]
+gains = [[2217, -1]]
+reach = ["Blurberry at the bar."]
+
+[[target]]
+npc = 850
+label = "Snr, tutorial done"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:complete" = true }
+reach = ["I'd like an easy job please."]
+gains = [[9477, 1]]
+
+[[target]]
+npc = 4572
+label = "Jr, no tutorial"
+reach = ["go talk to my dad."]
+
+[[target]]
+npc = 4572
+label = "Jr, stage 0"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 0 }
+reach = ["Having fun?"]
+
+[[target]]
+npc = 848
+label = "Blurberry, stage 18"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 18 }
+gains = [[2025, 1], [2102, 2]]
+
+[[target]]
+npc = 848
+label = "Blurberry, stage 20 without the drink"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 20 }
+reach = ["No I have not."]
+
+[[target]]
+npc = 848
+label = "Blurberry, stage 20 with a fruit blast"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:stage" = 20 }
+inventory = [[0, 9514, 1]]
+gains = [[9514, -1]]
+reach = ["Go back and speak with Aluft now."]
+
+[[target]]
+npc = 848
+label = "Blurberry, tutorial done"
+attributes = { "gnome_cooking:gnome-cooking:tutorial:complete" = true }
+reach = ["enjoying your work!"]

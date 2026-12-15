@@ -248,6 +248,34 @@ impl Live {
             super::warriors_guild::ANIMATOR_HANDLER => {
                 Some(self.wg_animator_use(player, event).map_err(bind))
             }
+            // The gnome cooking UseWithHandlers (super::gnome_restaurant):
+            // `event.used` an Item, `usedWith` an Item or the range.
+            super::gnome_restaurant::USE_HANDLER_BASE
+                ..=super::gnome_restaurant::USE_HANDLER_LAST => {
+                let class = super::gnome_restaurant::use_class(handler)?;
+                let Node::Item(used) = &event.used else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: a gnome cooking handler's used node".into(),
+                    )));
+                };
+                let used = {
+                    let u = used.read();
+                    (u.id(), u.amount())
+                };
+                let with = match &event.with {
+                    Node::Item(i) => {
+                        let i = i.read();
+                        (i.id(), i.amount())
+                    }
+                    Node::Scenery(o) => (o.read().id, 1),
+                    _ => {
+                        return Some(Err(Error::Binding(
+                            "a gnome cooking handler used with an entity".into(),
+                        )));
+                    }
+                };
+                Some(self.gnome_use(class, player, used, with).map_err(bind))
+            }
             // SqirkJuicePlugin.handle (super::sorceress_garden):
             // `event.getUsedItem()` and `getBaseItem()` are Items.
             super::sorceress_garden::JUICE_HANDLER => {

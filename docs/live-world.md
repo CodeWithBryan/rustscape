@@ -1219,7 +1219,7 @@ callback other than the deposit box's refresh,
 buying the secondary bank account, the Grand Exchange collection box,
 `new NPC(id)`, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
-conversations, the gnome cooking dialogues, a
+conversations, a
 TradeCloseEvent reached by an interface close without the world (deaths
 and the other interface paths that close through the plain context);
 shops: content item views; trade: `AssistSession.open`, the money-doubling bots;
@@ -2087,6 +2087,14 @@ reach with `dev = false`.
   apprentice's teleport, the five dialogues and the elementals' patrol and
   catch. Refused by name: OsmanDialogue at any Prince Ali Rescue stage but
   0 and 100 (the quest is not ported).
+  Gnome Restaurant is installed (`items/gnome_restaurant.rs` over
+  `world/gnome_restaurant.rs`, docs/gnome-restaurant.md; the library is
+  replayed against the JVM corpus `fixtures/gnome-restaurant`, the live
+  binding runs live_world's `gnomerestaurant`): the gnome cooking
+  use-with handlers (70 to 79), item option handlers and interfaces 434 to
+  437, Aluft Gianne Snr's and Jr's, Blurberry's and the reward token's
+  dialogues, NPCTalkListener's GCCompletionDialogue with its tip and
+  token, and the job, cooking and delivery world pulses.
   The Blast Furnace is installed (`items/blast_furnace.rs` over
   `world/blast_furnace.rs`, docs/blast-furnace.md; the library is replayed
   against the JVM corpus `fixtures/blast-furnace`, the live binding runs

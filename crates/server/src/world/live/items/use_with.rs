@@ -209,6 +209,8 @@ impl use_with::Context for Ctx<'_> {
                 super::skill_items::IMP_JAR_HANDLER,
             ]
             .contains(&handler.read().handler)
+            // Nor do the gnome cooking handlers (super::gnome_restaurant).
+            && super::gnome_restaurant::use_class(handler.read().handler).is_none()
         {
             return refused("a UseWithHandler's MovementPulse with a getDestination override");
         }
