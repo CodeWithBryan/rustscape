@@ -72,6 +72,10 @@ DialogueFile is kept in the plugin's fields and the plugin's stage is set to
 END_DIALOGUE when the file or the plugin ends, which is what the
 interpreter's check reads. The binding has no JVM corpus of its own.
 
+Dialogue explorer: `crates/headless/explore/all-fired-up.toml` (the Jolly Boar
+keeper without a lit beacon, the Monastery keeper at Prayer 1 and 53, Nanuq at
+Summoning 1, King Roald with a saved `afu-mini:ring`; 6 paths, all ok).
+
 live_world `allfiredup`: see the scenario's module doc
 (`crates/server/tests/live_world/all_fired_up.rs`).
 
