@@ -372,10 +372,13 @@ impl<H: Host + ?Sized> Clone for Pulse<H> {
 fn player_of<H: Host>(h: &mut H, d: &H::Dialogue) -> Result<H::Node> {
     h.dialogue_player(d)?.ok_or(Error::Null)
 }
-fn read<H: Host>(
-    h: &mut H,
-    d: &H::Dialogue,
-) -> Result<(Option<H::Cutscene>, Option<H::Node>, Option<H::Node>)> {
+/// The dialogue's `cutscene`, `fluffy` and `wolf` fields.
+type Read<H> = (
+    Option<<H as Host>::Cutscene>,
+    Option<<H as Host>::Node>,
+    Option<<H as Host>::Node>,
+);
+fn read<H: Host>(h: &mut H, d: &H::Dialogue) -> Result<Read<H>> {
     let shared = h.fields(d)?;
     let f = shared
         .lock()

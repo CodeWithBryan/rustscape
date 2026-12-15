@@ -226,22 +226,19 @@ impl sp::Host for SpecialHost<'_> {
         Ok(f.walk_radius_override.unwrap_or(f.radius))
     }
     fn in_cutscene(&mut self) -> Result<bool> {
-        // The owner's "in-cutscene" (the Wolf Whistle cutscene, which
-        // this world does not run: never set).
-        let owner = sp::Host::owner(self)?;
+        // SpiritWolfNPC's `cutscene` field: the owner's "in-cutscene" when
+        // the wolf was constructed.
+        let familiar = self.familiar()?;
         Ok(self
             .live
-            .inner
-            .attribute(owner.node(), "in-cutscene")
-            .is_some())
+            .round
+            .activities
+            .wolves
+            .contains_key(&familiar.npc().node()))
     }
     fn wolf_dialogue(&mut self) -> Result<bool> {
         let owner = sp::Host::owner(self)?;
-        Ok(self
-            .live
-            .inner
-            .attribute(owner.node(), "wolf-dial")
-            .is_some())
+        Ok(self.live.wolf_dialogue_of(&owner).is_some())
     }
     fn can_attack(&mut self, target: Option<&P>) -> Result<bool> {
         let familiar = self.familiar()?;
@@ -394,15 +391,22 @@ impl sp::Host for SpecialHost<'_> {
             })
             .map_err(bind)
     }
-    fn cutscene_stop(&mut self, _fade: bool) -> Result<()> {
-        Err(Error::Binding(
-            "REFUSED CutscenePlugin.stop (the Wolf Whistle cutscene is not ported)".into(),
-        ))
+    fn cutscene_stop(&mut self, fade: bool) -> Result<()> {
+        let familiar = self.familiar()?;
+        let cutscene = self
+            .live
+            .round
+            .activities
+            .wolves
+            .get(&familiar.npc().node())
+            .cloned()
+            .ok_or(Error::Null)?;
+        self.live.cutscene_stop_of(&cutscene, fade).map_err(bind)
     }
     fn wolf_dialogue_handle(&mut self) -> Result<()> {
-        Err(Error::Binding(
-            "REFUSED the \"wolf-dial\" dialogue (the Wolf Whistle cutscene is not ported)".into(),
-        ))
+        let owner = sp::Host::owner(self)?;
+        let dialogue = self.live.wolf_dialogue_of(&owner).ok_or(Error::Null)?;
+        dialogue.handle(self.live, 0, 0).map(|_| ()).map_err(bind)
     }
     fn battle_state(&mut self, attacker: &P, victim: &P) -> Result<BattleState<Live>> {
         fm::Host::battle_state(self.live, attacker, victim).map_err(framework)

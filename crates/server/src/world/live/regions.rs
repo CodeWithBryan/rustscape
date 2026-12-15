@@ -357,7 +357,17 @@ impl dynamic_region::Host for Live {
 }
 
 impl region_activity::Host for Live {
-    fn submit_pulse(&mut self, _: &pulses::Handle) -> zones::Result<()> {
+    fn submit_pulse(&mut self, pulse: &pulses::Handle) -> zones::Result<()> {
+        // An activity plugin's StartPulse or EndPulse (the framework submits
+        // through this service): the world pulser (super::activities).
+        if self.is_activity_pulse(pulse) {
+            return self
+                .driver
+                .pulser()
+                .submit(Some(pulse.clone()))
+                .map(|_| ())
+                .map_err(|e| zones::Error::Binding(format!("{e:?}")));
+        }
         // The region's 50-tick activity pulse unloads an unviewed region
         // (Region.flagInactive, NPC.onRegionInactivity, chunk clears): not
         // installed. A region stays active once a player activated it.

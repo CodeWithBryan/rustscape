@@ -80,6 +80,8 @@ mod sorceress_garden;
 mod vinesweeper;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
+#[path = "live_world/wolf_whistle.rs"]
+mod wolf_whistle;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -2158,6 +2160,7 @@ async fn drive(
                 "incubator" => incubator_scenario(address, saves).await,
                 "brewing" => brewing_scenario(address, saves).await,
                 "summoning" => summoning_scenario(address, saves, logged).await,
+                "wolfwhistleplay" => wolf_whistle::wolf_whistle_play_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
@@ -2338,6 +2341,7 @@ async fn drive(
     incubator_scenario(address, saves).await;
     brewing_scenario(address, saves).await;
     summoning_scenario(address, saves, logged).await;
+    wolf_whistle::wolf_whistle_play_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
@@ -19903,9 +19907,8 @@ async fn summoning_scenario(
 /// in Pikkupstix's house in Taverley, played by a character on Wolf Whistle
 /// with the trapdoor key:
 /// - at stage 10 "Open" on the trapdoor (4039 at 2927, 3444, whose varp 1178
-///   child is 28675) answers "The trapdoor is locked."; "Climb-up" on the
-///   stairs (28572) starts FluffyCutscene, which the live world refuses by
-///   name (the activity framework is not installed): the player stays put;
+///   child is 28675) answers "The trapdoor is locked." (the stairs' cutscene
+///   is played by the `wolfwhistleplay` scenario);
 /// - at stage 40 (`::setqueststage`) "Open" takes the key and sets varp 1178
 ///   to 4101 (open, saved), "Climb-down" (28676) climbs to the obelisk
 ///   cellar at 2209, 5348, the cellar ladder (28714) climbs back to 2926,
@@ -19913,10 +19916,9 @@ async fn summoning_scenario(
 async fn training_room_part(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
-    logged: Option<&std::sync::Mutex<Vec<String>>>,
+    _logged: Option<&std::sync::Mutex<Vec<String>>>,
 ) {
     const TRAPDOOR: (i32, i32, i32) = (4039, 2927, 3444);
-    const STAIRS: (i32, i32, i32) = (28572, 2925, 3442);
     const LADDER: (i32, i32, i32) = (28714, 2209, 5349);
     let players = saves.join("players");
     write_save_with(
@@ -19948,7 +19950,8 @@ async fn training_room_part(
             .is_some_and(|slots| slots.values().any(|(id, _)| *id == 12528))
     };
 
-    // Stage 10: locked; the stairs start the cutscene, refused by name.
+    // Stage 10: locked (the stairs' cutscene is the `wolfwhistleplay`
+    // scenario's).
     let from = one.messages.len();
     one.send(scenery_option(1, TRAPDOOR.0, TRAPDOOR.1, TRAPDOOR.2))
         .await;
@@ -19957,25 +19960,7 @@ async fn training_room_part(
     })
     .await;
     assert!(key(&one), "the key stays before stage 40");
-    let before = logged.map_or(0, |l| l.lock().unwrap().len());
-    one.send(scenery_option(1, STAIRS.0, STAIRS.1, STAIRS.2))
-        .await;
-    if let Some(logged) = logged {
-        one.until_pinging(Duration::from_secs(20), "the cutscene refused", |_| {
-            logged.lock().unwrap()[before..]
-                .iter()
-                .any(|l| l.contains("ActivityManager.start(") && l.contains("fluffy cutscene"))
-        })
-        .await;
-    } else {
-        one.pump(Duration::from_secs(4)).await;
-    }
-    assert_eq!(
-        one.position()[2],
-        0,
-        "the refused climb leaves the player downstairs"
-    );
-    eprintln!("trainee: the trapdoor is locked at stage 10 and the stairs' cutscene is refused");
+    eprintln!("trainee: the trapdoor is locked at stage 10");
 
     // Stage 40: the key opens it; down to the obelisk and back; closed.
     let said_to = one.messages.len();
