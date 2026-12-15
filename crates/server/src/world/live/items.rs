@@ -65,6 +65,7 @@ pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod decant;
+pub mod desert_zone;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;

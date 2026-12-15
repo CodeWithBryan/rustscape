@@ -191,7 +191,7 @@ suits never come to life there). The `druidic_ritual` scenario walks from the du
 - The wilderness warning interface 382 is never opened by any ported content (the ditch's warning is commented out
   in the original; the gates that set `wildy_gate` are not ported), so its live binding is reached by no live check.
   `handleBotDitch` (bots) is not ported.
-- The Shantay Pass's other content (the desert heat, the rug merchants) is elsewhere or not ported. The jail door
+- The Shantay Pass's other content: the desert heat is DesertZone (docs/desert-zone.md); the rug merchants are not ported. The jail door
   itself is ShantayPassPlugin's (above); the saved `shantay-jail` is never cleared by paying at stage 705, as in the
   original.
 - The rest of Keldagrim (its NPCs and dialogues: CartConductorDialogue, the only caller of leaveKeldagrimTo, and

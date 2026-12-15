@@ -722,6 +722,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_slayer_entrances()?;
     live.install_region_access()?;
     live.install_smoke_dungeon()?;
+    live.install_desert_zone()?;
     live.install_fishing_trawler()?;
     // Ship travel's listeners, dialogue plugins and option handlers
     // (items::ships).

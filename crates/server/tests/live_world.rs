@@ -48,6 +48,8 @@ mod all_fired_up;
 mod blast_furnace;
 #[path = "live_world/bogrog.rs"]
 mod bogrog;
+#[path = "live_world/desert_zone.rs"]
+mod desert_zone;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/fist_of_guthix.rs"]
@@ -2112,6 +2114,7 @@ async fn drive(
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
                 "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
+                "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
                 "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
@@ -2311,6 +2314,7 @@ async fn drive(
     region_access::shantay_pass_scenario(address, saves).await;
     region_access::shantay_dialogue_scenario(address, saves).await;
     region_access::keldagrim_cart_scenario(address, saves).await;
+    desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

@@ -2025,6 +2025,11 @@ reach with `dev = false`.
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick
   listeners) and the well and rope handler.
+  DesertZone is installed (`items/desert_zone.rs` over
+  `world/desert_zone.rs`, docs/desert-zone.md; corpus
+  `fixtures/desert-zone`): its zone with the ten exceptions and its heat
+  pulse (run among the tick listeners after SmokeDungeon's; live_world
+  `desertheat`).
   Fishing Trawler is installed (`items/fishing_trawler.rs` over
   `world/fishing_trawler.rs`, docs/fishing-trawler.md "Live world"; the
   library is replayed against `fixtures/fishing-trawler`, the live binding
