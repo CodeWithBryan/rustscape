@@ -77,6 +77,10 @@ experience, the teleport out); `sgspotted` is caught by a patrolling winter elem
 winter sq'irks into juice (Cooking experience) and gives it to Osman for Thieving experience. No live check covers
 the herbs, the shelves, the other seasons or the dialogues' other paths.
 
+Dialogue explorer: `crates/headless/explore/sorceress-garden.toml` walks every path of the apprentice (before and
+after Prince Ali Rescue), the sorceress and Osman (Prince Ali Rescue stages 0 and 100): 40 paths, all ok. Del Monty
+has no target: the original's dialogue never ends (every Continue answers "Meow." again).
+
 ## Not ported
 
 Prince Ali Rescue: OsmanDialogue at any quest stage but 0 and 100 is refused by name live (its stage reads and
