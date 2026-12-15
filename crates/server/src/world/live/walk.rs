@@ -1225,6 +1225,9 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // ThievingGuidePlugin has no getDestination override.
                 super::scenery::SceneryPlugin::RoguesDen => return Ok(None),
+                // SorceressGardenObject and SorceressApprenticePlugin have no
+                // getDestination override.
+                super::scenery::SceneryPlugin::Garden(_) => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.

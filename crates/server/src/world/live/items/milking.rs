@@ -248,6 +248,17 @@ impl Live {
             super::warriors_guild::ANIMATOR_HANDLER => {
                 Some(self.wg_animator_use(player, event).map_err(bind))
             }
+            // SqirkJuicePlugin.handle (super::sorceress_garden):
+            // `event.getUsedItem()` and `getBaseItem()` are Items.
+            super::sorceress_garden::JUICE_HANDLER => {
+                let (Node::Item(used), Node::Item(_)) = (&event.used, &event.with) else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: SqirkJuicePlugin's (Item) event nodes".into(),
+                    )));
+                };
+                let used = used.read().id();
+                Some(self.garden_juice(player, used).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))

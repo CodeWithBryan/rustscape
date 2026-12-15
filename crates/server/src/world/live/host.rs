@@ -677,6 +677,10 @@ impl repository::Host<P> for Live {
         // (super::items::warriors_guild).
         self.wg_logout_listeners(p)
             .map_err(repository::Error::Exception)?;
+        // GardenObjectsPlugin's "garden" listener
+        // (super::items::sorceress_garden).
+        self.garden_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1921,6 +1925,10 @@ impl driver::Host<P> for Live {
             }
             // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
             if let Some(result) = self.plunder_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Sorceress's Garden's pulses (super::items::sorceress_garden).
+            if let Some(result) = self.garden_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).

@@ -58,6 +58,8 @@ mod rogues_den;
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
+#[path = "live_world/sorceress_garden.rs"]
+mod sorceress_garden;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
 
@@ -2053,6 +2055,9 @@ async fn drive(
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
+                "sorceressgarden" => {
+                    sorceress_garden::sorceress_garden_scenario(address, saves).await
+                }
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2226,6 +2231,7 @@ async fn drive(
     nechryael::nechryael_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
+    sorceress_garden::sorceress_garden_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

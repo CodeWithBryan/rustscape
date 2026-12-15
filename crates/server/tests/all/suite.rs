@@ -547,6 +547,9 @@ pub mod smoke_dungeon;
 #[path = "../social.rs"]
 pub mod social;
 
+#[path = "../sorceress_garden.rs"]
+pub mod sorceress_garden;
+
 #[path = "../special_attacks.rs"]
 pub mod special_attacks;
 
