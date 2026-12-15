@@ -458,6 +458,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
+        jobs: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
         quest_scripts: Vec::new(),
@@ -717,6 +718,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_all_fired_up()?;
     live.install_fist_of_guthix()?;
     live.install_pyre_site()?;
+    live.install_jobs()?;
     live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;

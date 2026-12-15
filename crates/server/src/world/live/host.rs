@@ -1274,6 +1274,10 @@ impl login::Host<P> for Live {
             // ShootingStarPlugin.login (super::items::shooting_star).
             return self.shooting_star_login(p).map_err(login::Error::Exception);
         }
+        if class == crate::world::jobs::MANAGER_CLASS {
+            // JobManager.login (super::items::jobs).
+            return self.jobs_login(p).map_err(login::Error::Exception);
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
