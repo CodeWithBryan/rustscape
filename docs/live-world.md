@@ -2045,6 +2045,13 @@ reach with `dev = false`.
   PyreSiteListener's "construct" on 25286, its ritual script, the peaceful
   and ferocious spirits (FerociousBarbarianNPC's tick, isAttackable and
   finalizeDeath) (live_world `pyreship`).
+  The jobs system is installed (`items/jobs.rs` over `world/jobs.rs`,
+  docs/jobs.md "Live world"; the library is replayed against
+  `fixtures/jobs`, the live binding is not): JobManager's login listener,
+  its BoneBuried and NPCKilled hooks and its save, "work-for" on the
+  employers, the task list's "read" and StartJob/CheckJob dialogue files.
+  The "daily-jobs-tracking" archive is this world's, in memory, never
+  saved or reset (live_world `jobs`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM

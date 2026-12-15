@@ -52,6 +52,8 @@ mod familiar_dialogues;
 mod fist_of_guthix;
 #[path = "live_world/gnome_restaurant.rs"]
 mod gnome_restaurant;
+#[path = "live_world/jobs.rs"]
+mod jobs;
 #[path = "live_world/nechryael.rs"]
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
@@ -2085,6 +2087,7 @@ async fn drive(
                     sorceress_garden::sorceress_garden_scenario(address, saves).await
                 }
                 "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
+                "jobs" => jobs::jobs_scenario(address, saves).await,
                 "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
                 "foggloves" => fist_of_guthix::fog_gloves_scenario(address, saves).await,
                 "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
@@ -2272,6 +2275,7 @@ async fn drive(
     sorceress_garden::sorceress_garden_scenario(address, saves).await;
     gnome_restaurant::gnome_restaurant_scenario(address, saves).await;
     all_fired_up::all_fired_up_scenario(address, saves).await;
+    jobs::jobs_scenario(address, saves).await;
     fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
     fist_of_guthix::fog_gloves_scenario(address, saves).await;
     pyre_site::pyre_ship_scenario(address, saves).await;
