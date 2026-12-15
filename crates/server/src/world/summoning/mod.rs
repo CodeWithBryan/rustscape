@@ -9,6 +9,7 @@
 //!
 //! Differential corpus: `fixtures/summoning` (oracle/summoning), replayed by
 //! `tests/summoning.rs`. See docs/summoning.md.
+pub mod bogrog;
 pub mod burden;
 pub mod creation;
 pub mod data;

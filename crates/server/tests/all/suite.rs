@@ -52,6 +52,9 @@ pub mod barcrawl;
 #[path = "../blast_furnace.rs"]
 pub mod blast_furnace;
 
+#[path = "../bogrog.rs"]
+pub mod bogrog;
+
 #[path = "../books.rs"]
 pub mod books;
 
