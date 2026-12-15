@@ -1,0 +1,10 @@
+[[check]]
+name = "Reproduce original All Fired Up: AFUBeacon, AFUBeaconListeners, AFUTimer, AFURepairClimbHandler, BeaconTenderDialogue, KingRoaldAFUMiniDialogue, KingRoaldDialogue (all-fired-up)"
+xtask = ["all-fired-up-oracle", "--check"]
+inputs = [
+  "oracle/all-fired-up/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/all-fired-up/**",
+]

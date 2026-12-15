@@ -42,6 +42,8 @@ use tokio::time::timeout;
 static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
     std::sync::OnceLock::new();
 
+#[path = "live_world/all_fired_up.rs"]
+mod all_fired_up;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/nechryael.rs"]
@@ -2060,6 +2062,7 @@ async fn drive(
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
+                "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2233,6 +2236,7 @@ async fn drive(
     nechryael::nechryael_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
+    all_fired_up::all_fired_up_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

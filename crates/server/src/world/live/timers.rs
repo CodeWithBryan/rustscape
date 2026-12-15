@@ -703,6 +703,15 @@ impl<'a> content::Host for Host<'a> {
         }
         self.inner().message(player, text).map_err(err)
     }
+    fn afu_timer_run(&mut self, player: &P, burn: &mut [i32; 14]) -> Result<bool> {
+        // The beacons' varbits, attributes and messages are the player's
+        // (super::items::all_fired_up).
+        self.release(player)?;
+        self.ctx
+            .live
+            .afu_timer_run(player, burn)
+            .map_err(Error::Binding)
+    }
     fn debug(&mut self, player: &P, text: &str) -> Result<()> {
         self.player(player)?;
         let debug = self

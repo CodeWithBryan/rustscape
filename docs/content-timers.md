@@ -40,6 +40,15 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `world::shooting_star::bonus_run`), not by the cases here; run
   `suite::shooting_star::` and the live_world `shootingstar` scenario after
   changing it.
+- `Kind::AfuTimer` (All Fired Up's `PersistTimer(1, "AFU timer", isSoft =
+  true)`, the fourteen beacons' `burnTicks`) is the third entry of
+  `Kind::CONTENT`. Its `run` past the player check (a non-player logs the
+  error and stops) is the host's `afu_timer_run`
+  (`world::all_fired_up::timer_run`); `save` writes `beacons` as numbers
+  (no base `ticksLeft`) and `parse` reads them back. Covered by the
+  all-fired-up corpus (docs/all-fired-up.md), not by the cases here; run
+  `suite::all_fired_up::` and the live_world `allfiredup` scenario after
+  changing it.
 
 ## Overview
 

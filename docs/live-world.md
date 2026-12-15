@@ -2020,6 +2020,15 @@ reach with `dev = false`.
   MageArenaPlugin's statues, pools and capes, the "mage arena" zone, the
   three dialogues and the Kolodion fight (KolodionSession, KolodionNPC with
   its swing handler); MageArenaNPC is not bound (live_world `magearena`).
+  All Fired Up's beacon network is installed (`items/all_fired_up.rs` over
+  `world/all_fired_up.rs`, docs/all-fired-up.md "Live world"; the library
+  is replayed against `fixtures/all-fired-up`, the live binding is not):
+  the beacons' "add-logs" and "light" with their queued scripts, the
+  AFUTimer (`timers::content::Kind::AfuTimer`), the windbreaks' "repair",
+  the rocks' "climb", BeaconTenderDialogue and KingRoaldDialogue with
+  KingRoaldAFUMiniDialogue. Refused by name: the quest files King Roald
+  opens (KingRoaldAFUDialogue, KingRoaldArravDialogue,
+  KingRoaldPIPDialogue) (live_world `allfiredup`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM
