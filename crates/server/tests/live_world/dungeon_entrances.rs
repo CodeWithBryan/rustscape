@@ -258,10 +258,11 @@ pub(super) async fn kalphite_scenario(address: std::net::SocketAddr, saves: &std
     logout(c).await;
 }
 
-/// SanibochPlugin: `sanibochfee` (1000 coins) uses Saniboch's "Pay"
-/// (option 3): his dialogue at stage 35 goes straight to the payment
-/// ("Ok, here's 875 coins."), and the plugin's false sends "Nothing
-/// interesting happens."; then the fee is paid as in the dialogue.
+/// SanibochPlugin's "pay" on Saniboch (option 3) is shadowed in the
+/// original: PacketProcessor runs InteractionListeners first, and the
+/// unported BrimhavenDungeonListeners registers its own "pay" on him. So
+/// `sanibochfee` (1000 coins) is refused by name (the log names
+/// BrimhavenDungeonListeners), keeps the coins and gets no dialogue.
 pub(super) async fn saniboch_pay_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_spell_save(
@@ -273,27 +274,33 @@ pub(super) async fn saniboch_pay_scenario(address: std::net::SocketAddr, saves: 
         |_| {},
     );
     let mut c = enter_welcomed(address, "sanibochfee", 1).await;
-    let (t, m) = (c.texts.len(), c.messages.len());
-    npc_action_until(
-        &mut c,
-        "Saniboch's Pay",
-        |c| nearest_npcs(c, &[1595]).first().map(|n| n.0 as i32),
-        npc_option3,
-        |c| shown(c, t, "Ok, here's 875 coins."),
-    )
-    .await;
-    c.until_pinging(Duration::from_secs(10), "the plugin's false", |c| {
-        said(c, m, "Nothing interesting happens.")
-    })
-    .await;
-    eprintln!("sanibochfee: Pay opened the payment");
+    let tap = LOG_TAP.get().cloned().expect("the live world's log tap");
+    tap.enable();
+    let _ = (tap.take_world(), tap.take_for("sanibochfee"));
     let t = c.texts.len();
-    c.send(continue_option(64, 5)).await;
-    c.until_pinging(Duration::from_secs(10), "the fee paid", |c| {
-        shown(c, t, "You give Saniboch 875 coins.") && inventory_amount(c, 995) == 125
-    })
-    .await;
-    eprintln!("sanibochfee paid the fee");
+    let index = nearest_npcs(&c, &[1595])
+        .first()
+        .map(|n| n.0 as i32)
+        .expect("Saniboch in view");
+    c.send(npc_option3(index)).await;
+    let (start, mut ping, mut seen) = (Instant::now(), Instant::now(), Vec::<String>::new());
+    while !seen.iter().any(|l| l.contains("BrimhavenDungeonListeners")) {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "sanibochfee: no refusal of BrimhavenDungeonListeners' pay: {seen:?}"
+        );
+        c.pump_pinging(&mut ping, Duration::from_millis(200)).await;
+        seen.extend(tap.take_world());
+        seen.extend(tap.take_for("sanibochfee"));
+    }
+    tap.disable();
+    c.pump(Duration::from_millis(1200)).await;
+    assert_eq!(inventory_amount(&c, 995), 1000, "the fee stays unpaid");
+    assert!(
+        !shown(&c, t, "875 coins"),
+        "no Saniboch dialogue after the refused pay"
+    );
+    eprintln!("sanibochfee: Pay refused by name (BrimhavenDungeonListeners)");
     logout(c).await;
 }
 

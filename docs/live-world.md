@@ -2013,7 +2013,8 @@ reach with `dev = false`.
   handlers (its door's warning 382 is the region access binding's),
   VarrockInteractionListener, LumbridgeSwampHoleListener and
   TaverleyDungeonListeners as listeners, KalphiteEntranceHandler (its rope
-  UseWithHandler, climbs and teleport pulse), SanibochPlugin's "pay" and
+  UseWithHandler, climbs and teleport pulse), SanibochPlugin's "pay" (shadowed
+  by the unported BrimhavenDungeonListeners' own "pay", refused by name) and
   KaramjaListeners (the palm tree's script queued on the player).
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed

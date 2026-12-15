@@ -39,7 +39,8 @@ of) the dungeons below, each ported whole (every registration and handler of the
 ## Rules for changes
 
 - Run `cargo xtask dungeon-entrances-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
-  suite::dungeon_entrances::`; the live binding runs live_world's `edgeville` scenario. Preserve the 182 cases
+  suite::dungeon_entrances::`; the live binding runs live_world's `edgeville`, `varrockmanhole`, `swampcaves`,
+  `taverleygate`, `kalphite`, `sanibochpay` and `karamja` scenarios. Preserve the 182 cases
   (465 operations).
 - Keep the original's quirks: EdgevilleNodePlugin answers true for every id, an unknown one included; 12266's
   "close" branch is unreachable (only "option:open" is registered) but kept; the trapdoor's "open" is a timed
@@ -55,7 +56,11 @@ of) the dungeons below, each ported whole (every registration and handler of the
   KalphiteEntranceHandler's rope handler removes the used item with its amount and replaces the entrance with
   `id + 1` for 500 ticks only if the removal succeeds (false otherwise); its climbs ignore the option, lock for 2,
   animate 828 and set the teleport location in a one-tick pulse. SanibochPlugin answers false after opening the
-  dialogue, so the live world also sends "Nothing interesting happens." as the original's InteractPlugin does.
+  dialogue, so the live world also sends "Nothing interesting happens." as the original's InteractPlugin does (if it
+  is ever reached: while BrimhavenDungeonListeners is scanned its refused "pay" listener answers first; keep that
+  registration until that class is ported, or SanibochPlugin and FarmerPayOptionHandler's option-wide "pay" would
+  answer in its place). The wilderness door's warning 382 is the region access binding's: keep `wildy_gate` in its
+  scenery attributes, never a second plugin on 382.
   KaramjaListeners' rope registers "climb-up" while the rope's cache option is "Climb", so the listener is never
   reached from the client (the global climbing handler answers); the palm tree registers "Shake" (the registry
   lower-cases); the pineapple checks space before the empty plant 1413; the palm script's `face(player, node)` with
@@ -85,21 +90,29 @@ attributes, so the warning's "Yes" walks the wilderness door there (this library
 the world's InteractionListeners registry when scan.contentInterfaces names it; KalphiteEntranceHandler's
 UseWithHandler in `UseWithHandler.HANDLERS` (handler id 87, `items::dungeon_entrances::ROPE_HANDLER`) and its teleport
 pulse on the world pulser (`Round::dungeon_pulses`); SanibochPlugin as a content NPC option handler
-(`run_content_npc_handler`); the palm tree's script as a queued script on the player's ScriptProcessor
+(`run_content_npc_handler`), shadowed as in the original (below); the palm tree's script as a queued script on the player's ScriptProcessor
 (`scripts::Queued::Dungeon`) (`define_dungeon_listeners`), run at
 the listener's arrival (`invoke_on`). The host answers through the ported ContentAPI (`getUsedOption`, `playAudio`,
 `openInterface`, the dialogue senders, `inInventory`, `lock`, `removeItem`), the player's own sound packet for
 `playAudio`, ClimbActionHandler (world::global_handlers), the scene's
 replacements, the door binding and the player's interpreter (`addDialogueAction`).
 
-Refused by name: `KnockAtBankDoor` (the West bank door's DialogueFile) and a dialogue key
-with no ported plugin (Guidor's wife, 342).
+Refused by name: `KnockAtBankDoor` (the West bank door's DialogueFile), a dialogue key
+with no ported plugin (Guidor's wife, 342), and Saniboch's "pay" while scan.contentInterfaces names
+BrimhavenDungeonListeners (always, in the pinned scan): the original's PacketProcessor runs InteractionListeners before
+an NPC's option handlers (and an id's listener before an option-wide one), so that class's own "pay" (his dialogue at
+stage 10) answers and SanibochPlugin is never reached. That listener is not ported: the live world registers it
+(`items::dungeon_entrances::BrimhavenPayRefused`, `defineListeners$6`) and refuses it by name at its arrival, so neither
+SanibochPlugin nor FarmerPayOptionHandler's option-wide "pay" answers in its place. SanibochPlugin itself is checked by
+the corpus only.
 
 live_world `edgeville`, `varrockmanhole`, `swampcaves`, `taverleygate`, `kalphite`, `sanibochpay` and `karamja`
 (tests/live_world/dungeon_entrances.rs):
 each walks a character in through the entrance and back out (the trapdoor and its ladder 29355, the wilderness door
 with the warning both ways, the manhole and the sewers' ladder 24366, the dark hole with and without the rope and the
-rope back, the warning sign, the gate with and without the dusty key). The ladders out and the manhole's
+rope back, the warning sign, the gate with and without the dusty key, the Kalphite tunnel's rope and climbs, the
+Musa Point pot hole, a pineapple and a palm leaf); `sanibochpay` checks the refusal above (the coins stay, no
+dialogue). The ladders out and the manhole's
 `climb-down` are the existing ClimbActionHandler bindings, not this port.
 
 ## Not ported

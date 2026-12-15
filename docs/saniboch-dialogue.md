@@ -11,7 +11,7 @@ has no Host of its own.
 `SanibochDialogue`, the Java DialoguePlugin for Saniboch (1595) at the Brimhaven Dungeon's entrance: the greeting,
 the four-option menu, the door (the 875-coin fee: already paid, no money, the fee menu with "Ok, here's 875 coins.",
 "Never mind." and "Why is it worth the entry cost?"), the entrance and the tree lines, and stage 35, where
-`SanibochPlugin` and `BrimhavenDungeonListeners` open him with `open(1595, npc, 35)` (paid: the "already given me"
+`SanibochPlugin` opens him with `open(1595, null, 35)` (`BrimhavenDungeonListeners`' own "pay" opens stage 10) (paid: the "already given me"
 line; no money: the riff-raff exchange; with the coins: stage 12 handled as button 1, the payment).
 
 The payment (stage 32): `remove(new Item(995, 875))`; only if it succeeds, "You pay Saniboch 875 coins." to the
@@ -27,8 +27,9 @@ Its `PORT` is live: talking to Saniboch runs it. The live_world `saniboch` scena
 (`crates/server/tests/live_dialogues/saniboch.toml`) pays the fee with 1000 coins: 125 coins stay, the item message
 and his thanks follow. The dialogue explorer topic `saniboch-dialogue` (`crates/headless/explore`) checks the fee
 branch with and without coins. `SanibochPlugin`'s "pay" option, which opens him at stage 35, is ported with the
-dungeon entrances (docs/dungeon-entrances.md, live_world `sanibochpay`); the dungeon entrance that reads
-`saniboch:paid` (`BrimhavenDungeonListeners`, which also registers its own "pay") is not ported.
+dungeon entrances (docs/dungeon-entrances.md), but live it is shadowed by `BrimhavenDungeonListeners`' own "pay"
+(listeners run first), which is not ported and is refused by name (live_world `sanibochpay`); the dungeon entrance
+that reads `saniboch:paid` (also `BrimhavenDungeonListeners`) is not ported.
 
 ## The corpus
 
