@@ -486,7 +486,8 @@ mod tests {
     use super::*;
 
     /// A test world's default `--data` must not change a person's play
-    /// folder: here one made with `play-world --tutorial-start`.
+    /// folder: here one made with `play-world` (the shipped Tutorial Island
+    /// start).
     #[test]
     fn default_data_leaves_a_tutorial_start_play_folder_alone() {
         let root =

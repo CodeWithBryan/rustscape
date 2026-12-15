@@ -102,6 +102,10 @@ impl Live {
         if let Some(result) = self.elemental_tick(npc) {
             return result;
         }
+        // SkippyNPC.tick (super::tutorial).
+        if let Some(result) = self.skippy_tick(npc) {
+            return result;
+        }
         // MovingBlockNPC.tick (super::items::agility).
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;

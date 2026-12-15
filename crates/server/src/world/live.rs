@@ -109,6 +109,7 @@ pub mod talk;
 pub mod test_hooks;
 pub mod timers;
 pub mod trading;
+pub mod tutorial;
 pub mod walk;
 pub mod workshop;
 

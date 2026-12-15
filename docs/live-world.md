@@ -251,7 +251,8 @@ casts Wind Strike on an NPC, teleports to Varrock from the magic tab,
 logs out, and its character is saved and loaded again.
 
 This is a playable engine slice, **not a complete server**: content (login
-listeners, quests, tutorial, content item, NPC and scenery handlers other
+listeners, quests, the tutorial past its start and Skippy's skip
+(docs/tutorial-island.md), content item, NPC and scenery handlers other
 than the global handlers, content dialogues other than the banker's, the
 bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
@@ -568,8 +569,9 @@ persists, and `::shutdown`/`::update` were refused.
 - `InterfaceManager.switchWindowMode` for a character without
   `tutorial:complete` opens the default tabs, as the live login does for
   it; the original calls `TutorialStage.hideTabs(player, false)`, which
-  opens only the tabs the tutorial stage has reached (the tutorial is not
-  ported). A character with `tutorial:complete` takes the original's
+  opens only the tabs the tutorial stage has reached (`stage::hide_tabs` is
+  ported, docs/tutorial-island.md, but the interface manager's context holds
+  only `Inner`, not the world it needs). A character with `tutorial:complete` takes the original's
   branch (`openDefaultTabs`).
 - Frames from the client are framed by the transport and re-encoded for the
   read event; a malformed size closes the connection in the transport
@@ -2234,7 +2236,16 @@ reach with `dev = false`.
   pulse and ForceMovements on the world pulser, the ForceMove mask, the
   rope's scenery animation chunk flag, the course extension and the
   logout listeners. BarcrawlManager (the outpost's gates and the barcrawl
-  card) and the guard's dialogue are bound (docs/barcrawl.md). The first eight
+  card) and the guard's dialogue are bound (docs/barcrawl.md). Tutorial
+  Island's start and skip are bound (`tutorial.rs`, docs/tutorial-island.md):
+  TutorialLoginCheck among the login listeners, TutorialStage.load with its
+  pulses, the character design (771), Skippy's tick and SkipTutorialDialogue,
+  and Terrova's listener with the leave to Lumbridge; the full tutorial's
+  event receivers are a named skip. The shared live_world world boots with
+  the test-only `Options::skip_tutorial_login` (TutorialLoginCheck left out,
+  as if unscanned: its scenarios' fresh characters predate the port); the
+  test `live_world_tutorial_island_start_and_skip` runs a world of its own
+  without it. The first eight
   AgilityShortcut classes (crumbling wall, log balances, fence jump, Al
   Kharid pit, Zanaris squeeze, strange floor, pipes, monkey bars) are their objects' option
   handlers, with their ForceMovements and pulses on the world pulser, the

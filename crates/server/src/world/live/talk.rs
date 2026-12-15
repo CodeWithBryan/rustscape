@@ -625,7 +625,12 @@ impl dsl::Host for Live {
         component: &interfaces::Handle,
         event: CloseEvent,
     ) -> d::Result<()> {
-        let CloseEvent::Unclosable = event;
+        if event == CloseEvent::DesignAccepted {
+            component.write().close_event = Some(interfaces::CloseEvent::new(
+                crate::world::component_objects::DesignAccepted,
+            ));
+            return Ok(());
+        }
         component.write().close_event = Some(interfaces::CloseEvent::new(
             crate::world::component_objects::Unclosable,
         ));

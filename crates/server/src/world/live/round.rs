@@ -56,6 +56,8 @@ pub struct Round {
     /// `Graphics.send` at a location (super::graphics).
     pub graphics: super::graphics::GraphicFlags,
     pub talk: super::talk::TalkWorld,
+    /// Tutorial Island's pulses (super::tutorial).
+    pub tutorial: super::tutorial::TutorialWorld,
     pub trade: super::trading::TradeWorld,
     pub follow: super::follow::FollowWorld,
     pub eat: super::eating::EatWorld,
