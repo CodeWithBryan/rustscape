@@ -21,6 +21,7 @@ mod asyff_dialogue;
 pub mod blast_furnace_foreman_dialogue;
 mod estate_agent_dialogue;
 mod everyday;
+mod gardener_dialogue_plugin;
 mod harlan_dialogue;
 pub mod listeners;
 mod lumbridge_cook_dialogue;
@@ -35,6 +36,7 @@ mod slayer_master_dialogue;
 mod tanners;
 mod tool_leprechaun_dialogue;
 mod tutors;
+mod wizard_korvak_dialogue;
 mod zamorak_mage_dialogue;
 
 fn bind(e: impl std::fmt::Debug) -> Error {
@@ -240,6 +242,18 @@ impl content::Services for Live {
     }
     fn api_amount_in_equipment(&mut self, p: &NodeHandle, id: i32) -> Result<i32> {
         self.content_api_call(p, |h, p| api::items::amount_in_equipment(h, p, id))
+    }
+    fn api_has_an_item(
+        &mut self,
+        p: &NodeHandle,
+        ids: &[i32],
+        inactive: bool,
+        poh: bool,
+    ) -> Result<Option<i32>> {
+        self.content_api_call(p, |h, p| {
+            let found = api::items::has_an_item(h, p, ids, inactive, poh)?;
+            Ok(found.exists().then_some(found.item_id))
+        })
     }
     fn api_free_slots(&mut self, p: &NodeHandle) -> Result<i32> {
         self.content_api_call(p, |h, p| api::items::free_slots(h, p))

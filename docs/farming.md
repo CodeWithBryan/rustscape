@@ -379,8 +379,9 @@ call outside these classes is a required method with no default.
   player's interpreter (super::farming's `Farm` answers `Talk`: the file's
   lines and topics, the item definitions' notes, the quest repository's
   Jungle Potion stage, the appearance's gender). The full offer (the
-  dialogue without quick pay) is reached only from GardenerDialoguePlugin,
-  which is not ported. live_world `farming` ends with the pay part:
+  dialogue without quick pay) is reached from GardenerDialoguePlugin's "Would
+  you look after my crops for me?" (docs/gardener-dialogue-plugin.md, live_world
+  `gardenercrops`). live_world `farming` ends with the pay part:
   `farmpay` pays Elstan's "Pay (north-west)" (option 3) two buckets of
   compost for growing potatoes ("Yes" in "Pay 2 buckets of compost?"), is
   refused a second payment, and the save holds `patch-paidprot` true. Then
@@ -418,9 +419,9 @@ call outside these classes is a required method with no default.
 
 ## Not ported
 
-Everything of `content/global/skill/farming` outside the table above:
-the gardeners' own dialogue (`content/global/dialogue/GardenerDialoguePlugin`,
-which opens the full payment offer). A patch's "Guide" option does what the live world
+Everything of `content/global/skill/farming` outside the table above (the
+gardeners' own dialogue, `content/global/dialogue/GardenerDialoguePlugin`, is a
+content port: docs/gardener-dialogue-plugin.md). A patch's "Guide" option does what the live world
 does for an option without a handler. The Vinesweeper teleport (the
 leprechauns' "teleport" option and their "Can you take me to Winkin's
 Farm?") is refused by name: the Vinesweeper minigame is not ported. Teclyn

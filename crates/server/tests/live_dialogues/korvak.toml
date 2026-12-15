@@ -1,0 +1,69 @@
+# Wizard Korvak (8029) in the Runecrafting Guild (WizardKorvakDialogue, a listener in
+# world/content/wiztower, docs/wizard-korvak-dialogue.md): Talk-to opens his DialogueLabeller
+# conversation; with an omni-talisman held he offers the fourth option, and a character with
+# the talisman and a silver tiara has them made into an omni-tiara. (The pouch sale ends the
+# conversation without a line after its exec, so this format cannot check its items: the
+# corpus does.)
+npc = 8029
+at = [1695, 5463, 2]
+character = "korvakomni"
+inventory = [[0, 13649, 1], [1, 5525, 1]]
+items = 1
+holds = [[13655, 1]]
+
+[[step]]
+press = "talk"
+expect = "AAAAAAAAAAH!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Don't sneak up on me like that."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Uh, sorry."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have an omni-talisman that I would like to attach to a tiara or staff."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I have an omni-talisman that I would like to attach to a tiara or staff."
+expect = "I have an omni-talisman"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Which would you like to make?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Omni-tiara."
+expect = "attach my omni-talisman to a tiara"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Perhaps...transform"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There! A pretty tiara for a pretty lady."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oi, I'm a bloke!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "So?"
+chatbox = 241

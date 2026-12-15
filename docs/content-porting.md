@@ -223,6 +223,7 @@ There are two kinds, and which one a port uses follows the source:
 | --- | --- | --- | --- |
 | ContentAPI `addItem`, `removeItem` (an `Item` or an id; the bank falls through to the secondary bank), `addItemOrDrop`, `inInventory`, `amountInInventory`, `inBank`, `amountInBank`, `inEquipment`, `amountInEquipment`, `freeSlots`, `hasSpaceFor` | `api_add_item`, `api_remove_item` (`ItemArg`), ... (`ApiContainer`) | content_api::items over the canonical containers, the item definitions and the ground item manager | addItem 77, removeItem 151, addItemOrDrop 127, inInventory 152, inEquipment 25, freeSlots 28, inBank 8 |
 | `Container.add/remove/contains/containsItem/freeSlots/hasSpaceFor/getAmount/get` on the inventory, the active, primary or secondary bank, or the equipment | `container_*` (`content::Container`) | `inventory::container` on the canonical player, through its listeners | add 152, remove 160, contains 163, freeSlots 32, hasSpaceFor 16; bank 42, equipment 34 |
+| ContentAPI `hasAnItem(player, ids, checkInactiveBank, checkPOH)` (`.exists()`/`.itemId`) | `api_has_an_item` (the found id or `None`) | content_api::items::has_an_item over the canonical containers (the POH search's `StorageContainer.contains` is refused: the member carries no player); kit stand-in `ContentAPIHasAnItem.kt` (a file of its own) | added for WizardKorvakDialogue |
 | ContentAPI `sendChat(entity, message, delay)`; `npc.sendChat(text)` | `api_send_chat`; `send_chat` | content_api::ui / the NPC's ForceChat mask. a player's is the prepared player masks' ForceChat; a delay above -1 queues a script, which the binding refuses | 55 (NPC 12, player 10) |
 | ContentAPI `animate(entity, anim, forced)`, `visualize`; `entity.animate`, `forceAnimation`, `graphics`, `visualize` | `api_animate`, `api_visualize`; `animate`, `force_animation`, `graphics`, `visualize` (`Actor`, `Anim`, `Gfx`) | content_api::visuals / the player's or NPC's `Animator` | animate 51 + 45, Animation 71, Graphics 30, visualize 11 |
 | ContentAPI `getVarp`, `setVarp`, `getVarbit`, `setVarbit` (with `save`) | `get_varp`, `set_varp`, `get_varbit`, `set_varbit` | content_api::vars (player::variables; the varp packet sent) | setVarbit 31, setVarp 17, getVarbit 11, getVarp 6 |
@@ -294,8 +295,8 @@ two keys; no other recorded call or answer of any content corpus changed, and ev
 
 **Proof.** The content_services suite runs every member over the recording host and a test-only probe dialogue
 (world/content/probe.rs: not original content, no `PORT`) through its passes. live_world's `everyday` scenario
-registers the probe for Fayeth (2342, a farmer whose dialogue waits on farming; the probe replaces it in that test
-world only) through `boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the
+registers the probe for the Doomsayer (3777, whose DoomsayerDialogue is not ported; Fayeth, 2342, served until
+GardenerDialoguePlugin was ported; the probe replaces it in that test world only) through `boot::Options::content_probe` (`rs09-server` never sets it) and checks the give and take, the
 varp packet, the NPC's ForceChat and animation, the player's animation, the experience, the game messages, an
 `addItemOrDrop` that fills the inventory and drops a bucket, the bank, the equipment read, `openNpcShop` opening the
 general store, and the saved attribute.
@@ -382,6 +383,16 @@ a port's own: its block in `oracle/content-kit/hosts.rs`). A new action is `ops/
 `dialogue.rs`; a new helper is `helpers/<name>.java`. A changed kit file changes the provenance of the ports that use
 it (below): rerun every content oracle, regenerate those whose `--check` reports a provenance difference, and check
 their corpora are byte-identical, or explain why not.
+
+GardenerDialoguePlugin (docs/gardener-dialogue-plugin.md) added the farming stand-ins
+(`stand-ins/content/global/skill/farming`: FarmingPatch with its constants inserted from the pinned source and
+`getPatchFor` recorded, Patch's `plantable`/`isGrown`/`clear` answered from the case's "patches", Plantable,
+FarmerPayOptionDialogue recorded at its construction and first handle) and `stand-ins/content/global/dialogue/
+KotlinRandom.kt` (Kotlin's `Array.random()` for content in that package, recorded `kotlinRandom` and answered from the
+case's "kdraws"; natively a port's own `kotlin_random`, never `random_next_int`). A DialoguePlugin that does not
+override `newInstance` gets the base class's reflective one, which prints a failed construction as
+`InvocationTargetException` and answers null: natively `Err` from `Plugin::new` becomes
+`stack_trace(Binding(content::INVOCATION_TARGET))` and `Ok(None)`.
 
 ### A port's own stand-ins (overlay)
 
@@ -495,6 +506,10 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
     swapped, as `InteractionListeners.run` does);
   - `equip` (id, node, equip) and `dest` (type, id, option, node: the override's [x, y, z]).
   - `at` ([x, y, z] or null): the player's location (`player.rawLocation`).
+
+  A listener port may pass `overlay=HERE / 'stand-ins'` to `listener.main`, as a dialogue port does to
+  `dialogue.main`: its files replace kit stand-ins of the same path in its build only and are recorded in its
+  provenance (WizardKorvakDialogue's Player with a `pouchManager` field).
 
   A node is `["npc", i]` (the case's NPC), `["scenery", i]` (the case world's `scenery` entry `[id, x, y, z]`),
   `["item", i]` or `["player"]`. Every dialogue kit and dialogue-dsl action and world key stays available.

@@ -1,0 +1,52 @@
+# Fayeth (2342), the Lumbridge tree gardener (GardenerDialoguePlugin, docs/gardener-dialogue-plugin.md):
+# Talk-to reads the player's tree patch (getPatchFor over the CropGrowth map; empty, so no chop topic),
+# then the sale: a rake for 15 coins (removeItem, addItemOrDrop).
+npc = 2342
+at = [3197, 3229, 0]
+character = "gardener"
+inventory = [[0, 995, 100]]
+items = 2
+holds = [[995, 85], [5341, 1]]
+
+[[step]]
+press = "talk"
+expect = "Would you look after my crops for me?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Can you sell me something?"
+expect = "Can you sell me something?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That depends on whether I have it to sell."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Some plant cure."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "A rake."
+expect = "A rake."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A rake, eh? I might have one spare..."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, that sounds like a fair price."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, that sounds like a fair price."
+expect = "Yes, that sounds like a fair price."
+chatbox = 64

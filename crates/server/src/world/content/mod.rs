@@ -301,6 +301,17 @@ pub trait Services: dialogue_dsl::Host {
         player: &dialogue::NodeHandle,
         id: i32,
     ) -> dialogue::Result<i32>;
+    /// ContentAPI `hasAnItem(player, ids, checkInactiveBank, checkPOH)`: the
+    /// found id (`ContainerisedItem.itemId` with a container, so
+    /// `exists()`), or `None` for `ContainerisedItem(null, -1)`. The
+    /// container itself is not handed back (no port removes through it yet).
+    fn api_has_an_item(
+        &mut self,
+        player: &dialogue::NodeHandle,
+        ids: &[i32],
+        check_inactive_bank: bool,
+        check_poh: bool,
+    ) -> dialogue::Result<Option<i32>>;
     /// ContentAPI `freeSlots(player)`.
     fn api_free_slots(&mut self, player: &dialogue::NodeHandle) -> dialogue::Result<i32>;
     /// ContentAPI `hasSpaceFor(player, item)`.
@@ -437,6 +448,11 @@ pub fn random_between<H: Services>(host: &mut H, a: i32, b: i32) -> dialogue::Re
 /// "Dead ends"). The live world closes a dialogue that reaches one
 /// (`Live::end_refused_dialogue`).
 pub const REFUSED: &str = "not ported in the live world: ";
+
+/// The message of the failure DialoguePlugin's reflective `newInstance`
+/// prints (`InvocationTargetException`, the constructor's failure wrapped)
+/// for a class that does not override it.
+pub const INVOCATION_TARGET: &str = "InvocationTargetException";
 
 /// A named refusal: `what` is the original call and what it needs
 /// (`"Skillcape.purchase (skillcape content)"`). Never answer such a call
