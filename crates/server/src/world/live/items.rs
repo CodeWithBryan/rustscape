@@ -77,6 +77,7 @@ pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_zogre;
+pub mod gnome_restaurant;
 pub mod guild_doors;
 pub mod herblore;
 pub mod herblore_tools;
@@ -1305,6 +1306,21 @@ impl item_option::Context for Ctx<'_> {
             return self
                 .0
                 .swamp_toad_handle(&p, slot)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
+        let gnome = h.read().value::<gnome_restaurant::GnomeOption>().copied();
+        if let Some(gnome_restaurant::GnomeOption(class)) = gnome {
+            // The gnome cooking item OptionHandlers (super::gnome_restaurant):
+            // `node.asItem()` and the option.
+            let p = self.player_of(player)?;
+            let item = {
+                let i = Self::item(node)?;
+                let i = i.read();
+                (i.id(), i.amount())
+            };
+            return self
+                .0
+                .gnome_option(class, &p, item, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if h.read().value::<super::barcrawl::CardOption>().is_some() {
