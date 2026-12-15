@@ -105,6 +105,12 @@ Brimhaven through Barnaby's talk, crosses 2088, sails back through the
 Brimhaven customs officer's Pay-fare, crosses 2086 and is told "You don't
 have enough coins." by Barnaby's Pay-fare.
 
+Dialogue explorer: `crates/headless/explore/ships.toml` (11 targets: the
+seamen with and without Pirate's Treasure and coins, the Karamja customs
+officer with coins, rum and none, Captain Barnaby with and without coins,
+the Port Sarim monk clean and with a dagger, the Entrana monk; 30 paths, all
+ok): `RS09_EXPLORE=ships cargo test -p rs09-headless --test dialogue_explorer`.
+
 ## Not ported
 
 - Pirate's Treasure and Dragon Slayer as quest content: the fares need
