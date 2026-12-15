@@ -16,6 +16,7 @@
 //! `world/player_death`) is [`super::player_death`].
 use super::super::{ground_items::World, host::Live};
 use super::{super::P, Attr, Submitted, host::bind};
+use crate::world::global_items2::tables::{FOG_FIRST, FOG_MAX_CHARGES};
 use crate::{
     definitions::{
         item::{Handle as Definition, Shared},
@@ -232,6 +233,12 @@ struct Looting {
     ring: i32,
     worn: Vec<i32>,
     skipped: Vec<&'static str>,
+    /// The worn hands item's id and its charge capped at its maximum, when
+    /// it is a Fist of Guthix glove.
+    gloves: Option<(i32, i32)>,
+    /// `FOGGlovesManager.updateCharges(receiver)` calls of the roll, applied
+    /// to the worn gloves after it (each takes one charge).
+    glove_updates: i32,
 }
 impl PlayerLooter for Looting {
     fn removes_nothings(&mut self) -> bool {
@@ -242,8 +249,15 @@ impl PlayerLooter for Looting {
         self.worn.contains(&item_id)
     }
     fn update_glove_charges(&mut self) {
-        self.skipped
-            .push("FOGGlovesManager.updateCharges (Fist of Guthix not ported)");
+        self.glove_updates += 1;
+        // The call that leaves no charge crumbles the gloves: the rest of
+        // the roll sees no gloves worn.
+        if let Some((id, charge)) = self.gloves
+            && charge - self.glove_updates <= 0
+        {
+            self.worn.retain(|w| *w != id);
+            self.gloves = None;
+        }
     }
 }
 
@@ -296,10 +310,19 @@ impl drop::Host for Live {
                     .map(|i| i.read().id())
                     .collect();
                 let ring = self.equipment_slot(&p, 12).map_or(-1, |i| i.read().id());
+                let gloves = self.equipment_slot(&p, 9).and_then(|i| {
+                    let i = i.read();
+                    let max = usize::try_from(i.id() - FOG_FIRST)
+                        .ok()
+                        .and_then(|k| FOG_MAX_CHARGES.get(k).copied())?;
+                    Some((i.id(), i.charge().min(max)))
+                });
                 Looting {
                     ring,
                     worn,
                     skipped: Vec::new(),
+                    gloves,
+                    glove_updates: 0,
                 }
             });
         let mut log = RollLog {
@@ -323,12 +346,25 @@ impl drop::Host for Live {
         for line in log.lines {
             self.inner.log_line(line);
         }
+        let updates = looting.as_ref().map_or(0, |l| l.glove_updates);
         for what in log
             .skipped
             .into_iter()
             .chain(looting.map(|l| l.skipped).unwrap_or_default())
         {
             self.inner.not_ported.skip(what);
+        }
+        // The roll's `FOGGlovesManager.updateCharges(receiver)` calls, in
+        // order, on the looter's worn gloves.
+        if let Some(l) = looter.filter(|_| updates > 0) {
+            let p = P(l.clone());
+            for _ in 0..updates {
+                if let Err(e) = crate::world::live::items::everyday::fog_update_charges(self, &p, 1)
+                {
+                    self.inner
+                        .log_line(format!("FOGGlovesManager.updateCharges failed: {e:?}"));
+                }
+            }
         }
         self.inner
             .not_ported

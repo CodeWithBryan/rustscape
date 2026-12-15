@@ -700,6 +700,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_rogues_den()?;
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
+    live.install_gnome_restaurant()?;
     live.install_pick_doors()?;
     // The guild classes' scenery handlers and ChampionsGuildDoor's listener
     // (items::guild_doors): their keys and ids are no other content's.
@@ -713,6 +714,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_mage_arena()?;
     live.install_all_fired_up()?;
     live.install_fist_of_guthix()?;
+    live.install_pyre_site()?;
     live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;

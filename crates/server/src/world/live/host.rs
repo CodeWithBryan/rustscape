@@ -1982,6 +1982,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.plunder_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The Gnome Restaurant's pulses (super::items::gnome_restaurant).
+            if let Some(result) = self.gnome_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The Sorceress's Garden's pulses (super::items::sorceress_garden).
             if let Some(result) = self.garden_pulse_body(pulse) {
                 return result.map_err(fail);

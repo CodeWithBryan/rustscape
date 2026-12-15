@@ -859,6 +859,15 @@ impl interfaces::Context for Inner {
             // MTAShopPlugin does not override ComponentPlugin.open.
             return Ok(());
         }
+        if plugin
+            .value::<super::items::gnome_restaurant::GnomeIface>()
+            .is_some()
+        {
+            // The gnome cooking interfaces' open runs after the open in
+            // their openers (super::items::gnome_restaurant's
+            // open_interface), the only openers of 434 to 437.
+            return Ok(());
+        }
         if plugin.value::<super::slayer::SlayerRewards>().is_some() {
             // SlayerRewardPlugin.open (updateInterface) runs after the open
             // in the plugin's own openTab (super::slayer), the only opener

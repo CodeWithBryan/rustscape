@@ -828,6 +828,14 @@ impl cp::Host for Live {
                 .is_attackable(self, attacker, style, message)
                 .map_err(|e| Error::Binding(format!("{e:?}")));
         }
+        // FerociousBarbarianNPC.isAttackable (super::super::items::pyre_site).
+        if self.pyre_is_spirit(victim)
+            && let Some(answer) = self
+                .pyre_spirit_attackable(victim, attacker, message)
+                .map_err(Error::Binding)?
+        {
+            return Ok(answer);
+        }
         // AnimatedArmour.isAttackable (super::super::items::warriors_guild).
         if self.wg_is_armour(victim) {
             return self

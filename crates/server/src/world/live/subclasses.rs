@@ -20,7 +20,8 @@
 //! `world::player_managers::diary` (`isComplete`, `updateTask` with its
 //! messages and the diary tab's status lines). Everything that would run
 //! other content (banker and talk listeners, random event and holiday NPCs,
-//! barcrawl, gnome cooking, idle NPCs) refuses by name.
+//! barcrawl, idle NPCs) refuses by name; gnome cooking's GCCompletionDialogue
+//! opens through super::items::gnome_restaurant.
 use super::{P, combat::Attr, host::Live};
 use crate::{
     inventory::item::Item,
@@ -105,6 +106,8 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
+        // FerociousBarbarianNPC.handleTickActions runs inside the NPC tick
+        // (Live::npc_tick_of), which keeps Entity.tick.
         // KolodionNPC.handleTickActions (super::items::mage_arena).
         if let Some(result) = self.kolodion_tick(npc) {
             return result;
@@ -140,6 +143,14 @@ pub fn npc_finalize_death(
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
     let (n, k) = (P(npc.clone()), P(killer.clone()));
+    // FerociousBarbarianNPC.finalizeDeath: super, then the target's
+    // attribute (super::items::pyre_site).
+    if live.pyre_is_spirit(&n) {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        return live
+            .pyre_spirit_death(&n, &k)
+            .map_err(npc_death::Error::Binding);
+    }
     // AnimatedArmour.finalizeDeath (super::items::warriors_guild).
     if let Some(result) = live.wg_armour_death(&n, &k) {
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
@@ -293,7 +304,8 @@ impl nc::Factory for Classes<'_, '_> {
 
 impl nc::Host for Classes<'_, '_> {
     type Handler = usize;
-    type File = ();
+    /// `GCCompletionDialogue(job)`: the job's constant name.
+    type File = &'static str;
 
     fn kind(&self, node: &P) -> Kind {
         if self.live.inner.is_player_node(node.node()) {
@@ -727,11 +739,15 @@ impl nc::Host for Classes<'_, '_> {
             .map(|_| ())
             .map_err(bind)
     }
-    fn gnome_completion_dialogue(&mut self, _: &'static str) -> nc::Result<()> {
-        refuse("GCCompletionDialogue (gnome cooking content)")
+    fn gnome_completion_dialogue(&mut self, job: &'static str) -> nc::Result<&'static str> {
+        Ok(job)
     }
-    fn open_file(&mut self, _: &P, _: ()) -> nc::Result<()> {
-        refuse("dialogueInterpreter.open(file) (gnome cooking content)")
+    fn open_file(&mut self, player: &P, job: &'static str) -> nc::Result<()> {
+        // dialogueInterpreter.open(GCCompletionDialogue(job))
+        // (super::items::gnome_restaurant).
+        self.live
+            .gnome_completion(player, job)
+            .map_err(|e| nc::Error::Binding(Some(e)))
     }
     fn banker_conversation(&mut self, player: &P, npc: &P) -> nc::Result<()> {
         // DialogueLabeller.open(player, BankerDialogueLabellerFile(), npc).

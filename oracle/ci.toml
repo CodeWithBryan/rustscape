@@ -1680,3 +1680,26 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/fist-of-guthix/**",
 ]
+
+[[check]]
+name = "Reproduce original barbarian pyre ships: PyreSiteListener with FerociousBarbarianNPC and PeacefulBarbarianNPC (pyre-site)"
+xtask = ["pyre-site-oracle", "--check"]
+inputs = [
+  "oracle/pyre-site/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/pyre-site/**",
+]
+
+[[check]]
+name = "Reproduce original Gnome Restaurant (gnome-restaurant)"
+xtask = ["gnome-restaurant-oracle", "--check"]
+inputs = [
+  "oracle/gnome-restaurant/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/gnome-restaurant/**",
+]

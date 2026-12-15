@@ -222,9 +222,9 @@ manager itself is the caller's argument).
   player's varps. ActivateEnchantedGem's `hasStarted` reads the manager.
 - Refused by name: `AchievementDiaryManager.finishTask` (an assignment from
   Vannaka or Duradel: the task is already set when the refusal ends the
-  call, as a failing original call would leave it) and
-  `FOGGlovesManager.updateCharges` (a dragon task's kill with the dragon
-  slayer gloves worn, after the experience).
+  call, as a failing original call would leave it).
+- `FOGGlovesManager.updateCharges` (a dragon task's kill with the dragon
+  slayer gloves worn) takes the gloves' charge (docs/fist-of-guthix.md).
 
 ## Kept behaviour worth knowing
 

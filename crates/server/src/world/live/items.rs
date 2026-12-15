@@ -79,6 +79,7 @@ pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_zogre;
+pub mod gnome_restaurant;
 pub mod guild_doors;
 pub mod herblore;
 pub mod herblore_tools;
@@ -99,6 +100,7 @@ pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
 pub mod pyramid_plunder;
+pub mod pyre_site;
 pub mod ranging_guild;
 pub mod rc_guild;
 pub mod rogues_den;
@@ -1311,6 +1313,21 @@ impl item_option::Context for Ctx<'_> {
                 .swamp_toad_handle(&p, slot)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        let gnome = h.read().value::<gnome_restaurant::GnomeOption>().copied();
+        if let Some(gnome_restaurant::GnomeOption(class)) = gnome {
+            // The gnome cooking item OptionHandlers (super::gnome_restaurant):
+            // `node.asItem()` and the option.
+            let p = self.player_of(player)?;
+            let item = {
+                let i = Self::item(node)?;
+                let i = i.read();
+                (i.id(), i.amount())
+            };
+            return self
+                .0
+                .gnome_option(class, &p, item, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if h.read().value::<super::barcrawl::CardOption>().is_some() {
             // BarbarianOutpostCourse.handle(player, card, "read")
             // (super::barcrawl): the course's handle with the item.
@@ -2112,6 +2129,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // PyreSiteListener's "construct" (super::pyre_site).
+        if f.value::<pyre_site::Construct>().is_some() {
+            return self.0.pyre_site_on(p, n).map_err(lerr);
         }
         // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
         if let Some(lambda) = f.value::<all_fired_up::Lambda>() {

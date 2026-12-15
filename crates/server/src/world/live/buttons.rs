@@ -340,6 +340,16 @@ impl interface_packets::Context for Buttons<'_> {
         {
             return self.live.spin_button(&Self::p(p), b).map_err(ui);
         }
+        // The gnome cooking interfaces 434 to 437 (super::items::gnome_restaurant).
+        let gnome = plugin
+            .value::<super::items::gnome_restaurant::GnomeIface>()
+            .map(|g| *g);
+        if let Some(super::items::gnome_restaurant::GnomeIface(iface)) = gnome {
+            return self
+                .live
+                .gnome_button(iface, &Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // CatapultRoom's ComponentPlugin on 411 (super::items::warriors_guild).
         if plugin
             .value::<super::items::warriors_guild::CatapultPlugin>()

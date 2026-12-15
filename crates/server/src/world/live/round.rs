@@ -138,6 +138,11 @@ pub struct Round {
     pub plunder: super::items::pyramid_plunder::PlunderWorld,
     /// ThievingGuidePlugin's pulses (super::items::rogues_den).
     pub rogues_den: super::items::rogues_den::DenWorld,
+    /// The Gnome Restaurant (super::items::gnome_restaurant).
+    pub gnome: super::items::gnome_restaurant::GnomeWorld,
+    /// PyreSiteListener's used sites, rituals and spirits
+    /// (super::items::pyre_site).
+    pub pyre: super::items::pyre_site::PyreWorld,
     /// The Sorceress's Garden (super::items::sorceress_garden).
     pub garden: super::items::sorceress_garden::GardenWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
@@ -227,6 +232,10 @@ impl super::host::Live {
         });
         self.plunder_forget(node);
         self.garden_forget(node);
+        self.gnome_forget(node);
+        // The player's `barbtraining:ferocious-spirit` attribute (not saved)
+        // goes with the Player; the spirit's own tick clears the spirit.
+        self.round.pyre.attribute.remove(&node);
         // A Fishing Trawler passenger still waiting for the boat.
         self.trawler_forget(node);
         // The player's TelekineticZone, also after leaving the theatre.
