@@ -42,6 +42,7 @@ use rs09_protocol::game::{ClientAction, Frame, updates};
 use std::collections::HashMap;
 
 pub mod agility;
+pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
 pub mod blast_furnace;
@@ -73,6 +74,7 @@ pub mod farming;
 pub mod firemaking;
 pub mod fishing;
 pub mod fishing_trawler;
+pub mod fist_of_guthix;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
@@ -98,7 +100,9 @@ pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
 pub mod pyramid_plunder;
+pub mod pyre_site;
 pub mod ranging_guild;
+pub mod rc_guild;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
@@ -2125,6 +2129,14 @@ impl listeners::Context for Ctx<'_> {
             )
             .map_err(lerr);
         }
+        // PyreSiteListener's "construct" (super::pyre_site).
+        if f.value::<pyre_site::Construct>().is_some() {
+            return self.0.pyre_site_on(p, n).map_err(lerr);
+        }
+        // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
+        if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
+            return self.0.all_fired_up_on(*lambda, p, n).map_err(lerr);
+        }
         // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
         if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {
             return self.0.trawler_on(lambda.0, p, n).map_err(lerr);
@@ -2272,6 +2284,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(on) = f.value::<blast_furnace::BlastOn>() {
             return self.0.blast_on(on.0, p, n).map_err(lerr);
         }
+        // RunecraftingGuildListeners' `on` lambdas (super::rc_guild).
+        if let Some(on) = f.value::<rc_guild::RcOn>() {
+            return self.0.rc_guild_on(*on, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2325,6 +2341,11 @@ impl listeners::Context for Ctx<'_> {
         // dispenser (super::blast_furnace).
         if let Some(which) = f.value::<blast_furnace::BlastUse>() {
             return self.0.blast_use(*which, p, used).map_err(lerr);
+        }
+        // RunecraftingGuildListeners' tiaras on the map table
+        // (super::rc_guild).
+        if f.value::<rc_guild::RcUse>().is_some() {
+            return self.0.rc_guild_use(p, used).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).

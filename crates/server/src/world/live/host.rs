@@ -255,6 +255,14 @@ impl Live {
                     self.follow_arrival(&option);
                     None
                 }
+                Deferred::FogLadder(node, ladder) => self.player_of(node).map(|p| {
+                    self.fog_ladder(&p, &ladder)
+                        .map_err(interfaces::Error::Binding)
+                }),
+                Deferred::FogClimb(option) => Some(
+                    self.fog_climb_arrival(&option)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::SpellMotion(option, overridden) => Some(
                     self.spell_motion_arrival(&option, overridden)
                         .map_err(interfaces::Error::Binding),

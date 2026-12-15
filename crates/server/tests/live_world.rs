@@ -42,10 +42,14 @@ use tokio::time::timeout;
 static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
     std::sync::OnceLock::new();
 
+#[path = "live_world/all_fired_up.rs"]
+mod all_fired_up;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
+#[path = "live_world/fist_of_guthix.rs"]
+mod fist_of_guthix;
 #[path = "live_world/gnome_restaurant.rs"]
 mod gnome_restaurant;
 #[path = "live_world/nechryael.rs"]
@@ -54,8 +58,12 @@ mod nechryael;
 mod npc_magic;
 #[path = "live_world/pyramid_plunder.rs"]
 mod pyramid_plunder;
+#[path = "live_world/pyre_site.rs"]
+mod pyre_site;
 #[path = "live_world/ranging_guild.rs"]
 mod ranging_guild;
+#[path = "live_world/rc_guild.rs"]
+mod rc_guild;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
 #[path = "live_world/shooting_star.rs"]
@@ -2072,7 +2080,12 @@ async fn drive(
                 "sorceressgarden" => {
                     sorceress_garden::sorceress_garden_scenario(address, saves).await
                 }
+                "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
+                "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
+                "foggloves" => fist_of_guthix::fog_gloves_scenario(address, saves).await,
+                "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
+                "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2250,7 +2263,12 @@ async fn drive(
     rogues_den::rogues_den_scenario(address, saves).await;
     sorceress_garden::sorceress_garden_scenario(address, saves).await;
     gnome_restaurant::gnome_restaurant_scenario(address, saves).await;
+    all_fired_up::all_fired_up_scenario(address, saves).await;
+    fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
+    fist_of_guthix::fog_gloves_scenario(address, saves).await;
+    pyre_site::pyre_ship_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
+    rc_guild::rc_guild_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

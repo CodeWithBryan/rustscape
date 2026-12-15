@@ -132,6 +132,8 @@ pub struct WorldSettings {
     pub ms_secret_key: String,
     /// `GameWorld.settings.skillcape_perks`.
     pub skillcape_perks: bool,
+    /// `GameWorld.settings.allow_token_purchase` (Reggie's tokens).
+    pub allow_token_purchase: bool,
 }
 
 /// What the live hosts answer from.
@@ -207,6 +209,8 @@ pub struct Inner {
     pub barcrawl: super::barcrawl::BarcrawlWorld,
     /// The Blast Furnace's statics and binding state (super::items::blast_furnace).
     pub blast: super::items::blast_furnace::BlastWorld,
+    /// The Runecrafting Guild binding's state (super::items::rc_guild).
+    pub rc_guild: super::items::rc_guild::RcWorld,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -664,6 +668,19 @@ impl interfaces::Context for Inner {
                         .into(),
                 ));
             }
+            // TokenExchangeInterface's onOpen(779) and MapTableInterface's
+            // onOpen(780) and onOpen(778) (super::items::rc_guild): run
+            // with the world right after the binding's open returns.
+            if let Some(l) = callback.value::<super::items::rc_guild::RcIface>() {
+                if self.rc_guild.opening {
+                    let p = self.current()?;
+                    self.rc_guild.opened.push((p.0.node, component.read().id));
+                    return Ok(());
+                }
+                return Err(interfaces::Error::Binding(format!(
+                    "not ported in the live world: the Runecrafting Guild's {l:?} outside its binding's open"
+                )));
+            }
             // ImpBoxListener's onOpen(478) (super::items::imp_box).
             if callback
                 .value::<super::items::imp_box::ImpBoxInterface>()
@@ -776,6 +793,17 @@ impl interfaces::Context for Inner {
             if callback
                 .value::<super::items::leprechaun::StoreListener>()
                 .is_some_and(|l| *l == super::items::leprechaun::StoreListener::Close)
+            {
+                let p = self.current()?;
+                let manager = self.canonical(&p).player.manager();
+                interfaces::close_single_tab(self, &manager)?;
+                return Ok(true);
+            }
+            // MapTableInterface's onClose(780) (super::items::rc_guild):
+            // `player.interfaceManager.closeSingleTab()`, true.
+            if callback
+                .value::<super::items::rc_guild::RcIface>()
+                .is_some_and(|l| *l == super::items::rc_guild::RcIface::CloseMap)
             {
                 let p = self.current()?;
                 let manager = self.canonical(&p).player.manager();

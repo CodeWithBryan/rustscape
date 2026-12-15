@@ -1110,10 +1110,9 @@ impl Context for Gather<'_> {
                 }
             }
             S::FogGlovesUpdateCharges => {
-                self.live
-                    .inner
-                    .not_ported
-                    .skip("FOGGlovesManager.updateCharges (Fist of Guthix gloves not ported)");
+                // `FOGGlovesManager.updateCharges(player)` (everyday::fog_update_charges).
+                let used = super::everyday::fog_update_charges(self.live, &p, 1);
+                used.or_else(|e| self.fail(e))?;
                 Ok(Arg::Null)
             }
             S::RngSharedNextDouble => Ok(self.live.inner.generators.shared_next_double().into()),

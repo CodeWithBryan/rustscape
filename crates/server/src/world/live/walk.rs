@@ -79,6 +79,11 @@ pub struct Walk {
     /// `SpellListeners.run`'s movement pulses to a spell's target node
     /// (super::modern_spells): their `update()` override and `pulse()`.
     pub spell_motions: Vec<super::modern_spells::SpellMotion>,
+    /// FogInteractionHandler is registered with PluginInteractionManager
+    /// (super::items::fist_of_guthix).
+    pub fog_ladders: bool,
+    /// Its ClimbPulses on their way to a ladder.
+    pub fog_climbs: Vec<super::items::fist_of_guthix::FogClimb>,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -269,6 +274,11 @@ pub enum Deferred {
     /// (face, walk reset, `pulse()`), `false` for the base arrival's
     /// `pulse()`. Run with the whole world right after the runner's call.
     SpellMotion(crate::world::interaction::OptionHandle, bool),
+    /// FogInteractionHandler.handle(player, ladder), run with the whole
+    /// world (super::items::fist_of_guthix).
+    FogLadder(Node, crate::world::doors::Handle),
+    /// A Fist of Guthix ClimbPulse reached its ladder: `pulse()`.
+    FogClimb(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
@@ -955,6 +965,12 @@ impl player_walk::Services for WalkHost<'_> {
             {
                 self.deferred
                     .push(Deferred::SpellMotion(option.clone(), false));
+                return Ok(true);
+            }
+            // FogInteractionHandler's ClimbPulse: `pulse()` climbs and
+            // answers true (super::items::fist_of_guthix).
+            if self.walk.fog_climbs.iter().any(|c| c.option.same(option)) {
+                self.deferred.push(Deferred::FogClimb(option.clone()));
                 return Ok(true);
             }
             // A familiar's startFollowing pulse: `pulse()` answers false

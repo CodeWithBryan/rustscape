@@ -1,0 +1,86 @@
+{
+  "caseCount": 141,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "a53fac632f547e3d95cea8ee722126d781301d6b14c267333675a6d0ee4b0871",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "handle": 30,
+    "iface.button": 160,
+    "iface.button:throws": 1,
+    "iface.close": 1,
+    "iface.open": 19,
+    "init": 141,
+    "input": 10,
+    "use": 29
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged RunecraftingGuildListeners (the portal's enter with its level check, the four machines' activate, the map table's study and every talisman used on it, the bookcases' search, the six runecrafter hats' goggles and operate), TokenExchangeInterface (onOpen, every priced button by both opcodes, the X prompt's answer, the buy button with and without a selection, too few tokens, no room) and MapTableInterface (onOpen with each talisman attribute, onClose, the side tab's onOpen and its use and examine of each talisman), with Tiara's entries spliced from RunecraftingData.kt, compiled with JDK 11 over recording adapters; each case runs in a class loader of its own. ContentAPI, the players (declared static levels, location, attributes, a 28-slot inventory with declared stackables, equipment, item examines), the listeners' and interfaces' registration, InterfaceContainer.generateItems and the interface manager's closeSingleTab are recording adapters; they are service inputs, not ports. Not established: the teleport's own animation and timing, the interfaces' contents and the client scripts 728-730, the item definitions' stackability and examine texts (declared).",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/rc-guild/adapters/content/global/skill/runecrafting/RunecraftingData.kt": "db8be75120db28caa3ced6d943d69336e7c9fc48135661f0a2f1469a46d52d91",
+    "oracle/rc-guild/adapters/core/api/Container.kt": "9ef19a84890fba58b62aa9227a15137aa2f34ea2165bcfde0f667ebc7c65e701",
+    "oracle/rc-guild/adapters/core/api/ContentAPI.kt": "62f1f950295989b1e6eca783fe98dc34bfbc0d9be09cf6e591ce9cb6e1c9ac9c",
+    "oracle/rc-guild/adapters/core/game/component/Component.java": "22e03efde4d51ad80344bcfe218e6a6eababa8e6ac14011751cf6e794f259468",
+    "oracle/rc-guild/adapters/core/game/container/access/InterfaceContainer.java": "a390f81c532be4e82d2a46c7e827b45167649f7a794fddf3e2a434cc64b92f9b",
+    "oracle/rc-guild/adapters/core/game/interaction/IntType.kt": "ca6c64e1f40ddbced3b63199bb8499b1a215a41038f0d46f8fcee6ec174fe64e",
+    "oracle/rc-guild/adapters/core/game/interaction/InteractionListener.kt": "2822e7850d10a424c516bf1b2b5437eb708a343394b2a21087833ebfa1556da8",
+    "oracle/rc-guild/adapters/core/game/interaction/InterfaceListener.kt": "cd3ce550ad4d205d714f4a22a2a2687641ef805482d2c8674198e28416ec5bdc",
+    "oracle/rc-guild/adapters/core/game/node/Node.java": "de389375c34b505fcd024fbc6250e9edc98ae41fc1a239db5364d085b59e4f1c",
+    "oracle/rc-guild/adapters/core/game/node/entity/Entity.java": "1e12a9c8ac489ea7926c5344d3ff4b53047b6a385d7c2544778a19197eb8736e",
+    "oracle/rc-guild/adapters/core/game/node/entity/player/Player.java": "60635175a2fbde7e8b11c378c90596ae7025255cb3137ca3d76e94b3f279ed4f",
+    "oracle/rc-guild/adapters/core/game/node/entity/player/link/TeleportManager.java": "6cf0e5de6a74179cbc47966094823f27df488025861e2c3a62947a868440f524",
+    "oracle/rc-guild/adapters/core/game/node/entity/skill/Skills.java": "a308f5c5fc687613950a83b0fa3853b66b1ae62fa3867ad98e7df95a71f74cc0",
+    "oracle/rc-guild/adapters/core/game/node/item/Item.java": "b066210433fead7a8a142b05ab52b58f575479eb65285433db063ac8fcfcd172",
+    "oracle/rc-guild/adapters/core/game/node/scenery/Scenery.java": "4aaf363e1a9515ff106b48f93a8e8e822394868fe1038fec20ab4a362254dba4",
+    "oracle/rc-guild/adapters/core/game/world/map/Location.kt": "4a43aa8c69fcd1a91a24eea7c1741ee9abf4f5fa7c193a81a3bb86b6bb7fe99c",
+    "oracle/rc-guild/adapters/oracle/Case.java": "f8fa6a290a49a1fd387603bc3134f9554861c83ba7867764181fb6d376ce28f9",
+    "oracle/rc-guild/adapters/oracle/Inv.java": "36a04a86cec34f0b7afcfc2595dee79b05224d7cc816e6211676bc3fcca6e6f5",
+    "oracle/rc-guild/adapters/oracle/Oracle.java": "26a2374566bfc07a2ed00c943e305cf06d9dcd117941a3a9e8ea355f851bf505",
+    "oracle/rc-guild/adapters/oracle/W.java": "c68f3f2bfaaf408f4a3bf91038ebe953adf3dc3d1df900a27547a152b69ba658",
+    "oracle/rc-guild/cases.py": "1f55e197e8e925b36acaba28501ec32805ce6bb7d9dae88109ae4fa6530f9e02",
+    "oracle/rc-guild/generate.py": "d5750f747b3147d06aed1f95e4854664b32a926b75e4e2f2abcd64eaeb59acbd",
+    "reference/server/Server/src/main/content/global/skill/runecrafting/RunecraftingData.kt": "5c31216c6f4cf361c4e95786a9660446db6f4860b6825d0334646fe4148893ea",
+    "reference/server/Server/src/main/content/region/misthalin/wiztower/handlers/rcguild/MapTableInterface.kt": "e5d22c2f8d3e72a2e86fb9789d43a3c79b7eed9f88bb7ca788a230908be56e18",
+    "reference/server/Server/src/main/content/region/misthalin/wiztower/handlers/rcguild/RunecraftingGuildListeners.kt": "6d321868f4bd24686eccf40e69414ab9d88374e05698ba478798a9a10e35c53d",
+    "reference/server/Server/src/main/content/region/misthalin/wiztower/handlers/rcguild/TokenExchangeInterface.kt": "5ada3c5fdb90f478fb7d723b605da0dc7d46b79d53e2b435ad212812a4ad2c00",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/api/InputType.kt": "ca9fc545864360cebc7603e566a424ce8464fb10e24c08aa036a1bc51435caa3",
+    "reference/server/Server/src/main/core/game/container/access/InterfaceContainer.java": "b60ee39627169fc07a5a1e7c01ebd18d833f7c6d766ce6061c5b09f2be2d0f13",
+    "reference/server/Server/src/main/core/game/interaction/InteractionListener.kt": "ff2e1d89b88043e0755c1179ddf39586b1e9cd42812a220ad8c1215c1b16718b",
+    "reference/server/Server/src/main/core/game/interaction/InterfaceListener.kt": "bcda4519ed9e8cc52b6a7c46e28d4cac54436e048bbbbd4eb28f6a9da1976d0a",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/TeleportManager.java": "ec58b0a0b3807355ec77e6c740bad99a157592d0a0fa353f2bc83933c6ab55fb",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

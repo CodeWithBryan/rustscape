@@ -13,6 +13,9 @@ pub mod activities;
 #[path = "../agility.rs"]
 pub mod agility;
 
+#[path = "../all_fired_up.rs"]
+pub mod all_fired_up;
+
 #[path = "../animator.rs"]
 pub mod animator;
 
@@ -219,6 +222,9 @@ pub mod farming;
 
 #[path = "../fishing_trawler.rs"]
 pub mod fishing_trawler;
+
+#[path = "../fist_of_guthix.rs"]
+pub mod fist_of_guthix;
 
 #[path = "../fletching.rs"]
 pub mod fletching;
@@ -466,11 +472,17 @@ pub mod pulses;
 #[path = "../pyramid_plunder.rs"]
 pub mod pyramid_plunder;
 
+#[path = "../pyre_site.rs"]
+pub mod pyre_site;
+
 #[path = "../quests.rs"]
 pub mod quests;
 
 #[path = "../ranging_guild.rs"]
 pub mod ranging_guild;
+
+#[path = "../rc_guild.rs"]
+pub mod rc_guild;
 
 #[path = "../rebuild.rs"]
 pub mod rebuild;
@@ -615,6 +627,9 @@ pub mod update_masks;
 
 #[path = "../variables.rs"]
 pub mod variables;
+
+#[path = "../vinesweeper.rs"]
+pub mod vinesweeper;
 
 #[path = "../walk_request.rs"]
 pub mod walk_request;

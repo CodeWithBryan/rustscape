@@ -106,6 +106,8 @@ impl Live {
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;
         }
+        // FerociousBarbarianNPC.handleTickActions runs inside the NPC tick
+        // (Live::npc_tick_of), which keeps Entity.tick.
         // KolodionNPC.handleTickActions (super::items::mage_arena).
         if let Some(result) = self.kolodion_tick(npc) {
             return result;
@@ -141,6 +143,14 @@ pub fn npc_finalize_death(
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
     let (n, k) = (P(npc.clone()), P(killer.clone()));
+    // FerociousBarbarianNPC.finalizeDeath: super, then the target's
+    // attribute (super::items::pyre_site).
+    if live.pyre_is_spirit(&n) {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        return live
+            .pyre_spirit_death(&n, &k)
+            .map_err(npc_death::Error::Binding);
+    }
     // AnimatedArmour.finalizeDeath (super::items::warriors_guild).
     if let Some(result) = live.wg_armour_death(&n, &k) {
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));

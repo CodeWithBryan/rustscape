@@ -130,6 +130,11 @@ pub enum Queued {
     /// EctophialListener's "empty" script: the ectophial item it captured
     /// (super::ectophial).
     Ectophial(crate::inventory::item::Handle),
+    /// An AFUBeaconListeners script (super::items::all_fired_up).
+    AllFiredUp(crate::world::all_fired_up::Script),
+    /// PyreSiteListener's ritual, by its id in `round.pyre`
+    /// (super::items::pyre_site).
+    PyreSite(u64),
 }
 impl NativeObject for Queued {}
 
@@ -523,6 +528,8 @@ impl Live {
                 Some(Queued::GlobalItems(task)) => self.global_items_script(&p, task, stage),
                 Some(Queued::Quest(script)) => self.quest_queued(&p, *script),
                 Some(Queued::Ectophial(item)) => self.ectophial_queued(&p, item, stage),
+                Some(Queued::AllFiredUp(script)) => self.all_fired_up_queued(&p, *script, stage),
+                Some(Queued::PyreSite(id)) => self.pyre_site_queued(&p, *id, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

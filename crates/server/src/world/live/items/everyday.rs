@@ -64,11 +64,13 @@ pub struct EverydayWorld {
 /// whose every service is joined (ChestKeyListener's `replaceScenery` is
 /// `SceneryBuilder.replace` over the scene) and EnchantedGemListener (its
 /// dialogue file on the native interpreter, [`EverydayFile`], with the
-/// player's slayer manager).
-pub const INSTALLED: [registry::Class; 7] = [
+/// player's slayer manager) and FOGGlovesListener's `inspect` (the item
+/// charge of the native item).
+pub const INSTALLED: [registry::Class; 8] = [
     registry::Class::BirdNestScript,
     registry::Class::ChestKey,
     registry::Class::EnchantedGem,
+    registry::Class::FogGloves,
     registry::Class::HatStand,
     registry::Class::SackOnHay,
     registry::Class::SandSource,
@@ -440,14 +442,29 @@ impl gi::Host for Everyday<'_> {
         Ok(())
     }
     fn remove_item(&mut self, player: &Node, item: ItemArg<Node>, store: Store) -> Result<bool> {
-        if store != Store::Inventory {
-            return refuse("removeItem from a container other than the inventory");
-        }
+        let held = match store {
+            Store::Inventory => Held::Inventory,
+            // `player.equipment.remove(item)` (FOGGlovesManager's crumble).
+            Store::Equipment => Held::Equipment,
+            _ => {
+                return refuse("removeItem from a container other than the inventory or equipment");
+            }
+        };
         let item = match item {
             ItemArg::Id(id) => self.native(id, 1),
             ItemArg::Item(node) => Ctx::item(&node).map_err(|_| Error::State)?,
         };
-        self.remove_from_inventory(player, &item)
+        if held == Held::Inventory {
+            return self.remove_from_inventory(player, &item);
+        }
+        // The equipment's listeners are the live equipment context's.
+        let p = self.player(player)?;
+        let removed = super::super::equipment::with(self.0.0, &p, |c, defs, ctx| {
+            c.remove(Some(&item), None, true, defs, ctx)
+        })
+        .map_err(bind);
+        self.0.0.inner.drain(&p);
+        removed
     }
     fn add_item(&mut self, player: &Node, id: i32, amount: i32, store: Store) -> Result<bool> {
         if store != Store::Inventory {
@@ -538,13 +555,20 @@ impl gi::Host for Everyday<'_> {
         crate::world::packet_handlers::examine::item_examine_text(&definition, lowercase_root).ok()
     }
 
+    fn charge(&mut self, item: &Self::Node) -> Result<i32> {
+        Ok(Ctx::item(item).map_err(|_| Error::Cast)?.read().charge())
+    }
+    fn set_charge(&mut self, item: &Self::Node, charge: i32) -> Result<()> {
+        // `Item.setCharge`: the hash's low 16 bits (the item stays in its
+        // container; the charge is not shown to the client).
+        Ctx::item(item)
+            .map_err(|_| Error::Cast)?
+            .write()
+            .set_charge(charge);
+        Ok(())
+    }
+
     // Every other service: named refusals.
-    fn charge(&mut self, _: &Self::Node) -> Result<i32> {
-        refuse("charge")
-    }
-    fn set_charge(&mut self, _: &Self::Node, _: i32) -> Result<()> {
-        refuse("set_charge")
-    }
     fn get_attribute(&mut self, _: &Self::Node, _: &str) -> Result<Option<Value<Self::Node>>> {
         refuse("get_attribute")
     }
@@ -729,11 +753,16 @@ impl gi::Host for Everyday<'_> {
     }
     fn container_get(
         &mut self,
-        _: &Self::Node,
-        _: Container,
-        _: i32,
+        player: &Self::Node,
+        container: Container,
+        slot: i32,
     ) -> Result<Option<Self::Node>> {
-        refuse("container_get")
+        // `getItemFromEquipment(player, slot)`: `player.equipment.get(slot)`.
+        if container != Container::Equipment {
+            return refuse("container_get of a container other than the equipment");
+        }
+        let equipment = self.0.container(player, Held::Equipment).map_err(bind)?;
+        Ok(equipment.get(slot).map(Node::Item))
     }
     fn container_to_array(
         &mut self,
@@ -1987,4 +2016,19 @@ impl super::super::host::Live {
         }
         Some(result)
     }
+}
+
+/// `FOGGlovesManager.updateCharges(player, charges)` over the live world
+/// (`global_items2::gloves::fog_update` with [`Everyday`] as its host): the
+/// worn gloves' charge is capped at their maximum and reduced, or the gloves
+/// crumble with their message. The charges used.
+pub(in crate::world::live) fn fog_update_charges(
+    live: &mut crate::world::live::host::Live,
+    p: &super::P,
+    charges: i32,
+) -> Result<i32> {
+    let node = Node::Player(p.0.clone());
+    let used = gi::gloves::fog_update(&mut Everyday(Ctx(live)), &node, charges);
+    live.inner.drain(p);
+    used
 }

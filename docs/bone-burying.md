@@ -39,8 +39,8 @@ reading the pinned sources.
   now is removed and nothing is rewarded.
 - `Item` does not override `equals`, so the comparison is by identity.
 - The pyre ship bonus (`/save:barbtraining:pyre-prayer-bonus`) multiplies
-  the experience by four and uses one charge per burial. Nothing ported
-  here grants charges.
+  the experience by four and uses one charge per burial. The pyre ships
+  grant the charges (docs/pyre-site.md).
 
 ## Live world
 

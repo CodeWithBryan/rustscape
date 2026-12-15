@@ -277,8 +277,13 @@ fn main() -> Result<()> {
         Some("smoke-dungeon-oracle") => profile_oracle::generate(root, &args, "smoke-dungeon")?,
         Some("fishing-trawler-oracle") => profile_oracle::generate(root, &args, "fishing-trawler")?,
         Some("mage-arena-oracle") => profile_oracle::generate(root, &args, "mage-arena")?,
+        Some("all-fired-up-oracle") => profile_oracle::generate(root, &args, "all-fired-up")?,
+        Some("fist-of-guthix-oracle") => profile_oracle::generate(root, &args, "fist-of-guthix")?,
+        Some("pyre-site-oracle") => profile_oracle::generate(root, &args, "pyre-site")?,
         Some("mta-oracle") => profile_oracle::generate(root, &args, "mta")?,
         Some("blast-furnace-oracle") => profile_oracle::generate(root, &args, "blast-furnace")?,
+        Some("rc-guild-oracle") => profile_oracle::generate(root, &args, "rc-guild")?,
+        Some("vinesweeper-oracle") => profile_oracle::generate(root, &args, "vinesweeper")?,
         Some("slayer-entrances-oracle") => {
             profile_oracle::generate(root, &args, "slayer-entrances")?
         }

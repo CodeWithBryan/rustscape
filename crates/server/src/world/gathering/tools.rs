@@ -45,7 +45,7 @@ impl Tool {
     }
 }
 
-const HATCHET_PRIORITY: [&str; 13] = [
+pub const HATCHET_PRIORITY: [&str; 13] = [
     "HATCHET_CLASS5",
     "HATCHET_CLASS4",
     "DRAGON_AXE",
