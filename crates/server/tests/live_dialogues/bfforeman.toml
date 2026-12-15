@@ -1,0 +1,157 @@
+# The Blast Furnace foreman (2553, BlastFurnaceForemanDialogue in
+# world/content/keldagrim, docs/blast-furnace-foreman-dialogue.md) in the Blast
+# Furnace: how to work it (the plan scroll, interface 29, its parts flashing),
+# what the workers get, and the labour shortage.
+npc = 2553
+at = [1942, 4958, 0]
+
+[[step]]
+press = "talk"
+expect = "You! Get to work!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What?"
+expect = "What?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You are here to help work the blast furnace, aren't"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How can I help work the blast furnace?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "How can I help work the blast furnace?"
+expect = "How can I help work the blast furnace?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The blast furnace will only work if there is a group"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Firstly, the stove needs to be kept filled with coal."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Secondly, someone needs to operate the pump that keeps"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thirdly, someone needs to keep an eye on the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Lastly, someone needs to be on the pedals to power the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Someone will also need to be on standby with a hammer"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "While that's going, anyone else can put their ore on"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So what do I get out of it?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "So what do I get out of it?"
+expect = "So what do I get out of it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Keeping the furnace going is valuable experience in"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Keeping the stove alight will train your Firemaking,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Plus, everyone working the furnace will get a bit of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So I don't actually get paid then?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "So I don't actually get paid then?"
+expect = "So I don't actually get paid then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I offer you the privilege of working on the greatest"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you co-operate with a group of people you can all"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "No wonder you have a labour shortage if you don't pay your workers!"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "No wonder you have a labour shortage if you don't pay your workers!"
+expect = "No wonder you have a labour shortage if you don't pay"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "What would be the point of making money if I gave it"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I mean... Money isn't important! What about the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Maybe some other time."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Okay I'll get to work."
+expect = "Okay I'll get to work."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Splendid!"
+chatbox = 241

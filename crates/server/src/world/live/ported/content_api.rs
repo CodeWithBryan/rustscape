@@ -324,6 +324,18 @@ impl LiveApi<'_> {
                 let (id, amount) = (int(a, 1)?, int(a, 2)?);
                 Reply::Bool(self.container(node(a, 0)?, |c, _, _| Ok(c.contains(id, amount)))?)
             }
+            M::ContainerContainItems => {
+                // containItems(vararg ids): every id held at least once.
+                let Some(Arg::List(ids)) = a.get(1) else {
+                    return Err(Error::Cast);
+                };
+                let ids = (0..ids.len())
+                    .map(|i| int(ids, i))
+                    .collect::<Result<Vec<i32>>>()?;
+                Reply::Bool(self.container(node(a, 0)?, |c, _, _| {
+                    Ok(ids.iter().all(|id| c.contains(*id, 1)))
+                })?)
+            }
             M::ContainerGetAmount => {
                 let id = int(a, 1)?;
                 Reply::Int(self.container(node(a, 0)?, |c, defs, _| Ok(c.amount_id(id, defs)))?)

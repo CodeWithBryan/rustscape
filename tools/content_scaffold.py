@@ -86,7 +86,7 @@ SHARED_SERVICES = {
         'content::Services::container_* (content::Container)',
     r'player\.(inventory|bank|equipment)\.(add|remove|contains|containsItem|freeSlots|hasSpaceFor|getAmount)\(.*\)':
         'content::Services::container_* (content::Container)',
-    r'(addItem|removeItem|addItemOrDrop|inInventory|inBank|inEquipment|amountInInventory|amountInBank|amountInEquipment|freeSlots|hasSpaceFor)\(.*\)':
+    r'(addItem|removeItem|addItemOrDrop|inInventory|inBank|inEquipment|amountInInventory|amountInBank|amountInEquipment|freeSlots|hasSpaceFor|hasAnItem)\(.*\)':
         'content::Services::api_<the same name> (ContentAPI over the live binding)',
     r'(npc|player)!*\.sendChat\(.*\)': 'content::Services::send_chat (refused live for a player)',
     r'sendChat\(.*\)': 'content::Services::api_send_chat',

@@ -97,6 +97,10 @@ fn npc_class(live: &Live, node: usize) -> Option<Class> {
 impl Live {
     /// `NPC.tick()` with a subclass's override (CowNPC, DuckNPC).
     pub fn npc_class_tick(&mut self, npc: &P) -> crate::world::npc::Result<()> {
+        // SorceressElementalNPC.tick (super::items::sorceress_garden).
+        if let Some(result) = self.elemental_tick(npc) {
+            return result;
+        }
         // MovingBlockNPC.tick (super::items::agility).
         if let Some(result) = self.pyramid_block_tick(npc) {
             return result;

@@ -1,8 +1,8 @@
 //! The live world's answers to `world::content::minigame::mta_dialogues::Host`
 //! (the Mage Training Arena dialogues, docs/mta-dialogues.md): the saved
 //! ActivityData's `startedMta` and Pizazz Points, `NPC.clear()` and the
-//! arena's shop (super::super::items::mta). The Telekinetic Theatre is not
-//! bound live yet (docs/mta.md): its calls refuse by name.
+//! arena's shop and Telekinetic Theatre (super::super::items::mta); without
+//! the arena installed those refuse by name.
 use super::super::{P, host::Live};
 use crate::world::{
     content::{self, minigame::mta_dialogues},
@@ -47,15 +47,26 @@ impl mta_dialogues::Host for Live {
         let p = self.content_player(player)?;
         self.mta_shop_open(&p).map_err(bind)
     }
-    fn mta_telekinetic_zone(&mut self, _: &NodeHandle) -> Result<()> {
-        Err(content::refused(
-            "TelekineticZone.getZone (the Telekinetic Theatre is not bound live)",
-        ))
+    fn mta_telekinetic_zone(&mut self, player: &NodeHandle) -> Result<()> {
+        // TelekineticZone.getZone(player): a new zone when the player has
+        // none (super::super::items::mta).
+        if !self.round.mta.installed {
+            return Err(content::refused(
+                "TelekineticZone.getZone (MageTrainingArenaPlugin is not installed)",
+            ));
+        }
+        let p = self.content_player(player)?;
+        self.mta_theatre_zone(&p).map_err(bind)
     }
-    fn mta_telekinetic_set_up(&mut self, _: &NodeHandle) -> Result<()> {
-        Err(content::refused(
-            "TelekineticZone.setUp (the Telekinetic Theatre is not bound live)",
-        ))
+    fn mta_telekinetic_set_up(&mut self, player: &NodeHandle) -> Result<()> {
+        // getZone(player).setUp(): the next random maze.
+        if !self.round.mta.installed {
+            return Err(content::refused(
+                "TelekineticZone.setUp (MageTrainingArenaPlugin is not installed)",
+            ));
+        }
+        let p = self.content_player(player)?;
+        self.mta_theatre_set_up(&p).map_err(bind)
     }
     fn npc_clear(&mut self, npc: &P) -> Result<()> {
         Live::npc_clear(self, &npc.0).map_err(bind)

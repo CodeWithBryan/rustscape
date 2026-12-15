@@ -294,6 +294,29 @@ impl Live {
                     self.run_handler_calls(vec![call]);
                     None
                 }
+                Deferred::MtaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    let call = (|| {
+                        let p = P(self
+                            .inner
+                            .state
+                            .retain_node(player)
+                            .map_err(|e| format!("{e:?}"))?);
+                        let (id, at) = {
+                            let g = item.read();
+                            let id = g.item.read().id();
+                            (id, g.location.as_ref().map(|l| l.coordinates()))
+                        };
+                        let at = at.ok_or("a ground item without a location")?;
+                        self.mta_handle(&p, id, at, true, &option)
+                            .map(|_| ())
+                            .map_err(|e| format!("{e:?}"))
+                    })();
+                    Some(call.map_err(interfaces::Error::Binding))
+                }
                 Deferred::HunterGround {
                     player,
                     item,
@@ -696,6 +719,10 @@ impl repository::Host<P> for Live {
         // (super::items::warriors_guild).
         self.wg_logout_listeners(p)
             .map_err(repository::Error::Exception)?;
+        // GardenObjectsPlugin's "garden" listener
+        // (super::items::sorceress_garden).
+        self.garden_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1938,8 +1965,21 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.ranging_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // BlastFurnaceListeners' pulses (super::items::blast_furnace).
+            if let Some(result) = self.blast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // BlastFurnaceForemanDialogue's flashing pulses
+            // (super::ported::blast_furnace_foreman_dialogue).
+            if let Some(result) = self.foreman_flash_body(pulse) {
+                return result.map_err(fail);
+            }
             // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
             if let Some(result) = self.plunder_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Sorceress's Garden's pulses (super::items::sorceress_garden).
+            if let Some(result) = self.garden_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).

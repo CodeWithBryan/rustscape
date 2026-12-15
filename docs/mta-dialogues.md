@@ -27,12 +27,12 @@ registers it when the scan reaches that class. The arena itself (the plugin, the
 | `AlchemyGuardianDialogue` | 3099 | `alchemy_guardian_dialogue` | `alchemy-guardian-dialogue` | 698 (22 + 676) | yes | `alchemyguard` |
 | `EnchantmentGuardianDialogue` | 3100 | `enchantment_guardian_dialogue` | `enchantment-guardian-dialogue` | 672 (21 + 651) | yes | `enchantguard` |
 | `GraveyardGuardianDialogue` | 3101 | `graveyard_guardian_dialogue` | `graveyard-guardian-dialogue` | 660 (21 + 639) | yes | `graveguard` |
-| `TelekineticGuardianDialogue` | 3098 | `telekinetic_guardian_dialogue` | `telekinetic-guardian-dialogue` | 665 (21 + 644) | no | none |
+| `TelekineticGuardianDialogue` | 3098 | `telekinetic_guardian_dialogue` | `telekinetic-guardian-dialogue` | 665 (21 + 644) | yes | `mtatheatre` (coded) |
 | `CharmedWarriorDialogue` | 3104-3107 | `charmed_warrior_dialogue` | `charmed-warrior-dialogue` | 625 (29 + 596) | yes | `charmedwarri` |
 | `EntranceGuardianDialogue` | 3097 | `entrance_guardian_dialogue` | `entrance-guardian-dialogue` | 1,331 (42 + 1,289) | yes | `entranceguar` |
 | `RewardsGuardianDialogue` | 3103 | `rewards_guardian_dialogue` | `rewards-guardian-dialogue` | 399 (18 + 381) | yes | `rewardsguard` |
-| `ProgressHatDialogue` | 3096 (the hat) | `progress_hat_dialogue` | `progress-hat-dialogue` | 396 (17 + 379) | no | none |
-| `MazeGuardianDialogue` | 3102 | `maze_guardian_dialogue` | `maze-guardian-dialogue` | 192 (11 + 181) | no | none |
+| `ProgressHatDialogue` | 3096 (the hat) | `progress_hat_dialogue` | `progress-hat-dialogue` | 396 (17 + 379) | yes | `mtahat` (coded) |
+| `MazeGuardianDialogue` | 3102 | `maze_guardian_dialogue` | `maze-guardian-dialogue` | 192 (11 + 181) | yes | none |
 
 The room guardians' cases: the greeting, every page of the three answers back to the menu, "Thanks, bye!" to its end,
 a button the menu does not list, Continue on the options, Continue after the end, an unregistered key, an open without
@@ -57,7 +57,7 @@ The four that reach outside the dialogue library share one trait, `world::conten
 | `ActivityData.isStartedMta()`, `setStartedMta(v)` | `mta_started`, `mta_set_started` | overlay ActivityData (`startedMta`) | the saved `activityData.startedMta` |
 | `ActivityData.getPizazzPoints(i)` | `mta_pizazz_points` | overlay ActivityData (`pizazz`) | the saved `pizazzPoints[i]` (out of range: Index) |
 | `MageTrainingArenaPlugin.SHOP.open(player)` | `mta_shop_open` | kit MTAShop | `Live::mta_shop_open` (docs/mta.md); refused by name when MageTrainingArenaPlugin is not installed |
-| `TelekineticZone.getZone(player).setUp()` | `mta_telekinetic_zone`, `mta_telekinetic_set_up` | kit TelekineticZone | refused: "TelekineticZone.getZone (the Telekinetic Theatre is not bound live)" |
+| `TelekineticZone.getZone(player).setUp()` | `mta_telekinetic_zone`, `mta_telekinetic_set_up` | kit TelekineticZone | `Live::mta_theatre_zone`, `mta_theatre_set_up` (docs/mta.md); refused by name when MageTrainingArenaPlugin is not installed |
 | `npc.clear()` | `npc_clear` | overlay NPC | `Live::npc_clear` |
 | `player.hasItem(item)`, `getInventory().add(item, player)`, `containsItem`, `remove` | `has_item`, `add_or_drop` helpers over the shared `container_*` and `ground_create_player` services | overlay Player, Container, GroundItemManager (copies of the Elnock Inquisitor overlay's) | the shared services |
 | `GameWorld.getSettings().getName()` | `content::Services::settings_name` (none: Null) | kit | the server name |
@@ -68,12 +68,13 @@ other port initialises (`content/minigame/mta/MageTrainingArenaPlugin.java`, `MT
 
 ## Not ported
 
-- `TelekineticGuardianDialogue` is ported and replayed but not live (`live: false`): the guardian (3098) only stands in
-  the Telekinetic Theatre's maze region, which the live world does not build yet (docs/mta.md), so Talk-to on him keeps
-  the not_ported answer and he has no scenario or explorer target.
-- `ProgressHatDialogue` and `MazeGuardianDialogue` are ported and replayed but not live: the hat's dialogue opens only
-  from the hat's item options and the Maze Guardian only in the Telekinetic Theatre, both MageTrainingArenaPlugin
-  handlers the live world does not install yet (docs/mta.md).
+- The Telekinetic, Maze Guardian and progress hat dialogues are live: live_world `mtatheatre` talks to the Telekinetic
+  Guardian in the player's theatre copy (his tips and "Thanks, bye!") and `mtahat` hears the hat's point totals through
+  its "talk-to" (MageTrainingArenaPlugin opening 3096). The hat's "destroy" is DropListener's (an InteractionListener,
+  which runs before the plugin's option handler, as in the original): it reaches `sendDestroyItem`, refused by name in
+  the live world, so ProgressHatDialogue's destroy branch (opened with the hat) is only replayed by its corpus. The Maze
+  Guardian (3102) appears only after a solved maze; the live binding hands him to his dialogue (`OptionNode::Npc`) and
+  binds `getZone(player).setUp()`, but no scenario solves a maze, so his dialogue is live without a scenario.
 - Live, the Rewards Guardian's trade ("Can I trade my Pizazz Points please?" to its end) opens the bound shop
   (docs/mta.md); no scenario walks the dialogue to it (live_world `mtashop` opens it with "trade-with").
 - The explorer cannot set a save's `startedMta`, so the started-player branches of the Entrance and Rewards Guardians

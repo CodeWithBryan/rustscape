@@ -45,6 +45,7 @@ pub mod agility;
 pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
+pub mod blast_furnace;
 pub mod bones;
 pub mod brewing;
 pub mod brimhaven_dialogues;
@@ -100,6 +101,7 @@ pub mod puro;
 pub mod pyramid_plunder;
 pub mod pyre_site;
 pub mod ranging_guild;
+pub mod rc_guild;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
@@ -111,6 +113,7 @@ mod slots;
 pub mod smelting;
 pub mod smithing;
 pub mod smoke_dungeon;
+pub mod sorceress_garden;
 pub mod stalls;
 pub mod summoning;
 pub mod tracking;
@@ -1280,18 +1283,18 @@ impl item_option::Context for Ctx<'_> {
             // MageTrainingArenaPlugin.handle(player, node, option)
             // (super::items::mta): the progress hat, the theatre's statue.
             let p = self.player_of(player)?;
-            let (id, at, ground) = match node {
-                Node::Item(item) => (item.read().id(), [0; 3], false),
+            let (id, at, ground, item) = match node {
+                Node::Item(item) => (item.read().id(), [0; 3], false, Some(item.clone())),
                 Node::Ground(g) => {
                     let g = g.read();
                     let at = g.location.as_ref().ok_or(Error::Null)?.coordinates();
-                    (g.item.read().id(), at, true)
+                    (g.item.read().id(), at, true, None)
                 }
                 _ => return Err(Error::Cast),
             };
             return self
                 .0
-                .mta_handle(&p, id, at, ground, option)
+                .mta_handle_node(&p, id, at, ground, option, item.map(mta::OptionNode::Item))
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
         if Live::is_swamp_toad_plugin(&h) {
@@ -2000,6 +2003,10 @@ impl listeners::Context for Ctx<'_> {
             };
             return self.0.consume(&player, item).map_err(lerr);
         }
+        // GardenObjectsPlugin's handlers (super::sorceress_garden).
+        if let Some(f) = f.value::<sorceress_garden::GardenFn>() {
+            return self.0.garden_on(f.0, p, n).map_err(lerr);
+        }
         // PyramidPlunderMinigame's handlers (super::pyramid_plunder).
         if let Some(f) = f.value::<pyramid_plunder::PlunderFn>() {
             return self.0.plunder_on(f.0, p, n).map_err(lerr);
@@ -2257,6 +2264,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<warriors_guild::DustHands>().is_some() {
             return self.0.wg_dust_hands(p, n).map_err(lerr);
         }
+        // BlastFurnaceListeners' `on` lambdas (super::blast_furnace).
+        if let Some(on) = f.value::<blast_furnace::BlastOn>() {
+            return self.0.blast_on(on.0, p, n).map_err(lerr);
+        }
+        // RunecraftingGuildListeners' `on` lambdas (super::rc_guild).
+        if let Some(on) = f.value::<rc_guild::RcOn>() {
+            return self.0.rc_guild_on(*on, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2305,6 +2320,16 @@ impl listeners::Context for Ctx<'_> {
                 }
             };
             return self.0.imp_box_use(&player, used).map_err(lerr);
+        }
+        // BlastFurnaceListeners' ore on the belt and water on the
+        // dispenser (super::blast_furnace).
+        if let Some(which) = f.value::<blast_furnace::BlastUse>() {
+            return self.0.blast_use(*which, p, used).map_err(lerr);
+        }
+        // RunecraftingGuildListeners' tiaras on the map table
+        // (super::rc_guild).
+        if f.value::<rc_guild::RcUse>().is_some() {
+            return self.0.rc_guild_use(p, used).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).

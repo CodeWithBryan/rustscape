@@ -1,0 +1,7 @@
+# Reggie (ReggieDialogue, docs/fist-of-guthix.md) under the Fist of Guthix
+# ladder: the template's allow_token_purchase is false, so his options are the
+# shop (interface 732) and "Nevermind.".
+[[target]]
+npc = 7601
+label = "Reggie"
+reach = ["Certainly!"]

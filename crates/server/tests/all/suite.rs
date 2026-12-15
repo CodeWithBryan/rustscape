@@ -49,6 +49,9 @@ pub mod bank_pin;
 #[path = "../barcrawl.rs"]
 pub mod barcrawl;
 
+#[path = "../blast_furnace.rs"]
+pub mod blast_furnace;
+
 #[path = "../books.rs"]
 pub mod books;
 
@@ -475,6 +478,9 @@ pub mod quests;
 #[path = "../ranging_guild.rs"]
 pub mod ranging_guild;
 
+#[path = "../rc_guild.rs"]
+pub mod rc_guild;
+
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 
@@ -562,6 +568,9 @@ pub mod smoke_dungeon;
 #[path = "../social.rs"]
 pub mod social;
 
+#[path = "../sorceress_garden.rs"]
+pub mod sorceress_garden;
+
 #[path = "../special_attacks.rs"]
 pub mod special_attacks;
 
@@ -615,6 +624,9 @@ pub mod update_masks;
 
 #[path = "../variables.rs"]
 pub mod variables;
+
+#[path = "../vinesweeper.rs"]
+pub mod vinesweeper;
 
 #[path = "../walk_request.rs"]
 pub mod walk_request;

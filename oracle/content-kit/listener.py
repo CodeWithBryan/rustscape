@@ -79,8 +79,8 @@ def patch(name, text):
 class ListenerKit(dialogue.Kit):
     """The dialogue kit with the listener stand-ins, actions and helper added (each recorded at its own path)."""
 
-    def __init__(self, unchanged=()):
-        super().__init__(None, unchanged)
+    def __init__(self, unchanged=(), overlay=None):
+        super().__init__(overlay, unchanged)
         # Where each stand-in comes from: the kit's folder, or the listener kit's.
         self.paths = {name: rel(KIT / 'stand-ins' / name) for name in self.stand_ins}
         texts, deps = self.read_stand_ins(KIT / 'listener-stand-ins')
@@ -142,7 +142,7 @@ def used_kit(kit, rows, loaded):
         c.SOURCES.update(kit.deps[name])
 
 
-def main(topic, unchanged, cases, scope, doc=None):
+def main(topic, unchanged, cases, scope, doc=None, overlay=None):
     """Build, run and compare (or write) the topic's corpus: as dialogue.main, over the listener kit.
 
     topic      the folder name under oracle/ and fixtures/ (`runs/<topic>-oracle` is the build directory)
@@ -150,6 +150,8 @@ def main(topic, unchanged, cases, scope, doc=None):
     cases      the topic's cases module: `cases()` yields (case, sweep), sweep being the index of the action whose
                recorded calls each fail once in turn (None for no sweep)
     scope      what the corpus establishes and what it does not (provenance `scope`)
+    overlay    optional folder of the port's own stand-ins, as dialogue.main's (each replaces a kit stand-in of its path
+               and is recorded in the port's provenance)
     """
     parser = argparse.ArgumentParser(description=doc)
     parser.add_argument('--check', action='store_true')
@@ -160,7 +162,7 @@ def main(topic, unchanged, cases, scope, doc=None):
     dsl.RUN = ROOT / 'runs' / f'{topic}-oracle'
     extra = LISTENER_UNCHANGED + list(unchanged)
     dsl.UNCHANGED = list(dsl.UNCHANGED) + [name for name in extra if name not in dsl.UNCHANGED]
-    kit = ListenerKit(extra)
+    kit = ListenerKit(extra, overlay and pathlib.Path(overlay))
     dsl.bundles = kit.bundles(dsl.bundles)
     check_constants = dsl.constants_match_names
     dsl.constants_match_names = lambda classpath, texts: check_constants(classpath, texts + [c.read(SERVER / n) for n in unchanged])
