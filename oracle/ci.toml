@@ -1554,6 +1554,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Vinesweeper: the listeners, VinesweeperNPC and the Blinkin and Winkin dialogues (vinesweeper)"
+xtask = ["vinesweeper-oracle", "--check"]
+inputs = [
+  "oracle/vinesweeper/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/vinesweeper/**",
+]
+
+[[check]]
 name = "Reproduce original Runecrafting Guild: RunecraftingGuildListeners, TokenExchangeInterface and MapTableInterface (rc-guild)"
 xtask = ["rc-guild-oracle", "--check"]
 inputs = [

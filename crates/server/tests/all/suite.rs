@@ -604,6 +604,9 @@ pub mod update_masks;
 #[path = "../variables.rs"]
 pub mod variables;
 
+#[path = "../vinesweeper.rs"]
+pub mod vinesweeper;
+
 #[path = "../walk_request.rs"]
 pub mod walk_request;
 

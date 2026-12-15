@@ -181,6 +181,7 @@ pub mod tick;
 pub mod trade;
 pub mod update;
 pub mod update_masks;
+pub mod vinesweeper;
 pub mod walk_request;
 pub mod walking;
 pub mod warriors_guild;
