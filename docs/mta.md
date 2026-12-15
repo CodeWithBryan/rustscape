@@ -130,13 +130,16 @@ Live (`world/live/items/mta.rs`: `MtaWorld`, `Arena` as `mta::Host`,
   (`dynamic_region::create`, the static ZONE's at install, then one per
   `setZone`) with its own MapZone (`MtaArea(Room::Telekinetic)`, uid the
   name's `hashCode`) registered on the copy's region, the zone object in
-  `MtaWorld::theatres` (the "tele-zone" attribute, dropped at logout), the
+  `MtaWorld::theatres` (the "tele-zone" attribute, dropped with the
+  theatre zone at every logout by `Live::mta_logout`, also after an exit
+  by the portal), the
   copy's region id in `Walk::mta_theatres` so MTAZone's `interact` takes
   its exit portal (super::content_zones), the statue a private ground
   item whose `isActive` is `!isRemoved()` (`Grounds::mta_statues`), its
   "observe"/"reset" through super::ground_items' `MtaGround` (isWalk false
   for the statue), TelekineticGrabSpell's `moveStatue` (super::magic_plugins)
-  with the mover pulse (`Pulse(1, player)`) on the content tick and
+  with the mover pulse (`Pulse(1, player)`, the player under
+  `player.lock()`'s indefinite lock until the mover's stop) on the content tick and
   `Pathfinder.find` over the live walk, the camera packets, the guardians
   as runtime NPCs and the five-maze dialogue action.
 
@@ -149,8 +152,12 @@ beginner wand, buys it, buys the apprentice wand as its upgrade and is
 refused a second one it cannot afford. live_world `mtatheatre` enters
 the theatre (a random maze of the player's own copy, the overlay 198,
 the statue), grabs the statue from the maze's side (it slides until
-blocked), uses the statue's options and leaves by the maze's exit
-portal.
+blocked), uses the statue's options, resets the observe camera with
+`::reset` (TelekineticZone's `parseCommand`, the theatre MapZone's
+`parse_command`) and leaves by the maze's exit portal. A statue the mover
+destroyed leaves `Grounds::mta_statues` at the next statue's construction
+once the registry holds its last handle (a still-referenced one keeps its
+`isActive` override).
 
 The dialogues `handle` opens with its node (the maze guardian's talk-to,
 the hat's "destroy") get the option's node (`OptionNode`, the NPC or the

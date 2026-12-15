@@ -1,0 +1,29 @@
+# The Mage Arena's dialogues (KolodionDialogue, LundailDialogue,
+# ChamberGuardianDialogue, docs/mage-arena.md). A new character is at
+# Kolodion's stage 0: below Magic 60 he turns the player away; at Magic 99
+# the talk runs to "Okay, let's fight.", whose fight (KolodionSession)
+# teleports the player into the arena. Lundail's "What are you selling?"
+# opens his shop; the Chamber Guardian, before the fight is won, only warns.
+[[target]]
+npc = 905
+label = "Kolodion, Magic 1"
+reach = ["Hah! A wizard of your level? Don't be absurd."]
+
+[[target]]
+npc = 905
+label = "Kolodion, Magic 99"
+skills = [[6, 99]]
+reach = [
+    "Good, good. You have a healthy sense of competition.",
+    "Before I can accept you in, we must duel.",
+]
+
+[[target]]
+npc = 903
+label = "Lundail"
+reach = ["That, my friend is the mage battle arena. Top mages"]
+
+[[target]]
+npc = 904
+label = "Chamber Guardian"
+reach = ["YOU SHOULD NOT BE IN HERE!"]

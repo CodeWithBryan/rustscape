@@ -97,8 +97,16 @@ fn npc_class(live: &Live, node: usize) -> Option<Class> {
 impl Live {
     /// `NPC.tick()` with a subclass's override (CowNPC, DuckNPC).
     pub fn npc_class_tick(&mut self, npc: &P) -> crate::world::npc::Result<()> {
+        // SorceressElementalNPC.tick (super::items::sorceress_garden).
+        if let Some(result) = self.elemental_tick(npc) {
+            return result;
+        }
         // MovingBlockNPC.tick (super::items::agility).
         if let Some(result) = self.pyramid_block_tick(npc) {
+            return result;
+        }
+        // KolodionNPC.handleTickActions (super::items::mage_arena).
+        if let Some(result) = self.kolodion_tick(npc) {
             return result;
         }
         // AnimatedArmour.handleTickActions (super::items::warriors_guild),
@@ -213,6 +221,10 @@ pub fn swing_handler(
         .rows
         .get(&npc.node())
         .and_then(|row| row.class);
+    // KolodionNPC.getSwingHandler (super::items::mage_arena).
+    if live.is_kolodion(npc.node()) {
+        return Ok(live.kolodion_handler());
+    }
     match class {
         None => match live.slayer_class(npc).and_then(|c| c.handler()) {
             // BansheeNPC's, AberrantSpectreNPC's, BasiliskNPC's,

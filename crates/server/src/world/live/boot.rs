@@ -294,6 +294,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no ENABLE_GLOBAL_CHAT")?,
         ms_secret_key: text_constant(&configuration, "MS_SECRET_KEY")?,
         skillcape_perks: value_bool("skillcape_perks")?,
+        allow_token_purchase: value_bool("allow_token_purchase")?,
     };
     let start = constant_location(&configuration, "START_LOCATION")?;
     let save_path = {
@@ -519,6 +520,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             barbarian_spots: Vec::new(),
             familiar_follows: Vec::new(),
             spell_motions: Vec::new(),
+            fog_ladders: false,
+            fog_climbs: Vec::new(),
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
@@ -692,6 +695,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_rogues_den()?;
+    live.install_pyramid_plunder()?;
+    live.install_sorceress_garden()?;
     live.install_pick_doors()?;
     // The guild classes' scenery handlers and ChampionsGuildDoor's listener
     // (items::guild_doors): their keys and ids are no other content's.
@@ -701,6 +706,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
     live.install_smoke_dungeon()?;
+    live.install_fishing_trawler()?;
+    live.install_mage_arena()?;
+    live.install_all_fired_up()?;
+    live.install_fist_of_guthix()?;
     live.install_mta()?;
     live.define_milling_listener()?;
     live.install_familiars()?;

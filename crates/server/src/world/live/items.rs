@@ -42,6 +42,7 @@ use rs09_protocol::game::{ClientAction, Frame, updates};
 use std::collections::HashMap;
 
 pub mod agility;
+pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
 pub mod blast_furnace;
@@ -72,6 +73,8 @@ pub mod farmers;
 pub mod farming;
 pub mod firemaking;
 pub mod fishing;
+pub mod fishing_trawler;
+pub mod fist_of_guthix;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
@@ -85,6 +88,7 @@ pub mod implings;
 pub mod incubator;
 pub mod ingredients;
 pub mod leprechaun;
+pub mod mage_arena;
 pub mod milking;
 pub mod mining;
 pub mod mta;
@@ -94,6 +98,7 @@ pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
+pub mod pyramid_plunder;
 pub mod ranging_guild;
 pub mod rc_guild;
 pub mod rogues_den;
@@ -107,6 +112,7 @@ mod slots;
 pub mod smelting;
 pub mod smithing;
 pub mod smoke_dungeon;
+pub mod sorceress_garden;
 pub mod stalls;
 pub mod summoning;
 pub mod tracking;
@@ -1215,6 +1221,27 @@ impl item_option::Context for Ctx<'_> {
                 .hunter_item_option(&p, target, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if Live::is_mage_arena_plugin(&h) {
+            // MageArenaPlugin.handle(player, cape, option) (super::mage_arena).
+            let p = self.player_of(player)?;
+            let target = match node {
+                Node::Item(item) => crate::world::mage_arena::Target::Item {
+                    id: item.read().id(),
+                },
+                Node::Ground(g) => {
+                    let id = g.read().item.read().id();
+                    crate::world::mage_arena::Target::Ground {
+                        item: g.clone(),
+                        id,
+                    }
+                }
+                _ => return Err(Error::Cast),
+            };
+            return self
+                .0
+                .mage_arena_item_option(&p, target, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_puro_option(&h) {
             // PuroOptionHandler.handle(player, item, option) (super::items::puro).
             let p = self.player_of(player)?;
@@ -1975,6 +2002,14 @@ impl listeners::Context for Ctx<'_> {
             };
             return self.0.consume(&player, item).map_err(lerr);
         }
+        // GardenObjectsPlugin's handlers (super::sorceress_garden).
+        if let Some(f) = f.value::<sorceress_garden::GardenFn>() {
+            return self.0.garden_on(f.0, p, n).map_err(lerr);
+        }
+        // PyramidPlunderMinigame's handlers (super::pyramid_plunder).
+        if let Some(f) = f.value::<pyramid_plunder::PlunderFn>() {
+            return self.0.plunder_on(f.0, p, n).map_err(lerr);
+        }
         if let Some(shop) = f.value::<super::shopping::ShopListener>() {
             let (Node::Player(player), Node::Npc(npc)) = (p, n) else {
                 return Err(listeners::Error::Type);
@@ -2076,6 +2111,14 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
+        if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
+            return self.0.all_fired_up_on(*lambda, p, n).map_err(lerr);
+        }
+        // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
+        if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {
+            return self.0.trawler_on(lambda.0, p, n).map_err(lerr);
         }
         // BrewingListener's "turn", "Drain" and "Level" (super::brewing).
         if let Some(lambda) = f.value::<brewing::Lambda>() {

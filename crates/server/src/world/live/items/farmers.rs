@@ -177,3 +177,48 @@ impl Live {
         Ok(paid)
     }
 }
+
+/// What GardenerDialoguePlugin asks of a player's patch
+/// (`world::content::global::gardener_dialogue_plugin::Host`).
+#[derive(Clone, Copy, Debug)]
+pub enum GardenerPatch {
+    /// `getPatchFor(player)`: added to the patch map when absent.
+    Get,
+    /// `patch.plantable != null`.
+    Plantable,
+    /// `patch.isGrown()`.
+    Grown,
+    /// `patch.clear()`.
+    Clear,
+}
+
+impl Live {
+    /// GardenerDialoguePlugin's patch calls over the player's CropGrowth
+    /// patch map (each one `getPatchFor(player)` first, as the original's
+    /// Patch is the map's).
+    pub fn gardener_patch(
+        &mut self,
+        p: &P,
+        fp: crate::world::farming::FarmingPatch,
+        what: GardenerPatch,
+    ) -> Result<bool> {
+        self.with_farm(p, None, |h, crops| {
+            let i = crops.get_patch(fp, true).ok_or(Error::Null)?;
+            let patch = &mut crops.patches[i].1;
+            Ok(match what {
+                GardenerPatch::Get => true,
+                GardenerPatch::Plantable => patch.plantable.is_some(),
+                GardenerPatch::Grown => patch.is_grown(),
+                GardenerPatch::Clear => {
+                    patch.clear(h)?;
+                    true
+                }
+            })
+        })
+    }
+
+    /// `FarmerPayOptionDialogue(patch)` (quickPay false) as a native file.
+    pub fn gardener_pay_file(fp: crate::world::farming::FarmingPatch) -> File<Live> {
+        File::new(PayFile(Mutex::new(PayDialogue::new(fp, false))))
+    }
+}

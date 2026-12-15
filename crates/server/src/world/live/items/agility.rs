@@ -1611,6 +1611,40 @@ impl Live {
         ran.map(|_| ()).map_err(bind)
     }
 
+    /// `ForceMovement.run(e, start, destination, startAnim, animation,
+    /// direction, pathSpeed)` with its own start animation, answering the
+    /// movement (All Fired Up's climb sets its `endAnimation`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn force_movement_anims(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        start_anim: i32,
+        animation: i32,
+        direction: fm::Direction,
+        speed: i32,
+    ) -> Bound<fm::Handle> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::PathSpeed(
+            Some(fm::create_animation(start_anim)),
+            Some(fm::create_animation(animation)),
+            Some(direction),
+            speed,
+        );
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map_err(bind)
+    }
+
     /// SteppingStoneShortcut's queued script.
     pub fn agility_stepping_queued(
         &mut self,
@@ -2796,6 +2830,16 @@ impl Live {
         }
         self.drain_all();
         done.map_err(bind)
+    }
+
+    /// `AgilityHandler.walk(player, courseIndex, start, end, animation,
+    /// experience, message, infiniteRun)` from other content (the Mage
+    /// Arena's pools, super::mage_arena).
+    pub fn agility_walk(&mut self, p: &P, walk: ag::Walk) -> Result<()> {
+        let mut host = Agile::new(self, Some(p.clone()));
+        let result = ag::walk(&mut host, walk);
+        self.inner.drain(p);
+        result
     }
 
     /// AgilityPyramidZone.move's RollingBlock: `setDirection`, then the

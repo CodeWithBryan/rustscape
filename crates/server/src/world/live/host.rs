@@ -255,6 +255,14 @@ impl Live {
                     self.follow_arrival(&option);
                     None
                 }
+                Deferred::FogLadder(node, ladder) => self.player_of(node).map(|p| {
+                    self.fog_ladder(&p, &ladder)
+                        .map_err(interfaces::Error::Binding)
+                }),
+                Deferred::FogClimb(option) => Some(
+                    self.fog_climb_arrival(&option)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::SpellMotion(option, overridden) => Some(
                     self.spell_motion_arrival(&option, overridden)
                         .map_err(interfaces::Error::Binding),
@@ -315,6 +323,14 @@ impl Live {
                     option,
                 } => {
                     self.hunter_ground_option(player, item, &option);
+                    None
+                }
+                Deferred::MageArenaGround {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.mage_arena_ground_option(player, item, &option);
                     None
                 }
                 Deferred::RegionMove(node, from, to) => Some(
@@ -661,6 +677,14 @@ impl repository::Host<P> for Live {
                 })?;
                 continue;
             }
+            // PyramidPlunderMinigame (super::items::pyramid_plunder).
+            if self.logout_listeners[i] == crate::world::pyramid_plunder::CLASS
+                && self.round.plunder.installed
+            {
+                self.plunder_logout(p)
+                    .map_err(repository::Error::Exception)?;
+                continue;
+            }
             self.inner
                 .not_ported
                 .skip("GameWorld.logoutListeners (content listeners by class name)");
@@ -688,10 +712,17 @@ impl repository::Host<P> for Live {
             .map_err(|e| repository::Error::Exception(format!("houselogout listener: {e}")))?;
         self.agility_logout_listeners(p)
             .map_err(|e| repository::Error::Exception(format!("agility logout listener: {e}")))?;
+        // Fishing Trawler's "ft-logout" listener (super::items::fishing_trawler).
+        self.trawler_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("ft-logout listener: {e}")))?;
         // The Warriors' Guild's "animation-room" and "cyclopes" listeners
         // (super::items::warriors_guild).
         self.wg_logout_listeners(p)
             .map_err(repository::Error::Exception)?;
+        // GardenObjectsPlugin's "garden" listener
+        // (super::items::sorceress_garden).
+        self.garden_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1943,6 +1974,14 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.foreman_flash_body(pulse) {
                 return result.map_err(fail);
             }
+            // PyramidPlunderMinigame's pulses (super::items::pyramid_plunder).
+            if let Some(result) = self.plunder_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Sorceress's Garden's pulses (super::items::sorceress_garden).
+            if let Some(result) = self.garden_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).
             if let Some(result) = self.rogues_den_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -2083,6 +2122,18 @@ impl driver::Host<P> for Live {
             // BattlestaffListener's task, GlassCraftingPulse and GlassMakePulse
             // (super::items::crafting_wares).
             if let Some(result) = self.crafting_ware_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Fishing Trawler's world pulses and its listeners' pulses
+            // (super::items::fishing_trawler).
+            if let Some(result) = self.trawler_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            if let Some(result) = self.trawler_player_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Mage Arena's world pulses (super::items::mage_arena).
+            if let Some(result) = self.mage_arena_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ZogreFletchingListeners' runTask (super::items::fletching_zogre).

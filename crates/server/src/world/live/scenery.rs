@@ -112,6 +112,9 @@ pub enum SceneryPlugin {
     Chest,
     /// ThievingGuidePlugin (super::items::rogues_den).
     RoguesDen,
+    /// SorceressGardenObject and SorceressApprenticePlugin
+    /// (super::items::sorceress_garden).
+    Garden(super::items::sorceress_garden::GardenPlugin),
     /// DoorManagingPlugin (super::items::doors).
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
@@ -120,6 +123,8 @@ pub enum SceneryPlugin {
     GuildDoor(crate::world::guild_doors::Guild),
     /// SlayerTowerPlugin and SlayerPlugin (super::items::slayer_entrances).
     SlayerEntrance(crate::world::slayer_entrances::Class),
+    /// MageArenaPlugin (super::items::mage_arena).
+    MageArena,
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
@@ -185,10 +190,12 @@ impl SceneryPlugin {
             Self::Picking => crate::world::ingredients::PICKING_CLASS,
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::RoguesDen => crate::world::rogues_den::CLASS,
+            Self::Garden(plugin) => plugin.class(),
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
             Self::SlayerEntrance(class) => class.class(),
+            Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::StarChart => {
@@ -230,6 +237,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -261,6 +269,8 @@ impl SceneryPlugin {
             Self::Hunter => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
+            // MageArenaPlugin.isWalk(): false.
+            Self::MageArena => false,
             // MageTrainingArenaPlugin.isWalk(): false.
             Self::Mta => false,
         }
@@ -276,6 +286,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -307,6 +318,8 @@ impl SceneryPlugin {
             Self::Hunter => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
+            // MageArenaPlugin.isWalk(player, node): not an Item.
+            Self::MageArena => true,
             // MageTrainingArenaPlugin.isWalk(player, node): not a GroundItem.
             Self::Mta => true,
         }
@@ -322,6 +335,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -351,6 +365,7 @@ impl SceneryPlugin {
             | Self::HouseStorage
             | Self::HouseBenches => true,
             Self::Runecrafting => true,
+            Self::MageArena => true,
             Self::Mta => true,
         }
     }
@@ -407,6 +422,9 @@ impl WalkHost<'_> {
         {
             return Ok(SceneryPlugin::Chest);
         }
+        if let Some(plugin) = handler.value::<super::items::sorceress_garden::GardenPlugin>() {
+            return Ok(SceneryPlugin::Garden(*plugin));
+        }
         if handler
             .value::<super::items::rogues_den::DenPlugin>()
             .is_some()
@@ -427,6 +445,12 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::items::guild_doors::GuildDoorPlugin>() {
             return Ok(SceneryPlugin::GuildDoor(plugin.0));
+        }
+        if handler
+            .value::<super::items::mage_arena::MageArenaPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::MageArena);
         }
         if let Some(plugin) =
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
@@ -679,13 +703,21 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
         );
         Ok(false)
     }
-    fn scenery_plugin(&mut self, _: &mut State, _: Node, object: &Handle) -> Result<bool> {
+    fn scenery_plugin(&mut self, _: &mut State, player: Node, object: &Handle) -> Result<bool> {
         // PluginInteractionManager.handle: a content plugin the original
         // registers for this object (crate::world::door_claims, from the
         // booted original) is asked before the option handler and its walk,
         // whatever the option; it is not ported, so the click is refused
         // here, before any walk.
         let id = object.read().id;
+        // FogInteractionHandler's ladders: its handle (the ClimbPulse) runs
+        // with the whole world right after this call and answers true
+        // (super::items::fist_of_guthix).
+        if self.walk.fog_ladders && crate::world::fist_of_guthix::LADDERS.contains(&id) {
+            self.deferred
+                .push(super::walk::Deferred::FogLadder(player, object.clone()));
+            return Ok(true);
+        }
         if let Some(owner) = crate::world::door_claims::plugin(id) {
             return Err(Error::Binding(format!(
                 "not ported in the live world: PluginInteractionManager's {owner} for scenery {id}"

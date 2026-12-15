@@ -170,6 +170,10 @@ impl WorldGenerators {
     pub fn thread_local_next_int(&mut self, bound: i32) -> Option<i32> {
         self.thread_local.next_int(bound)
     }
+    /// `ThreadLocalRandom.current().nextBoolean()` on the world thread.
+    pub fn thread_local_next_boolean(&mut self) -> bool {
+        self.thread_local.next_boolean()
+    }
     /// `ThreadLocalRandom.current().nextInt(origin, bound)` on the world
     /// thread; `None` where Java throws.
     pub fn thread_local_next_int_range(&mut self, origin: i32, bound: i32) -> Option<i32> {

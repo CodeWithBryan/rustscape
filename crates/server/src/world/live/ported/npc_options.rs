@@ -68,6 +68,18 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // SorceressApprenticePlugin's "teleport"
+        // (super::super::items::sorceress_garden).
+        if class == crate::world::sorceress_garden::APPRENTICE_PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.garden_apprentice(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner
+                    .log_line(format!("SorceressApprenticePlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // WarriorsGuild's "claim-tokens" and "claim-shield"
         // (super::super::items::warriors_guild).
         if class == super::super::items::warriors_guild::GUILD_CLASS {

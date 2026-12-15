@@ -98,6 +98,10 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// Fishing Trawler's state (super::items::fishing_trawler).
+    pub trawler: super::items::fishing_trawler::TrawlerWorld,
+    /// The Mage Arena's pulses (super::items::mage_arena).
+    pub mage_arena: super::items::mage_arena::MageArenaWorld,
     /// The Mage Training Arena's statics (super::items::mta).
     pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
@@ -129,8 +133,13 @@ pub struct Round {
     pub chests: super::items::chests::ChestWorld,
     /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
     pub ranging: super::items::ranging_guild::RangingWorld,
+    /// PlunderData and PyramidPlunderMinigame's pulses
+    /// (super::items::pyramid_plunder).
+    pub plunder: super::items::pyramid_plunder::PlunderWorld,
     /// ThievingGuidePlugin's pulses (super::items::rogues_den).
     pub rogues_den: super::items::rogues_den::DenWorld,
+    /// The Sorceress's Garden (super::items::sorceress_garden).
+    pub garden: super::items::sorceress_garden::GardenWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
@@ -216,6 +225,12 @@ impl super::host::Live {
             }
             *owner != node
         });
+        self.plunder_forget(node);
+        self.garden_forget(node);
+        // A Fishing Trawler passenger still waiting for the boat.
+        self.trawler_forget(node);
+        // The player's TelekineticZone, also after leaving the theatre.
+        self.mta_logout(node);
         self.round
             .rogues_den
             .pulses

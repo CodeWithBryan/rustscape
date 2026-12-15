@@ -79,6 +79,11 @@ pub struct Walk {
     /// `SpellListeners.run`'s movement pulses to a spell's target node
     /// (super::modern_spells): their `update()` override and `pulse()`.
     pub spell_motions: Vec<super::modern_spells::SpellMotion>,
+    /// FogInteractionHandler is registered with PluginInteractionManager
+    /// (super::items::fist_of_guthix).
+    pub fog_ladders: bool,
+    /// Its ClimbPulses on their way to a ladder.
+    pub fog_climbs: Vec<super::items::fist_of_guthix::FogClimb>,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -255,6 +260,13 @@ pub enum Deferred {
         item: crate::world::ground_item::Handle,
         option: String,
     },
+    /// MageArenaPlugin's option on a ground item (a god cape's "take"), run
+    /// with the whole world (super::items::mage_arena).
+    MageArenaGround {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// `SpellListeners.run`'s movement pulse reached its node
@@ -262,6 +274,11 @@ pub enum Deferred {
     /// (face, walk reset, `pulse()`), `false` for the base arrival's
     /// `pulse()`. Run with the whole world right after the runner's call.
     SpellMotion(crate::world::interaction::OptionHandle, bool),
+    /// FogInteractionHandler.handle(player, ladder), run with the whole
+    /// world (super::items::fist_of_guthix).
+    FogLadder(Node, crate::world::doors::Handle),
+    /// A Fist of Guthix ClimbPulse reached its ladder: `pulse()`.
+    FogClimb(crate::world::interaction::OptionHandle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
@@ -503,6 +520,17 @@ impl player_walk::Services for WalkHost<'_> {
                 self.walk
                     .stopping_pulses
                     .retain(|h| h.read().running || h.same(pulse));
+                if self.walk.stopping_pulses.iter().any(|h| h.same(pulse)) {
+                    self.deferred.push(Deferred::ContentStop(pulse.clone()));
+                }
+                Ok(())
+            }
+            // A finished content pulse still current in its player's
+            // manager after another player's `run_content_pulse` pruned it
+            // from `content_pulses`: Pulse.stop() again (a `stop()`
+            // override runs again, as on the JVM).
+            _ if !pulse.read().running => {
+                crate::pulses::stop_base(pulse);
                 if self.walk.stopping_pulses.iter().any(|h| h.same(pulse)) {
                     self.deferred.push(Deferred::ContentStop(pulse.clone()));
                 }
@@ -939,6 +967,12 @@ impl player_walk::Services for WalkHost<'_> {
                     .push(Deferred::SpellMotion(option.clone(), false));
                 return Ok(true);
             }
+            // FogInteractionHandler's ClimbPulse: `pulse()` climbs and
+            // answers true (super::items::fist_of_guthix).
+            if self.walk.fog_climbs.iter().any(|c| c.option.same(option)) {
+                self.deferred.push(Deferred::FogClimb(option.clone()));
+                return Ok(true);
+            }
             // A familiar's startFollowing pulse: `pulse()` answers false
             // (super::familiars).
             if super::familiars::is_familiar_follow(&self.walk.familiar_follows, option) {
@@ -1235,6 +1269,9 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // ThievingGuidePlugin has no getDestination override.
                 super::scenery::SceneryPlugin::RoguesDen => return Ok(None),
+                // SorceressGardenObject and SorceressApprenticePlugin have no
+                // getDestination override.
+                super::scenery::SceneryPlugin::Garden(_) => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.
@@ -1263,6 +1300,22 @@ impl player_walk::Services for WalkHost<'_> {
                     };
                     let side = super::items::doors::Side { state, host: self };
                     return super::items::guild_doors::destination(side, guild, mover, &object);
+                }
+                // MageArenaPlugin.getDestination: a statue's tile two south,
+                // the pool 2878's tile by the player's side.
+                super::scenery::SceneryPlugin::MageArena => {
+                    let player = match mover {
+                        Some(mover) => {
+                            match (self.players.get(&mover), state.node_location(mover)?) {
+                                (Some(slot), Some(at)) => {
+                                    Some((&slot.canonical.player, at.coordinates()))
+                                }
+                                _ => None,
+                            }
+                        }
+                        None => None,
+                    };
+                    return Ok(super::items::mage_arena::destination(&object, player));
                 }
                 // SlayerPlugin.getDestination (the brine rat cave's exits);
                 // SlayerTowerPlugin has none (world::slayer_entrances).
@@ -1367,10 +1420,21 @@ impl player_walk::Services for WalkHost<'_> {
             return Ok(Some(Location::new(x + dx, y + dy, z)));
         }
         // OptionHandler.getDestination: PickupPlugin's is null (the default
-        // destination); no other handler is installed.
+        // destination), and MageArenaPlugin's for a cape; no other handler
+        // is installed.
         match service {
             crate::world::movement::DestinationService::Option(id)
                 if self.walk.ground.program(id).is_some() =>
+            {
+                Ok(None)
+            }
+            crate::world::movement::DestinationService::Option(id)
+                if self
+                    .walk
+                    .ground
+                    .options
+                    .handler(id)
+                    .is_ok_and(|h| super::host::Live::is_mage_arena_plugin(&h)) =>
             {
                 Ok(None)
             }

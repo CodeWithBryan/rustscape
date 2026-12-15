@@ -248,6 +248,17 @@ impl Live {
             super::warriors_guild::ANIMATOR_HANDLER => {
                 Some(self.wg_animator_use(player, event).map_err(bind))
             }
+            // SqirkJuicePlugin.handle (super::sorceress_garden):
+            // `event.getUsedItem()` and `getBaseItem()` are Items.
+            super::sorceress_garden::JUICE_HANDLER => {
+                let (Node::Item(used), Node::Item(_)) = (&event.used, &event.with) else {
+                    return Some(Err(Error::Binding(
+                        "ClassCastException: SqirkJuicePlugin's (Item) event nodes".into(),
+                    )));
+                };
+                let used = used.read().id();
+                Some(self.garden_juice(player, used).map_err(bind))
+            }
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))
@@ -276,6 +287,10 @@ impl Live {
     pub fn content_pulse_stopped(&mut self, pulse: &pulses::Handle) -> Result<()> {
         let pulses = &mut self.round.milking.pulses;
         let Some(at) = pulses.iter().position(|(h, _)| h.same(pulse)) else {
+            // PyramidPlunderMinigame's pulses: Pulse.stop().
+            if self.plunder_pulse_stopped(pulse) {
+                return Ok(());
+            }
             // BuildingUtils' build pulse: Pulse.stop().
             if self.house_build_stopped(pulse) {
                 return Ok(());
@@ -386,6 +401,10 @@ impl Live {
             // BattlestaffListener's task and the two glass pulses: no
             // stop() override.
             if let Some(result) = self.crafting_ware_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // Fishing Trawler's listener pulses: no stop() override.
+            if let Some(result) = self.trawler_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // ZogreFletchingListeners' runTask: no stop() override.

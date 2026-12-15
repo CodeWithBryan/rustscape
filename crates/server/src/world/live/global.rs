@@ -2296,6 +2296,14 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // SorceressGardenObject's and SorceressApprenticePlugin's
+                // handle(player, node, option).
+                super::scenery::SceneryPlugin::Garden(plugin) => match call.target.as_ref() {
+                    Some(object) => self
+                        .garden_scenery(plugin, &p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // PickableDoorHandler.handle(player, node, option).
                 super::scenery::SceneryPlugin::PickDoor => match call.target.as_ref() {
                     Some(door) => self
@@ -2307,6 +2315,13 @@ impl Live {
                 super::scenery::SceneryPlugin::GuildDoor(guild) => match call.target.as_ref() {
                     Some(door) => self
                         .guild_door_handle(&p, guild, door, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // MageArenaPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::MageArena => match call.target.as_ref() {
+                    Some(object) => self
+                        .mage_arena_handle(&p, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },

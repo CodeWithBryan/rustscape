@@ -13,6 +13,9 @@ pub mod activities;
 #[path = "../agility.rs"]
 pub mod agility;
 
+#[path = "../all_fired_up.rs"]
+pub mod all_fired_up;
+
 #[path = "../animator.rs"]
 pub mod animator;
 
@@ -217,6 +220,12 @@ pub mod familiars;
 #[path = "../farming.rs"]
 pub mod farming;
 
+#[path = "../fishing_trawler.rs"]
+pub mod fishing_trawler;
+
+#[path = "../fist_of_guthix.rs"]
+pub mod fist_of_guthix;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 
@@ -333,6 +342,9 @@ pub mod live_npc_timers;
 
 #[path = "../live_spell_effects.rs"]
 pub mod live_spell_effects;
+
+#[path = "../mage_arena.rs"]
+pub mod mage_arena;
 
 #[path = "../map_chunk_render.rs"]
 pub mod map_chunk_render;
@@ -454,6 +466,9 @@ pub mod projectiles;
 #[path = "../pulses.rs"]
 pub mod pulses;
 
+#[path = "../pyramid_plunder.rs"]
+pub mod pyramid_plunder;
+
 #[path = "../quests.rs"]
 pub mod quests;
 
@@ -549,6 +564,9 @@ pub mod smoke_dungeon;
 
 #[path = "../social.rs"]
 pub mod social;
+
+#[path = "../sorceress_garden.rs"]
+pub mod sorceress_garden;
 
 #[path = "../special_attacks.rs"]
 pub mod special_attacks;

@@ -153,6 +153,8 @@ impl Live {
         self.blast_tick()?;
         // CropCircleController, with Puro Puro's pulses (super::items::puro).
         self.puro_tick()?;
+        // PyramidPlunderMinigame (super::items::pyramid_plunder).
+        self.plunder_tick()?;
         // The ashes of the fires that went out (super::items::firemaking).
         self.firemaking_tick()?;
         self.graves_tick()

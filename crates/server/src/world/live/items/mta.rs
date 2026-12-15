@@ -616,6 +616,14 @@ impl Host for Arena<'_> {
         let p = self.p(p)?;
         let state = &mut self.live.inner.state;
         let locks = state.locks(&p.0).map_err(fail)?;
+        // The library's lock(MAX_VALUE) is `player.lock()`: Lock.lock()'s
+        // lock(Integer.MAX_VALUE - GameWorld.getTicks()), an indefinite
+        // lock only `unlock()` (the mover's stop) releases.
+        if ticks == i32::MAX {
+            return locks
+                .lock_forever(state, &mut action_locks::Clock)
+                .map_err(fail);
+        }
         locks
             .lock(ticks, state, &mut action_locks::Clock)
             .map_err(fail)
@@ -947,7 +955,12 @@ impl Host for Arena<'_> {
             Some(player.0.clone()),
         )
         .map_err(fail)?;
-        self.live.walk.ground.mta_statues.push(g.clone());
+        // A statue the mover destroyed leaves the registry once nothing else
+        // holds it (the registry's own handle is the only one left), so the
+        // registry does not grow with every tile a statue moves.
+        let statues = &mut self.live.walk.ground.mta_statues;
+        statues.retain(|s| !s.read().removed || s.strong_count() > 1);
+        statues.push(g.clone());
         Ok(GroundRef(g))
     }
     fn ground_location(&mut self, g: &GroundRef) -> Result<Loc> {
@@ -1111,6 +1124,25 @@ impl zones::Behavior<Live> for MtaArea {
             return Ok(true);
         };
         mta::zone_teleport(&mut h, &p, kind).map_err(zerr)
+    }
+    fn parse_command(
+        &self,
+        _: &Zone<Live>,
+        host: &mut Live,
+        player: Option<&NodeHandle>,
+        name: Option<&str>,
+        _: &[String],
+    ) -> zones::Result<bool> {
+        // TelekineticZone's parseCommand ("reset" leaves the statue's
+        // camera); the other rooms keep MapZone's false.
+        if self.0 != Room::Telekinetic {
+            return Ok(false);
+        }
+        let (Some(player), Some(name)) = (player, name) else {
+            return Ok(false);
+        };
+        let mut h = Arena { live: host };
+        telekinetic::parse_command(&mut h, &player.node, name).map_err(zerr)
     }
     fn death(
         &self,
@@ -1276,6 +1308,14 @@ impl Live {
             return None;
         }
         room_of_class(class)
+    }
+
+    /// A player left the world: its TelekineticZone (the unsaved
+    /// "tele-zone" attribute, kept across an exit by the portal) and its
+    /// latest theatre zone go with the Player object.
+    pub fn mta_logout(&mut self, node: usize) {
+        self.round.mta.theatres.remove(&node);
+        self.round.mta.theatre_zones.remove(&node);
     }
 
     /// TelekineticGrabSpell's `TelekineticZone.getZone(player).moveStatue()`.
