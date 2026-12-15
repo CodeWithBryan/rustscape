@@ -11,8 +11,9 @@
 //! `closeTabInterface`, `openInterface` and `getItemName` (the ported
 //! bodies over `LiveApi`), the dialogue interpreter's `sendDialogues` and
 //! `sendItemMessage` (super::super::talk's `content_send_item_dialogue`)
-//! and the amount prompts (super::super::talk). Refused by name: the
-//! Vinesweeper teleport (the Vinesweeper minigame is not ported).
+//! and the amount prompts (super::super::talk). The Vinesweeper teleport is
+//! the Vinesweeper binding's (super::vinesweeper), refused by name when the
+//! class scan does not name `Vinesweeper`.
 use super::{
     super::{
         P,
@@ -221,10 +222,20 @@ impl Store for Shed<'_, '_, '_> {
         self.api(|h, p| api::ui::open_interface(h, p, id))
     }
     fn vinesweeper_teleport(&mut self, _: i32) -> Result<()> {
-        Err(Error::Binding(
-            "not ported in the live world: Vinesweeper.VinesweeperTeleport.teleport (the Vinesweeper minigame)"
-                .into(),
-        ))
+        // VinesweeperTeleport.teleport(node as NPC, player): the
+        // leprechaun whose option runs (ported/npc_options.rs).
+        let p = self.p();
+        let live = self.live();
+        let npc = live.walk.vinesweeper.teleporter;
+        match npc {
+            Some(npc) if live.walk.vinesweeper.installed => live
+                .vinesweeper_teleport(&p, npc)
+                .map_err(|e| Error::Binding(format!("{e:?}"))),
+            _ => Err(Error::Binding(
+                "not ported in the live world: Vinesweeper.VinesweeperTeleport.teleport (the Vinesweeper minigame)"
+                    .into(),
+            )),
+        }
     }
 }
 

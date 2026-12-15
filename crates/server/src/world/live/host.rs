@@ -1969,6 +1969,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.blast_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // Vinesweeper's pulses (super::items::vinesweeper).
+            if let Some(result) = self.vinesweeper_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // BlastFurnaceForemanDialogue's flashing pulses
             // (super::ported::blast_furnace_foreman_dialogue).
             if let Some(result) = self.foreman_flash_body(pulse) {

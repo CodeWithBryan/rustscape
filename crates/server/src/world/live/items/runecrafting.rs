@@ -1631,3 +1631,13 @@ impl crate::world::entrana::Host for EntranaHost<'_> {
         Ok(definition.options.as_ref().map(|o| o.read().clone()))
     }
 }
+
+/// `ItemDefinition.canEnterEntrana(player)` for the world's other bindings
+/// (super::vinesweeper's portal).
+pub fn can_enter_entrana(
+    live: &mut Live,
+    p: &P,
+) -> std::result::Result<bool, crate::world::entrana::Error> {
+    let mut host = EntranaHost { live, p: p.clone() };
+    crate::world::entrana::can_enter_entrana(&mut host)
+}

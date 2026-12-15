@@ -110,6 +110,8 @@ pub struct Walk {
     /// Hunter's trap framework (super::items::hunter): with the scene, so
     /// the NPC movement hooks reach it.
     pub hunter: super::items::hunter::HunterState,
+    /// The Vinesweeper binding's statics (super::items::vinesweeper).
+    pub vinesweeper: super::items::vinesweeper::VsWorld,
     /// MageTrainingArenaPlugin is installed (super::items::mta): the
     /// recorded arena rooms' `interact` runs (super::content_zones).
     pub mta_installed: bool,

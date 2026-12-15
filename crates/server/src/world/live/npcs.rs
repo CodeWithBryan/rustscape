@@ -288,8 +288,28 @@ impl npc_walk::Services for WalkHost<'_> {
         state: &mut State,
         node: Node,
     ) -> npc::Result<Option<Location>> {
-        // HunterNPC.getMovementDestination (super::items::hunter).
         let id = self.npcs.rows.get(&node).map(|row| row.id);
+        // VinesweeperNPC.getMovementDestination (super::items::vinesweeper).
+        if let Some(id) = id
+            && self.walk.vinesweeper.npcs
+        {
+            let location = state
+                .actor(node)
+                .map_err(nerror)?
+                .queue
+                .entity()
+                .location
+                .ok_or(npc::Error::Null)?;
+            if let Some([x, y, z]) = super::items::vinesweeper::movement_destination(
+                &mut self.walk.vinesweeper,
+                id,
+                node,
+                location.coordinates(),
+            ) {
+                return Ok(Some(Location::new(x, y, z)));
+            }
+        }
+        // HunterNPC.getMovementDestination (super::items::hunter).
         if !self.walk.hunter.installed
             || id.and_then(crate::world::hunter::Trap::get_node).is_none()
         {
@@ -413,6 +433,14 @@ impl Live {
         {
             self.deathspawn_tick(p)
                 .map_err(|e| npc::Error::Binding(format!("DeathspawnBehavior.tick: {e:?}")))?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
+        // VinesweeperNPC.handleTickActions' own part, right before the
+        // kernel's (super::items::vinesweeper).
+        if reaches_entity_tick && let Some(result) = self.vinesweeper_npc_tick(node) {
+            result.map_err(npc::Error::Binding)?;
             if !self.inner.node_active(node) {
                 return Ok(());
             }
