@@ -1870,8 +1870,8 @@ reach with `dev = false`.
   docs/bone-burying.md): the "bury" option of the 31 `Bones` items digs,
   and a STRONG queued script a tick later empties the slot and rewards
   the prayer experience; `BoneBuryEvent` is dispatched but reaches no
-  hook (the jobs, which count it, are not ported), nothing here grants the pyre ship bonus the script
-  reads, and the Ectofuntus is not ported. Praying at altars is installed
+  hook (the jobs, which count it, are not ported), the pyre ship bonus the script reads is granted by the
+  pyre ships (docs/pyre-site.md), and the Ectofuntus is not ported. Praying at altars is installed
   (`items/altar.rs` over `world/prayer_altar.rs`, replayed against the
   JVM corpus `fixtures/prayer-altar`, the live binding is not;
   docs/prayer-altar.md): "pray" and "pray-at" of PrayerAltarListener's 87
@@ -2040,6 +2040,12 @@ reach with `dev = false`.
   `FOGGlovesManager.updateCharges` from runecrafting, fishing, slayer and
   the drop tables' herb slot) are live (docs/fist-of-guthix.md "The gloves
   in the live world"; live_world `foggloves`).
+  The barbarian pyre ships are installed (`items/pyre_site.rs` over
+  `world/pyre_site.rs`, docs/pyre-site.md "Live world"; the library is
+  replayed against `fixtures/pyre-site`, the live binding is not):
+  PyreSiteListener's "construct" on 25286, its ritual script, the peaceful
+  and ferocious spirits (FerociousBarbarianNPC's tick, isAttackable and
+  finalizeDeath) (live_world `pyreship`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM
@@ -2237,7 +2243,7 @@ reach with `dev = false`.
   holds the quest complete, the
   other trainings' stage 2 is set by content that is not ported (barehand
   fishing's, spear smithing's (BarbSpearPulse, docs/skill-items.md) and
-  barbarian mixes' are, bow firemaking and pyre ships are not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
+  barbarian mixes' and pyre ships (docs/pyre-site.md) are, bow firemaking is not), and `BarbarianSkillsBook` and `MyNotesBook` (reading the
   books) are not ported. In these bodies the familiar boost
   is the familiar manager's (no installed class adds one) and skillcape perks are their attributes (docs/skillcapes.md); the shooting star's bonus timer is read from the player's
   timers, which the star sprite's reward starts (docs/shooting-stars.md), and

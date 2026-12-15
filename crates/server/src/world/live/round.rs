@@ -138,6 +138,9 @@ pub struct Round {
     pub plunder: super::items::pyramid_plunder::PlunderWorld,
     /// ThievingGuidePlugin's pulses (super::items::rogues_den).
     pub rogues_den: super::items::rogues_den::DenWorld,
+    /// PyreSiteListener's used sites, rituals and spirits
+    /// (super::items::pyre_site).
+    pub pyre: super::items::pyre_site::PyreWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).

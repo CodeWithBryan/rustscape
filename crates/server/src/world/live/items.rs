@@ -98,6 +98,7 @@ pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
 pub mod pyramid_plunder;
+pub mod pyre_site;
 pub mod ranging_guild;
 pub mod rogues_den;
 pub mod runecrafting;
@@ -2104,6 +2105,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // PyreSiteListener's "construct" (super::pyre_site).
+        if f.value::<pyre_site::Construct>().is_some() {
+            return self.0.pyre_site_on(p, n).map_err(lerr);
         }
         // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
         if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
