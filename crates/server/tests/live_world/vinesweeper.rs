@@ -12,6 +12,7 @@ const SPADE: i32 = 952;
 const COINS: i32 = 995;
 const FLAG: i32 = 12625;
 const ROOT: i32 = 12624;
+const FLAG_SCENERY: i32 = 29457;
 const TOMATO_SEED: i32 = 5322;
 const PORTAL: (i32, [i32; 2]) = (29534, [1637, 4710]);
 const SEED_DUG: &str = "Oh dear! It looks like you dug up a potato seed by mistake.";
@@ -294,6 +295,86 @@ pub(super) async fn vinesweeper_scenario(address: std::net::SocketAddr, saves: &
     }
     let points = after;
     eprintln!("VS the farmers cleared the flag (seed {seed}): {points} points");
+
+    // A flag planted right before a logout: the farmers still come and clear
+    // it with its player gone (the destination names a stand-in of the
+    // departed player), and the world keeps running. `vswatch`, near the
+    // flag, gets half the farmer's points on a seed; the relogged vsone
+    // gets nothing of the verdict (the departed Player's points are lost
+    // with it, and "everyone near me" skips the departed player's name).
+    let field = one.position();
+    write_spell_save(&players, "vswatch", field, &[], &[(19, 30)], |_| {});
+    let mut watch = enter_welcomed(address, "vswatch", 0).await;
+    watch.pump(Duration::from_secs(3)).await;
+    let watch_points = client_varbit(&watch, points_varbit).unwrap_or(0);
+    // The flag goes up (PlantFlag's Pulse(2, player), which schedules the
+    // farmers) before the logout: a logout before it stops that pulse, as
+    // Pulse.hasInactiveNode does.
+    let locs = one.loc_changes.len();
+    let (quit_flag, _) = use_on_hole(&mut one, FLAG, &FLAG_HOLES, |c, from, at| {
+        said(c, from, "You add a flag to the patch.")
+            && c.loc_changes[locs..]
+                .iter()
+                .any(|(_, tile, id)| tile[..2] == at && *id == Some(FLAG_SCENERY))
+    })
+    .await;
+    let flags_left = inventory_amount(&one, FLAG);
+    let held = one.containers.get(&93).map_or(0, |c| c.len());
+    eprintln!("VS vsone planted a flag at {quit_flag:?} and logs out");
+    let masks = watch.npc_masks.len();
+    let before = save_stamp(&players, "vsone");
+    one.writer.close(1000, "logout").await.unwrap();
+    logout_save(
+        &players,
+        "vsone",
+        before,
+        "the quit flag",
+        Some(&mut watch),
+        |_| true,
+    )
+    .await;
+    watch
+        .until_pinging(
+            Duration::from_secs(120),
+            "the verdict on the departed flag",
+            |c| {
+                npc_chat_since(
+                    c,
+                    masks,
+                    &FARMERS,
+                    "Ah! A seed. Points for everyone near me!",
+                ) || npc_chat_since(
+                    c,
+                    masks,
+                    &FARMERS,
+                    "I'll have to keep this 'ere flag. Sorry.",
+                ) || npc_chat_since(c, masks, &FARMERS, "Gracious me! This one's dead")
+            },
+        )
+        .await;
+    watch.pump(Duration::from_secs(3)).await;
+    let quit_seed = npc_chat_since(
+        &watch,
+        masks,
+        &FARMERS,
+        "Ah! A seed. Points for everyone near me!",
+    );
+    let watched = client_varbit(&watch, points_varbit).unwrap_or(0);
+    if quit_seed {
+        assert!(
+            watched >= watch_points + 15,
+            "half the farmer's points for vswatch: {watch_points} -> {watched}"
+        );
+    } else {
+        assert_eq!(watched, watch_points);
+    }
+    eprintln!("VS the farmers cleared the departed flag (seed {quit_seed}); vswatch {watched}");
+    watch.writer.close(1000, "logout").await.unwrap();
+    let mut one = enter_welcomed(address, "vsone", held).await;
+    one.pump(Duration::from_secs(3)).await;
+    assert_eq!(client_varbit(&one, points_varbit), Some(points));
+    assert_eq!(inventory_amount(&one, FLAG), flags_left);
+    eprintln!("VS vsone is back with {points} points and {flags_left} flags");
 
     // An ogleroot for a rabbit.
     let rabbit = nearest_npcs(&one, &RABBITS)[0].0;

@@ -107,6 +107,29 @@ pub struct VsWorld {
     pub dead: BTreeMap<usize, i32>,
     /// The tool leprechaun whose "teleport" option runs.
     pub teleporter: Option<usize>,
+    /// The players who left while a destination or a pulse still named them,
+    /// by the stand-in node that names them now ([`DEPARTED_BASE`] onward).
+    pub departed: BTreeMap<usize, Departed>,
+    pub next_departed: usize,
+}
+
+/// The first stand-in node of a departed player. The farmers' and rabbits'
+/// `SeedDestination`s and the "inspect" pulse hold the Player object in the
+/// original, which outlives the logout: the farmer still digs, rolls the
+/// points from its static Farming level and shares half with the players
+/// near it, and the changes made to the departed (already saved) Player are
+/// lost with it. Here the departed player's node is renamed to a stand-in
+/// that keeps its name, its static Farming level and its location; the
+/// binding answers its writes with nothing and never looks up a live slot
+/// for it (the node itself can be reused by the next login).
+pub const DEPARTED_BASE: usize = 1 << 48;
+
+/// What a departed player's stand-in answers.
+#[derive(Clone, Debug)]
+pub struct Departed {
+    pub name: String,
+    pub farming: i32,
+    pub at: Option<Loc>,
 }
 
 /// `world::vinesweeper::Host` over the live world.
@@ -117,7 +140,15 @@ pub struct Sweeper<'a> {
 }
 
 impl Sweeper<'_> {
+    fn departed(&self, node: usize) -> Option<&Departed> {
+        self.live.walk.vinesweeper.departed.get(&node)
+    }
     fn p(&mut self, node: usize) -> Result<P> {
+        if node >= DEPARTED_BASE {
+            return Err(Error::Binding(
+                "a call on a departed player outside its SeedDestination".into(),
+            ));
+        }
         self.live.inner.state.retain_node(node).map(P).map_err(fail)
     }
     fn api<T>(
@@ -181,14 +212,24 @@ impl vs::Host for Sweeper<'_> {
     type N = usize;
 
     fn location(&mut self, p: &usize) -> Result<Loc> {
+        if let Some(d) = self.departed(*p) {
+            return d.at.ok_or(Error::Null);
+        }
         let at = self.live.inner.state.node_location(*p).map_err(fail)?;
         at.map(|l| l.coordinates()).ok_or(Error::Null)
     }
     fn name(&mut self, p: &usize) -> Result<String> {
+        if let Some(d) = self.departed(*p) {
+            return Ok(d.name.clone());
+        }
         let p = self.p(*p)?;
         Ok(self.live.inner.slot(&p).name.clone())
     }
     fn attribute(&mut self, p: &usize, key: &str, default: i32) -> Result<i32> {
+        if self.departed(*p).is_some() {
+            // The departed Player's points: written to nothing here.
+            return Ok(default);
+        }
         match self.api(*p, |h, n| {
             api::state::get_attribute(h, n, key, api::Value::Int(default))
         })? {
@@ -197,11 +238,17 @@ impl vs::Host for Sweeper<'_> {
         }
     }
     fn set_attribute(&mut self, p: &usize, key: &str, value: i32) -> Result<()> {
+        if self.departed(*p).is_some() {
+            return Ok(());
+        }
         self.api(*p, |h, n| {
             api::state::set_attribute(h, n, key, &api::Value::Int(value))
         })
     }
     fn set_varbit(&mut self, p: &usize, varbit: i32, value: i32) -> Result<()> {
+        if self.departed(*p).is_some() {
+            return Ok(());
+        }
         // ContentAPI setVarbit(player, varbit, value) (save false).
         let p = self.p(*p)?;
         let set = self
@@ -261,6 +308,9 @@ impl vs::Host for Sweeper<'_> {
         Ok(())
     }
     fn send_dialogue(&mut self, p: &usize, text: &str) -> Result<()> {
+        if self.departed(*p).is_some() {
+            return Ok(());
+        }
         let p = self.p(*p)?;
         self.live.content_send_dialogue(&p, text).map_err(fail)
     }
@@ -277,6 +327,10 @@ impl vs::Host for Sweeper<'_> {
         })
     }
     fn inventory_add(&mut self, p: &usize, id: i32, amount: i32) -> Result<bool> {
+        if self.departed(*p).is_some() {
+            // `inventory.add` on the departed Player: lost with it.
+            return Ok(true);
+        }
         self.api(*p, |h, n| {
             api::items::add_item(h, n, id, amount, api::Container::Inventory)
         })
@@ -353,6 +407,13 @@ impl vs::Host for Sweeper<'_> {
         Ok(())
     }
     fn static_level(&mut self, p: &usize, skill: i32) -> Result<i32> {
+        if let Some(d) = self.departed(*p) {
+            return if skill == vs::FARMING {
+                Ok(d.farming)
+            } else {
+                Err(Error::Binding(format!("a departed player's level {skill}")))
+            };
+        }
         let p = self.p(*p)?;
         crate::world::combat_swing::Host::static_level(self.live, &p, skill).map_err(fail)
     }
@@ -1083,6 +1144,116 @@ impl Live {
         )
     }
 
+    /// A player's logout (`slot` just left the world).
+    ///
+    /// `Pulse(delay, player)` and `MovementPulse(player, ...)` stop once
+    /// their player is inactive (`Pulse.hasInactiveNode`): the flag walk,
+    /// the flag planting, the rabbit feeding and the teleport go. The
+    /// farmers' and rabbits' destinations and the "inspect" pulse (no node
+    /// check) keep the Player object in the original: they are renamed to a
+    /// [`Departed`] stand-in.
+    pub fn vinesweeper_logout(&mut self, node: usize, slot: &crate::world::live::inner::Slot) {
+        use vs::Pulse as Vp;
+        if !self.walk.vinesweeper.installed || self.walk.vinesweeper.busy {
+            return;
+        }
+        let at = self
+            .inner
+            .state
+            .node_location(node)
+            .ok()
+            .flatten()
+            .map(|l| l.coordinates());
+        let vsw = &mut self.walk.vinesweeper;
+        vsw.queued.retain(|(p, _)| *p != node);
+        vsw.pulses.retain(|(handle, body)| {
+            let stops = matches!(body,
+                Vp::FlagMove { player, .. }
+                | Vp::PlantFlag { player, .. }
+                | Vp::FeedRabbit { player, .. }
+                | Vp::Teleport { player, .. } if *player == node);
+            if stops {
+                crate::pulses::stop_base(handle);
+            }
+            !stops
+        });
+        let named = vsw
+            .farm
+            .destinations
+            .iter()
+            .any(|(_, list)| list.iter().any(|d| d.player == node))
+            || vsw.pulses.iter().any(|(_, body)| match body {
+                Vp::Inspect { player, .. } => *player == node,
+                Vp::FarmerSeed { dest, .. } | Vp::FarmerFlag { dest, .. } => dest.player == node,
+                _ => false,
+            });
+        if named {
+            let farming = slot
+                .canonical
+                .player
+                .with_profile(|profile| {
+                    usize::try_from(vs::FARMING)
+                        .ok()
+                        .and_then(|i| profile.skills.static_levels.get(i).copied())
+                })
+                .ok()
+                .flatten()
+                .unwrap_or(1);
+            let ghost = DEPARTED_BASE + vsw.next_departed;
+            vsw.next_departed += 1;
+            for (_, list) in &mut vsw.farm.destinations {
+                for d in list.iter_mut().filter(|d| d.player == node) {
+                    d.player = ghost;
+                }
+            }
+            for (_, body) in &mut vsw.pulses {
+                match body {
+                    Vp::Inspect { player, .. } if *player == node => *player = ghost,
+                    Vp::FarmerSeed { dest, .. } | Vp::FarmerFlag { dest, .. }
+                        if dest.player == node =>
+                    {
+                        dest.player = ghost
+                    }
+                    _ => {}
+                }
+            }
+            vsw.departed.insert(
+                ghost,
+                Departed {
+                    name: slot.name.clone(),
+                    farming,
+                    at,
+                },
+            );
+        }
+        self.vinesweeper_prune_departed();
+    }
+
+    /// Drops the stand-ins no destination or pulse names any more.
+    fn vinesweeper_prune_departed(&mut self) {
+        use vs::Pulse as Vp;
+        let vsw = &mut self.walk.vinesweeper;
+        if vsw.departed.is_empty() {
+            return;
+        }
+        let mut named = std::collections::BTreeSet::new();
+        for (_, list) in &vsw.farm.destinations {
+            named.extend(list.iter().map(|d| d.player));
+        }
+        for (_, body) in &vsw.pulses {
+            match body {
+                Vp::Inspect { player, .. } => {
+                    named.insert(*player);
+                }
+                Vp::FarmerSeed { dest, .. } | Vp::FarmerFlag { dest, .. } => {
+                    named.insert(dest.player);
+                }
+                _ => {}
+            }
+        }
+        vsw.departed.retain(|ghost, _| named.contains(ghost));
+    }
+
     /// A pulse of this binding by identity: `Some` with whether it ended.
     pub fn vinesweeper_pulse_body(&mut self, pulse: &pulses::Handle) -> Option<Result<bool>> {
         let pulses = &mut self.walk.vinesweeper.pulses;
@@ -1091,7 +1262,10 @@ impl Live {
         let result = self.with_sweeper(None, |h, f| vs::pulse(h, f, &mut body));
         match result {
             Ok(false) => self.walk.vinesweeper.pulses.push((handle, body)),
-            _ => pulses::stop_base(&handle),
+            _ => {
+                pulses::stop_base(&handle);
+                self.vinesweeper_prune_departed();
+            }
         }
         let nodes: Vec<usize> = self.inner.players.keys().copied().collect();
         for node in nodes {

@@ -60,6 +60,16 @@ Deviations of the binding, each scoped to the live world:
   player standing on the hole.
 - `RegionManager.getLocalPlayers(loc)` is the world's players within 15 tiles
   on the plane, in node order.
+- A player's logout (`Live::vinesweeper_logout`, from the world's player
+  collection in live/server.rs): the player's `Pulse(delay, player)` and
+  `MovementPulse` (flag walk, flag planting, rabbit feeding, teleport) stop,
+  as `Pulse.hasInactiveNode` stops them. The farmers' and rabbits'
+  destinations and the "inspect" pulse keep the departed Player object in
+  the original. Here they name a stand-in node (`DEPARTED_BASE` onward) that
+  keeps the player's name, static Farming level and location. Its writes
+  (points, the returned flag, the varbit, the dialogue) go nowhere, as the
+  saved Player's changes are lost in the original, and no live slot is
+  looked up for it.
 
 live_world `vinesweeper` plays it end to end:
 
@@ -73,6 +83,9 @@ live_world `vinesweeper` plays it end to end:
    seed is dug up and ten points are lost.
 5. `vsone` uses a flag on a hole. A farmer walks to it and clears it. Either
    the farmer finds a seed (points and the flag back) or keeps the flag.
+   Then `vswatch` logs in beside `vsone`, `vsone` plants another flag and logs
+   out at once: the farmers still clear it, `vswatch` gets half the points on
+   a seed, and `vsone` relogs with its points and flags unchanged.
 6. An ogleroot fed to a rabbit gives "Squeak!" and Hunter experience.
 7. Back over the stile, Mrs. Winkin sells the missing flags back at 500 coins each.
 8. Her reward shop 686 sells a tomato seed for ten points. The rest of the
