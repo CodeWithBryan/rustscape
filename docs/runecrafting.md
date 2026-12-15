@@ -313,14 +313,15 @@ Every call outside these classes is a required method of
   equipment slots, and each cache definition's `equipment_slot`, `bonuses`
   and inventory options; the skillcape perks setting is the world
   configuration's `skillcape_perks` (docs/skillcapes.md).
+- `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
+  of Guthix gloves) takes the gloves' charge and scales the bonus
+  experience by the charges used (docs/fist-of-guthix.md; live_world
+  `foggloves`).
 - Refused by name: the abyss squeeze's overlay and minimap state (RunecraftingPlugin's handler only),
-  `FOGGlovesManager.updateCharges` (crafting at an altar wearing its Fist
-  of Guthix gloves: refused after the essence is removed and the runes
-  given, before the experience), the Great Orb Project team (a player with
+  the Great Orb Project team (a player with
   the `gop_team` attribute), and `getItemFromEquipment` of any slot but the hat and weapon.
 
 ## Not ported
 
-The Fist of Guthix gloves'
-charges, the Great Orb Project, the pouch repair through Wizard Korvak (WizardKorvakDialogue), and the abyss's
+The Great Orb Project, the pouch repair through Wizard Korvak (WizardKorvakDialogue), and the abyss's
 NPC update masks' reset (skipped, see above).

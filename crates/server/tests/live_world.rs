@@ -2066,6 +2066,7 @@ async fn drive(
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
                 "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
                 "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
+                "foggloves" => fist_of_guthix::fog_gloves_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2241,6 +2242,7 @@ async fn drive(
     rogues_den::rogues_den_scenario(address, saves).await;
     all_fired_up::all_fired_up_scenario(address, saves).await;
     fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
+    fist_of_guthix::fog_gloves_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;

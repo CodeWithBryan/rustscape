@@ -21,7 +21,10 @@ never registers it, so there are no rounds, no lobby or waiting zones and no
 - Run `cargo xtask fist-of-guthix-oracle --check` (JDK 11) and `cargo test
   -p rs09-server --test all suite::fist_of_guthix::`. Preserve the 244 cases
   (901 operations). After changing the live binding run the live_world
-  `fistofguthix` scenario.
+  `fistofguthix` scenario. After changing a caller of
+  `FOGGlovesManager.updateCharges` (`items::everyday::fog_update_charges`)
+  run `cargo test -p rs09-server --test all suite::global_items2::` and the
+  live_world `foggloves` scenario.
 - Keep the original's quirks: a button the interface does not name logs
   "Unhandled button ID for FOG interface: N" at WARN and returns true; a
   purchase the tokens do not cover says nothing; the value and examine
@@ -58,10 +61,36 @@ template's default.conf). The binding has no JVM corpus of its own.
 live_world `fistofguthix`: see the scenario's module doc
 (`crates/server/tests/live_world/fist_of_guthix.rs`).
 
+## The gloves in the live world
+
+FOGGlovesListener (`inspect` on 12856..12865, installed through
+`items/everyday.rs` `INSTALLED`) and `FOGGlovesManager.updateCharges`
+(`global_items2::gloves::fog_update` over `Everyday`, reached through
+`items::everyday::fog_update_charges`) are live. The charge is the native
+item's (`Item.charge`, saved with the equipment). Every caller is joined:
+
+- runecrafting (`items/runecrafting.rs` `fog_charges`: the air, water and
+  earth gloves at their altar; the experience is scaled by the charges
+  used),
+- fishing (the gathering service `FogGlovesUpdateCharges` in
+  `items/woodcutting.rs`: swordfish and shark gloves),
+- slayer (`slayer.rs` `update_fog_charges`: a dragon task's kill with the
+  dragon slayer gloves),
+- the drop tables' herb slot (`combat/death.rs` `Looting`: the roll counts
+  its calls and treats the gloves as gone once the count reaches their
+  capped charge, then the calls run in order on the worn gloves after the
+  roll).
+
+live_world `foggloves`: inspect caps a fresh pair at 100, two crafts at
+the air altar with 7-charge air gloves (50 xp for 5 essence, then the
+gloves crumble with 2 charges left: 35 xp). The JVM corpus is
+`fixtures/global-items2` (the `fog gloves` group: inspect and
+`updateCharges`); the callers' own corpora record the call.
+
 ## Not ported
 
 - The Fist of Guthix game (FOGActivityPlugin, FOGLobbyZone,
   FOGWaitingZone, FOGPlayer): not registered by the original at this
   revision, so nothing is installed.
-- The gloves' charges (FOGGlovesListener and FOGGlovesManager,
-  `world/global_items2/gloves.rs`): refused in the live world as before.
+- How a player earns tokens: the game (above) is the only source, so the
+  gloves come only from Reggie's shop bought with saved tokens.
