@@ -502,6 +502,9 @@ pub mod region_queries;
 #[path = "../repository.rs"]
 pub mod repository;
 
+#[path = "../rock_crab.rs"]
+pub mod rock_crab;
+
 #[path = "../rogues_den.rs"]
 pub mod rogues_den;
 

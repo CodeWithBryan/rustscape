@@ -86,6 +86,7 @@ pub mod ported;
 pub mod quests;
 pub mod region_zones;
 pub mod regions;
+pub mod rock_crab;
 pub mod rooms;
 pub mod round;
 pub mod runtime_npcs;

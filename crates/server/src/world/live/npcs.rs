@@ -470,6 +470,14 @@ impl Live {
         // updateMasks.prepare, when the walking call reached it.
         // BlastFurnaceForemanNPC.handleTickActions's own part, after the
         // kernel's (super::items::blast_furnace).
+        // RockCrabNPC.handleTickActions's own part, after the kernel's
+        // (super::rock_crab).
+        if result.is_ok()
+            && reaches_entity_tick
+            && let Some(crab) = self.rock_crab_tick(p)
+        {
+            crab.map_err(|e| npc::Error::Binding(format!("RockCrabNPC.handleTickActions: {e:?}")))?;
+        }
         if result.is_ok()
             && reaches_entity_tick
             && let Some(foreman) = self.blast_foreman_tick(node)

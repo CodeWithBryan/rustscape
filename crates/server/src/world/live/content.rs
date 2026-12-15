@@ -45,6 +45,13 @@ pub struct ContentWorld {
     /// Each nechryael's `deathSpawns` attribute (an `ArrayList<NPC>`),
     /// by node ([`super::nechryael`]).
     pub death_spawns: BTreeMap<Node, Vec<P>>,
+    /// `RockCrabNPC` is the class of its ids (the class scan names it).
+    pub rock_crab_installed: bool,
+    /// Each rock crab's `aggressor` and `target` fields, by node
+    /// ([`super::rock_crab`]).
+    pub rock_crabs: BTreeMap<Node, crate::world::rock_crab::Crab<P>>,
+    /// The last location the rock crab binding read of each entity.
+    pub rock_crab_seen: BTreeMap<Node, [i32; 3]>,
 }
 
 impl ContentWorld {
@@ -59,6 +66,9 @@ impl ContentWorld {
             transient_npcs: Default::default(),
             equipment_handlers: BTreeMap::new(),
             death_spawns: BTreeMap::new(),
+            rock_crab_installed: false,
+            rock_crabs: BTreeMap::new(),
+            rock_crab_seen: BTreeMap::new(),
         }
     }
 }

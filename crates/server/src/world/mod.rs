@@ -155,6 +155,7 @@ pub mod region_activity;
 pub mod region_queries;
 pub mod regionspec;
 pub mod repository;
+pub mod rock_crab;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod scene;

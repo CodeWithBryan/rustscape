@@ -1,0 +1,9 @@
+[[check]]
+name = "Reproduce original RockCrabNPC: AGGRO_BEHAVIOR, onAttack, handleTickActions, sendImpact (rock-crab)"
+xtask = ["rock-crab-oracle", "--check"]
+inputs = [
+  "oracle/rock-crab/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/rock-crab/**",
+]
