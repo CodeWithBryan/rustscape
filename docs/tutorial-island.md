@@ -57,6 +57,8 @@ the live world answers it or skips/refuses it by name.
   with the starter pack, and (logged in again with five logs) lights them for 200 firemaking experience, past 175.
 - New characters start on the island as shipped: the template's `new_player_location` (3094,3107) is kept by
   `cargo xtask play-world` (docs/play-locally.md); `--lumbridge-start` is the old shortcut.
+- Dialogue explorer: `crates/headless/explore/tutorial.toml` (Skippy at stage 0, Terrova at stages 67, 69, 70 and 71;
+  5 targets, 7 paths, all ok): `RS09_EXPLORE=tutorial cargo test -p rs09-headless --test dialogue_explorer`.
 
 ## Not ported
 
