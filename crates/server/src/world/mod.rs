@@ -100,6 +100,7 @@ pub mod interfaces;
 pub mod item_on_npc;
 pub mod item_on_object;
 pub mod java_sort;
+pub mod jobs;
 pub mod landscape;
 pub mod legacy_interaction;
 pub mod legacy_runtime;

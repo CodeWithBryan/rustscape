@@ -207,6 +207,8 @@ pub struct Inner {
     pub slayer: super::slayer::SlayerWorld,
     /// The players' barcrawl managers and pulses (super::barcrawl).
     pub barcrawl: super::barcrawl::BarcrawlWorld,
+    /// The players' job managers and the jobs' archive (super::items::jobs).
+    pub jobs: super::items::jobs::JobsWorld,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -460,6 +462,9 @@ impl Inner {
                 slayer: None,
                 barcrawl_hook: None,
                 barcrawl: None,
+                jobs_hook: None,
+                jobs: None,
+                jobs_saved: Vec::new(),
             },
             failures: Vec::new(),
             farming,
@@ -490,6 +495,9 @@ impl Inner {
             slayer: self.slayer.managers.remove(&p.node()),
             barcrawl_hook: super::barcrawl::hook_index(),
             barcrawl: self.barcrawl.managers.remove(&p.node()),
+            jobs_hook: super::items::jobs::hook_index(),
+            jobs: self.jobs.managers.get(&p.node()).copied(),
+            jobs_saved: Vec::new(),
         };
         let had_slayer = rest.slayer.is_some();
         let had_barcrawl = rest.barcrawl.is_some();
@@ -523,6 +531,14 @@ impl Inner {
         }
         if let (true, Some(manager)) = (had_barcrawl, rest.barcrawl) {
             self.barcrawl.managers.insert(p.node(), manager);
+        }
+        // JobManager.savePlayer's setAttribute calls, made after the
+        // attributes were written (the next save writes them).
+        for (key, value) in std::mem::take(&mut rest.jobs_saved) {
+            self.canonical(p)
+                .player
+                .attributes()
+                .set_integer(key, value);
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -2247,6 +2263,11 @@ pub struct Rest {
     /// The same for BarcrawlManager (super::barcrawl).
     pub barcrawl_hook: Option<usize>,
     pub barcrawl: Option<crate::world::content::kandarin::barcrawl::Manager>,
+    /// JobManager's hook index, the player's stored manager (None: the
+    /// login listener never stored one) and the attributes its save sets.
+    pub jobs_hook: Option<usize>,
+    pub jobs: Option<crate::world::jobs::Manager>,
+    pub jobs_saved: Vec<(&'static str, i32)>,
 }
 /// A BarcrawlManager save hook's exception.
 fn barcrawl_error(e: crate::world::content::kandarin::barcrawl::SaveError) -> save::Error {
@@ -2294,6 +2315,15 @@ impl Remaining for Rest {
             let manager = self.barcrawl.clone().unwrap_or_default();
             return manager.save(root).map_err(barcrawl_error);
         }
+        if Some(hook) == self.jobs_hook {
+            // JobManager.savePlayer: getInstance's manager (a new one for a
+            // player the login listener never reached) into four saved
+            // attributes, set once this save has written the attributes.
+            let manager = self.jobs.unwrap_or_default();
+            self.jobs_saved
+                .extend(crate::world::jobs::save_values(&manager));
+            return Ok(());
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
@@ -2324,6 +2354,13 @@ impl Remaining for Rest {
             let mut scratch = crate::world::content::kandarin::barcrawl::Manager::default();
             let manager = self.barcrawl.as_mut().unwrap_or(&mut scratch);
             return manager.parse(root).map_err(barcrawl_error);
+        }
+        if Some(hook) == self.jobs_hook {
+            // JobManager.parsePlayer: the save is parsed before the login
+            // listener stores a manager, so getInstance's is a new one that
+            // nothing keeps; its reads of the parsed attributes change
+            // nothing (docs/jobs.md).
+            return Ok(());
         }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");
