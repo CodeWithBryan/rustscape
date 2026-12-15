@@ -207,6 +207,9 @@ impl use_with::Context for Ctx<'_> {
                 // Nor does ImpJarCreatePlugin, the only handler of the lamp
                 // oil still (5908's children and 5909).
                 super::skill_items::IMP_JAR_HANDLER,
+                // Nor does KalphiteEntranceHandler's, the only handler of the
+                // tunnel entrances 3827 and 23609.
+                super::dungeon_entrances::ROPE_HANDLER,
             ]
             .contains(&handler.read().handler)
             // Nor do the gnome cooking handlers (super::gnome_restaurant).
