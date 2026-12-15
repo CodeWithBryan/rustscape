@@ -95,6 +95,7 @@ pub mod pickpocket;
 pub mod pitfall;
 pub mod puro;
 pub mod ranging_guild;
+pub mod rc_guild;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
@@ -2219,6 +2220,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(on) = f.value::<blast_furnace::BlastOn>() {
             return self.0.blast_on(on.0, p, n).map_err(lerr);
         }
+        // RunecraftingGuildListeners' `on` lambdas (super::rc_guild).
+        if let Some(on) = f.value::<rc_guild::RcOn>() {
+            return self.0.rc_guild_on(*on, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2272,6 +2277,11 @@ impl listeners::Context for Ctx<'_> {
         // dispenser (super::blast_furnace).
         if let Some(which) = f.value::<blast_furnace::BlastUse>() {
             return self.0.blast_use(*which, p, used).map_err(lerr);
+        }
+        // RunecraftingGuildListeners' tiaras on the map table
+        // (super::rc_guild).
+        if f.value::<rc_guild::RcUse>().is_some() {
+            return self.0.rc_guild_use(p, used).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).

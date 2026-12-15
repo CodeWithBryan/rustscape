@@ -460,6 +460,9 @@ pub mod quests;
 #[path = "../ranging_guild.rs"]
 pub mod ranging_guild;
 
+#[path = "../rc_guild.rs"]
+pub mod rc_guild;
+
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 

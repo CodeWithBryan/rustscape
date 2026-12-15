@@ -156,6 +156,11 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.blast_button(&callback, player, button.button) {
             return result.map_err(ui);
         }
+        // TokenExchangeInterface's on(779) and MapTableInterface's on(778)
+        // (super::items::rc_guild).
+        if let Some(result) = self.live.rc_guild_button(&callback, player, button) {
+            return result.map_err(ui);
+        }
         // ImpBoxListener's on(478) (super::items::imp_box).
         if let Some(result) = self.live.imp_box_interface(&callback, player, Some(button)) {
             return result.map_err(ui);

@@ -458,6 +458,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         slayer: Default::default(),
         barcrawl: Default::default(),
         blast: Default::default(),
+        rc_guild: Default::default(),
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
@@ -680,6 +681,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // BlastFurnace, BlastFurnaceListeners and
     // BlastFurnaceInterfaceListener (items::blast_furnace).
     live.install_blast_furnace()?;
+    // RunecraftingGuildListeners, TokenExchangeInterface and
+    // MapTableInterface (items::rc_guild).
+    live.install_rc_guild()?;
     // The Warriors' Guild's rooms (items::warriors_guild).
     live.install_warriors_guild()?;
     live.round.runecrafting.formula_revision =
