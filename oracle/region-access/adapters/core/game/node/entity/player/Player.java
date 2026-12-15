@@ -21,6 +21,9 @@ public final class Player extends Entity {
     public core.game.container.Container getInventory() { return inventory; }
     private final core.game.container.impl.BankContainer bank = new core.game.container.impl.BankContainer();
     public core.game.container.impl.BankContainer getBank() { return bank; }
+    public void lock(int ticks) { W.emit("lock", ticks); }
+    public void lock() { W.emit("lock"); }
+    public void unlock() { W.emit("unlock"); }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key) {
         W.emit("getAttribute", key);

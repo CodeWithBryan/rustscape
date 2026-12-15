@@ -195,10 +195,15 @@ pub const SUIT_PULSE_DELAY: i32 = 50;
 /// The anonymous pulse's class name.
 pub const SUIT_PULSE_CLASS: &str = "content.region.asgarnia.taverley.handlers.ArmourSuitNPC$1";
 
+pub mod dialogues;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
     /// A NullPointerException.
     Null,
+    /// An ArrayIndexOutOfBoundsException (a dialogue opened with no
+    /// arguments).
+    Index,
     /// A failure of the binding, not of the original.
     Binding(String),
 }

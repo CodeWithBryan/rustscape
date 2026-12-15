@@ -311,3 +311,221 @@ pub(super) async fn shantay_pass_scenario(address: std::net::SocketAddr, saves: 
     assert_eq!(c.position(), [3305, 3117, 0], "still north of the gate");
     c.writer.close(1000, "logout").await.unwrap();
 }
+
+const GATE_GUARD: i32 = 837;
+const DESERT_GUARD: i32 = 838;
+
+async fn wait_shown(c: &mut Client, from: usize, what: &str) {
+    let what = what.to_owned();
+    c.until_pinging(Duration::from_secs(30), &what.clone(), move |c| {
+        shown(c, from).contains(&what)
+    })
+    .await;
+}
+
+/// Talk-to on the nearest `npc` until `then` is shown.
+async fn talk_to(c: &mut Client, npc: i32, then: &str) {
+    let found = nearest_npcs(c, &[npc]);
+    let (index, _) = *found.first().expect("the npc in view");
+    let from = c.texts.len();
+    c.send(npc_option1(index as i32)).await;
+    wait_shown(c, from, then).await;
+}
+
+/// Continue on the chatbox showing `line` until `then` is shown.
+async fn next(c: &mut Client, line: &str, then: &str) {
+    let from = c.texts.len();
+    let frame = super::skill_items::continue_after(c, line);
+    c.send(frame).await;
+    wait_shown(c, from, then).await;
+}
+
+/// Option `button` of the options interface `iface` until `then` is shown.
+async fn choose(c: &mut Client, iface: i32, button: i32, then: &str) {
+    let from = c.texts.len();
+    c.send(continue_option(iface, button)).await;
+    wait_shown(c, from, then).await;
+}
+
+/// ShantayDialogue and ShantayGuard (`shantaydialogue`,
+/// docs/region-access.md), played through the chatbox:
+///
+/// - `shantaytalk` (ten coins) buys a pass in Shantay's talk ("I want to
+///   buy a Shantay pass for 5 gold coins."), then answers "What is this
+///   place?" with "I am definitely an outlaw": arrested, put in the jail
+///   (3298,3123) by the three-tick pulse with the fine asked, and pays it
+///   ("Yes, okay.").
+/// - `shantayguard` (with a pass) asks the desert guard 838 to go into the
+///   desert: the pass handed over, walked to 3303,3117 and through two
+///   tiles south (handleShantayPass). The gate guard 837 sends them to
+///   Shantay.
+pub(super) async fn shantay_dialogue_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "shantaytalk",
+        [3303, 3122, 0],
+        &[(0, COINS, 10)],
+        &[],
+        |_| {},
+    );
+    let mut c = enter_welcomed(address, "shantaytalk", 1).await;
+
+    // The pass bought in the talk.
+    talk_to(&mut c, SHANTAY, "Hello effendi, I am Shantay.").await;
+    next(&mut c, "Hello effendi", "I see you're new.").await;
+    next(&mut c, "I see you're new.", "Irena").await;
+    next(&mut c, "Irena", "I want to buy a Shantay pass").await;
+    choose(
+        &mut c,
+        232,
+        5,
+        "I want to buy a Shantay pass for 5 gold coins.",
+    )
+    .await;
+    next(
+        &mut c,
+        "I want to buy a Shantay pass for 5 gold coins.",
+        "You purchase a Shantay Pass.",
+    )
+    .await;
+    assert_eq!(inventory_amount(&c, PASS), 1, "the pass bought");
+    assert_eq!(inventory_amount(&c, COINS), 5, "five coins paid");
+    c.send(super::skill_items::continue_after(
+        &c,
+        "You purchase a Shantay Pass.",
+    ))
+    .await;
+    c.pump(Duration::from_millis(1200)).await;
+    eprintln!("shantaytalk: pass bought");
+
+    // The outlaw: arrested and jailed, then the fine paid.
+    talk_to(&mut c, SHANTAY, "Hello effendi, I am Shantay.").await;
+    next(&mut c, "Hello effendi", "I see you're new.").await;
+    next(&mut c, "I see you're new.", "Irena").await;
+    next(&mut c, "Irena", "What is this place?").await;
+    choose(&mut c, 232, 2, "What is this place?").await;
+    next(
+        &mut c,
+        "What is this place?",
+        "This is the pass of Shantay.",
+    )
+    .await;
+    next(
+        &mut c,
+        "This is the pass of Shantay.",
+        "Which would you say you were?",
+    )
+    .await;
+    next(
+        &mut c,
+        "Which would you say you were?",
+        "I am definitely an outlaw",
+    )
+    .await;
+    choose(&mut c, 230, 2, "I am definitely an outlaw, prepare to die.").await;
+    next(&mut c, "prepare to die.", "Ha, very funny").await;
+    next(&mut c, "Ha, very funny", "Guards arrest him!").await;
+    let from = c.texts.len();
+    let messages = c.messages.len();
+    c.send(super::skill_items::continue_after(&c, "Guards arrest him!"))
+        .await;
+    c.until_pinging(Duration::from_secs(30), "jailed", |c| {
+        c.position() == [3298, 3123, 0] && shown(c, from).contains("You'll have to stay in there")
+    })
+    .await;
+    assert!(
+        said(
+            &c,
+            messages,
+            "The guards arrest you and place you in the jail."
+        ),
+        "the arrest message"
+    );
+    eprintln!("shantaytalk: jailed ({:?})", c.position());
+    next(
+        &mut c,
+        "You'll have to stay in there",
+        "No thanks, you're not having my money.",
+    )
+    .await;
+    choose(&mut c, 228, 2, "Yes, okay.").await;
+    let messages = c.messages.len();
+    next(
+        &mut c,
+        "Yes, okay.",
+        "Great, Effendi, now please try to keep the peace.",
+    )
+    .await;
+    assert!(
+        said(&c, messages, "Shantay unlocks the door to the cell."),
+        "the cell unlocked"
+    );
+    assert_eq!(inventory_amount(&c, COINS), 0, "the fine paid");
+    eprintln!("shantaytalk: fine paid");
+    c.writer.close(1000, "logout").await.unwrap();
+
+    // The desert guard takes the pass and walks the player through.
+    write_spell_save(
+        &players,
+        "shantayguard",
+        [3304, 3119, 0],
+        &[(0, PASS, 1)],
+        &[],
+        |_| {},
+    );
+    let mut g = enter_welcomed(address, "shantayguard", 1).await;
+    talk_to(&mut g, GATE_GUARD, "Go talk to Shantay.").await;
+    next(
+        &mut g,
+        "Go talk to Shantay.",
+        "The guard seems quite bad tempered",
+    )
+    .await;
+    g.send(super::skill_items::continue_after(
+        &g,
+        "The guard seems quite bad tempered",
+    ))
+    .await;
+    g.pump(Duration::from_millis(1200)).await;
+    talk_to(&mut g, DESERT_GUARD, "Hello there!").await;
+    next(&mut g, "Hello there!", "What can I do for you?").await;
+    next(
+        &mut g,
+        "What can I do for you?",
+        "I'd like to go into the desert please.",
+    )
+    .await;
+    choose(&mut g, 228, 2, "I'd like to go into the desert please.").await;
+    next(
+        &mut g,
+        "I'd like to go into the desert please.",
+        "Of course!",
+    )
+    .await;
+    next(&mut g, "Of course!", "Can I see your Desert Pass please?").await;
+    next(
+        &mut g,
+        "Can I see your Desert Pass please?",
+        "You hand over a Shantay Pass.",
+    )
+    .await;
+    next(
+        &mut g,
+        "You hand over a Shantay Pass.",
+        "Sure, here you go!",
+    )
+    .await;
+    g.send(super::skill_items::continue_after(&g, "Sure, here you go!"))
+        .await;
+    g.until_pinging(Duration::from_secs(40), "through the gate", |c| {
+        c.position() == [3303, 3115, 0]
+    })
+    .await;
+    assert_eq!(inventory_amount(&g, PASS), 0, "the pass handed over");
+    eprintln!("shantayguard: through ({:?})", g.position());
+    g.writer.close(1000, "logout").await.unwrap();
+}

@@ -1,0 +1,16 @@
+# Bogrog (BogrogPlugin's BogrogDialogue, docs/summoning.md "Bogrog's pouch swap"):
+# below Summoning 21 every option is refused with the level message; at 21 the
+# talk opens his shop or the item select (12).
+[[target]]
+npc = 4472
+at = [2524, 3054, 0]
+label = "Summoning 21"
+skills = [[23, 21]]
+inventory = [[0, 12047, 1]]
+reach = ["Are you interested in buying pouch pouches or scrolls?"]
+
+[[target]]
+npc = 4472
+at = [2524, 3054, 0]
+label = "Summoning 20"
+skills = [[23, 20]]

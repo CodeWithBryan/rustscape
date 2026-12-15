@@ -25,13 +25,16 @@ def census(out):
     return dict(sorted(kinds.items()))
 
 
-def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=(), items=None):
+def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=(), items=None,
+          found=None):
     out = dict(objects=dict(objects or {}), player=list(player or WEST), attributes=dict(attributes or {}),
                attacking=list(attacking or []), inCombat=list(in_combat or []), levels=dict(levels or {}))
     if items is not None:
         out["items"] = {str(k): v for k, v in items.items()}
     for lock in locks:
         out[lock] = True
+    if found is not None:
+        out["found"] = list(found)
     return out
 
 
@@ -221,4 +224,89 @@ def requests():
         for side, player in [("north", north), ("south", south), ("line", line)]:
             case(f"shantay-destination-{node}-{side}", shantay + [dict(op="destination", node=node, at=list(at), player=list(player),
                                                                        **{"class": SHANTAY})])
+    shantay_dialogues(case)
     return cases
+
+
+SHANTAY_DIALOGUE = "content.region.desert.dialogue.ShantayDialogue"
+SHANTAY_GUARD = "content.region.desert.dialogue.ShantayGuard"
+
+
+def shantay_dialogues(case):
+    """ShantayDialogue (836) and ShantayGuard (837, 838): every stage and button, opened as Talk-to (the NPC), as the
+    jail door and the 565 "proceed" open them ((null, true)), with a null or other first argument, and with none."""
+    def opened(cls, args, player=(3304, 3122, 0)):
+        return dict(op="dialogue", args=list(args), player=list(player), **{"class": cls})
+
+    def talk(*buttons, player=None):
+        out = []
+        for b in buttons:
+            op = dict(op="talk", button=b)
+            if player is not None:
+                op["player"] = list(player)
+            out.append(op)
+        return out
+
+    def pulse(player=None):
+        op = dict(op="pulse", index=0)
+        if player is not None:
+            op["player"] = list(player)
+        return op
+
+    for cls in (SHANTAY_DIALOGUE, SHANTAY_GUARD):
+        name = cls.rsplit(".", 1)[1]
+        case(f"{name}-ids", [dict(op="ids", **{"class": cls})])
+        case(f"{name}-no-args", [opened(cls, [])])
+    # ShantayDialogue from Talk-to: the greeting, the four options (and a fifth button), each branch to its end.
+    s = SHANTAY_DIALOGUE
+    greet = [opened(s, ["npc:836"])] + talk(1, 1, 1)
+    case("shantay-talk-options-5", greet + talk(5, 1))
+    case("shantay-talk-place-outlaw-no-pulse", greet + talk(1, 1, 1, 1, 1, 1, 1, 1))
+    for coins in (0, 5, 10):
+        case(f"shantay-talk-outlaw-jail-pay-{coins}", greet + talk(1, 1, 1, 1, 1, 1, 1, 1) + [pulse()] + talk(1, 1, 1, 1, 1),
+             items={995: coins} if coins else {})
+        case(f"shantay-talk-outlaw-refuse-then-pay-{coins}",
+             greet + talk(1, 1, 1, 1, 1, 1, 1, 1) + [pulse()] + talk(1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+             items={995: coins} if coins else {})
+    case("shantay-talk-outlaw-prison", greet + talk(1, 1, 1, 1, 1, 1, 1, 1) + [pulse()] + talk(1, 2, 1, 1, 1, 2, 1, 1, 1))
+    case("shantay-talk-outlaw-other-buttons", greet + talk(1, 1, 1, 1, 1, 1, 1, 1) + [pulse()] + talk(1, 3, 1, 1) + talk(1, 2, 1, 1, 1, 4))
+    case("shantay-talk-place-other-button", greet + talk(1, 1, 1, 4, 1))
+    case("shantay-talk-inexperienced", greet + talk(1, 1, 1, 1, 2, 1, 1, 1, 1))
+    case("shantay-talk-adventurer", greet + talk(1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1))
+    case("shantay-talk-shop", greet + talk(2, 1, 1, 1))
+    case("shantay-talk-going", greet + talk(3, 1, 1, 1))
+    for coins in (0, 4, 5, 10):
+        case(f"shantay-talk-pass-{coins}", greet + talk(4, 1, 1, 1), items={995: coins} if coins else {})
+    case("shantay-talk-pass-with-pass", greet + talk(4, 1, 1), items={995: 5, 1854: 1})
+    # A null first argument: the shop's npc.openShop throws; true as the first argument.
+    case("shantay-null-npc-shop", [opened(s, [None])] + talk(1, 1, 1, 2, 1, 1))
+    case("shantay-other-arg", [opened(s, [True])] + talk(1, 1, 1, 3, 1))
+    # The jail door's (null, true): the fine.
+    jail = (3299, 3123, 0)
+    for coins in (0, 5):
+        case(f"shantay-jail-pay-{coins}", [opened(s, [None, True], jail)] + talk(1, 1, 1, 1), items={995: coins} if coins else {},
+             attributes={"shantay-jail": True})
+        case(f"shantay-jail-refuse-pay-{coins}", [opened(s, [None, True], jail)] + talk(1, 2, 1, 1, 1, 1, 1, 1, 1, 1),
+             items={995: coins} if coins else {}, attributes={"shantay-jail": True})
+    case("shantay-jail-prison", [opened(s, [None, True], jail)] + talk(1, 2, 1, 1, 1, 2, 1, 1, 1),
+         attributes={"shantay-jail": True})
+    case("shantay-two-npc-args", [opened(s, ["npc:836", True])] + talk(1, 1, 1))
+    # ShantayGuard: the guard 838 (Hello), the gate guard 837 and a null NPC (go talk to Shantay), (null, true).
+    g = SHANTAY_GUARD
+    north = (3304, 3117, 0)
+    for npc in ("npc:837", None, True):
+        case(f"guard-busy-{npc}", [opened(g, [npc], north)] + talk(1, 1, 1))
+    case("guard-nothing", [opened(g, ["npc:838"], north)] + talk(1, 1, 2, 1))
+    case("guard-other-button", [opened(g, ["npc:838"], north)] + talk(1, 1, 3, 1))
+    for found in ([838], []):
+        case(f"guard-no-pass-found-{len(found)}", [opened(g, ["npc:838"], north)] + talk(1, 1, 1, 1, 1, 1),
+             found=found)
+    for name, player, dest in [("west", (3303, 3119, 0), (3303, 3117, 0)), ("y-3304", (3305, 3304, 0), (3305, 3117, 0))]:
+        case(f"guard-pass-{name}", [opened(g, ["npc:838"], player)] + talk(1, 1, 1, 1, 1, 1, 1) + talk(1, player=player)
+             + [pulse(player), pulse(dest), pulse((dest[0], dest[1] + 1, 0))], items={1854: 1})
+    case("guard-pass-taken-before", [opened(g, ["npc:838"], north)] + talk(1, 1, 1, 1) + [dict(op="talk", button=1)]
+         + talk(1, 1, 1), items={1854: 1})
+    for name, items in [("pass", {1854: 1}), ("none", {})]:
+        case(f"guard-proceed-{name}", [opened(g, [None, True], north)] + talk(1, 1, 1, 1), items=items)
+    case("guard-proceed-south", [opened(g, [None, True], (3303, 3115, 0))] + talk(1, 1, 1) + [pulse((3303, 3117, 0))],
+         items={1854: 1})

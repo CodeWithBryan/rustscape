@@ -2019,7 +2019,8 @@ reach with `dev = false`.
   GETrapdoorDialogue and KeldagrimCartMethods are not ported), and
   ShantayPassPlugin (the gates, the chest, the jail door, the guard's
   "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
-  (ShantayDialogue and ShantayGuard are not ported: refused by name).
+  and ShantayDialogue/ShantayGuard as native dialogue plugins (the pass
+  sale, the jail and its fine, the guard's pass check and walk).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick

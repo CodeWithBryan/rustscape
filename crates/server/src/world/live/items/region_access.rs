@@ -45,11 +45,14 @@
 //!   content NPC handlers (super::super::ported::npc_options), reaching
 //!   [`Live::region_access_npc_option`]; ShantayComponentPlugin is
 //!   [`ShantayComponent`] on 565; the dialogues they open go through the
-//!   live interpreter (ShantayDialogue and ShantayGuard are not ported).
+//!   live interpreter. ShantayDialogue and ShantayGuard are [`ShantayTalk`]
+//!   native dialogue plugins; their jail and pass pulses are player pulses.
 //!
 //! The binding has no JVM corpus of its own.
 use super::{super::host::Live, P, doors::Opener};
 use crate::world::content::{everyday::Container as Holding, lumbridge::tutors};
+use crate::world::dialogue::{self as dlg, Plugin, PluginBody};
+use crate::world::region_access::dialogues::{self as dl, TalkHost};
 use crate::world::region_access::{DialogueArgs, DitchHost, ShantayHost};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -63,6 +66,7 @@ use crate::{
 };
 use rs09_game_core::direction::Direction;
 use std::collections::BTreeSet;
+use std::sync::Mutex;
 
 /// A class's handler object on the scenery definitions.
 #[derive(Clone, Copy, Debug)]
@@ -102,6 +106,10 @@ impl crate::world::component_objects::NativeObject for ShantayComponent {}
 pub enum AccessPulse {
     Suit(P),
     Charge(doors::Handle),
+    /// ShantayDialogue's jail pulse: its player and the dialogue.
+    Jail(P, Plugin<Live>),
+    /// ShantayGuard's walk pulse: its player and the destination.
+    Pass(P, [i32; 3]),
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -126,6 +134,8 @@ struct Access<'a> {
     door: Option<doors::Handle>,
     /// The NPC of an NPC option (ShantayPassPlugin's "bribe").
     npc: Option<P>,
+    /// The ShantayDialogue or ShantayGuard being handled.
+    plugin: Option<Plugin<Live>>,
 }
 
 impl Access<'_> {
@@ -756,6 +766,16 @@ impl Live {
                 ShantayComponent,
             ));
         }
+        // ShantayDialogue and ShantayGuard: ClassScanner.definePlugin, init()
+        // under their ids.
+        for which in [dl::Which::Shantay, dl::Which::Guard] {
+            if scanned.contains(&which.class_name()) {
+                let registry = self.round.talk.registry.clone();
+                Plugin::prototype(ShantayTalk::new(which))
+                    .init(self, &registry)
+                    .map_err(|e| format!("{}: {e:?}", which.class_name()))?;
+            }
+        }
         // GnomeStrongholdLadderListener: PluginInteractionManager.register(this, OBJECT).
         self.walk.gnome_ladders = scanned.contains(&ra::LADDER_CLASS);
         for class in Class::ALL {
@@ -796,6 +816,7 @@ impl Live {
             p: Some(player.clone()),
             door: Some(object.clone()),
             npc: None,
+            plugin: None,
         };
         let handled = ra::handle(&mut host, class, &mut suits, &node, option);
         self.round.access.suits = suits;
@@ -820,6 +841,7 @@ impl Live {
             p: None,
             door: None,
             npc: None,
+            plugin: None,
         };
         ra::suit_clear(&mut host, npc).map_err(|e| format!("{e:?}"))
     }
@@ -841,8 +863,52 @@ impl Live {
                     p: None,
                     door: None,
                     npc: None,
+                    plugin: None,
                 };
                 ra::suit_pulse(&mut host, &npc)
+            }
+            AccessPulse::Jail(p, plugin) => {
+                if !self.inner.players.contains_key(&p.node()) {
+                    Ok(true)
+                } else {
+                    let body = plugin.body::<ShantayTalk>().ok_or(Error::Null);
+                    match body {
+                        Err(e) => Err(e),
+                        Ok(body) => {
+                            let mut talk = body.talk.lock().map(|t| t.clone()).unwrap_or_default();
+                            let mut host = Access {
+                                live: self,
+                                p: Some(p.clone()),
+                                door: None,
+                                npc: plugin.npc(),
+                                plugin: Some(plugin.clone()),
+                            };
+                            let done = dl::jail_pulse(&mut host, &mut talk);
+                            plugin.set_stage(talk.stage);
+                            if let Ok(mut kept) = body.talk.lock() {
+                                *kept = talk;
+                            }
+                            self.inner.drain(&p);
+                            done
+                        }
+                    }
+                }
+            }
+            AccessPulse::Pass(p, dest) => {
+                if !self.inner.players.contains_key(&p.node()) {
+                    Ok(true)
+                } else {
+                    let mut host = Access {
+                        live: self,
+                        p: Some(p.clone()),
+                        door: None,
+                        npc: None,
+                        plugin: None,
+                    };
+                    let done = dl::pass_pulse(&mut host, dest);
+                    self.inner.drain(&p);
+                    done
+                }
             }
             AccessPulse::Charge(door) => {
                 let node = node_of(&door);
@@ -851,6 +917,7 @@ impl Live {
                     p: None,
                     door: Some(door),
                     npc: None,
+                    plugin: None,
                 };
                 ra::charge_pulse(&mut host, &node)
             }
@@ -1007,6 +1074,7 @@ impl Live {
             p: Some(p.clone()),
             door: Some(handle),
             npc: None,
+            plugin: None,
         };
         let result = ra::ditch_jump(&mut host, &ditch);
         self.inner.drain(&p);
@@ -1020,6 +1088,7 @@ impl Live {
             p: Some(p.clone()),
             door: None,
             npc: None,
+            plugin: None,
         };
         let handled = ra::warning_button(&mut host, button);
         self.inner.drain(p);
@@ -1061,6 +1130,7 @@ impl Live {
             p: Some(p.clone()),
             door: None,
             npc: Some(npc.clone()),
+            plugin: None,
         };
         let handled = ra::handle(&mut host, class, &mut suits, &node, option);
         self.round.access.suits = suits;
@@ -1075,9 +1145,217 @@ impl Live {
             p: Some(p.clone()),
             door: None,
             npc: None,
+            plugin: None,
         };
         let handled = ra::shantay_button(&mut host, button);
         self.inner.drain(p);
         handled
+    }
+}
+
+impl TalkHost for Access<'_> {
+    fn send_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        let p = self.player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let sent =
+            interpreter.send_options(self.live, Some(dlg::text(title)), &Self::texts(options));
+        self.sent(sent)
+    }
+    fn end(&mut self) -> Result<()> {
+        // DialoguePlugin.end(): interpreter.close().
+        let p = self.player()?;
+        let ended = match self.plugin.clone() {
+            Some(plugin) => plugin.end(self.live).map_err(fail),
+            None => {
+                let interpreter = self.live.interpreter_of(&p);
+                interpreter.close(self.live).map(drop).map_err(fail)
+            }
+        };
+        self.live.inner.drain(&p);
+        ended
+    }
+    fn close(&mut self) -> Result<()> {
+        // DialoguePlugin.close(): the chatbox closed, 137 opened, finished.
+        let p = self.player()?;
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        let closed = plugin.close(self.live).map(drop).map_err(fail);
+        self.live.inner.drain(&p);
+        closed
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        let p = self.player()?;
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&p.0).map_err(fail)?;
+        locks
+            .lock(ticks, state, &mut crate::world::action_locks::Clock)
+            .map_err(fail)
+    }
+    fn lock_forever(&mut self) -> Result<()> {
+        let p = self.player()?;
+        let state = &mut self.live.inner.state;
+        let locks = state.locks(&p.0).map_err(fail)?;
+        locks
+            .lock_forever(state, &mut crate::world::action_locks::Clock)
+            .map_err(fail)
+    }
+    fn unlock(&mut self) -> Result<()> {
+        let p = self.player()?;
+        let locks = self.live.inner.state.locks(&p.0).map_err(fail)?;
+        locks.unlock();
+        Ok(())
+    }
+    fn open_shop(&mut self, _: i32) -> Result<()> {
+        // npc.openShop(player) of the dialogue's NPC.
+        let p = self.player()?;
+        let npc = self.npc.clone().ok_or(Error::Null)?;
+        let opened = self.live.npc_open_shop(&npc, &p).map(drop).map_err(fail);
+        self.live.inner.drain(&p);
+        opened
+    }
+    fn find_npc(&mut self, id: i32) -> Result<Option<i32>> {
+        // Repository.findNPC(id): the first registered NPC of the id.
+        Ok(self
+            .live
+            .inner
+            .npcs
+            .rows
+            .values()
+            .any(|row| row.id == id)
+            .then_some(id))
+    }
+    fn submit_jail_pulse(&mut self) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(3, player) {..}).
+        let p = self.player()?;
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        self.submit_player_pulse(
+            &p,
+            dl::JAIL_PULSE_DELAY,
+            dl::JAIL_PULSE_CLASS,
+            AccessPulse::Jail(p.clone(), plugin),
+        )
+    }
+    fn submit_pass_pulse(&mut self, dest: [i32; 3]) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(1, player) {..}).
+        let p = self.player()?;
+        self.submit_player_pulse(
+            &p,
+            dl::PASS_PULSE_DELAY,
+            dl::PASS_PULSE_CLASS,
+            AccessPulse::Pass(p.clone(), dest),
+        )
+    }
+}
+
+impl Access<'_> {
+    /// A world pulse with the player as its node check.
+    fn submit_player_pulse(
+        &mut self,
+        p: &P,
+        delay: i32,
+        class: &str,
+        owner: AccessPulse,
+    ) -> Result<()> {
+        let handle = Shared::new(pulses::Pulse::new(
+            delay,
+            Some(Shared::new(vec![Some(p.node())])),
+            pulses::Class::Other,
+            class.to_owned(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        self.live.round.access.pulses.push((handle, owner));
+        Ok(())
+    }
+}
+
+/// ShantayDialogue or ShantayGuard as a native DialoguePlugin: its fields
+/// between screens.
+pub struct ShantayTalk {
+    which: dl::Which,
+    talk: Mutex<dl::Talk>,
+}
+impl ShantayTalk {
+    fn new(which: dl::Which) -> Self {
+        Self {
+            which,
+            talk: Mutex::new(dl::Talk::default()),
+        }
+    }
+    fn run(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        f: impl FnOnce(&mut Access<'_>, &mut dl::Talk) -> Result<bool>,
+    ) -> dlg::Result<bool> {
+        let player = P(this.player().ok_or(dlg::Error::Null)?);
+        let mut talk = self.talk.lock().map_err(|_| dlg::Error::Null)?.clone();
+        let mut h = Access {
+            live: host,
+            p: Some(player.clone()),
+            door: None,
+            npc: this.npc(),
+            plugin: Some(this.clone()),
+        };
+        let result = f(&mut h, &mut talk);
+        host.inner.drain(&player);
+        this.set_stage(talk.stage);
+        *self.talk.lock().map_err(|_| dlg::Error::Null)? = talk;
+        result.map_err(|e| match e {
+            Error::Null => dlg::Error::Null,
+            Error::Index => dlg::Error::Index,
+            Error::Binding(t) => dlg::Error::Binding(format!("{}: {t}", self.which.class_name())),
+        })
+    }
+}
+impl PluginBody<Live> for ShantayTalk {
+    fn class_name(&self) -> &str {
+        self.which.class_name()
+    }
+    fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> dlg::Result<Vec<i32>> {
+        Ok(self.which.ids().to_vec())
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _: &Plugin<Live>,
+        player: Option<dlg::NodeHandle>,
+    ) -> dlg::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, ShantayTalk::new(self.which)).map(Some)
+    }
+    fn open(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        args: &[dlg::Arg<Live>],
+    ) -> dlg::Result<bool> {
+        let args: Vec<dl::Arg> = args
+            .iter()
+            .map(|a| match a {
+                dlg::Arg::Npc(n) => {
+                    this.set_npc(Some(n.clone()));
+                    dl::Arg::Npc(host.inner.npcs.rows.get(&n.node()).map_or(-1, |r| r.id))
+                }
+                dlg::Arg::Null => dl::Arg::Null,
+                _ => dl::Arg::Other,
+            })
+            .collect();
+        let which = self.which;
+        self.run(host, this, |h, talk| dl::open(h, which, talk, &args))
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: i32,
+        button: i32,
+    ) -> dlg::Result<bool> {
+        let which = self.which;
+        self.run(host, this, |h, talk| dl::handle(h, which, talk, button))
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
     }
 }

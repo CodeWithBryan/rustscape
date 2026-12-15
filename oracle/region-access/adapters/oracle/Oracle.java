@@ -19,6 +19,8 @@ public final class Oracle {
     private static final Player PLAYER = new Player();
     private static final Map<String, OptionHandler> HANDLERS = new HashMap<>();
     private static final Map<String, core.game.interaction.PluginInteraction> INTERACTIONS = new HashMap<>();
+    /** The dialogue the case opened (ClassScanner's prototype's newInstance(player)). */
+    private static core.game.dialogue.DialoguePlugin dialogue;
 
     public static void main(String[] args) throws Throwable {
         JSONParser parser = new JSONParser();
@@ -58,6 +60,7 @@ public final class Oracle {
     private static void reset() throws Throwable {
         HANDLERS.clear();
         INTERACTIONS.clear();
+        dialogue = null;
         SCENERIES.clear();
         W.npcs.clear();
         W.pulses.clear();
@@ -128,8 +131,44 @@ public final class Oracle {
                 Location at = HANDLERS.get((String) op.get("class")).getDestination(PLAYER, scenery(op));
                 return at == null ? null : W.tile(at);
             }
+            case "ids": {
+                // ClassScanner.definePlugin: the prototype's getIds (DialogueInterpreter.add).
+                core.game.dialogue.DialoguePlugin proto = (core.game.dialogue.DialoguePlugin) Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
+                JSONArray ids = new JSONArray();
+                for (int id : proto.getIds()) ids.add(id);
+                return ids;
+            }
+            case "dialogue": {
+                // DialogueInterpreter.open(id, args...): the prototype's newInstance(player), then open(args).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                core.game.dialogue.DialoguePlugin proto = (core.game.dialogue.DialoguePlugin) Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
+                dialogue = proto.newInstance(PLAYER);
+                JSONArray given = (JSONArray) op.get("args");
+                Object[] args = new Object[given.size()];
+                for (int i = 0; i < args.length; i++) {
+                    Object a = given.get(i);
+                    if (a instanceof String && ((String) a).startsWith("npc:")) {
+                        args[i] = new core.game.node.entity.npc.NPC(Integer.parseInt(((String) a).substring(4)), Location.create(0, 0, 0));
+                    } else {
+                        args[i] = a;
+                    }
+                }
+                JSONArray out = new JSONArray();
+                out.add(dialogue.open(args));
+                out.add(dialogue.stage);
+                return out;
+            }
+            case "talk": {
+                // The interpreter's handle(interfaceId, buttonId) of the open dialogue.
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                JSONArray out = new JSONArray();
+                out.add(dialogue.handle(0, ((Number) op.get("button")).intValue()));
+                out.add(dialogue.stage);
+                return out;
+            }
             case "pulse":
                 // The submitted pulse's body (Pulse.update's delay and node checks are the core's).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
                 return W.pulses.get(((Number) op.get("index")).intValue()).pulse();
             case "clear":
                 W.npcs.get(((Number) op.get("index")).intValue()).clear();

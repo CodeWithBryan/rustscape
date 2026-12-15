@@ -37,6 +37,8 @@ UNMODIFIED = [
     "content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt",
     "content/region/desert/handlers/ShantayPassPlugin.java",
     "content/region/desert/handlers/ShantayOptionPlugin.java",
+    "content/region/desert/dialogue/ShantayDialogue.java",
+    "content/region/desert/dialogue/ShantayGuard.java",
     "core/game/dialogue/FacialExpression.java",
     "core/tools/TickUtils.kt",
     "core/api/Container.kt",
@@ -93,6 +95,7 @@ OBSERVED = [
     "core/game/world/map/path/Pathfinder.java",
     "core/game/world/map/path/Path.java",
     "core/game/world/update/flag/context/Animation.java",
+    "core/game/world/repository/Repository.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8",
              "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
@@ -128,8 +131,13 @@ SCOPE = (
     "the case's declared items, the bank's open, DialogueInterpreter's open, sendDialogue, sendDialogues (recorded at "
     "the overload every other reaches) and sendItemMessage, InterfaceManager.open, and ContentAPI's handleDoor, "
     "sendMessage, sendNPCDialogue (whole messages: splitLines is not covered) and forceMove as recording adapters; "
-    "inInventory and removeItem keep their bodies for the inventory. The dialogues they open (ShantayDialogue 836, "
-    "ShantayGuard 838) are not driven. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
+    "inInventory and removeItem keep their bodies for the inventory. The dialogues they open, ShantayDialogue (836) and "
+    "ShantayGuard (837, 838), are compiled unchanged and driven as the interpreter does: the prototype's getIds, "
+    "newInstance(player) and open(args) (an NPC, null, true or none), then handle(0, button) per step, with the "
+    "stage after each; DialoguePlugin's end and close, player(...) (through the interpreter), sendOptions, "
+    "NPC.openShop, Player.lock/unlock, Repository.findNPC (the case's \"found\" ids) and the world pulser's submit "
+    "are recording adapters, and the submitted jail and walk pulses' bodies are run by index with the player where "
+    "the operation says. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
     "each in registration order."
 )
 

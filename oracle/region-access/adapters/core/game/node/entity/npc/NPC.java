@@ -33,6 +33,7 @@ public class NPC extends Entity {
     @Override public Location getLocation() { return location; }
     @Override public boolean isActive() { W.emit("isActive", index); return active; }
     public Properties getProperties() { return properties; }
+    public void openShop(core.game.node.entity.player.Player player) { W.emit("openShop", id); }
     public void init() { W.emit("init", index); }
     public void clear() { W.emit("clear", index); active = false; }
     public void setRespawn(boolean respawn) { W.emit("setRespawn", index, respawn); }
