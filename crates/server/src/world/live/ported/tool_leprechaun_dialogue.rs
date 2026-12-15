@@ -10,13 +10,14 @@ use crate::world::{
 };
 
 impl tool_leprechaun_dialogue::Host for Live {
-    fn vinesweeper_teleport(&mut self, p: &P, npc: &NodeHandle) -> Result<()> {
+    // The library calls `teleport(npc, player)`: the leprechaun first.
+    fn vinesweeper_teleport(&mut self, npc: &P, player: &NodeHandle) -> Result<()> {
         if !self.walk.vinesweeper.installed {
             return Err(refused(
                 "Vinesweeper.VinesweeperTeleport.teleport (the Vinesweeper minigame: Winkin's Farm)",
             ));
         }
-        self.vinesweeper_teleport(p, npc.node)
+        self.vinesweeper_teleport(&P(player.clone()), npc.node())
             .map_err(|e| crate::world::dialogue::Error::Binding(format!("{e:?}")))
     }
 }

@@ -83,6 +83,15 @@ live_world `vinesweeper` plays it end to end:
 The seeds are shuffled at boot, so steps 4 and 5 accept either outcome and
 check the points of the outcome that happened.
 
+Dialogue explorer: `crates/headless/explore/vinesweeper.toml` (Blinkin and
+Mrs. Winkin on Talk-to: with the ten stored flags, and with none, with 5000
+coins and with none; 6 targets, 43 paths, all ok). The tool leprechauns'
+targets (`tool-leprechaun*-dialogue.toml`) now take the farm trip through
+this binding: all ok. The explorer found the leprechaun dialogue's farm
+option passing the leprechaun as the player (a panic on the player slot):
+`ported/tool_leprechaun_dialogue.rs` now passes `teleport(npc, player)` in
+the library's order.
+
 ## Rules for changes
 
 - Run `cargo xtask vinesweeper-oracle --check` (JDK 11) and `cargo test -p

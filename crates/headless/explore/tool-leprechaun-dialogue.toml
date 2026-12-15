@@ -1,7 +1,7 @@
 # The tool leprechaun (ToolLeprechaunDialogue, docs/farming.md) by the
 # Falador allotments: the tool store (interface 125), what it stores and what
-# he does with it, "No thanks", and the trip to Winkin's Farm, which the live
-# world refuses by name (the Vinesweeper minigame is not ported).
+# he does with it, "No thanks", and the trip to Winkin's Farm (the Vinesweeper
+# binding's teleport, docs/vinesweeper.md).
 [[target]]
 npc = 3021
 at = [3053, 3302, 0]
