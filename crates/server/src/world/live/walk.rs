@@ -84,6 +84,9 @@ pub struct Walk {
     pub fog_ladders: bool,
     /// Its ClimbPulses on their way to a ladder.
     pub fog_climbs: Vec<super::items::fist_of_guthix::FogClimb>,
+    /// GnomeStrongholdLadderListener is registered with
+    /// PluginInteractionManager (super::items::region_access).
+    pub gnome_ladders: bool,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -281,6 +284,9 @@ pub enum Deferred {
     FogLadder(Node, crate::world::doors::Handle),
     /// A Fist of Guthix ClimbPulse reached its ladder: `pulse()`.
     FogClimb(crate::world::interaction::OptionHandle),
+    /// GnomeStrongholdLadderListener.handle(player, ladder) for a ladder it
+    /// answers, run with the whole world (super::items::region_access).
+    GnomeLadder(Node, crate::world::doors::Handle),
     /// An NPC's `Entity.tick` reached `timers.processTimers()`: run by
     /// `Live::npc_tick_of` right after the walking call returns.
     NpcTimers(Node),
@@ -1325,6 +1331,23 @@ impl player_walk::Services for WalkHost<'_> {
                     let node = super::items::slayer_entrances::node_of(&object);
                     return Ok(crate::world::slayer_entrances::destination(class, &node)
                         .map(|[x, y, z]| doors::Location::new(x, y, z)));
+                }
+                // The region access classes' getDestination
+                // (world::region_access::destination).
+                super::scenery::SceneryPlugin::RegionAccess(class) => {
+                    let node = super::items::region_access::node_of(&object);
+                    let from = match mover {
+                        Some(m) => state
+                            .node_location(m)
+                            .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))?,
+                        None => None,
+                    };
+                    return Ok(crate::world::region_access::destination(
+                        class,
+                        &node,
+                        from.map(|l| l.coordinates()),
+                    )
+                    .map(|[x, y, z]| doors::Location::new(x, y, z)));
                 }
                 // DoorManagingPlugin.getDestination: DoorActionHandler's
                 // side of a wall-shaped scenery, null for any other.

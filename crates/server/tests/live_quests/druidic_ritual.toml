@@ -6,8 +6,11 @@
 # screen, 4 quest points and the Herblore experience. Closing the reward screen runs the quest's
 # close event: Kaqemeex is spawned next to the player and teaches the Herblore lesson. Last, the
 # grimy guam the character carried, refused before the quest (the gather scenario's herb part),
-# is cleaned. The dungeon's suits-of-armour gate (TaverlyDungeonPlugin) is not ported, so the
-# scenario teleports to the cauldron (`goto`, the original's ::tele).
+# is cleaned. The character reaches the cauldron on foot: it climbs down the Taverley dungeon
+# ladder (20987), walks to the gate in front of the cauldron and opens it. In this cache that
+# gate is 31841/31844 (DoorManagingPlugin with its door configurations: both leaves open, 31842
+# and 31845), not the 2143/2144 TaverlyDungeonPlugin registers (docs/region-access.md), so no
+# suit of armour comes to life, as in the original.
 quest = "DRUIDIC_RITUAL"
 npc = 455
 at = [2925, 3482, 0]
@@ -161,7 +164,25 @@ chatbox = 241
 press = "end"
 
 [[step]]
-goto = [2893, 9832, 0]
+goto = [2884, 3398, 0]
+
+[[step]]
+scenery = [20987, 2884, 3397, 1]
+reach = [2884, 9796]
+
+[[step]]
+walk = [2886, 9819]
+
+[[step]]
+walk = [2887, 9830]
+
+[[step]]
+scenery = [31841, 2888, 9830, 1]
+reach = [2888, 9830]
+adds = 31842
+
+[[step]]
+walk = [2890, 9830]
 
 [[step]]
 use = [2132, 0, 2142, 2893, 9831]
@@ -333,3 +354,4 @@ press = "end"
 click = [199, 4]
 message = "You clean the dirt from the guam leaf."
 holds = [[249, 1]]
+
