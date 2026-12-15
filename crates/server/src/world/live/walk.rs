@@ -1332,6 +1332,12 @@ impl player_walk::Services for WalkHost<'_> {
                     return Ok(crate::world::slayer_entrances::destination(class, &node)
                         .map(|[x, y, z]| doors::Location::new(x, y, z)));
                 }
+                // EdgevilleNodePlugin has none (world::dungeon_entrances).
+                super::scenery::SceneryPlugin::DungeonEntrance(class) => {
+                    let node = super::items::dungeon_entrances::node_of(&object);
+                    return Ok(crate::world::dungeon_entrances::destination(class, &node)
+                        .map(|[x, y, z]| doors::Location::new(x, y, z)));
+                }
                 // The region access classes' getDestination
                 // (world::region_access::destination).
                 super::scenery::SceneryPlugin::RegionAccess(class) => {

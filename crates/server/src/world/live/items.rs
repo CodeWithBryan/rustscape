@@ -67,6 +67,7 @@ pub mod decant;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
+pub mod dungeon_entrances;
 pub mod everyday;
 pub mod falconry;
 pub mod farmers;
@@ -2000,6 +2001,18 @@ impl listeners::Context for Ctx<'_> {
         // FiremakingListener's "light" on ground logs (super::firemaking).
         if f.value::<firemaking::LightLogs>().is_some() {
             return self.0.firemaking_light(p, n).map_err(lerr);
+        }
+        // The dungeon entrance listeners (super::dungeon_entrances).
+        if let Some(listen) = f.value::<dungeon_entrances::DungeonListen>() {
+            let lambda = listen.0;
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .dungeon_listen(&player, lambda, object)
+                .map_err(|e| lerr(format!("{e:?}")));
         }
         // ChampionsGuildDoor's "open" (super::guild_doors).
         if f.value::<guild_doors::ChampionsDoor>().is_some() {

@@ -287,6 +287,11 @@ impl Live {
                 let used = used.read().id();
                 Some(self.garden_juice(player, used).map_err(bind))
             }
+            // KalphiteEntranceHandler's rope (super::dungeon_entrances).
+            super::dungeon_entrances::ROPE_HANDLER => Some(
+                self.kalphite_rope_use(player, event)
+                    .map_err(|e| Error::Binding(format!("{e:?}"))),
+            ),
             // CombinationRunePlugin.handle.
             super::runecrafting::COMBINATION_HANDLER => {
                 Some(self.combination_rune_handle(player, event).map_err(bind))

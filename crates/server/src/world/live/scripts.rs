@@ -109,6 +109,12 @@ pub enum Queued {
     Werewolf(crate::world::agility_werewolf::Script),
     /// ContentAPI forceMove's script (StileShortcut's).
     ForceMove(crate::definitions::item::Shared<super::items::agility::ForceMove>),
+    /// A dungeon entrance listener's script (super::items::dungeon_entrances):
+    /// the script and the scenery it captured.
+    Dungeon(
+        crate::world::dungeon_entrances::Queued,
+        crate::world::doors::Handle,
+    ),
     /// A queued lambda of the standard book's listeners
     /// (`world::spells::modern`): home teleport and orb charging.
     ModernSpell(std::sync::Mutex<crate::world::spells::modern::Script>),
@@ -493,6 +499,9 @@ impl Live {
                 }
                 Some(Queued::BoneBury(id, item)) => self.bone_bury_queued(&p, *id, item),
                 Some(Queued::AltarTrap) => self.altar_trap_queued(&p),
+                Some(Queued::Dungeon(script, object)) => {
+                    self.dungeon_script_queued(&p, *script, object, stage)
+                }
                 Some(Queued::DigsiteSteal(loot)) => self.digsite_steal_queued(&p, loot, stage),
                 Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
                 Some(Queued::SteppingStones(dest, offset)) => {

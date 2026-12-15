@@ -2003,6 +2003,16 @@ reach with `dev = false`.
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
   actions (registered; the spade's dig option that would run them,
   SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  The dungeon entrances are installed (`items/dungeon_entrances.rs` over
+  `world/dungeon_entrances.rs`, docs/dungeon-entrances.md; the library is
+  replayed against the JVM corpus `fixtures/dungeon-entrances`, the live
+  binding by live_world `edgeville`, `varrockmanhole`, `swampcaves`,
+  `taverleygate`, `kalphite`, `sanibochpay` and `karamja`): EdgevilleNodePlugin's
+  handlers, the wilderness warning 382 (its ditch refused by name),
+  VarrockInteractionListener, LumbridgeSwampHoleListener and
+  TaverleyDungeonListeners as listeners, KalphiteEntranceHandler (its rope
+  UseWithHandler, climbs and teleport pulse), SanibochPlugin's "pay" and
+  KaramjaListeners (the palm tree's script queued on the player).
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed
   against the JVM corpus `fixtures/region-access`, the live binding is

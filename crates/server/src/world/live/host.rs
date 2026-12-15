@@ -2059,6 +2059,11 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.access_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // KalphiteEntranceHandler's teleport pulse
+            // (super::items::dungeon_entrances).
+            if let Some(result) = self.dungeon_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The Warriors' Guild's pulses (super::items::warriors_guild).
             if let Some(result) = self.wg_pulse_body(pulse) {
                 return result.map_err(fail);

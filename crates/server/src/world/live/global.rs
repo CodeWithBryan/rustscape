@@ -2334,6 +2334,15 @@ impl Live {
                         None => Err(Error::Null),
                     }
                 }
+                // EdgevilleNodePlugin's handle(player, node, option).
+                super::scenery::SceneryPlugin::DungeonEntrance(class) => {
+                    match call.target.as_ref() {
+                        Some(object) => self
+                            .dungeon_entrance_handle(&p, class, object, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                        None => Err(Error::Null),
+                    }
+                }
                 // The region access classes' handle(player, node, option).
                 super::scenery::SceneryPlugin::RegionAccess(class) => match call.target.as_ref() {
                     Some(object) => self

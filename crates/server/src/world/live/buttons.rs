@@ -391,6 +391,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .fog_rewards_button(&Self::p(p), b.opcode, b.button)
                 .map_err(interfaces::Error::Binding);
         }
+        // WildernessInterfacePlugin on 382 (super::items::dungeon_entrances).
+        if plugin
+            .value::<super::items::dungeon_entrances::WildernessWarning>()
+            .is_some()
+        {
+            return self
+                .live
+                .wilderness_warning_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // FurClothingInterface on 477 (super::items::skill_items).
         if plugin
             .value::<super::items::skill_items::FurPlugin>()
