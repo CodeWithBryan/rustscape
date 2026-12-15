@@ -198,6 +198,8 @@ pub struct Inner {
     pub quests: std::sync::Arc<crate::world::quests::Registry>,
     /// The test probe of [`super::boot::Options::quest_probe`].
     pub quest_probe: bool,
+    /// [`super::boot::Options::skip_tutorial_login`].
+    pub skip_tutorial_login: bool,
     /// Combat, deaths, NPC masks and prayer ([`super::combat`]).
     pub combat: super::combat::CombatWorld,
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
@@ -934,6 +936,20 @@ impl interfaces::Context for Inner {
         // Quest.finish's reward component (super::quests).
         if let Some(result) = self.quest_reward_close_event(&event, c) {
             return result;
+        }
+        if event
+            .value::<crate::world::component_objects::DesignAccepted>()
+            .is_some()
+        {
+            let p = self.current()?;
+            return self
+                .canonical(&p)
+                .player
+                .attributes()
+                .boolean("char-design:accepted", false)
+                .map_err(|_| {
+                    interfaces::Error::Binding("char-design:accepted of another type".into())
+                });
         }
         if event
             .value::<crate::world::component_objects::Unclosable>()

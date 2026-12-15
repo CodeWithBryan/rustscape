@@ -631,6 +631,9 @@ pub mod timers;
 #[path = "../trade.rs"]
 pub mod trade;
 
+#[path = "../tutorial.rs"]
+pub mod tutorial;
+
 #[path = "../update_masks.rs"]
 pub mod update_masks;
 

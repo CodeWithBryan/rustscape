@@ -238,6 +238,17 @@ impl Live {
     /// logged as ClassScanner's catch does and the scan goes on.
     pub fn install_ported_listeners(&mut self) -> Result<(), String> {
         for name in crate::startup::scan::section("scan.contentInterfaces") {
+            if name == crate::world::content::tutisland::magic_tutor::CLASS {
+                // TutorialMagicTutorDialogue (super::super::tutorial: its
+                // corpus is tests/tutorial.rs, not a content LISTENER).
+                let listener = crate::world::content::tutisland::magic_tutor::listener::<Live>();
+                if let Err(e) = (listener.define_listeners)(self) {
+                    self.inner.log_line(format!(
+                        "Error loading content: TutorialMagicTutorDialogue, {e:?}"
+                    ));
+                }
+                continue;
+            }
             if !content::live_listeners().any(|class| class == name) {
                 continue;
             }

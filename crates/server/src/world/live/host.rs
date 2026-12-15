@@ -1274,6 +1274,15 @@ impl login::Host<P> for Live {
             // ShootingStarPlugin.login (super::items::shooting_star).
             return self.shooting_star_login(p).map_err(login::Error::Exception);
         }
+        if class == crate::world::content::tutisland::LOGIN_CHECK_CLASS
+            && !self.inner.skip_tutorial_login
+        {
+            // TutorialLoginCheck.login (super::tutorial).
+            let checked = crate::world::content::tutisland::login_check(self, &p.0);
+            self.inner.drain(p);
+            return checked
+                .map_err(|e| login::Error::Exception(format!("TutorialLoginCheck.login: {e:?}")));
+        }
         if class == crate::world::jobs::MANAGER_CLASS {
             // JobManager.login (super::items::jobs).
             return self.jobs_login(p).map_err(login::Error::Exception);
@@ -2004,6 +2013,11 @@ impl driver::Host<P> for Live {
             }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).
             if let Some(result) = self.rogues_den_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // TutorialLoginCheck's, TutorialStage's and runTask's pulses
+            // (super::tutorial).
+            if let Some(result) = self.tutorial_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // StallThiefPulse (super::items::stalls).

@@ -42,8 +42,8 @@ Options: `-Port N` (when 43594 is taken), `-Sound` (start with audio on;
 by default the client gets `--mute`, which sets music, effects and ambient
 sound to volume 0 and leaves the saved volumes as they are), `-KeepServer`
 (leave the server running after the client closes), `-ServerOnly` or
-`-NoClient` (no client window; Ctrl+C stops the server), `-TutorialStart`
-(new characters start on Tutorial Island, as shipped), `-Data`, `-Saves`,
+`-NoClient` (no client window; Ctrl+C stops the server), `-LumbridgeStart`
+(new characters start in Lumbridge instead of Tutorial Island), `-Data`, `-Saves`,
 `-Cache`, `-Python PATH`.
 
 The region keys matter: without them the client streams the title screen's
@@ -60,21 +60,28 @@ other players, NPCs, combat, prayer, combat magic and three teleports, ground
 items, equipment, banking at bankers, shops, trading, eating and drinking run;
 quests and most content do not.
 
-**New characters start in Lumbridge** (`3222,3218,0`, the shipped
-`home_location`). The shipped configuration starts them on Tutorial Island
-(`new_player_location = "3094,3107,0"`), but the tutorial is not ported, so
-there is no way off the island in game. The launcher's world folder sets the
-original's own `new_player_location` setting to Lumbridge instead; the
-native login places a brand-new character there (`ServerConstants.START_LOCATION`),
-and no tutorial content is installed to send it back. `-TutorialStart` keeps
-the shipped start. Characters that already exist keep their saved location.
+**New characters start on Tutorial Island** (`3094,3107,0`, the shipped
+`new_player_location`), as the original does. `TutorialLoginCheck` loads
+stage 0 two ticks after the login: the tabs are hidden, the progress bar
+(371) shows and the character design (771) opens; it closes only once the
+design is accepted. Only the way off the island is ported
+(docs/tutorial-island.md): talk to **Skippy** (beside the start, in the
+guide's house), take the skip, then talk to **Terrova** (the magic
+instructor) and leave. The leave sets `tutorial:complete`, sends the
+character to Lumbridge (`3233,3230,0`) with the starter pack (and 25 coins
+in the bank) and lifts the original's 175-experience cap on every skill but
+Hitpoints. The rest of the tutorial (the instructors' steps) is not ported:
+a character that does not talk to Skippy stays at stage 0.
 
-The character has still not completed the tutorial: the original caps each
-skill's experience at 175 until the save's attributes hold
-`{"key": "tutorial:complete", "type": "bool", "value": true}` (it also shows
-the lobby screen at login). Add that to the top-level `attributes` list of
-`runs/play/saves/players/<name>.json` only while the character is logged out;
-the server writes the file at logout.
+An existing character with any item (carried or banked) or a total level
+over 33 that never finished the tutorial is marked complete at its next
+login (`TutorialLoginCheck`), as in the original; any other one is put back
+on the island at its stage. A character with the tutorial complete sees the
+welcome screen (378) at login. `-LumbridgeStart` starts new characters in
+Lumbridge (`3222,3218,0`) instead, through the same `new_player_location`
+setting; they are still on the tutorial's rules there and the login check
+loads their stage, so it is only useful with a save edited by hand.
+`-TutorialStart` is accepted and is the default.
 
 ## Testing without playing
 

@@ -60,6 +60,7 @@ fn booted(name: &str) -> Option<Live> {
             event_probe: Vec::new(),
             content_probe: None,
             quest_probe: false,
+            skip_tutorial_login: true,
         },
         sender,
     )

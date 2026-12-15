@@ -1738,3 +1738,8 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/ships/**",
 ]
+
+[[check]]
+name = "Reproduce original Tutorial Island start and skip: TutorialLoginCheck, TutorialStage, TutorialDialogs, CharacterDesign, SkippyNPC, SkipTutorialDialogue, TutorialMagicTutorDialogue (tutorial)"
+xtask = ["tutorial-oracle", "--check"]
+always = "compiles the pinned tutisland sources under reference/ over the dialogue content kit, whose inputs the input check cannot track (upstream.lock.json)"

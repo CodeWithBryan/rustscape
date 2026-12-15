@@ -431,6 +431,25 @@ fn at(model: &mut Model, a: &J) -> Result<J> {
     Ok(J::Null)
 }
 
+/// For a test that replays the listener kit's actions beside its own
+/// (`kit::replay_extended`'s `extra`) for a listener with no
+/// `content::interaction_listener` entry: the `define` action over
+/// `define_listeners` (the case's registrations start over, as
+/// [`evaluate`] starts them: such a corpus defines first in each case).
+#[allow(dead_code)] // only such tests call it
+pub fn define_with(model: &mut Model, define_listeners: fn(&mut Model) -> Result<()>) -> Result<J> {
+    REGISTERED.with(|r| *r.borrow_mut() = Registered::default());
+    REGISTERED.with(|r| r.borrow_mut().instances += 1);
+    define_listeners(model)?;
+    Ok(J::Null)
+}
+
+/// The `interact` action, for such a test.
+#[allow(dead_code)] // only such tests call it
+pub fn interact_action(model: &mut Model, a: &J) -> Result<J> {
+    interact(model, a)
+}
+
 /// Replays one case.
 pub fn evaluate(row: &J) -> J {
     REGISTERED.with(|r| *r.borrow_mut() = Registered::default());
