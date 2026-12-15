@@ -81,6 +81,10 @@ impl npc_walk::Services for WalkHost<'_> {
                     // FishingNPC.tick, which Live::npc_tick_of ran with the
                     // whole world right before this kernel, answers false.
                     false
+                } else if id == Some(crate::world::pyre_site::FEROCIOUS_SPIRIT) {
+                    // FerociousBarbarianNPC overrides handleTickActions
+                    // (no super call), which Live::npc_tick_of ran.
+                    false
                 } else if self.walk.barbarian_spots.contains(&node) {
                     // BarbFishingSpot overrides handleTickActions, which
                     // Live::npc_tick_of ran too: nothing else happens here.
@@ -420,6 +424,16 @@ impl Live {
         // BarbFishingSpot.handleTickActions (super::items::barbarian).
         if reaches_entity_tick && self.walk.barbarian_spots.contains(&node) {
             self.barbarian_spot_tick(p)?;
+        }
+        // FerociousBarbarianNPC.handleTickActions (super::items::pyre_site)
+        // in place of NPC's: the kernel's behaviour query answers false for
+        // the spirit (WalkHost::npc_query), and Entity.tick (walking,
+        // timers, masks) follows. A cleared spirit moves no further.
+        if reaches_entity_tick && let Some(result) = self.pyre_spirit_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
         }
         // HunterNPC.getMovementDestination's trap owners (super::items::hunter).
         self.hunter_npc_snapshot(node);

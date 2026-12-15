@@ -545,8 +545,9 @@ impl rc::Host for Crafter<'_> {
     fn in_equipment(&mut self, id: i32, amount: i32) -> Result<bool> {
         self.with_equipment(|c| c.contains(id, amount))
     }
-    fn fog_charges(&mut self, _: i32) -> Result<i32> {
-        refuse("FOGGlovesManager.updateCharges (the Fist of Guthix gloves)")
+    fn fog_charges(&mut self, charges: i32) -> Result<i32> {
+        // `FOGGlovesManager.updateCharges(player, charges)`.
+        super::everyday::fog_update_charges(self.live, &self.p, charges).map_err(fail)
     }
     fn gop_team(&mut self) -> Result<bool> {
         let attributes = self.live.inner.canonical(&self.p).player.attributes();

@@ -8,9 +8,9 @@
 //!   experience, the streak and the points with their messages.
 //!
 //! Every call the slayer classes make outside themselves is answered by the
-//! live library that owns it ([`LiveSlayer`]); the ones with no live port
-//! (the achievement diary's `finishTask`, the Fist of Guthix gloves'
-//! charges) are named refusals.
+//! live library that owns it ([`LiveSlayer`]; the Fist of Guthix gloves'
+//! charges are `items::everyday::fog_update_charges`); the ones with no live
+//! port (the achievement diary's `finishTask`) are named refusals.
 use super::{P, host::Live};
 use crate::world::{
     combat_pulse as cp, combat_swing as cs, content_api as api, npc_behaviour as nb,
@@ -127,7 +127,11 @@ impl slayer::Host for LiveSlayer<'_> {
         self.api(|h, p| api::items::in_equipment(h, p, id, 1))
     }
     fn update_fog_charges(&mut self) -> Result<()> {
-        refused("FOGGlovesManager.updateCharges (Fist of Guthix gloves)")
+        // `FOGGlovesManager.updateCharges(player)`.
+        let p = self.p.clone();
+        super::items::everyday::fog_update_charges(self.live, &p, 1)
+            .map(|_| ())
+            .map_err(host)
     }
     fn npc_max_lifepoints(&mut self) -> Result<i32> {
         let npc = self.npc.ok_or(Error::Null)?;

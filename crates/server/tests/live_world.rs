@@ -56,6 +56,8 @@ mod nechryael;
 mod npc_magic;
 #[path = "live_world/pyramid_plunder.rs"]
 mod pyramid_plunder;
+#[path = "live_world/pyre_site.rs"]
+mod pyre_site;
 #[path = "live_world/ranging_guild.rs"]
 mod ranging_guild;
 #[path = "live_world/rc_guild.rs"]
@@ -2075,6 +2077,8 @@ async fn drive(
                 }
                 "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
                 "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
+                "foggloves" => fist_of_guthix::fog_gloves_scenario(address, saves).await,
+                "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
                 "familiardialogues" => {
@@ -2255,6 +2259,8 @@ async fn drive(
     sorceress_garden::sorceress_garden_scenario(address, saves).await;
     all_fired_up::all_fired_up_scenario(address, saves).await;
     fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
+    fist_of_guthix::fog_gloves_scenario(address, saves).await;
+    pyre_site::pyre_ship_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
     rc_guild::rc_guild_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
