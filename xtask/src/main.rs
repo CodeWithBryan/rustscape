@@ -263,6 +263,7 @@ fn main() -> Result<()> {
         Some("brimhaven-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "brimhaven-dialogues")?
         }
+        Some("ships-oracle") => profile_oracle::generate(root, &args, "ships")?,
         Some("pyramid-plunder-oracle") => profile_oracle::generate(root, &args, "pyramid-plunder")?,
         Some("rogues-den-oracle") => profile_oracle::generate(root, &args, "rogues-den")?,
         Some("sorceress-garden-oracle") => {

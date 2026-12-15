@@ -1973,6 +1973,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.ranging_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // ShipTravelPulse (super::items::ships).
+            if let Some(result) = self.ships_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // BlastFurnaceListeners' pulses (super::items::blast_furnace).
             if let Some(result) = self.blast_pulse_body(pulse) {
                 return result.map_err(fail);

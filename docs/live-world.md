@@ -2065,6 +2065,16 @@ reach with `dev = false`.
   corpus `fixtures/brimhaven-dialogues`, the live binding is not): native
   DialogueFiles opened by BrimhavenListeners. Refused by name inside them:
   `Skillcape.purchase` and the AchievementDiary reward calls.
+  Ship travel is installed (`items/ships.rs` over `world/ships.rs`,
+  docs/ships.md; the library is replayed against the JVM corpus
+  `fixtures/ships`, the live binding runs live_world's `shipkaramja`,
+  `shipentrana` and `shipbrimhaven`): SeamanDialoguePlugin,
+  CustomsOfficerDialogue and MonkOfEntranaDialogue as native dialogue
+  plugins, CaptainBarnabyDialogue and EntranaListeners' file as native
+  DialogueFiles, SeamanListener's, CaptainBarnabyListener's and
+  EntranaListeners' listeners, CustomsOfficerPlugin's NPC option handler,
+  PortsObjectPlugin's scenery handlers and ShipTravelPulse. Refused by name:
+  `QuestData.getDragonSlayerAttribute` (the Crandor gangplank).
   The guild doors are installed (`items/guild_doors.rs` over
   `world/guild_doors.rs`, docs/guild-doors.md; the library is replayed
   against the JVM corpus `fixtures/guild-doors`, the live binding is not):

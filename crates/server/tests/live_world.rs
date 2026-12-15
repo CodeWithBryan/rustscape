@@ -70,6 +70,8 @@ mod rc_guild;
 mod region_access;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
+#[path = "live_world/ships.rs"]
+mod ships;
 #[path = "live_world/shooting_star.rs"]
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
@@ -2095,6 +2097,9 @@ async fn drive(
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
+                "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
+                "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
+                "shipbrimhaven" => ships::ship_brimhaven_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2279,6 +2284,9 @@ async fn drive(
     pyre_site::pyre_ship_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
     rc_guild::rc_guild_scenario(address, saves).await;
+    ships::ship_karamja_scenario(address, saves).await;
+    ships::ship_entrana_scenario(address, saves).await;
+    ships::ship_brimhaven_scenario(address, saves).await;
     region_access::gnome_stronghold_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;

@@ -149,6 +149,8 @@ pub enum SceneryPlugin {
     Runecrafting,
     /// MageTrainingArenaPlugin (super::items::mta).
     Mta,
+    /// PortsObjectPlugin (super::items::ships).
+    Ports,
     /// ObeliskOptionPlugin (super::items::summoning).
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
@@ -212,6 +214,7 @@ impl SceneryPlugin {
             Self::Hunter => crate::world::hunter::PLUGIN_CLASS,
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Mta => crate::world::mta::PLUGIN_CLASS,
+            Self::Ports => crate::world::ships::PORTS_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
@@ -277,6 +280,8 @@ impl SceneryPlugin {
             Self::MageArena => false,
             // MageTrainingArenaPlugin.isWalk(): false.
             Self::Mta => false,
+            // PortsObjectPlugin: OptionHandler's isWalk() true.
+            Self::Ports => true,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -327,6 +332,8 @@ impl SceneryPlugin {
             Self::MageArena => true,
             // MageTrainingArenaPlugin.isWalk(player, node): not a GroundItem.
             Self::Mta => true,
+            // PortsObjectPlugin: OptionHandler's isWalk(player, node) false.
+            Self::Ports => false,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -373,6 +380,7 @@ impl SceneryPlugin {
             Self::Runecrafting => true,
             Self::MageArena => true,
             Self::Mta => true,
+            Self::Ports => true,
         }
     }
 }
@@ -519,6 +527,12 @@ impl WalkHost<'_> {
         }
         if handler.value::<super::items::mta::MtaPlugin>().is_some() {
             return Ok(SceneryPlugin::Mta);
+        }
+        if handler
+            .value::<super::items::ships::PortsPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::Ports);
         }
         if handler
             .value::<super::items::summoning::ObeliskPlugin>()
