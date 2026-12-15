@@ -328,6 +328,9 @@ pub mod item_on_object;
 #[path = "../item_option_registry.rs"]
 pub mod item_option_registry;
 
+#[path = "../jobs.rs"]
+pub mod jobs;
+
 #[path = "../landscape.rs"]
 pub mod landscape;
 

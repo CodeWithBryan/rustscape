@@ -1703,3 +1703,14 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/gnome-restaurant/**",
 ]
+
+[[check]]
+name = "Reproduce original jobs system: JobManager, the work-for and task list listeners, StartJob and CheckJob dialogue files (jobs)"
+xtask = ["jobs-oracle", "--check"]
+inputs = [
+  "oracle/jobs/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/jobs/**",
+]

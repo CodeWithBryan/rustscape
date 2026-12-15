@@ -1,0 +1,39 @@
+# The jobs system (docs/jobs.md): "work-for" (option slot 3, WorkForInteractionListener)
+# opens StartJobDialogueFile on the employers. Jobs are drawn at random, so the paths
+# reach their texts only up to the assignment. CheckJobDialogueFile needs a job held in
+# memory (jobs do not survive a login, docs/jobs.md), so no save can open it; live_world
+# `jobs` covers it.
+[[target]]
+npc = 922
+label = "Aggie, work-for, no task list"
+option = 3
+reach = ["you like a task list now?", "Here you go then."]
+gains = [[13464, 1]]
+
+[[target]]
+npc = 922
+label = "Aggie, work-for, holds the task list"
+option = 3
+inventory = [[0, 13464, 1]]
+reach = ["Do you have any jobs for me?"]
+
+[[target]]
+npc = 922
+label = "Aggie, work-for, no task list, full inventory"
+option = 3
+inventory = [[0, 1511, 1], [1, 1511, 1], [2, 1511, 1], [3, 1511, 1], [4, 1511, 1], [5, 1511, 1], [6, 1511, 1], [7, 1511, 1], [8, 1511, 1], [9, 1511, 1], [10, 1511, 1], [11, 1511, 1], [12, 1511, 1], [13, 1511, 1], [14, 1511, 1], [15, 1511, 1], [16, 1511, 1], [17, 1511, 1], [18, 1511, 1], [19, 1511, 1], [20, 1511, 1], [21, 1511, 1], [22, 1511, 1], [23, 1511, 1], [24, 1511, 1], [25, 1511, 1], [26, 1511, 1], [27, 1511, 1]]
+reach = ["You don't have enough space in your inventory."]
+
+[[target]]
+npc = 1861
+label = "Ranged tutor, work-for, holds the task list"
+option = 3
+inventory = [[0, 13464, 1]]
+reach = ["Do you have any jobs for me?"]
+
+[[target]]
+npc = 4906
+label = "Woodcutting tutor, work-for, holds the task list"
+option = 3
+inventory = [[0, 13464, 1]]
+reach = ["Do you have any jobs for me?"]

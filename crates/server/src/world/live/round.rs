@@ -197,6 +197,8 @@ impl super::host::Live {
         self.inner.slayer.managers.remove(&node);
         // Its BarcrawlManager (saved already) and pending drink pulses too.
         self.inner.barcrawl.managers.remove(&node);
+        // Its JobManager (the "job-manager" attribute) goes with the Player.
+        self.inner.jobs.managers.remove(&node);
         self.inner
             .barcrawl
             .pulses

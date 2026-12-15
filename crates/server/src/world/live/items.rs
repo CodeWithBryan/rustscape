@@ -88,6 +88,7 @@ pub mod imp_box;
 pub mod implings;
 pub mod incubator;
 pub mod ingredients;
+pub mod jobs;
 pub mod leprechaun;
 pub mod mage_arena;
 pub mod milking;
@@ -2129,6 +2130,10 @@ impl listeners::Context for Ctx<'_> {
                 n,
             )
             .map_err(lerr);
+        }
+        // WorkForInteractionListener's and TaskListReadListener's (super::jobs).
+        if let Some(lambda) = f.value::<jobs::JobsOn>() {
+            return self.0.jobs_on(*lambda, p, n).map_err(lerr);
         }
         // PyreSiteListener's "construct" (super::pyre_site).
         if f.value::<pyre_site::Construct>().is_some() {
