@@ -647,6 +647,13 @@ impl Live {
     /// `ActivityManager.start(player, name, login)` (the Falconry stile and
     /// the login plugin): only the falconry activity is held here.
     pub fn activity_start(&mut self, p: &P, name: &str, login: bool) -> Result<bool> {
+        if name == crate::world::summoning::fluffy::NAME {
+            let result = self
+                .manager_start(p, name, login)
+                .map_err(|e| Error::Binding(format!("{e:?}")));
+            self.inner.drain(p);
+            return result;
+        }
         if name != fal::NAME {
             return Err(Error::Binding(format!(
                 "not ported in the live world: ActivityManager.start of \"{name}\""
