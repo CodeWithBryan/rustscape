@@ -695,6 +695,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_blast_furnace()?;
     // RockCrabNPC (an AbstractNPC of the initializable scan: super::rock_crab).
     live.install_rock_crab();
+    live.install_pest_control_rewards();
     // RunecraftingGuildListeners, TokenExchangeInterface and
     // MapTableInterface (items::rc_guild).
     live.install_rc_guild()?;

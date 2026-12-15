@@ -128,6 +128,7 @@ pub mod npc_walk;
 pub mod packet_handlers;
 pub mod packet_queue;
 pub mod pathfinding;
+pub mod pest_control;
 pub mod pickup;
 pub mod pickup_runtime;
 pub mod pickup_types;
