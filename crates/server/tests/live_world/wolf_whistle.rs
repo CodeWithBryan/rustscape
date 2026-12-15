@@ -201,6 +201,26 @@ pub(super) async fn wolf_whistle_play_scenario(
     end_conversation(&mut one).await;
     eprintln!("wolfplay: Wolf Whistle started (stage 10)");
 
+    // Stage 10: a logout inside the cutscene puts the player back where it
+    // started (CutscenePlugin.leave's setLocation), and the save keeps that
+    // location, not the dynamic copy's.
+    climb_into_cutscene(&mut one, "Come on then little, fluffy...").await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let text = std::fs::read_to_string(players.join("wolfplay.json")).unwrap();
+    let save: Value = serde_json::from_str(&text).unwrap();
+    let saved = save["core_data"]["location"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let at: Vec<i32> = saved.split(',').filter_map(|v| v.parse().ok()).collect();
+    assert!(
+        at.len() == 3 && (2880..2944).contains(&at[0]) && (3392..3456).contains(&at[1]),
+        "wolfplay: a logout in the cutscene saves the location outside it, not {saved:?}"
+    );
+    eprintln!("wolfplay: logged out of the cutscene, saved at {saved}");
+    let mut one = enter(address, "wolfplay").await;
+
     // Stage 10: the first cutscene.
     climb_into_cutscene(&mut one, "Come on then little, fluffy...").await;
     for line in [
