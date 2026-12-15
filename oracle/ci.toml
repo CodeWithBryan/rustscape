@@ -1566,6 +1566,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Blast Furnace: BlastFurnace, BlastState, BFOreContainer, BFPlayerState, BFBeltOre, the listeners and the door dialogue (blast-furnace)"
+xtask = ["blast-furnace-oracle", "--check"]
+inputs = [
+  "oracle/blast-furnace/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/blast-furnace/**",
+]
+
+[[check]]
 name = "Reproduce original skill-side item handlers: PickaxeRepairPlugin, GraniteSplittingPlugin, the anvil dialogues, AmmoMouldOnFurnace, BarbSpearListener (skill-items)"
 xtask = ["skill-items-oracle", "--check"]
 inputs = [
@@ -1599,4 +1611,26 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/summoning-dialogues/**",
+]
+
+[[check]]
+name = "Reproduce original Fishing Trawler: FishingTrawlerActivity, FishingTrawlerSession, FishingTrawlerInteractionHandler, TrawlerLoot (fishing-trawler)"
+xtask = ["fishing-trawler-oracle", "--check"]
+inputs = [
+  "oracle/fishing-trawler/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/fishing-trawler/**",
+]
+
+[[check]]
+name = "Reproduce original Mage Arena: MageArenaPlugin, MageArenaZone, KolodionSession, KolodionNPC, MageArenaNPC, the three dialogues, GodType (mage-arena)"
+xtask = ["mage-arena-oracle", "--check"]
+inputs = [
+  "oracle/mage-arena/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/mage-arena/**",
 ]

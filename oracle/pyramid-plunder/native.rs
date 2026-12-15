@@ -36,6 +36,7 @@ struct Pending {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dialogue {
     Mummy,
+    Tarik,
     Leave,
 }
 
@@ -305,11 +306,19 @@ impl pp::Host for World {
         match dialogue {
             Open::Key(key) => {
                 self.emit(json!(["openDialogue", p, key]));
-                if key != pp::GUARDIAN_MUMMY {
-                    return Ok(());
-                }
-                self.dialogues.insert(*p, (Dialogue::Mummy, 0, generation));
-                if !pp::mummy_open(self, p)? {
+                let (kind, opened) = match key {
+                    pp::GUARDIAN_MUMMY => (
+                        Dialogue::Mummy,
+                        pp::mummy_open as fn(&mut Self, &usize) -> Result<bool>,
+                    ),
+                    pp::TARIK => (
+                        Dialogue::Tarik,
+                        pp::tarik_open as fn(&mut Self, &usize) -> Result<bool>,
+                    ),
+                    _ => return Ok(()),
+                };
+                self.dialogues.insert(*p, (kind, 0, generation));
+                if !opened(self, p)? {
                     self.dialogues.remove(p);
                 }
                 Ok(())
@@ -505,6 +514,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             let stage = w.with_dialogue(p, |w, kind, stage| match kind {
                 Dialogue::Leave => pp::leave_file(w, &p, stage, button),
                 Dialogue::Mummy => pp::mummy_handle(w, &p, stage, button).map(|_| ()),
+                Dialogue::Tarik => pp::tarik_handle(w, &p, stage, button).map(|_| ()),
             })?;
             Ok(stage.map_or(json!("closed"), |s| json!(s)))
         }

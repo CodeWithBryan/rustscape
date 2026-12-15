@@ -66,6 +66,10 @@ impl ThreadLocalRandom {
         let z = (self.seed ^ (self.seed >> 33)).wrapping_mul(0xff51_afd7_ed55_8ccd);
         ((z ^ (z >> 33)).wrapping_mul(0xc4ce_b9fe_1a85_ec53) >> 32) as i32
     }
+    /// `nextBoolean()`: `mix32(nextSeed()) < 0`.
+    pub fn next_boolean(&mut self) -> bool {
+        self.next_mix32() < 0
+    }
     /// `nextInt(bound)`; `None` for a nonpositive bound (Java throws).
     pub fn next_int(&mut self, bound: i32) -> Option<i32> {
         if bound <= 0 {

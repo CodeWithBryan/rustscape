@@ -424,6 +424,12 @@ impl Appearance {
         self.body().write()[8] = look.wrapping_add(0x100);
         Ok(())
     }
+    /// `setDefaultAnimations()`: the cache's default stance, walk, run and
+    /// turn animations and render animation 1426 (no sync).
+    pub fn set_default_animations(&self) {
+        *self.animations().write() = DEFAULT_ANIMATIONS;
+        self.0.write().render = 1426;
+    }
     pub fn sync(&self, ctx: &mut impl Context) -> Result<()> {
         ctx.update_appearance(self.player().as_ref().ok_or(Error::Null)?)
     }

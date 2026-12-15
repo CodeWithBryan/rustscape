@@ -327,6 +327,11 @@ impl Live {
             if let Some(result) = self.hunter_net_stopped(pulse) {
                 return result.map_err(bind);
             }
+            // The pump's and pedals' pulses: their stop()
+            // (super::blast_furnace).
+            if let Some(result) = self.blast_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // FalconryCatchPulse: its stop() (the animation reset, unlock).
             if let Some(result) = self.falconry_pulse_stopped(pulse) {
                 return result.map_err(bind);
@@ -396,6 +401,10 @@ impl Live {
             // BattlestaffListener's task and the two glass pulses: no
             // stop() override.
             if let Some(result) = self.crafting_ware_pulse_stopped(pulse) {
+                return result.map_err(bind);
+            }
+            // Fishing Trawler's listener pulses: no stop() override.
+            if let Some(result) = self.trawler_pulse_stopped(pulse) {
                 return result.map_err(bind);
             }
             // ZogreFletchingListeners' runTask: no stop() override.

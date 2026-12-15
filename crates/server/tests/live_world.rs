@@ -42,6 +42,8 @@ use tokio::time::timeout;
 static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
     std::sync::OnceLock::new();
 
+#[path = "live_world/blast_furnace.rs"]
+mod blast_furnace;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/nechryael.rs"]
@@ -287,8 +289,13 @@ impl Client {
             match frame.opcode {
                 214 => {
                     let (base, local, chunks) = dynamic_scene(&frame.payload);
+                    // As a plain rebuild (162), a later one keeps the local
+                    // players, moved with the scene.
+                    match self.base {
+                        Some(old) => self.players.rebase([base[0] - old[0], base[1] - old[1]]),
+                        None => self.players = players::State::new(local[0], local[1]),
+                    }
                     self.base = Some(base);
-                    self.players = players::State::new(local[0], local[1]);
                     self.ground = ground::State::default();
                     self.ground.plane = base[2];
                     self.ground.self_id = self.index;
@@ -2015,6 +2022,8 @@ async fn drive(
                 "slayerentrances" => slayer_entrances_scenario(address, saves).await,
                 "brimdialogues" => brim_dialogues_scenario(address, saves).await,
                 "smokedungeon" => smoke_dungeon_scenario(address, saves).await,
+                "trawler" => trawler_scenario(address, saves).await,
+                "magearena" => mage_arena_scenario(address, saves).await,
                 "slayermonsters" => slayer_monsters_scenario(address, saves).await,
                 "slayerdragons" => slayer_dragons_scenario(address, saves).await,
                 "slayerswitching" => slayer_switching_scenario(address, saves).await,
@@ -2058,6 +2067,7 @@ async fn drive(
                 "sorceressgarden" => {
                     sorceress_garden::sorceress_garden_scenario(address, saves).await
                 }
+                "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2091,6 +2101,8 @@ async fn drive(
                 "mtaalchemy" => mta_alchemy_scenario(address, saves).await,
                 "mtaarena" => mta_arena_scenario(address, saves).await,
                 "mtashop" => mta_shop_scenario(address, saves).await,
+                "mtatheatre" => mta_theatre_scenario(address, saves).await,
+                "mtahat" => mta_hat_scenario(address, saves).await,
                 "superheat" => superheat_scenario(address, saves).await,
                 "bonesto" => bones_to_scenario(address, saves).await,
                 "enchant" => enchant_scenario(address, saves).await,
@@ -2232,6 +2244,7 @@ async fn drive(
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
     sorceress_garden::sorceress_garden_scenario(address, saves).await;
+    blast_furnace::blast_furnace_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
@@ -2260,6 +2273,8 @@ async fn drive(
     mta_alchemy_scenario(address, saves).await;
     mta_arena_scenario(address, saves).await;
     mta_shop_scenario(address, saves).await;
+    mta_theatre_scenario(address, saves).await;
+    mta_hat_scenario(address, saves).await;
     superheat_scenario(address, saves).await;
     bones_to_scenario(address, saves).await;
     enchant_scenario(address, saves).await;
@@ -5590,6 +5605,309 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|(_, m)| m == "You cannot afford that item.")
     })
     .await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// TelekineticZone in the live world (docs/mta.md): `mtatele` (Magic 70,
+/// the arena started, the progress hat, air and law runes) takes the
+/// Telekinetic Theatre portal 10778: its own copy of region 13463 is built
+/// and it lands on a random maze's start (the message, the overlay 198),
+/// with the statue 6888 on the maze's statue tile. From the walkway on the
+/// side getDir() names it casts Telekinetic Grab on the statue (the first
+/// tile with a clear projectile path): the statue slides along the maze
+/// until blocked (an air and a law rune, the spell's experience). The
+/// statue's "reset" puts it back, "observe" gives the camera hint, and the
+/// maze's exit portal takes it to (3363, 3316, 0). A maze whose statue no
+/// tried walkway tile reaches is left and the theatre entered again (a new
+/// copy, another random maze).
+async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    // Maze: start, statue (TelekineticZone.Maze) and the exit portal beside
+    // the start, local to the copy.
+    const MAZES: [([i32; 3], [i32; 3], [i32; 3]); 10] = [
+        ([8, 54, 0], [15, 41, 0], [7, 54, 0]),
+        ([34, 49, 1], [22, 53, 1], [35, 49, 1]),
+        ([54, 34, 1], [48, 22, 1], [55, 34, 1]),
+        ([50, 42, 1], [46, 49, 1], [49, 42, 1]),
+        ([46, 32, 0], [45, 14, 0], [46, 33, 0]),
+        ([26, 26, 0], [15, 16, 0], [25, 26, 0]),
+        ([51, 52, 0], [40, 48, 0], [52, 52, 0]),
+        ([31, 37, 2], [18, 54, 2], [32, 37, 2]),
+        ([40, 16, 2], [20, 10, 2], [41, 16, 2]),
+        ([27, 29, 1], [23, 20, 1], [28, 29, 1]),
+    ];
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtatele",
+        [3363, 3317, 0],
+        &[(0, 6885, 1), (1, 556, 10), (2, 563, 10)],
+        &[(6, 70)],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+        },
+    );
+    let said =
+        |c: &Client, from: usize, text: &str| c.messages[from..].iter().any(|(_, m)| m == text);
+    let mut one = enter_welcomed(address, "mtatele", 3).await;
+    let magic = one.skills.get(&6).map(|s| s.1).unwrap_or(0);
+    let mut ping = Instant::now();
+    // Each entry is a new copy with a random maze; a maze whose walkway
+    // has no clear projectile path to the statue from the tiles tried is
+    // left by its exit portal and the theatre entered again.
+    let mut grabbed = None;
+    for _ in 0..6 {
+        let from = one.messages.len();
+        one.send(scenery_option(1, 10778, 3363, 3315)).await;
+        one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
+            said(c, from, "You've entered the Telekinetic Theatre.")
+                && c.opened.iter().any(|(_, id)| *id == 198)
+                && (c.position()[0] - 3363).abs() > 64
+        })
+        .await;
+        let at = one.position();
+        let local = [at[0] & 63, at[1] & 63, at[2]];
+        let (base, statue, portal) = MAZES
+            .iter()
+            .copied()
+            .find(|(b, _, _)| *b == local)
+            .unwrap_or_else(|| panic!("mtatele: no maze starts at {local:?} ({at:?})"));
+        let origin = [at[0] - base[0], at[1] - base[1], 0];
+        let statue = [origin[0] + statue[0], origin[1] + statue[1], statue[2]];
+        let portal = [origin[0] + portal[0], origin[1] + portal[1], portal[2]];
+        eprintln!("mtatele entered the theatre at {at:?}, the statue at {statue:?}");
+        one.until_pinging(Duration::from_secs(10), "the statue", |c| {
+            c.ground_ids(statue).contains(&6888)
+        })
+        .await;
+        // getDir() from the maze's start: the side the statue slides to.
+        let dir: [i32; 2] = match base {
+            [8, 54, 0] | [54, 34, 1] | [46, 32, 0] | [26, 26, 0] | [27, 29, 1] => [0, 1],
+            [50, 42, 1] | [31, 37, 2] => [0, -1],
+            _ => [1, 0],
+        };
+        let mut spots = Vec::new();
+        for k in [0, 1, -1, 2, -2] {
+            spots.push(if dir[0] == 0 {
+                [statue[0] + k, at[1], at[2]]
+            } else {
+                [at[0], statue[1] + k, at[2]]
+            });
+        }
+        for spot in spots {
+            one.send(actions::worldspace_walk(spot[0], spot[1], false))
+                .await;
+            for _ in 0..20 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            let from = one.messages.len();
+            one.send(spell_on_ground(192, 19, 6888, statue[0], statue[1]))
+                .await;
+            let mut moved = Vec::new();
+            for _ in 0..40 {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+                if said(&one, from, "I can't reach that.") {
+                    break;
+                }
+                moved = (1..20)
+                    .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+                    .filter(|t| one.ground_ids(*t).contains(&6888))
+                    .collect();
+                if !moved.is_empty() && !one.ground_ids(statue).contains(&6888) {
+                    break;
+                }
+            }
+            if let Some(to) = moved.first() {
+                eprintln!(
+                    "mtatele grabbed the statue from {:?}: it slid to {to:?}",
+                    one.position()
+                );
+                grabbed = Some((statue, dir, portal, *to));
+                break;
+            }
+        }
+        if grabbed.is_some() {
+            break;
+        }
+        eprintln!("mtatele found no clear path to this maze's statue: out and in again");
+        one.send(scenery_option(1, 10782, portal[0], portal[1]))
+            .await;
+        one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+            c.position() == [3363, 3316, 0]
+        })
+        .await;
+    }
+    let (statue, dir, portal, slid) =
+        grabbed.unwrap_or_else(|| panic!("mtatele: no maze's statue was reached"));
+    // The mover pulse ends once the statue is blocked; the grab took an air
+    // and a law rune and gave its experience.
+    one.until_pinging(Duration::from_secs(20), "the statue at rest", |c| {
+        inventory_amount(c, 556) == 9
+            && inventory_amount(c, 563) == 9
+            && c.skills.get(&6).is_some_and(|s| s.1 > magic)
+    })
+    .await;
+    let mut rest = slid;
+    for _ in 0..30 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+        if let Some(t) = (1..25)
+            .map(|k| [statue[0] + dir[0] * k, statue[1] + dir[1] * k, statue[2]])
+            .rfind(|t| one.ground_ids(*t).contains(&6888))
+        {
+            rest = t;
+        }
+    }
+    // The statue's fourth option, "reset": back on the maze's statue tile.
+    one.send(ground_option4(6888, rest[0], rest[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue reset", |c| {
+        c.ground_ids(statue).contains(&6888) && !c.ground_ids(rest).contains(&6888)
+    })
+    .await;
+    eprintln!("mtatele reset the statue to {statue:?}");
+    // Its third, "observe": the camera and the hint.
+    let from = one.messages.len();
+    one.send(take(6888, statue[0], statue[1])).await;
+    one.until_pinging(Duration::from_secs(15), "the statue observed", |c| {
+        said(
+            c,
+            from,
+            "Click observe on the guardian to reset your camera, or use the command ::reset !",
+        )
+    })
+    .await;
+    // TelekineticZone.parseCommand: "::reset" resets the camera (opcode 24).
+    let frames = one.frames.len();
+    one.send(command("reset")).await;
+    one.until_pinging(Duration::from_secs(15), "the ::reset camera reset", |c| {
+        c.frames[frames..].iter().any(|f| f.opcode == 24)
+    })
+    .await;
+    eprintln!("mtatele reset the camera with ::reset");
+    // TelekineticGuardianDialogue: the guardian 3098 the maze spawned (a
+    // walking runtime NPC of the copy), his tips and "Thanks, bye!".
+    talk_to_any(&mut one, &[3098], "Hi.", 64).await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Got any tips that may help me?",
+        232,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Pick("Got any tips that may help me?"),
+        "Got any tips that may help me?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        0,
+        Press::Next,
+        "Have a good look at the maze",
+        244,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "won't be progressing", 243).await;
+    converse(&mut one, 0, Press::Next, "I see.", 64).await;
+    converse(&mut one, 0, Press::Next, "Thanks, bye!", 232).await;
+    converse(&mut one, 0, Press::Pick("Thanks, bye!"), "Thanks, bye!", 64).await;
+    let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+    one.send(continue_option(last >> 16, 5)).await;
+    for _ in 0..10 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    eprintln!("mtatele talked to the Telekinetic Guardian");
+    // The maze's exit portal (one tile beside its start).
+    one.send(scenery_option(1, 10782, portal[0], portal[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
+        c.position() == [3363, 3316, 0]
+    })
+    .await;
+    eprintln!("mtatele left the theatre by its exit portal");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// ProgressHatDialogue in the live world (docs/mta-dialogues.md): `mtahat`
+/// (the progress hat 6885 in its first slot, Pizazz Points 7/12/15/31)
+/// talks to the hat (its "talk-to", MageTrainingArenaPlugin opening 3096
+/// with no argument) to its point totals and the end. Its "destroy" is
+/// DropListener's (an InteractionListener, run before the plugin's handler
+/// in the original too), so the dialogue's destroy branch is not reached.
+async fn mta_hat_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "mtahat",
+        [3363, 3298, 0],
+        &[(0, 6885, 1)],
+        &[],
+        |save| {
+            save["activityData"]["startedMta"] = Value::Bool(true);
+            save["activityData"]["pizazzPoints"] = serde_json::json!([7, 12, 15, 31]);
+        },
+    );
+    let mut one = enter_welcomed(address, "mtahat", 1).await;
+    // The chatbox closes on the last Continue and nothing more is said.
+    async fn ends(one: &mut Client) {
+        let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+        let (frames, texts) = (one.frames.len(), one.texts.len());
+        one.send(continue_option(last >> 16, 5)).await;
+        one.pump(Duration::from_secs(2)).await;
+        assert!(
+            one.frames[frames..].iter().any(|f| f.opcode == 149),
+            "mtahat: the end closes the chatbox"
+        );
+        assert_eq!(
+            one.texts.len(),
+            texts,
+            "mtahat: nothing is said after the end"
+        );
+    }
+    async fn item_step(one: &mut Client, frame: Frame, expect: &str, chatbox: i32) {
+        let from = one.texts.len();
+        one.send(frame).await;
+        one.until_pinging(Duration::from_secs(20), expect, |c| {
+            c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+        })
+        .await;
+        let at = one.texts[from..]
+            .iter()
+            .find(|(_, _, t)| t.contains(expect))
+            .map(|(_, p, _)| *p)
+            .unwrap();
+        assert_eq!(at >> 16, chatbox, "mtahat: {expect:?}'s chatbox");
+    }
+    // "talk-to" (the hat's first option).
+    item_step(
+        &mut one,
+        item_option1(6885, 0),
+        "Mr Progress Hat... sir?",
+        64,
+    )
+    .await;
+    converse(&mut one, 0, Press::Next, "Can't you see I'm busy?", 241).await;
+    converse(&mut one, 0, Press::Next, "But you're just a hat?", 65).await;
+    let from = one.texts.len();
+    converse(&mut one, 0, Press::Next, "Ok, I suppose it's my job.", 243).await;
+    let totals = said_since(&one, from).join(" ");
+    for part in [
+        "7 Telekinetic, 12 Alchemist,",
+        "15 Enchantment, and 31 Graveyard Pizazz Points.",
+    ] {
+        assert!(totals.contains(part), "mtahat: {part:?} in {totals:?}");
+    }
+    converse(&mut one, 0, Press::Next, "Thank you!", 64).await;
+    ends(&mut one).await;
+    eprintln!("mtahat heard its Pizazz Point totals");
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
@@ -30470,6 +30788,442 @@ async fn smoke_dungeon_scenario(address: std::net::SocketAddr, saves: &std::path
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
+/// Fishing Trawler (docs/fishing-trawler.md, world/live/items/fishing_trawler.rs),
+/// a whole game with a crew of two (a leak opens about every ten ticks, more
+/// than one player can fill and bail). `trawlone` and `trawltwo` (Fishing
+/// 50, a stack of swamp paste, a bailing bucket, ropes) cross the gangplank
+/// (2178): on the waiting boat with "Trawler will leave in 2 minutes." (dev
+/// mode: 30 ticks). The waiting pulse starts one session for both: the copy
+/// of region 8011, overlay 366 and component 368, the time string, Murphy
+/// (463) and the gulls (1179). For the game's ten minutes they keep the boat
+/// afloat as players would: leaks (2167) are filled (2168, a paste used),
+/// water (varp 391) is bailed (583 to 585) and the bucket emptied (585 to
+/// 583), and when the fish count (366:29) stops growing `trawlone` finds the
+/// net ripped: up the ladder (2174), the net (2164) inspected ("The net is
+/// ripped and needs repair.", NetRepairDialogue), "Yes", "You repair the
+/// net." (a rope used) and down again (2175). At the end the pulse sends
+/// both to Port Khazard (2666,3162) with the saved rolls; `trawlone`'s
+/// reward net (2166) asks "Skip Junk Items?", "Yes" sends the catch to the
+/// bank with the reward message and Fishing experience; inspected again
+/// with no rolls left, the guilty dialogue.
+async fn trawler_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+    let said =
+        |c: &Client, from: usize, text: &str| c.texts[from..].iter().any(|(_, _, t)| t == text);
+    let mut items = vec![(0, 1941, 200), (1, 583, 1)];
+    items.extend((2..10).map(|slot| (slot, 954, 1)));
+    let mut crew = vec![];
+    for name in ["trawlquit", "trawlone", "trawltwo"] {
+        write_save_with(
+            &players,
+            "traceone",
+            name,
+            [2676, 3170, 0],
+            &items,
+            |save: &mut Value| {
+                save["skills"][10]["static"] = Value::String("50".into());
+                save["skills"][10]["dynamic"] = Value::String("50".into());
+                save["skills"][10]["experience"] =
+                    Value::String(format!("{:.1}", experience_at(50)));
+                save.as_object_mut()
+                    .unwrap()
+                    .entry("attributes")
+                    .or_insert_with(|| Value::Array(vec![]))
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!(
+                        {"key": "tutorial:complete", "type": "bool", "value": true}
+                    ));
+            },
+        );
+        let mut c = enter_welcomed(address, name, 10).await;
+        assert_eq!(inventory_amount(&c, 1941), 200, "a stack of swamp paste");
+        if name == "trawlquit" {
+            // A passenger who boards and logs out before the boat leaves
+            // goes with the live slot: the boat's list is empty again, so
+            // the crew's first passenger hears the boat's departure time
+            // below (and no countdown reaches the gone player).
+            let before = save_stamp(&players, name);
+            let from = c.texts.len();
+            c.send(scenery_option(1, 2178, 2675, 3170)).await;
+            c.until_pinging(Duration::from_secs(20), "on the waiting boat", |c| {
+                c.position()[..2] == [2672, 3170]
+                    && c.players.plane == 1
+                    && said(c, from, "Trawler will leave in 2 minutes.")
+            })
+            .await;
+            tutor_logout(c).await;
+            logout_save(&players, name, before, "the logout", None, |_| true).await;
+            eprintln!("trawlquit boarded the waiting boat and logged out");
+            continue;
+        }
+        crew.push(c);
+    }
+    // Both board within the waiting time; the first to board hears when
+    // the boat leaves (FishingTrawlerActivity.addPlayer).
+    let texts: Vec<usize> = crew.iter().map(|c| c.texts.len()).collect();
+    for c in crew.iter_mut() {
+        c.send(scenery_option(1, 2178, 2675, 3170)).await;
+        c.pump(Duration::from_millis(600)).await;
+    }
+    for (index, (c, texts)) in crew.iter_mut().zip(texts).enumerate() {
+        c.until_pinging(Duration::from_secs(20), "on the waiting boat", |c| {
+            c.position()[..2] == [2672, 3170]
+                && c.players.plane == 1
+                && (index > 0 || said(c, texts, "Trawler will leave in 2 minutes."))
+        })
+        .await;
+        eprintln!("{} crossed the gangplank onto the waiting boat", c.name);
+    }
+    let mut two = crew.pop().unwrap();
+    let mut one = crew.pop().unwrap();
+    // Both wait (and ping) at once: a client silent for 20 seconds is
+    // dropped by the server's ping timeout.
+    let started = |c: &Client| (c.opened.len(), c.texts.len(), c.scenes.len());
+    let game_start = |(opened, texts, scenes): (usize, usize, usize)| {
+        move |c: &Client| {
+            c.scenes.len() > scenes
+                && c.opened[opened..].iter().any(|(_, id)| *id == 368)
+                && c.texts[texts..]
+                    .iter()
+                    .any(|(_, p, t)| *p == (366 << 16 | 30) && t == "11 Minutes")
+        }
+    };
+    let (start_one, start_two) = (game_start(started(&one)), game_start(started(&two)));
+    tokio::join!(
+        one.until_pinging(Duration::from_secs(60), "the game's start", start_one),
+        two.until_pinging(Duration::from_secs(60), "the game's start", start_two)
+    );
+    // A dynamic region's copy starts on a region (64 by 64) boundary.
+    let start = one.position();
+    let base = [start[0] & !63, start[1] & !63];
+    assert_eq!(
+        [start[0] - base[0], start[1] - base[1]],
+        [36, 24],
+        "trawlone starts on the boat's deck"
+    );
+    assert_eq!(two.position(), start, "both on the same boat");
+    eprintln!("the crew is on the trawler at {start:?} (base {base:?})");
+    let murphy =
+        |c: &Client| !nearest_npcs(c, &[463]).is_empty() && !nearest_npcs(c, &[1179]).is_empty();
+    tokio::join!(
+        one.until_pinging(Duration::from_secs(10), "Murphy and the gulls", murphy),
+        two.until_pinging(Duration::from_secs(10), "Murphy and the gulls", murphy)
+    );
+
+    // The game: `trawlone` fills and mends the net, `trawltwo` bails first.
+    let pastes = inventory_amount(&one, 1941) + inventory_amount(&two, 1941);
+    let (a, b) = tokio::join!(
+        trawler_crew(&mut one, base, false),
+        trawler_crew(&mut two, base, true)
+    );
+    let fish = |c: &Client| {
+        c.texts
+            .iter()
+            .rev()
+            .find(|(_, p, _)| *p == (366 << 16 | 29))
+            .map_or(0, |(_, _, t)| t.parse::<i32>().unwrap_or(0))
+    };
+    let caught = fish(&one);
+    let (fills, bails, repairs) = (a.0 + b.0, a.1 + b.1, a.2 + b.2);
+    eprintln!(
+        "the crew kept the trawler afloat: {fills} leaks filled, {bails} buckets bailed, \
+         {repairs} net repairs, {caught} fish"
+    );
+    assert!(fills > 0, "at least one leak was filled");
+    assert!(bails > 0, "at least one bucket was bailed");
+    assert_eq!(
+        inventory_amount(&one, 1941) + inventory_amount(&two, 1941),
+        pastes - fills,
+        "one paste a filled leak"
+    );
+    assert!(caught > 0, "the net caught fish");
+    two.writer.close(1000, "logout").await.unwrap();
+    one.pump(Duration::from_secs(2)).await;
+
+    // The reward net at Port Khazard (2166 at 2666,3167).
+    let xp = one.skills.get(&10).map(|s| s.1).unwrap_or(0);
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 2166, 2666, 3167)).await;
+    one.until_pinging(Duration::from_secs(20), "the junk question", |c| {
+        said(c, texts, "Skip Junk Items?")
+    })
+    .await;
+    let messages = one.messages.len();
+    choose_option(&mut one, "Yes").await;
+    one.until_pinging(Duration::from_secs(10), "the reward", |c| {
+        c.messages[messages..]
+            .iter()
+            .any(|(_, m)| m.contains("Your reward has been sent to your bank:"))
+            && c.skills.get(&10).is_some_and(|s| s.1 > xp)
+    })
+    .await;
+    let reward: Vec<&String> = one.messages[messages..].iter().map(|(_, m)| m).collect();
+    eprintln!("trawlone's reward: {reward:?}");
+    one.pump(Duration::from_secs(1)).await;
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 2166, 2666, 3167)).await;
+    one.until_pinging(Duration::from_secs(20), "the guilty dialogue", |c| {
+        said(c, texts, "I'd better not go stealing other people's fish.")
+    })
+    .await;
+    eprintln!("trawlone, with no rolls left, would not steal the fish");
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// One crew member's ten minutes on the trawler (base `base`) until the
+/// end's teleport to Port Khazard: the leaks (by tile, the last scenery
+/// added there), the water (varp 391) and the fish caught (366:29). A
+/// leak lets in one water (of 500) a tick until it is filled, and a new one
+/// opens about every ten ticks (at most five at once), while a bucket takes
+/// 20 off in about five ticks. A `bailer` only bails, whenever there is
+/// water; the other fills the nearest leak, bails when none is open, and
+/// mends the net once. A leak whose clicks go unanswered twice
+/// (some holes on the deck's edge are walled in by others) is left to the
+/// bucket. Returns the leaks filled, the buckets bailed and the net repairs.
+async fn trawler_crew(one: &mut Client, base: [i32; 2], bailer: bool) -> (i32, i32, i32) {
+    let said =
+        |c: &Client, from: usize, text: &str| c.texts[from..].iter().any(|(_, _, t)| t == text);
+    let game = one.locs.len();
+    let leaks = |c: &Client| {
+        let mut last: HashMap<[i32; 2], i32> = HashMap::new();
+        for (_, added, at, _, id) in &c.locs[game..] {
+            if *added {
+                last.insert(*at, *id);
+            } else {
+                last.remove(at);
+            }
+        }
+        let mut leaks: Vec<[i32; 2]> = last
+            .into_iter()
+            .filter(|(_, id)| *id == 2167)
+            .map(|(at, _)| at)
+            .collect();
+        leaks.sort();
+        leaks
+    };
+    let patched = |c: &Client, at: [i32; 2]| {
+        c.locs[game..]
+            .iter()
+            .rev()
+            .find(|(_, added, tile, _, _)| *added && *tile == at)
+            .is_some_and(|(.., id)| *id == 2168)
+    };
+    let water = |c: &Client| {
+        c.frames
+            .iter()
+            .rev()
+            .find_map(|f| match updates::ServerUpdate::decode(f) {
+                Ok(Some(updates::ServerUpdate::Varp { id: 391, value })) => Some(value),
+                _ => None,
+            })
+            .unwrap_or(0)
+    };
+    let fish = |c: &Client| {
+        c.texts
+            .iter()
+            .rev()
+            .find(|(_, p, _)| *p == (366 << 16 | 29))
+            .map_or(0, |(_, _, t)| t.parse::<i32>().unwrap_or(0))
+    };
+    let ended = |c: &Client| c.position() == [2666, 3162, 0];
+    let name = one.name.clone();
+    let (mut fills, mut bails, mut repairs) = (0, 0, 0);
+    let mut unreachable: HashMap<[i32; 2], usize> = HashMap::new();
+    let mut caught = (fish(one), Instant::now());
+    // The client pings every five seconds through the whole game.
+    one.send(frame(93, &[])).await;
+    let mut ping = Instant::now();
+    let deadline = Instant::now() + Duration::from_secs(720);
+    let mut report = Instant::now();
+    while !ended(one) {
+        let state = |c: &Client| {
+            let time = c
+                .texts
+                .iter()
+                .rev()
+                .find(|(_, p, _)| *p == (366 << 16 | 30))
+                .map(|(_, _, t)| t.clone());
+            format!(
+                "at {:?}, water {}%, leaks {:?}, fish {}, {time:?}",
+                c.position(),
+                water(c),
+                leaks(c),
+                fish(c)
+            )
+        };
+        assert!(
+            Instant::now() < deadline,
+            "{name}: the game's ten minutes ran out: {fills} fills, {bails} bails, \
+             {repairs} repairs, {}",
+            state(one)
+        );
+        if report.elapsed() > Duration::from_secs(60) {
+            eprintln!("{name}'s game: {}", state(one));
+            report = Instant::now();
+        }
+        one.pump_pinging(&mut ping, Duration::from_millis(100))
+            .await;
+        if ended(one) {
+            break;
+        }
+        let now = fish(one);
+        if now != caught.0 {
+            caught = (now, Instant::now());
+        }
+        let at = one.position();
+        let open: Vec<[i32; 2]> = leaks(one)
+            .into_iter()
+            .filter(|l| unreachable.get(l).is_none_or(|n| *n < 2))
+            .collect();
+        let nearest = open
+            .iter()
+            .copied()
+            .min_by_key(|l| (l[0] - at[0]).abs() + (l[1] - at[1]).abs());
+        let bail_first = one.players.plane == 0
+            && (one.slot_of(93, 585).is_some() || (bailer && water(one) > 0));
+        // Only the filler fills: two players filling one leak each pay a
+        // paste and each add its tile back to the hole list
+        // (FishingTrawlerSession.repairHole), so the leak count goes negative.
+        if let Some(leak) = nearest.filter(|_| !bail_first && !bailer) {
+            let pastes = inventory_amount(one, 1941);
+            one.send(scenery_option(1, 2167, leak[0], leak[1])).await;
+            let end = Instant::now() + Duration::from_secs(10);
+            while Instant::now() < end && !patched(one, leak) && !ended(one) {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            if patched(one, leak) {
+                // The paste goes as the hole is patched.
+                one.pump_pinging(&mut ping, Duration::from_millis(300))
+                    .await;
+                fills += pastes - inventory_amount(one, 1941);
+            } else if !ended(one) {
+                eprintln!(
+                    "{name} could not fill the leak at {leak:?} from {:?}",
+                    one.position()
+                );
+                *unreachable.entry(leak).or_default() += 1;
+            }
+            // The fill pulse unlocks the player as the leak is patched.
+            continue;
+        }
+        // Every 15 ticks the net either rips or catches 3 fish: a count
+        // still for 15 seconds is a ripped net.
+        if !bailer && repairs == 0 && caught.1.elapsed() > Duration::from_secs(15) {
+            // A click that lands while the player is locked is sent again.
+            for _ in 0..6 {
+                one.send(scenery_option(1, 2174, base[0] + 37, base[1] + 24))
+                    .await;
+                // A walk across the deck and the climb take some seven ticks.
+                let end = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < end && one.players.plane != 1 && !ended(one) {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                if one.players.plane == 1 || ended(one) {
+                    break;
+                }
+            }
+            if ended(one) {
+                break;
+            }
+            assert_eq!(one.players.plane, 1, "{name} up the ladder");
+            one.pump_pinging(&mut ping, Duration::from_millis(1200))
+                .await;
+            let texts = one.texts.len();
+            for _ in 0..4 {
+                one.send(scenery_option(1, 2164, base[0] + 24, base[1] + 26))
+                    .await;
+                let end = Instant::now() + Duration::from_secs(8);
+                let shown = |c: &Client| {
+                    said(c, texts, "The net is in perfect condition")
+                        || said(c, texts, "The net is ripped and needs repair.")
+                        || ended(c)
+                };
+                while Instant::now() < end && !shown(one) {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                if shown(one) {
+                    break;
+                }
+            }
+            if said(one, texts, "The net is ripped and needs repair.") {
+                let ropes = inventory_amount(one, 954);
+                one.send(continue_option(210, 2)).await;
+                one.until_pinging(Duration::from_secs(10), "the repair question", |c| {
+                    said(c, texts, "Repair the net?") || ended(c)
+                })
+                .await;
+                if ended(one) {
+                    break;
+                }
+                let texts = one.texts.len();
+                choose_option(one, "Yes").await;
+                one.until_pinging(Duration::from_secs(10), "the net repaired", |c| {
+                    (said(c, texts, "You repair the net.") && inventory_amount(c, 954) == ropes - 1)
+                        || ended(c)
+                })
+                .await;
+                repairs += 1;
+                eprintln!("{name} repaired the ripped net ({} fish)", fish(one));
+            }
+            one.send(continue_option(210, 2)).await;
+            one.pump_pinging(&mut ping, Duration::from_millis(600))
+                .await;
+            for _ in 0..6 {
+                one.send(scenery_option(1, 2175, base[0] + 37, base[1] + 24))
+                    .await;
+                let end = Instant::now() + Duration::from_secs(10);
+                while Instant::now() < end && one.players.plane != 0 && !ended(one) {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                if one.players.plane == 0 || ended(one) {
+                    break;
+                }
+            }
+            one.pump_pinging(&mut ping, Duration::from_millis(1200))
+                .await;
+            caught = (fish(one), Instant::now());
+            continue;
+        }
+        // A bucket bails, then is emptied; a click that lands while the
+        // player is still locked (a ladder, a fill) is sent again.
+        if one.players.plane == 0 && (water(one) > 0 || one.slot_of(93, 585).is_some()) {
+            if let Some(slot) = one.slot_of(93, 583) {
+                one.send(item_option1(583, slot)).await;
+                let end = Instant::now() + Duration::from_secs(3);
+                while Instant::now() < end && one.slot_of(93, 585).is_none() && !ended(one) {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                if one.slot_of(93, 585).is_none() {
+                    continue;
+                }
+                // The bail pulse unlocks the player a tick after the bucket fills.
+                one.pump_pinging(&mut ping, Duration::from_millis(700))
+                    .await;
+            }
+            let Some(slot) = one.slot_of(93, 585) else {
+                continue;
+            };
+            one.send(item_option1(585, slot)).await;
+            let end = Instant::now() + Duration::from_secs(3);
+            while Instant::now() < end && one.slot_of(93, 585).is_some() && !ended(one) {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            if one.slot_of(93, 585).is_none() {
+                bails += 1;
+            }
+        }
+    }
+    (fills, bails, repairs)
+}
+
 /// The Pollnivneach well into the Smoke Dungeon (36002).
 const SMOKE_WELL: [i32; 3] = [3310, 2962, 0];
 
@@ -31468,4 +32222,400 @@ async fn runecrafting_scenario(
     man.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
     eprintln!("runecrafting: the scenario passed");
+}
+
+/// The Mage Arena (docs/mage-arena.md, world/live/items/mage_arena.rs).
+/// `maoutone` (no god casts, a Guthix staff worn) casts Claws of Guthix
+/// (192:42) on a chicken outside the arena: "You need to cast Guthix claws
+/// 100 more times inside the Mage Arena." and no runes taken. `mainone`,
+/// in the "mage arena" zone (MageArenaZone's borders), casts it on a battle
+/// mage (912-914): the runes are taken and, logged out, the save holds one
+/// Guthix cast. `matalk` (Magic 99) talks to Kolodion (905):
+/// "Hello there. What is this place?", his answer with the server name and
+/// his three options, then "What's the point of that?"; Lundail (903)
+/// answers "Hello sir."; the Chamber Guardian (904) "YOU SHOULD NOT BE IN
+/// HERE!". `makolo` (Magic and Hitpoints 99, Kolodion's stage 1) says "Hi."
+/// to Kolodion and is teleported into the arena (KolodionDialogue.startFight,
+/// KolodionSession): the human form (907) appears with "You must prove
+/// yourself... now!" and attacks; Fire Blast (192:38) beats it and each
+/// next form (908 to 911, each transformation with its chat), and the END
+/// form (906) sends the player back to the pools (2540,4717). The pool 2878
+/// ("You step into the pool of sparkling water...") takes them into the
+/// Chamber of the gods (2509,4689); praying at Guthix's statue (2875) puts
+/// Guthix's cape (2413) before it, which is taken; the Chamber Guardian
+/// ("Hello adventurer, have you made your choice?", "I have.") hands over
+/// Guthix's staff (2416): the save holds stage 3 and form 5.
+async fn mage_arena_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    const CHICKENS: [i32; 2] = [41, 1017];
+    const MAGES: [i32; 3] = [912, 913, 914];
+    let amount = |c: &Client, slot: i32| {
+        c.containers
+            .get(&93)
+            .and_then(|c| c.get(&slot))
+            .map_or(0, |i| i.1)
+    };
+    let staff = |save: &mut Value| {
+        save["core_data"]["equipment"] = serde_json::json!([
+            {"slot": "3", "id": "2416", "amount": "1", "charge": "1000"}
+        ]);
+        save["activityData"]["godCasts"] = serde_json::json!(["0", "0", "0"]);
+    };
+    let runes = [(0, 565, 100), (1, 554, 100), (2, 556, 100)];
+
+    // Outside the arena: refused by GodSpells.meetsRequirements.
+    let mut one = mage(address, saves, "maoutone", [3232, 3294, 0], &runes, staff).await;
+    let refusal = "You need to cast Guthix claws 100 more times inside the Mage Arena.";
+    let mut refused = false;
+    for (index, _) in nearest_npcs(&one, &CHICKENS).into_iter().take(4) {
+        let from = one.messages.len();
+        one.send(spell_on_npc(192, 42, index)).await;
+        let end = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < end && !one.messages[from..].iter().any(|(_, m)| m == refusal) {
+            one.pump(Duration::from_millis(200)).await;
+        }
+        if one.messages[from..].iter().any(|(_, m)| m == refusal) {
+            refused = true;
+            break;
+        }
+    }
+    assert!(
+        refused,
+        "Claws of Guthix outside the arena is refused (messages {:?})",
+        one.messages
+    );
+    assert_eq!(
+        (amount(&one, 0), amount(&one, 1), amount(&one, 2)),
+        (100, 100, 100),
+        "the refused cast took no runes"
+    );
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Inside the arena: the cast goes out and counts.
+    let mut one = mage(address, saves, "mainone", [3105, 3934, 0], &runes, staff).await;
+    one.until(Duration::from_secs(15), "a battle mage in view", |c| {
+        !nearest_npcs(c, &MAGES).is_empty()
+    })
+    .await;
+    let mut cast = false;
+    for _ in 0..3 {
+        for (index, tile) in nearest_npcs(&one, &MAGES).into_iter().take(6) {
+            eprintln!("mainone: Claws of Guthix on battle mage {index} at {tile:?}");
+            one.send(frame(93, &[])).await;
+            one.send(spell_on_npc(192, 42, index)).await;
+            let end = Instant::now() + Duration::from_secs(8);
+            while Instant::now() < end && amount(&one, 0) == 100 {
+                one.pump(Duration::from_millis(200)).await;
+            }
+            if amount(&one, 0) < 100 {
+                cast = true;
+                break;
+            }
+        }
+        if cast {
+            break;
+        }
+    }
+    assert!(
+        cast,
+        "a Claws of Guthix cast inside the arena (messages {:?})",
+        one.messages
+    );
+    assert!(
+        !one.messages
+            .iter()
+            .any(|(_, m)| m.starts_with("You need to cast")),
+        "no refusal inside the arena (messages {:?})",
+        one.messages
+    );
+    assert_eq!(
+        (amount(&one, 0), amount(&one, 1), amount(&one, 2)),
+        (98, 99, 96),
+        "Claws of Guthix's blood, fire and air runes"
+    );
+    // The cast's effect (and its count) lands with the hit.
+    one.pump(Duration::from_secs(4)).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    let players = saves.join("players");
+    let end = Instant::now() + Duration::from_secs(15);
+    let casts = loop {
+        let saved: Option<Value> = std::fs::read_to_string(players.join("mainone.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok());
+        let casts = saved.map(|s| s["activityData"]["godCasts"].clone());
+        if casts.as_ref().is_some_and(|c| c[1] == "1") || Instant::now() > end {
+            break casts;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    };
+    assert_eq!(
+        casts,
+        Some(serde_json::json!(["0", "1", "0"])),
+        "mainone's saved god casts"
+    );
+
+    // The dialogues.
+    let magic = |save: &mut Value| {
+        save["skills"][6]["static"] = Value::String("99".into());
+        save["skills"][6]["dynamic"] = Value::String("99".into());
+        save["skills"][6]["experience"] = Value::String("13034431.0".into());
+    };
+    let (mut one, kolodion) =
+        near_npc(address, saves, "matalk", [2539, 4716, 0], &[], magic, 905).await;
+    use Press::{Next, Pick, Talk};
+    converse(
+        &mut one,
+        kolodion,
+        Talk,
+        "Hello there. What is this place?",
+        64,
+    )
+    .await;
+    converse(
+        &mut one,
+        kolodion,
+        Next,
+        "I am the great Kolodion, master of battle magic, and",
+        243,
+    )
+    .await;
+    converse(&mut one, kolodion, Next, "Can I fight here?", 230).await;
+    converse(
+        &mut one,
+        kolodion,
+        Pick("What's the point of that?"),
+        "What's the point of that?",
+        64,
+    )
+    .await;
+    one.send(close_interface()).await;
+    one.pump(Duration::from_secs(1)).await;
+    talk_to_any(&mut one, &[903], "Hello sir.", 241).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let (mut one, guardian) =
+        near_npc(address, saves, "maguard", [2507, 4691, 0], &[], |_| {}, 904).await;
+    converse(&mut one, guardian, Talk, "YOU SHOULD NOT BE IN HERE!", 241).await;
+    one.writer.close(1000, "logout").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // The Kolodion fight: a fight started before (stage 1) and not yet
+    // fought (the human form), through his five forms.
+    let fire_blast = [(0, 560, 300), (1, 554, 2000), (2, 556, 2000)];
+    let fighter = |save: &mut Value| {
+        for skill in [3, 6] {
+            save["skills"][skill]["static"] = Value::String("99".into());
+            save["skills"][skill]["dynamic"] = Value::String("99".into());
+            save["skills"][skill]["experience"] = Value::String("13034431.0".into());
+        }
+        save["activityData"]["kolodionStage"] = Value::String("1".into());
+        save["activityData"]["kolodionBoss"] = Value::String("0".into());
+    };
+    let (mut one, kolodion) = near_npc(
+        address,
+        saves,
+        "makolo",
+        [2539, 4716, 0],
+        &fire_blast,
+        fighter,
+        905,
+    )
+    .await;
+    start_kolodion_fight(&mut one, kolodion).await;
+    let masks = one.npc_masks.len();
+    one.until_pinging(Duration::from_secs(20), "the human Kolodion", |c| {
+        !nearest_npcs(c, &[907]).is_empty() && npc_said(c, masks, "You must prove yourself... now!")
+    })
+    .await;
+    let kolodion = nearest_npcs(&one, &[907])[0].0;
+    eprintln!("makolo: Kolodion (907, index {kolodion}) must be proven against");
+    one.pump(Duration::from_secs(2)).await;
+    for (form, id, says) in [
+        (
+            "the ogre",
+            908,
+            "This is only the beginning; you can't beat me!",
+        ),
+        ("the spider", 909, "Foolish mortal; I am unstoppable."),
+        ("the ghost", 910, "Now you feel it.. The dark energy."),
+        ("the demon", 911, "Aaaaaaaarrgghhhh! The power!"),
+    ] {
+        cast_until(&mut one, kolodion, form, |c| {
+            npc_became(c, masks, kolodion, id) && npc_said(c, masks, says)
+        })
+        .await;
+        eprintln!("makolo: Kolodion became {form} ({id}): {says:?}");
+    }
+    cast_until(&mut one, kolodion, "Kolodion beaten", |c| {
+        c.position() == [2540, 4717, 0]
+    })
+    .await;
+    assert!(
+        npc_became(&one, masks, kolodion, 906),
+        "the demon's last transformation (906)"
+    );
+    eprintln!("makolo: Kolodion beaten, back by the pools");
+
+    // The pool (2878) to the Chamber of the gods, Guthix's statue (2875),
+    // its cape (2413) and the Chamber Guardian's staff (2416).
+    one.pump(Duration::from_secs(2)).await;
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 2878, MA_POOL[0], MA_POOL[1]))
+        .await;
+    one.until_pinging(Duration::from_secs(20), "the sparkling pool", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("You step into the pool of sparkling water."))
+    })
+    .await;
+    // A plain message box (210 to 213): its continue is child 2 to 5.
+    let pointer = one.texts.last().unwrap().1 >> 16;
+    one.send(continue_option(pointer, pointer - 208)).await;
+    one.until_pinging(Duration::from_secs(20), "the Chamber of the gods", |c| {
+        c.position() == [2509, 4689, 0]
+    })
+    .await;
+    eprintln!("makolo: through the pool into the Chamber of the gods");
+    one.pump(Duration::from_secs(1)).await;
+    let texts = one.texts.len();
+    one.send(scenery_option(1, 2875, MA_GUTHIX[0], MA_GUTHIX[1]))
+        .await;
+    // A walk of some 35 tiles up the chamber.
+    one.until_pinging(Duration::from_secs(60), "the chant", |c| {
+        c.texts[texts..]
+            .iter()
+            .any(|(_, _, t)| t.contains("You kneel and begin to chant to Guthix..."))
+    })
+    .await;
+    let pointer = one.texts.last().unwrap().1 >> 16;
+    one.send(continue_option(pointer, pointer - 208)).await;
+    one.pump(Duration::from_secs(4)).await;
+    one.send(take(2413, MA_GUTHIX[0], MA_GUTHIX[1] - 1)).await;
+    one.until_pinging(Duration::from_secs(20), "Guthix's cape", |c| {
+        inventory_amount(c, 2413) == 1
+    })
+    .await;
+    eprintln!("makolo: Guthix's cape taken from before the statue");
+    // Back down the chamber to the guardian (904 at 2507,4693).
+    one.send(actions::worldspace_walk(2507, 4697, false)).await;
+    one.until_pinging(Duration::from_secs(30), "the Chamber Guardian", |c| {
+        c.npcs.actors.values().any(|n| n.type_id == 904) && (c.position()[1] - 4697).abs() <= 2
+    })
+    .await;
+    let guardian = one
+        .npcs
+        .actors
+        .iter()
+        .find(|(_, n)| n.type_id == 904)
+        .map(|(i, _)| *i as i32)
+        .expect("the Chamber Guardian in view");
+    converse(
+        &mut one,
+        guardian,
+        Talk,
+        "Hello adventurer, have you made your choice?",
+        241,
+    )
+    .await;
+    converse(&mut one, guardian, Next, "I have.", 64).await;
+    converse(
+        &mut one,
+        guardian,
+        Next,
+        "Good, good, I hope you have chosen well. I will now",
+        244,
+    )
+    .await;
+    let pointer = one.texts.last().unwrap().1;
+    let texts = one.texts.len();
+    one.send(continue_option(pointer >> 16, 5)).await;
+    one.until_pinging(Duration::from_secs(20), "the staff", |c| {
+        inventory_amount(c, 2416) == 1
+            && c.texts[texts..]
+                .iter()
+                .any(|(_, _, t)| t.contains("The guardian hands you an ornate magic staff."))
+    })
+    .await;
+    eprintln!("makolo: the guardian handed over Guthix's staff");
+    one.writer.close(1000, "logout").await.unwrap();
+    let path = players.join("makolo.json");
+    let end = Instant::now() + Duration::from_secs(30);
+    let activity = loop {
+        let activity = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .map(|s| {
+                (
+                    s["activityData"]["kolodionStage"].clone(),
+                    s["activityData"]["kolodionBoss"].clone(),
+                )
+            });
+        if activity.as_ref().is_some_and(|(stage, _)| stage == "3") || Instant::now() > end {
+            break activity;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    };
+    assert_eq!(
+        activity,
+        Some((Value::String("3".into()), Value::String("5".into()))),
+        "makolo's saved Kolodion stage and form"
+    );
+    tokio::time::sleep(Duration::from_secs(2)).await;
+}
+
+/// The Mage Arena's pool 2878 and Guthix's statue (2875).
+const MA_POOL: [i32; 2] = [2541, 4719];
+const MA_GUTHIX: [i32; 2] = [2507, 4724];
+
+/// Kolodion's "Hi." to a fighter at stage 1, his answer, then the fight's
+/// start (KolodionDialogue.startFight): the teleport into the arena.
+async fn start_kolodion_fight(one: &mut Client, kolodion: i32) {
+    use Press::{Next, Talk};
+    converse(one, kolodion, Talk, "Hi.", 64).await;
+    converse(one, kolodion, Next, "You return, young conjurer.", 242).await;
+    one.send(continue_option(242, 5)).await;
+    one.until_pinging(Duration::from_secs(30), "the arena", |c| {
+        c.position() == [3105, 3934, 0]
+    })
+    .await;
+}
+
+/// Whether an NPC said `text` (a force chat mask) since mask `from`.
+fn npc_said(c: &Client, from: usize, text: &str) -> bool {
+    c.npc_masks[from..].iter().any(|(_, m)| {
+        m.chat
+            .as_ref()
+            .is_some_and(|b| String::from_utf8_lossy(b).contains(text))
+    })
+}
+
+/// Whether the NPC at `index` was transformed to `id` since mask `from`.
+fn npc_became(c: &Client, from: usize, index: usize, id: i32) -> bool {
+    c.npc_masks[from..]
+        .iter()
+        .any(|(i, m)| *i == index && m.type_id == Some(id))
+}
+
+/// Fire Blast (192:38) on the NPC at `index` until `done`: each cast waits
+/// for its death rune, then the spell's delay.
+async fn cast_until(one: &mut Client, index: usize, what: &str, done: impl Fn(&Client) -> bool) {
+    let end = Instant::now() + Duration::from_secs(240);
+    while !done(one) {
+        assert!(
+            Instant::now() < end,
+            "{}: timed out casting for {what} (messages {:?})",
+            one.name,
+            one.messages.iter().rev().take(8).collect::<Vec<_>>()
+        );
+        let deaths = inventory_amount(one, 560);
+        one.send(spell_on_npc(192, 38, index)).await;
+        let cast = Instant::now() + Duration::from_secs(6);
+        while Instant::now() < cast && inventory_amount(one, 560) == deaths && !done(one) {
+            one.pump(Duration::from_millis(200)).await;
+        }
+        let wait = Instant::now() + Duration::from_millis(3000);
+        while Instant::now() < wait && !done(one) {
+            one.pump(Duration::from_millis(200)).await;
+        }
+    }
 }

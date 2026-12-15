@@ -98,6 +98,10 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// Fishing Trawler's state (super::items::fishing_trawler).
+    pub trawler: super::items::fishing_trawler::TrawlerWorld,
+    /// The Mage Arena's pulses (super::items::mage_arena).
+    pub mage_arena: super::items::mage_arena::MageArenaWorld,
     /// The Mage Training Arena's statics (super::items::mta).
     pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
@@ -223,6 +227,10 @@ impl super::host::Live {
         });
         self.plunder_forget(node);
         self.garden_forget(node);
+        // A Fishing Trawler passenger still waiting for the boat.
+        self.trawler_forget(node);
+        // The player's TelekineticZone, also after leaving the theatre.
+        self.mta_logout(node);
         self.round
             .rogues_den
             .pulses

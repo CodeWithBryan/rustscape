@@ -1,4 +1,4 @@
-"""Unmodified Pyramid Plunder (PyramidPlunderMinigame, PlunderUtils, PlunderData, GuardianMummyDialogue) over a recording world.
+"""Unmodified Pyramid Plunder (PyramidPlunderMinigame, PlunderUtils, PlunderData, GuardianMummyDialogue, TarikDialogue) over a recording world.
 
 Java/Kotlin are the test oracle only. --check never rewrites the fixture.
 """
@@ -30,6 +30,7 @@ UNMODIFIED = [
     "content/minigame/pyramidplunder/PlunderUtils.kt",
     "content/minigame/pyramidplunder/PlunderData.kt",
     "content/minigame/pyramidplunder/GuardianMummyDialogue.kt",
+    "content/region/desert/sophanem/dialogue/TarikDialogue.kt",
     "core/game/system/task/Pulse.java",
     "core/game/interaction/IntType.kt",
     "core/game/dialogue/FacialExpression.java",
@@ -58,14 +59,14 @@ OBSERVED = [
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Complete unchanged PyramidPlunderMinigame (defineListeners with every handler and its pulses, tick, logout, "
-    "join), PlunderUtils, PlunderData (its initialiser included), GuardianMummyDialogue, Pulse, IntType, "
+    "join), PlunderUtils, PlunderData (its initialiser included), GuardianMummyDialogue, TarikDialogue, Pulse, IntType, "
     "FacialExpression, TickListener, LogoutListener, ContentInterface and DialogueConst, compiled with Kotlin "
     "1.8.20/JDK 11 against the pinned ConstLib 1.4.28 artifact. The Skills constants are pinned text spliced into an "
     "adapter shell. ContentAPI's functions (runTask's body is the original's), the Player (its identity hash code "
     "declared per case, as PlunderData's HashMaps are keyed by it), its skills, walking queue, pulse manager (run "
     "with the STANDARD type), interface manager, packet dispatch and dialogue interpreter, Location, Direction, "
     "Scenery and its definition's varbit, NPC, the mummy and swarm NPC classes (constructor, setRespawn, init, attack), "
-    "DialogueFile, DialoguePlugin (npcl and playerl recorded unsplit), InteractionListener's `on` and RandomFunction "
+    "DialogueFile, DialoguePlugin (npcl and playerl recorded unsplit; options is the original's sendOptions), InteractionListener's `on` and RandomFunction "
     "(RANDOM's nextInt and nextDouble answered from the case's declared draws) are recording adapters whose results "
     "come from declared case state; they are service inputs, not ports. Kotlin's Random.Default is the JDK's "
     "ThreadLocalRandom seeded per case (\"tlrSeed\"; the initialiser's from Oracle.INIT_SEED). System.currentTimeMillis "
