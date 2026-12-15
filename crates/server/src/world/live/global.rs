@@ -2378,6 +2378,15 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // PortsObjectPlugin.handle(player, node, option).
+                super::scenery::SceneryPlugin::Ports => match call.target.as_ref() {
+                    Some(object) => {
+                        let id = object.read().id;
+                        self.ships_ports_handle(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(e)))
+                    }
+                    None => Err(Error::Null),
+                },
                 // MageTrainingArenaPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Mta => match call.target.as_ref() {
                     Some(object) => {
