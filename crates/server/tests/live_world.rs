@@ -50,10 +50,10 @@ mod blast_furnace;
 mod familiar_dialogues;
 #[path = "live_world/fist_of_guthix.rs"]
 mod fist_of_guthix;
-#[path = "live_world/jobs.rs"]
-mod jobs;
 #[path = "live_world/gnome_restaurant.rs"]
 mod gnome_restaurant;
+#[path = "live_world/jobs.rs"]
+mod jobs;
 #[path = "live_world/nechryael.rs"]
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
