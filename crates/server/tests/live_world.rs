@@ -72,12 +72,16 @@ mod rc_guild;
 mod region_access;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
+#[path = "live_world/ships.rs"]
+mod ships;
 #[path = "live_world/shooting_star.rs"]
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
 #[path = "live_world/sorceress_garden.rs"]
 mod sorceress_garden;
+#[path = "live_world/tutorial.rs"]
+mod tutorial;
 #[path = "live_world/vinesweeper.rs"]
 mod vinesweeper;
 #[path = "live_world/warriors_guild.rs"]
@@ -740,6 +744,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
         ],
         content_probe: Some(3777),
         quest_probe: true,
+        skip_tutorial_login: true,
     })
     .expect("the live world boots");
     let _ = LOG_TAP.set(running.log_tap());
@@ -881,6 +886,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
         event_probe: Vec::new(),
         content_probe: None,
         quest_probe: false,
+        skip_tutorial_login: true,
     })
     .expect("the live world boots");
     let limits = rs09_cache::Limits::default();
@@ -1022,6 +1028,7 @@ wrap_long_dialogue_lines = false
         event_probe: Vec::new(),
         content_probe: None,
         quest_probe: false,
+        skip_tutorial_login: true,
     })
     .expect("the live world boots with the line wrap off");
     let limits = rs09_cache::Limits::default();
@@ -1167,6 +1174,7 @@ fn live_world_termination_saves_every_player() {
             event_probe: Vec::new(),
             content_probe: None,
             quest_probe: false,
+            skip_tutorial_login: true,
         })
         .expect("the live world boots");
         let limits = rs09_cache::Limits::default();
@@ -1496,6 +1504,7 @@ fn live_world_termination_survives_a_panic_in_the_hook() {
             event_probe: Vec::new(),
             content_probe: None,
             quest_probe: false,
+            skip_tutorial_login: true,
         },
         rs09_server::world::live::test_hooks::Faults::panic_before_termination_save(1),
     )
@@ -2105,7 +2114,13 @@ async fn drive(
                 "sanibochpay" => dungeon_entrances::saniboch_pay_scenario(address, saves).await,
                 "karamja" => dungeon_entrances::karamja_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
+                "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
+                "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
+                "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
+                "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
+                "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
+                "shipbrimhaven" => ships::ship_brimhaven_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }
@@ -2290,6 +2305,9 @@ async fn drive(
     pyre_site::pyre_ship_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;
     rc_guild::rc_guild_scenario(address, saves).await;
+    ships::ship_karamja_scenario(address, saves).await;
+    ships::ship_entrana_scenario(address, saves).await;
+    ships::ship_brimhaven_scenario(address, saves).await;
     region_access::gnome_stronghold_scenario(address, saves).await;
     dungeon_entrances::edgeville_scenario(address, saves).await;
     dungeon_entrances::varrock_manhole_scenario(address, saves).await;
@@ -2298,6 +2316,9 @@ async fn drive(
     dungeon_entrances::kalphite_scenario(address, saves).await;
     dungeon_entrances::saniboch_pay_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
+    region_access::wilderness_ditch_scenario(address, saves).await;
+    region_access::keldagrim_scenario(address, saves).await;
+    region_access::shantay_pass_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
@@ -23512,6 +23533,7 @@ fn live_world_bank_booth_refuses_a_pin_holder_outside_development_mode() {
         event_probe: Vec::new(),
         content_probe: None,
         quest_probe: false,
+        skip_tutorial_login: true,
     })
     .expect("the live world boots with dev = false");
     let limits = rs09_cache::Limits::default();

@@ -110,6 +110,7 @@ pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod ships;
 pub mod shooting_star;
 pub mod skill_items;
 pub mod slayer_entrances;
@@ -2156,6 +2157,10 @@ impl listeners::Context for Ctx<'_> {
         // AFUBeaconListeners' and AFURepairClimbHandler's (super::all_fired_up).
         if let Some(lambda) = f.value::<all_fired_up::Lambda>() {
             return self.0.all_fired_up_on(*lambda, p, n).map_err(lerr);
+        }
+        // The ship classes' listeners (super::ships).
+        if let Some(listener) = f.value::<ships::ShipListener>() {
+            return self.0.ships_on(listener.0, p, n).map_err(lerr);
         }
         // FishingTrawlerInteractionHandler's listeners (super::fishing_trawler).
         if let Some(lambda) = f.value::<fishing_trawler::Lambda>() {

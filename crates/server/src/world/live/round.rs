@@ -41,6 +41,12 @@ pub enum Pending {
     /// GnomeStrongholdLadderListener's MovementPulse body
     /// (super::items::region_access).
     GnomeLadder(crate::world::region_access::LadderClimb),
+    /// WildernessDitchPlugin's MovementPulse body: the ditch and its handle
+    /// (super::items::region_access).
+    Ditch(
+        crate::world::region_access::Node,
+        crate::world::doors::Handle,
+    ),
 }
 
 /// A pending arrival: its option handle (the identity the walk host finds
@@ -59,6 +65,8 @@ pub struct Round {
     /// `Graphics.send` at a location (super::graphics).
     pub graphics: super::graphics::GraphicFlags,
     pub talk: super::talk::TalkWorld,
+    /// Tutorial Island's pulses (super::tutorial).
+    pub tutorial: super::tutorial::TutorialWorld,
     pub trade: super::trading::TradeWorld,
     pub follow: super::follow::FollowWorld,
     pub eat: super::eating::EatWorld,
@@ -136,6 +144,8 @@ pub struct Round {
     pub chests: super::items::chests::ChestWorld,
     /// RangingGuildPlugin's ArcheryCompetitionPulses (super::items::ranging_guild).
     pub ranging: super::items::ranging_guild::RangingWorld,
+    /// ShipTravelPulses (super::items::ships).
+    pub ships: super::items::ships::ShipsWorld,
     /// PlunderData and PyramidPlunderMinigame's pulses
     /// (super::items::pyramid_plunder).
     pub plunder: super::items::pyramid_plunder::PlunderWorld,

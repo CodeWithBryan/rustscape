@@ -1,9 +1,12 @@
 //! The dungeon entrances written as option handlers and component plugins
 //! in the live world (`world::dungeon_entrances`, corpus
 //! `fixtures/dungeon-entrances`): each class's scenery handler put on its
-//! definitions' keys at boot when the class scan names the class, and
-//! WildernessInterfacePlugin on component 382 when the scan reaches
-//! WildernessDitchPlugin (whose `newInstance` defines it).
+//! definitions' keys at boot when the class scan names the class.
+//! WildernessInterfacePlugin on component 382 is the region access
+//! binding's (super::region_access, put there when the scan reaches
+//! WildernessDitchPlugin, whose `newInstance` defines it): the
+//! EdgevilleNodePlugin wilderness door keeps its `wildy_gate` attribute in
+//! that binding's scenery attributes, and its "Yes" walks the door there.
 //!
 //! `Entrance` is the library's `Host` over the live world: the player's
 //! location, messages, ContentAPI `setVarp` over the player's variables,
@@ -11,17 +14,15 @@
 //! (world::global_handlers), `SceneryBuilder.replace` (permanent, or the
 //! scene's temporary replacement for a restore time) over the cache scene,
 //! `openComponent` and `close` through the ContentAPI interface calls (the
-//! same `open(new Component(id))` and `close()`), the scenery attributes as
-//! GameAttributes objects holding the scenery node, ContentAPI
-//! `handleAutowalkDoor` over the door binding (super::doors). Refused by
-//! name: WildernessInterfacePlugin's `handleDitch` (its forced movement and
-//! sound), reached only through the "wildy_ditch" attribute that the
-//! unported WildernessDitchPlugin sets. The binding has no JVM corpus of its
-//! own.
+//! same `open(new Component(id))` and `close()`), the scenery attributes in
+//! the region access binding's `scenery_attributes`, ContentAPI
+//! `handleAutowalkDoor` over the door binding (super::doors). The library's
+//! own WildernessInterfacePlugin (`warning_button`, `handleDitch`) is
+//! corpus-checked but not bound here: the region access binding's is. The
+//! binding has no JVM corpus of its own.
 use super::{super::host::Live, P, doors::Opener};
 use crate::{
     definitions::{item::Shared, option_handler},
-    player::attributes::AttributeValue,
     pulses,
     world::{
         content_api as api, doors,
@@ -37,10 +38,6 @@ use crate::{
 #[derive(Clone, Copy, Debug)]
 pub struct DungeonEntrancePlugin(pub Class);
 impl option_handler::NativeOptionHandler for DungeonEntrancePlugin {}
-
-/// WildernessInterfacePlugin on 382 (`ComponentDefinition.put`).
-pub struct WildernessWarning;
-impl crate::world::component_objects::NativeObject for WildernessWarning {}
 
 /// A listener lambda of these classes in the live InteractionListeners
 /// registry.
@@ -90,14 +87,6 @@ impl crate::world::dialogue::DialogueAction<Live> for DungeonAction {
 
 fn live_drain(live: &mut Live, p: &P) {
     live.inner.drain(p);
-}
-
-/// A scenery held as a player attribute (`player.setAttribute(key, node)`).
-pub struct SceneryAttr(pub Node, pub doors::Handle);
-impl std::fmt::Display for SceneryAttr {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Scenery {}", self.0.id)
-    }
 }
 
 fn fail(e: impl std::fmt::Debug) -> Error {
@@ -253,40 +242,46 @@ impl Host for Entrance<'_> {
         self.api(|h, p| api::ui::close_interface(h, p))
     }
     fn set_attribute(&mut self, key: &str, node: &Node) -> Result<()> {
+        // The scenery attributes (`wildy_gate`, `wildy_ditch`) live where
+        // the region access binding's WildernessInterfacePlugin reads them
+        // (super::region_access::AccessWorld::scenery_attributes).
         let handle = self.object(node)?;
+        let kept = crate::world::region_access::Node {
+            id: node.id,
+            location: node.location,
+            rotation: node.rotation,
+        };
         self.live
-            .inner
-            .canonical(&self.p)
-            .player
-            .attributes()
-            .set_value(
-                key,
-                Some(AttributeValue::Object(std::sync::Arc::new(SceneryAttr(
-                    *node, handle,
-                )))),
-            );
+            .round
+            .access
+            .scenery_attributes
+            .insert((self.p.node(), key.to_owned()), (kept, handle));
         Ok(())
     }
     fn attribute(&mut self, key: &str) -> Result<Option<Node>> {
-        let attributes = self.live.inner.canonical(&self.p).player.attributes();
-        match attributes.get(key) {
-            None => Ok(None),
-            Some(AttributeValue::Object(o)) => match o.as_any().downcast_ref::<SceneryAttr>() {
-                Some(SceneryAttr(node, handle)) => {
-                    self.door = Some(handle.clone());
-                    Ok(Some(*node))
-                }
-                None => Err(Error::Binding(format!(
-                    "ClassCastException: {key} is not a Scenery"
-                ))),
-            },
-            Some(_) => Err(Error::Binding(format!(
-                "ClassCastException: {key} is not a Scenery"
-            ))),
-        }
+        let kept = self
+            .live
+            .round
+            .access
+            .scenery_attributes
+            .get(&(self.p.node(), key.to_owned()))
+            .cloned();
+        Ok(kept.map(|(node, handle)| {
+            self.door = Some(handle);
+            Node {
+                id: node.id,
+                location: node.location,
+                rotation: node.rotation,
+            }
+        }))
     }
     fn remove_attribute(&mut self, key: &str) -> Result<()> {
         self.live.inner.remove_attribute(self.p.node(), key);
+        self.live
+            .round
+            .access
+            .scenery_attributes
+            .remove(&(self.p.node(), key.to_owned()));
         Ok(())
     }
     fn autowalk(&mut self, node: &Node) -> Result<()> {
@@ -600,11 +595,6 @@ impl Live {
                 );
             }
         }
-        if scanned.contains(&de::WILDERNESS_DEFINED_BY) {
-            self.inner.registry.for_id(de::WARNING).write().plugin = Some(
-                crate::world::component_objects::Plugin::new(WildernessWarning),
-            );
-        }
         Ok(())
     }
 
@@ -759,17 +749,5 @@ impl Live {
             .dungeon_pulses
             .retain(|t| t.handle.read().running);
         Some(Ok(true))
-    }
-
-    /// WildernessInterfacePlugin's `handle` for a button of 382.
-    pub fn wilderness_warning_button(&mut self, player: &P, button: i32) -> Result<bool> {
-        let mut host = Entrance {
-            live: self,
-            p: player.clone(),
-            door: None,
-        };
-        let handled = de::warning_button(&mut host, button);
-        self.inner.drain(player);
-        handled
     }
 }

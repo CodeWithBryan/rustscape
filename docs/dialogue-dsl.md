@@ -171,7 +171,12 @@ slayer task and its registration.
   chatbox id and button 2, then `input-type`.
 - `afterClose` hooks only right after the stage hit in this pass with no
   jump pending; the hook unhooks itself before its callback, and the
-  player dispatches a close event over a copy of its hooks.
+  player dispatches a close event over a copy of its hooks. A Kotlin
+  `object` hook (Tutorial Island's `TutorialDialogPreserver`,
+  docs/tutorial-island.md) is `CloseHook::object(name, ...)`: every copy
+  is the same hook by name and its `process` runs without unhooking it.
+  `CloseEvent::DesignAccepted` is CharacterDesign's event on 771 (it closes
+  once `char-design:accepted` is set).
 - `DialogueLabeller.open` faces the player's location (null fails the
   Kotlin parameter), sets the dialogue player, resets the walking queue,
   clears the pulses, then `openDialogue`, which closes the player's

@@ -381,6 +381,27 @@ impl interface_packets::Context for Buttons<'_> {
                 .ranging_warning_button(&Self::p(p), b.button)
                 .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
+        // WildernessInterfacePlugin on 382 (super::items::region_access).
+        if plugin
+            .value::<super::items::region_access::WarningPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .ditch_warning_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
+        // ShantayPassPlugin's ShantayComponentPlugin on 565
+        // (super::items::region_access).
+        if plugin
+            .value::<super::items::region_access::ShantayComponent>()
+            .is_some()
+        {
+            return self
+                .live
+                .shantay_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // FOGRewardsInterface on 732 (super::items::fist_of_guthix).
         if plugin
             .value::<super::items::fist_of_guthix::RewardsPlugin>()
@@ -390,16 +411,6 @@ impl interface_packets::Context for Buttons<'_> {
                 .live
                 .fog_rewards_button(&Self::p(p), b.opcode, b.button)
                 .map_err(interfaces::Error::Binding);
-        }
-        // WildernessInterfacePlugin on 382 (super::items::dungeon_entrances).
-        if plugin
-            .value::<super::items::dungeon_entrances::WildernessWarning>()
-            .is_some()
-        {
-            return self
-                .live
-                .wilderness_warning_button(&Self::p(p), b.button)
-                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
         // FurClothingInterface on 477 (super::items::skill_items).
         if plugin

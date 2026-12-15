@@ -124,6 +124,13 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
     // docs/barcrawl.md), replayed by suite::barcrawl:: and listed in
     // oracle/ci.toml: a native module, not a content::PORTS entry.
     topics.insert("barcrawl");
+    // Tutorial Island's start and skip (oracle/tutorial: TutorialLoginCheck,
+    // TutorialStage, CharacterDesign, SkippyNPC, SkipTutorialDialogue and
+    // TutorialMagicTutorDialogue over the dialogue kit, docs/tutorial-island.md),
+    // replayed by suite::tutorial:: and listed in oracle/ci.toml: a native
+    // module (world/content/tutisland declares no `PORT`), not a
+    // content::PORTS entry.
+    topics.insert("tutorial");
     let names = |dir: &str| -> Vec<(String, PathBuf)> {
         std::fs::read_dir(root().join(dir))
             .unwrap()

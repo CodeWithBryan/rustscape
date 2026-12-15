@@ -1,0 +1,1 @@
+case"preserve":{content.region.misc.tutisland.handlers.TutorialDialogPreserver.INSTANCE.process(player,new core.game.event.DialogueCloseEvent(new content.region.misc.tutisland.dialogue.SkipTutorialDialogue(player)));return null;}

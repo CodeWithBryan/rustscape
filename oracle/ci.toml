@@ -1728,6 +1728,23 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original ship travel (Ships, ShipTravelPulse, the seamen, customs officer, Captain Barnaby, the Entrana monks and PortsObjectPlugin) (ships)"
+xtask = ["ships-oracle", "--check"]
+inputs = [
+  "oracle/ships/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ships/**",
+]
+
+[[check]]
+name = "Reproduce original Tutorial Island start and skip: TutorialLoginCheck, TutorialStage, TutorialDialogs, CharacterDesign, SkippyNPC, SkipTutorialDialogue, TutorialMagicTutorDialogue (tutorial)"
+xtask = ["tutorial-oracle", "--check"]
+always = "compiles the pinned tutisland sources under reference/ over the dialogue content kit, whose inputs the input check cannot track (upstream.lock.json)"
+
+[[check]]
 name = "Reproduce original dungeon entrance handlers (dungeon-entrances)"
 xtask = ["dungeon-entrances-oracle", "--check"]
 inputs = [

@@ -35,8 +35,22 @@
 //!   the approach tile whose arrival (`Pending::GnomeLadder`) is `pulse()`:
 //!   faceLocation and ClimbActionHandler.climb (world::global_handlers).
 //!
+//! - WildernessDitchPlugin: its MovementPulse is an option motion to the
+//!   ditch whose arrival (`Pending::Ditch`) jumps; the scenery attributes
+//!   `wildy_ditch`/`wildy_gate` are [`AccessWorld::scenery_attributes`];
+//!   WildernessInterfacePlugin is [`WarningPlugin`] on 382.
+//! - KeldagrimOptionHandlers: teleports set `teleportLocation`; the GE
+//!   trapdoor's GETrapdoorDialogue is refused by name.
+//! - ShantayPassPlugin and ShantayOptionPlugin: the NPC option keys are
+//!   content NPC handlers (super::super::ported::npc_options), reaching
+//!   [`Live::region_access_npc_option`]; ShantayComponentPlugin is
+//!   [`ShantayComponent`] on 565; the dialogues they open go through the
+//!   live interpreter (ShantayDialogue and ShantayGuard are not ported).
+//!
 //! The binding has no JVM corpus of its own.
 use super::{super::host::Live, P, doors::Opener};
+use crate::world::content::{everyday::Container as Holding, lumbridge::tutors};
+use crate::world::region_access::{DialogueArgs, DitchHost, ShantayHost};
 use crate::{
     definitions::{item::Shared, option_handler},
     pulses,
@@ -67,7 +81,21 @@ pub struct AccessWorld {
     /// The submitted pulses: ArmourSuitNPC's with its suit,
     /// GnomeStrongholdPlugin's with its scenery.
     pub pulses: Vec<(pulses::Handle, AccessPulse)>,
+    /// WildernessDitchPlugin's scenery attributes (`wildy_ditch`, and the
+    /// `wildy_gate` WildernessInterfacePlugin reads), by player node: the
+    /// scenery and its handle.
+    pub scenery_attributes: std::collections::HashMap<(usize, String), (Node, doors::Handle)>,
 }
+
+/// WildernessInterfacePlugin on component 382.
+#[derive(Clone, Copy, Debug)]
+pub struct WarningPlugin;
+impl crate::world::component_objects::NativeObject for WarningPlugin {}
+
+/// ShantayPassPlugin's ShantayComponentPlugin on component 565.
+#[derive(Clone, Copy, Debug)]
+pub struct ShantayComponent;
+impl crate::world::component_objects::NativeObject for ShantayComponent {}
 
 /// What a submitted pulse belongs to.
 #[derive(Clone)]
@@ -96,6 +124,8 @@ struct Access<'a> {
     live: &'a mut Live,
     p: Option<P>,
     door: Option<doors::Handle>,
+    /// The NPC of an NPC option (ShantayPassPlugin's "bribe").
+    npc: Option<P>,
 }
 
 impl Access<'_> {
@@ -107,6 +137,276 @@ impl Access<'_> {
         walk.scene
             .context(&mut walk.maps)
             .object(Location::new(x, y, z), -1, -1)
+            .map_err(fail)
+    }
+}
+
+impl DitchHost for Access<'_> {
+    fn run_ditch_pulse(&mut self, node: &Node) -> Result<()> {
+        // player.getPulseManager().run(new MovementPulse(player, node) {..},
+        // STANDARD): a movement to the ditch (DestinationFlag.OBJECT, the
+        // scenery's reach) whose arrival is `pulse()` (Pending::Ditch).
+        let p = self.player()?;
+        let ditch = self.door.clone().ok_or(Error::Null)?;
+        let target = self
+            .live
+            .inner
+            .state
+            .scenery_target(ditch.clone())
+            .map_err(fail)?;
+        let option = Shared::new(crate::world::interaction::OptionData::new(None, -1));
+        let approaches = &mut self.live.walk.approaches;
+        approaches.arrivals.retain(|a| a.player != p.node());
+        approaches
+            .arrivals
+            .push(super::super::round::PendingArrival {
+                option: option.clone(),
+                player: p.node(),
+                pending: super::super::round::Pending::Ditch(*node, ditch),
+                lease: None,
+            });
+        let approach = crate::world::interaction::Approach {
+            player: p.node(),
+            target: Some(target.node),
+            option: Some(option),
+            kind: crate::world::interaction::ApproachKind::Option,
+        };
+        let motion = self
+            .live
+            .with_walk(|world| world.follow_motion(approach, crate::world::movement::SMART))
+            .map_err(fail)?;
+        motion.base().write().class_name = format!("{}$1", ra::DITCH_CLASS);
+        let player = p.node();
+        self.live
+            .with_walk(|world| world.run_motion(player, motion))
+            .map_err(fail)
+    }
+    fn face(&mut self, [x, y, z]: [i32; 3]) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .inner
+            .canonical(&p)
+            .player
+            .masks()
+            .face_location(Some(Location::new(x, y, z)))
+            .map(drop)
+            .map_err(fail)
+    }
+    fn scenery_attribute(&mut self, key: &str) -> Result<Option<Node>> {
+        let p = self.player()?;
+        let kept = self
+            .live
+            .round
+            .access
+            .scenery_attributes
+            .get(&(p.node(), key.to_owned()))
+            .cloned();
+        Ok(kept.map(|(node, handle)| {
+            // handleAutowalkDoor's door is the kept scenery itself.
+            if key == ra::WILDY_GATE {
+                self.door = Some(handle);
+            }
+            node
+        }))
+    }
+    fn set_scenery_attribute(&mut self, key: &str, node: &Node) -> Result<()> {
+        let p = self.player()?;
+        let handle = self.door.clone().ok_or(Error::Null)?;
+        self.live
+            .round
+            .access
+            .scenery_attributes
+            .insert((p.node(), key.to_owned()), (*node, handle));
+        Ok(())
+    }
+    fn jump(&mut self, start: [i32; 3], end: [i32; 3], animation: i32, speed: i32) -> Result<()> {
+        let p = self.player()?;
+        let movement = self
+            .live
+            .force_movement_speed(&p, start, end, animation, speed)
+            .map_err(fail)?;
+        // setEndAnimation(null).
+        movement.write().end_animation = None;
+        Ok(())
+    }
+    fn play_audio(&mut self, id: i32, delay: i32) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .inner
+            .queue_native(&p, rs09_protocol::game::updates::synth_sound(id, 1, delay));
+        Ok(())
+    }
+    fn teleport(&mut self, [x, y, z]: [i32; 3]) -> Result<()> {
+        // properties.teleportLocation = location.
+        let p = self.player()?;
+        let actor = self.live.inner.state.actor(p.node()).map_err(fail)?;
+        actor.queue.state.write().entity.teleport_location = Some(Location::new(x, y, z));
+        Ok(())
+    }
+    fn open_dialogue(&mut self, id: i32) -> Result<()> {
+        if id == ra::GE_TRAPDOOR_DIALOGUE {
+            // GETrapdoorDialogue (KeldagrimCartMethods' cart ride behind it)
+            // is not ported: refused by name.
+            return Err(Error::Binding(
+                "not ported in the live world: GETrapdoorDialogue (the Grand Exchange trapdoor 28094)".into(),
+            ));
+        }
+        let p = self.player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        interpreter
+            .open(self.live, id, &[])
+            .map(|_| ())
+            .map_err(|e| Error::Binding(format!("DialogueInterpreter.open({id}): {e:?}")))
+    }
+    fn close_interface(&mut self) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .with_world_ui(&p, |ui, m| {
+                crate::world::interfaces::close(ui, m).map(|_| ())
+            })
+            .map_err(fail)
+    }
+}
+
+impl Access<'_> {
+    fn sent<T>(&mut self, sent: crate::world::dialogue::Result<T>) -> Result<()> {
+        let p = self.player()?;
+        self.live.inner.drain(&p);
+        sent.map(drop).map_err(fail)
+    }
+    fn texts(lines: &[&str]) -> crate::world::dialogue::Lines {
+        super::super::talk::lines(lines)
+    }
+}
+
+impl ShantayHost for Access<'_> {
+    fn open_bank(&mut self) -> Result<()> {
+        // player.getBank().open() (super::super::bank).
+        let p = self.player()?;
+        self.live.open_bank_account(&p).map_err(fail)
+    }
+    fn handle_door(&mut self, _: &Node) -> Result<()> {
+        // ContentAPI handleDoor: DoorActionHandler.handleDoor for a player.
+        let player = self.player()?.node();
+        let door = self.door.clone().ok_or(Error::Null)?;
+        let mut opener = Opener { live: self.live };
+        doors::handle(&mut opener, player, &door).map_err(fail)
+    }
+    fn open_dialogue_with(&mut self, id: i32, args: DialogueArgs) -> Result<()> {
+        use crate::world::dialogue::Arg;
+        let p = self.player()?;
+        let args = match args {
+            DialogueArgs::NullTrue => vec![Arg::Null, Arg::Bool(true)],
+            DialogueArgs::Npc(_) => vec![Arg::Npc(self.npc.clone().ok_or(Error::Null)?)],
+        };
+        let interpreter = self.live.interpreter_of(&p);
+        let opened = interpreter.open(self.live, id, &args);
+        self.sent(opened)
+    }
+    fn send_plain_dialogue(&mut self, lines: &[&str]) -> Result<()> {
+        let p = self.player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let sent = interpreter.send_dialogue(self.live, Some(&Self::texts(lines)));
+        self.sent(sent)
+    }
+    fn send_dialogues(
+        &mut self,
+        npc: i32,
+        expression: i32,
+        hide: bool,
+        lines: &[&str],
+    ) -> Result<()> {
+        let p = self.player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let sent =
+            interpreter.send_dialogues(self.live, npc, expression, hide, &Self::texts(lines));
+        self.sent(sent)
+    }
+    fn send_item_message(&mut self, item: i32, lines: &[&str]) -> Result<()> {
+        let p = self.player()?;
+        let interpreter = self.live.interpreter_of(&p);
+        let sent = interpreter.send_item_message_id(self.live, item, &Self::texts(lines));
+        self.sent(sent)
+    }
+    fn send_npc_dialogue(
+        &mut self,
+        npc: i32,
+        text: &str,
+        expression: i32,
+        hide: bool,
+    ) -> Result<()> {
+        use crate::world::dialogue::FacialExpression;
+        let p = self.player()?;
+        if expression != FacialExpression::Neutral.animation_id() {
+            return Err(Error::Binding(format!(
+                "sendNPCDialogue expression {expression}"
+            )));
+        }
+        let sent =
+            self.live
+                .content_send_npc_dialogue(&p, npc, FacialExpression::Neutral, hide, text);
+        sent.map_err(fail)
+    }
+    fn send_message(&mut self, text: &str) -> Result<()> {
+        // ContentAPI.sendMessage: player.sendMessages(*splitLines(message, 86)).
+        let p = self.player()?;
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let lines = crate::world::plain_dialogue::split_lines(&units, 86).map_err(fail)?;
+        for line in lines {
+            self.live
+                .inner
+                .message(&p, &String::from_utf16_lossy(&line))
+                .map_err(fail)?;
+        }
+        Ok(())
+    }
+    fn open_interface(&mut self, id: i32) -> Result<()> {
+        // player.getInterfaceManager().open(new Component(id)).
+        let p = self.player()?;
+        let node = self.live.content_api_player(&p.0).map_err(fail)?;
+        let opened = self
+            .live
+            .with_content_api(|h| crate::world::content_api::ui::open_interface(h, &node, id))
+            .map_err(fail);
+        self.live.inner.drain(&p);
+        opened
+    }
+    fn inventory_contains(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let p = self.player()?;
+        tutors::Host::inventory_contains(self.live, &p.0, id, amount).map_err(fail)
+    }
+    fn inventory_contains_item(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let p = self.player()?;
+        let item = tutors::Host::constant_item(self.live, id, amount).map_err(fail)?;
+        tutors::Host::contains_item(self.live, &p.0, Holding::Inventory, &item).map_err(fail)
+    }
+    fn inventory_remove(&mut self, id: i32, amount: i32) -> Result<bool> {
+        let p = self.player()?;
+        let item = tutors::Host::constant_item(self.live, id, amount).map_err(fail)?;
+        let removed = tutors::Host::inventory_remove(self.live, &p.0, &item).map_err(fail);
+        self.live.inner.drain(&p);
+        removed
+    }
+    fn inventory_add(&mut self, id: i32, amount: i32) -> Result<()> {
+        let p = self.player()?;
+        let item = tutors::Host::constant_item(self.live, id, amount).map_err(fail)?;
+        let added = tutors::Host::add_item(self.live, &p.0, Holding::Inventory, &item)
+            .map(drop)
+            .map_err(fail);
+        self.live.inner.drain(&p);
+        added
+    }
+    fn force_move_api(
+        &mut self,
+        start: [i32; 3],
+        dest: [i32; 3],
+        start_arrive: i32,
+        dest_arrive: i32,
+        animation: i32,
+    ) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .content_force_move_plain(&p, start, dest, start_arrive, dest_arrive, animation)
             .map_err(fail)
     }
 }
@@ -143,6 +443,11 @@ impl Host for Access<'_> {
     fn remove_attribute(&mut self, key: &str) -> Result<()> {
         let p = self.player()?;
         self.live.inner.remove_attribute(p.node(), key);
+        self.live
+            .round
+            .access
+            .scenery_attributes
+            .remove(&(p.node(), key.to_owned()));
         Ok(())
     }
     fn message(&mut self, text: &str) -> Result<()> {
@@ -368,7 +673,7 @@ impl Host for Access<'_> {
         course_index: i32,
         start: [i32; 3],
         end: [i32; 3],
-        animation: i32,
+        animation: Option<i32>,
         experience: f64,
     ) -> Result<()> {
         let p = self.player()?;
@@ -379,7 +684,7 @@ impl Host for Access<'_> {
                     course_index,
                     start,
                     end,
-                    animation: Some(animation),
+                    animation,
                     experience,
                     message: None,
                     infinite_run: false,
@@ -431,6 +736,26 @@ impl Live {
     pub fn install_region_access(&mut self) -> std::result::Result<(), String> {
         let scanned = crate::startup::scan::section("scan.initializable");
         self.round.access.suit_class = scanned.contains(&ra::SUIT_CLASS);
+        // WildernessDitchPlugin.newInstance: ClassScanner.definePlugin(new
+        // WildernessInterfacePlugin()), whose newInstance puts it on 382.
+        if scanned.contains(&ra::DITCH_CLASS) {
+            self.inner
+                .registry
+                .for_id(ra::WARNING_COMPONENT)
+                .write()
+                .plugin = Some(crate::world::component_objects::Plugin::new(WarningPlugin));
+        }
+        // ShantayPassPlugin.newInstance: new ShantayComponentPlugin()
+        // .newInstance(arg), ComponentDefinition.forId(565).setPlugin(this).
+        if scanned.contains(&ra::SHANTAY_CLASS) {
+            self.inner
+                .registry
+                .for_id(ra::SHANTAY_COMPONENT)
+                .write()
+                .plugin = Some(crate::world::component_objects::Plugin::new(
+                ShantayComponent,
+            ));
+        }
         // GnomeStrongholdLadderListener: PluginInteractionManager.register(this, OBJECT).
         self.walk.gnome_ladders = scanned.contains(&ra::LADDER_CLASS);
         for class in Class::ALL {
@@ -446,6 +771,12 @@ impl Live {
                     crate::definitions::property::Property::OptionHandler(plugin.clone()),
                 );
             }
+            // NPCDefinition.forId(id).getHandlers().put(key, this): the
+            // deferred call reaches `region_access_npc_option`
+            // (super::super::ported::npc_options).
+            for (id, key) in class.npc_keys() {
+                self.put_content_npc_handler(*id, key, class.class());
+            }
         }
         Ok(())
     }
@@ -456,7 +787,7 @@ impl Live {
         player: &P,
         class: Class,
         object: &doors::Handle,
-        _option: &str,
+        option: &str,
     ) -> Result<bool> {
         let node = node_of(object);
         let mut suits = std::mem::take(&mut self.round.access.suits);
@@ -464,8 +795,9 @@ impl Live {
             live: self,
             p: Some(player.clone()),
             door: Some(object.clone()),
+            npc: None,
         };
-        let handled = ra::handle(&mut host, class, &mut suits, &node);
+        let handled = ra::handle(&mut host, class, &mut suits, &node, option);
         self.round.access.suits = suits;
         self.inner.drain(player);
         handled
@@ -487,6 +819,7 @@ impl Live {
             live: self,
             p: None,
             door: None,
+            npc: None,
         };
         ra::suit_clear(&mut host, npc).map_err(|e| format!("{e:?}"))
     }
@@ -507,6 +840,7 @@ impl Live {
                     live: self,
                     p: None,
                     door: None,
+                    npc: None,
                 };
                 ra::suit_pulse(&mut host, &npc)
             }
@@ -516,6 +850,7 @@ impl Live {
                     live: self,
                     p: None,
                     door: Some(door),
+                    npc: None,
                 };
                 ra::charge_pulse(&mut host, &node)
             }
@@ -652,5 +987,97 @@ impl Live {
         result
             .map(drop)
             .map_err(|e| format!("{}$handle$1: {e:?}", ra::LADDER_CLASS))
+    }
+}
+
+impl Live {
+    /// WildernessDitchPlugin's MovementPulse reached the ditch: `pulse()`
+    /// (handleDitch, then true).
+    pub fn ditch_arrival(
+        &mut self,
+        node: usize,
+        ditch: Node,
+        handle: doors::Handle,
+    ) -> std::result::Result<(), String> {
+        let Some(p) = self.player_of(node) else {
+            return Ok(());
+        };
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: Some(handle),
+            npc: None,
+        };
+        let result = ra::ditch_jump(&mut host, &ditch);
+        self.inner.drain(&p);
+        result.map_err(|e| format!("{}$1: {e:?}", ra::DITCH_CLASS))
+    }
+
+    /// WildernessInterfacePlugin.handle(player, 382, opcode, button, ..).
+    pub fn ditch_warning_button(&mut self, p: &P, button: i32) -> Result<bool> {
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: None,
+            npc: None,
+        };
+        let handled = ra::warning_button(&mut host, button);
+        self.inner.drain(p);
+        handled
+    }
+}
+
+impl Live {
+    /// A region access class's NPC option handler (ShantayPassPlugin's
+    /// "bribe", ShantayOptionPlugin's "buy-pass"): its `handle(player, npc,
+    /// option)`.
+    pub fn region_access_npc_option(
+        &mut self,
+        p: &P,
+        npc: &P,
+        class: Class,
+        option: &str,
+    ) -> Result<bool> {
+        let id = self
+            .inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .map_or(-1, |row| row.id);
+        let location = self
+            .inner
+            .state
+            .node_location(npc.node())
+            .map_err(fail)?
+            .map_or([0, 0, 0], |l| l.coordinates());
+        let node = Node {
+            id,
+            location,
+            rotation: 0,
+        };
+        let mut suits = std::mem::take(&mut self.round.access.suits);
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: None,
+            npc: Some(npc.clone()),
+        };
+        let handled = ra::handle(&mut host, class, &mut suits, &node, option);
+        self.round.access.suits = suits;
+        self.inner.drain(p);
+        handled
+    }
+
+    /// ShantayComponentPlugin.handle(player, 565, opcode, button, ..).
+    pub fn shantay_button(&mut self, p: &P, button: i32) -> Result<bool> {
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: None,
+            npc: None,
+        };
+        let handled = ra::shantay_button(&mut host, button);
+        self.inner.drain(p);
+        handled
     }
 }

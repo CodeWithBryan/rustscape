@@ -78,7 +78,10 @@ of) the dungeons below, each ported whole (every registration and handler of the
 
 `world/live/items/dungeon_entrances.rs`: at boot, when scan.initializable names the class, the OptionHandler's handler
 on each key (a handler on a definition wins over the door claims' refusal and the default door handler);
-WildernessInterfacePlugin on 382 when the scan names WildernessDitchPlugin; each listener class's registrations into
+no WildernessInterfacePlugin of its own: 382 is the region access binding's (docs/region-access.md, put there when the
+scan names WildernessDitchPlugin), and EdgevilleNodePlugin keeps its `wildy_gate` scenery in that binding's scenery
+attributes, so the warning's "Yes" walks the wilderness door there (this library's `warning_button` and
+`handle_ditch` are replayed against the corpus only); each listener class's registrations into
 the world's InteractionListeners registry when scan.contentInterfaces names it; KalphiteEntranceHandler's
 UseWithHandler in `UseWithHandler.HANDLERS` (handler id 87, `items::dungeon_entrances::ROPE_HANDLER`) and its teleport
 pulse on the world pulser (`Round::dungeon_pulses`); SanibochPlugin as a content NPC option handler
@@ -89,8 +92,7 @@ the listener's arrival (`invoke_on`). The host answers through the ported Conten
 `playAudio`, ClimbActionHandler (world::global_handlers), the scene's
 replacements, the door binding and the player's interpreter (`addDialogueAction`).
 
-Refused by name: WildernessInterfacePlugin's `handleDitch` (its forced movement; only the unported
-WildernessDitchPlugin sets "wildy_ditch"), `KnockAtBankDoor` (the West bank door's DialogueFile) and a dialogue key
+Refused by name: `KnockAtBankDoor` (the West bank door's DialogueFile) and a dialogue key
 with no ported plugin (Guidor's wife, 342).
 
 live_world `edgeville`, `varrockmanhole`, `swampcaves`, `taverleygate`, `kalphite`, `sanibochpay` and `karamja`
@@ -102,6 +104,6 @@ rope back, the warning sign, the gate with and without the dusty key). The ladde
 
 ## Not ported
 
-The wilderness ditch (WildernessDitchPlugin) and KnockAtBankDoor. WallBeastBehavior (the swamp caves' wall beasts and
+KnockAtBankDoor (the wilderness ditch is the region access port's, docs/region-access.md). WallBeastBehavior (the swamp caves' wall beasts and
 their MapArea trigger) is not ported: the caves are entered and left, their wall beasts are not. The rest of the dungeons' content (their NPCs, the
 Edgeville Dungeon's other doors and ladders) is not this port.

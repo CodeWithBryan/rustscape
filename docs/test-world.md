@@ -48,7 +48,7 @@ This:
    folder is missing it is written the same way (that needs the
    `reference/` clones of `cargo xtask bootstrap`); when it exists it is
    only read. Unlike `play-world`, a test world never rewrites its
-   `new_player_location`, so a play folder made with `--tutorial-start` stays
+   `new_player_location`, so a play folder made with `--lumbridge-start` stays
    as it is. A copy of `runs/world-trace-oracle/template` works as `--data`
    too;
 3. replaces the folder `runs/test-world/<name>/` only when it is one this
@@ -149,7 +149,7 @@ A script is one JSON file: the character, then the steps.
 | `inventory` | `[{ "id", "amount"?, "slot"? }]`; slots default to the list order, amounts to 1 |
 | `equipment` | `[{ "slot", "id", "amount"? }]`; slot 3 is the weapon, 13 the ammunition |
 | `skills` | `{ "attack": 20, ... }` (names or indices); each sets the static and dynamic level and that level's experience (hitpoints also the current hitpoints) |
-| `tutorialComplete` | default `true`: the `tutorial:complete` attribute, so the character is off Tutorial Island's rules (no 175-experience cap) and gets the welcome screen at login, which the runner answers with its Play button (378, child 140) |
+| `tutorialComplete` | default `true`: the `tutorial:complete` attribute, so the character is off Tutorial Island's rules (no 175-experience cap) and gets the welcome screen at login, which the runner answers with its Play button (378, child 140). With `false`, a character with no item and a total level of 33 or less is put on Tutorial Island at its stage by `TutorialLoginCheck` two ticks after the login (docs/tutorial-island.md); one with an item or a higher total is marked complete at that login |
 
 The save is made the way the `live_world` and `live_agent` tests make
 theirs: the first time a saves folder is used, a template character
@@ -160,7 +160,7 @@ double), checked with the native save parser
 (`player::save::parser::parse_text`) and written to
 `saves/players/<name>.json` before the login. At logout the server rewrites
 the file itself. A character seeded this way starts where the script says,
-not on Tutorial Island.
+not on Tutorial Island (unless `tutorialComplete` is `false`, above).
 
 Seed a character only while it is logged out (the server writes its file at
 logout). A run ends only after the server has written the character's
