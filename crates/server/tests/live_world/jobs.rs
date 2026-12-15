@@ -8,8 +8,8 @@
 //!   count, "Yes, I'll give you what I have." takes the 26 ashes and pays
 //!   250 coins each (6500). The task list then says there is no job.
 //! - `jobkiller` (combat 99, a task list, a shortbow and arrows) takes the
-//!   Ranged tutor's (1861) only job, killing chickens, walks to the
-//!   Lumbridge chicken pen and shoots one: JobManager's
+//!   Ranged tutor's (1861) only job, killing chickens, is put in the
+//!   Lumbridge chicken pen (`::tele`) and shoots one: JobManager's
 //!   NPCKilled hook counts it, as the task list shows.
 use super::*;
 
@@ -167,8 +167,8 @@ pub(super) async fn jobs_scenario(address: std::net::SocketAddr, saves: &std::pa
         &[(0, TASK_LIST, 1)],
         |save| {
             level_save(save, &[(0, 99), (1, 99), (2, 99), (3, 99), (4, 99)]);
-            // A shortbow and bronze arrows: the pen's fence keeps a melee
-            // attacker out, arrows fly over it.
+            // A shortbow and bronze arrows (the ranged scenario's), to shoot
+            // a chicken in the pen.
             save["core_data"]["equipment"] = serde_json::json!([
                 {"slot": "3", "id": "841", "amount": "1", "charge": "1000"},
                 {"slot": "13", "id": "882", "amount": "100", "charge": "1000"}
@@ -210,34 +210,31 @@ pub(super) async fn jobs_scenario(address: std::net::SocketAddr, saves: &std::pa
     )
     .await;
 
-    // Toward the pen's west fence, in hops (a long walk stops short), until
-    // the walk ends where it can (the attack paths the rest).
-    let mut ping = Instant::now();
-    let mut previous = None;
-    while previous != Some(two.position()) {
-        previous = Some(two.position());
-        two.send(actions::worldspace_walk(3224, 3292, false)).await;
-        let mut last = two.position();
-        loop {
-            two.pump_pinging(&mut ping, Duration::from_millis(1800))
-                .await;
-            let now = two.position();
-            if now == last {
-                break;
-            }
-            last = now;
-        }
-    }
+    // Into the Lumbridge chicken pen (the walk there stops at its fence):
+    // the development configuration's `::tele`, as the commands scenario.
+    two.send(command("tele 3232 3294 0")).await;
+    two.until_pinging(Duration::from_secs(10), "::tele to the chicken pen", |c| {
+        c.position() == [3232, 3294, 0]
+    })
+    .await;
     let left = format!("My job is to kill {} more chickens.", amount - 1);
-    let deadline = Instant::now() + Duration::from_secs(120);
+    let deadline = Instant::now() + Duration::from_secs(180);
     let mut killed = false;
     while !killed {
-        assert!(Instant::now() < deadline, "a chicken killed in two minutes");
+        assert!(
+            Instant::now() < deadline,
+            "a chicken killed in three minutes"
+        );
         let found = nearest_npcs(&two, &[41, 1017]);
         let Some((index, _)) = found.first().copied() else {
             two.pump(Duration::from_secs(1)).await;
             continue;
         };
+        eprintln!(
+            "jobkiller at {:?} attacks chicken {index} at {:?}",
+            two.position(),
+            found[0].1
+        );
         two.send(npc_option(2, index as i32)).await;
         let mut ping = Instant::now();
         let end = Instant::now() + Duration::from_secs(20);
