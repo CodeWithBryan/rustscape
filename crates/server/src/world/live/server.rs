@@ -873,6 +873,9 @@ fn collect(live: &mut Live) {
             live.repository.lobby_players().remove(&p);
         }
         if let Some(slot) = live.inner.players.remove(&node) {
+            // Vinesweeper's destinations and pulses that name the player
+            // (super::items::vinesweeper), while its location is known.
+            live.vinesweeper_logout(node, &slot);
             live.online
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())

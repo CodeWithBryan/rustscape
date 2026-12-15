@@ -364,9 +364,9 @@ call outside these classes is a required method with no default.
   dialogue (`Script::Leprechaun`); a text answer is the original's
   ClassCastException, which the live world logs as the input's type error.
   The store's varbits are set as saved, and are not in the save file (the
-  pinned VarpManager.save writes nothing). The teleport is refused by name
-  (Vinesweeper). The three dialogues are bound by the content kit
-  (`live/ported/tool_leprechaun_dialogue.rs` refuses the teleport).
+  pinned VarpManager.save writes nothing). The teleport is the Vinesweeper
+  binding's (docs/vinesweeper.md). The three dialogues are bound by the content kit
+  (`live/ported/tool_leprechaun_dialogue.rs` passes the teleport to that binding).
 - live_world `farming` ends with the shed part: a crop noted on the
   Falador leprechaun, "Exchange" (option 3), deposits of a rake, buckets
   and a watering can, withdrawals of a bucket and the rake, the empty
@@ -424,5 +424,5 @@ gardeners' own dialogue, `content/global/dialogue/GardenerDialoguePlugin`, is a
 content port: docs/gardener-dialogue-plugin.md). A patch's "Guide" option does what the live world
 does for an option without a handler. The Vinesweeper teleport (the
 leprechauns' "teleport" option and their "Can you take me to Winkin's
-Farm?") is refused by name: the Vinesweeper minigame is not ported. Teclyn
+Farm?") is the Vinesweeper binding's (docs/vinesweeper.md). Teclyn
 (2861) has the leprechaun options but no dialogue of these classes.

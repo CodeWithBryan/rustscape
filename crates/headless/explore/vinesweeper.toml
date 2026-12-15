@@ -1,0 +1,42 @@
+# Vinesweeper (docs/vinesweeper.md) at Winkin's Farm: Farmer Blinkin's
+# BlinkinDialogue (7131) and Mrs. Winkin's WinkinDialogue (7132) on Talk-to.
+# Default state: the farm lads hand back the ten stored flags (the attribute's
+# default). With no stored flags: the purchase of a full set with 5000 coins,
+# and the refusal without coins; Mrs. Winkin's spade for 5 coins.
+[[target]]
+npc = 7131
+label = "Blinkin, ten stored flags"
+reach = ["What is this place?", "Ogleroots?"]
+gains = [[12625, 10]]
+
+[[target]]
+npc = 7131
+label = "Blinkin, no stored flags, 5000 coins"
+attributes = { "vinesweeper:stored-flags" = 0 }
+inventory = [[0, 995, 5000]]
+gains = [[995, -5000], [12625, 10]]
+
+[[target]]
+npc = 7131
+label = "Blinkin, no stored flags, no coins"
+attributes = { "vinesweeper:stored-flags" = 0 }
+reach = ["Ya don't have the coins fer these"]
+
+[[target]]
+npc = 7132
+label = "Winkin, ten stored flags"
+reach = ["This is Winkin's Farm, dear."]
+gains = [[12625, 10]]
+
+[[target]]
+npc = 7132
+label = "Winkin, no stored flags, 5000 coins"
+attributes = { "vinesweeper:stored-flags" = 0 }
+inventory = [[0, 995, 5000]]
+gains = [[995, -5000], [12625, 10], [952, 1]]
+
+[[target]]
+npc = 7132
+label = "Winkin, no stored flags, no coins"
+attributes = { "vinesweeper:stored-flags" = 0 }
+reach = ["I'm afraid it looks like"]

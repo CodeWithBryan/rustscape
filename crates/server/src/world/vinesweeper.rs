@@ -1089,16 +1089,21 @@ pub fn movement_destination<H: Host>(
     npc: &H::N,
 ) -> Result<Option<Loc>> {
     let at = h.npc_location(npc)?;
-    let list = farm.destinations_of(npc);
+    Ok(destination_from(farm.destinations_of(npc), at))
+}
+
+/// `getMovementDestination()`'s own part over the NPC's `seedDestinations`
+/// from its location `at`: None for `super`'s.
+pub fn destination_from<P>(list: &mut [SeedDestination<P>], at: Loc) -> Option<Loc> {
     if list.is_empty() {
-        return Ok(None);
+        return None;
     }
     // sortBy { loc.getDistance(location).toInt() }: a stable sort.
     list.sort_by_key(|d| {
         let (dx, dy) = (d.loc[0] - at[0], d.loc[1] - at[1]);
         f64::from(dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy))).sqrt() as i32
     });
-    Ok(Some(list[0].loc))
+    Some(list[0].loc)
 }
 
 // ------------------------------------------------------------ dialogues

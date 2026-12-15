@@ -910,6 +910,7 @@ pub enum Script {
     Leprechaun(super::items::leprechaun::LeprechaunScript),
     /// TokenExchangeInterface's Buy-X handler (`rc_guild::exchange_input`).
     RcGuild(super::items::rc_guild::RcScript),
+    Vinesweeper(super::items::vinesweeper::VsScript),
     /// PortalDialogue's friend's name handler, of its player
     /// (`construction::town::friend`).
     Friend(NodeHandle),
@@ -1136,6 +1137,19 @@ impl input::Context for Prompt<'_> {
                     .rc_guild_amount(&script, value)
                     .map_err(|e| match e {
                         crate::world::rc_guild::Error::Cast => input::Error::Type,
+                        other => ierror(other),
+                    })
+            }
+            Script::Vinesweeper(script) => {
+                // The lambdas' `value as Int` / `amount: Int`.
+                let value = match &value {
+                    Response::Int(n) => Some(*n),
+                    Response::Text(_) => None,
+                };
+                self.live
+                    .vinesweeper_amount(&script, value)
+                    .map_err(|e| match e {
+                        crate::world::vinesweeper::Error::Cast => input::Error::Type,
                         other => ierror(other),
                     })
             }
@@ -1479,6 +1493,34 @@ impl Live {
             utf16(prompt),
             Script::RcGuild(script),
         );
+        self.inner.drain(p);
+        result
+    }
+    /// Vinesweeper's amount prompts. Blinkin's roots (`first`):
+    /// `sendInputDialogue(player, InputType.AMOUNT, first, handler)`, then
+    /// `dialogueInterpreter.sendInput(false, "Enter the amount:")`. The
+    /// reward shop's Buy-X: `setAttribute("runscript", handler)`, then the
+    /// same `sendInput`.
+    pub fn vinesweeper_prompt(
+        &mut self,
+        p: &P,
+        first: Option<&str>,
+        script: super::items::vinesweeper::VsScript,
+    ) -> input::Result<()> {
+        use input::Context as _;
+        let owner = p.0.clone();
+        let mut prompt = Prompt { live: self };
+        let result = (|| {
+            let script = Script::Vinesweeper(script);
+            match first {
+                Some(text) => {
+                    input::send(&mut prompt, &owner, InputType::Amount, utf16(text), script)?
+                }
+                None => prompt.set_script(&owner, script)?,
+            }
+            let interpreter = prompt.interpreter(&owner)?;
+            prompt.send_input(interpreter, false, utf16("Enter the amount:"))
+        })();
         self.inner.drain(p);
         result
     }

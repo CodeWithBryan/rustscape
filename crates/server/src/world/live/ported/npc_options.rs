@@ -58,7 +58,10 @@ impl Live {
                 .rows
                 .get(&npc.node())
                 .map_or(-1, |row| row.id);
-            match self.leprechaun_option(&p, id, &call.option) {
+            self.walk.vinesweeper.teleporter = Some(npc.node());
+            let result = self.leprechaun_option(&p, id, &call.option);
+            self.walk.vinesweeper.teleporter = None;
+            match result {
                 Ok(_) => {}
                 Err(e) => self.inner.log_line(format!(
                     "{} failed: {e:?}",

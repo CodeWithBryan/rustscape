@@ -119,6 +119,7 @@ pub mod stalls;
 pub mod summoning;
 pub mod tracking;
 pub mod use_with;
+pub mod vinesweeper;
 pub mod warriors_guild;
 pub mod withnpc;
 pub mod withobject;
@@ -2288,6 +2289,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(on) = f.value::<rc_guild::RcOn>() {
             return self.0.rc_guild_on(*on, p, n).map_err(lerr);
         }
+        // Vinesweeper's `on` lambdas (super::vinesweeper).
+        if let Some(on) = f.value::<vinesweeper::VsOn>() {
+            return self.0.vinesweeper_on(*on, p, n).map_err(lerr);
+        }
         // ShootingStarPlugin's listeners (super::shooting_star).
         if let Some(on) = f.value::<shooting_star::StarOn>() {
             return self.0.shooting_star_on(*on, p, n).map_err(lerr);
@@ -2346,6 +2351,11 @@ impl listeners::Context for Ctx<'_> {
         // (super::rc_guild).
         if f.value::<rc_guild::RcUse>().is_some() {
             return self.0.rc_guild_use(p, used).map_err(lerr);
+        }
+        // Vinesweeper's spade and flag on a hole, ogleroot on a rabbit
+        // (super::vinesweeper).
+        if let Some(which) = f.value::<vinesweeper::VsUse>() {
+            return self.0.vinesweeper_use(*which, p, with).map_err(lerr);
         }
         // MillingListener's grain on a hopper and pot on a flour bin
         // (super::ingredients).

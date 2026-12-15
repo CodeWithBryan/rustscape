@@ -72,6 +72,8 @@ mod shooting_star;
 mod skill_items;
 #[path = "live_world/sorceress_garden.rs"]
 mod sorceress_garden;
+#[path = "live_world/vinesweeper.rs"]
+mod vinesweeper;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
 
@@ -2086,6 +2088,7 @@ async fn drive(
                 "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
+                "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "familiardialogues" => {
                     familiar_dialogues::familiar_dialogues_scenario(address, saves).await
                 }

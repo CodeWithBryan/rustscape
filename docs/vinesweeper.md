@@ -19,10 +19,98 @@ Scope: the pinned `content/minigame/vinesweeper` classes. They are:
 
 Every call outside the classes is a `Host` (or `Chat`) method named after the call.
 
+## The live binding
+
+`world/live/items/vinesweeper.rs` installs the classes in `rs09-server --world`
+(boot's `install_vinesweeper`, when the class scan names them):
+
+- `Vinesweeper`: `populateSeeds` at install. The scenery and NPC options are
+  `VsOn` listener values (live/items.rs), the three `onUseWith` lambdas `VsUse`,
+  and `on(686)` a button callback (live/buttons.rs). The MapArea is a zone over
+  region 6473 whose enter and leave run `area_enter`/`area_leave`.
+- `VinesweeperNPC`: its own part of `handleTickActions` runs right before the
+  NPC tick kernel (live/npcs.rs), and `getMovementDestination` is answered in
+  the NPC walk host.
+- The pulses run on the world pulser and are looked up by identity
+  (live/host.rs's pulse body chain).
+- The Blinkin and Winkin DialogueFiles are native DialogueFiles of the
+  player's interpreter. The roots prompt and the shop's Buy-X are
+  `Script::Vinesweeper` (live/talk.rs).
+- `VinesweeperTeleport.teleport` answers the tool leprechauns' "teleport"
+  option (live/items/leprechaun.rs) and the leprechaun dialogue's farm option
+  (live/ported/tool_leprechaun_dialogue.rs).
+
+The calls the live ContentAPI does not bind are answered by the binding:
+
+- `hasTimerActive` reads the player's timer manager.
+- `playAudio` queues the AudioPacket.
+- `openOverlay`/`closeOverlay` use the InterfaceManager.
+- `findLocalNPCs` uses `RegionManager.getLocalNpcs`.
+- `Projectile.create(npc, player, id).send()` uses the live projectile sender.
+- `sendNPCDialogue` uses the interpreter's `sendDialogues`.
+- `sendInterfaceConfig` queues the frame.
+
+Deviations of the binding, each scoped to the live world:
+
+- `VinesweeperNPC.handleTickActions`' own part runs before the kernel's
+  `handleTickActions`. When the NPC is locked, the original returns before
+  `super.handleTickActions()`. Here the kernel's own part still runs, and it
+  moves nothing while the NPC is locked.
+- The "flag" option's MovementPulse is refused by name. It runs only for a
+  player standing on the hole.
+- `RegionManager.getLocalPlayers(loc)` is the world's players within 15 tiles
+  on the plane, in node order.
+- A player's logout (`Live::vinesweeper_logout`, from the world's player
+  collection in live/server.rs): the player's `Pulse(delay, player)` and
+  `MovementPulse` (flag walk, flag planting, rabbit feeding, teleport) stop,
+  as `Pulse.hasInactiveNode` stops them. The farmers' and rabbits'
+  destinations and the "inspect" pulse keep the departed Player object in
+  the original. Here they name a stand-in node (`DEPARTED_BASE` onward) that
+  keeps the player's name, static Farming level and location. Its writes
+  (points, the returned flag, the varbit, the dialogue) go nowhere, as the
+  saved Player's changes are lost in the original, and no live slot is
+  looked up for it.
+
+live_world `vinesweeper` plays it end to end:
+
+1. `vsone` starts with 100 points in the save. A tool leprechaun teleports
+   them to the farm, where the overlay 689 and varbit 4449 show the points.
+2. Mrs. Winkin's "buy flags" gives the ten stored flags, then says no more
+   are needed.
+3. Blinkin's "buy-roots" sells three ogleroots for 30 coins through the
+   amount prompt.
+4. `vsone` climbs the farmyard's west stile (StileShortcut) into the field and digs a hole. Either a number appears and the points go up, or a
+   seed is dug up and ten points are lost.
+5. `vsone` uses a flag on a hole. A farmer walks to it and clears it. Either
+   the farmer finds a seed (points and the flag back) or keeps the flag.
+   Then `vswatch` logs in beside `vsone`, `vsone` plants another flag and logs
+   out at once: the farmers still clear it, `vswatch` gets half the points on
+   a seed, and `vsone` relogs with its points and flags unchanged.
+6. An ogleroot fed to a rabbit gives "Squeak!" and Hunter experience.
+7. Back over the stile, Mrs. Winkin sells the missing flags back at 500 coins each.
+8. Her reward shop 686 sells a tomato seed for ten points. The rest of the
+   points are traded for Farming experience, which leaves 0.
+9. The portal takes `vsone` back to the leprechaun. The leftover roots are
+   refunded at 10 coins each, and the flags are collected.
+
+The seeds are shuffled at boot, so steps 4 and 5 accept either outcome and
+check the points of the outcome that happened.
+
+Dialogue explorer: `crates/headless/explore/vinesweeper.toml` (Blinkin and
+Mrs. Winkin on Talk-to: with the ten stored flags, and with none, with 5000
+coins and with none; 6 targets, 43 paths, all ok). The tool leprechauns'
+targets (`tool-leprechaun*-dialogue.toml`) now take the farm trip through
+this binding: all ok. The explorer found the leprechaun dialogue's farm
+option passing the leprechaun as the player (a panic on the player slot):
+`ported/tool_leprechaun_dialogue.rs` now passes `teleport(npc, player)` in
+the library's order.
+
 ## Rules for changes
 
 - Run `cargo xtask vinesweeper-oracle --check` (JDK 11) and `cargo test -p
   rs09-server --test all suite::vinesweeper::`. Preserve the 146 cases.
+- A change to the live binding runs live_world's `vinesweeper`
+  (`RS09_LIVE_SCENARIOS=vinesweeper`, flocked).
 - The corpus is built from fixed inputs:
   - The field is a 5x5 block of holes at chunk (2, 2) of region 6473.
   - `Collections.shuffle` (in `populateSeeds`) runs on a `java.util.Random` that each case seeds. The oracle sets it by reflection, so `generate.py` passes `--add-opens java.base/java.util=ALL-UNNAMED`. The replay's `Host::shuffle` is Collections.shuffle's own loop over `JavaRandom`.
@@ -38,13 +126,7 @@ Every call outside the classes is a `Host` (or `Chat`) method named after the ca
 
 ## Not ported
 
-- The live binding. `rs09-server --world` does not install Vinesweeper. The tool leprechaun's teleport to the farm (`live/items/leprechaun.rs`, `live/ported/tool_leprechaun_dialogue.rs`) stays refused by name. So there is no live_world scenario, and the minigame is covered by the library corpus only. The binding needs:
-  - the MapArea zone over region 6473
-  - a VinesweeperNPC tick and movement-destination hook for the rabbits and farmers (ids 7125-7130)
-  - the pulses on the world pulse runner
-  - the shop 686, the overlay 689 and varbit 4449
-  - Winkin's and Blinkin's dialogue files with the amount prompt
-  - `populateSeeds` at boot
+- The "flag" option's MovementPulse, for a player standing on the hole (refused by name in the live world).
 - The corpus does not establish these:
   - the pulses' scheduling and the engine's NPC tick
   - walking and MovementPulse's path

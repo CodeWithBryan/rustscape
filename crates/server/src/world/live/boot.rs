@@ -529,6 +529,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             pyramid: Default::default(),
             brim: Default::default(),
             hunter: Default::default(),
+            vinesweeper: Default::default(),
             mta_installed: false,
             mta_theatres: Default::default(),
         },
@@ -687,6 +688,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // RunecraftingGuildListeners, TokenExchangeInterface and
     // MapTableInterface (items::rc_guild).
     live.install_rc_guild()?;
+    // Vinesweeper and VinesweeperNPC (items::vinesweeper).
+    live.install_vinesweeper()?;
     // The Warriors' Guild's rooms (items::warriors_guild).
     live.install_warriors_guild()?;
     live.round.runecrafting.formula_revision =
