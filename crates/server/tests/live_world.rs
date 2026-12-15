@@ -46,6 +46,8 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 mod all_fired_up;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
+#[path = "live_world/bogrog.rs"]
+mod bogrog;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/fist_of_guthix.rs"]
@@ -2177,6 +2179,7 @@ async fn drive(
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "wolfwhistleplay" => wolf_whistle::wolf_whistle_play_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "bogrog" => bogrog::bogrog_scenario(address, saves).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
@@ -2365,6 +2368,7 @@ async fn drive(
     wolf_whistle::wolf_whistle_play_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
+    bogrog::bogrog_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     donie_scenario(address, saves).await;
     skill_tutors_scenario(address, saves).await;

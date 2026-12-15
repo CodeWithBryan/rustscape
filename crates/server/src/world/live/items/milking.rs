@@ -323,6 +323,10 @@ impl Live {
             if self.house_build_stopped(pulse) {
                 return Ok(());
             }
+            // GenericItemSelect's open pulse: its stop() (closeSingleTab).
+            if let Some(result) = self.item_select_stopped(pulse) {
+                return result.map_err(bind);
+            }
             // ChairBenchPlugin's seat: its stop() (unlock, stand).
             if let Some(result) = self.seat_stopped(pulse) {
                 return result.map_err(bind);

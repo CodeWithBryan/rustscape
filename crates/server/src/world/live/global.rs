@@ -76,6 +76,32 @@ impl std::fmt::Debug for GNode {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Absent {}
 
+/// The object attributes these handlers read: the item select callbacks
+/// of the ported content that sends one (GenericItemSelect's
+/// "itemselect-callback").
+#[derive(Clone, Debug, PartialEq)]
+pub enum LiveObject {
+    /// BogrogPlugin.openSwap's
+    /// `{ slot, index -> BogrogPouchSwapper.handle(player, index, slot) }`,
+    /// of its player (super::items::bogrog).
+    BogrogSwap(P),
+}
+
+/// A [`LiveObject`] stored as a player attribute: a Kotlin
+/// `(Int, Int) -> Unit`.
+pub struct ItemSelectCallback(pub LiveObject);
+impl crate::player::attributes::AttributeObject for ItemSelectCallback {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn java_string(&self) -> String {
+        "(kotlin.Int, kotlin.Int) -> kotlin.Unit".into()
+    }
+    fn function_arity(&self) -> Option<u8> {
+        Some(2)
+    }
+}
+
 /// `SkillcapeOperatePlugin`, the one ported `option:operate` handler.
 #[derive(Clone)]
 pub struct SkillcapeOperate;
@@ -94,6 +120,9 @@ pub struct GlobalState {
     pub ladders: Option<climb::Ladders>,
     /// The classes `register_scanned` registered, in order.
     pub registered: Vec<registry::Class>,
+    /// GenericItemSelect's `onOpen` pulses (never finished; `stop()` closes
+    /// the single tab), with their player.
+    pub item_selects: Vec<(pulses::Handle, P)>,
 }
 
 fn refuse<T>(what: &str) -> Result<T> {
@@ -175,7 +204,7 @@ impl GHost<'_> {
     }
 }
 
-fn value_of(v: AttributeValue) -> Result<Value<Absent>> {
+fn value_of(v: AttributeValue) -> Result<Value<LiveObject>> {
     Ok(match v {
         AttributeValue::Int(i) => Value::Int(i),
         AttributeValue::Long(l) => Value::Long(l),
@@ -184,12 +213,15 @@ fn value_of(v: AttributeValue) -> Result<Value<Absent>> {
         AttributeValue::Bool(b) => Value::Bool(b),
         AttributeValue::Text(t) => Value::Text(t),
         AttributeValue::Location(l) => Value::Location(l.coordinates()),
-        // An object attribute of another system (none of these handlers
-        // stores one here).
-        AttributeValue::Object(_) => return refuse("object attributes"),
+        // An item select callback; an object attribute of another system
+        // is refused.
+        AttributeValue::Object(o) => match o.as_any().downcast_ref::<ItemSelectCallback>() {
+            Some(callback) => Value::Object(callback.0.clone()),
+            None => return refuse("object attributes"),
+        },
     })
 }
-fn attribute_of(v: Value<Absent>) -> Result<AttributeValue> {
+fn attribute_of(v: Value<LiveObject>) -> Result<AttributeValue> {
     Ok(match v {
         Value::Int(i) => AttributeValue::Int(i),
         Value::Long(l) => AttributeValue::Long(l),
@@ -198,7 +230,7 @@ fn attribute_of(v: Value<Absent>) -> Result<AttributeValue> {
         Value::Location([x, y, z]) => {
             AttributeValue::Location(crate::player::attributes::AttributeLocation::new(x, y, z))
         }
-        Value::Object(o) => match o {},
+        Value::Object(o) => AttributeValue::Object(std::sync::Arc::new(ItemSelectCallback(o))),
     })
 }
 
@@ -214,7 +246,7 @@ impl gh::Host for GHost<'_> {
     type Diary = Absent;
     type Clan = Absent;
     type Session = Absent;
-    type Object = Absent;
+    type Object = LiveObject;
 
     fn kind(&self, node: &Self::Node) -> Kind {
         match node {
@@ -380,7 +412,10 @@ impl gh::Host for GHost<'_> {
         Ok(())
     }
     fn object_kind(&mut self, object: &Self::Object) -> ObjectKind {
-        match *object {}
+        // Every live object attribute is a Kotlin function.
+        match object {
+            LiveObject::BogrogSwap(_) => ObjectKind::Function,
+        }
     }
     fn selection_callback(
         &mut self,
@@ -399,7 +434,13 @@ impl gh::Host for GHost<'_> {
         refuse("caller_invoke")
     }
     fn item_select_invoke(&mut self, object: &Self::Object, slot: i32, option: i32) -> Result<()> {
-        refuse("item_select_invoke")
+        match object {
+            LiveObject::BogrogSwap(p) => self
+                .live
+                .bogrog_select(p, slot, option)
+                .map(drop)
+                .map_err(|e| Error::Binding(Some(format!("BogrogPouchSwapper: {e:?}")))),
+        }
     }
     fn api_message(&mut self, player: &Self::Node, text: &str) -> Result<()> {
         let p = self.player(player)?;
@@ -770,7 +811,20 @@ impl gh::Host for GHost<'_> {
         self.live.follow_movement(&mover, &target, &body)
     }
     fn new_pulse(&mut self, body: Task<Self::Node, Self::Clan>) -> Result<Self::Pulse> {
-        refuse("new_pulse")
+        // GenericItemSelect's `object : Pulse() { ... }` (delay 1, no node
+        // checks); no other body makes one here.
+        let Task::ItemSelect { player } = body else {
+            return refuse("new_pulse");
+        };
+        let p = self.player(&player)?;
+        let handle = Shared::new(pulses::Pulse::new(
+            1,
+            None,
+            pulses::Class::Other,
+            "content.global.handlers.iface.GenericItemSelect$defineInterfaceListeners$1$1".into(),
+        ));
+        self.live.global.item_selects.push((handle.clone(), p));
+        Ok(handle)
     }
     fn run_pulse(
         &mut self,
@@ -778,6 +832,31 @@ impl gh::Host for GHost<'_> {
         pulse: &Self::Pulse,
         kind: Option<PulseType>,
     ) -> Result<()> {
+        // `pulseManager.run(pulse)` of GenericItemSelect's open pulse
+        // (STANDARD).
+        if kind.is_none_or(|k| k == PulseType::Standard)
+            && self
+                .live
+                .global
+                .item_selects
+                .iter()
+                .any(|(h, _)| h.same(pulse))
+        {
+            let p = self.player(player)?;
+            let running = self
+                .live
+                .run_standard_pulse(&p, pulse.clone())
+                .map_err(bind)?;
+            if running {
+                self.live.walk.stopping_pulses.push(pulse.clone());
+            } else {
+                self.live
+                    .global
+                    .item_selects
+                    .retain(|(h, _)| !h.same(pulse));
+            }
+            return Ok(());
+        }
         if kind != Some(PulseType::Standard) {
             return refuse("run_pulse of a type other than STANDARD");
         }
@@ -2096,6 +2175,93 @@ pub struct HandlerCall {
     pub player: NodeHandle,
     pub target: Option<Scenery>,
     pub option: String,
+}
+
+impl Live {
+    /// GenericItemSelect's open pulse's `pulse()`: never finished.
+    pub fn item_select_pulse_body(
+        &mut self,
+        pulse: &pulses::Handle,
+    ) -> Option<std::result::Result<bool, String>> {
+        let (_, p) = self
+            .global
+            .item_selects
+            .iter()
+            .find(|(h, _)| h.same(pulse))?
+            .clone();
+        if !self.inner.players.contains_key(&p.node()) {
+            self.global.item_selects.retain(|(h, _)| !h.same(pulse));
+            return Some(Ok(true));
+        }
+        Some(Ok(false))
+    }
+    /// Its `stop()`: `super.stop()`, then `interfaceManager.closeSingleTab()`.
+    pub fn item_select_stopped(&mut self, pulse: &pulses::Handle) -> Option<Result<()>> {
+        let at = self
+            .global
+            .item_selects
+            .iter()
+            .position(|(h, _)| h.same(pulse))?;
+        let (_, p) = self.global.item_selects.remove(at);
+        if !self.inner.players.contains_key(&p.node()) {
+            return Some(Ok(()));
+        }
+        let task = Task::ItemSelect {
+            player: GNode::Entity(p.clone()),
+        };
+        let stopped = gh::stop_task(&mut GHost { live: self }, &task, pulse);
+        self.inner.drain(&p);
+        Some(stopped)
+    }
+
+    /// ContentAPI `sendItemSelect(player, options..., keepAlive, callback)`
+    /// with a live callback: the item select (12) as the single tab (its
+    /// `onOpen` runs through the world's interface context), `runcs2(150,
+    /// ...)`, the interface settings and the two attributes GenericItemSelect
+    /// reads.
+    pub fn send_item_select(
+        &mut self,
+        p: &P,
+        options: &[&str],
+        keep_alive: bool,
+        callback: LiveObject,
+    ) -> Result<()> {
+        use gh::Host as _;
+        let node = GNode::Entity(p.clone());
+        let mut h = GHost { live: self };
+        h.open_single_tab(&node, 12)?;
+        let mut script: Vec<ScriptArg> = vec![
+            ScriptArg::Int((12 << 16) + 18),
+            ScriptArg::Int(93),
+            ScriptArg::Int(4),
+            ScriptArg::Int(7),
+            ScriptArg::Int(0),
+            ScriptArg::Int(-1),
+        ];
+        script.extend((0..9).map(|_| ScriptArg::Text(String::new())));
+        for (index, option) in options.iter().take(9).enumerate() {
+            script[6 + index] = ScriptArg::Text((*option).to_owned());
+        }
+        let types: String = script
+            .iter()
+            .map(|a| match a {
+                ScriptArg::Int(_) => 'i',
+                ScriptArg::Text(_) => 's',
+            })
+            .collect();
+        // runcs2 passes the arguments in reverse.
+        script.reverse();
+        h.run_script(&node, 150, &types, script)?;
+        let settings = crate::world::content_api::api_files::IfaceSettingsBuilder::default()
+            .enable_options_range(0, 9)
+            .map_err(bind)?
+            .build();
+        h.iface_settings(&node, settings, 18, 12, 0, 28)?;
+        h.api_set_attribute(&node, "itemselect-callback", Value::Object(callback))?;
+        h.api_set_attribute(&node, "itemselect-keepalive", Value::Bool(keep_alive))?;
+        self.inner.drain(p);
+        Ok(())
+    }
 }
 
 impl Live {

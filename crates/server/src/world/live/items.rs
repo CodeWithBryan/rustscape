@@ -46,6 +46,7 @@ pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
 pub mod blast_furnace;
+pub mod bogrog;
 pub mod bones;
 pub mod brewing;
 pub mod brimhaven_dialogues;
