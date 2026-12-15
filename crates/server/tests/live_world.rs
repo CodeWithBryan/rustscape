@@ -64,6 +64,8 @@ mod rogues_den;
 mod shooting_star;
 #[path = "live_world/skill_items.rs"]
 mod skill_items;
+#[path = "live_world/sorceress_garden.rs"]
+mod sorceress_garden;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
 
@@ -2066,6 +2068,9 @@ async fn drive(
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
+                "sorceressgarden" => {
+                    sorceress_garden::sorceress_garden_scenario(address, saves).await
+                }
                 "allfiredup" => all_fired_up::all_fired_up_scenario(address, saves).await,
                 "fistofguthix" => fist_of_guthix::fist_of_guthix_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
@@ -2244,6 +2249,7 @@ async fn drive(
     nechryael::nechryael_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
+    sorceress_garden::sorceress_garden_scenario(address, saves).await;
     all_fired_up::all_fired_up_scenario(address, saves).await;
     fist_of_guthix::fist_of_guthix_scenario(address, saves).await;
     blast_furnace::blast_furnace_scenario(address, saves).await;

@@ -112,6 +112,9 @@ pub enum SceneryPlugin {
     Chest,
     /// ThievingGuidePlugin (super::items::rogues_den).
     RoguesDen,
+    /// SorceressGardenObject and SorceressApprenticePlugin
+    /// (super::items::sorceress_garden).
+    Garden(super::items::sorceress_garden::GardenPlugin),
     /// DoorManagingPlugin (super::items::doors).
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
@@ -187,6 +190,7 @@ impl SceneryPlugin {
             Self::Picking => crate::world::ingredients::PICKING_CLASS,
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::RoguesDen => crate::world::rogues_den::CLASS,
+            Self::Garden(plugin) => plugin.class(),
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
@@ -233,6 +237,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -281,6 +286,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -329,6 +335,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -414,6 +421,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Chest);
+        }
+        if let Some(plugin) = handler.value::<super::items::sorceress_garden::GardenPlugin>() {
+            return Ok(SceneryPlugin::Garden(*plugin));
         }
         if handler
             .value::<super::items::rogues_den::DenPlugin>()

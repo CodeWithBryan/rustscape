@@ -2068,6 +2068,15 @@ reach with `dev = false`.
   against the JVM corpus `fixtures/rogues-den`, the live binding runs
   live_world's `roguesden`): ThievingGuidePlugin's wall safes, floor trap
   and door, with its two world pulses.
+  The Sorceress's Garden is installed (`items/sorceress_garden.rs` over
+  `world/sorceress_garden.rs`, docs/sorceress-garden.md; the library is
+  replayed against the JVM corpus `fixtures/sorceress-garden`, the live
+  binding runs live_world's `sorceressgarden`): GardenObjectsPlugin's
+  trees, fountain, shelves and herbs with their world pulses and "garden"
+  logout listeners, SqirkJuicePlugin (use-with handler 69), the gates, the
+  apprentice's teleport, the five dialogues and the elementals' patrol and
+  catch. Refused by name: OsmanDialogue at any Prince Ali Rescue stage but
+  0 and 100 (the quest is not ported).
   The Blast Furnace is installed (`items/blast_furnace.rs` over
   `world/blast_furnace.rs`, docs/blast-furnace.md; the library is replayed
   against the JVM corpus `fixtures/blast-furnace`, the live binding runs

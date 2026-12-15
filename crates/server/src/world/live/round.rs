@@ -138,6 +138,8 @@ pub struct Round {
     pub plunder: super::items::pyramid_plunder::PlunderWorld,
     /// ThievingGuidePlugin's pulses (super::items::rogues_den).
     pub rogues_den: super::items::rogues_den::DenWorld,
+    /// The Sorceress's Garden (super::items::sorceress_garden).
+    pub garden: super::items::sorceress_garden::GardenWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
@@ -224,6 +226,7 @@ impl super::host::Live {
             *owner != node
         });
         self.plunder_forget(node);
+        self.garden_forget(node);
         // A Fishing Trawler passenger still waiting for the boat.
         self.trawler_forget(node);
         // The player's TelekineticZone, also after leaving the theatre.

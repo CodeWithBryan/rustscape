@@ -1,0 +1,32 @@
+# The Sorceress's Garden's dialogues (docs/sorceress-garden.md): the
+# apprentice (5532) before and after she was spoken to (her teleport needs
+# Prince Ali Rescue), the sorceress (5531) and Osman (924) at Prince Ali
+# Rescue stages 0 and 100 (other stages are refused by name). Del Monty (5563)
+# has no target: the original's DelMontyDialogue never ends (every Continue
+# answers "Meow." again), so the explorer can only stop at its depth limit.
+[[target]]
+npc = 5532
+label = "apprentice, new character"
+reach = ["They say she turned them into little spiders.", "By magic! The sorceress did teach me one spell."]
+
+[[target]]
+npc = 5532
+label = "apprentice, Prince Ali Rescue done"
+quests = [[24, 100]]
+reach = ["By magic! The sorceress did teach me one spell."]
+
+[[target]]
+npc = 5531
+label = "sorceress"
+reach = ["Not in my house. Be gone!", "I think not!", "would rather not"]
+
+[[target]]
+npc = 924
+label = "Osman, Prince Ali Rescue not started"
+reach = ["I'd like to talk about sq'irks."]
+
+[[target]]
+npc = 924
+label = "Osman, Prince Ali Rescue done"
+quests = [[24, 100]]
+reach = ["I'd like to talk about sq'irks."]
