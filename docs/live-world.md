@@ -2029,6 +2029,13 @@ reach with `dev = false`.
   KingRoaldAFUMiniDialogue. Refused by name: the quest files King Roald
   opens (KingRoaldAFUDialogue, KingRoaldArravDialogue,
   KingRoaldPIPDialogue) (live_world `allfiredup`).
+  Fist of Guthix's ladders and rewards are installed
+  (`items/fist_of_guthix.rs` over `world/fist_of_guthix.rs`,
+  docs/fist-of-guthix.md "Live world"; the library is replayed against
+  `fixtures/fist-of-guthix`, the live binding is not): FogInteractionHandler
+  (30204, 30203 with its ClimbPulse), FOGRewardsInterface (732) and
+  ReggieDialogue (7601). The game (FOGActivityPlugin) is not registered by
+  the original and is not installed (live_world `fistofguthix`).
   CapnIzzyDialogue and PirateJackieDialogue are installed
   (`items/brimhaven_dialogues.rs` over `world/brimhaven_dialogues.rs`,
   docs/brimhaven-dialogues.md; the library is replayed against the JVM

@@ -73,6 +73,7 @@ pub mod farming;
 pub mod firemaking;
 pub mod fishing;
 pub mod fishing_trawler;
+pub mod fist_of_guthix;
 pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;

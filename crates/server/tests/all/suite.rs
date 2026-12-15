@@ -220,6 +220,9 @@ pub mod farming;
 #[path = "../fishing_trawler.rs"]
 pub mod fishing_trawler;
 
+#[path = "../fist_of_guthix.rs"]
+pub mod fist_of_guthix;
+
 #[path = "../fletching.rs"]
 pub mod fletching;
 
