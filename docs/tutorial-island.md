@@ -75,7 +75,7 @@ the live world answers it or skips/refuses it by name.
 
 ## The corpus
 
-`oracle/tutorial/generate.py` (`cargo xtask tutorial-oracle`, CI: `oracle/ci.d/tutorial.toml`) compiles the classes
+`oracle/tutorial/generate.py` (`cargo xtask tutorial-oracle`, CI: a `[[check]]` in `oracle/ci.toml`) compiles the classes
 in its `SOURCES` unchanged on JDK 11 over the dialogue content kit with the listener kit, with its own stand-ins
 (`oracle/tutorial/stand-ins`), `PATCHES` of kit stand-ins (setVarp/setVarbit moved from ContentAPIShared.kt into
 ContentAPI.kt, among others) and actions (`oracle/tutorial/ops`: `login`, `pulses`, `stage`, `design`, `designButton`,
