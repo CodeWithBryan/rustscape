@@ -66,6 +66,8 @@ mod pyre_site;
 mod ranging_guild;
 #[path = "live_world/rc_guild.rs"]
 mod rc_guild;
+#[path = "live_world/region_access.rs"]
+mod region_access;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
 #[path = "live_world/ships.rs"]
@@ -2093,6 +2095,7 @@ async fn drive(
                 "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
+                "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
                 "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
@@ -2284,6 +2287,7 @@ async fn drive(
     ships::ship_karamja_scenario(address, saves).await;
     ships::ship_entrana_scenario(address, saves).await;
     ships::ship_brimhaven_scenario(address, saves).await;
+    region_access::gnome_stronghold_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
@@ -24778,8 +24782,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 11] = [
+const QUEST_STEP_KINDS: [&str; 13] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
+    "walk", "scenery",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -24889,6 +24894,35 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 assert!(
                     goto.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
                     "{}: {what}: goto is [x, y, z]",
+                    path.display()
+                );
+            }
+            ["walk"] => {
+                known(step, &["walk"], &what);
+                let walk = step["walk"].as_array();
+                assert!(
+                    walk.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: walk is [x, y]",
+                    path.display()
+                );
+            }
+            ["scenery"] => {
+                known(
+                    step,
+                    &["scenery", "message", "reach", "sees", "adds", "holds"],
+                    &what,
+                );
+                let v = step["scenery"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 4 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: scenery is [id, x, y, option]",
+                    path.display()
+                );
+                assert!(
+                    ["message", "reach", "sees", "adds"]
+                        .iter()
+                        .any(|k| step.contains_key(*k)),
+                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees` or an `adds`",
                     path.display()
                 );
             }
@@ -25206,6 +25240,73 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 c.messages[from..].iter().any(|(_, m)| m.contains(message))
             })
             .await;
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
+        } else if let Some(walk) = step.get("walk").and_then(|v| v.as_array()) {
+            // A click on the ground: the player walks there (the server's
+            // path), waited for on the tile.
+            let to: Vec<i32> = walk.iter().map(int).collect();
+            one.send(actions::worldspace_walk(to[0], to[1], false))
+                .await;
+            one.until_pinging(Duration::from_secs(30), &what, |c| {
+                c.position()[..2] == to[..]
+            })
+            .await;
+        } else if let Some(act) = step.get("scenery").and_then(|v| v.as_array()) {
+            // A scenery option [id, x, y, option] (the player walks to it),
+            // then waits for each of: a game message containing `message`,
+            // the player on the tile `reach`, an NPC of the type `sees` in
+            // view, a scenery of the id `adds` added in a chunk update and,
+            // with `holds`, exactly those inventory stacks.
+            let a: Vec<i32> = act.iter().map(int).collect();
+            let from = one.messages.len();
+            let locs = one.loc_changes.len();
+            one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                one.until_pinging(Duration::from_secs(30), &what, |c| {
+                    c.messages[from..].iter().any(|(_, m)| m.contains(message))
+                })
+                .await;
+            }
+            if let Some(reach) = step.get("reach").and_then(|v| v.as_array()) {
+                let to: Vec<i32> = reach.iter().map(int).collect();
+                one.until_pinging(Duration::from_secs(30), &what, |c| {
+                    c.position()[..to.len()] == to[..]
+                })
+                .await;
+            }
+            if let Some(id) = step.get("sees").map(int) {
+                one.until_pinging(Duration::from_secs(15), &what, |c| {
+                    c.npcs.actors.values().any(|n| n.type_id == id)
+                })
+                .await;
+            }
+            if let Some(id) = step.get("adds").map(int) {
+                one.until_pinging(Duration::from_secs(15), &what, |c| {
+                    c.loc_changes[locs..]
+                        .iter()
+                        .any(|(_, _, added)| *added == Some(id))
+                })
+                .await;
+            }
             if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
                 let mut expected: Vec<(i32, i32)> = holds
                     .iter()

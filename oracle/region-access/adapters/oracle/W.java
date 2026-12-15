@@ -1,0 +1,90 @@
+package oracle;
+
+import core.game.interaction.OptionHandler;
+import core.game.node.entity.npc.NPC;
+import core.game.system.task.Pulse;
+import core.game.world.map.Location;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+
+/**
+ * The recording world of one case. Answers come from the case's declared
+ * state; they are service inputs, not ports of the original subsystems.
+ */
+public final class W {
+    /** What the last registration made: [id, key] rows and ["npc", id] rows. */
+    public static JSONArray registrations = new JSONArray();
+    public static OptionHandler handler;
+    /** The case's NPCs, in creation order, and the pulses submitted to the world pulser. */
+    public static final List<NPC> npcs = new ArrayList<>();
+    public static final List<Pulse> pulses = new ArrayList<>();
+    public static JSONObject state;
+    public static JSONArray trace;
+
+    @SuppressWarnings("unchecked")
+    public static void emit(String name, Object... args) {
+        JSONArray row = new JSONArray();
+        row.add(name);
+        for (Object a : args) row.add(a);
+        trace.add(row);
+    }
+    @SuppressWarnings("unchecked")
+    public static void register(int id, String key, OptionHandler plugin) {
+        JSONArray row = new JSONArray();
+        row.add(id); row.add(key);
+        registrations.add(row);
+        handler = plugin;
+    }
+    @SuppressWarnings("unchecked")
+    public static void registerNpc(int id) {
+        JSONArray row = new JSONArray();
+        row.add("npc"); row.add(id);
+        registrations.add(row);
+    }
+    public static boolean flag(String key) { return Boolean.TRUE.equals(state.get(key)); }
+    /** The declared per-NPC flag (a list by creation index; false past its end). */
+    public static boolean npcFlag(String key, int index) {
+        JSONArray flags = (JSONArray) state.get(key);
+        return flags != null && index < flags.size() && Boolean.TRUE.equals(flags.get(index));
+    }
+    /** The declared static level of a skill (1 when the case names none). */
+    public static int level(int skill) {
+        JSONObject levels = (JSONObject) state.get("levels");
+        Object v = levels == null ? null : levels.get(String.valueOf(skill));
+        return v == null ? 1 : ((Number) v).intValue();
+    }
+    public static Location player() {
+        JSONArray at = (JSONArray) state.get("player");
+        return Location.create(((Number) at.get(0)).intValue(), ((Number) at.get(1)).intValue(), ((Number) at.get(2)).intValue());
+    }
+    public static Object attribute(String key) { return ((JSONObject) state.get("attributes")).get(key); }
+    @SuppressWarnings("unchecked")
+    public static void setAttribute(String key, Object value) {
+        JSONObject attributes = (JSONObject) state.get("attributes");
+        if (value == null) attributes.remove(key); else attributes.put(key, value);
+    }
+    private static String key(Location l) { return l.getX() + "," + l.getY() + "," + l.getZ(); }
+    public static Integer object(Location l) {
+        Object id = ((JSONObject) state.get("objects")).get(key(l));
+        return id == null ? null : ((Number) id).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    public static void put(Location l, Integer id) {
+        JSONObject objects = (JSONObject) state.get("objects");
+        if (id == null) objects.remove(key(l)); else objects.put(key(l), (long) id);
+    }
+    @SuppressWarnings("unchecked")
+    public static JSONArray tile(Location l) {
+        JSONArray at = new JSONArray();
+        at.add(l.getX()); at.add(l.getY()); at.add(l.getZ());
+        return at;
+    }
+    @SuppressWarnings("unchecked")
+    public static JSONArray lines(String[] messages) {
+        JSONArray out = new JSONArray();
+        for (String m : messages) out.add(m);
+        return out;
+    }
+}

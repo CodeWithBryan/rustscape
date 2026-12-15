@@ -123,6 +123,8 @@ pub enum SceneryPlugin {
     GuildDoor(crate::world::guild_doors::Guild),
     /// SlayerTowerPlugin and SlayerPlugin (super::items::slayer_entrances).
     SlayerEntrance(crate::world::slayer_entrances::Class),
+    /// The region access handlers (super::items::region_access).
+    RegionAccess(crate::world::region_access::Class),
     /// MageArenaPlugin (super::items::mage_arena).
     MageArena,
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
@@ -197,6 +199,7 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
             Self::SlayerEntrance(class) => class.class(),
+            Self::RegionAccess(class) => class.class(),
             Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
@@ -245,6 +248,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
+            | Self::RegionAccess(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -296,6 +300,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
+            | Self::RegionAccess(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -347,6 +352,7 @@ impl SceneryPlugin {
             | Self::PickDoor
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
+            | Self::RegionAccess(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -464,6 +470,9 @@ impl WalkHost<'_> {
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
         {
             return Ok(SceneryPlugin::SlayerEntrance(plugin.0));
+        }
+        if let Some(plugin) = handler.value::<super::items::region_access::RegionAccessPlugin>() {
+            return Ok(SceneryPlugin::RegionAccess(plugin.0));
         }
         if handler
             .value::<super::items::crafting_stations::WheelPlugin>()
@@ -730,6 +739,26 @@ impl scenery_runtime::Bindings for WalkHost<'_> {
         if self.walk.fog_ladders && crate::world::fist_of_guthix::LADDERS.contains(&id) {
             self.deferred
                 .push(super::walk::Deferred::FogLadder(player, object.clone()));
+            return Ok(true);
+        }
+        // GnomeStrongholdLadderListener (1747, 1746): false at once for any
+        // other ladder, so the option handler runs; its handle for the two
+        // at 2408,3435 runs with the whole world right after this call
+        // (super::items::region_access) and answers true.
+        if self.walk.gnome_ladders && crate::world::region_access::LADDERS.contains(&id) {
+            let node = {
+                let o = object.read();
+                crate::world::region_access::Node {
+                    id,
+                    location: o.location.coordinates(),
+                    rotation: o.rotation,
+                }
+            };
+            if !crate::world::region_access::ladder_is_this(&node) {
+                return Ok(false);
+            }
+            self.deferred
+                .push(super::walk::Deferred::GnomeLadder(player, object.clone()));
             return Ok(true);
         }
         if let Some(owner) = crate::world::door_claims::plugin(id) {

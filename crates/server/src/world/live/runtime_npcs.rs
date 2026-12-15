@@ -224,10 +224,22 @@ impl Live {
         Ok(())
     }
 
-    /// `NPC.clear()`: `Entity.clear` (inactive, out of its chunk, the pulse
+    /// `NPC.clear()`, the NPC's class's override where it has one; the
+    /// base body is [`Live::npc_clear_base`]: `Entity.clear` (inactive, out of its chunk, the pulse
     /// manager cleared), `Repository.removeRenderableNPC`,
     /// `Repository.getNpcs().remove` and `behavior.onRemoval`.
     pub fn npc_clear(&mut self, handle: &NodeHandle) -> npc_init::Result<()> {
+        // ArmourSuitNPC overrides clear() (super::items::region_access).
+        if self.access_is_suit(handle.node) {
+            return self
+                .access_suit_clear(&P(handle.clone()))
+                .map_err(npc_init::Error::Binding);
+        }
+        self.npc_clear_base(handle)
+    }
+
+    /// `NPC.clear()` itself (a subclass's `super.clear()`).
+    pub fn npc_clear_base(&mut self, handle: &NodeHandle) -> npc_init::Result<()> {
         let node = handle.node;
         if let Some(row) = self.inner.npcs.rows.get_mut(&node) {
             row.active = false;

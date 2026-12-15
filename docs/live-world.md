@@ -2003,6 +2003,13 @@ reach with `dev = false`.
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
   actions (registered; the spade's dig option that would run them,
   SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  The region access handlers are installed (`items/region_access.rs` over
+  `world/region_access.rs`, docs/region-access.md; the library is replayed
+  against the JVM corpus `fixtures/region-access`, the live binding is
+  not): TaverlyDungeonPlugin with ArmourSuitNPC, GnomeStrongholdPlugin's
+  gate, tree doors and rocks, and GnomeStrongholdLadderListener as the
+  PluginInteractionManager step for 1747/1746 (any other such ladder now
+  falls through to its option handler instead of being refused).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick

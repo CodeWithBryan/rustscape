@@ -42,9 +42,11 @@ Nothing of these dialogues: Kaqemeex's `Skillcape.purchase(player, HERBLORE)` is
 
 ## Not ported
 
-`TaverlyDungeonPlugin` (the suits-of-armour gate 2143/2144 in front of the cauldron, which animates the two suits
-of armour and makes them attack) and `ArmourSuitNPC`. A player cannot reach the cauldron through the gate in
-`rs09-server --world`; the scenario teleports past it. The rest of Taverley Dungeon's content is out of scope.
+The rest of Taverley Dungeon's content is out of scope. `TaverlyDungeonPlugin` and `ArmourSuitNPC` (the
+suits-of-armour gate 2143/2144) are ported in world::region_access (docs/region-access.md), but in this cache the gate
+in front of the cauldron is 31841/31844 with suits 32292, which DoorManagingPlugin opens as an ordinary double door
+(both leaves, no autowalk); 2143/2144 and the suit scenery 818 are not in the map, so in the original too no suit
+comes to life there.
 
 ## The corpora
 
@@ -66,8 +68,9 @@ of armour and makes them attack) and `ArmourSuitNPC`. A player cannot reach the 
 
 `RS09_LIVE_SCENARIOS=druidic_ritual` (tests/live_quests/druidic_ritual.toml): a character carrying the four raw
 meats and a grimy guam asks Kaqemeex for a quest and accepts it (stage 10, the journal names Sanfew), hears from
-Sanfew about the meats (20), is told "not yet", is teleported to the cauldron (`goto`: the gate is not ported) and
-dips each meat (`use`: the message and the inventory after each), hands the enchanted meats to Sanfew (99, the four
+Sanfew about the meats (20), is told "not yet", goes to the Taverley dungeon ladder (`goto` to its top only), climbs
+down it (20987, `scenery`), walks to the gate in front of the cauldron, opens it (31841: the open leaf 31842 is
+added), walks through and dips each meat (`use`: the message and the inventory after each), hands the enchanted meats to Sanfew (99, the four
 removed), and Kaqemeex finishes the quest (the reward screen's texts, stage 100, 4 quest points, the Herblore
 experience). Closing the reward screen runs the close event: Kaqemeex appears beside the player and his lesson is
 read to its end. Then the grimy guam is cleaned (`click`: "You clean the dirt from the guam leaf.", the clean guam
@@ -88,4 +91,5 @@ which caps experience there (the Cook's Assistant scenario shows the same).
 - Keep the journal's last line drawn without advancing the counter, and "Heblore" as the original spells it.
 - The close event's script is queued, never run inside the quest call; the lesson opens Kaqemeex's dialogue with a
   second argument (stage 1000).
-- The gate stays not ported until TaverlyDungeonPlugin is; never let a scenario or a stand-in pretend it opened.
+- The scenario walks from the dungeon ladder through the 31841/31844 gate; never teleport it past the gate again.
+  The gate is DoorManagingPlugin's (docs/live-world-doors.md), not TaverlyDungeonPlugin's: no suit comes to life.

@@ -259,6 +259,10 @@ impl Live {
                     self.fog_ladder(&p, &ladder)
                         .map_err(interfaces::Error::Binding)
                 }),
+                Deferred::GnomeLadder(node, ladder) => self.player_of(node).map(|p| {
+                    self.gnome_ladder(&p, &ladder)
+                        .map_err(interfaces::Error::Binding)
+                }),
                 Deferred::FogClimb(option) => Some(
                     self.fog_climb_arrival(&option)
                         .map_err(interfaces::Error::Binding),
@@ -2053,6 +2057,10 @@ impl driver::Host<P> for Live {
             }
             // SmithingPulse (super::items::smithing).
             if let Some(result) = self.smithing_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // ArmourSuitNPC's pulses (super::items::region_access).
+            if let Some(result) = self.access_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // The Warriors' Guild's pulses (super::items::warriors_guild).

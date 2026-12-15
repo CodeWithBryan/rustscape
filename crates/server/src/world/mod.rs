@@ -150,6 +150,7 @@ pub mod ranging_guild;
 pub mod rc_guild;
 pub mod rebuild;
 pub mod region;
+pub mod region_access;
 pub mod region_activity;
 pub mod region_queries;
 pub mod regionspec;

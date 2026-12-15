@@ -490,6 +490,9 @@ pub mod rc_guild;
 #[path = "../rebuild.rs"]
 pub mod rebuild;
 
+#[path = "../region_access.rs"]
+pub mod region_access;
+
 #[path = "../region_load.rs"]
 pub mod region_load;
 

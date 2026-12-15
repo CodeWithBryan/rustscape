@@ -1979,6 +1979,10 @@ impl Live {
             Pending::Agility(pulse) => self
                 .agility_arrival(node, pulse)
                 .map_err(|e| listeners::Error::Binding(format!("{e:?}"))),
+            // GnomeStrongholdLadderListener's MovementPulse arrived.
+            Pending::GnomeLadder(climb) => self
+                .gnome_ladder_arrival(node, climb)
+                .map_err(listeners::Error::Binding),
         };
         drop(lease);
         if let Some(p) = self.player_of(node) {

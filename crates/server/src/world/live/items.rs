@@ -104,6 +104,7 @@ pub mod pyramid_plunder;
 pub mod pyre_site;
 pub mod ranging_guild;
 pub mod rc_guild;
+pub mod region_access;
 pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;

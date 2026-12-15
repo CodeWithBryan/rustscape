@@ -1,0 +1,12 @@
+package core.game.node.entity.impl;
+import core.game.node.entity.combat.CombatPulse;
+import core.game.node.entity.npc.NPC;
+import core.game.world.map.Location;
+/** Adapter: the combat pulse and the spawn location (the construction location). */
+public final class Properties {
+    private final CombatPulse combat;
+    private final Location spawn;
+    public Properties(NPC npc, Location spawn) { this.combat = new CombatPulse(npc); this.spawn = spawn; }
+    public CombatPulse getCombatPulse() { return combat; }
+    public Location getSpawnLocation() { return spawn; }
+}
