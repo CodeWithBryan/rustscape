@@ -1,0 +1,14 @@
+# Saniboch (SanibochDialogue, docs/saniboch-dialogue.md): the fee branch
+# depends on the coins held.
+[[target]]
+npc = 1595
+at = [2746, 3152, 0]
+label = "1000 coins"
+inventory = [[0, 995, 1000]]
+gains = [[995, -875]]
+
+[[target]]
+npc = 1595
+at = [2746, 3152, 0]
+label = "no coins"
+reach = ["I don't have the money on me at the moment.", "Fyburglars tree."]

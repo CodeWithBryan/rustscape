@@ -1,0 +1,53 @@
+# Saniboch (1595, SanibochDialogue in world/content/brimhaven,
+# docs/saniboch-dialogue.md) at the Brimhaven Dungeon's entrance: a
+# character with 1000 coins asks to go through the door and pays the
+# 875-coin fee: the coins leave the inventory (125 stay), the item message
+# and his thanks, and the Continue that ends it.
+npc = 1595
+at = [2746, 3152, 0]
+character = "sanibochpay"
+inventory = [[0, 995, 1000]]
+items = 1
+holds = [[995, 125]]
+
+[[step]]
+press = "talk"
+expect = "Good day to you bwana."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I go through that door please?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Can I go through that door please?"
+expect = "Can I go through that door please?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Most certainly, but I must charge you the sum of 875"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, here's 875 coins."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Ok, here's 875 coins."
+expect = "Ok, here's 875 coins."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give Saniboch 875 coins."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Many thanks. You may now pass the door. May your"
+chatbox = 242

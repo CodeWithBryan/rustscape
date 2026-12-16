@@ -199,6 +199,9 @@ pub mod drop_tables;
 #[path = "../dumb_path.rs"]
 pub mod dumb_path;
 
+#[path = "../dungeon_entrances.rs"]
+pub mod dungeon_entrances;
+
 #[path = "../dynamic_regions.rs"]
 pub mod dynamic_regions;
 

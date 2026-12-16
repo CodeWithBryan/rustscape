@@ -125,6 +125,8 @@ pub enum SceneryPlugin {
     SlayerEntrance(crate::world::slayer_entrances::Class),
     /// The region access handlers (super::items::region_access).
     RegionAccess(crate::world::region_access::Class),
+    /// EdgevilleNodePlugin (super::items::dungeon_entrances).
+    DungeonEntrance(crate::world::dungeon_entrances::Class),
     /// MageArenaPlugin (super::items::mage_arena).
     MageArena,
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
@@ -200,6 +202,7 @@ impl SceneryPlugin {
             Self::GuildDoor(guild) => guild.class(),
             Self::SlayerEntrance(class) => class.class(),
             Self::RegionAccess(class) => class.class(),
+            Self::DungeonEntrance(class) => class.class(),
             Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
@@ -249,6 +252,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
+            | Self::DungeonEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -301,6 +305,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
+            | Self::DungeonEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -353,6 +358,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
+            | Self::DungeonEntrance(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -470,6 +476,11 @@ impl WalkHost<'_> {
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
         {
             return Ok(SceneryPlugin::SlayerEntrance(plugin.0));
+        }
+        if let Some(plugin) =
+            handler.value::<super::items::dungeon_entrances::DungeonEntrancePlugin>()
+        {
+            return Ok(SceneryPlugin::DungeonEntrance(plugin.0));
         }
         if let Some(plugin) = handler.value::<super::items::region_access::RegionAccessPlugin>() {
             return Ok(SceneryPlugin::RegionAccess(plugin.0));

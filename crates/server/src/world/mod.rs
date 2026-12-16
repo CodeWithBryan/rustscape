@@ -57,6 +57,7 @@ pub mod doors;
 pub mod dragonfire;
 pub mod driver;
 pub mod drop_tables;
+pub mod dungeon_entrances;
 pub mod dynamic_region;
 pub mod dynamic_scene;
 pub mod entity_events;

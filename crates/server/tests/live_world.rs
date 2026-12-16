@@ -50,6 +50,8 @@ mod blast_furnace;
 mod bogrog;
 #[path = "live_world/desert_zone.rs"]
 mod desert_zone;
+#[path = "live_world/dungeon_entrances.rs"]
+mod dungeon_entrances;
 #[path = "live_world/familiar_dialogues.rs"]
 mod familiar_dialogues;
 #[path = "live_world/fist_of_guthix.rs"]
@@ -2108,6 +2110,15 @@ async fn drive(
                 "pyreship" => pyre_site::pyre_ship_scenario(address, saves).await,
                 "blastfurnace" => blast_furnace::blast_furnace_scenario(address, saves).await,
                 "rcguild" => rc_guild::rc_guild_scenario(address, saves).await,
+                "edgeville" => dungeon_entrances::edgeville_scenario(address, saves).await,
+                "varrockmanhole" => {
+                    dungeon_entrances::varrock_manhole_scenario(address, saves).await
+                }
+                "swampcaves" => dungeon_entrances::swamp_caves_scenario(address, saves).await,
+                "taverleygate" => dungeon_entrances::taverley_gate_scenario(address, saves).await,
+                "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
+                "sanibochpay" => dungeon_entrances::saniboch_pay_scenario(address, saves).await,
+                "karamja" => dungeon_entrances::karamja_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
                 "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
@@ -2309,6 +2320,13 @@ async fn drive(
     ships::ship_entrana_scenario(address, saves).await;
     ships::ship_brimhaven_scenario(address, saves).await;
     region_access::gnome_stronghold_scenario(address, saves).await;
+    dungeon_entrances::edgeville_scenario(address, saves).await;
+    dungeon_entrances::varrock_manhole_scenario(address, saves).await;
+    dungeon_entrances::swamp_caves_scenario(address, saves).await;
+    dungeon_entrances::taverley_gate_scenario(address, saves).await;
+    dungeon_entrances::kalphite_scenario(address, saves).await;
+    dungeon_entrances::saniboch_pay_scenario(address, saves).await;
+    dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
     region_access::shantay_pass_scenario(address, saves).await;

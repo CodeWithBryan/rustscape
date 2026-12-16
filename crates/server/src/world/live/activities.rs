@@ -863,9 +863,21 @@ impl act::Host for Live {
             .ok_or_else(|| Error::Binding("an NPC's username".into()))
     }
     fn set_location(&mut self, entity: &NodeHandle, l: &Location) -> Result<()> {
-        // Entity.setLocation: the location field (a logging-out player
-        // is put back where the cutscene started).
-        self.set_teleport_location_of(entity.node, l.coordinates())
+        // Entity.setLocation: the location field itself, at once (a
+        // logging-out player is put back where the cutscene started, and
+        // the save that follows reads the slot's location). The walking
+        // entity may already be gone (Entity.clear runs first at logout).
+        let [x, y, z] = l.coordinates();
+        let location = crate::world::doors::Location::new(x, y, z);
+        if let Some(slot) = self.inner.players.get_mut(&entity.node) {
+            if let Ok(actor) = self.inner.state.actor(entity.node) {
+                actor.queue.state.write().entity.location = Some(location.clone());
+            }
+            slot.canonical.render.write().location = Some(location.clone());
+            slot.location = location;
+            return Ok(());
+        }
+        self.set_teleport_location_of(entity.node, [x, y, z])
             .map_err(Error::Binding)
     }
     fn get_attribute(&mut self, entity: &NodeHandle, key: &str) -> Result<Option<AttributeValue>> {
