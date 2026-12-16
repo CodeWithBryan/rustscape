@@ -3067,7 +3067,7 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     eprintln!("{name}: Wind Strike selected for autocast from 319");
     let shots = one.projectiles.len();
-    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    let chicken = cast_on_nearest(&mut one, &CHICKENS, 91, "chicken").await;
     assert!(
         one.projectiles[shots..]
             .iter()
@@ -3127,8 +3127,18 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     )
     .await;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    // The next login restores the spell (openDefaultTabs).
-    let (code, again) = Client::login(address, name).await;
+    // The next login restores the spell (openDefaultTabs). The mage may
+    // still be in the world: a character in combat (the chicken fights
+    // back) leaves only once out of it (Player.allowRemoval), and until
+    // then the login answers 5 (already logged in).
+    let end = Instant::now() + Duration::from_secs(60);
+    let (code, again) = loop {
+        let (code, again) = Client::login(address, name).await;
+        if code != 5 || Instant::now() > end {
+            break (code, again);
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    };
     assert_eq!(code, 2, "{name}'s second login");
     let mut one = again.unwrap();
     one.until(Duration::from_secs(10), "the mage's lobby", |c| {
@@ -3142,7 +3152,7 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     let left = minds(&one);
     let shots = one.projectiles.len();
-    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    let chicken = cast_on_nearest(&mut one, &CHICKENS, 94, "chicken").await;
     assert!(
         one.projectiles[shots..]
             .iter()
@@ -6561,6 +6571,60 @@ async fn combat_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
 /// hit, trying up to four; answers its index.
 async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
     attack_nearest_except(one, ids, &[], what).await
+}
+
+/// `attack_nearest` for a spell: the nearest of `ids` that the player's own
+/// cast reaches, a projectile `spot` toward it and then a hit mark on it.
+/// A hit mark alone is not enough: an earlier scenario's character can
+/// still be in the world, meleeing the chicken it cast on before its
+/// logout (CombatPulse goes on with the melee handler after a manual cast,
+/// and a character in combat leaves only when out of it), so its hit marks
+/// land on a chicken this player cannot attack (single-way combat).
+async fn cast_on_nearest(one: &mut Client, ids: &[i32], spot: i32, what: &str) -> usize {
+    let base = one.base.unwrap();
+    let here = one.position();
+    let mut found: Vec<(usize, [i32; 3])> = one
+        .npcs
+        .actors
+        .iter()
+        .filter(|(_, n)| ids.contains(&n.type_id))
+        .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
+        .collect();
+    found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
+    for (index, tile) in found.into_iter().take(4) {
+        eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        let (hits_from, shots_from) = (one.npc_hits.len(), one.projectiles.len());
+        let cast = |c: &Client| {
+            c.projectiles[shots_from..]
+                .iter()
+                .any(|(_, p)| p.spot == spot && p.target == index as i32 + 1)
+                && c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index)
+        };
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
+        while Instant::now() < end && !cast(one) {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if cast(one) {
+            return index;
+        }
+        eprintln!(
+            "{}: no cast of {spot} landed on {what} {index}: projectiles {:?}, hits {:?}",
+            one.name,
+            one.projectiles[shots_from..]
+                .iter()
+                .map(|(_, p)| (p.spot, p.target))
+                .collect::<Vec<_>>(),
+            one.npc_hits[hits_from..]
+                .iter()
+                .filter(|(i, _, _)| *i == index)
+                .collect::<Vec<_>>()
+        );
+        one.send(frame(93, &[])).await;
+    }
+    panic!("{}: no cast of {spot} landed on a {what}", one.name);
 }
 
 /// `attack_nearest`, passing over the NPC indices in `skip`.
