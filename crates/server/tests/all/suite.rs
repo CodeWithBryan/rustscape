@@ -430,6 +430,9 @@ pub mod path_dispatch;
 #[path = "../pathfinding.rs"]
 pub mod pathfinding;
 
+#[path = "../pest_control_reward.rs"]
+pub mod pest_control_reward;
+
 #[path = "../pickup.rs"]
 pub mod pickup;
 
@@ -513,6 +516,9 @@ pub mod region_queries;
 
 #[path = "../repository.rs"]
 pub mod repository;
+
+#[path = "../rock_crab.rs"]
+pub mod rock_crab;
 
 #[path = "../rogues_den.rs"]
 pub mod rogues_den;

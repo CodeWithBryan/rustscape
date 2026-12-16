@@ -187,6 +187,12 @@ pub fn on_attack(
             .familiar_on_attack(&familiar)
             .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
     }
+    // RockCrabNPC.onAttack (super::rock_crab).
+    if live.is_rock_crab(entity.node()) {
+        return live
+            .rock_crab_on_attack(entity, target)
+            .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
+    }
     if npc_class(live, entity.node()).is_none() {
         return Ok(());
     }

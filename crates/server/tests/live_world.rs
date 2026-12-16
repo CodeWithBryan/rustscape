@@ -64,6 +64,8 @@ mod jobs;
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/pest_control.rs"]
+mod pest_control;
 #[path = "live_world/pyramid_plunder.rs"]
 mod pyramid_plunder;
 #[path = "live_world/pyre_site.rs"]
@@ -74,6 +76,8 @@ mod ranging_guild;
 mod rc_guild;
 #[path = "live_world/region_access.rs"]
 mod region_access;
+#[path = "live_world/rock_crab.rs"]
+mod rock_crab;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
 #[path = "live_world/ships.rs"]
@@ -2094,6 +2098,8 @@ async fn drive(
                 "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
+                "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
@@ -2305,6 +2311,8 @@ async fn drive(
     warriors_guild::warriors_guild_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
+    rock_crab::rock_crab_scenario(address, saves).await;
+    pest_control::pest_control_rewards_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
     sorceress_garden::sorceress_garden_scenario(address, saves).await;

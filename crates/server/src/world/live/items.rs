@@ -99,6 +99,7 @@ pub mod mining;
 pub mod mta;
 pub mod otto;
 pub mod patch_zone;
+pub mod pest_control;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;

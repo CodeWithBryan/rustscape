@@ -71,6 +71,15 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // PCIslandOptionPlugin's "exchange" (super::super::items::pest_control).
+        if class == super::super::items::pest_control::ISLAND_CLASS {
+            if let Err(e) = self.pest_control_exchange(&p, &call.option) {
+                self.inner
+                    .log_line(format!("PCIslandOptionPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // BogrogPlugin's "swap" (super::super::items::bogrog).
         if class == crate::world::summoning::bogrog::PLUGIN_CLASS {
             if let Err(e) = self.bogrog_option(&p, &call.option) {
