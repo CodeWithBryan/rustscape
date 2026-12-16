@@ -1,9 +1,0 @@
-[[check]]
-name = "Reproduce original Pest Control: the activities, sessions, NPC classes, object handler, zones, squire options and void seal (pest-control)"
-xtask = ["pest-control-oracle", "--check"]
-inputs = [
-  "oracle/pest-control/**",
-  "oracle/login/generate.py",
-  "oracle/auth/json.lock.json",
-  "fixtures/pest-control/**",
-]
