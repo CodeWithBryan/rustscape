@@ -46,6 +46,10 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 mod all_fired_up;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
+#[path = "live_world/bogrog.rs"]
+mod bogrog;
+#[path = "live_world/desert_zone.rs"]
+mod desert_zone;
 #[path = "live_world/dungeon_entrances.rs"]
 mod dungeon_entrances;
 #[path = "live_world/familiar_dialogues.rs"]
@@ -2125,6 +2129,9 @@ async fn drive(
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
                 "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
+                "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
+                "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
+                "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
                 "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
@@ -2194,6 +2201,7 @@ async fn drive(
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "wolfwhistleplay" => wolf_whistle::wolf_whistle_play_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "bogrog" => bogrog::bogrog_scenario(address, saves).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
@@ -2330,6 +2338,9 @@ async fn drive(
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
     region_access::shantay_pass_scenario(address, saves).await;
+    region_access::shantay_dialogue_scenario(address, saves).await;
+    region_access::keldagrim_cart_scenario(address, saves).await;
+    desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
@@ -2391,6 +2402,7 @@ async fn drive(
     wolf_whistle::wolf_whistle_play_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
+    bogrog::bogrog_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     donie_scenario(address, saves).await;
     skill_tutors_scenario(address, saves).await;

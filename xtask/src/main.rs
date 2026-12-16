@@ -292,6 +292,7 @@ fn main() -> Result<()> {
         Some("rc-guild-oracle") => profile_oracle::generate(root, &args, "rc-guild")?,
         Some("vinesweeper-oracle") => profile_oracle::generate(root, &args, "vinesweeper")?,
         Some("region-access-oracle") => profile_oracle::generate(root, &args, "region-access")?,
+        Some("desert-zone-oracle") => profile_oracle::generate(root, &args, "desert-zone")?,
         Some("slayer-entrances-oracle") => {
             profile_oracle::generate(root, &args, "slayer-entrances")?
         }

@@ -311,3 +311,369 @@ pub(super) async fn shantay_pass_scenario(address: std::net::SocketAddr, saves: 
     assert_eq!(c.position(), [3305, 3117, 0], "still north of the gate");
     c.writer.close(1000, "logout").await.unwrap();
 }
+
+const GATE_GUARD: i32 = 837;
+const DESERT_GUARD: i32 = 838;
+
+async fn wait_shown(c: &mut Client, from: usize, what: &str) {
+    let what = what.to_owned();
+    c.until_pinging(Duration::from_secs(30), &what.clone(), move |c| {
+        shown(c, from).contains(&what)
+    })
+    .await;
+}
+
+/// Talk-to on the nearest `npc` until `then` is shown.
+async fn talk_to(c: &mut Client, npc: i32, then: &str) {
+    let found = nearest_npcs(c, &[npc]);
+    let (index, _) = *found.first().expect("the npc in view");
+    let from = c.texts.len();
+    c.send(npc_option1(index as i32)).await;
+    wait_shown(c, from, then).await;
+}
+
+/// Continue on the chatbox showing `line` until `then` is shown.
+async fn next(c: &mut Client, line: &str, then: &str) {
+    let from = c.texts.len();
+    let frame = super::skill_items::continue_after(c, line);
+    c.send(frame).await;
+    wait_shown(c, from, then).await;
+}
+
+/// Option `button` of the options interface `iface` until `then` is shown.
+async fn choose(c: &mut Client, iface: i32, button: i32, then: &str) {
+    let from = c.texts.len();
+    c.send(continue_option(iface, button)).await;
+    wait_shown(c, from, then).await;
+}
+
+/// ShantayDialogue and ShantayGuard (`shantaydialogue`,
+/// docs/region-access.md), played through the chatbox:
+///
+/// - `shantaytalk` (ten coins) buys a pass in Shantay's talk ("I want to
+///   buy a Shantay pass for 5 gold coins."), then answers "What is this
+///   place?" with "I am definitely an outlaw": arrested, put in the jail
+///   (3298,3123) by the three-tick pulse with the fine asked, and pays it
+///   ("Yes, okay.").
+/// - `shantayguard` (with a pass) asks the desert guard 838 to go into the
+///   desert: the pass handed over, walked to 3303,3117 and through two
+///   tiles south (handleShantayPass). The gate guard 837 sends them to
+///   Shantay.
+pub(super) async fn shantay_dialogue_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let players = saves.join("players");
+    write_spell_save(
+        &players,
+        "shantaytalk",
+        [3303, 3122, 0],
+        &[(0, COINS, 10)],
+        &[],
+        |_| {},
+    );
+    let mut c = enter_welcomed(address, "shantaytalk", 1).await;
+
+    // The pass bought in the talk.
+    talk_to(&mut c, SHANTAY, "Hello effendi, I am Shantay.").await;
+    next(&mut c, "Hello effendi", "I see you're new.").await;
+    next(&mut c, "I see you're new.", "Irena").await;
+    next(&mut c, "Irena", "I want to buy a Shantay pass").await;
+    choose(
+        &mut c,
+        232,
+        5,
+        "I want to buy a Shantay pass for 5 gold coins.",
+    )
+    .await;
+    next(
+        &mut c,
+        "I want to buy a Shantay pass for 5 gold coins.",
+        "You purchase a Shantay Pass.",
+    )
+    .await;
+    assert_eq!(inventory_amount(&c, PASS), 1, "the pass bought");
+    assert_eq!(inventory_amount(&c, COINS), 5, "five coins paid");
+    c.send(super::skill_items::continue_after(
+        &c,
+        "You purchase a Shantay Pass.",
+    ))
+    .await;
+    c.pump(Duration::from_millis(1200)).await;
+    eprintln!("shantaytalk: pass bought");
+
+    // The outlaw: arrested and jailed, then the fine paid.
+    talk_to(&mut c, SHANTAY, "Hello effendi, I am Shantay.").await;
+    next(&mut c, "Hello effendi", "I see you're new.").await;
+    next(&mut c, "I see you're new.", "Irena").await;
+    next(&mut c, "Irena", "What is this place?").await;
+    choose(&mut c, 232, 2, "What is this place?").await;
+    next(
+        &mut c,
+        "What is this place?",
+        "This is the pass of Shantay.",
+    )
+    .await;
+    next(
+        &mut c,
+        "This is the pass of Shantay.",
+        "Which would you say you were?",
+    )
+    .await;
+    next(
+        &mut c,
+        "Which would you say you were?",
+        "I am definitely an outlaw",
+    )
+    .await;
+    choose(&mut c, 230, 2, "I am definitely an outlaw, prepare to die.").await;
+    next(&mut c, "prepare to die.", "Ha, very funny").await;
+    next(&mut c, "Ha, very funny", "Guards arrest him!").await;
+    let from = c.texts.len();
+    let messages = c.messages.len();
+    c.send(super::skill_items::continue_after(&c, "Guards arrest him!"))
+        .await;
+    c.until_pinging(Duration::from_secs(30), "jailed", |c| {
+        c.position() == [3298, 3123, 0] && shown(c, from).contains("You'll have to stay in there")
+    })
+    .await;
+    assert!(
+        said(
+            &c,
+            messages,
+            "The guards arrest you and place you in the jail."
+        ),
+        "the arrest message"
+    );
+    eprintln!("shantaytalk: jailed ({:?})", c.position());
+    next(
+        &mut c,
+        "You'll have to stay in there",
+        "No thanks, you're not having my money.",
+    )
+    .await;
+    choose(&mut c, 228, 2, "Yes, okay.").await;
+    let messages = c.messages.len();
+    next(
+        &mut c,
+        "Yes, okay.",
+        "Great, Effendi, now please try to keep the peace.",
+    )
+    .await;
+    assert!(
+        said(&c, messages, "Shantay unlocks the door to the cell."),
+        "the cell unlocked"
+    );
+    assert_eq!(inventory_amount(&c, COINS), 0, "the fine paid");
+    eprintln!("shantaytalk: fine paid");
+    c.writer.close(1000, "logout").await.unwrap();
+
+    // The desert guard takes the pass and walks the player through.
+    write_spell_save(
+        &players,
+        "shantayguard",
+        [3304, 3119, 0],
+        &[(0, PASS, 1)],
+        &[],
+        |_| {},
+    );
+    let mut g = enter_welcomed(address, "shantayguard", 1).await;
+    talk_to(&mut g, GATE_GUARD, "Go talk to Shantay.").await;
+    next(
+        &mut g,
+        "Go talk to Shantay.",
+        "The guard seems quite bad tempered",
+    )
+    .await;
+    g.send(super::skill_items::continue_after(
+        &g,
+        "The guard seems quite bad tempered",
+    ))
+    .await;
+    g.pump(Duration::from_millis(1200)).await;
+    talk_to(&mut g, DESERT_GUARD, "Hello there!").await;
+    next(&mut g, "Hello there!", "What can I do for you?").await;
+    next(
+        &mut g,
+        "What can I do for you?",
+        "I'd like to go into the desert please.",
+    )
+    .await;
+    choose(&mut g, 228, 2, "I'd like to go into the desert please.").await;
+    next(
+        &mut g,
+        "I'd like to go into the desert please.",
+        "Of course!",
+    )
+    .await;
+    next(&mut g, "Of course!", "Can I see your Desert Pass please?").await;
+    next(
+        &mut g,
+        "Can I see your Desert Pass please?",
+        "You hand over a Shantay Pass.",
+    )
+    .await;
+    next(
+        &mut g,
+        "You hand over a Shantay Pass.",
+        "Sure, here you go!",
+    )
+    .await;
+    g.send(super::skill_items::continue_after(&g, "Sure, here you go!"))
+        .await;
+    g.until_pinging(Duration::from_secs(40), "through the gate", |c| {
+        c.position() == [3303, 3115, 0]
+    })
+    .await;
+    assert_eq!(inventory_amount(&g, PASS), 0, "the pass handed over");
+    eprintln!("shantayguard: through ({:?})", g.position());
+    g.writer.close(1000, "logout").await.unwrap();
+}
+
+/// KeldagrimListeners' doorways: 23287 (in the cart tunnel) and 23286 (in
+/// Keldagrim; the cache puts it on plane 1, on a bridge tile).
+const DOOR_TO_KELDAGRIM: (i32, [i32; 2]) = (23287, [2942, 10179]);
+const DOOR_FROM_KELDAGRIM: (i32, [i32; 2]) = (23286, [2434, 5535]);
+/// The Grand Exchange trapdoor (KeldagrimOptionHandlers' "open").
+const GE_TRAPDOOR: (i32, [i32; 2]) = (28094, [3141, 3507]);
+/// Cook's Assistant (1 point) and Druidic Ritual (4) by their quest
+/// index: The Giant Dwarf is not a registered quest, so hasRequirement asks
+/// its requirements' levels and five quest points.
+const FIVE_POINTS: [i32; 2] = [14, 47];
+
+fn keldagrim_save(save: &mut Value, visited: bool, points: bool) {
+    if points {
+        let stages = save["quests"]["questStages"]
+            .as_array_mut()
+            .expect("the save's quest stages");
+        for quest in FIVE_POINTS {
+            stages.push(serde_json::json!({"questId": quest.to_string(), "questStage": "100"}));
+        }
+    }
+    if !save["attributes"].is_array() {
+        save["attributes"] = serde_json::json!([]);
+    }
+    if visited {
+        save["attributes"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"key": "keldagrim-visited", "type": "bool", "value": true}));
+    }
+}
+
+/// Keldagrim's leftovers (`keldagrimcart`, docs/region-access.md):
+/// `keldoor` goes through the doorway 23287 (to 2435,5535) and back through
+/// 23286 (to 2941,10179) (KeldagrimListeners). `keldnew` opens the Grand
+/// Exchange trapdoor without having visited Keldagrim ("Perhaps I should
+/// visit Keldagrim first."). `keldlow` (visited, without The Giant Dwarf's
+/// requirements) is refused the ride by hasRequirement's message.
+/// `keldcart` (visited, with the requirements' levels and five quest
+/// points) opens it and takes "Travel to Keldagrim": TravelToKeldagrimPulse fades,
+/// rides the cart from 2942,10175 west and puts the player down a tile north
+/// of where the ride ends (y 10176).
+pub(super) async fn keldagrim_cart_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let players = saves.join("players");
+
+    write_spell_save(&players, "keldoor", [2943, 10179, 0], &[], &[], |_| {});
+    let mut door = enter_welcomed(address, "keldoor", 0).await;
+    option_until(
+        &mut door,
+        "keldoor",
+        DOOR_TO_KELDAGRIM,
+        "into Keldagrim",
+        |c| c.position() == [2435, 5535, 0],
+    )
+    .await;
+    door.pump(Duration::from_secs(2)).await;
+    option_until(
+        &mut door,
+        "keldoor",
+        DOOR_FROM_KELDAGRIM,
+        "out of Keldagrim",
+        |c| c.position() == [2941, 10179, 0],
+    )
+    .await;
+    door.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(&players, "keldnew", [3141, 3505, 0], &[], &[], |save| {
+        keldagrim_save(save, false, true)
+    });
+    let mut new = enter_welcomed(address, "keldnew", 0).await;
+    let from = new.texts.len();
+    option_until(
+        &mut new,
+        "keldnew",
+        GE_TRAPDOOR,
+        "the trapdoor refused",
+        |c| shown(c, from).contains("Perhaps I should visit Keldagrim first."),
+    )
+    .await;
+    new.writer.close(1000, "logout").await.unwrap();
+
+    // Without The Giant Dwarf's requirements (its skill levels):
+    // hasRequirement's message, no ride.
+    write_spell_save(&players, "keldlow", [3141, 3505, 0], &[], &[], |save| {
+        keldagrim_save(save, true, false)
+    });
+    let mut low = enter_welcomed(address, "keldlow", 0).await;
+    let from = low.texts.len();
+    option_until(
+        &mut low,
+        "keldlow",
+        GE_TRAPDOOR,
+        "the trapdoor's options",
+        |c| shown(c, from).contains("Travel to Keldagrim"),
+    )
+    .await;
+    let messages = low.messages.len();
+    low.send(continue_option(228, 2)).await;
+    low.until_pinging(Duration::from_secs(20), "the requirement refused", |c| {
+        said(
+            c,
+            messages,
+            "You need the pre-reqs for The Giant Dwarf to access this.",
+        )
+    })
+    .await;
+    low.pump(Duration::from_secs(2)).await;
+    assert_eq!(low.position(), [3141, 3506, 0], "no ride");
+    low.writer.close(1000, "logout").await.unwrap();
+
+    // QuestRequirements' GIANT_DWARF: Crafting 12, Firemaking 16, Magic 33,
+    // Thieving 14, and five quest points.
+    let levels = [(12, 12), (11, 16), (6, 33), (17, 14)];
+    write_spell_save(
+        &players,
+        "keldcart",
+        [3141, 3505, 0],
+        &[],
+        &levels,
+        |save| keldagrim_save(save, true, true),
+    );
+    let mut cart = enter_welcomed(address, "keldcart", 0).await;
+    let from = cart.texts.len();
+    option_until(
+        &mut cart,
+        "keldcart",
+        GE_TRAPDOOR,
+        "the trapdoor's options",
+        |c| shown(c, from).contains("Travel to Keldagrim"),
+    )
+    .await;
+    let opened = cart.opened.len();
+    cart.send(continue_option(228, 2)).await;
+    cart.until_pinging(Duration::from_secs(60), "the cart ride", |c| {
+        let [x, y, z] = c.position();
+        z == 0 && y == 10176 && (2900..=2943).contains(&x)
+    })
+    .await;
+    assert!(
+        cart.opened[opened..].iter().any(|(_, id)| *id == 115),
+        "the ride's fade (115)"
+    );
+    eprintln!("keldcart: rode to Keldagrim ({:?})", cart.position());
+    cart.writer.close(1000, "logout").await.unwrap();
+}

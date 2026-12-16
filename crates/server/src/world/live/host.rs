@@ -2057,6 +2057,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.seated_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // GenericItemSelect's open pulse (super::global).
+            if let Some(result) = self.item_select_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ChairBenchPlugin's and FireplacePlugin's pulses (super::seats).
             if let Some(result) = self.seats_pulse_body(pulse) {
                 return result.map_err(fail);

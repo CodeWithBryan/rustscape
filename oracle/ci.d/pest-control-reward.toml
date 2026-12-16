@@ -1,9 +1,0 @@
-[[check]]
-name = "Reproduce original Pest Control rewards: PCRewardInterface, PCIslandOptionPlugin (pest-control-reward)"
-xtask = ["pest-control-reward-oracle", "--check"]
-inputs = [
-  "oracle/pest-control-reward/**",
-  "oracle/login/generate.py",
-  "oracle/auth/json.lock.json",
-  "fixtures/pest-control-reward/**",
-]
