@@ -21959,14 +21959,16 @@ const LUMBRIDGE_TREE_PATCH_Y: i32 = 3230;
 /// The familiars that set their own swing handler
 /// (world::summoning::specials::handlers, live/familiars/handlers.rs), in
 /// Al Kharid's palace (multiway, so a combat familiar assists its owner)
-/// against the Al-Kharid warriors (18): the iron titan's Iron Within
+/// against the Al-Kharid warriors (18): first, before any fight, a
+/// dreadfowl's Dreadfowl Strike is refused out of combat ("Your familiar
+/// can only attack when you're in combat.", no scroll). The iron titan's
+/// Iron Within
 /// charges (a scroll), a second press while charged is refused ("Your
 /// familiar is already charging its attack.", no scroll), and once the
 /// titan has swung at the owner's warrior with its own MultiSwingHandler
-/// the charge is spent, so the special takes a scroll again. The
-/// dreadfowl's Dreadfowl Strike out of combat is refused ("Your familiar
-/// can only attack when you're in combat.", no scroll) and in combat takes
-/// a scroll; the dreadfowl then fights with its own handler.
+/// the charge is spent, so the special takes a scroll again. A second
+/// dreadfowl's Dreadfowl Strike in combat takes a scroll; the dreadfowl
+/// then fights with its own handler.
 async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_save_with(
@@ -21974,7 +21976,13 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         "traceone",
         "famhands",
         [3293, 3168, 0],
-        &[(0, 12822, 1), (1, 12828, 5), (2, 12043, 1), (3, 12445, 5)],
+        &[
+            (0, 12822, 1),
+            (1, 12828, 5),
+            (2, 12043, 1),
+            (3, 12445, 5),
+            (4, 12043, 1),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
@@ -22024,6 +22032,40 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         found.sort_by_key(|(_, d)| *d);
         found.into_iter().map(|(i, _)| i).collect()
     };
+
+    // The dreadfowl out of combat, before any fight: once the owner has
+    // fought a warrior it can stay in combat (the warrior fights back, and
+    // the Strength-1 owner cannot finish it when the titan's swing did not).
+    let slot = one.slot_of(93, 12043).expect("the dreadfowl pouch");
+    one.send(item_option4(12043, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the dreadfowl summoned", |c| {
+        held(c, 12043) == 1 && !nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let index = warriors(&one)[0];
+    let from = one.messages.len();
+    one.send(spell_on_npc(662, 65, index)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "Dreadfowl Strike out of combat",
+        |c| {
+            said(
+                c,
+                from,
+                "Your familiar can only attack when you're in combat.",
+            )
+        },
+    )
+    .await;
+    assert_eq!(held(&one, 12445), 5, "no scroll used out of combat");
+    eprintln!("famhands: Dreadfowl Strike refused out of combat");
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the dreadfowl dismissed", |c| {
+        nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(8)).await;
 
     // The iron titan.
     let slot = one.slot_of(93, 12822).expect("the iron titan pouch");
@@ -22081,30 +22123,14 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     .await;
     one.pump(Duration::from_secs(8)).await;
 
-    // The dreadfowl.
-    let slot = one.slot_of(93, 12043).expect("the dreadfowl pouch");
+    // The second dreadfowl, in combat.
+    let slot = one.slot_of(93, 12043).expect("the second dreadfowl pouch");
     one.send(item_option4(12043, slot)).await;
     one.until_pinging(Duration::from_secs(15), "the dreadfowl summoned", |c| {
         c.slot_of(93, 12043).is_none() && !nearest_npcs(c, &[6825]).is_empty()
     })
     .await;
     one.pump(Duration::from_secs(2)).await;
-    let index = warriors(&one)[0];
-    let from = one.messages.len();
-    one.send(spell_on_npc(662, 65, index)).await;
-    one.until_pinging(
-        Duration::from_secs(10),
-        "Dreadfowl Strike out of combat",
-        |c| {
-            said(
-                c,
-                from,
-                "Your familiar can only attack when you're in combat.",
-            )
-        },
-    )
-    .await;
-    assert_eq!(held(&one, 12445), 5, "no scroll used out of combat");
     let mut struck = false;
     for index in warriors(&one).into_iter().take(4) {
         eprintln!("famhands attacks warrior {index} for Dreadfowl Strike");
@@ -22129,7 +22155,7 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         !nearest_npcs(&one, &[6825]).is_empty(),
         "the dreadfowl is still out"
     );
-    eprintln!("famhands: Dreadfowl Strike refused out of combat, used in combat");
+    eprintln!("famhands: Dreadfowl Strike used in combat");
     one.send(frame(93, &[])).await;
     one.send(if_button(196, 662, 53, -1)).await;
     one.until_pinging(Duration::from_secs(10), "the dreadfowl dismissed", |c| {
