@@ -16,7 +16,12 @@ public final class DialogueInterpreter {
         W.emit("openDialogue", id, out);
         return true;
     }
+    public core.game.component.Component sendOptions(Object title, String... options) {
+        W.emit("sendOptions", title, W.lines(options));
+        return null;
+    }
     public void sendDialogue(String... lines) { W.emit("sendDialogue", W.lines(lines)); }
+    public core.game.component.Component sendItemMessage(core.game.node.item.Item item, String... messages) { W.emit("sendItemMessage", item.getId(), W.lines(messages)); return null; }
     public core.game.component.Component sendItemMessage(int itemId, String... messages) { W.emit("sendItemMessage", itemId, W.lines(messages)); return null; }
     public core.game.component.Component sendDialogues(Entity entity, FacialExpression expression, String... messages) {
         return sendDialogues(entity instanceof Player ? -1 : entity.getId(), expression == null ? -1 : expression.getAnimationId(), false, messages);

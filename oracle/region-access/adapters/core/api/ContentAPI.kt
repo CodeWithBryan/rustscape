@@ -63,3 +63,10 @@ fun forceMove(player: core.game.node.entity.player.Player, start: core.game.worl
 fun handleDoor(entity: Entity, door: Scenery) {
     W.emit("handleDoor", door.id, W.tile(door.location))
 }
+
+/** Adapter: recorded with the quest's name; answered by the case's "requirement" flag (QuestReq is the quest port's). */
+@JvmOverloads
+fun hasRequirement(player: core.game.node.entity.player.Player, quest: content.data.Quests, message: Boolean = true): Boolean {
+    W.emit("hasRequirement", quest.name, message)
+    return W.flag("requirement")
+}

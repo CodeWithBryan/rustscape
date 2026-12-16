@@ -8,7 +8,10 @@ ladder at 2408,3435), `content/region/wilderness/handlers/WildernessDitchPlugin.
 `WildernessInterfacePlugin.java` (the ditch 23271 and the warning interface 382), and
 `content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt`'s `KeldagrimOptionHandlers` (the Keldagrim tunnel's
 entrance and exit), and `content/region/desert/handlers/ShantayPassPlugin.java` (with its `ShantayComponentPlugin`)
-and `ShantayOptionPlugin.java` (the Shantay Pass): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
+and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/dialogue/ShantayDialogue.java` and
+`ShantayGuard.java` (Shantay's and the guards' talk, the pass sale, the jail and its fine), and Keldagrim's
+`KeldagrimListeners.kt` (the doorways 23286/23287), KeldagrimPlugin.kt's `GETrapdoorDialogue` and
+`KeldagrimCartMethods.kt` (the cart rides `TravelToKeldagrimPulse` and `TravelFromKeldagrimPulse`): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
 
 | original | here |
 |---|---|
@@ -24,13 +27,17 @@ and `ShantayOptionPlugin.java` (the Shantay Pass): their handlers, the keys `new
 | `KeldagrimOptionHandlers.handle` | `keldagrim_handle` |
 | `ShantayPassPlugin.handle`, `getDestination`; `ShantayComponentPlugin.handle` (565) | `shantay_handle`, `destination`; `shantay_button` |
 | `ShantayOptionPlugin.handle` (Shantay's "buy-pass") | `shantay_buy_pass` |
+| `KeldagrimListeners.defineListeners` and its two lambdas | `keldagrim::DOORWAYS`, `enter` |
+| `GETrapdoorDialogue` `getIds`, `open`, `handle` | `keldagrim::trapdoor_ids`, `trapdoor_open`, `trapdoor_handle` |
+| `KeldagrimCartMethods.goToKeldagrim`, `leaveKeldagrimTo`; the two pulses' `pulse()` | `keldagrim::go_to_keldagrim`, `leave_keldagrim_to`; `ride_pulse` |
+| `ShantayDialogue`/`ShantayGuard` `open`, `handle`, `getIds`; their pulses; `ShantayGuard.handleShantayPass` | `dialogues::open`, `handle`, `Which::ids`; `jail_pulse`, `pass_pulse`; `handle_shantay_pass` |
 
 ## Rules for changes
 
 - Run `cargo xtask region-access-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
-  suite::region_access::`; the live binding runs live_world's `gnomestronghold`, `wildernessditch`, `keldagrim` and `shantaypass`
-  scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 192 cases
-  (524 operations).
+  suite::region_access::`; the live binding runs live_world's `gnomestronghold`, `wildernessditch`, `keldagrim`, `shantaypass`,
+  `shantaydialogue` and `keldagrimcart` scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 256 cases
+  (1144 operations).
 - Keep the original's quirks: TaverlyDungeonPlugin answers false for ids other than 2143/2144; from the west with
   `spawned_suits` unset it recreates only the suits that are gone (none recreated: it walks through instead), each
   `NPC.create(453, spot)` stored, `init()` (ArmourSuitNPC's: `setRespawn(false)`, its 50-tick pulse), then the
@@ -67,13 +74,38 @@ and `ShantayOptionPlugin.java` (the Shantay Pass): their handlers, the keys `new
   does nothing. All true.
 - ShantayOptionPlugin: removes five coins (the whole Item: four coins are not enough), then adds the pass and the
   item message; else the player's "Sorry, I don't seem to have enough money.".
+- ShantayDialogue: `open` with two arguments (the jail door's `(null, true)`) sends "Shantay saunters over to talk
+  with you." and asks the fine (stage 703); the NPC is taken only from an NPC first argument. The pass sale (stage 40)
+  ends when the player has fewer than five coins, else removes them, adds the pass and the item message. The outlaw
+  answer (702) messages, closes, `lock(10)`, then a 3-tick pulse with the player as its node sets
+  `/save:shantay-jail`, teleports to 3298,3123 and asks the fine (stage 703 on the plugin). Paying at 705 removes
+  `shantay-jail` (the unsaved key: the saved one stays); paying at 821 removes nothing; refusing twice (805) removes
+  it and teleports to Port Sarim's prison 3018,3188. "Can I see what you have to sell" ends, then `npc.openShop`
+  (a null NPC throws). Unknown stages and buttons do nothing and answer true.
+- ShantayGuard: two arguments ask for the pass (stage 13); 837, or no NPC, gets the "Go talk to Shantay" lines; 838
+  greets. Without the pass at 11 the lines go through `Repository.findNPC(838)` (null when it is not spawned). At 15
+  the pass is removed, the player walked to 3303,3117 (`y < 3304`: always, at the gate) and locked, and a 1-tick
+  pulse unlocks and runs handleShantayPass (AgilityHandler walk two tiles by `y > 3116`) once the player stands
+  there; `end()` either way.
+- KeldagrimListeners: each lambda teleports to its fixed tile (23287 to 2435,5535; 23286 to 2941,10179) and answers
+  true. GETrapdoorDialogue reads `keldagrim-visited` (false when unset): visited, the options "Travel to Keldagrim" /
+  "Nevermind." (stage 10), else the plain line (stage 0, ended by any button). Its handle never changes the stage:
+  at 10 button 1 rides then ends, 2 ends, any other button does nothing. goToKeldagrim and leaveKeldagrimTo do
+  nothing without `hasRequirement(THE_GIANT_DWARF)` (message on); goToKeldagrim makes the cart `NPC(1544)` before
+  submitting its pulse. The pulses are `Pulse()` (delay 1, no node check), counted from 0: the ride to Keldagrim
+  locks and opens 115 at 0, rides (`rideCart(true)` first) and teleports to 2942,10175 at 3, walks to 2915,10175 at
+  5, swaps 115 for 170 at 7, at 19 closes 170, unlocks, stops riding, puts the cart at the player facing west,
+  `init()`s it and teleports the player a tile north, and clears the cart and stops at 33. The ride out locks and
+  opens 170 at 0, teleports to 2911,10171 then rides at 4, walks to 2936,10171 at 5, closes and reopens 170 at 6,
+  opens 120 at 14, resets the walk, teleports to the destination and stops riding at 21, swaps 120 for 170 at 23,
+  unlocks and closes 170 and stops at 25.
 - GnomeStrongholdLadderListener answers only for 1747 at 2408,3435,0 and 1746 at 2408,3435,1; any other 1747/1746
   answers false so the ladder's option handler runs. A locked player (interaction, then movement) is refused with
   true.
 
 ## Evidence, and what it does not show
 
-- `fixtures/region-access/oracle.jsonl` (192 cases, 524 operations) is recorded by
+- `fixtures/region-access/oracle.jsonl` (256 cases, 1144 operations) is recorded by
   `oracle/region-access/generate.py` (`cargo xtask region-access-oracle`): the four classes and the core's `Pulse`
   compiled unchanged over recording adapters (the definitions' handler map, AbstractNPC's mapping, NPC create,
   init, clear, setRespawn, the combat pulse's attack and isAttacking, the pulser's submit, handleAutowalkDoor,
@@ -88,7 +120,14 @@ and `ShantayOptionPlugin.java` (the Shantay Pass): their handlers, the keys `new
   `ComponentDefinition.forId().setPlugin`, the inventory (over the case's declared items), the bank's open, the
   interpreter's open, sendDialogue, sendDialogues and sendItemMessage, InterfaceManager.open and ContentAPI's
   handleDoor, sendMessage, sendNPCDialogue and forceMove are recording adapters (inInventory and removeItem keep
-  their bodies). An NPC option is driven by `npcHandle`.
+  their bodies). An NPC option is driven by `npcHandle`. ShantayDialogue and ShantayGuard are compiled unchanged over
+  DialoguePlugin (its `end`, `close` and `player` recorded), the interpreter's sendOptions, Player's lock/unlock,
+  NPC.openShop and `Repository.findNPC` (the case's spawned NPCs); the `dialogue` and `talk` ops drive `open` and
+  `handle` as the interpreter does, and their pulses run through the pulse op. GETrapdoorDialogue is driven the same
+  way; KeldagrimListeners (`listen`, `listener`: InteractionListener.on recorded with its handler kept) and
+  KeldagrimCartMethods (`cart`, then the pulse op tick by tick) are compiled unchanged over recording
+  hasRequirement (the case's `requirement` flag), NPC(id) with its location, direction, init and clear,
+  Appearance.rideCart, WalkingQueue.reset/addPath and InterfaceManager.open/close(Component).
   `tests/region_access.rs` replays every case over this module.
 - What it does not establish (`scope` in the provenance): option dispatch, the door walk, NPC spawning, combat,
   pulse scheduling (the delay and node checks), forced movement, path walking, the ladder's walk to its approach
@@ -107,11 +146,18 @@ option motion to the ditch whose arrival (`Pending::Ditch`) jumps (ForceMovement
 ForceMovement pulse, its end animation cleared; the JUMP2 sound), the scenery attributes `wildy_ditch`/`wildy_gate`
 kept per player in `AccessWorld::scenery_attributes`; WildernessInterfacePlugin on component 382 (live/buttons.rs).
 KeldagrimOptionHandlers' keys; its teleports set `teleportLocation`; the GE trapdoor 28094 "open"
-(GETrapdoorDialogue and KeldagrimCartMethods' cart ride behind it) is refused by name. ShantayPassPlugin's scenery
+opens GETrapdoorDialogue, a native dialogue plugin (`TrapdoorTalk`) when the scan names it. KeldagrimListeners'
+two lambdas go in the InteractionListeners registry (`define_keldagrim_listeners`, from scan.contentInterfaces).
+The cart rides are world pulses with no node check (as `Pulse()`); hasRequirement is the live quest API's, the
+cart NPC a transient NPC placed and `init()`ed at 19 and cleared at 33, rideCart the live appearance's, the walk the
+live walking queue. A ride whose player has left stops (clearing a cart already put down), where the original's
+goes on with the logged-out player. ShantayPassPlugin's scenery
 keys, its "bribe" and ShantayOptionPlugin's "buy-pass" as NPC definition handlers (super::super::ported::npc_options),
 ShantayComponentPlugin on 565 (live/buttons.rs); the bank is the live bank, handleDoor the door binding, forceMove the
-live ContentAPI forceMove, the dialogues the live interpreter (ShantayDialogue and ShantayGuard are opened through
-it: they are not ported, so the interpreter refuses them by name).
+live ContentAPI forceMove, the dialogues the live interpreter. ShantayDialogue and ShantayGuard are native dialogue
+plugins (`ShantayTalk`) registered for 836 and 837/838 when the scan names them: lock and unlock are the player's
+locks, openShop the NPC's shop, findNPC the live NPC table, the jail and pass pulses player pulses (stopped when the
+player leaves).
 
 live_world `wildernessditch`: `ditchfar` clicks the ditch at 3087,3521 from two tiles south (the option's walk up to
 the ditch, then the jump to 3087,3523) and back from the north (to 3087,3520). The handler's own MovementPulse (three
@@ -121,7 +167,14 @@ the original. live_world `keldagrim`:
 2730,3713). live_world `shantaypass`: `shantay` buys a pass from Shantay (five coins), reads the gate 35544,
 hands the pass over by "quick-pass" from the north (walked to 3305,3117, forced to 3305,3115), goes back through
 from the south (walked to 3305,3117), opens the warning 565 by "go-through" from the north and stays out (button 18),
-and is refused "quick-pass" without a pass.
+and is refused "quick-pass" without a pass. live_world `shantaydialogue`: `shantaytalk` buys a pass in Shantay's
+talk, then answers "What is this place?" as an outlaw, is jailed at 3298,3123 and pays the fine; `shantayguard`
+is sent to Shantay by the gate guard 837, then hands the pass to the desert guard 838 and is walked to 3303,3117 and
+through to 3303,3115. live_world `keldagrimcart`: `keldoor` goes through 23287 (to 2435,5535) and back through
+23286 (to 2941,10179); `keldnew` opens the GE trapdoor without having visited Keldagrim; `keldlow` (visited, below
+The Giant Dwarf's requirement levels) is refused with hasRequirement's message; `keldcart` (visited, Crafting 12,
+Firemaking 16, Magic 33, Thieving 14 and five quest points: The Giant Dwarf is not a registered quest, so its
+requirements are what hasRequirement asks) takes "Travel to Keldagrim" and rides the cart (fade 115) to the station, put down at y 10176.
 
 live_world `gnomestronghold` (tests/live_world/region_access.rs): `gnomegate` walks up to gate 190 from the south
 and is walked through and back; `gnometree` through the Grand Tree's door 1967 and back; `gnomelow` (Agility 36) is
@@ -138,12 +191,13 @@ suits never come to life there). The `druidic_ritual` scenario walks from the du
 - The wilderness warning interface 382 is never opened by any ported content (the ditch's warning is commented out
   in the original; the gates that set `wildy_gate` are not ported), so its live binding is reached by no live check.
   `handleBotDitch` (bots) is not ported.
-- ShantayDialogue (836: talk-to, the jail and its fine) and ShantayGuard (838: talk-to, the pass check behind
-  "proceed" on 565 and "bribe") are not ported: opening them is refused by name, so the gate's way into the desert from
-  the north is only "quick-pass"; Shantay's shop and the Shantay jail are not reachable. The Shantay Pass's other
-  content (the desert heat, the rug merchants) is elsewhere or not ported.
-- GETrapdoorDialogue (the Grand Exchange trapdoor 28094) and KeldagrimCartMethods (the cart rides), and everything
-  else of Keldagrim (KeldagrimListeners, its NPCs and dialogues): not ported; 28094 is refused by name.
+- The Shantay Pass's other content: the desert heat is DesertZone (docs/desert-zone.md); the rug merchants are not ported. The jail door
+  itself is ShantayPassPlugin's (above); the saved `shantay-jail` is never cleared by paying at stage 705, as in the
+  original.
+- The rest of Keldagrim (its NPCs and dialogues: CartConductorDialogue, the only caller of leaveKeldagrimTo, and
+  DwarvenBoatmanDialogue, which sets `keldagrim-visited`) is not ported. leaveKeldagrimTo is ported and checked
+  but reached by no live content. The trapdoor is scenery, so the dialogue explorer (NPC targets) does not walk it;
+  `keldagrimcart` does.
 
 Nothing else of Taverley Dungeon or the Gnome Stronghold: the agility course is world::agility's
 (docs/agility.md), the Gnome Stronghold's NPCs and dialogues are elsewhere or not ported.

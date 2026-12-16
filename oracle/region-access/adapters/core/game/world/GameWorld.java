@@ -4,7 +4,8 @@ import oracle.W;
 /** Adapter: the world pulser records what is submitted and keeps it for the driver. */
 public final class GameWorld {
     public static final class Pulser {
-        public void submit(Pulse pulse) {
+        /** Static, so Kotlin's GameWorld.Pulser.submit(pulse) reaches it too. */
+        public static void submit(Pulse pulse) {
             W.pulses.add(pulse);
             Object check;
             try {

@@ -1579,6 +1579,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original DesertZone (desert-zone)"
+xtask = ["desert-zone-oracle", "--check"]
+inputs = [
+  "oracle/desert-zone/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/desert-zone/**",
+]
+
+[[check]]
 name = "Reproduce original Mage Training Arena: MageTrainingArenaPlugin, MTAType, MTAZone, MTAShop and the four rooms (mta)"
 xtask = ["mta-oracle", "--check"]
 inputs = [

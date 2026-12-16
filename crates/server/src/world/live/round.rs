@@ -109,6 +109,8 @@ pub struct Round {
     pub patch_zone: super::items::patch_zone::PatchZoneWorld,
     /// SmokeDungeon's players and pulse (super::items::smoke_dungeon).
     pub smoke: super::items::smoke_dungeon::SmokeWorld,
+    /// DesertZone's players and heat pulse (super::items::desert_zone).
+    pub desert: super::items::desert_zone::DesertWorld,
     /// Fishing Trawler's state (super::items::fishing_trawler).
     pub trawler: super::items::fishing_trawler::TrawlerWorld,
     /// The Mage Arena's pulses (super::items::mage_arena).

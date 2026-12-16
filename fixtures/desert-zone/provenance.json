@@ -1,0 +1,93 @@
+{
+  "caseCount": 30,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "d2402ee693b05e67078322eb0783281d3a71c25536dff115d7ad087dd82746e3",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "drink": 2,
+    "enter": 31,
+    "evaporate": 1,
+    "leave": 8,
+    "pulse": 37,
+    "register": 29,
+    "set": 4,
+    "ticks": 22
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged DesertZone, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. ZoneBuilder.configure, MapZone's base members (register records the borders with their exceptions), the Pulse's running flag, GameWorld's ticks and pulser, RandomFunction.random(a, b) (declared draws, checked to lie in [a, b)), ItemDefinition's name (declared names), ContentAPI impact and playAudio, and the Player members it calls (messages, attributes, the interface manager, locks, the location, the inventory and equipment over declared amounts, animate) are recording adapters whose answers come from declared case state; they are service inputs, not ports. The driver registers the class as ClassScanner does, calls the zone's enter and leave, the static evaporate and drink and the static pulse's pulse() as the pulser would. No zone monitor, pulse scheduling, hit, animation, sound or inventory change in a world is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/desert-zone/adapters/core/api/ContentAPI.kt": "0f8890db520e7851c33878f80e1b453c47e8195d2ad5a3cbae38b04382535e7a",
+    "oracle/desert-zone/adapters/core/cache/def/impl/ItemDefinition.java": "e54d0f4f6f61de3778d5e6f1091e7de51bc9624fe7d3a0f36736cb70702ff4c6",
+    "oracle/desert-zone/adapters/core/game/node/Node.java": "72b038822210599c1971dbe18d8b9f03f9b5674fc62d0432a73a3fcaf0dd6045",
+    "oracle/desert-zone/adapters/core/game/node/entity/Entity.java": "dfe29c5e6b0bb29a308c3642c9dc1861c2c865fbc7369e6f2e94d8fba7183f96",
+    "oracle/desert-zone/adapters/core/game/node/entity/combat/ImpactHandler.java": "e4bdacfb7435ec9aba548e488dd6bb0c6d8ba79c607b867c0870a4c1614f6012",
+    "oracle/desert-zone/adapters/core/game/node/entity/player/Player.java": "a8f9cf4a097b2743eafa3cf468e89b31fd61d03f26d36793f93d092103b7013d",
+    "oracle/desert-zone/adapters/core/game/node/item/Item.java": "260979893f7f07d01b2fe9e2f947033638847070c2b0cdd5a6a0839a3a84fca5",
+    "oracle/desert-zone/adapters/core/game/system/task/Pulse.java": "eae93fea88ade369f582f895426edfc53fd24155ff1e7026165f8c7d86f77e58",
+    "oracle/desert-zone/adapters/core/game/world/GameWorld.java": "e9947130341cc16dde08e4a7bbcf97128060aeefda4e9e1b6b14021e1fb42c00",
+    "oracle/desert-zone/adapters/core/game/world/map/Location.java": "25a16835387e924f59a81049be1231a86974b049f2ec60f5c0587eaeeface95e",
+    "oracle/desert-zone/adapters/core/game/world/map/zone/MapZone.java": "d4d3f36674d4b753a9b70effa25f7371bf6b65ef58c52b0b485b545ef756879e",
+    "oracle/desert-zone/adapters/core/game/world/map/zone/ZoneBorders.java": "8c8cd96e8f1ec37d26dd89b29296fa5262acfeed0165dab4d909159e6180c80c",
+    "oracle/desert-zone/adapters/core/game/world/map/zone/ZoneBuilder.java": "ae51af3d180fafd3783d0128dc5f0f308b0d97e3441be171fa59c542830cdc42",
+    "oracle/desert-zone/adapters/core/game/world/update/flag/context/Animation.java": "e2e586928d61fc39fbd7540c8a3046cef838271d520b1205a50b4c6e3514571a",
+    "oracle/desert-zone/adapters/core/plugin/Initializable.java": "6370a6ce6d00fb1183a63129a3767aafe638a9c40ef0eb5c8b09684849721709",
+    "oracle/desert-zone/adapters/core/plugin/Plugin.java": "f8742b2a2af241b644bec7fef8e0412396ea3b773c36611c69788df4a43a79a1",
+    "oracle/desert-zone/adapters/core/tools/RandomFunction.java": "2e7d6e4374f85e5b20c46fd58079bb41566fd75ab8c4d269587c81a86157719f",
+    "oracle/desert-zone/adapters/oracle/Oracle.java": "e1d3b084eb76c2e0961b4ca3ca657510572811c6960cfaa256323930381f55e6",
+    "oracle/desert-zone/adapters/oracle/W.java": "c1fbb570f6f41056c7f1e65669512cffce5005ec4d526b5198f396f6105b5ec8",
+    "oracle/desert-zone/cases.py": "2ccc74029451ea580d830064631cb7c3a6317513771282a1aa8e47780ea04a9e",
+    "oracle/desert-zone/generate.py": "222b5757bf4b6008f7bdf5672def9d5b2f1474d4f4f2c1b4fe47cfdde273ed40",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "reference/server/Server/src/main/content/region/desert/handlers/DesertZone.java": "b337ff056aaa5c206ac448fa22c3f49cd161d5abf7e569b45421340e1cbe2a08",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/cache/def/impl/ItemDefinition.java": "18011f8dc7b7daec0479c5531b56834ebc51890f516e1fbb28d8bff6fb549b36",
+    "reference/server/Server/src/main/core/game/container/Container.java": "8b167878e7dd251d2b61c341837cb735c965c4f29ab7dfaebde073998bb96153",
+    "reference/server/Server/src/main/core/game/node/Node.java": "75f0bb1bc50ea7ac35d70a32584542c147dacaae943ed66a9151f93cc1166ed6",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/combat/ImpactHandler.java": "9ba865d0d25b1a3a0054d08bcdf33f567b46e27712aa929296d28c4c9f5ec68e",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/node/item/Item.java": "d43b95f9b6207e56f776c0a8b7817e04030e81cbe39bba7900cedbf67a6d8df8",
+    "reference/server/Server/src/main/core/game/system/task/Pulse.java": "f2c9520364843507678e2859478abf48fbabc9538a59569b64f96729a2c2bf52",
+    "reference/server/Server/src/main/core/game/world/GameWorld.kt": "53fff09bf6ed15145006688545c8ba01f0b5eea27cb64ec73e6c296f15ddba5f",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/game/world/map/zone/MapZone.java": "1b01d6fc982ab21ecf891963190e8a68b4f9e82642823aecbe9a7fb7c6f990b4",
+    "reference/server/Server/src/main/core/game/world/map/zone/ZoneBorders.java": "e119de9cfa93e6bbb85838a4d36379304d71f28c66dae5198336d157f7221eb6",
+    "reference/server/Server/src/main/core/game/world/map/zone/ZoneBuilder.java": "b62cc788453a1014eafb3ac2209178a064cde82a77995d6ec20c6cd5c329b889",
+    "reference/server/Server/src/main/core/game/world/update/flag/context/Animation.java": "73320e2e4c356dccb6f446683d18dd5bfe1be8eee41eaba540e01acdb174aded",
+    "reference/server/Server/src/main/core/plugin/Initializable.java": "46ae44725f9a53d802cc6d9d083c1657ae2186c88cb9938e72a199658b8dde5c",
+    "reference/server/Server/src/main/core/plugin/Plugin.java": "642ad4f3a2999d3d1194916fd323c7e7c508e20aaa308d024822694ab4a1f764",
+    "reference/server/Server/src/main/core/tools/RandomFunction.java": "054fb47b8718ce25da6fe35af85765f3cdea3b2056ef0e4d678435b230ad559e",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}
