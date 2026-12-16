@@ -2023,6 +2023,12 @@ reach with `dev = false`.
   the NPC's own script queue, run from the NPC's tick for these ids only),
   WallBeastBehavior's onCreation and onDeathFinished, and transformNpc's
   300-tick restore pulse.
+  The Yanille Agility Dungeon's listeners are installed by the agility
+  binding (`items/agility/yanille_dungeon.rs` over
+  `world/yanille_dungeon.rs`, docs/agility.md, live_world
+  `yanilledungeon`): its MapZone, the ladders, the rubble, the balancing
+  ledges with their failure pulse and the sinister chest;
+  SalarinTwistedNPC is not ported.
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed
   against the JVM corpus `fixtures/region-access`, the live binding is

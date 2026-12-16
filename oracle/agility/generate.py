@@ -92,6 +92,7 @@ UNMODIFIED = [
     "content/region/morytania/werewolfagility/SkullballCourse.kt",
     "content/region/karamja/brimhaven/handlers/BrimhavenDungeonListeners.kt",
     "content/region/karamja/brimhaven/handlers/BrimhavenUtils.kt",
+    "content/region/kandarin/yanille/handlers/YanilleAgilityDungeon.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -164,10 +165,11 @@ SCOPE = (
     "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, BrimhavenCourse, BrimhavenArena, FloorSpikes, "
     "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, the Werewolf course's AgilityCourse and "
     "SkullballCourse (werewolfagility; with SkullballBehavior, FacialExpression and the MapArea and NPCBehavior shells), "
-    "BrimhavenDungeonListeners and BrimhavenUtils (the Brimhaven Dungeon), IntType, "
+    "BrimhavenDungeonListeners and BrimhavenUtils (the Brimhaven Dungeon), YanilleAgilityDungeonListeners with its "
+    "YanilleAgilityDungeon MapZone (SalarinTwistedNPC, in the same file, compiled and not driven), IntType, "
     "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
-    "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
+    "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP and CLIMB_DOWN, TeleportManager.WILDY_TELEPORT, "
     "ZoneBuilder.configure, Location's regionId, Location's LocationHash packing, constructors, coordinate properties, create, getDistance (both), getDelta, equals, "
     "hashCode, transform(x, y, z), equals(x, y, z) and withinDistance(other, dist), UseWithHandler's type constants, Animator.Priority and the Skills constants are pinned text spliced into adapter "
     "shells (and Skills.SKILL_NAME). Math.random is the JDK's own, its generator seeded per case by reflection. The player (location, setLocation, "
@@ -215,7 +217,9 @@ SCOPE = (
     "RandomFunction.getSkillSuccessChance and ZoneBorders.forRegion are pinned text), the Brimhaven Dungeon's service inputs "
     "(SkillingTool.getHatchet (the case's \"hatchet\", the tool's animation), the Karamja diary's isComplete() (the case's "
     "\"diary_all\"), the dialogue interpreter's open with its arguments, the pulse manager's run(pulse), ContentAPI's "
-    "registerLogoutListener, clearLogoutListener and location (the original bodies)), and what the sources print (System.out, recorded at the end of "
+    "registerLogoutListener, clearLogoutListener and location (the original bodies)), the Yanille dungeon's service inputs (the "
+    "inventory's freeSlots (the case's \"free\", else 28), ContentAPI's applyPoison and addItemOrDrop (each recorded as one "
+    "call), Player.sendMessages and Entity.teleport(location) (the original bodies)), and what the sources print (System.out, recorded at the end of "
     "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "
@@ -287,6 +291,7 @@ def splices():
         "/* USE_WITH_TYPES */": "\n".join(line(read(SERVER / "core/game/interaction/UseWithHandler.java"), f"public static final int {t}_TYPE") for t in ["ITEM", "NPC", "OBJECT", "PLAYER"]),
         "/* WILDY_TELEPORT */": line(read(SERVER / "core/game/node/entity/player/link/TeleportManager.java"), "public static final int WILDY_TELEPORT"),
         "/* CLIMB_UP */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_UP"),
+        "/* CLIMB_DOWN */": line(read(SERVER / "core/game/global/action/ClimbActionHandler.java"), "public static final Animation CLIMB_DOWN"),
         "/* LOCATION_REGION_ID */": line(location, "val regionId: Int get()"),
         "/* FORMAT_DISPLAY_NAME */": c.method(read(SERVER / "core/tools/StringUtils.java"), "public static String formatDisplayName(String name)"),
         "/* LOCATION_TRANSFORM_LOCATION */": line(location, "fun transform(l: Location): Location"),

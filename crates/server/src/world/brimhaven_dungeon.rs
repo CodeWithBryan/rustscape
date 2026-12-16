@@ -169,6 +169,9 @@ pub enum DungeonPulse {
         location: Location,
         rotation: i32,
     },
+    /// YanilleAgilityDungeonListeners' balancing ledge failure
+    /// `Pulse(2, player)` (world::yanille_dungeon): its `diff`.
+    YanilleLedge { diff: i32 },
 }
 impl DungeonPulse {
     pub fn class(&self) -> &'static str {
@@ -179,10 +182,14 @@ impl DungeonPulse {
             DungeonPulse::Vines { .. } => {
                 "content.region.karamja.brimhaven.handlers.BrimhavenUtils$handleVines$1"
             }
+            DungeonPulse::YanilleLedge { .. } => crate::world::yanille_dungeon::LEDGE_PULSE,
         }
     }
     pub fn delay(&self) -> i32 {
-        3
+        match self {
+            DungeonPulse::YanilleLedge { .. } => 2,
+            _ => 3,
+        }
     }
 }
 
@@ -459,6 +466,7 @@ pub fn pulse<H: Host + ?Sized>(h: &mut H, p: &mut DungeonPulse) -> Result<bool> 
             }
             Ok(true)
         }
+        DungeonPulse::YanilleLedge { diff } => crate::world::yanille_dungeon::ledge_fail(h, *diff),
     }
 }
 

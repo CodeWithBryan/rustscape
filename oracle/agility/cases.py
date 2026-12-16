@@ -668,6 +668,7 @@ def requests():
                     add(st, [op("ticket_handle", button=button)])
     werewolf(add)
     brimhaven_dungeon(add)
+    yanille_dungeon(add)
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -895,3 +896,44 @@ def brimhaven_dungeon(add):
             for at in [start, [2680, 9500, 0]]:
                 add(bd(at=at, level=level, queue=5),
                     define + [op("listener_on", id=oid, loc=start, option="walk-across", rot=0)])
+
+
+YA = "content.region.kandarin.yanille.handlers.YanilleAgilityDungeonListeners"
+
+
+def yanille_dungeon(add):
+    """YanilleAgilityDungeonListeners: its zone's configure, every registration, the ladders, the rubble at either level,
+    the balancing ledges from either side (passed and failed, the failure's pulse and the walk's end) and the sinister
+    chest locked, full, refused and opened, then searched and shut. SalarinTwistedNPC is compiled, not driven."""
+    define = [op("listener_define", **{"class": YA})]
+    add(state(at=(2620, 9496, 0)), define)
+    for oid, option, loc in [(1728, "climb-down", [2620, 9497, 0]), (1729, "climb-up", [2620, 9562, 0]),
+                             (2316, "climb-up", [2578, 9585, 0]), (1728, "climb-up", [2620, 9497, 0])]:
+        add(state(at=(2620, 9496, 0)), define + [op("listener_on", id=oid, loc=loc, option=option, rot=2)])
+    for oid, loc in [(2317, [2616, 9572, 0]), (2318, [2615, 9504, 0])]:
+        for option in ["climb-up", "climb-down"]:
+            for level in [66, 67]:
+                add(state(at=(2616, 9571, 0), level=level),
+                    define + [op("listener_on", id=oid, loc=loc, option=option, rot=2)])
+    # The ledges: below the level, then from the south (y 9512) and the north at the level (passing and failing by
+    # the case's seed), with the failure's pulse and the walk's pulse run.
+    for oid, loc, at in [(2303, [2580, 9513, 0], (2580, 9512, 0)), (35969, [2580, 9519, 0], (2580, 9520, 0))]:
+        add(state(at=at, level=39), define + [op("listener_on", id=oid, loc=loc, option="walk-across", rot=2)])
+        for level in [40, 41, 99]:
+            for seed in [1, 2, 3, 4, 5, 6]:
+                for rf in [1, 3]:
+                    st = state(at=at, level=level, seed=seed, queue=7)
+                    st["rf"] = rf
+                    add(st, define + [op("listener_on", id=oid, loc=loc, option="walk-across", rot=2),
+                                      op("pulse", k=0), op("pulse", k=1), op("pulse", k=2)])
+        # Away from the ledge: the walk's approach first.
+        add(state(at=(2575, 9510, 0), level=99, seed=2),
+            define + [op("listener_on", id=oid, loc=loc, option="walk-across", rot=2)])
+    # The sinister chest: no key, a full pack, the key not removed, then opened (and the empty chest).
+    chest = [op("listener_on", id=377, loc=[2561, 9507, 0], option="open", rot=1)]
+    for tickets, free, remove in [(0, 28, True), (1, 0, True), (1, 1, False), (1, 1, True), (2, 28, True)]:
+        st = state(at=(2562, 9507, 0))
+        st.update(tickets=tickets, free=free, remove=remove)
+        add(st, define + chest)
+    for option in ["search", "shut", "open"]:
+        add(state(at=(2562, 9507, 0)), define + [op("listener_on", id=378, loc=[2561, 9507, 0], option=option, rot=1)])

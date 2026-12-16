@@ -2003,6 +2003,15 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<firemaking::LightLogs>().is_some() {
             return self.0.firemaking_light(p, n).map_err(lerr);
         }
+        // YanilleAgilityDungeonListeners' lambdas (super::agility::yanille_dungeon).
+        if let Some(listener) = f.value::<agility::yanille_dungeon::YanilleFn>() {
+            let listener = *listener;
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .yanille_dungeon_on(&listener, &player, n)
+                .map_err(lerr);
+        }
         // BrimhavenDungeonListeners' lambdas (super::agility::brimhaven_dungeon).
         if let Some(listener) = f.value::<agility::brimhaven_dungeon::DungeonFn>() {
             let listener = *listener;

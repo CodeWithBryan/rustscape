@@ -81,6 +81,10 @@ public abstract class Entity extends Node {
     }
     private final Locks locks = new Locks();
     public Locks getLocks() { return locks; }
+    // Entity.teleport(location) is pinned: the properties' teleport location.
+    public void teleport(Location location) { getProperties().setTeleportLocation(location); }
+    // The checkImpact SalarinTwistedNPC overrides (never run).
+    public void checkImpact(core.game.node.entity.combat.BattleState state) {}
     public void lock() { oracle.W.emit("lock", oracle.W.label(this)); }
     public void lock(int ticks) { oracle.W.emit("lock_for", oracle.W.label(this), ticks); }
     public void unlock() { oracle.W.emit("unlock", oracle.W.label(this)); }

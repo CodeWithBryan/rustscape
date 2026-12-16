@@ -73,6 +73,7 @@ use std::collections::{BTreeMap, HashMap};
 
 pub mod brimhaven_dungeon;
 pub mod werewolf;
+pub mod yanille_dungeon;
 
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
 /// runner's metrics.
@@ -1535,11 +1536,11 @@ impl Live {
                 let done = crate::world::brimhaven_dungeon::pulse(&mut host, &mut task);
                 let pulses = &mut self.round.agility.pulses;
                 // The stepping stones' pulse is kept when done too: its own
-                // stop follows (agility_pulse_stop). The vines' keeps the base
-                // stop.
-                let vines = matches!(
+                // stop follows (agility_pulse_stop). The vines' and the
+                // Yanille ledge's keep the base stop.
+                let vines = !matches!(
                     task,
-                    crate::world::brimhaven_dungeon::DungeonPulse::Vines { .. }
+                    crate::world::brimhaven_dungeon::DungeonPulse::Stones { .. }
                 );
                 if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
                     if vines && !matches!(done, Ok(false)) {
@@ -2270,6 +2271,13 @@ impl Live {
                 }
                 continue;
             }
+            if name == crate::world::yanille_dungeon::CLASS {
+                if let Err(e) = self.install_yanille_dungeon() {
+                    self.inner
+                        .log_line(format!("Error loading content {name}: {e:?}"));
+                }
+                continue;
+            }
             if name == crate::world::brimhaven_dungeon::CLASS {
                 if let Err(e) = self.install_brimhaven_dungeon() {
                     self.inner
@@ -2863,12 +2871,12 @@ impl PyramidHost for Agile<'_> {
         Ok(())
     }
     fn zone_register(&mut self, [a, b, c, d]: [i32; 4]) -> Result<()> {
+        // The zone being configured (YanilleAgilityDungeon's), else the
+        // pyramid's.
         let zone = self
-            .live
-            .round
-            .agility
-            .pyramid_zone
+            .zone
             .clone()
+            .or_else(|| self.live.round.agility.pyramid_zone.clone())
             .ok_or(Error::Null)?;
         zone.register(self.live, &crate::world::zones::Borders::new(a, b, c, d))
             .map_err(fail)

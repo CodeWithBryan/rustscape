@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena, the Werewolf course and skullball, the Brimhaven Dungeon's listeners and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`, `world::agility_werewolf`, `world::brimhaven_dungeon`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena, the Werewolf course and skullball, the Brimhaven Dungeon's and the Yanille Agility Dungeon's listeners and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`, `world::agility_werewolf`, `world::brimhaven_dungeon`, `world::yanille_dungeon`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -57,6 +57,7 @@ Atoll course.
 | Werewolf AgilityCourse `defineListeners` (the trapdoor, ladder, stepping stones, hurdles, pipes, skull slope and death slide), `defineDestinationOverrides`, its queued scripts, `defineAreaBorders`, `areaLeave` and the companion `nearestWerewolfSay` | `agility_werewolf::{define_listeners, define_destination_overrides, handle, stone_destination, script, course_borders, course_area_leave}` (`Handler`, `Script`, `STONES`) |
 | SkullballCourse `defineListeners` (tap, kick, shoot, show-goal), `startBall`, `clearBall`, `nearestWerewolfSay`, `defineAreaBorders`, `areaLeave`, `calcTime`, `calcExp`; SkullballBehavior `tick`, `onRemoval`, `defineAreaBorders`, `areaLeave`, `moveBall`, `generatePath`, `showGoal` | `start_ball`, `clear_ball`, `skullball_borders`, `skullball_area_leave`, `calc_time`, `calc_exp`, `tick`, `on_removal`, `behavior_borders`, `behavior_area_leave`, `move_ball`, `show_goal` (`Behavior`, `GOALS`) |
 | BrimhavenDungeonListeners `defineListeners` (the entrance 5083 behind Saniboch's fee, the exit 5084, the stairs, the stepping stones, the vines, Saniboch's "pay", the logs); BrimhavenUtils `handleStairs`, `handleSteppingStones` and its Pulse, `handleVines` and its Pulse, `getVineDestination` | `brimhaven_dungeon::{define_listeners, handle, pulse, stop, vine_destination}` (`Handler`, `REGISTRATIONS`, `DungeonPulse`) |
+| YanilleAgilityDungeonListeners `defineListeners` (ZoneBuilder.configure of the YanilleAgilityDungeon MapZone, the ladders 1728, 1729 and 2316, the rubble 2317 and 2318, the ledges 35969 and 2303, the sinister chest 377 and 378), `handleBalancingLedge` and its Pulse | `yanille_dungeon::{define_listeners, handle, ledge_fail}` (`Handler`, `REGISTRATIONS`, `DungeonPulse::YanilleLedge`) |
 | `RandomFunction.getSkillSuccessChance`, Kotlin's `sortedWith` (JDK 11 TimSort, `world::java_sort`) | `skill_success_chance`, `java_sort::sort` |
 
 The bodies are functions over `agility::Host`, which extends
@@ -67,9 +68,10 @@ these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (10092 cases; the Brimhaven arena's are
+- `fixtures/agility/oracle.jsonl` (10189 cases; the Brimhaven arena's are
   cases 7807 to 9393, the Werewolf course's and skullball's cases 9394 to
-  10017 and the Brimhaven Dungeon's the last 74) is recorded from the
+  10017, the Brimhaven Dungeon's cases 10018 to 10091 and the Yanille
+  Agility Dungeon's the last 97) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -563,3 +565,32 @@ option handler of its ids.
   is this class's listener, so SanibochPlugin's handler is not reached,
   as in the original. Run `RS09_LIVE_SCENARIOS=brimdungeon` after
   touching it.
+- The Yanille Agility Dungeon's listeners are `world/yanille_dungeon.rs`
+  over `yanille_dungeon::Host` (which extends the Brimhaven Dungeon's and
+  the arena's); its corpus cases are the last 97 (cases 10092 to 10188).
+  The adapters added for it (the inventory's `freeSlots`, ContentAPI's
+  `applyPoison` and `addItemOrDrop` recorded as single calls,
+  `Player.sendMessages`, `Entity.teleport(location)`,
+  `ClimbActionHandler.CLIMB_DOWN`, the BattleState, CombatStyle,
+  `checkImpact` and `setAggressive` shells SalarinTwistedNPC compiles
+  against, and MapZone no longer declaring `fireEvent`, which the
+  original's MapZone does not) change no earlier case. Keep the quirks:
+  both rubble ids answer both options and the id alone picks the way
+  (2317 up to (2615, 9503), 2318 down to (2617, 9572)), each for 5.5
+  experience; the ledge reads the player's location three times (the
+  direction, `y == 9512` for the animation, the walk's start), draws
+  `hasFailed(40, 0.01)` before the walk, and a failure still walks to the
+  ledge itself (no experience) while its `Pulse(2, player)` calls
+  `AgilityHandler.fail` to (2572, 9570) with `RandomFunction.random(1, 3)`
+  drawn when the pulse runs; the chest checks the key before the free
+  slots, locks for one tick only when the key is there, and replaces 377
+  with 378 for 5 ticks only when the key was removed. SalarinTwistedNPC
+  (205: aggressive, hit only by the four strike spells) is not ported.
+  Live it is `live/items/agility/yanille_dungeon.rs`: the zone is a plain
+  MapZone `Yanille agility`, the registrations `YanilleFn` entries of the
+  registry (dispatched from `invoke_on`), installed by
+  `install_agility_listeners` when the scan names the class; the ledge's
+  failure pulse is a `DungeonPulse` on the world pulser, kept as
+  `Kept::Dungeon` until it runs; `applyPoison` is the timers' and
+  `addItemOrDrop` the ContentAPI port's. Run
+  `RS09_LIVE_SCENARIOS=yanilledungeon` after touching it.

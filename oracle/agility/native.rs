@@ -25,6 +25,7 @@ use rs09_server::world::drop_tables::random::ThreadLocalRandom;
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
 };
+use rs09_server::world::yanille_dungeon as ya;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
 
@@ -129,6 +130,7 @@ pub struct World {
     drawn: usize,
     /// BrimhavenDungeonListeners' handlers by "TYPE:id:option".
     bd_listeners: BTreeMap<String, bd::Handler>,
+    ya_listeners: BTreeMap<String, ya::Handler>,
     /// The case's Boolean "store" values (the player's), until removed.
     flags: HashMap<String, bool>,
 }
@@ -833,6 +835,23 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 json!(result?)
             }
         },
+        "listener_define" if op["class"] == ya::CLASS => {
+            w.ya_listeners.clear();
+            ya::define_listeners(w)?;
+            Value::Null
+        }
+        "listener_on" if !w.ya_listeners.is_empty() => {
+            let key = format!("SCENERY:{}:{}", n(op, "id"), text(op, "option").unwrap());
+            let Some(handler) = w.ya_listeners.get(&key).copied() else {
+                return Ok(json!("none"));
+            };
+            let target = ya::Target {
+                id: n(op, "id"),
+                location: place(&op["loc"]).unwrap(),
+                rotation: n(op, "rot"),
+            };
+            json!(ya::handle(w, handler, target)?)
+        }
         "listener_define" if op["class"] == bd::CLASS => {
             w.bd_listeners.clear();
             bd::define_listeners(w)?;
@@ -1587,6 +1606,7 @@ pub fn replay(case: &Value) -> Value {
         tlr: ThreadLocalRandom::new(0),
         drawn: 0,
         bd_listeners: BTreeMap::new(),
+        ya_listeners: BTreeMap::new(),
         flags: HashMap::new(),
     };
     if let Some(seed) = w.state.get("tlrSeed").and_then(Value::as_i64) {
@@ -2534,5 +2554,46 @@ impl bd::Host for World {
             "replace", id, location, to, rotation, 10, location, ticks
         ]));
         Ok(true)
+    }
+}
+
+impl ya::Host for World {
+    fn ya_listen(&mut self, r: &ya::Registration) -> Result<()> {
+        let options: Vec<&str> = r.options.to_vec();
+        self.emit(json!([
+            "listen",
+            if r.single { "on" } else { "on_ids" },
+            ya::CLASS,
+            "SCENERY",
+            r.ids,
+            options,
+            r.handler.lambda()
+        ]));
+        for id in r.ids {
+            for o in r.options {
+                let key = format!("SCENERY:{id}:{}", o.to_lowercase());
+                self.ya_listeners.insert(key, r.handler);
+            }
+        }
+        Ok(())
+    }
+    fn ya_zone(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.emit(json!(["free_slots"]));
+        Ok(self
+            .state
+            .get("free")
+            .and_then(Value::as_i64)
+            .map_or(28, |v| v as i32))
+    }
+    fn poison_self(&mut self, severity: i32) -> Result<()> {
+        self.emit(json!(["apply_poison", "p", "p", severity]));
+        Ok(())
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["add_item_or_drop", id, amount]));
+        Ok(())
     }
 }

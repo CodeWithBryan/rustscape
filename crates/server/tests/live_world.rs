@@ -92,6 +92,8 @@ mod wall_beast;
 mod warriors_guild;
 #[path = "live_world/wolf_whistle.rs"]
 mod wolf_whistle;
+#[path = "live_world/yanille_dungeon.rs"]
+mod yanille_dungeon;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -2118,6 +2120,7 @@ async fn drive(
                 "taverleygate" => dungeon_entrances::taverley_gate_scenario(address, saves).await,
                 "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
                 "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
+                "yanilledungeon" => yanille_dungeon::yanille_dungeon_scenario(address, saves).await,
                 "brimdungeon" => {
                     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
                 }
@@ -2326,6 +2329,7 @@ async fn drive(
     dungeon_entrances::kalphite_scenario(address, saves).await;
     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
     wall_beast::wall_beast_scenario(address, saves).await;
+    yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;

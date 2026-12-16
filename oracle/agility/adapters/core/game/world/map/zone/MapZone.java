@@ -1,7 +1,7 @@
 package core.game.world.map.zone;
 import core.game.node.entity.Entity;
 import core.game.world.map.Location;
-// A map zone of the case: its name; setUid and register are recorded. MapZone.enter of a player and move are the
+// A map zone of the case (not a Plugin: subclasses that are define fireEvent): its name; setUid and register are recorded. MapZone.enter of a player and move are the
 // original's (true, nothing else).
 public abstract class MapZone {
     private final String name;
@@ -15,6 +15,5 @@ public abstract class MapZone {
     public boolean interact(Entity e, core.game.node.Node target, core.game.interaction.Option option) { return false; }
     public void locationUpdate(Entity e, Location last) {}
     public void registerRegion(int regionId) { oracle.W.emit("zone_region", regionId); }
-    public abstract Object fireEvent(String identifier, Object... args);
     public abstract void configure();
 }

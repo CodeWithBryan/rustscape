@@ -189,3 +189,10 @@ fun clearLogoutListener(player: Player, key: String) {
 fun location(x: Int, y: Int, z: Int): Location {
     return Location.create(x, y, z)
 }
+// YanilleAgilityDungeonListeners' chest: applyPoison and addItemOrDrop, each recorded as one call.
+fun applyPoison(entity: Entity, source: Entity, severity: Int) {
+    oracle.W.emit("apply_poison", oracle.W.label(entity), oracle.W.label(source), severity)
+}
+@JvmOverloads fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
+    oracle.W.emit("add_item_or_drop", id, amount)
+}
