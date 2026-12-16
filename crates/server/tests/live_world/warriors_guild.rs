@@ -425,6 +425,13 @@ pub(super) async fn warriors_guild_scenario(
 /// wielded (the defence tab 411 opens), a defence picked, a launch defended
 /// or not; a step off the spot takes the shield off.
 async fn catapult_part(one: &mut Client) {
+    // The catapult zone's borders (2837-2847, 3542-3556) have no plane, so
+    // they also cover the cyclopes room's west end on plane 2: a cyclops
+    // fight that ends there has entered the zone on plane 2 (`enter` adds
+    // only plane-1 players) and a teleport to the target keeps it in the
+    // zone with no second `enter`, so no launch ever reaches the player.
+    // Out of the borders first, so the target's teleport enters the zone.
+    tele(one, [TARGET[0] + 1, TARGET[1] - 4, 1]).await;
     tele(one, TARGET).await;
     let messages = one.messages.len();
     let slot = one.slot_of(93, SHIELD).expect("the defensive shield");
