@@ -166,9 +166,9 @@ impl ww::Host for Agile<'_> {
     ) -> Result<()> {
         // ContentAPI sendNPCDialogue: `dialogueInterpreter.sendDialogues(npc,
         // expr, hide, *splitLines(msg, 54))`.
-        let expr = match expression {
-            "WEREWOLF_NEUTRAL" => 6551,
-            other => return unbound(&format!("sendNPCDialogue with the expression {other}")),
+        let expr = match crate::world::dialogue::FacialExpression::value_of(expression) {
+            Some(e) => e.animation_id(),
+            None => return unbound(&format!("sendNPCDialogue with the expression {expression}")),
         };
         let split = api::ui::split_lines(message, 54).map_err(fail)?;
         let split: Vec<&str> = split.iter().map(String::as_str).collect();

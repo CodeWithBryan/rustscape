@@ -667,6 +667,7 @@ def requests():
                     st.update(tickets=tickets, glove=glove, remove=removed, names=NAMES)
                     add(st, [op("ticket_handle", button=button)])
     werewolf(add)
+    brimhaven_dungeon(add)
     for n, case in enumerate(cases):
         case["id"] = n
     return cases
@@ -830,3 +831,67 @@ def werewolf(add):
     for ago in [None, 500, 59500, 60500, 239500, 242500, 3000500]:
         ops = [] if ago is None else [op("skull_started", ago=ago)]
         add(sb(), ops + [op("calc")])
+
+
+BD = "content.region.karamja.brimhaven.handlers.BrimhavenDungeonListeners"
+
+
+def brimhaven_dungeon(add):
+    """BrimhavenDungeonListeners and BrimhavenUtils: every registration, each lambda on either side of its checks, the
+    stepping stones' and the vines' pulses to their ends, the stones' stop and logout listener."""
+    def bd(at=(2745, 3153, 0), level=50, **more):
+        st = state(at=at, level=level)
+        st.update(**more)
+        return st
+    define = [op("listener_define", **{"class": BD})]
+    add(bd(), define)
+    # The entrance: paid or not, the Karamja diary complete or not, the fee used up by a first entry.
+    for paid in [None, True, False]:
+        for diary in [False, True]:
+            st = bd(diary_all=diary)
+            if paid is not None:
+                st["store"] = {"saniboch:paid": paid}
+            add(st, define + [op("listener_on", id=5083, loc=[2743, 3153, 0], option="enter", rot=0)] * 2)
+    add(bd(), define + [op("listener_on", id=5083, loc=[2743, 3153, 0], option="x", rot=0)])
+    add(bd(at=(2713, 9564, 0)), define + [op("listener_on", id=5084, loc=[2713, 9563, 0], option="leave", rot=0)])
+    # The stairs, by either option, and a stair id with no case.
+    for oid in [5094, 5096, 5097, 5098]:
+        for option in ["walk-up", "walk-down"]:
+            add(bd(at=(2643, 9593, 0)), define + [op("listener_on", id=oid, loc=[2643, 9594, 0], option=option, rot=0)])
+    # Saniboch's "pay" (his dialogue at stage 10).
+    add(bd(locals=[[1595, 2745, 3151, 0]]), define + [op("listener_on", type="NPC", id=1595, npc=0, option="pay")])
+    # The stepping stones: the level, then the stone in each direction from the player, the pulse to its end, its
+    # stop and the logout listener.
+    stones = [op("pulse", k=1) for _ in range(8)]
+    for oid in [5110, 5111]:
+        for level in [11, 12]:
+            add(bd(at=(2649, 9562, 0), level=level),
+                define + [op("listener_on", id=oid, loc=[2649, 9561, 0], option="jump-from", rot=0)])
+    for stone in [[2649, 9563, 0], [2649, 9561, 0], [2650, 9562, 0], [2648, 9562, 0], [2650, 9563, 0],
+                  [2648, 9561, 0], [2649, 9562, 0]]:
+        add(bd(at=(2649, 9562, 0), level=12),
+            define + [op("listener_on", id=5110, loc=stone, option="jump-from", rot=0)] + stones
+            + [op("stop", k=1), op("logout", key="steppingstone")])
+    add(bd(at=(2649, 9562, 0), level=99),
+        define + [op("listener_on", id=5111, loc=[2649, 9563, 0], option="jump-from", rot=0),
+                  op("logout", key="steppingstone"), op("stop", k=1), op("logout", key="steppingstone")])
+    # The vines: each vine's level on either side, no axe, then the chop from each side at each rotation.
+    for oid in [5103, 5104, 5105, 5106, 5107]:
+        need = 10 + (oid - 5103) * 6
+        for level in [need - 1, need]:
+            for hatchet in [None, 879]:
+                st = bd(at=(2689, 9563, 0), level=level)
+                if hatchet is not None:
+                    st["hatchet"] = hatchet
+                add(st, define + [op("listener_on", id=oid, loc=[2689, 9564, 0], option="chop-down", rot=0)])
+    for rot in [0, 1, 2, 3]:
+        for at in [(2689, 9563, 0), (2689, 9565, 0), (2688, 9564, 0), (2690, 9564, 0)]:
+            add(bd(at=at, level=99, hatchet=2846),
+                define + [op("listener_on", id=5105, loc=[2689, 9564, 0], option="chop-down", rot=rot),
+                          op("pulse", k=0)])
+    # The logs: the level, from the log's start and from elsewhere (the walk's approach).
+    for oid, start in [(5088, [2682, 9506, 0]), (5090, [2687, 9506, 0])]:
+        for level in [29, 30]:
+            for at in [start, [2680, 9500, 0]]:
+                add(bd(at=at, level=level, queue=5),
+                    define + [op("listener_on", id=oid, loc=start, option="walk-across", rot=0)])

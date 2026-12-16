@@ -1935,6 +1935,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.magic_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // WallBeastNTrigger's transformNpc restore (super::wall_beast).
+            if let Some(result) = self.wall_beast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The pulses of the install round after the dragons (super::round).
             if let Some(result) = self.round_pulse_body(pulse) {
                 return result.map_err(fail);

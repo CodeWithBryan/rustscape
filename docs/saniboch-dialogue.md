@@ -28,8 +28,8 @@ Its `PORT` is live: talking to Saniboch runs it. The live_world `saniboch` scena
 and his thanks follow. The dialogue explorer topic `saniboch-dialogue` (`crates/headless/explore`) checks the fee
 branch with and without coins. `SanibochPlugin`'s "pay" option, which opens him at stage 35, is ported with the
 dungeon entrances (docs/dungeon-entrances.md), but live it is shadowed by `BrimhavenDungeonListeners`' own "pay"
-(listeners run first), which is not ported and is refused by name (live_world `sanibochpay`); the dungeon entrance
-that reads `saniboch:paid` (also `BrimhavenDungeonListeners`) is not ported.
+(listeners run first), which opens him at stage 10; that class and its dungeon entrance, which reads
+`saniboch:paid`, are ported with the agility corpus (docs/agility.md, live_world `brimdungeon` pays and enters).
 
 ## The corpus
 

@@ -71,6 +71,7 @@ use crate::{
 };
 use std::collections::{BTreeMap, HashMap};
 
+pub mod brimhaven_dungeon;
 pub mod werewolf;
 
 /// The anonymous classes' names (`getClass().getName()`), for the pulse
@@ -138,6 +139,8 @@ enum Kept {
     /// One of the Brimhaven arena's anonymous Pulses (the arena's own
     /// pulse has no player: its owner is `usize::MAX`).
     Brim(BrimPulse),
+    /// One of BrimhavenUtils' anonymous Pulses (the Brimhaven Dungeon).
+    Dungeon(crate::world::brimhaven_dungeon::DungeonPulse),
 }
 
 /// BrimhavenArena's state the walking queue reads: whether the zone is
@@ -1528,6 +1531,25 @@ impl Live {
                 }
                 done
             }
+            Kept::Dungeon(mut task) => {
+                let done = crate::world::brimhaven_dungeon::pulse(&mut host, &mut task);
+                let pulses = &mut self.round.agility.pulses;
+                // The stepping stones' pulse is kept when done too: its own
+                // stop follows (agility_pulse_stop). The vines' keeps the base
+                // stop.
+                let vines = matches!(
+                    task,
+                    crate::world::brimhaven_dungeon::DungeonPulse::Vines { .. }
+                );
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    if vines && !matches!(done, Ok(false)) {
+                        pulses.remove(at);
+                    } else {
+                        pulses[at].2 = Kept::Dungeon(task);
+                    }
+                }
+                done
+            }
             Kept::Climb(destination) => {
                 // The climb pulse: the teleport location (the messages are
                 // none here), finished.
@@ -1768,6 +1790,13 @@ impl Live {
             Kept::Movement(m) => ag::movement_stop(&mut host, m),
             // ForceMovement.stop() itself.
             Kept::Plain(m) => fm::stop(&mut host, m).map_err(Error::from),
+            // BrimhavenUtils' stepping stones: `clearLogoutListener`, then
+            // `super.stop()`.
+            Kept::Dungeon(task) => {
+                let stopped = crate::world::brimhaven_dungeon::stop(&mut host, task);
+                pulses::stop_base(pulse);
+                stopped
+            }
             // Handled above.
             Kept::Pulse(_)
             | Kept::Shortcut(_)
@@ -2236,6 +2265,13 @@ impl Live {
         for name in crate::startup::scan::section("scan.contentInterfaces") {
             if name == crate::world::agility_werewolf::COURSE_CLASS {
                 if let Err(e) = self.install_werewolf_course() {
+                    self.inner
+                        .log_line(format!("Error loading content {name}: {e:?}"));
+                }
+                continue;
+            }
+            if name == crate::world::brimhaven_dungeon::CLASS {
+                if let Err(e) = self.install_brimhaven_dungeon() {
                     self.inner
                         .log_line(format!("Error loading content {name}: {e:?}"));
                 }

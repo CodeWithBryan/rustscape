@@ -413,6 +413,7 @@ fn main() -> Result<()> {
         Some("force-movement-oracle") => profile_oracle::generate(root, &args, "force-movement")?,
         Some("npc-classes-oracle") => profile_oracle::generate(root, &args, "npc-classes")?,
         Some("nechryael-oracle") => profile_oracle::generate(root, &args, "nechryael")?,
+        Some("wall-beast-oracle") => profile_oracle::generate(root, &args, "wall-beast")?,
         Some("summoning-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "summoning-dialogues")?
         }

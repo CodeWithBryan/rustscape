@@ -178,3 +178,14 @@ fun animateScenery(obj: core.game.node.scenery.Scenery, animationId: Int) {
 fun getRegionBorders(regionId: Int): core.game.world.map.zone.ZoneBorders = core.game.world.map.zone.ZoneBorders.forRegion(regionId)
 fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { oracle.W.emit("interface_text", string, iface, child) }
 fun openInterface(player: Player, id: Int) { oracle.W.emit("open_interface", id) }
+// BrimhavenUtils' ContentAPI members: the logout listeners (the original's bodies: the player's map, whose put and
+// remove are recorded) and location (pinned: Location.create).
+fun registerLogoutListener(player: Player, key: String, handler: (p: Player) -> Unit) {
+    player.logoutListeners[key] = handler
+}
+fun clearLogoutListener(player: Player, key: String) {
+    player.logoutListeners.remove(key)
+}
+fun location(x: Int, y: Int, z: Int): Location {
+    return Location.create(x, y, z)
+}

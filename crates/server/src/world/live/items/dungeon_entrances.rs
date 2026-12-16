@@ -39,25 +39,6 @@ use crate::{
 pub struct DungeonEntrancePlugin(pub Class);
 impl option_handler::NativeOptionHandler for DungeonEntrancePlugin {}
 
-/// The unported listener class whose "pay" on Saniboch answers before
-/// SanibochPlugin.
-pub const BRIMHAVEN_LISTENERS: &str =
-    "content.region.karamja.brimhaven.handlers.BrimhavenDungeonListeners";
-
-/// BrimhavenDungeonListeners' `on(SANIBOCH, IntType.NPC, "pay")`
-/// (`defineListeners$6`, his dialogue at stage 10) in the live
-/// InteractionListeners registry, refused by name at its arrival. The
-/// original's PacketProcessor runs InteractionListeners before an NPC's
-/// option handlers and an id's listener before an option-wide one, so this
-/// keeps SanibochPlugin and FarmerPayOptionHandler's option-wide "pay" from
-/// answering in its place.
-pub struct BrimhavenPayRefused;
-impl crate::world::component_objects::NativeObject for BrimhavenPayRefused {}
-
-/// What [`BrimhavenPayRefused`] answers.
-pub const BRIMHAVEN_PAY_REFUSAL: &str = "BrimhavenDungeonListeners' \"pay\" on Saniboch (his dialogue at \
-     stage 10; the class is not ported)";
-
 /// A listener lambda of these classes in the live InteractionListeners
 /// registry.
 #[derive(Clone, Copy, Debug)]
@@ -663,22 +644,6 @@ impl Live {
                     .map_err(|e| format!("{}: {e:?}", listener.class()))?;
             }
         }
-        if scanned.contains(&BRIMHAVEN_LISTENERS) {
-            let options = vec!["pay".encode_utf16().collect::<Vec<u16>>()];
-            registry
-                .add_ids(
-                    &super::super::global::RootCasing,
-                    &[de::SANIBOCH],
-                    de::NPC,
-                    &options,
-                    Function::new(
-                        FunctionKind::On,
-                        format!("{BRIMHAVEN_LISTENERS}$defineListeners$6"),
-                        BrimhavenPayRefused,
-                    ),
-                )
-                .map_err(|e| format!("{BRIMHAVEN_LISTENERS}: {e:?}"))?;
-        }
         Ok(())
     }
 
@@ -747,7 +712,8 @@ impl Live {
     }
 
     /// SanibochPlugin's `handle(player, npc, "pay")`. Not reached live
-    /// while BrimhavenDungeonListeners is scanned ([`BrimhavenPayRefused`]).
+    /// while BrimhavenDungeonListeners is scanned: that class's own "pay"
+    /// listener (super::agility::brimhaven_dungeon) answers first.
     pub fn saniboch_pay(&mut self, player: &P) -> Result<bool> {
         let mut host = Entrance {
             live: self,

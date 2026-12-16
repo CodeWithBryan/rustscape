@@ -90,6 +90,8 @@ UNMODIFIED = [
     "core/game/dialogue/FacialExpression.java",
     "content/region/morytania/werewolfagility/AgilityCourse.kt",
     "content/region/morytania/werewolfagility/SkullballCourse.kt",
+    "content/region/karamja/brimhaven/handlers/BrimhavenDungeonListeners.kt",
+    "content/region/karamja/brimhaven/handlers/BrimhavenUtils.kt",
 ]
 # Read for provenance only: adapters stand in for these, or pinned text is spliced from them.
 OBSERVED = [
@@ -147,6 +149,8 @@ OBSERVED = [
     "core/game/node/entity/npc/NPCBehavior.kt",
     "core/game/world/map/RegionManager.kt",
     "core/cache/def/impl/AnimationDefinition.java",
+    "content/data/skill/SkillingTool.java",
+    "core/game/node/entity/impl/PulseManager.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
@@ -159,7 +163,8 @@ SCOPE = (
     "KaramjaGrapple, WallGrappleInterface (WallGrappleInterfaceImpl), WaterOrbGrapple, YanilleGrapple, AgilityPyramidCourse, "
     "AgilityPyramidZone, MovingBlockNPC, RollingBlock, MovementHook, BrimhavenCourse, BrimhavenArena, FloorSpikes, "
     "SpinningBlades, BladeTrap, DartTrap, PressurePad, AgilityTicketInterface, the Werewolf course's AgilityCourse and "
-    "SkullballCourse (werewolfagility; with SkullballBehavior, FacialExpression and the MapArea and NPCBehavior shells), IntType, "
+    "SkullballCourse (werewolfagility; with SkullballBehavior, FacialExpression and the MapArea and NPCBehavior shells), "
+    "BrimhavenDungeonListeners and BrimhavenUtils (the Brimhaven Dungeon), IntType, "
     "core/api/utils/Vector, Quests.kt, MapDistance, ForceMovement, Pulse, Direction, Point, "
     "ClipMaskSupplier, Animation, ForceMoveCtx, EntityFlag, PulseType, Plugin, Initializable and Script.kt (QueueStrength), "
     "compiled with Kotlin 1.8.20/JDK 11. ClimbActionHandler.CLIMB_UP, TeleportManager.WILDY_TELEPORT, "
@@ -207,7 +212,10 @@ SCOPE = (
     "\"rd\"), Kotlin's Random.Default (ThreadLocalRandom seeded per case from \"tlrSeed\"), new NPC(id) with place, setRespawn, "
     "setWalks and clear, RegionManager.isTeleportPermitted (the case's \"blocked\"), AnimationDefinition.forId's duration (the "
     "case's \"durations\") and System.currentTimeMillis (recorded as \"millis\"); Location.transform(Location), "
-    "RandomFunction.getSkillSuccessChance and ZoneBorders.forRegion are pinned text), and what the sources print (System.out, recorded at the end of "
+    "RandomFunction.getSkillSuccessChance and ZoneBorders.forRegion are pinned text), the Brimhaven Dungeon's service inputs "
+    "(SkillingTool.getHatchet (the case's \"hatchet\", the tool's animation), the Karamja diary's isComplete() (the case's "
+    "\"diary_all\"), the dialogue interpreter's open with its arguments, the pulse manager's run(pulse), ContentAPI's "
+    "registerLogoutListener, clearLogoutListener and location (the original bodies)), and what the sources print (System.out, recorded at the end of "
     "its operation), MovementPulse "
     "(its constructor only), Node.isActive and ContentAPI's sendMessage, animate, animationDuration, teleport, impact, "
     "lock and submitWorldPulse are recording adapters answered from declared case state; they are service inputs, not "

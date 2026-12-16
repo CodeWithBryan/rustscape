@@ -1,4 +1,4 @@
-# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena, the Werewolf course and skullball and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`, `world::agility_werewolf`)
+# Agility: the Gnome Stronghold, Barbarian Outpost and Wilderness courses, the Agility Pyramid, the Brimhaven arena, the Werewolf course and skullball, the Brimhaven Dungeon's listeners and the shortcuts (`world::agility`, `world::agility_shortcuts`, `world::agility_grapples`, `world::agility_pyramid`, `world::agility_brimhaven`, `world::agility_werewolf`, `world::brimhaven_dungeon`)
 
 Scope: the pinned `content/global/skill/agility/AgilityHandler.java`,
 `AgilityCourse.java`, `GnomeStrongholdCourse.kt`,
@@ -56,6 +56,7 @@ Atoll course.
 | AgilityTicketInterface `newInstance` and `handle`, StringUtils.formatDisplayName | `ticket_configure`, `ticket_handle`, `format_display_name` |
 | Werewolf AgilityCourse `defineListeners` (the trapdoor, ladder, stepping stones, hurdles, pipes, skull slope and death slide), `defineDestinationOverrides`, its queued scripts, `defineAreaBorders`, `areaLeave` and the companion `nearestWerewolfSay` | `agility_werewolf::{define_listeners, define_destination_overrides, handle, stone_destination, script, course_borders, course_area_leave}` (`Handler`, `Script`, `STONES`) |
 | SkullballCourse `defineListeners` (tap, kick, shoot, show-goal), `startBall`, `clearBall`, `nearestWerewolfSay`, `defineAreaBorders`, `areaLeave`, `calcTime`, `calcExp`; SkullballBehavior `tick`, `onRemoval`, `defineAreaBorders`, `areaLeave`, `moveBall`, `generatePath`, `showGoal` | `start_ball`, `clear_ball`, `skullball_borders`, `skullball_area_leave`, `calc_time`, `calc_exp`, `tick`, `on_removal`, `behavior_borders`, `behavior_area_leave`, `move_ball`, `show_goal` (`Behavior`, `GOALS`) |
+| BrimhavenDungeonListeners `defineListeners` (the entrance 5083 behind Saniboch's fee, the exit 5084, the stairs, the stepping stones, the vines, Saniboch's "pay", the logs); BrimhavenUtils `handleStairs`, `handleSteppingStones` and its Pulse, `handleVines` and its Pulse, `getVineDestination` | `brimhaven_dungeon::{define_listeners, handle, pulse, stop, vine_destination}` (`Handler`, `REGISTRATIONS`, `DungeonPulse`) |
 | `RandomFunction.getSkillSuccessChance`, Kotlin's `sortedWith` (JDK 11 TimSort, `world::java_sort`) | `skill_success_chance`, `java_sort::sort` |
 
 The bodies are functions over `agility::Host`, which extends
@@ -66,9 +67,9 @@ these classes is a required method with no default.
 
 ## Evidence, and what it does not show
 
-- `fixtures/agility/oracle.jsonl` (10018 cases; the Brimhaven arena's are
-  cases 7807 to 9393 and the Werewolf course's and skullball's the last
-  624) is recorded from the
+- `fixtures/agility/oracle.jsonl` (10092 cases; the Brimhaven arena's are
+  cases 7807 to 9393, the Werewolf course's and skullball's cases 9394 to
+  10017 and the Brimhaven Dungeon's the last 74) is recorded from the
   unmodified sources above with the unmodified
   ForceMovement, Pulse, Direction, Point, ClipMaskSupplier, Animation,
   ForceMoveCtx, EntityFlag, PulseType, Plugin and Initializable, compiled
@@ -536,3 +537,29 @@ option handler of its ids.
   (docs/prepared-masks.md); ContentAPI `forceMove` without a direction
   takes `Direction.getDirection` of the delta's larger axis, as the
   original. Run `RS09_LIVE_SCENARIOS=werewolf` after touching it.
+- The Brimhaven Dungeon's listeners are `world/brimhaven_dungeon.rs` over
+  `brimhaven_dungeon::Host` (which extends the Werewolf course's); its
+  corpus cases are the last 74 (cases 10018 to 10091). The adapters added
+  for it (SkillingTool.getHatchet, the diary's `isComplete()`, the
+  interpreter's `open` with arguments recorded as `open_dialogue_args`
+  only when there are any, `PulseManager.run(pulse)`, ContentAPI's logout
+  listeners and `location`) change no earlier case. Keep the quirks:
+  the entrance reads `saniboch:paid` before the Karamja diary (`||`) and
+  removes the attribute after the climb (one fee, one entry); the
+  stepping stones' pulse turns with `Direction.get(value & 3)` (cardinals
+  only), starts at stage -1 only when the jump onto the first stone went
+  north, ends at stage 5 when north (no diary task) or after its sixth
+  walk, and its `stop` clears the "steppingstone" logout listener (which
+  teleports the player back to where the first jump left it); the vines
+  replace the vine with id 0 for 2 ticks and walk to the far side by the
+  rotation's axis; the stairs ignore the option; the logs need agility
+  30 and walk from wherever the player stands. Live it is
+  `live/items/agility/brimhaven_dungeon.rs`: the registrations are
+  `DungeonFn` entries of the registry (dispatched from `invoke_on`),
+  installed by `install_agility_listeners` when the scan names the class;
+  the stones' pulse runs on the world pulser and the vines' on the
+  player's pulse manager (STANDARD), both kept as `Kept::Dungeon` among
+  the agility pulses (the stones' kept until its stop). Saniboch's "pay"
+  is this class's listener, so SanibochPlugin's handler is not reached,
+  as in the original. Run `RS09_LIVE_SCENARIOS=brimdungeon` after
+  touching it.

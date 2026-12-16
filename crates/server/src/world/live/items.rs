@@ -2003,12 +2003,14 @@ impl listeners::Context for Ctx<'_> {
         if f.value::<firemaking::LightLogs>().is_some() {
             return self.0.firemaking_light(p, n).map_err(lerr);
         }
-        // BrimhavenDungeonListeners' "pay" on Saniboch, refused by name
-        // (super::dungeon_entrances).
-        if f.value::<dungeon_entrances::BrimhavenPayRefused>()
-            .is_some()
-        {
-            return lrefused(dungeon_entrances::BRIMHAVEN_PAY_REFUSAL);
+        // BrimhavenDungeonListeners' lambdas (super::agility::brimhaven_dungeon).
+        if let Some(listener) = f.value::<agility::brimhaven_dungeon::DungeonFn>() {
+            let listener = *listener;
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .brimhaven_dungeon_on(&listener, &player, n)
+                .map_err(lerr);
         }
         // The dungeon entrance listeners (super::dungeon_entrances).
         if let Some(listen) = f.value::<dungeon_entrances::DungeonListen>() {

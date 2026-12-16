@@ -634,6 +634,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_crafting_weaving()?;
     live.install_agility()?;
     live.install_agility_listeners()?;
+    // WallBeastNTrigger's MapArea (super::wall_beast).
+    if let Err(e) = live.install_wall_beast() {
+        live.inner
+            .log_line(format!("Error loading content WallBeastNTrigger: {e}"));
+    }
     live.install_crafting_armour()?;
     live.install_tanning()?;
     live.install_slayer_handlers()?;

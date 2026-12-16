@@ -120,6 +120,9 @@ pub enum Logout {
     ForceWalk,
     /// "agility": `p.setLocation(start)`.
     Agility(Location),
+    /// BrimhavenUtils' "steppingstone": ContentAPI `teleport(p, loc)`
+    /// (world::brimhaven_dungeon).
+    Teleport(Location),
 }
 
 /// An `AgilityCourse` instance: a player's extension.
@@ -1638,6 +1641,7 @@ pub fn logout<H: Host + ?Sized>(h: &mut H, action: &Logout) -> Result<()> {
     let at = match action {
         Logout::ForceWalk => transform(h.player_location()?, 0, 0, 0),
         Logout::Agility(start) => *start,
+        Logout::Teleport(to) => return h.teleport(*to).map(drop),
     };
     h.set_location(at)
 }

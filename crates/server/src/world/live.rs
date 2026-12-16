@@ -112,6 +112,7 @@ pub mod timers;
 pub mod trading;
 pub mod tutorial;
 pub mod walk;
+pub mod wall_beast;
 pub mod workshop;
 
 use super::player_walk::NodeHandle;

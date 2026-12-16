@@ -46,6 +46,8 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 mod all_fired_up;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
+#[path = "live_world/brimhaven_dungeon.rs"]
+mod brimhaven_dungeon;
 #[path = "live_world/dungeon_entrances.rs"]
 mod dungeon_entrances;
 #[path = "live_world/familiar_dialogues.rs"]
@@ -84,6 +86,8 @@ mod sorceress_garden;
 mod tutorial;
 #[path = "live_world/vinesweeper.rs"]
 mod vinesweeper;
+#[path = "live_world/wall_beast.rs"]
+mod wall_beast;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
 #[path = "live_world/wolf_whistle.rs"]
@@ -2113,7 +2117,10 @@ async fn drive(
                 "swampcaves" => dungeon_entrances::swamp_caves_scenario(address, saves).await,
                 "taverleygate" => dungeon_entrances::taverley_gate_scenario(address, saves).await,
                 "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
-                "sanibochpay" => dungeon_entrances::saniboch_pay_scenario(address, saves).await,
+                "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
+                "brimdungeon" => {
+                    brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
+                }
                 "karamja" => dungeon_entrances::karamja_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
@@ -2317,7 +2324,8 @@ async fn drive(
     dungeon_entrances::swamp_caves_scenario(address, saves).await;
     dungeon_entrances::taverley_gate_scenario(address, saves).await;
     dungeon_entrances::kalphite_scenario(address, saves).await;
-    dungeon_entrances::saniboch_pay_scenario(address, saves).await;
+    brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
+    wall_beast::wall_beast_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;

@@ -382,6 +382,18 @@ impl Live {
         if reaches_entity_tick && self.is_fishing_spot(node) {
             self.fishing_spot_tick(p)?;
         }
+        // WallBeastBehavior's onCreation and the hole's script queue
+        // (Entity.tick's preMovement, super::wall_beast).
+        if reaches_entity_tick
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&node)
+                .is_some_and(|row| super::wall_beast::owns(row.id))
+        {
+            self.wall_beast_tick(p).map_err(npc::Error::Binding)?;
+        }
         // RockSlug.tick (its behaviour, super::slayer) needs the whole world
         // too; it answers true, so the kernel's behaviour query (the
         // start-up's default) goes on as the original does.
