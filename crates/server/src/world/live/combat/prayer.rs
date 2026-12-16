@@ -454,8 +454,16 @@ impl prayer::Host for PrayerHost<'_> {
             .special_energy = value;
         Ok(())
     }
-    fn update_run_energy(&mut self, _: &P, _: f64) -> Result<()> {
-        refuse("settings.updateRunEnergy from Player.fullRestore")
+    fn update_run_energy(&mut self, player: &P, amount: f64) -> Result<()> {
+        // Settings.updateRunEnergy(amount) (Player.fullRestore's -100).
+        let settings = self.live.inner.canonical(player).player.settings();
+        let mut ctx = crate::world::live::inner::SettingsContext {
+            inner: &mut self.live.inner,
+            p: player.clone(),
+        };
+        let updated = settings.update_run_energy(&mut ctx, amount).map_err(perr);
+        self.live.inner.drain(player);
+        updated
     }
     fn entity_full_restore(&mut self, player: &P) -> Result<()> {
         // Entity.fullRestore: skills.restore() on the skills of this call.

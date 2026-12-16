@@ -2046,6 +2046,14 @@ reach with `dev = false`.
   MageArenaPlugin's statues, pools and capes, the "mage arena" zone, the
   three dialogues and the Kolodion fight (KolodionSession, KolodionNPC with
   its swing handler); MageArenaNPC is not bound (live_world `magearena`).
+  Pest Control's game is installed (`items/pest_control_game.rs` over
+  `world/pest_control`, docs/pest-control.md "Live world"; the library is
+  replayed against `fixtures/pest-control`, the live binding is not): the
+  three landers' activities and pulses, the sessions on copies of region
+  10536, the portals, squire and seven pests, PCObjectHandler, the lander
+  and island zones, PestControlSquire and SquireDialogue (live_world
+  `pestcontrol`, opt-in: five players and a whole game; the bots,
+  VoidSealPlugin's handlers and TorcherSpell are skipped by name).
   All Fired Up's beacon network is installed (`items/all_fired_up.rs` over
   `world/all_fired_up.rs`, docs/all-fired-up.md "Live world"; the library
   is replayed against `fixtures/all-fired-up`, the live binding is not):

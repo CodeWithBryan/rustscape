@@ -55,6 +55,10 @@ these bodies is a `Host` method, made in the original's order.
   spawns brawlers; `end` pays only the players in the copy's chunks;
   `removePortalShield` with an index outside 0..3 sends a null message;
   the ravager's and splatter's blows read `Scenery` equality by value.
+- Live binding (`live/items/pest_control_game.rs`): run live_world
+  `pestcontrol` (opt-in, `RS09_LIVE_SCENARIOS=pestcontrol`) and
+  `pcrewards`. Keep a refusal or skip for each part above that is not
+  bound; do not lower MIN_TEAM_SIZE for tests.
 
 - Run `cargo xtask pest-control-reward-oracle --check` (JDK 11) and `cargo
   test -p rs09-server --test all suite::pest_control_reward::`. Preserve
@@ -118,13 +122,56 @@ Knight 3789 to exchange, sees "Points: 30" on 267, chooses Attack for 10
 points (button 49) and confirms (96): 2,828 Attack experience and the
 dialogue's "Remaining Void Knight Commendation Points: 20".
 
+live_world `pestcontrol` (opt-in, a game takes minutes; not in the
+default run): five players (MIN_TEAM_SIZE, no dev override; 99 melee
+stats, an abyssal whip and auto retaliate off each) cross the novice
+gangplank 14315 and see overlay 407 with "Players Ready: 5"; the lander
+leaves at the activity's 500th tick and the team lands on the copy of
+10536 (overlay 408). pcthree opens the south gate, four walk out and
+pcthree closes it behind them (the original's defilers, torchers and
+shifters attack the squire whenever they are out of combat, so the gates
+are what keeps the Void Knight alive); the four take each portal in the
+order its shield drops ("The <colour>, ... portal shield has dropped!",
+all four checked), killing the spinners near it first (each heals its
+portal by a tenth of its lifepoints), while pcfive guards the
+knight; the game ends in a win: each is back at (2657, 2639) with
+SquireDialogue's "Congratulations! You managed to destroy all the
+portals! We've awarded you two Void Knight Commendation points." and
+coins, a multiple of 10. The game's outcome depends on the pests' random
+spawns and the team's damage; a loss shows as "The Void Knight was
+killed" and fails the scenario.
+
+The game's binding is `world/live/items/pest_control_game.rs`
+(`install_pest_control_game`, run at boot after the class scan names
+PestControlActivityPlugin; the novice activity registers the other
+two): the three activities' pulses on the world
+pulser, the activity zones (region 10536 and each session's copy, made
+with `DynamicRegion.create`), PCLanderZone on the landers' borders,
+PCIslandZone on 10537, PCObjectHandler on the scenery definitions'
+handlers (`SceneryPlugin::PestControl`), PCPortalNPC, PCSquireNPC and the
+seven pests as runtime NPCs whose overrides are reached by node (tick,
+onImpact, finalizeDeath, commenceDeath, isAttackable), PestControlSquire
+on NPC 3781 and SquireDialogue (3781, 3790). Pest movement goes through
+`world::player_walk::content_motion` (a `MovementPulse` with the class's
+path finder).
+
 ## Not ported
 
-- Live: the game library is not bound in `rs09-server --world` yet (only
-  the rewards are).
-- The dialogues (`SquireDialogue`, `SquireMagicDialougue`,
-  `SquireTypeDialogue`, `OutpostSquireDialogue`, `VoidKnightDialogue`):
-  the library opens SquireDialogue (3781) through its `Host`.
+- Live, each refused or skipped by name where it is reached: the
+  landers' test bots (`PvMBotsBuilder.createPestControlTestBot`: the
+  bots package is not ported, a skip is logged and the player boards);
+  VoidSealPlugin's "rub" and "operate" (no item handler installed: a
+  seal's default handling stays, a skip is logged; `replace_item`
+  refuses); PCTorcherNPC's TorcherSpell as the autocast spell (skipped:
+  a torcher keeps its magic style without one);
+  `shouldPreventStacking` (the live movement asks no NPC class);
+  `PulseManager.cancelDeathTask` of a player dying at the game's end
+  (refused). PCLanderZone's `interact` (the exit ladders 14314, 25629,
+  25630) stays refused by the content zones' claims.
+- SquireDialogue has no JVM corpus of its own; its bodies follow the
+  pinned source. The other dialogues (`SquireMagicDialougue`,
+  `SquireTypeDialogue`, `OutpostSquireDialogue`, `VoidKnightDialogue`)
+  are not ported.
 - The bots (`bots/**`, which need live bots: docs/bots.md) and
   `PestControlHelper.pclocations`; `helper`'s border checks are read only
   by the bots and have no corpus.

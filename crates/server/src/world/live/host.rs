@@ -2188,6 +2188,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.mage_arena_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // Pest Control's world pulses (super::items::pest_control_game).
+            if let Some(result) = self.pc_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // ZogreFletchingListeners' runTask (super::items::fletching_zogre).
             if let Some(result) = self.zogre_pulse_body(pulse) {
                 return result.map_err(fail);
