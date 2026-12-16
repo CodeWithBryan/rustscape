@@ -35,6 +35,13 @@
     compared as the original receives them ("infuse-pouch", "renew-points").
   - "renew-points" compares the dynamic and static levels with `==`: a
     boosted level is set back down.
+- Bogrog (`world/summoning/bogrog.rs`, live `world/live/items/bogrog.rs`):
+  run `suite::bogrog::`, `cargo xtask bogrog-oracle --check` (290 cases)
+  and the live_world `bogrog` scenario. Keep `getValue`'s order (the id,
+  then its `noteChange`, then the scroll's pouch with `isScroll` set
+  whatever that lookup answers), `swap`'s clamp to the held amount
+  (`remove` then `add` of `floor(value * amt)`, both run even for 0) and
+  the dialogue's `npc.getId() > 8591` expression choice.
 - `BurdenInterfacePlugin.handle`: no familiar or not a beast of burden
   answers false; 671 is the beast's container, every other component the
   inventory; the slot is read only inside the container's capacity; a null
@@ -963,6 +970,33 @@ passes (the fill and close are played by the corpus only); an empty
 bucket on the mound becomes a bucket of compost and the mound takes a 2
 hit, and
 "Interact"'s Farming boost raises Farming 40 to 41.
+
+## Bogrog's pouch swap
+
+`BogrogPlugin` (Gu'Tanoth's Bogrog, 4472: the "swap" option, `openSwap` and
+the inner `BogrogDialogue`) and `BogrogPouchSwapper` (the item select's
+callback: Value, Swap 1/5/10/X; a pouch's value is its shards times 0.7
+rounded up, a scroll's that divided by 20; a noted pouch is valued as the
+pouch) are `world/summoning/bogrog.rs`, checked against the unchanged
+sources by the `bogrog` corpus (290 cases, 2,118 operations;
+`cargo xtask bogrog-oracle --check`, `suite::bogrog::`).
+
+Live (`world/live/items/bogrog.rs`): `newInstance` runs at boot when the
+class scan names the plugin ("option:swap" on 4472 as a content NPC
+handler; BogrogDialogue registered as a native DialoguePlugin under 4472,
+so Talk-to opens it with the NPC). `sendItemSelect` is
+`Live::send_item_select` (`world/live/global.rs`): the item select (12)
+opened as the single tab (its `onOpen` pulse runs), `runcs2(150, ...)`,
+the interface settings, and "itemselect-callback" set to a
+`LiveObject::BogrogSwap` object attribute that GenericItemSelect's `on(12)`
+(the ported global handler) runs through `GHost::item_select_invoke`; the
+keep-alive is true, so the tab stays open between swaps. Swap X's
+`sendInputDialogue(AMOUNT)` is `talk.rs` `Script::Bogrog` (a text answer
+is the `value as Int` ClassCastException). The dialogue's `npc.openShop`
+is `Live::npc_open_shop` (Bogrog's Summoning Shop, 142). Played by the
+live_world `bogrog` scenario (the level refusal, the shop branch, the swap
+branch into the item select, Value, Swap 1, Swap 5 with two held, Swap X
+of 20 howl scrolls, and the NPC's "Swap").
 
 ## Not ported
 

@@ -9,6 +9,8 @@
 //! keeps what the original's statics and core keep: the NPCs in creation
 //! order (ArmourSuitNPC's registered prototype is one), the AbstractNPC
 //! mapping, the submitted pulses and TaverlyDungeonPlugin's `ARMOUR_SUITS`.
+use rs09_server::world::region_access::dialogues::{self as dl, TalkHost};
+use rs09_server::world::region_access::keldagrim::{self as kg, CartHost, Ride};
 use rs09_server::world::region_access::{
     self as ra, Class, DialogueArgs, DitchHost, Error, Host, LadderClimb, LadderHost, Node, Result,
     ShantayHost, Suits,
@@ -27,9 +29,25 @@ enum Submitted {
     Charge(Node),
     Ladder(LadderClimb),
     Ditch(Node),
+    /// ShantayDialogue's jail pulse (on the open dialogue).
+    Jail,
+    /// ShantayGuard's walk pulse to its destination.
+    Pass([i32; 3]),
+    /// A KeldagrimCartMethods ride.
+    Cart(Ride<usize>),
 }
 
 struct World {
+    /// The open GETrapdoorDialogue's stage.
+    trapdoor: Option<i32>,
+    /// InteractionListener.on's registrations so far.
+    listeners: usize,
+    /// The case's hasRequirement answer.
+    requirement: bool,
+    /// The open dialogue (ShantayDialogue or ShantayGuard) and its fields.
+    talk: Option<(dl::Which, dl::Talk)>,
+    /// `Repository.findNPC`'s ids (the case's "found").
+    found: Vec<i32>,
     /// The declared inventory (id to amount), when the case declares one.
     items: std::collections::BTreeMap<i32, i32>,
     /// The scenery attributes (wildy_ditch, wildy_gate).
@@ -423,6 +441,107 @@ impl ShantayHost for World {
     }
 }
 
+impl TalkHost for World {
+    fn send_options(&mut self, title: &str, options: &[&str]) -> Result<()> {
+        self.trace.push(json!(["sendOptions", title, options]));
+        Ok(())
+    }
+    fn end(&mut self) -> Result<()> {
+        self.trace.push(json!(["end"]));
+        Ok(())
+    }
+    fn close(&mut self) -> Result<()> {
+        self.trace.push(json!(["close"]));
+        Ok(())
+    }
+    fn lock(&mut self, ticks: i32) -> Result<()> {
+        self.trace.push(json!(["lock", ticks]));
+        Ok(())
+    }
+    fn lock_forever(&mut self) -> Result<()> {
+        self.trace.push(json!(["lock"]));
+        Ok(())
+    }
+    fn unlock(&mut self) -> Result<()> {
+        self.trace.push(json!(["unlock"]));
+        Ok(())
+    }
+    fn open_shop(&mut self, npc: i32) -> Result<()> {
+        self.trace.push(json!(["openShop", npc]));
+        Ok(())
+    }
+    fn find_npc(&mut self, id: i32) -> Result<Option<i32>> {
+        self.trace.push(json!(["findNPC", id]));
+        Ok(self.found.contains(&id).then_some(id))
+    }
+    fn submit_jail_pulse(&mut self) -> Result<()> {
+        self.pulses.push(Submitted::Jail);
+        self.trace.push(json!(["submit", dl::JAIL_PULSE_DELAY, -1]));
+        Ok(())
+    }
+    fn submit_pass_pulse(&mut self, dest: [i32; 3]) -> Result<()> {
+        self.pulses.push(Submitted::Pass(dest));
+        self.trace.push(json!(["submit", dl::PASS_PULSE_DELAY, -1]));
+        Ok(())
+    }
+}
+
+impl CartHost for World {
+    fn has_requirement(&mut self, quest: &str) -> Result<bool> {
+        self.trace.push(json!(["hasRequirement", quest, true]));
+        Ok(self.requirement)
+    }
+    fn close_component(&mut self, id: i32) -> Result<()> {
+        self.trace.push(json!(["closeInterface", id]));
+        Ok(())
+    }
+    fn ride_cart(&mut self, ride: bool) -> Result<()> {
+        self.trace.push(json!(["rideCart", ride]));
+        Ok(())
+    }
+    fn walk_reset(&mut self) -> Result<()> {
+        self.trace.push(json!(["walkReset"]));
+        Ok(())
+    }
+    fn walk_add_path(&mut self, x: i32, y: i32) -> Result<()> {
+        self.trace.push(json!(["addPath", x, y]));
+        Ok(())
+    }
+    fn new_npc(&mut self, id: i32) -> Result<usize> {
+        let index = self.npcs.len();
+        self.npcs.push(Npc {
+            at: [0, 0, 0],
+            suit: false,
+            active: true,
+        });
+        self.trace.push(json!(["npc", id, index]));
+        Ok(index)
+    }
+    fn npc_set_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
+        self.trace.push(json!(["npcLocation", npc, at]));
+        self.npcs[*npc].at = at;
+        Ok(())
+    }
+    fn npc_set_direction(&mut self, npc: &usize, direction: &str) -> Result<()> {
+        self.trace.push(json!(["direction", npc, direction]));
+        Ok(())
+    }
+    fn submit_cart_pulse(&mut self, ride: Ride<usize>) -> Result<()> {
+        self.pulses.push(Submitted::Cart(ride));
+        self.trace.push(json!(["submit", kg::PULSE_DELAY, -1]));
+        Ok(())
+    }
+}
+
+/// The dialogue class of a case's `class`.
+fn which(class: &str) -> dl::Which {
+    match class {
+        dl::SHANTAY_DIALOGUE_CLASS => dl::Which::Shantay,
+        dl::GUARD_DIALOGUE_CLASS => dl::Which::Guard,
+        other => panic!("no dialogue {other}"),
+    }
+}
+
 impl LadderHost for World {
     fn interaction_locked(&mut self) -> Result<bool> {
         self.trace.push(json!(["isInteractionLocked"]));
@@ -519,12 +638,106 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             w.suits = suits;
             handled.map(Value::from)
         }
+        "ids" if op["class"] == kg::TRAPDOOR_DIALOGUE_CLASS => Ok(json!(kg::trapdoor_ids())),
+        "ids" => Ok(json!(which(op["class"].as_str().unwrap()).ids())),
+        "dialogue" if op["class"] == kg::TRAPDOOR_DIALOGUE_CLASS => {
+            w.player = tile(&op["player"]);
+            let stage = kg::trapdoor_open(w)?;
+            w.trapdoor = Some(stage);
+            Ok(json!([true, stage]))
+        }
+        "talk" if w.trapdoor.is_some() => {
+            let stage = w.trapdoor.unwrap();
+            kg::trapdoor_handle(w, stage, op["button"].as_i64().unwrap() as i32)?;
+            Ok(json!([true, stage]))
+        }
+        "listen" => {
+            assert_eq!(op["class"], kg::LISTENERS_CLASS);
+            let rows: Vec<Value> = kg::DOORWAYS
+                .iter()
+                .map(|(id, _)| {
+                    w.listeners += 1;
+                    json!(["on", id, "SCENERY", [kg::ENTER], w.listeners - 1])
+                })
+                .collect();
+            Ok(Value::Array(rows))
+        }
+        "listener" => {
+            w.player = tile(&op["player"]);
+            kg::enter(w, index() % kg::DOORWAYS.len()).map(Value::from)
+        }
+        "cart" => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            match op.get("dest") {
+                Some(dest) => kg::leave_keldagrim_to(w, tile(dest))?,
+                None => kg::go_to_keldagrim(w)?,
+            }
+            Ok(Value::Null)
+        }
+        "pulse" if matches!(w.pulses[index()], Submitted::Cart(_)) => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            let Submitted::Cart(ride) = &w.pulses[index()] else {
+                unreachable!()
+            };
+            let mut ride = ride.clone();
+            let done = kg::ride_pulse(w, &mut ride);
+            w.pulses[index()] = Submitted::Cart(ride);
+            done.map(Value::from)
+        }
+        "dialogue" => {
+            w.player = tile(&op["player"]);
+            let kind = which(op["class"].as_str().unwrap());
+            let args: Vec<dl::Arg> = op["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| match a {
+                    Value::Null => dl::Arg::Null,
+                    Value::String(t) if t.starts_with("npc:") => {
+                        dl::Arg::Npc(t[4..].parse().unwrap())
+                    }
+                    _ => dl::Arg::Other,
+                })
+                .collect();
+            let mut talk = dl::Talk::default();
+            let opened = dl::open(w, kind, &mut talk, &args);
+            w.talk = Some((kind, talk.clone()));
+            opened.map(|done| json!([done, talk.stage]))
+        }
+        "talk" => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            let (kind, mut talk) = w.talk.clone().expect("an open dialogue");
+            let handled = dl::handle(w, kind, &mut talk, op["button"].as_i64().unwrap() as i32);
+            w.talk = Some((kind, talk.clone()));
+            handled.map(|done| json!([done, talk.stage]))
+        }
+        "pulse" if matches!(w.pulses[index()], Submitted::Jail | Submitted::Pass(_)) => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            match w.pulses[index()] {
+                Submitted::Pass(dest) => dl::pass_pulse(w, dest).map(Value::from),
+                _ => {
+                    let (kind, mut talk) = w.talk.clone().expect("the jail pulse's dialogue");
+                    let done = dl::jail_pulse(w, &mut talk);
+                    w.talk = Some((kind, talk));
+                    done.map(Value::from)
+                }
+            }
+        }
         "pulse" => match w.pulses[index()] {
             Submitted::Suit(npc) => ra::suit_pulse(w, &npc).map(Value::from),
             Submitted::Charge(node) => ra::charge_pulse(w, &node).map(Value::from),
             Submitted::Ladder(climb) => ra::ladder_pulse(w, &climb).map(Value::from),
             // The MovementPulse's pulse(): handleDitch, then true.
             Submitted::Ditch(node) => ra::ditch_jump(w, &node).map(|()| Value::from(true)),
+            Submitted::Jail | Submitted::Pass(_) | Submitted::Cart(_) => unreachable!(),
         },
         "button" => {
             w.player = tile(&op["player"]);
@@ -599,6 +812,13 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
 pub fn replay(case: &Value) -> Value {
     let state = &case["state"];
     let mut w = World {
+        talk: None,
+        trapdoor: None,
+        listeners: 0,
+        requirement: state["requirement"].as_bool().unwrap_or(false),
+        found: state["found"].as_array().map_or_else(Vec::new, |ids| {
+            ids.iter().map(|v| v.as_i64().unwrap() as i32).collect()
+        }),
         items: state["items"]
             .as_object()
             .map_or_else(Default::default, |m| {
@@ -632,6 +852,12 @@ pub fn replay(case: &Value) -> Value {
             }
             Err(Error::Null) => {
                 result.insert("throws".into(), json!("Null"));
+            }
+            Err(Error::Index) => {
+                result.insert(
+                    "throws".into(),
+                    json!("java.lang.ArrayIndexOutOfBoundsException"),
+                );
             }
             Err(e) => panic!("{e:?}"),
         }
