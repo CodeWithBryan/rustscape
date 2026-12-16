@@ -27125,6 +27125,37 @@ async fn slayer_level_part(address: std::net::SocketAddr, saves: &std::path::Pat
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Attacks the nearest of `ids` that is nobody else's fight. The
+/// previous part's character may still be in the world: one in combat
+/// leaves only once out of it (Player.allowRemoval), and the aggressive
+/// banshees attack even a character that cannot wound them (slayerlow), so
+/// the nearest banshee can be someone else's fight in the single-way
+/// tower ("Someone else is already fighting this.", MapZone's
+/// continueAttack), or another banshee's attack on the player refuses it
+/// ("You're already under attack!"): then the next one.
+async fn attack_unclaimed(one: &mut Client, ids: &[i32], what: &str) -> usize {
+    let refused = |m: &String| {
+        m == "Someone else is already fighting this." || m == "You're already under attack!"
+    };
+    let mut ping = Instant::now();
+    for (index, tile) in nearest_npcs(one, ids).into_iter().take(4) {
+        let messages = one.messages.len();
+        eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        while Instant::now() < end && !one.messages[messages..].iter().any(|(_, m)| refused(m)) {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        let refusal = one.messages[messages..].iter().find(|(_, m)| refused(m));
+        match refusal {
+            Some((_, m)) => eprintln!("{}: {what} {index} refused: {m}", one.name),
+            None => return index,
+        }
+    }
+    panic!("{}: every {what} near is someone else's fight", one.name);
+}
+
 /// BansheeNPC: a character with Slayer 15 fights a banshee. Without
 /// earmuffs its stats are drained by the scream (attack 60 -> 30 or lower);
 /// with earmuffs (wielded from the inventory: EquipHandler's
@@ -27145,10 +27176,9 @@ async fn banshee_part(address: std::net::SocketAddr, saves: &std::path::Path, mu
     })
     .await;
     let attack = |c: &Client| c.skills.get(&0).map(|s| s.0).unwrap_or(-1);
-    let (index, _) = nearest_npcs(&one, &[1612])[0];
     let hits_from = one.npc_hits.len();
     let messages_from = one.messages.len();
-    one.send(frame(3, &[&la16(index as i32)])).await;
+    let index = attack_unclaimed(&mut one, &[1612], "banshee").await;
     if muffs {
         // A minute of fighting: the player's hits land, the attack level stays.
         let end = Instant::now() + Duration::from_secs(60);
