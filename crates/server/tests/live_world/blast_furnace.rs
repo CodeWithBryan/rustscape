@@ -100,23 +100,59 @@ async fn repair(one: &mut Client, parts: &[([i32; 2], i32)]) {
     .await;
 }
 
+/// A spadeful of coke from the pile into the stove, `n` times.
+async fn refuel(one: &mut Client, n: usize) {
+    for k in 0..n {
+        scenery(one, 1, COKE).await;
+        one.until_pinging(Duration::from_secs(20), "a spadeful of coke", |c| {
+            c.slot_of(93, SPADEFUL).is_some()
+        })
+        .await;
+        let before = xp(one, 11);
+        let stove = loc_at(one, STOVE, 9085).expect("the stove");
+        scenery(one, 1, (stove, STOVE)).await;
+        one.until_pinging(Duration::from_secs(20), "the refuel", |c| {
+            c.slot_of(93, SPADE).is_some() && xp(c, 11) > before
+        })
+        .await;
+        eprintln!("bfone refuelled the stove ({k})");
+    }
+}
+
 /// Starts `start` until `done`, repairing `parts` whenever one breaks.
+/// With `stove`, a cold stove (9085: its coke burnt out while the parts
+/// were repaired, and a cold stove heats nothing) is refuelled first. A
+/// start that brings neither `done` nor a breakage in 90 seconds is
+/// started again.
 async fn work(
     one: &mut Client,
     what: &str,
     start: (i32, [i32; 2]),
     parts: &[([i32; 2], i32)],
+    stove: bool,
     done: impl Fn(&Client) -> bool,
 ) {
+    let mut ping = Instant::now();
     for _ in 0..12 {
         repair(one, parts).await;
+        if stove && loc_at(one, STOVE, 9085) == Some(9085) {
+            refuel(one, 4).await;
+        }
         scenery(one, 1, start).await;
-        one.until_pinging(Duration::from_secs(90), what, |c| {
-            done(c) || broken(c, parts).is_some()
-        })
-        .await;
+        let end = Instant::now() + Duration::from_secs(90);
+        while Instant::now() < end && !done(one) && broken(one, parts).is_none() {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
         if done(one) {
             return;
+        }
+        if broken(one, parts).is_none() {
+            eprintln!(
+                "bfone: {what}: neither done nor a breakage in 90 s at {:?} (stove {:?}); again",
+                one.position(),
+                loc_at(one, STOVE, 9085)
+            );
         }
     }
     panic!("{what}: too many breakages");
@@ -177,21 +213,7 @@ pub(super) async fn blast_furnace_scenario(address: std::net::SocketAddr, saves:
     eprintln!("bfone filled the bucket");
 
     // Coke into the stove, a spadeful at a time.
-    for n in 0..8 {
-        scenery(&mut one, 1, COKE).await;
-        one.until_pinging(Duration::from_secs(20), "a spadeful of coke", |c| {
-            c.slot_of(93, SPADEFUL).is_some()
-        })
-        .await;
-        let before = xp(&one, 11);
-        let stove = loc_at(&one, STOVE, 9085).expect("the stove");
-        scenery(&mut one, 1, (stove, STOVE)).await;
-        one.until_pinging(Duration::from_secs(20), "the refuel", |c| {
-            c.slot_of(93, SPADE).is_some() && xp(c, 11) > before
-        })
-        .await;
-        eprintln!("bfone refuelled the stove ({n})");
-    }
+    refuel(&mut one, 8).await;
 
     // The gauge's interface, closed again.
     scenery(&mut one, 1, GAUGE).await;
@@ -213,16 +235,25 @@ pub(super) async fn blast_furnace_scenario(address: std::net::SocketAddr, saves:
 
     // Pedalling carries it into the furnace.
     let agility = xp(&one, 16);
-    work(&mut one, "the ore's delivery", PEDALS, &BELT_PARTS, |c| {
-        !ore_on_belt(c) && xp(c, 16) > agility
-    })
+    work(
+        &mut one,
+        "the ore's delivery",
+        PEDALS,
+        &BELT_PARTS,
+        false,
+        |c| !ore_on_belt(c) && xp(c, 16) > agility,
+    )
     .await;
     eprintln!("bfone pedalled the ore into the furnace");
 
     // Pumping heats the furnace until the ore smelts.
     let smithing = xp(&one, 13);
     let strength = xp(&one, 2);
-    work(&mut one, "the smelting", PUMP, &PIPES, |c| {
+    // The furnace heats only while every part is whole (BlastState's
+    // adjustFurnaceTemperature): the belt can break on the delivery's last
+    // pedal, so the smelting repairs the belt's parts too.
+    let parts = [PIPES, BELT_PARTS].concat();
+    work(&mut one, "the smelting", PUMP, &parts, true, |c| {
         xp(c, 13) > smithing
     })
     .await;
