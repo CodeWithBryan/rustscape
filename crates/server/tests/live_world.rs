@@ -21876,11 +21876,17 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
                 .as_array_mut()
                 .expect("the save's quest stages")
                 .push(serde_json::json!({"questId": "146", "questStage": "100"}));
-            for skill in [0, 1, 2, 3, 23] {
+            for skill in [0, 1, 3, 23] {
                 save["skills"][skill]["static"] = Value::String("99".into());
                 save["skills"][skill]["dynamic"] = Value::String("99".into());
                 save["skills"][skill]["experience"] = Value::String("13034431.0".into());
             }
+            // Strength 1: the owner's own blows are too weak to kill the
+            // warrior before the titan, which joins the fight a few ticks
+            // later (Familiar.handleTickActions), has swung at it.
+            save["skills"][2]["static"] = Value::String("1".into());
+            save["skills"][2]["dynamic"] = Value::String("1".into());
+            save["skills"][2]["experience"] = Value::String("0.0".into());
         },
     );
     let mut one = enter(address, "famhands").await;
