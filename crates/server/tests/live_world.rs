@@ -12583,15 +12583,87 @@ async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::
 /// The arena's hint icon target (HintIcon 217 of a location, the last
 /// one sent).
 fn brim_hint(c: &Client) -> Option<[i32; 2]> {
-    c.frames.iter().rev().find_map(|f| {
-        let p = &f.payload;
-        (f.opcode == 217 && p.len() >= 7 && p[0] & 0x3f == 2 && p[1] > 0).then(|| {
-            [
-                i32::from(i16::from_be_bytes([p[2], p[3]])),
-                i32::from(i16::from_be_bytes([p[4], p[5]])),
-            ]
+    brim_moves(c, 0, c.frames.len()).last().map(|(_, at)| *at)
+}
+
+/// Every Brimhaven arena hint icon in `c.frames[from..upto]`, with its
+/// frame index: one for each `setDispenser`.
+fn brim_moves(c: &Client, from: usize, upto: usize) -> Vec<(usize, [i32; 2])> {
+    c.frames[from..upto]
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let p = &f.payload;
+            (f.opcode == 217 && p.len() >= 7 && p[0] & 0x3f == 2 && p[1] > 0).then(|| {
+                (
+                    from + i,
+                    [
+                        i32::from(i16::from_be_bytes([p[2], p[3]])),
+                        i32::from(i16::from_be_bytes([p[4], p[5]])),
+                    ],
+                )
+            })
         })
-    })
+        .collect()
+}
+
+/// The tag state `BrimhavenArena` keeps per player, followed on the
+/// client: the arrow, `brim-tagcount` and `brim-tagged`, and the frames
+/// already accounted for.
+struct BrimTags {
+    hint: [i32; 2],
+    count: i32,
+    tagged: bool,
+    seen: usize,
+}
+
+impl BrimTags {
+    /// Tags the dispenser `id` at `at` and checks the arena's reply against
+    /// `arena_interact` as of that reply. The arena's pulse moves the arrow
+    /// every 100 ticks (`setDispenser`, which also drops the tag count unless
+    /// the arrow's pillar was tagged), so a move can land anywhere in the
+    /// run: the moves before the reply are replayed first, in frame order.
+    async fn tag(&mut self, run: &mut Client, id: i32, at: [i32; 2], what: &str) -> &'static str {
+        const ARROW: &str =
+            "Tag the pillar indicated by the yellow arrow to get an Agility ticket.";
+        const FIRST: &str =
+            "You get tickets by tagging more than one pillar in a row, tag the next pillar!";
+        const TICKET: &str = "You have received an Agility Arena Ticket!";
+        let from = run.messages.len();
+        run.send(scenery_option1(id, at[0], at[1])).await;
+        run.until_pinging(Duration::from_secs(20), what, |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| [ARROW, FIRST, TICKET].contains(&m.as_str()))
+        })
+        .await;
+        let (upto, reply) = run.messages[from..]
+            .iter()
+            .find(|(_, m)| [ARROW, FIRST, TICKET].contains(&m.as_str()))
+            .cloned()
+            .unwrap();
+        for (_, hint) in brim_moves(run, self.seen, upto) {
+            if !self.tagged {
+                self.count = 0;
+            }
+            self.tagged = false;
+            self.hint = hint;
+        }
+        self.seen = upto;
+        let expect = if self.hint != at {
+            ARROW
+        } else {
+            self.tagged = true;
+            self.count += 1;
+            if self.count > 1 { TICKET } else { FIRST }
+        };
+        assert_eq!(
+            reply, expect,
+            "{what}: the arrow at {:?}, tag count {}",
+            self.hint, self.count
+        );
+        expect
+    }
 }
 
 /// The Brimhaven agility arena at Agility 99 (which never fails): logged
@@ -12609,9 +12681,6 @@ fn brim_hint(c: &Client) -> Option<[i32; 2]> {
 async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path) {
     let said =
         |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
-    const ARROW: &str = "Tag the pillar indicated by the yellow arrow to get an Agility ticket.";
-    const FIRST: &str =
-        "You get tickets by tagging more than one pillar in a row, tag the next pillar!";
     let mut run = agile_login(address, players, "brimrun", [2805, 9589, 3], "99", &[]).await;
     run.until_pinging(
         Duration::from_secs(20),
@@ -12621,7 +12690,12 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     let hint = brim_hint(&run).unwrap();
     eprintln!("brimrun entered the arena; the arrow points at {hint:?}");
-    let from = run.messages.len();
+    let mut tags = BrimTags {
+        hint,
+        count: 0,
+        tagged: false,
+        seen: run.frames.len(),
+    };
     run.send(scenery_option1(3566, 2806, 9585)).await;
     run.until_pinging(Duration::from_secs(30), "across the rope swing", |c| {
         stands(c, [2806, 9582, 3]) && agility_xp(c) == Some(20)
@@ -12629,12 +12703,9 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     run.pump(Duration::from_millis(1500)).await;
     eprintln!("brimrun swung across to (2806, 9582)");
-    let expect = if hint == [2805, 9579] { FIRST } else { ARROW };
-    run.send(scenery_option1(3608, 2805, 9579)).await;
-    run.until_pinging(Duration::from_secs(20), "the first dispenser", |c| {
-        said(c, from, expect)
-    })
-    .await;
+    let expect = tags
+        .tag(&mut run, 3608, [2805, 9579], "the first dispenser")
+        .await;
     eprintln!("brimrun tagged (2805, 9579): {expect:?}");
     run.send(scenery_option1(3578, 2805, 9576)).await;
     run.until_pinging(Duration::from_secs(40), "along the pillars", |c| {
@@ -12650,13 +12721,9 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     run.pump(Duration::from_millis(1500)).await;
     eprintln!("brimrun jumped the floor spikes to (2798, 9568)");
-    let from = run.messages.len();
-    let expect = if hint == [2794, 9568] { FIRST } else { ARROW };
-    run.send(scenery_option1(3581, 2794, 9568)).await;
-    run.until_pinging(Duration::from_secs(20), "the second dispenser", |c| {
-        said(c, from, expect)
-    })
-    .await;
+    let expect = tags
+        .tag(&mut run, 3581, [2794, 9568], "the second dispenser")
+        .await;
     eprintln!("brimrun tagged (2794, 9568): {expect:?}");
     run.until_pinging(Duration::from_secs(20), "the saw blade", |c| {
         c.locs
