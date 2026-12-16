@@ -427,6 +427,9 @@ pub mod path_dispatch;
 #[path = "../pathfinding.rs"]
 pub mod pathfinding;
 
+#[path = "../pest_control.rs"]
+pub mod pest_control;
+
 #[path = "../pest_control_reward.rs"]
 pub mod pest_control_reward;
 

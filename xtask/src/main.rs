@@ -280,6 +280,7 @@ fn main() -> Result<()> {
         Some("fishing-trawler-oracle") => profile_oracle::generate(root, &args, "fishing-trawler")?,
         Some("mage-arena-oracle") => profile_oracle::generate(root, &args, "mage-arena")?,
         Some("rock-crab-oracle") => profile_oracle::generate(root, &args, "rock-crab")?,
+        Some("pest-control-oracle") => profile_oracle::generate(root, &args, "pest-control")?,
         Some("pest-control-reward-oracle") => {
             profile_oracle::generate(root, &args, "pest-control-reward")?
         }
