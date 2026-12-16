@@ -192,7 +192,22 @@ impl npc_walk::Services for WalkHost<'_> {
                     .push(super::walk::Deferred::ImplingRespawn(node));
                 Ok(())
             }
-            npc::Event::BehaviorRespawn | npc::Event::Respawn | npc::Event::PauseAggression(_) => {
+            npc::Event::PauseAggression(ticks) => {
+                // aggressiveHandler.setPauseTicks(ticks): GameWorld.getTicks()
+                // + ticks on the start-up's handler object (the start-up
+                // store answers no getTicks; the live handler reads the
+                // value back: super::combat::behaviour). No handler is the
+                // original's NullPointerException.
+                let handler = self
+                    .npcs
+                    .ai
+                    .get(&node)
+                    .and_then(|ai| ai.handler.clone())
+                    .ok_or(npc::Error::Null)?;
+                handler.0.write().pause_ticks = state.ticks.wrapping_add(ticks);
+                Ok(())
+            }
+            npc::Event::BehaviorRespawn | npc::Event::Respawn => {
                 // Through npc_behaviour with the start-up's NPC store.
                 let owned = npc_behaviour::tick::event(&mut *self.npcs, &node, &event)
                     .map_err(npc_behaviour::tick::npc_error)?;

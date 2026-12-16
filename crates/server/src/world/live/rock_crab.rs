@@ -16,7 +16,8 @@
 //!   crab whose start-up `NPC.init` made no handler (`setDefaultBehavior`
 //!   makes one only for an aggressive NPC with a combat level), as
 //!   [`CrabAggression`] (super::combat::behaviour); `has_handler` is set at
-//!   install.
+//!   install, and the start-up NPC gets a handler object too, where the
+//!   NPC tick's `setPauseTicks` (the return to spawn) lands.
 //!
 //! `setAggressive(true)` and `setWalks(false)` of the constructor are not
 //! replayed: NPCSpawner's `isWalks` and initConfig's `aggressive`
@@ -111,6 +112,18 @@ impl Live {
                 replaced += 1;
             } else if let Some(row) = self.inner.npcs.rows.get(&node) {
                 row.brain.fields.write().has_handler = true;
+                // The start-up's handler object, where NPC.tick's
+                // setPauseTicks lands (the live handler reads it back:
+                // super::combat::behaviour); its behaviour is never asked.
+                let handler = aggression::Handler::new(
+                    &self.inner.npcs,
+                    node,
+                    std::sync::Arc::new(aggression::DefaultAggression),
+                );
+                if let Some(ai) = self.inner.npcs.ai.get_mut(&node) {
+                    ai.handler = Some(handler);
+                }
+                self.content.rock_crab_kept.insert(node);
                 kept += 1;
             }
         }

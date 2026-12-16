@@ -52,6 +52,9 @@ pub struct ContentWorld {
     pub rock_crabs: BTreeMap<Node, crate::world::rock_crab::Crab<P>>,
     /// The last location the rock crab binding read of each entity.
     pub rock_crab_seen: BTreeMap<Node, [i32; 3]>,
+    /// The crabs that keep their constructor's AGGRO_BEHAVIOR handler
+    /// ([`super::rock_crab`]).
+    pub rock_crab_kept: std::collections::BTreeSet<Node>,
     /// PCRewardInterface's "pc-reward" attribute (a Reward constant) by
     /// player (super::items::pest_control).
     pub pc_rewards: BTreeMap<Node, crate::world::pest_control::reward::Reward>,
@@ -72,6 +75,7 @@ impl ContentWorld {
             rock_crab_installed: false,
             rock_crabs: BTreeMap::new(),
             rock_crab_seen: BTreeMap::new(),
+            rock_crab_kept: Default::default(),
             pc_rewards: BTreeMap::new(),
         }
     }

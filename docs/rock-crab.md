@@ -35,6 +35,11 @@ Scope: the pinned `content/region/fremennik/rellekka/handlers/RockCrabNPC.java`
   `setDefaultBehavior` replaces it only for an aggressive NPC with a
   combat level above 0, which the rocks (1266, 1268) are not. Keep the
   start-up handler where it exists ("have the default" in the boot log).
+  Such a crab also gets a start-up handler object (`rock_crab_kept`): the
+  NPC tick's return to spawn calls `setPauseTicks` on it, and without one
+  every tick of a crab led far from its spawn failed with Null. The live
+  NPC tick binds `setPauseTicks` itself (`GameWorld.getTicks() + ticks` on
+  the start-up handler, super::npcs): the start-up store answers no ticks.
 
 ## Evidence, and what it does not show
 
