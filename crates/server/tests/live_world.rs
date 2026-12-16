@@ -135,6 +135,8 @@ struct Client {
     ground: ground::State,
     /// Containers by id (93 inventory, 94 equipment): slot -> (id, amount).
     containers: HashMap<i32, std::collections::BTreeMap<i32, (i32, i32)>>,
+    /// Containers by id: the frame number of the last update of each.
+    container_frames: HashMap<i32, usize>,
     /// Skill packets: skill -> (level, experience), the last of each.
     skills: HashMap<i32, (i32, i32)>,
     /// Every skill packet in order: (frame number, skill, level).
@@ -265,6 +267,7 @@ impl Client {
                 npc_updates: 0,
                 ground: ground::State::default(),
                 containers: HashMap::new(),
+                container_frames: HashMap::new(),
                 skills: HashMap::new(),
                 skill_log: Vec::new(),
                 messages: Vec::new(),
@@ -426,6 +429,7 @@ impl Client {
                         Ok(Some(updates::ServerUpdate::InventoryFull {
                             container, items, ..
                         })) => {
+                            self.container_frames.insert(container, n);
                             let slots = self.containers.entry(container).or_default();
                             slots.clear();
                             for (slot, item) in items.iter().enumerate() {
@@ -439,6 +443,7 @@ impl Client {
                             slots,
                             ..
                         })) => {
+                            self.container_frames.insert(container, n);
                             let held = self.containers.entry(container).or_default();
                             for update in slots {
                                 if update.item.id >= 0 && update.item.amount > 0 {
@@ -5627,13 +5632,25 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|(_, p, t)| *p == (197 << 16 | child) && t == text)
     };
     // Every MTAShop.update sends the items under a new key
-    // (InterfaceContainer.index): the latest is the highest.
+    // (InterfaceContainer.index): the latest is the last received, not the
+    // highest, as the index wraps from 6999 back to 600 (the whole run's
+    // shops and exchange sets count it up).
     let stock = |c: &Client, id: i32| {
         c.containers
             .iter()
             .filter(|(_, slots)| slots.len() == 24)
-            .max_by_key(|(key, _)| **key)
+            .max_by_key(|(key, _)| c.container_frames.get(*key))
             .and_then(|(_, slots)| slots.values().find(|(i, _)| *i == id).map(|(_, a)| *a))
+    };
+    // Whether a list sent from frame `from` on held `amount` of `id`: the
+    // restock pulse (every 100 ticks, one update per slot) can follow the
+    // buy's own update at once and put the stock back to 100.
+    let stocked_since = |c: &Client, from: usize, id: i32, amount: i32| {
+        c.containers.iter().any(|(key, slots)| {
+            slots.len() == 24
+                && c.container_frames.get(key).is_some_and(|n| *n >= from)
+                && slots.values().any(|item| *item == (id, amount))
+        })
     };
     let texts = one.texts.len();
     let from = one.messages.len();
@@ -5669,9 +5686,12 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     let texts = one.texts.len();
+    let frames = one.frames.len();
     one.send(if_button(196, 197, 16, 0)).await;
     one.until_pinging(Duration::from_secs(10), "the beginner wand bought", |c| {
-        c.slot_of(93, 6908).is_some() && stock(c, 6908) == Some(99) && point(c, texts, 8, "70")
+        c.slot_of(93, 6908).is_some()
+            && stocked_since(c, frames, 6908, 99)
+            && point(c, texts, 8, "70")
     })
     .await;
     eprintln!("mtashop bought a beginner wand");
