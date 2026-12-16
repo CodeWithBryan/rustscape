@@ -283,6 +283,18 @@ pub(super) async fn warriors_guild_scenario(
         "{:?}",
         &one.messages[messages..]
     );
+    // The throw's pulse unlocks the player only on its last run, with the
+    // shot dropped east of the thrower: a fumble's message comes a few
+    // ticks before it, and a click while still locked is lost.
+    // (The test client files ground items under the plane of its last
+    // rebuild, not the teleport's.)
+    let from = [one.position()[0], one.position()[1], one.ground.plane];
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the thrown shot on the ground",
+        |c| ground_with(c, 8858, from, 13).is_some(),
+    )
+    .await;
     eprintln!("wgone: threw the shot: {:?}", &one.messages[messages..]);
 
     // The cyclopes room: Kamfreena's dialogue the first time, then in for
