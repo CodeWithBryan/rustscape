@@ -9543,12 +9543,29 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         c.base.is_some() && !c.updates.is_empty()
     })
     .await;
-    let from = fire.messages.len();
-    fire.send(use_item_on_item(590, 0, 1511, 1)).await;
-    fire.until_pinging(Duration::from_secs(20), "the log on the ground", |c| {
-        said(c, from, "You attempt to light the logs..")
-    })
-    .await;
+    // cookmix (cookrecipes, earlier in the full run) lights its fire on
+    // this tile too, and a fire burns for minutes: until it is out
+    // FireMakingPulse refuses ("You can't light a fire here.", the log kept),
+    // so the use is repeated until a log goes down.
+    let refused = "You can't light a fire here.";
+    let end = Instant::now() + Duration::from_secs(180);
+    let from = loop {
+        let from = fire.messages.len();
+        fire.send(use_item_on_item(590, 0, 1511, 1)).await;
+        fire.until_pinging(Duration::from_secs(20), "the log on the ground", |c| {
+            said(c, from, "You attempt to light the logs..") || said(c, from, refused)
+        })
+        .await;
+        if !said(&fire, from, refused) {
+            break from;
+        }
+        assert!(
+            Instant::now() < end,
+            "firelog: the tile's earlier fire never went out"
+        );
+        eprintln!("firelog: an earlier fire still burns on {start:?}; again in 5 s");
+        fire.pump(Duration::from_secs(5)).await;
+    };
     assert_eq!(held(&fire, 1511), 1, "one log left the inventory");
     fire.until_pinging(Duration::from_secs(30), "the fire", |c| {
         said(c, from, "The fire catches and the logs begin to burn.")
