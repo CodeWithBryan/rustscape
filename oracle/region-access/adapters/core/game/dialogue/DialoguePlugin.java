@@ -22,6 +22,19 @@ public abstract class DialoguePlugin implements Plugin<Player> {
     public abstract boolean open(Object... args);
     public abstract DialoguePlugin newInstance(Player player);
     public abstract int[] getIds();
+    /** The original's body: DialogueInterpreter.add under each id. */
+    public void init() {
+        for (int id : getIds()) {
+            DialogueInterpreter.add(id, this);
+        }
+    }
+    /** The original's body (RugMerchantDialogue's npc(..)). */
+    public Component npc(final String... messages) {
+        if (npc == null) {
+            return interpreter.sendDialogues(getIds()[0], getIds()[0] > 8591 ? FacialExpression.OLD_NORMAL : FacialExpression.FRIENDLY, messages);
+        }
+        return interpreter.sendDialogues(npc, npc.getId() > 8591 ? FacialExpression.OLD_NORMAL : FacialExpression.FRIENDLY, messages);
+    }
     /** interpreter.close(), recorded. */
     public void end() { oracle.W.emit("end"); }
     /** The chatbox closed and 137 opened, finished: recorded. */

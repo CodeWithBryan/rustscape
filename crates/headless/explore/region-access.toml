@@ -34,3 +34,31 @@ npc = 838
 at = [3304, 3119, 0]
 label = "no pass"
 reach = ["You need a Shantay pass to get through this gate."]
+
+# RugMerchantDialogue (2291-2294, 2296, 2298, 3020), docs/region-access.md:
+# the talk, the destinations, the fare, and the carpet's take-off.
+[[target]]
+npc = 2291
+label = "fare"
+inventory = [[0, 995, 200]]
+reach = ["Greetings, desert traveller.", "North Pollnivneach"]
+gains = [[995, -200]]
+
+[[target]]
+npc = 2291
+label = "no fare"
+reach = ["A travel on one of my rugs costs 200 gold"]
+
+[[target]]
+npc = 3020
+label = "fare"
+inventory = [[0, 995, 200]]
+reach = ["Nardah", "Sophanem"]
+gains = [[995, -200]]
+
+[[target]]
+npc = 2292
+label = "fare"
+inventory = [[0, 995, 200]]
+reach = ["Greetings, desert traveller."]
+gains = [[995, -200]]

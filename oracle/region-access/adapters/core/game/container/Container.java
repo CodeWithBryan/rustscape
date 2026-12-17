@@ -2,7 +2,7 @@ package core.game.container;
 import core.game.node.item.Item;
 import oracle.W;
 /** Adapter: the inventory over the case's declared items (id to amount); every call recorded. */
-public final class Container {
+public class Container {
     public boolean contains(int id, int amount) { W.emit("contains", id, amount); return W.amount(id) >= amount; }
     public boolean containsItem(Item item) { W.emit("containsItem", item.getId(), item.getAmount()); return W.amount(item.getId()) >= item.getAmount(); }
     public boolean remove(Item item) {

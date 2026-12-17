@@ -727,6 +727,10 @@ impl repository::Host<P> for Live {
         // (super::items::sorceress_garden).
         self.garden_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
+        // RugDestination.travel's "magic-carpet" listener
+        // (super::items::region_access).
+        self.carpet_logout_listener(p)
+            .map_err(repository::Error::Exception)?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1935,6 +1939,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.magic_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // WallBeastNTrigger's transformNpc restore (super::wall_beast).
+            if let Some(result) = self.wall_beast_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // The pulses of the install round after the dragons (super::round).
             if let Some(result) = self.round_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -2190,6 +2198,10 @@ impl driver::Host<P> for Live {
             }
             // The Mage Arena's world pulses (super::items::mage_arena).
             if let Some(result) = self.mage_arena_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Pest Control's world pulses (super::items::pest_control_game).
+            if let Some(result) = self.pc_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ZogreFletchingListeners' runTask (super::items::fletching_zogre).

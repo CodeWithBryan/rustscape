@@ -141,6 +141,9 @@ pub enum Queued {
     /// PyreSiteListener's ritual, by its id in `round.pyre`
     /// (super::items::pyre_site).
     PyreSite(u64),
+    /// WallBeastNTrigger's two lambdas (super::wall_beast): the hole's runs
+    /// on the NPC's own script queue.
+    WallBeast(crate::world::wall_beast::Script<super::P>),
 }
 impl NativeObject for Queued {}
 
@@ -466,7 +469,12 @@ impl Live {
         function: &Function,
         arguments: Arguments<NodeHandle>,
     ) -> scripts::Result<bool> {
-        if !self.inner.players.contains_key(&owner.node) {
+        // The hole's lambda (super::wall_beast) is the one NPC script.
+        let npc_script = matches!(
+            function.value::<Queued>().as_deref(),
+            Some(Queued::WallBeast(_))
+        );
+        if !npc_script && !self.inner.players.contains_key(&owner.node) {
             return Err(refused(
                 "a content script of an entity that is not a player",
             ));
@@ -539,11 +547,29 @@ impl Live {
                 Some(Queued::Ectophial(item)) => self.ectophial_queued(&p, item, stage),
                 Some(Queued::AllFiredUp(script)) => self.all_fired_up_queued(&p, *script, stage),
                 Some(Queued::PyreSite(id)) => self.pyre_site_queued(&p, *id, stage),
+                Some(Queued::WallBeast(script)) => self.wall_beast_queued(script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
         };
         self.inner.drain(&p);
+        result
+    }
+
+    /// `Entity.tick`'s `scripts.preMovement()` of an NPC (the wall beast
+    /// holes' queue, super::wall_beast), with the whole world behind the
+    /// script bodies as a player's tick has.
+    pub fn npc_script_phase(&mut self, owner: &NodeHandle) -> scripts::Result<()> {
+        let spare = self.spare_state.take().unwrap_or_default();
+        let mut state = std::mem::replace(&mut self.inner.state, spare);
+        let mut host = ScriptHost {
+            live: self,
+            lines: Vec::new(),
+        };
+        let result = script_runtime::phase(&mut state, &mut host, owner, player_walk::Scripts::Pre);
+        let lines = host.lines;
+        self.spare_state = Some(std::mem::replace(&mut self.inner.state, state));
+        self.after_walk(lines);
         result
     }
 

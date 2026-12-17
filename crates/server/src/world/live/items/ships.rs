@@ -88,7 +88,7 @@ pub struct Sail<'a> {
 }
 
 impl Sail<'_> {
-    fn new(live: &mut Live, p: P) -> Sail<'_> {
+    pub fn new(live: &mut Live, p: P) -> Sail<'_> {
         Sail {
             live,
             p,

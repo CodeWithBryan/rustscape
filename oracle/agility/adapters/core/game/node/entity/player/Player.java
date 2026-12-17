@@ -56,6 +56,12 @@ public class Player extends core.game.node.entity.Entity {
             oracle.W.emit("inventory_contains_item", item.getId(), item.getAmount());
             return oracle.W.tickets() >= item.getAmount();
         }
+        // freeSlots(): recorded, the case's "free" (else 28).
+        public int freeSlots() {
+            oracle.W.emit("free_slots");
+            Object free = oracle.W.state.get("free");
+            return free == null ? 28 : ((Number) free).intValue();
+        }
         public boolean remove(core.game.node.item.Item item) {
             oracle.W.emit("inventory_remove", item.getId(), item.getAmount());
             return !Boolean.FALSE.equals(oracle.W.state.get("remove"));
@@ -112,6 +118,8 @@ public class Player extends core.game.node.entity.Entity {
     }
     // Player.sendMessage is sendMessages(message): the packet dispatch's, recorded.
     public void sendMessage(String message) { dispatch.sendMessage(message); }
+    // Player.sendMessages is the packet dispatch's.
+    public void sendMessages(String... messages) { dispatch.sendMessages(messages); }
     public void debug(String text) { oracle.W.emit("debug", text); }
     /** The quest repository's isComplete, answered from the case's "quests". */
     public final class Quests {

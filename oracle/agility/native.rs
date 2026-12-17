@@ -20,10 +20,12 @@ use rs09_server::world::agility_pyramid::{
 };
 use rs09_server::world::agility_shortcuts::{self as sc, Shortcut, ShortcutHost, ShortcutPulse};
 use rs09_server::world::agility_werewolf::{self as ww, Attr, HintTarget};
+use rs09_server::world::brimhaven_dungeon::{self as bd, DungeonPulse};
 use rs09_server::world::drop_tables::random::ThreadLocalRandom;
 use rs09_server::world::force_movement::{
     self as fm, AnimationHandle, Direction, ForceMoveCtx, Location, Node, Priority, Statics,
 };
+use rs09_server::world::yanille_dungeon as ya;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
 
@@ -64,6 +66,8 @@ enum Kept {
     Pyramid(PyramidPulse),
     /// One of the Brimhaven arena's anonymous Pulses.
     Brim(BrimPulse),
+    /// One of BrimhavenUtils' anonymous Pulses.
+    Dungeon(DungeonPulse),
 }
 
 pub struct World {
@@ -124,6 +128,11 @@ pub struct World {
     tlr: ThreadLocalRandom,
     /// RandomFunction.random(double, double)'s answers given so far.
     drawn: usize,
+    /// BrimhavenDungeonListeners' handlers by "TYPE:id:option".
+    bd_listeners: BTreeMap<String, bd::Handler>,
+    ya_listeners: BTreeMap<String, ya::Handler>,
+    /// The case's Boolean "store" values (the player's), until removed.
+    flags: HashMap<String, bool>,
 }
 
 /// The nodes of the NPCs a case makes.
@@ -242,6 +251,7 @@ impl World {
                     }
                     Kept::Shortcut(p) => json!([p.class(), p.delay()]),
                     Kept::Brim(p) => json!([p.class(), p.delay()]),
+                    Kept::Dungeon(p) => json!([p.class(), p.delay()]),
                     Kept::Pyramid(p) => match p.counter() {
                         Some(c) => json!([p.class(), p.delay(), c]),
                         None => json!([p.class(), p.delay()]),
@@ -825,6 +835,50 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 json!(result?)
             }
         },
+        "listener_define" if op["class"] == ya::CLASS => {
+            w.ya_listeners.clear();
+            ya::define_listeners(w)?;
+            Value::Null
+        }
+        "listener_on" if !w.ya_listeners.is_empty() => {
+            let key = format!("SCENERY:{}:{}", n(op, "id"), text(op, "option").unwrap());
+            let Some(handler) = w.ya_listeners.get(&key).copied() else {
+                return Ok(json!("none"));
+            };
+            let target = ya::Target {
+                id: n(op, "id"),
+                location: place(&op["loc"]).unwrap(),
+                rotation: n(op, "rot"),
+            };
+            json!(ya::handle(w, handler, target)?)
+        }
+        "listener_define" if op["class"] == bd::CLASS => {
+            w.bd_listeners.clear();
+            bd::define_listeners(w)?;
+            Value::Null
+        }
+        "listener_on" if !w.bd_listeners.is_empty() => {
+            let kind = op["type"].as_str().unwrap_or("SCENERY");
+            let key = format!("{kind}:{}:{}", n(op, "id"), text(op, "option").unwrap());
+            let Some(handler) = w.bd_listeners.get(&key).copied() else {
+                return Ok(json!("none"));
+            };
+            let target = if kind == "NPC" {
+                let k = n(op, "npc") as usize;
+                bd::Target::Npc(
+                    (k < w.ww_npcs.len())
+                        .then_some(NPC_BASE + k)
+                        .ok_or(Error::Null)?,
+                )
+            } else {
+                bd::Target::Scenery {
+                    id: n(op, "id"),
+                    location: place(&op["loc"]).unwrap(),
+                    rotation: n(op, "rot"),
+                }
+            };
+            json!(bd::handle(w, handler, target)?)
+        }
         "listener_define" if op["class"] == ww::COURSE_CLASS => {
             w.ww_listeners.clear();
             ww::define_listeners(w, ww::Class::Course)?;
@@ -1118,6 +1172,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                     w.kept[k] = Kept::Brim(p);
                     json!(done?)
                 }
+                Kept::Dungeon(mut p) => {
+                    let done = bd::pulse(w, &mut p);
+                    w.kept[k] = Kept::Dungeon(p);
+                    json!(done?)
+                }
             }
         }
         "stop" => {
@@ -1130,6 +1189,7 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 Kept::Pulse(_) | Kept::Shortcut(_) | Kept::Pyramid(_) | Kept::Brim(_) => {}
                 Kept::Movement(m) => ag::movement_stop(w, &m)?,
                 Kept::Plain(m) => fm::stop(&mut Fm(w), &m).map_err(Error::from)?,
+                Kept::Dungeon(p) => bd::stop(w, &p)?,
             }
             Value::Null
         }
@@ -1545,6 +1605,9 @@ pub fn replay(case: &Value) -> Value {
         behavior: ww::Behavior::default(),
         tlr: ThreadLocalRandom::new(0),
         drawn: 0,
+        bd_listeners: BTreeMap::new(),
+        ya_listeners: BTreeMap::new(),
+        flags: HashMap::new(),
     };
     if let Some(seed) = w.state.get("tlrSeed").and_then(Value::as_i64) {
         w.tlr = ThreadLocalRandom::new(seed);
@@ -1562,6 +1625,10 @@ pub fn replay(case: &Value) -> Value {
     }
     if let Some(store) = w.state.get("store").and_then(Value::as_object).cloned() {
         for (k, v) in store {
+            if let Some(flag) = v.as_bool() {
+                w.flags.insert(k, flag);
+                continue;
+            }
             w.store
                 .insert((PLAYER, k), Attr::Int(v.as_i64().unwrap() as i32));
         }
@@ -2365,6 +2432,9 @@ impl ww::Host for World {
         let row = json!(["api_remove_attribute", self.label(entity), key]);
         self.emit(row);
         self.store.remove(&(entity, key.to_string()));
+        if entity == PLAYER {
+            self.flags.remove(key);
+        }
         Ok(())
     }
     fn animate_scenery(&mut self, scenery: Scenery, id: i32) -> Result<()> {
@@ -2410,5 +2480,120 @@ impl ww::Host for World {
             .get(id.to_string())
             .and_then(Value::as_i64)
             .map_or(1, |v| v as i32))
+    }
+}
+
+impl bd::Host for World {
+    fn bd_listen(&mut self, r: &bd::Registration) -> Result<()> {
+        let options: Vec<&str> = r.options.to_vec();
+        self.emit(json!([
+            "listen",
+            if r.single { "on" } else { "on_ids" },
+            bd::CLASS,
+            r.kind.name(),
+            r.ids,
+            options,
+            r.handler.lambda()
+        ]));
+        for id in r.ids {
+            for o in r.options {
+                let key = format!("{}:{id}:{}", r.kind.name(), o.to_lowercase());
+                self.bd_listeners.insert(key, r.handler);
+            }
+        }
+        Ok(())
+    }
+    fn attribute_flag(&mut self, key: &str, default: bool) -> Result<bool> {
+        self.emit(json!(["api_attribute", "p", key]));
+        Ok(self.flags.get(key).copied().unwrap_or(default))
+    }
+    fn remove_flag(&mut self, key: &str) -> Result<()> {
+        ww::Host::api_remove_attribute(self, PLAYER, key)
+    }
+    fn diary_all_complete(&mut self, kind: usize) -> Result<bool> {
+        self.emit(json!(["diary_all", kind]));
+        Ok(self.state.get("diary_all") == Some(&json!(true)))
+    }
+    fn bd_climb(&mut self, animation: Option<i32>, destination: Location) -> Result<()> {
+        let anim = animation.map_or(Value::Null, |a| json!([a, "MID"]));
+        self.emit(json!(["climb", anim, destination, []]));
+        Ok(())
+    }
+    fn open_npc_dialogue(&mut self, id: i32, npc: Node, stage: i32) -> Result<()> {
+        let row = json!(["open_dialogue_args", id, [self.label(npc), stage]]);
+        self.emit(row);
+        Ok(())
+    }
+    fn submit_dungeon_pulse(&mut self, pulse: DungeonPulse) -> Result<()> {
+        let k = self.keep(Kept::Dungeon(pulse));
+        self.emit(json!(["submit", k]));
+        Ok(())
+    }
+    fn run_dungeon_pulse(&mut self, pulse: DungeonPulse) -> Result<()> {
+        let k = self.keep(Kept::Dungeon(pulse));
+        self.emit(json!(["run_pulse", k, "STANDARD"]));
+        Ok(())
+    }
+    fn hatchet(&mut self) -> Result<Option<i32>> {
+        self.emit(json!(["hatchet"]));
+        Ok(self
+            .state
+            .get("hatchet")
+            .and_then(Value::as_i64)
+            .map(|a| a as i32))
+    }
+    fn replace_for(
+        &mut self,
+        id: i32,
+        location: Location,
+        rotation: i32,
+        to: i32,
+        ticks: i32,
+    ) -> Result<bool> {
+        self.emit(json!([
+            "replace", id, location, to, rotation, 10, location, ticks
+        ]));
+        Ok(true)
+    }
+}
+
+impl ya::Host for World {
+    fn ya_listen(&mut self, r: &ya::Registration) -> Result<()> {
+        let options: Vec<&str> = r.options.to_vec();
+        self.emit(json!([
+            "listen",
+            if r.single { "on" } else { "on_ids" },
+            ya::CLASS,
+            "SCENERY",
+            r.ids,
+            options,
+            r.handler.lambda()
+        ]));
+        for id in r.ids {
+            for o in r.options {
+                let key = format!("SCENERY:{id}:{}", o.to_lowercase());
+                self.ya_listeners.insert(key, r.handler);
+            }
+        }
+        Ok(())
+    }
+    fn ya_zone(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn free_slots(&mut self) -> Result<i32> {
+        self.emit(json!(["free_slots"]));
+        Ok(self
+            .state
+            .get("free")
+            .and_then(Value::as_i64)
+            .map_or(28, |v| v as i32))
+    }
+    fn poison_self(&mut self, severity: i32) -> Result<()> {
+        self.emit(json!(["apply_poison", "p", "p", severity]));
+        Ok(())
+    }
+    fn add_item_or_drop(&mut self, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["add_item_or_drop", id, amount]));
+        Ok(())
     }
 }

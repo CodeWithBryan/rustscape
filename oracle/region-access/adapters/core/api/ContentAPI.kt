@@ -30,8 +30,11 @@ fun <T> removeItem(player: core.game.node.entity.player.Player, item: T, contain
         is Int -> core.game.node.item.Item(item)
         else -> throw IllegalStateException("Invalid value passed for item")
     }
-    if (container != Container.INVENTORY) throw IllegalStateException("container not covered")
-    return player.inventory.remove(it)
+    return when (container) {
+        Container.INVENTORY -> player.inventory.remove(it)
+        Container.EQUIPMENT -> player.equipment.remove(it)
+        else -> throw IllegalStateException("container not covered")
+    }
 }
 
 /** Adapter: ContentAPI's inInventory body. */
@@ -69,4 +72,27 @@ fun handleDoor(entity: Entity, door: Scenery) {
 fun hasRequirement(player: core.game.node.entity.player.Player, quest: content.data.Quests, message: Boolean = true): Boolean {
     W.emit("hasRequirement", quest.name, message)
     return W.flag("requirement")
+}
+
+/** Adapter: recorded (the varp map and its packet are the variables port's). */
+@JvmOverloads
+fun setVarp(player: core.game.node.entity.player.Player, varpIndex: Int, value: Int, save: Boolean = false) {
+    W.emit("setVarp", varpIndex, value, save)
+}
+
+/** Adapter: recorded (the music packet is not covered). */
+fun playJingle(player: core.game.node.entity.player.Player, jingleId: Int) {
+    W.emit("playJingle", jingleId)
+}
+
+/** Adapter: recorded with its key; the handler is kept for the driver's logout op. */
+fun registerLogoutListener(player: core.game.node.entity.player.Player, key: String, handler: (p: core.game.node.entity.player.Player) -> Unit) {
+    W.emit("registerLogoutListener", key)
+    W.logoutListeners[key] = handler
+}
+
+/** Adapter: recorded with its key. */
+fun clearLogoutListener(player: core.game.node.entity.player.Player, key: String) {
+    W.emit("clearLogoutListener", key)
+    W.logoutListeners.remove(key)
 }

@@ -122,8 +122,7 @@ async fn refuel(one: &mut Client, n: usize) {
 /// Starts `start` until `done`, repairing `parts` whenever one breaks.
 /// With `stove`, a cold stove (9085: its coke burnt out while the parts
 /// were repaired, and a cold stove heats nothing) is refuelled first. A
-/// start that brings neither `done` nor a breakage in 90 seconds is
-/// started again.
+/// start that brings neither `done` nor a breakage in 90 seconds fails.
 async fn work(
     one: &mut Client,
     what: &str,
@@ -148,8 +147,8 @@ async fn work(
             return;
         }
         if broken(one, parts).is_none() {
-            eprintln!(
-                "bfone: {what}: neither done nor a breakage in 90 s at {:?} (stove {:?}); again",
+            panic!(
+                "bfone: timed out waiting for {what}: neither done nor a breakage in 90 s at {:?} (stove {:?})",
                 one.position(),
                 loc_at(one, STOVE, 9085)
             );

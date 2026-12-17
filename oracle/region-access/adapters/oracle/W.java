@@ -40,6 +40,27 @@ public final class W {
         registrations.add(row);
         listeners.add(handler);
     }
+    /** The plugins ClassScanner.definePlugin defined (RugMerchantDialogue's RugMerchantPlugin). */
+    public static final List<Object> defined = new ArrayList<>();
+    /** registerLogoutListener's handlers by key. */
+    public static final java.util.Map<String, kotlin.jvm.functions.Function1<core.game.node.entity.player.Player, kotlin.Unit>> logoutListeners = new java.util.HashMap<>();
+    /** The declared game tick (0 when the case names none). */
+    public static int ticks() {
+        Object v = state.get("ticks");
+        return v == null ? 0 : ((Number) v).intValue();
+    }
+    /** The declared equipment (slot to id). */
+    public static Integer equipped(int slot) {
+        JSONObject e = (JSONObject) state.get("equipment");
+        Object v = e == null ? null : e.get(String.valueOf(slot));
+        return v == null ? null : ((Number) v).intValue();
+    }
+    @SuppressWarnings("unchecked")
+    public static void equip(int slot, Integer id) {
+        JSONObject e = (JSONObject) state.get("equipment");
+        if (e == null) { e = new JSONObject(); state.put("equipment", e); }
+        if (id == null) e.remove(String.valueOf(slot)); else e.put(String.valueOf(slot), (long) id);
+    }
     public static JSONObject state;
     public static JSONArray trace;
 

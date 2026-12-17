@@ -10,5 +10,6 @@ public abstract class Entity extends Node {
     private final PulseManager pulseManager = new PulseManager();
     public ActionLocks getLocks() { return locks; }
     public PulseManager getPulseManager() { return pulseManager; }
+    public boolean animate(core.game.world.update.flag.context.Animation animation) { W.emit("animate", animation.getId()); return true; }
     public boolean faceLocation(Location location) { W.emit("faceLocation", W.tile(location)); return true; }
 }
