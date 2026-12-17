@@ -30245,6 +30245,25 @@ async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     let saved = players.join("abyssman.json");
     let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
     save["core_data"]["location"] = Value::String("3052,4854,0".into());
+    // The teleport rotated the obstacles to its random spot on the ring
+    // (AbyssPlugin.rotateObstacles: varbit 625, saved, in varp 491), so the
+    // obstacle 7149 here could be a boil or tendrils (full run 18: "You
+    // don't have a tinderbox to burn it."). Varp 491 goes back to its value
+    // before the teleport (none: 0), where 7149 at 3049,4849 is the gap.
+    // (PlayerSaver writes core_data.varp; the legacy varps key too.)
+    let mut rotated = vec![];
+    for pointer in ["/core_data/varp", "/varps"] {
+        if let Some(varps) = save.pointer_mut(pointer).and_then(Value::as_array_mut) {
+            rotated.extend(
+                varps
+                    .iter()
+                    .filter(|v| v["index"].as_str() == Some("491"))
+                    .cloned(),
+            );
+            varps.retain(|v| v["index"].as_str() != Some("491"));
+        }
+    }
+    eprintln!("abyssman: the teleport's saved obstacle rotation {rotated:?} reset");
     std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
     let mut man = enter(address, "abyssman").await;
     for _ in 0..10 {
