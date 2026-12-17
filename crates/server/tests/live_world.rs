@@ -7329,8 +7329,8 @@ async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path
 
 /// The mutual chase (the circling report): `chaseone` (the aggression
 /// scenario's save with `allow_admin_aggression`) is attacked by a giant rat
-/// (86, aggressive, attack speed 4), walks four tiles away, then attacks the
-/// nearest giant rat back, so each chases the other. A hit mark on either
+/// (86, aggressive, attack speed 4), walks four tiles away, then attacks
+/// that rat back (the one facing it), so each chases the other. A hit mark on either
 /// side must follow within `d + 4 + 4` ticks of the click, `d` the Chebyshev
 /// distance then: the rat walks a tile a tick and is in reach within `d`
 /// ticks while the original's wait rule holds the player still, its next
@@ -7366,7 +7366,9 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
             .filter(|f| matches!(f, players::Field::Hit { .. }))
             .count()
     };
-    for round in 0..3 {
+    let mut round = 0;
+    let mut homeward = 0;
+    while round < 3 {
         // A rat attacks.
         let before = self_hits(&one);
         one.until_pinging(Duration::from_secs(90), "a rat hitting chaseone", |c| {
@@ -7379,27 +7381,79 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
         one.send(actions::worldspace_walk(p[0] + dx, p[1], false))
             .await;
         one.pump(Duration::from_millis(2400)).await;
-        // Attack the nearest giant rat back.
+        // Attack the rat that fights chaseone back. Outside a multiway zone
+        // MapZone.checkMulti refuses any other ("You're already under
+        // attack!" while the attacker's combat-time runs, "Someone else is
+        // already fighting this." for a rat in another character's fight):
+        // the nearest rat is not always the attacker (another can wander
+        // closer). The attacker is the rat whose latest face-entity mask
+        // turned it to chaseone; the nearest rat only when none is seen.
         let here = one.position();
-        let (index, d) = one
-            .npcs
-            .actors
-            .iter()
-            .filter(|(_, n)| n.type_id == 86)
-            .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+        let me = one.index | 0x8000;
+        let mut faces: HashMap<usize, i32> = HashMap::new();
+        for (i, m) in &one.npc_masks {
+            if let Some(e) = m.face_entity {
+                faces.insert(*i, e);
+            }
+        }
+        let rats = || {
+            one.npcs
+                .actors
+                .iter()
+                .filter(|(_, n)| n.type_id == 86)
+                .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+        };
+        let (index, d) = rats()
+            .filter(|(i, _)| faces.get(i) == Some(&me))
             .min_by_key(|(_, d)| *d)
+            .or_else(|| rats().min_by_key(|(_, d)| *d))
             .expect("a giant rat in view");
+        let said = one.messages.len();
         one.send(frame(3, &[&la16(index as i32)])).await;
         let bound = d as usize + 4 + 4;
         let (ticks, trail) = ticks_to_hit(&mut one, index, bound, false).await;
+        let facing = faces.get(&index) == Some(&me);
+        // NPC.handleTickActions sends a rat more than 1.5 x walkRadius (16)
+        // tiles from its spawn home: movement locked, impacts disabled, and
+        // its combat pulse (victim chaseone) kept until it arrives, so the
+        // wait rule (checkAllowMovement) holds chaseone still while it
+        // walks away. The rounds' walks can take a rat from a far spawn
+        // past that; such a round is no chase and is played again once the
+        // rat's fight is over (at most three times).
+        let walked_home = facing
+            && trail.len() > 2
+            && trail.iter().all(|(p, _)| *p == trail[0].0)
+            && match (trail[0].1, trail[trail.len() - 1].1) {
+                (Some(a), Some(b)) => {
+                    let p = trail[0].0;
+                    let far = |t: [i32; 2]| (t[0] - p[0]).abs().max((t[1] - p[1]).abs());
+                    far(b) > far(a).max(1)
+                }
+                _ => false,
+            };
         let Some(ticks) = ticks else {
+            if walked_home && homeward < 3 {
+                homeward += 1;
+                eprintln!(
+                    "chaseone: round {round}: rat {index}, fighting chaseone, walked away from it (its return to spawn); round played again: {trail:?}"
+                );
+                let mut ping = Instant::now();
+                let end = Instant::now() + Duration::from_secs(12);
+                while Instant::now() < end {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                continue;
+            }
             panic!(
-                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off; (player, rat) each tick: {trail:?}"
+                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off (facing chaseone: {facing}); (player, rat) each tick: {trail:?}; messages: {:?}",
+                &one.messages[said..]
             );
         };
         eprintln!(
-            "chaseone: round {round}: rat {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+            "chaseone: round {round}: rat {index} {d} tiles away (facing chaseone: {facing}), first hit after {ticks} ticks (bound {bound}): {trail:?}"
         );
+        round += 1;
     }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
