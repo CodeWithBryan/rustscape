@@ -46,7 +46,7 @@ these bodies is a `Host` method, made in the original's order.
 
 - Game library: run `cargo xtask pest-control-oracle --check` (JDK 11)
   and `cargo test -p rs09-server --test all suite::pest_control::`.
-  Preserve the 42 cases. Keep the original's quirks: the waiting queue is
+  Preserve the 43 cases. Keep the original's quirks: the waiting queue is
   a `java.util.PriorityQueue` (heap order is the order of every loop over
   it); `VoidSealPlugin` compares `Location.getRegionId()` (the copy's own
   id inside a game) with 10536, so the seal only works on the static
@@ -54,7 +54,13 @@ these bodies is a `Host` method, made in the original's order.
   copied id); `PCPortalNPC.brawlers` is never filled, so case 6 always
   spawns brawlers; `end` pays only the players in the copy's chunks;
   `removePortalShield` with an index outside 0..3 sends a null message;
-  the ravager's and splatter's blows read `Scenery` equality by value.
+  the ravager's and splatter's blows read `Scenery` equality by value;
+  `onImpact` reads the state's hits for the zeal after `super.onImpact`
+  (`Host::super_on_impact` answers them; a dead victim's are neutralised
+  there; case "impact read after super").
+- `World::npc_index` keeps the class lookup O(1): the live host asks it
+  for every NPC it ticks, impacts or kills, whatever the number of games
+  run. Add NPCs only through `npcs::construct`.
 - Live binding (`live/items/pest_control_game.rs`): run live_world
   `pestcontrol` (opt-in, `RS09_LIVE_SCENARIOS=pestcontrol`) and
   `pcrewards`. Keep a refusal or skip for each part above that is not
@@ -80,7 +86,7 @@ these bodies is a `Host` method, made in the original's order.
 
 ## Evidence, and what it does not show
 
-- `fixtures/pest-control/oracle.jsonl` (42 cases) is recorded by
+- `fixtures/pest-control/oracle.jsonl` (43 cases) is recorded by
   `oracle/pest-control/generate.py` (`cargo xtask pest-control-oracle`):
   the classes above compiled unchanged with javac (JDK 11), with
   Direction, MapDistance, Point and ClipMaskSupplier, over the recording

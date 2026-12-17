@@ -69,6 +69,8 @@ struct Rec {
     draws: [usize; 4],
     bots: [bool; 2],
     trace: Vec<Value>,
+    /// The hits `super.onImpact` leaves in the state (the op's `superHits`).
+    super_hits: Option<(i32, i32)>,
 }
 
 const BOATS: [&str; 3] = [
@@ -153,6 +155,7 @@ impl Rec {
             registered: HashSet::new(),
             draws: [0; 4],
             trace: Vec::new(),
+            super_hits: None,
         };
         if let Some(b) = r.state.get("blocked").and_then(Value::as_array) {
             r.blocked = b.iter().map(loc_of).collect();
@@ -1063,9 +1066,13 @@ impl Host for Rec {
         self.emit(json!(["superTick", Self::nh(*n)]));
         Ok(())
     }
-    fn super_on_impact(&mut self, n: &usize) -> Result<()> {
+    fn super_on_impact(
+        &mut self,
+        n: &usize,
+        hits: Option<(i32, i32)>,
+    ) -> Result<Option<(i32, i32)>> {
         self.emit(json!(["superImpact", Self::nh(*n)]));
-        Ok(())
+        Ok(hits.and(self.super_hits).or(hits))
     }
     fn super_finalize_death(&mut self, n: &usize) -> Result<()> {
         self.emit(json!(["superFinalize", Self::nh(*n)]));
@@ -1334,11 +1341,16 @@ impl Rec {
                 let hits = op["hits"]
                     .as_array()
                     .map(|a| (a[0].as_i64().unwrap() as i32, a[1].as_i64().unwrap() as i32));
-                if self.class(n).is_some() {
-                    npcs::on_impact(self, &n, by.as_ref(), hits)?;
+                self.super_hits = op["superHits"]
+                    .as_array()
+                    .map(|a| (a[0].as_i64().unwrap() as i32, a[1].as_i64().unwrap() as i32));
+                let done = if self.class(n).is_some() {
+                    npcs::on_impact(self, &n, by.as_ref(), hits)
                 } else {
-                    self.super_on_impact(&n)?;
-                }
+                    self.super_on_impact(&n, hits).map(drop)
+                };
+                self.super_hits = None;
+                done?;
                 Value::Null
             }
             "finalize" => {

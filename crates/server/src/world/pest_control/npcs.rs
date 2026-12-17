@@ -95,11 +95,9 @@ impl<N, O> Fields<N, O> {
 
 /// The NPC's fields, if it was constructed as one of the package's classes.
 pub fn fields<'a, H: Host>(h: &'a mut H, n: &H::N) -> Option<&'a mut Fields<H::N, H::O>> {
-    h.world()
-        .npcs
-        .iter_mut()
-        .find(|(m, _)| m == n)
-        .map(|(_, f)| f)
+    let world = h.world();
+    let at = *world.npc_index.get(n)?;
+    world.npcs.get_mut(at).map(|(_, f)| f)
 }
 
 fn f<'a, H: Host>(h: &'a mut H, n: &H::N) -> Result<&'a mut Fields<H::N, H::O>> {
@@ -108,7 +106,9 @@ fn f<'a, H: Host>(h: &'a mut H, n: &H::N) -> Result<&'a mut Fields<H::N, H::O>> 
 
 /// `construct(id, location)`: the new NPC's fields.
 pub fn construct<H: Host>(h: &mut H, n: &H::N, class: Class) {
-    h.world().npcs.push((n.clone(), Fields::new(class)));
+    let world = h.world();
+    world.npc_index.insert(n.clone(), world.npcs.len());
+    world.npcs.push((n.clone(), Fields::new(class)));
 }
 
 /// The class of an NPC the package constructed.
@@ -343,7 +343,8 @@ pub fn on_impact<H: Host>(
     if matches!(class, Class::Portal | Class::Squire) {
         f(h, n)?.update_lifepoints = true;
     }
-    h.super_on_impact(n)?;
+    // The state is read after `super.onImpact`, as the original does.
+    let hits = h.super_on_impact(n, hits)?;
     if class == Class::Squire {
         return Ok(());
     }

@@ -179,7 +179,13 @@ public final class Oracle {
                 return null;
             case "impact": {
                 JSONArray hits = (JSONArray) op.get("hits");
-                npc(op.get("npc")).onImpact(entity(op.get("by")), hits == null ? null : new BattleState(((Number) hits.get(0)).intValue(), ((Number) hits.get(1)).intValue()));
+                JSONArray after = (JSONArray) op.get("superHits");
+                W.superHits = after == null ? null : new int[] {((Number) after.get(0)).intValue(), ((Number) after.get(1)).intValue()};
+                try {
+                    npc(op.get("npc")).onImpact(entity(op.get("by")), hits == null ? null : new BattleState(((Number) hits.get(0)).intValue(), ((Number) hits.get(1)).intValue()));
+                } finally {
+                    W.superHits = null;
+                }
                 return null;
             }
             case "finalize":

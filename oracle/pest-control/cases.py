@@ -139,6 +139,13 @@ def requests():
         dict(op="npcTick", npc="n4"), dict(op="set", entity="n4", lifepoints=30), dict(op="npcTick", npc="n4"),
         dict(op="npcTick", npc="n5"), dict(op="impact", npc="n5", by="p0", hits=[1, 1])],
         lifepoints={"6142": 200, "6143": 200, "6144": 200, "6145": 200, "3782": 200, "3785": 200}))
+    # The zeal is read from the state after super.onImpact (which neutralises a dead victim's hits).
+    add(game("impact read after super", [
+        dict(op="impact", npc="n0", by="p0", hits=[12, 3], superHits=[0, 0]),
+        dict(op="impact", npc="n4", by="p1", hits=[4, 4], superHits=[2, -1]),
+        dict(op="impact", npc="n5", by="p0", hits=[6, 0], superHits=[0, 0]),
+        dict(op="impact", npc="n0", by="p1", hits=[9, 0])],
+        lifepoints={"6142": 200, "6143": 200, "6144": 200, "6145": 200, "3782": 200, "3785": 200}))
     add(game("portal deaths", [
         dict(op="set", sessionTicks=[0, 5]), dict(op="npcTick", npc="n0"),
         dict(op="set", entity="n0", active=False), dict(op="finalize", npc="n0", killer="p0"),

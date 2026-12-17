@@ -42,7 +42,14 @@ public class NPC extends Entity {
     public NPCDefinition getDefinition() { return definition; }
     public void init() { W.emit("superInit", this); active = true; }
     public void tick() { W.emit("superTick", this); }
-    public void onImpact(Entity entity, BattleState state) { W.emit("superImpact", this); }
+    public void onImpact(Entity entity, BattleState state) {
+        W.emit("superImpact", this);
+        // The case's hits as NPC.onImpact leaves them (a dead victim's are neutralised there).
+        if (state != null && W.superHits != null) {
+            state.setEstimatedHit(W.superHits[0]);
+            state.setSecondaryHit(W.superHits[1]);
+        }
+    }
     public void finalizeDeath(Entity killer) { W.emit("superFinalize", this); }
     public void commenceDeath(Entity killer) { }
     public boolean isAttackable(Entity entity, CombatStyle style, boolean message) { return true; }

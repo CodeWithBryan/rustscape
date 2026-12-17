@@ -386,6 +386,9 @@ pub struct World<P, N, O, R> {
     pub activities: Vec<Activity<P>>,
     pub sessions: Vec<Session<N, O, R>>,
     pub npcs: Vec<(N, npcs::Fields<N, O>)>,
+    /// Each NPC's position in `npcs`: the class lookup a host makes for
+    /// every NPC it ticks costs the same however many games have run.
+    pub npc_index: std::collections::HashMap<N, usize>,
     /// `PCObjectHandler`'s fields.
     pub objects: objects::Handler,
 }
@@ -396,6 +399,7 @@ impl<P, N, O, R> Default for World<P, N, O, R> {
             activities: Vec::new(),
             sessions: Vec::new(),
             npcs: Vec::new(),
+            npc_index: std::collections::HashMap::new(),
             objects: objects::Handler::default(),
         }
     }
@@ -443,7 +447,7 @@ pub trait Host {
     /// A player.
     type P: Clone + PartialEq + std::fmt::Debug;
     /// An NPC.
-    type N: Clone + PartialEq + std::fmt::Debug;
+    type N: Clone + Eq + std::hash::Hash + std::fmt::Debug;
     /// A scenery object.
     type O: Clone + PartialEq + std::fmt::Debug;
     /// A dynamic region.
@@ -720,7 +724,14 @@ pub trait Host {
     fn apply_poison(&mut self, p: &Self::P, source: &Self::N, damage: i32) -> Result<()>;
     /// `NPC.tick()`, `NPC.onImpact`, `NPC.finalizeDeath` (`super`).
     fn super_tick(&mut self, n: &Self::N) -> Result<()>;
-    fn super_on_impact(&mut self, n: &Self::N) -> Result<()>;
+    /// `super.onImpact(entity, state)` with the state's hits before it
+    /// (`None` without a state); answers them as the state holds them after
+    /// it (a dead victim's hits are neutralised there).
+    fn super_on_impact(
+        &mut self,
+        n: &Self::N,
+        hits: Option<(i32, i32)>,
+    ) -> Result<Option<(i32, i32)>>;
     fn super_finalize_death(&mut self, n: &Self::N) -> Result<()>;
 
     // --- scenery ----------------------------------------------------------

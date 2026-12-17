@@ -36,6 +36,8 @@ public final class W {
     public static JSONArray trace = new JSONArray();
     private static int ints, bools, rolls, randomizes;
     public static int ticks;
+    /** The hits `super.onImpact` leaves in the state (the op's superHits), or null. */
+    public static int[] superHits;
     public static final List<Player> players = new ArrayList<>();
     public static final List<NPC> npcs = new ArrayList<>();
     public static final List<DynamicRegion> regions = new ArrayList<>();

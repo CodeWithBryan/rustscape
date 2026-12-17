@@ -1179,11 +1179,17 @@ impl Host for Pc<'_, '_> {
         let n = self.p(n)?;
         self.live.npc_tick_of(&n).map_err(fail)
     }
-    fn super_on_impact(&mut self, n: &usize) -> Result<()> {
+    fn super_on_impact(&mut self, n: &usize, _: Option<(i32, i32)>) -> Result<Option<(i32, i32)>> {
         let (state, attacker) = self.impact.take().ok_or(Error::Null)?;
         let n = self.p(n)?;
-        crate::world::npc_behaviour::combat::on_impact(self.live, &n, attacker.as_ref(), state)
-            .map_err(fail)
+        crate::world::npc_behaviour::combat::on_impact(
+            self.live,
+            &n,
+            attacker.as_ref(),
+            &mut *state,
+        )
+        .map_err(fail)?;
+        Ok(Some((state.estimated_hit, state.secondary_hit)))
     }
     fn super_finalize_death(&mut self, n: &usize) -> Result<()> {
         let killer = self.finalize.take().ok_or(Error::Null)?;
@@ -1911,12 +1917,7 @@ impl Live {
 
     /// Whether an NPC is one of the package's classes.
     pub fn is_pc_npc(&mut self, node: usize) -> bool {
-        self.round
-            .pest_control
-            .world
-            .npcs
-            .iter()
-            .any(|(n, _)| *n == node)
+        self.round.pest_control.world.npc_index.contains_key(&node)
     }
 
     /// The class's `tick()` from `NPC.tick()`: `Some` for the package's NPCs.
