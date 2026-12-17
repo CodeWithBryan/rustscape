@@ -149,6 +149,8 @@ struct Client {
     ground: ground::State,
     /// Containers by id (93 inventory, 94 equipment): slot -> (id, amount).
     containers: HashMap<i32, std::collections::BTreeMap<i32, (i32, i32)>>,
+    /// Containers by id: the frame number of the last update of each.
+    container_frames: HashMap<i32, usize>,
     /// Skill packets: skill -> (level, experience), the last of each.
     skills: HashMap<i32, (i32, i32)>,
     /// Every skill packet in order: (frame number, skill, level).
@@ -279,6 +281,7 @@ impl Client {
                 npc_updates: 0,
                 ground: ground::State::default(),
                 containers: HashMap::new(),
+                container_frames: HashMap::new(),
                 skills: HashMap::new(),
                 skill_log: Vec::new(),
                 messages: Vec::new(),
@@ -440,6 +443,7 @@ impl Client {
                         Ok(Some(updates::ServerUpdate::InventoryFull {
                             container, items, ..
                         })) => {
+                            self.container_frames.insert(container, n);
                             let slots = self.containers.entry(container).or_default();
                             slots.clear();
                             for (slot, item) in items.iter().enumerate() {
@@ -453,6 +457,7 @@ impl Client {
                             slots,
                             ..
                         })) => {
+                            self.container_frames.insert(container, n);
                             let held = self.containers.entry(container).or_default();
                             for update in slots {
                                 if update.item.id >= 0 && update.item.amount > 0 {
@@ -2106,6 +2111,7 @@ async fn drive(
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
                 "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
+                "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
@@ -3105,7 +3111,7 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     eprintln!("{name}: Wind Strike selected for autocast from 319");
     let shots = one.projectiles.len();
-    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    let chicken = cast_on_nearest(&mut one, &CHICKENS, 91, "chicken").await;
     assert!(
         one.projectiles[shots..]
             .iter()
@@ -3165,8 +3171,18 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     )
     .await;
     tokio::time::sleep(Duration::from_secs(2)).await;
-    // The next login restores the spell (openDefaultTabs).
-    let (code, again) = Client::login(address, name).await;
+    // The next login restores the spell (openDefaultTabs). The mage may
+    // still be in the world: a character in combat (the chicken fights
+    // back) leaves only once out of it (Player.allowRemoval), and until
+    // then the login answers 5 (already logged in).
+    let end = Instant::now() + Duration::from_secs(60);
+    let (code, again) = loop {
+        let (code, again) = Client::login(address, name).await;
+        if code != 5 || Instant::now() > end {
+            break (code, again);
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    };
     assert_eq!(code, 2, "{name}'s second login");
     let mut one = again.unwrap();
     one.until(Duration::from_secs(10), "the mage's lobby", |c| {
@@ -3180,7 +3196,7 @@ async fn autocast_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     .await;
     let left = minds(&one);
     let shots = one.projectiles.len();
-    let chicken = attack_nearest(&mut one, &CHICKENS, "chicken").await;
+    let chicken = cast_on_nearest(&mut one, &CHICKENS, 94, "chicken").await;
     assert!(
         one.projectiles[shots..]
             .iter()
@@ -5655,13 +5671,25 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
             .any(|(_, p, t)| *p == (197 << 16 | child) && t == text)
     };
     // Every MTAShop.update sends the items under a new key
-    // (InterfaceContainer.index): the latest is the highest.
+    // (InterfaceContainer.index): the latest is the last received, not the
+    // highest, as the index wraps from 6999 back to 600 (the whole run's
+    // shops and exchange sets count it up).
     let stock = |c: &Client, id: i32| {
         c.containers
             .iter()
             .filter(|(_, slots)| slots.len() == 24)
-            .max_by_key(|(key, _)| **key)
+            .max_by_key(|(key, _)| c.container_frames.get(*key))
             .and_then(|(_, slots)| slots.values().find(|(i, _)| *i == id).map(|(_, a)| *a))
+    };
+    // Whether a list sent from frame `from` on held `amount` of `id`: the
+    // restock pulse (every 100 ticks, one update per slot) can follow the
+    // buy's own update at once and put the stock back to 100.
+    let stocked_since = |c: &Client, from: usize, id: i32, amount: i32| {
+        c.containers.iter().any(|(key, slots)| {
+            slots.len() == 24
+                && c.container_frames.get(key).is_some_and(|n| *n >= from)
+                && slots.values().any(|item| *item == (id, amount))
+        })
     };
     let texts = one.texts.len();
     let from = one.messages.len();
@@ -5697,9 +5725,12 @@ async fn mta_shop_scenario(address: std::net::SocketAddr, saves: &std::path::Pat
     })
     .await;
     let texts = one.texts.len();
+    let frames = one.frames.len();
     one.send(if_button(196, 197, 16, 0)).await;
     one.until_pinging(Duration::from_secs(10), "the beginner wand bought", |c| {
-        c.slot_of(93, 6908).is_some() && stock(c, 6908) == Some(99) && point(c, texts, 8, "70")
+        c.slot_of(93, 6908).is_some()
+            && stocked_since(c, frames, 6908, 99)
+            && point(c, texts, 8, "70")
     })
     .await;
     eprintln!("mtashop bought a beginner wand");
@@ -6601,6 +6632,60 @@ async fn attack_nearest(one: &mut Client, ids: &[i32], what: &str) -> usize {
     attack_nearest_except(one, ids, &[], what).await
 }
 
+/// `attack_nearest` for a spell: the nearest of `ids` that the player's own
+/// cast reaches, a projectile `spot` toward it and then a hit mark on it.
+/// A hit mark alone is not enough: an earlier scenario's character can
+/// still be in the world, meleeing the chicken it cast on before its
+/// logout (CombatPulse goes on with the melee handler after a manual cast,
+/// and a character in combat leaves only when out of it), so its hit marks
+/// land on a chicken this player cannot attack (single-way combat).
+async fn cast_on_nearest(one: &mut Client, ids: &[i32], spot: i32, what: &str) -> usize {
+    let base = one.base.unwrap();
+    let here = one.position();
+    let mut found: Vec<(usize, [i32; 3])> = one
+        .npcs
+        .actors
+        .iter()
+        .filter(|(_, n)| ids.contains(&n.type_id))
+        .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
+        .collect();
+    found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
+    for (index, tile) in found.into_iter().take(4) {
+        eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        let (hits_from, shots_from) = (one.npc_hits.len(), one.projectiles.len());
+        let cast = |c: &Client| {
+            c.projectiles[shots_from..]
+                .iter()
+                .any(|(_, p)| p.spot == spot && p.target == index as i32 + 1)
+                && c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index)
+        };
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let end = Instant::now() + Duration::from_secs(20);
+        let mut ping = Instant::now();
+        while Instant::now() < end && !cast(one) {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        if cast(one) {
+            return index;
+        }
+        eprintln!(
+            "{}: no cast of {spot} landed on {what} {index}: projectiles {:?}, hits {:?}",
+            one.name,
+            one.projectiles[shots_from..]
+                .iter()
+                .map(|(_, p)| (p.spot, p.target))
+                .collect::<Vec<_>>(),
+            one.npc_hits[hits_from..]
+                .iter()
+                .filter(|(i, _, _)| *i == index)
+                .collect::<Vec<_>>()
+        );
+        one.send(frame(93, &[])).await;
+    }
+    panic!("{}: no cast of {spot} landed on a {what}", one.name);
+}
+
 /// `attack_nearest`, passing over the NPC indices in `skip`.
 async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], what: &str) -> usize {
     let base = one.base.unwrap();
@@ -7263,8 +7348,8 @@ async fn moving_target_scenario(address: std::net::SocketAddr, saves: &std::path
 
 /// The mutual chase (the circling report): `chaseone` (the aggression
 /// scenario's save with `allow_admin_aggression`) is attacked by a giant rat
-/// (86, aggressive, attack speed 4), walks four tiles away, then attacks the
-/// nearest giant rat back, so each chases the other. A hit mark on either
+/// (86, aggressive, attack speed 4), walks four tiles away, then attacks
+/// that rat back (the one facing it), so each chases the other. A hit mark on either
 /// side must follow within `d + 4 + 4` ticks of the click, `d` the Chebyshev
 /// distance then: the rat walks a tile a tick and is in reach within `d`
 /// ticks while the original's wait rule holds the player still, its next
@@ -7300,7 +7385,9 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
             .filter(|f| matches!(f, players::Field::Hit { .. }))
             .count()
     };
-    for round in 0..3 {
+    let mut round = 0;
+    let mut homeward = 0;
+    while round < 3 {
         // A rat attacks.
         let before = self_hits(&one);
         one.until_pinging(Duration::from_secs(90), "a rat hitting chaseone", |c| {
@@ -7313,27 +7400,79 @@ async fn mutual_chase_scenario(address: std::net::SocketAddr, saves: &std::path:
         one.send(actions::worldspace_walk(p[0] + dx, p[1], false))
             .await;
         one.pump(Duration::from_millis(2400)).await;
-        // Attack the nearest giant rat back.
+        // Attack the rat that fights chaseone back. Outside a multiway zone
+        // MapZone.checkMulti refuses any other ("You're already under
+        // attack!" while the attacker's combat-time runs, "Someone else is
+        // already fighting this." for a rat in another character's fight):
+        // the nearest rat is not always the attacker (another can wander
+        // closer). The attacker is the rat whose latest face-entity mask
+        // turned it to chaseone; the nearest rat only when none is seen.
         let here = one.position();
-        let (index, d) = one
-            .npcs
-            .actors
-            .iter()
-            .filter(|(_, n)| n.type_id == 86)
-            .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+        let me = one.index | 0x8000;
+        let mut faces: HashMap<usize, i32> = HashMap::new();
+        for (i, m) in &one.npc_masks {
+            if let Some(e) = m.face_entity {
+                faces.insert(*i, e);
+            }
+        }
+        let rats = || {
+            one.npcs
+                .actors
+                .iter()
+                .filter(|(_, n)| n.type_id == 86)
+                .map(|(i, _)| (*i, chebyshev(npc_tile(&one, *i).unwrap(), here)))
+        };
+        let (index, d) = rats()
+            .filter(|(i, _)| faces.get(i) == Some(&me))
             .min_by_key(|(_, d)| *d)
+            .or_else(|| rats().min_by_key(|(_, d)| *d))
             .expect("a giant rat in view");
+        let said = one.messages.len();
         one.send(frame(3, &[&la16(index as i32)])).await;
         let bound = d as usize + 4 + 4;
         let (ticks, trail) = ticks_to_hit(&mut one, index, bound, false).await;
+        let facing = faces.get(&index) == Some(&me);
+        // NPC.handleTickActions sends a rat more than 1.5 x walkRadius (16)
+        // tiles from its spawn home: movement locked, impacts disabled, and
+        // its combat pulse (victim chaseone) kept until it arrives, so the
+        // wait rule (checkAllowMovement) holds chaseone still while it
+        // walks away. The rounds' walks can take a rat from a far spawn
+        // past that; such a round is no chase and is played again once the
+        // rat's fight is over (at most three times).
+        let walked_home = facing
+            && trail.len() > 2
+            && trail.iter().all(|(p, _)| *p == trail[0].0)
+            && match (trail[0].1, trail[trail.len() - 1].1) {
+                (Some(a), Some(b)) => {
+                    let p = trail[0].0;
+                    let far = |t: [i32; 2]| (t[0] - p[0]).abs().max((t[1] - p[1]).abs());
+                    far(b) > far(a).max(1)
+                }
+                _ => false,
+            };
         let Some(ticks) = ticks else {
+            if walked_home && homeward < 3 {
+                homeward += 1;
+                eprintln!(
+                    "chaseone: round {round}: rat {index}, fighting chaseone, walked away from it (its return to spawn); round played again: {trail:?}"
+                );
+                let mut ping = Instant::now();
+                let end = Instant::now() + Duration::from_secs(12);
+                while Instant::now() < end {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                continue;
+            }
             panic!(
-                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off; (player, rat) each tick: {trail:?}"
+                "chaseone: round {round}: no hit within {bound} ticks of attacking rat {index} {d} tiles away after walking off (facing chaseone: {facing}); (player, rat) each tick: {trail:?}; messages: {:?}",
+                &one.messages[said..]
             );
         };
         eprintln!(
-            "chaseone: round {round}: rat {index} {d} tiles away, first hit after {ticks} ticks (bound {bound}): {trail:?}"
+            "chaseone: round {round}: rat {index} {d} tiles away (facing chaseone: {facing}), first hit after {ticks} ticks (bound {bound}): {trail:?}"
         );
+        round += 1;
     }
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
@@ -9517,12 +9656,29 @@ async fn gather_scenario(address: std::net::SocketAddr, saves: &std::path::Path)
         c.base.is_some() && !c.updates.is_empty()
     })
     .await;
-    let from = fire.messages.len();
-    fire.send(use_item_on_item(590, 0, 1511, 1)).await;
-    fire.until_pinging(Duration::from_secs(20), "the log on the ground", |c| {
-        said(c, from, "You attempt to light the logs..")
-    })
-    .await;
+    // cookmix (cookrecipes, earlier in the full run) lights its fire on
+    // this tile too, and a fire burns for minutes: until it is out
+    // FireMakingPulse refuses ("You can't light a fire here.", the log kept),
+    // so the use is repeated until a log goes down.
+    let refused = "You can't light a fire here.";
+    let end = Instant::now() + Duration::from_secs(180);
+    let from = loop {
+        let from = fire.messages.len();
+        fire.send(use_item_on_item(590, 0, 1511, 1)).await;
+        fire.until_pinging(Duration::from_secs(20), "the log on the ground", |c| {
+            said(c, from, "You attempt to light the logs..") || said(c, from, refused)
+        })
+        .await;
+        if !said(&fire, from, refused) {
+            break from;
+        }
+        assert!(
+            Instant::now() < end,
+            "firelog: the tile's earlier fire never went out"
+        );
+        eprintln!("firelog: an earlier fire still burns on {start:?}; again in 5 s");
+        fire.pump(Duration::from_secs(5)).await;
+    };
     assert_eq!(held(&fire, 1511), 1, "one log left the inventory");
     fire.until_pinging(Duration::from_secs(30), "the fire", |c| {
         said(c, from, "The fire catches and the logs begin to burn.")
@@ -12540,15 +12696,87 @@ async fn agility_more_parts(address: std::net::SocketAddr, players: &std::path::
 /// The arena's hint icon target (HintIcon 217 of a location, the last
 /// one sent).
 fn brim_hint(c: &Client) -> Option<[i32; 2]> {
-    c.frames.iter().rev().find_map(|f| {
-        let p = &f.payload;
-        (f.opcode == 217 && p.len() >= 7 && p[0] & 0x3f == 2 && p[1] > 0).then(|| {
-            [
-                i32::from(i16::from_be_bytes([p[2], p[3]])),
-                i32::from(i16::from_be_bytes([p[4], p[5]])),
-            ]
+    brim_moves(c, 0, c.frames.len()).last().map(|(_, at)| *at)
+}
+
+/// Every Brimhaven arena hint icon in `c.frames[from..upto]`, with its
+/// frame index: one for each `setDispenser`.
+fn brim_moves(c: &Client, from: usize, upto: usize) -> Vec<(usize, [i32; 2])> {
+    c.frames[from..upto]
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| {
+            let p = &f.payload;
+            (f.opcode == 217 && p.len() >= 7 && p[0] & 0x3f == 2 && p[1] > 0).then(|| {
+                (
+                    from + i,
+                    [
+                        i32::from(i16::from_be_bytes([p[2], p[3]])),
+                        i32::from(i16::from_be_bytes([p[4], p[5]])),
+                    ],
+                )
+            })
         })
-    })
+        .collect()
+}
+
+/// The tag state `BrimhavenArena` keeps per player, followed on the
+/// client: the arrow, `brim-tagcount` and `brim-tagged`, and the frames
+/// already accounted for.
+struct BrimTags {
+    hint: [i32; 2],
+    count: i32,
+    tagged: bool,
+    seen: usize,
+}
+
+impl BrimTags {
+    /// Tags the dispenser `id` at `at` and checks the arena's reply against
+    /// `arena_interact` as of that reply. The arena's pulse moves the arrow
+    /// every 100 ticks (`setDispenser`, which also drops the tag count unless
+    /// the arrow's pillar was tagged), so a move can land anywhere in the
+    /// run: the moves before the reply are replayed first, in frame order.
+    async fn tag(&mut self, run: &mut Client, id: i32, at: [i32; 2], what: &str) -> &'static str {
+        const ARROW: &str =
+            "Tag the pillar indicated by the yellow arrow to get an Agility ticket.";
+        const FIRST: &str =
+            "You get tickets by tagging more than one pillar in a row, tag the next pillar!";
+        const TICKET: &str = "You have received an Agility Arena Ticket!";
+        let from = run.messages.len();
+        run.send(scenery_option1(id, at[0], at[1])).await;
+        run.until_pinging(Duration::from_secs(20), what, |c| {
+            c.messages[from..]
+                .iter()
+                .any(|(_, m)| [ARROW, FIRST, TICKET].contains(&m.as_str()))
+        })
+        .await;
+        let (upto, reply) = run.messages[from..]
+            .iter()
+            .find(|(_, m)| [ARROW, FIRST, TICKET].contains(&m.as_str()))
+            .cloned()
+            .unwrap();
+        for (_, hint) in brim_moves(run, self.seen, upto) {
+            if !self.tagged {
+                self.count = 0;
+            }
+            self.tagged = false;
+            self.hint = hint;
+        }
+        self.seen = upto;
+        let expect = if self.hint != at {
+            ARROW
+        } else {
+            self.tagged = true;
+            self.count += 1;
+            if self.count > 1 { TICKET } else { FIRST }
+        };
+        assert_eq!(
+            reply, expect,
+            "{what}: the arrow at {:?}, tag count {}",
+            self.hint, self.count
+        );
+        expect
+    }
 }
 
 /// The Brimhaven agility arena at Agility 99 (which never fails): logged
@@ -12566,9 +12794,6 @@ fn brim_hint(c: &Client) -> Option<[i32; 2]> {
 async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path) {
     let said =
         |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);
-    const ARROW: &str = "Tag the pillar indicated by the yellow arrow to get an Agility ticket.";
-    const FIRST: &str =
-        "You get tickets by tagging more than one pillar in a row, tag the next pillar!";
     let mut run = agile_login(address, players, "brimrun", [2805, 9589, 3], "99", &[]).await;
     run.until_pinging(
         Duration::from_secs(20),
@@ -12578,7 +12803,12 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     let hint = brim_hint(&run).unwrap();
     eprintln!("brimrun entered the arena; the arrow points at {hint:?}");
-    let from = run.messages.len();
+    let mut tags = BrimTags {
+        hint,
+        count: 0,
+        tagged: false,
+        seen: run.frames.len(),
+    };
     run.send(scenery_option1(3566, 2806, 9585)).await;
     run.until_pinging(Duration::from_secs(30), "across the rope swing", |c| {
         stands(c, [2806, 9582, 3]) && agility_xp(c) == Some(20)
@@ -12586,12 +12816,9 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     run.pump(Duration::from_millis(1500)).await;
     eprintln!("brimrun swung across to (2806, 9582)");
-    let expect = if hint == [2805, 9579] { FIRST } else { ARROW };
-    run.send(scenery_option1(3608, 2805, 9579)).await;
-    run.until_pinging(Duration::from_secs(20), "the first dispenser", |c| {
-        said(c, from, expect)
-    })
-    .await;
+    let expect = tags
+        .tag(&mut run, 3608, [2805, 9579], "the first dispenser")
+        .await;
     eprintln!("brimrun tagged (2805, 9579): {expect:?}");
     run.send(scenery_option1(3578, 2805, 9576)).await;
     run.until_pinging(Duration::from_secs(40), "along the pillars", |c| {
@@ -12607,13 +12834,9 @@ async fn brimhaven_part(address: std::net::SocketAddr, players: &std::path::Path
     .await;
     run.pump(Duration::from_millis(1500)).await;
     eprintln!("brimrun jumped the floor spikes to (2798, 9568)");
-    let from = run.messages.len();
-    let expect = if hint == [2794, 9568] { FIRST } else { ARROW };
-    run.send(scenery_option1(3581, 2794, 9568)).await;
-    run.until_pinging(Duration::from_secs(20), "the second dispenser", |c| {
-        said(c, from, expect)
-    })
-    .await;
+    let expect = tags
+        .tag(&mut run, 3581, [2794, 9568], "the second dispenser")
+        .await;
     eprintln!("brimrun tagged (2794, 9568): {expect:?}");
     run.until_pinging(Duration::from_secs(20), "the saw blade", |c| {
         c.locs
@@ -17949,10 +18172,16 @@ async fn conversation_ends(mut one: Client) {
         "{}: the end closes the chatbox (149): frames {after:?}",
         one.name
     );
-    assert_eq!(
-        one.texts.len(),
-        texts,
-        "{}: nothing is said after the end",
+    // The Alchemists' Playground's pulse (AlchemistZone.PULSE, every 53
+    // ticks, 15 in dev mode) sends its new prices to the room's interface
+    // 194 whenever it comes round: not something said.
+    let said: Vec<&(usize, i32, String)> = one.texts[texts..]
+        .iter()
+        .filter(|(_, p, _)| p >> 16 != 194)
+        .collect();
+    assert!(
+        said.is_empty(),
+        "{}: nothing is said after the end: {said:?}",
         one.name
     );
     one.writer.close(1000, "logout").await.unwrap();
@@ -21829,14 +22058,16 @@ const LUMBRIDGE_TREE_PATCH_Y: i32 = 3230;
 /// The familiars that set their own swing handler
 /// (world::summoning::specials::handlers, live/familiars/handlers.rs), in
 /// Al Kharid's palace (multiway, so a combat familiar assists its owner)
-/// against the Al-Kharid warriors (18): the iron titan's Iron Within
+/// against the Al-Kharid warriors (18): first, before any fight, a
+/// dreadfowl's Dreadfowl Strike is refused out of combat ("Your familiar
+/// can only attack when you're in combat.", no scroll). The iron titan's
+/// Iron Within
 /// charges (a scroll), a second press while charged is refused ("Your
 /// familiar is already charging its attack.", no scroll), and once the
 /// titan has swung at the owner's warrior with its own MultiSwingHandler
-/// the charge is spent, so the special takes a scroll again. The
-/// dreadfowl's Dreadfowl Strike out of combat is refused ("Your familiar
-/// can only attack when you're in combat.", no scroll) and in combat takes
-/// a scroll; the dreadfowl then fights with its own handler.
+/// the charge is spent, so the special takes a scroll again. A second
+/// dreadfowl's Dreadfowl Strike in combat takes a scroll; the dreadfowl
+/// then fights with its own handler.
 async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     let players = saves.join("players");
     write_save_with(
@@ -21844,17 +22075,29 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         "traceone",
         "famhands",
         [3293, 3168, 0],
-        &[(0, 12822, 1), (1, 12828, 5), (2, 12043, 1), (3, 12445, 5)],
+        &[
+            (0, 12822, 1),
+            (1, 12828, 5),
+            (2, 12043, 1),
+            (3, 12445, 5),
+            (4, 12043, 1),
+        ],
         |save| {
             save["quests"]["questStages"]
                 .as_array_mut()
                 .expect("the save's quest stages")
                 .push(serde_json::json!({"questId": "146", "questStage": "100"}));
-            for skill in [0, 1, 2, 3, 23] {
+            for skill in [0, 1, 3, 23] {
                 save["skills"][skill]["static"] = Value::String("99".into());
                 save["skills"][skill]["dynamic"] = Value::String("99".into());
                 save["skills"][skill]["experience"] = Value::String("13034431.0".into());
             }
+            // Strength 1: the owner's own blows are too weak to kill the
+            // warrior before the titan, which joins the fight a few ticks
+            // later (Familiar.handleTickActions), has swung at it.
+            save["skills"][2]["static"] = Value::String("1".into());
+            save["skills"][2]["dynamic"] = Value::String("1".into());
+            save["skills"][2]["experience"] = Value::String("0.0".into());
         },
     );
     let mut one = enter(address, "famhands").await;
@@ -21888,6 +22131,40 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         found.sort_by_key(|(_, d)| *d);
         found.into_iter().map(|(i, _)| i).collect()
     };
+
+    // The dreadfowl out of combat, before any fight: once the owner has
+    // fought a warrior it can stay in combat (the warrior fights back, and
+    // the Strength-1 owner cannot finish it when the titan's swing did not).
+    let slot = one.slot_of(93, 12043).expect("the dreadfowl pouch");
+    one.send(item_option4(12043, slot)).await;
+    one.until_pinging(Duration::from_secs(15), "the dreadfowl summoned", |c| {
+        held(c, 12043) == 1 && !nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(2)).await;
+    let index = warriors(&one)[0];
+    let from = one.messages.len();
+    one.send(spell_on_npc(662, 65, index)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "Dreadfowl Strike out of combat",
+        |c| {
+            said(
+                c,
+                from,
+                "Your familiar can only attack when you're in combat.",
+            )
+        },
+    )
+    .await;
+    assert_eq!(held(&one, 12445), 5, "no scroll used out of combat");
+    eprintln!("famhands: Dreadfowl Strike refused out of combat");
+    one.send(if_button(196, 662, 53, -1)).await;
+    one.until_pinging(Duration::from_secs(10), "the dreadfowl dismissed", |c| {
+        nearest_npcs(c, &[6825]).is_empty()
+    })
+    .await;
+    one.pump(Duration::from_secs(8)).await;
 
     // The iron titan.
     let slot = one.slot_of(93, 12822).expect("the iron titan pouch");
@@ -21945,30 +22222,14 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     .await;
     one.pump(Duration::from_secs(8)).await;
 
-    // The dreadfowl.
-    let slot = one.slot_of(93, 12043).expect("the dreadfowl pouch");
+    // The second dreadfowl, in combat.
+    let slot = one.slot_of(93, 12043).expect("the second dreadfowl pouch");
     one.send(item_option4(12043, slot)).await;
     one.until_pinging(Duration::from_secs(15), "the dreadfowl summoned", |c| {
         c.slot_of(93, 12043).is_none() && !nearest_npcs(c, &[6825]).is_empty()
     })
     .await;
     one.pump(Duration::from_secs(2)).await;
-    let index = warriors(&one)[0];
-    let from = one.messages.len();
-    one.send(spell_on_npc(662, 65, index)).await;
-    one.until_pinging(
-        Duration::from_secs(10),
-        "Dreadfowl Strike out of combat",
-        |c| {
-            said(
-                c,
-                from,
-                "Your familiar can only attack when you're in combat.",
-            )
-        },
-    )
-    .await;
-    assert_eq!(held(&one, 12445), 5, "no scroll used out of combat");
     let mut struck = false;
     for index in warriors(&one).into_iter().take(4) {
         eprintln!("famhands attacks warrior {index} for Dreadfowl Strike");
@@ -21993,7 +22254,7 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
         !nearest_npcs(&one, &[6825]).is_empty(),
         "the dreadfowl is still out"
     );
-    eprintln!("famhands: Dreadfowl Strike refused out of combat, used in combat");
+    eprintln!("famhands: Dreadfowl Strike used in combat");
     one.send(frame(93, &[])).await;
     one.send(if_button(196, 662, 53, -1)).await;
     one.until_pinging(Duration::from_secs(10), "the dreadfowl dismissed", |c| {
@@ -27093,6 +27354,37 @@ async fn slayer_level_part(address: std::net::SocketAddr, saves: &std::path::Pat
     tokio::time::sleep(Duration::from_secs(2)).await;
 }
 
+/// Attacks the nearest of `ids` that is nobody else's fight. The
+/// previous part's character may still be in the world: one in combat
+/// leaves only once out of it (Player.allowRemoval), and the aggressive
+/// banshees attack even a character that cannot wound them (slayerlow), so
+/// the nearest banshee can be someone else's fight in the single-way
+/// tower ("Someone else is already fighting this.", MapZone's
+/// continueAttack), or another banshee's attack on the player refuses it
+/// ("You're already under attack!"): then the next one.
+async fn attack_unclaimed(one: &mut Client, ids: &[i32], what: &str) -> usize {
+    let refused = |m: &String| {
+        m == "Someone else is already fighting this." || m == "You're already under attack!"
+    };
+    let mut ping = Instant::now();
+    for (index, tile) in nearest_npcs(one, ids).into_iter().take(4) {
+        let messages = one.messages.len();
+        eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        one.send(frame(3, &[&la16(index as i32)])).await;
+        let end = Instant::now() + Duration::from_secs(6);
+        while Instant::now() < end && !one.messages[messages..].iter().any(|(_, m)| refused(m)) {
+            one.pump_pinging(&mut ping, Duration::from_millis(200))
+                .await;
+        }
+        let refusal = one.messages[messages..].iter().find(|(_, m)| refused(m));
+        match refusal {
+            Some((_, m)) => eprintln!("{}: {what} {index} refused: {m}", one.name),
+            None => return index,
+        }
+    }
+    panic!("{}: every {what} near is someone else's fight", one.name);
+}
+
 /// BansheeNPC: a character with Slayer 15 fights a banshee. Without
 /// earmuffs its stats are drained by the scream (attack 60 -> 30 or lower);
 /// with earmuffs (wielded from the inventory: EquipHandler's
@@ -27113,10 +27405,9 @@ async fn banshee_part(address: std::net::SocketAddr, saves: &std::path::Path, mu
     })
     .await;
     let attack = |c: &Client| c.skills.get(&0).map(|s| s.0).unwrap_or(-1);
-    let (index, _) = nearest_npcs(&one, &[1612])[0];
     let hits_from = one.npc_hits.len();
     let messages_from = one.messages.len();
-    one.send(frame(3, &[&la16(index as i32)])).await;
+    let index = attack_unclaimed(&mut one, &[1612], "banshee").await;
     if muffs {
         // A minute of fighting: the player's hits land, the attack level stays.
         let end = Instant::now() + Duration::from_secs(60);

@@ -195,11 +195,30 @@ enum Arrival {
     /// `CombatPulse`'s private `MovementPulse(entity, null)`
     /// (`world::combat_chase`): never submitted, its `pulse()` is false.
     Combat(Node),
+    /// A content class's `MovementPulse` whose `pulse()` answers true
+    /// (Pest Control's spinner and ravager), with its target's lease.
+    Content(
+        Node,
+        &'static str,
+        // Held only to keep the target's node alive.
+        #[allow(dead_code)] Option<NodeHandle>,
+    ),
+}
+/// The destination of [`World::content_motion`].
+pub enum ContentTarget {
+    /// An entity (by node).
+    Node(Node),
+    /// A tile.
+    Location(Location),
+    /// A retained node (a scenery's [`State::scenery_target`]).
+    Retained(NodeHandle),
 }
 impl Arrival {
     fn nodes(&self) -> [Option<Node>; 2] {
         match self {
-            Self::Player(n, _) | Self::NpcReturn(n) | Self::Combat(n) => [Some(*n), None],
+            Self::Player(n, _) | Self::NpcReturn(n) | Self::Combat(n) | Self::Content(n, ..) => {
+                [Some(*n), None]
+            }
             Self::Interaction(a) => [Some(a.player), a.target],
         }
     }
@@ -1357,6 +1376,34 @@ impl<S: Services> World<'_, S> {
             Arrival::Player(node, running),
         )
     }
+    /// `mover.getPulseManager().run(new MovementPulse(mover, destination
+    /// [, finder]) { pulse() { return true; } })` of a content class.
+    pub fn content_motion(
+        &mut self,
+        node: Node,
+        target: ContentTarget,
+        finder: Option<usize>,
+        class: &'static str,
+    ) -> Result<()> {
+        let (target, lease) = match target {
+            ContentTarget::Node(n) => (n, None),
+            ContentTarget::Location(location) => {
+                let target = self.state.allocate_node();
+                self.state.locations.insert(target, location);
+                (target, None)
+            }
+            ContentTarget::Retained(handle) => (handle.node, Some(handle)),
+        };
+        let motion = self.construct_target(
+            node,
+            Some(target),
+            false,
+            finder,
+            movement::Constructor::Basic,
+            Arrival::Content(node, class, lease),
+        )?;
+        self.run_motion(node, motion)
+    }
     fn construct_motion(
         &mut self,
         node: Node,
@@ -1400,6 +1447,7 @@ impl<S: Services> World<'_, S> {
             Arrival::Player(..) => "core.net.packet.PacketProcessor$processWalkPacket$1",
             Arrival::NpcReturn(..) => "core.game.node.entity.npc.NPC$1",
             Arrival::Combat(..) => "core.game.node.entity.combat.CombatPulse$movement$1",
+            Arrival::Content(_, class, _) => class,
             Arrival::Interaction(a) => match a.kind {
                 ApproachKind::Invalid => "core.game.interaction.InteractPlugin$2",
                 ApproachKind::Option => "core.game.interaction.InteractPlugin$3",
@@ -1587,6 +1635,7 @@ impl<S: Services> movement::Context for World<'_, S> {
             }
             Arrival::NpcReturn(node) => self.services.npc_arrival(self.state, node).map_err(merror),
             Arrival::Combat(_) => Ok(crate::world::combat_chase::pulse()),
+            Arrival::Content(..) => Ok(true),
             Arrival::Interaction(approach) => self
                 .services
                 .interaction_arrival(self.state, &approach)

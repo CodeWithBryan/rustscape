@@ -995,8 +995,9 @@ impl Live {
                 }
             }
             AccessPulse::Carpet(p, mut carpet) => {
-                if !self.inner.players.contains_key(&p.node()) {
-                    // Pulse(1, player): the node check stops it (stop():
+                if !self.inner.node_active(p.node()) {
+                    // Pulse(1, player): the node check (Node.isActive, false
+                    // from the logout's Entity.clear on) stops it (stop():
                     // the unlock of a player who left).
                     Ok(true)
                 } else {

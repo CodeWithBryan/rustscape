@@ -23,7 +23,9 @@ const DELIVERY_ITEMS: [i32; 13] = [
 /// and its spawn (the template world's npc_spawns.json).
 const EASY: [(&str, i32, [i32; 3]); 8] = [
     ("errdo", 3811, [2465, 3501, 3]),
-    ("dalilah", 4588, [2448, 3500, 1]),
+    // GnomeCookingJob.DALILAH; the NPC (4588) is named "Dalila", and the
+    // order names the NPC.
+    ("dalila", 4588, [2448, 3500, 1]),
     ("gulluck", 602, [2469, 3488, 2]),
     ("rometti", 601, [2482, 3510, 1]),
     ("narnode", 670, [2465, 3496, 0]),

@@ -267,6 +267,14 @@ impl zones::Behavior<Live> for DesertArea {
         if !matches!(zones::Host::kind(host, entity)?, EntityKind::Player) {
             return Ok(true);
         }
+        // A player already cleared (finishClear: Entity.clear, then the
+        // zone monitor's logout leave) is never moved again in the
+        // original: the repository drops it. Here its walk can still finish
+        // a region move in the same tick; entering would keep it in
+        // PLAYERS after it is gone, so it does not enter.
+        if !host.inner.node_active(entity.node) {
+            return Ok(true);
+        }
         dz::enter(&mut Desert { live: host }, &entity.node).map_err(zerr)
     }
     fn leave(

@@ -115,6 +115,8 @@ pub struct Round {
     pub trawler: super::items::fishing_trawler::TrawlerWorld,
     /// The Mage Arena's pulses (super::items::mage_arena).
     pub mage_arena: super::items::mage_arena::MageArenaWorld,
+    /// The Pest Control game's state (super::items::pest_control_game).
+    pub pest_control: super::items::pest_control_game::PcWorld,
     /// The Mage Training Arena's statics (super::items::mta).
     pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
@@ -265,6 +267,8 @@ impl super::host::Live {
         self.round.pyre.attribute.remove(&node);
         // A Fishing Trawler passenger still waiting for the boat.
         self.trawler_forget(node);
+        // A Pest Control player's session extension.
+        self.pc_forget(node);
         // The player's TelekineticZone, also after leaving the theatre.
         self.mta_logout(node);
         self.round
