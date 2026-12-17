@@ -15252,12 +15252,24 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
     let start = hunter.frames.len();
     let begun = Instant::now();
     let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
-    let deadline = Instant::now() + Duration::from_secs(300);
+    // An imp walks into the box only by chance (HunterNPC
+    // .getMovementDestination picks a trap hook in 6 of 171 wander walks), so
+    // the wait is long and counted in the world's ticks (player updates), not
+    // wall time: a full live_world run an hour in ticks slower (full run 17
+    // gave up after five minutes of wall time).
+    let ticks_from = hunter.updates.len();
     let mut tries = 0;
     let caught = loop {
         assert!(
-            Instant::now() < deadline,
-            "no imp was caught in five minutes"
+            hunter.updates.len() - ticks_from < 1000,
+            "no imp was caught in 1,000 ticks ({tries} box(es) laid, {:.0?} wall time, {} imps in view)",
+            begun.elapsed(),
+            hunter
+                .npcs
+                .actors
+                .values()
+                .filter(|n| n.type_id == 708)
+                .count()
         );
         tries += 1;
         let at = hunter.position();
@@ -15316,12 +15328,11 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
         "impman's hunter experience ({before} -> {after})"
     );
     // An imp's teleport graphic (1119) from the imps in view.
-    let window = Duration::from_secs(360);
     let mut ping = Instant::now();
     while !hunter_chunk_graphic(&hunter, start, 1119) {
         assert!(
-            begun.elapsed() < window,
-            "no imp teleport graphic (1119) in six minutes"
+            hunter.updates.len() - ticks_from < 1600,
+            "no imp teleport graphic (1119) in 1,600 ticks"
         );
         assert!(!hunter.closed, "impman was disconnected");
         hunter
