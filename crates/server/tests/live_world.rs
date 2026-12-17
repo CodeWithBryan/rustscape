@@ -2142,6 +2142,8 @@ async fn drive(
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
                 "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
                 "rugmerchant" => region_access::rug_merchant_scenario(address, saves).await,
+                "keldconductor" => region_access::cart_conductor_scenario(address, saves).await,
+                "keldboatman" => region_access::boatman_scenario(address, saves).await,
                 "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
@@ -2354,6 +2356,8 @@ async fn drive(
     region_access::shantay_dialogue_scenario(address, saves).await;
     region_access::keldagrim_cart_scenario(address, saves).await;
     region_access::rug_merchant_scenario(address, saves).await;
+    region_access::cart_conductor_scenario(address, saves).await;
+    region_access::boatman_scenario(address, saves).await;
     desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;

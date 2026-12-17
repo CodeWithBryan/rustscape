@@ -46,6 +46,11 @@ UNMODIFIED = [
     "core/api/Container.kt",
     "content/region/desert/dialogue/RugMerchantDialogue.java",
     "core/tools/Globals.kt",
+    "content/region/misc/keldagrim/dialogue/CartConductorDialogue.kt",
+    "content/region/misc/keldagrim/dialogue/DwarvenBoatmanDialogue.kt",
+    "core/api/DialUtils.kt",
+    "core/game/dialogue/DialogueTopic.kt",
+    "core/tools/DialogueConst.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -66,7 +71,6 @@ OBSERVED = [
     "core/game/dialogue/DialogueInterpreter.java",
     "core/game/dialogue/DialoguePlugin.java",
     "core/game/dialogue/DialogueFile.kt",
-    "core/tools/DialogueConst.kt",
     "core/game/node/item/Item.java",
     "content/minigame/blastfurnace/BlastFurnace.kt",
     "core/game/node/entity/impl/Properties.java",
@@ -163,7 +167,9 @@ SCOPE = (
     "GameWorld.getTicks (the case's ticks), ImpactHandler.setDisabledTicks, InterfaceManager.removeTabs/restoreTabs, "
     "EquipmentContainer's get, replace and remove, PacketDispatch.sendInterfaceConfig, Entity.animate, "
     "Player.moveStep and AgilityHandler.walk's infiniteRun overload are recording adapters (no flight, walk, tab or "
-    "appearance change in a world is established). Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
+    "appearance change in a world is established). CartConductorDialogue (2180-2182) is compiled unchanged and driven "
+    "the same way (getIds, open with an NPC, null or none, handle); its purchaseTrip and Keldagrim options reach "
+    "KeldagrimCartMethods as above, whose pulses run by index. DwarvenBoatmanDialogue.kt (the Forth and Back dialogues, 2205 and 2206, with TravelForthPulse and TravelBackPulse) is compiled unchanged with DialUtils.kt (splitLines), DialogueTopic.kt and DialogueConst.kt and driven through DialoguePlugin's own open (its body: the active topics cleared, the NPC argument, then the interpreter's handle(0, 0)) and a choose op that runs the interpreter's handle(componentId, buttonId) with the original's body for a plugin without a file (the END_DIALOGUE close, a topic by buttonId - 2 with the player's line and its stage, else the plugin's handle(.., buttonId - 1); the chatbox-buttonid attribute and the selection event are not covered); npcl, playerl, player(expression, ..) and showTopics keep their bodies, and ContentAPI's getAttribute/setAttribute (GameAttributes' \"/save:\" read stripped), setComponentVisibility, sendDialogueOptions, submitWorldPulse, lock, unlock, openInterface, closeInterface and teleport (INSTANT), with Player.getUsername (the case's \"username\"), are recording adapters; each pulse's body is run by index tick by tick (no fade, lock or teleport in a world is established). Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
     "each in registration order."
 )
 

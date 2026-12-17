@@ -53,6 +53,7 @@
 use super::{super::host::Live, P, doors::Opener};
 use crate::world::content::{everyday::Container as Holding, lumbridge::tutors};
 use crate::world::dialogue::{self as dlg, Plugin, PluginBody};
+use crate::world::region_access::boatman::{self as boat, BoatHost, BoatTopic};
 use crate::world::region_access::dialogues::{self as dl, TalkHost};
 use crate::world::region_access::keldagrim::{self as kg, CartHost, Ride};
 use crate::world::region_access::rug::{self, Carpet, RugHost};
@@ -120,6 +121,9 @@ pub enum AccessPulse {
     Cart(P, Ride<P>),
     /// RugDestination.travel's carpet pulse: its player and its fields.
     Carpet(P, Carpet),
+    /// A boatman's TravelForthPulse or TravelBackPulse: its player and
+    /// fields.
+    Boat(P, boat::Boat),
 }
 
 /// KeldagrimListeners' `on(DOORWAY_x, SCENERY, "enter")` lambda, by its
@@ -449,7 +453,9 @@ impl Host for Access<'_> {
             .ok_or(Error::Null)
     }
     fn attribute_bool(&mut self, key: &str) -> Result<bool> {
+        // GameAttributes reads a "/save:" key stripped.
         let p = self.player()?;
+        let key = key.strip_prefix("/save:").unwrap_or(key);
         match self.live.inner.attribute(p.node(), key) {
             None => Ok(false),
             Some(Attr::Bool(v)) => Ok(v),
@@ -803,6 +809,23 @@ impl Live {
                 self.put_content_npc_handler(*id, rug::TRAVEL_KEY, rug::RUG_PLUGIN_CLASS);
             }
         }
+        // CartConductorDialogue: ClassScanner.definePlugin, init() under its ids.
+        if scanned.contains(&kg::CONDUCTOR_DIALOGUE_CLASS) {
+            let registry = self.round.talk.registry.clone();
+            Plugin::prototype(ConductorTalk::default())
+                .init(self, &registry)
+                .map_err(|e| format!("{}: {e:?}", kg::CONDUCTOR_DIALOGUE_CLASS))?;
+        }
+        // DwarvenBoatmanForthDialogue and DwarvenBoatmanBackDialogue:
+        // ClassScanner.definePlugin, init() under each one's id.
+        for (class, back) in [(boat::BACK_CLASS, true), (boat::FORTH_CLASS, false)] {
+            if scanned.contains(&class) {
+                let registry = self.round.talk.registry.clone();
+                Plugin::prototype(BoatTalk { back })
+                    .init(self, &registry)
+                    .map_err(|e| format!("{class}: {e:?}"))?;
+            }
+        }
         // GETrapdoorDialogue: ClassScanner.definePlugin, init() under its id.
         if scanned.contains(&kg::TRAPDOOR_DIALOGUE_CLASS) {
             let registry = self.round.talk.registry.clone();
@@ -992,6 +1015,28 @@ impl Live {
                     self.inner.drain(&p);
                     if let Some(entry) = self.round.access.pulses.get_mut(at) {
                         entry.1 = AccessPulse::Carpet(p, carpet);
+                    }
+                    done
+                }
+            }
+            AccessPulse::Boat(p, mut b) => {
+                if !self.inner.players.contains_key(&p.node()) {
+                    // Pulse(1) has no node check: the original runs on for
+                    // a player who left (whose save is already written);
+                    // here the pulse ends with them.
+                    Ok(true)
+                } else {
+                    let mut host = Access {
+                        live: self,
+                        p: Some(p.clone()),
+                        door: None,
+                        npc: None,
+                        plugin: None,
+                    };
+                    let done = boat::boat_pulse(&mut host, &mut b);
+                    self.inner.drain(&p);
+                    if let Some(entry) = self.round.access.pulses.get_mut(at) {
+                        entry.1 = AccessPulse::Boat(p, b);
                     }
                     done
                 }
@@ -1919,5 +1964,225 @@ impl Live {
             plugin: None,
         };
         rug::logout(&mut host).map_err(|e| format!("magic-carpet: {e:?}"))
+    }
+}
+
+/// CartConductorDialogue as a native DialoguePlugin: its fields between
+/// screens.
+#[derive(Default)]
+pub struct ConductorTalk {
+    talk: Mutex<kg::Conductor>,
+}
+impl ConductorTalk {
+    fn run(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        f: impl FnOnce(&mut Access<'_>, &mut kg::Conductor) -> Result<bool>,
+    ) -> dlg::Result<bool> {
+        let player = P(this.player().ok_or(dlg::Error::Null)?);
+        let mut talk = self.talk.lock().map_err(|_| dlg::Error::Null)?.clone();
+        let mut h = Access {
+            live: host,
+            p: Some(player.clone()),
+            door: None,
+            npc: this.npc(),
+            plugin: Some(this.clone()),
+        };
+        let result = f(&mut h, &mut talk);
+        host.inner.drain(&player);
+        this.set_stage(talk.stage);
+        *self.talk.lock().map_err(|_| dlg::Error::Null)? = talk;
+        result.map_err(|e| match e {
+            Error::Null => dlg::Error::Null,
+            Error::Index => dlg::Error::Index,
+            Error::Binding(t) => {
+                dlg::Error::Binding(format!("{}: {t}", kg::CONDUCTOR_DIALOGUE_CLASS))
+            }
+        })
+    }
+}
+impl PluginBody<Live> for ConductorTalk {
+    fn class_name(&self) -> &str {
+        kg::CONDUCTOR_DIALOGUE_CLASS
+    }
+    fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> dlg::Result<Vec<i32>> {
+        Ok(kg::conductor_ids().to_vec())
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _: &Plugin<Live>,
+        player: Option<dlg::NodeHandle>,
+    ) -> dlg::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, ConductorTalk::default()).map(Some)
+    }
+    fn open(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        args: &[dlg::Arg<Live>],
+    ) -> dlg::Result<bool> {
+        // `args[0] as NPC`: none is an index error, null (or anything but
+        // an NPC, which the live world never passes) a null.
+        let npc = args.first().map(|a| match a {
+            dlg::Arg::Npc(n) => {
+                this.set_npc(Some(n.clone()));
+                Some(host.inner.npcs.rows.get(&n.node()).map_or(-1, |r| r.id))
+            }
+            _ => None,
+        });
+        self.run(host, this, |h, talk| kg::conductor_open(h, talk, npc))
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: i32,
+        button: i32,
+    ) -> dlg::Result<bool> {
+        self.run(host, this, |h, talk| kg::conductor_handle(h, talk, button))
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// `FacialExpression` by the boatmen's animations.
+fn boat_expression(id: i32) -> Option<dlg::FacialExpression> {
+    dlg::FacialExpression::value_of(match id {
+        boat::OLD_HAPPY => "OLD_HAPPY",
+        boat::OLD_NORMAL => "OLD_NORMAL",
+        _ => "FRIENDLY",
+    })
+}
+
+impl BoatHost for Access<'_> {
+    fn username(&mut self) -> Result<String> {
+        let p = self.player()?;
+        Ok(self.live.inner.slot(&p).name.clone())
+    }
+    fn npcl(&mut self, expr: i32, message: &str) -> Result<()> {
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        plugin
+            .npcl(self.live, boat_expression(expr), Some(&dlg::text(message)))
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn playerl(&mut self, expr: i32, message: &str) -> Result<()> {
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        plugin
+            .playerl(self.live, boat_expression(expr), Some(&dlg::text(message)))
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn show_topics(&mut self, topics: &[BoatTopic]) -> Result<()> {
+        let plugin = self.plugin.clone().ok_or(Error::Null)?;
+        let topics: Vec<dlg::Topic<Live>> = topics
+            .iter()
+            .map(|t| {
+                dlg::Topic::new(dlg::TopicData {
+                    expr: boat_expression(t.expr).unwrap_or(dlg::FacialExpression::Asking),
+                    text: dlg::text(t.text),
+                    to_stage: dlg::Target::Stage(t.to),
+                    skip_player: false,
+                    show_condition: None,
+                })
+            })
+            .collect();
+        plugin
+            .show_topics(self.live, &topics)
+            .map(|_| ())
+            .map_err(fail)
+    }
+    fn submit_boat_pulse(&mut self, back: bool) -> Result<()> {
+        // submitWorldPulse(Travel{Forth,Back}Pulse(player)): Pulse(1), no
+        // node check.
+        let p = self.player()?;
+        let class = if back {
+            boat::BACK_PULSE_CLASS
+        } else {
+            boat::FORTH_PULSE_CLASS
+        };
+        let handle = Shared::new(pulses::Pulse::new(
+            boat::PULSE_DELAY,
+            None,
+            pulses::Class::Other,
+            class.to_owned(),
+        ));
+        self.live
+            .driver
+            .pulser()
+            .submit(Some(handle.clone()))
+            .map_err(fail)?;
+        self.live.round.access.pulses.push((
+            handle,
+            AccessPulse::Boat(p, boat::Boat { back, counter: 0 }),
+        ));
+        Ok(())
+    }
+}
+
+/// DwarvenBoatmanForthDialogue or DwarvenBoatmanBackDialogue as a native
+/// DialoguePlugin: DialoguePlugin's own open, and its handle on the stage
+/// the interpreter keeps (a topic sets it).
+pub struct BoatTalk {
+    back: bool,
+}
+impl PluginBody<Live> for BoatTalk {
+    fn class_name(&self) -> &str {
+        if self.back {
+            boat::BACK_CLASS
+        } else {
+            boat::FORTH_CLASS
+        }
+    }
+    fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> dlg::Result<Vec<i32>> {
+        Ok(if self.back {
+            boat::back_ids()
+        } else {
+            boat::forth_ids()
+        }
+        .to_vec())
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _: &Plugin<Live>,
+        player: Option<dlg::NodeHandle>,
+    ) -> dlg::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, BoatTalk { back: self.back }).map(Some)
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: i32,
+        button: i32,
+    ) -> dlg::Result<bool> {
+        let player = P(this.player().ok_or(dlg::Error::Null)?);
+        let mut stage = this.stage();
+        let mut h = Access {
+            live: host,
+            p: Some(player.clone()),
+            door: None,
+            npc: this.npc(),
+            plugin: Some(this.clone()),
+        };
+        let result = if self.back {
+            boat::back_handle(&mut h, &mut stage, button)
+        } else {
+            boat::forth_handle(&mut h, &mut stage, button)
+        };
+        host.inner.drain(&player);
+        this.set_stage(stage);
+        result.map_err(|e| match e {
+            Error::Null => dlg::Error::Null,
+            Error::Index => dlg::Error::Index,
+            Error::Binding(t) => dlg::Error::Binding(format!("{}: {t}", self.class_name())),
+        })
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
     }
 }

@@ -32,20 +32,19 @@ public final class Player extends Entity {
     /** sendMessages(message): the packet dispatch's sendMessage. */
     public void sendMessage(String message) { dispatch.sendMessage(message); }
     public void moveStep() { W.emit("moveStep"); }
-    public void lock(int ticks) { W.emit("lock", ticks); }
-    public void lock() { W.emit("lock"); }
-    public void unlock() { W.emit("unlock"); }
+    /** The case's "username" ("Player" when it names none). */
+    public String getUsername() { Object v = W.state.get("username"); return v == null ? "Player" : (String) v; }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key) {
         W.emit("getAttribute", key);
-        return (T) W.attribute(key);
+        return (T) W.attribute(key.replace("/save:", ""));
     }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key, T fallback) {
         W.emit("getAttribute", key);
-        Object v = W.attribute(key);
+        Object v = W.attribute(key.replace("/save:", ""));
         return v == null ? fallback : (T) v;
     }
-    public void setAttribute(String key, Object value) { W.emit("setAttribute", key, W.value(value)); W.setAttribute(key, value); }
+    public void setAttribute(String key, Object value) { W.emit("setAttribute", key, W.value(value)); W.setAttribute(key.replace("/save:", ""), value); }
     public void removeAttribute(String key) { W.emit("removeAttribute", key); W.setAttribute(key, null); }
 }
