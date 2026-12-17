@@ -2014,7 +2014,8 @@ impl Live {
 
     /// Lets go of the package's NPCs that nothing of it can reach any more:
     /// cleared (inactive) ones that no pending pulse of the package names
-    /// and that are not the squire or a portal of a running session. Their
+    /// and that are not the squire or a portal of a running session (one
+    /// still in its activity's `sessions`). Their
     /// class fields and session go; [`Live::reclaim_transient_npcs`] then
     /// removes the NPC once nothing else holds it. A portal's spinner slot
     /// may still name a reclaimed spinner: `npc_active` answers false for
@@ -2036,7 +2037,22 @@ impl Live {
                 Pulse::Activity(_) | Pulse::Restore(_) => {}
             }
         }
-        for s in pc.world.sessions.iter().filter(|s| s.active) {
+        // A running session is one its activity still updates: an island
+        // left empty is dropped from `Activity.sessions` (its region went
+        // inactive) with `active` still set, and is never updated again.
+        let running: HashSet<usize> = pc
+            .world
+            .activities
+            .iter()
+            .flat_map(|a| a.sessions.iter().copied())
+            .collect();
+        for (_, s) in pc
+            .world
+            .sessions
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| s.active && running.contains(i))
+        {
             named.extend(s.squire.iter().copied());
             named.extend(s.aportals.iter().copied());
             named.extend(s.portals.iter().flatten().copied());

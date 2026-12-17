@@ -161,6 +161,14 @@ on NPC 3781 and SquireDialogue (3781, 3790). Pest movement goes through
 `world::player_walk::content_motion` (a `MovementPulse` with the class's
 path finder).
 
+The NPCs `NPC.create` makes here are transient (`Live::npc_new_transient`)
+and held in `PcWorld.kept`. `Live::pc_reclaim` (every tick, before
+`reclaim_transient_npcs`) lets go of a cleared one that no pending pulse
+of the package names and that is not the squire or a portal of a running
+session (active and still in its activity's `sessions`; an island left
+empty is dropped from that list with `active` still set); its class
+fields, index entry and session go with it.
+
 Dialogue explorer: `crates/headless/explore/pest-control.toml` (SquireDialogue on
 3790 and 3781; 2 targets, 7 paths, all ok): `RS09_EXPLORE=pest-control cargo test -p
 rs09-headless --test dialogue_explorer -- --nocapture`.
