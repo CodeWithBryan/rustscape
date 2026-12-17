@@ -22278,8 +22278,36 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     // Attack a warrior; the titan assists and its charged swing clears
     // the charge, so a press takes a scroll again.
     let mut spent = false;
-    'fight: for index in warriors(&one).into_iter().take(3) {
-        eprintln!("famhands attacks warrior {index}");
+    let fights_from = one.messages.len();
+    let mut tried: Vec<usize> = vec![];
+    'fight: for _ in 0..8 {
+        // The nearest warrior not tried yet, from where the owner now is,
+        // inside the palace's multiway zone (3282..3303 x 3159..3177, a tile
+        // in from the border): Familiar.handleTickActions joins the owner's
+        // fight only when the familiar, the owner and the victim are all in
+        // a multiway zone, and a warrior wanders out of it (full run 21:
+        // three warriors, 30 s each, no swing of the titan).
+        let inside = |i: &usize| {
+            let base = one.base.unwrap();
+            one.npcs.actors.get(i).is_some_and(|n| {
+                let (x, y) = (base[0] + n.tile[0], base[1] + n.tile[1]);
+                (3283..=3302).contains(&x) && (3160..=3176).contains(&y)
+            })
+        };
+        let Some(index) = warriors(&one)
+            .into_iter()
+            .find(|i| !tried.contains(i) && inside(i))
+        else {
+            one.pump_pinging(&mut Instant::now(), Duration::from_secs(3))
+                .await;
+            continue;
+        };
+        tried.push(index);
+        let titan = nearest_npcs(&one, &[7375]).first().map(|n| n.1);
+        eprintln!(
+            "famhands attacks warrior {index} (famhands at {:?}, the titan at {titan:?})",
+            one.position()
+        );
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(30);
         let mut ping = Instant::now();
@@ -22297,7 +22325,10 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     }
     assert!(
         spent,
-        "the titan's charged swing spent the charge (Iron Within took a scroll again: 4 to 3)"
+        "the titan's charged swing spent the charge (Iron Within took a scroll again: 4 to 3); famhands at {:?}, the titan at {:?}, messages {:?}",
+        one.position(),
+        nearest_npcs(&one, &[7375]).first().map(|n| n.1),
+        &one.messages[fights_from..]
     );
     eprintln!("famhands: the iron titan swung with its charge; Iron Within charged again");
     one.send(frame(93, &[])).await;
