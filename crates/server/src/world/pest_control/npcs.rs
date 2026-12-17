@@ -111,6 +111,21 @@ pub fn construct<H: Host>(h: &mut H, n: &H::N, class: Class) {
     world.npcs.push((n.clone(), Fields::new(class)));
 }
 
+/// Drops a reclaimed NPC's fields (the host's stand-in for the garbage
+/// collection of an NPC nothing references any more).
+pub fn forget<P, N: Clone + Eq + std::hash::Hash, O, R>(
+    world: &mut super::World<P, N, O, R>,
+    n: &N,
+) {
+    let Some(at) = world.npc_index.remove(n) else {
+        return;
+    };
+    world.npcs.swap_remove(at);
+    if let Some((moved, _)) = world.npcs.get(at) {
+        world.npc_index.insert(moved.clone(), at);
+    }
+}
+
 /// The class of an NPC the package constructed.
 pub fn class_of<H: Host>(h: &mut H, n: &H::N) -> Option<Class> {
     fields(h, n).map(|f| f.class)

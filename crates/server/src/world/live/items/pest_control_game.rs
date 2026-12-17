@@ -115,6 +115,10 @@ pub struct PcWorld {
     /// PCLanderZone and PCIslandZone.
     pub lander: Option<Zone<Live>>,
     pub island: Option<Zone<Live>>,
+    /// The NPCs `NPC.create` made here (transient NPCs,
+    /// `Live::npc_new_transient`), each held while the package can still
+    /// reach it: [`Live::pc_reclaim`] lets go of the rest.
+    pub kept: HashMap<usize, crate::world::player_walk::NodeHandle>,
 }
 
 /// `pest_control::Host` over the live world, with an impact's state.
@@ -859,11 +863,14 @@ impl Host for Pc<'_, '_> {
     }
     fn npc_create(&mut self, id: i32, [x, y, z]: Loc) -> Result<usize> {
         // NPC.create(id, location): the class registered for the id.
+        // Transient: once the package lets go of it (Live::pc_reclaim), the
+        // cleared NPC goes as the JVM's collector would take it.
         let npc = self
             .live
-            .npc_new(id, Some(Location::new(x, y, z)), None)
+            .npc_new_transient(id, Some(Location::new(x, y, z)), None)
             .map_err(fail)?;
         let node = npc.node;
+        self.pc().kept.insert(node, npc);
         if let Some(class) = Class::for_id(id).filter(|c| self.defined(*c)) {
             npcs::construct(self, &node, class);
         }
@@ -2003,6 +2010,48 @@ impl Live {
             npcs::squire_attackable(&mut Pc::new(self), &npc.node(), by_player)
                 .map_err(|e| format!("PCSquireNPC.isAttackable: {e:?}")),
         )
+    }
+
+    /// Lets go of the package's NPCs that nothing of it can reach any more:
+    /// cleared (inactive) ones that no pending pulse of the package names
+    /// and that are not the squire or a portal of a running session. Their
+    /// class fields and session go; [`Live::reclaim_transient_npcs`] then
+    /// removes the NPC once nothing else holds it. A portal's spinner slot
+    /// may still name a reclaimed spinner: `npc_active` answers false for
+    /// it, as for a cleared one.
+    pub fn pc_reclaim(&mut self) {
+        let pc = &mut self.round.pest_control;
+        if pc.kept.is_empty() {
+            return;
+        }
+        let mut named: HashSet<usize> = HashSet::new();
+        for (_, pulse) in &pc.pulses {
+            match pulse {
+                Pulse::RavagerBlow(n, _, _)
+                | Pulse::ShifterArrive(n, _)
+                | Pulse::SplatterExplode(n)
+                | Pulse::SpinnerClear(n) => {
+                    named.insert(*n);
+                }
+                Pulse::Activity(_) | Pulse::Restore(_) => {}
+            }
+        }
+        for s in pc.world.sessions.iter().filter(|s| s.active) {
+            named.extend(s.squire.iter().copied());
+            named.extend(s.aportals.iter().copied());
+            named.extend(s.portals.iter().flatten().copied());
+        }
+        let gone: Vec<usize> = pc
+            .kept
+            .keys()
+            .copied()
+            .filter(|n| !named.contains(n) && !self.inner.node_active(*n))
+            .collect();
+        for n in gone {
+            pc.kept.remove(&n);
+            pc.npc_sessions.remove(&n);
+            npcs::forget(&mut pc.world, &n);
+        }
     }
 
     /// A player left the world: the zones' logout leave runs through the
