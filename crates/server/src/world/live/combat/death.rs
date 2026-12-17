@@ -830,6 +830,10 @@ impl npc_death::Host for Live {
     }
     fn on_death_started(&mut self, npc: &NodeHandle, killer: &NodeHandle) -> Result<()> {
         let (npc, killer) = (self.handle(npc), self.handle(killer));
+        // PCSplatterNPC.commenceDeath (super::super::items::pest_control_game).
+        if let Some(result) = self.pc_npc_commence_death(&npc) {
+            return result.map_err(binding);
+        }
         let behaviour = crate::world::npc_behaviour::behaviour(self, &npc).map_err(binding)?;
         behaviour
             .on_death_started(self, &npc, &killer)

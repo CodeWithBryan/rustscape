@@ -906,6 +906,7 @@ fn collect(live: &mut Live) {
     if live.inner.ticks % 100 == 0 {
         live.inner.state.collect();
     }
+    live.pc_reclaim();
     live.reclaim_transient_npcs();
 }
 

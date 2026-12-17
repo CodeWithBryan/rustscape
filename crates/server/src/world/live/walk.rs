@@ -1062,6 +1062,8 @@ impl player_walk::Services for WalkHost<'_> {
                 // A content plugin without a getDestination override:
                 // OptionHandler's null.
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
+                // PCObjectHandler has no getDestination override.
+                super::scenery::SceneryPlugin::PestControl => return Ok(None),
                 // FurnaceOptionPlugin.getDestination answers a tile only
                 // inside the "Donator Zone", a zone no class of the pinned
                 // source registers: null (docs/smelting.md).
