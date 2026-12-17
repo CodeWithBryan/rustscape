@@ -17200,6 +17200,9 @@ const ALTAR: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 2] = [3243, 3208];
 /// Otto's bed (scenery 25268) in his grotto.
 const OTTO_BED: [i32; 2] = [2500, 3490];
+/// The whole wait of [`npc_action_until`] (its tries and the waits for the
+/// NPC to step between them).
+const NPC_ACTION_BUDGET: Duration = Duration::from_secs(80);
 /// Sends `packet` for the NPC `find` picks (its index) and waits for
 /// `done`, for an NPC that wanders. The walk to a walking NPC leads it and
 /// can end a tile or two from where it then stands (or, when it walks out
@@ -17210,8 +17213,10 @@ const OTTO_BED: [i32; 2] = [2500, 3490];
 /// the NPC still stands where the last try left it (a walk that ended next
 /// to it but behind a wall or fence, which it reached around with its own
 /// path: full run 19, the Doomsayer at 3230,3236 one tile north of the
-/// player, four tries in 15 s without the dialogue), the next try waits up
-/// to 30 s for it to step first. Returns the index of the last send.
+/// player, four tries in 15 s without the dialogue), the next try waits for
+/// it to step first. All of it shares one budget of 80 s from the first
+/// send (four tries of 20 s, the budget before the waits were added): it
+/// fails when that is spent. Returns the index of the last send.
 async fn npc_action_until(
     one: &mut Client,
     what: &str,
@@ -17226,15 +17231,21 @@ async fn npc_action_until(
             .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
     };
     let mut left: Option<(i32, Option<[i32; 3]>)> = None;
+    let deadline = Instant::now() + NPC_ACTION_BUDGET;
     for attempt in 1..=6 {
+        if Instant::now() >= deadline {
+            break;
+        }
         if let Some((last, at)) = left {
-            let wait = Instant::now() + Duration::from_secs(30);
-            while Instant::now() < wait && npc_tile_of(one, last) == at && !done(one) {
+            while Instant::now() < deadline && npc_tile_of(one, last) == at && !done(one) {
                 one.pump_pinging(&mut ping, Duration::from_millis(200))
                     .await;
             }
             if done(one) {
                 return last;
+            }
+            if Instant::now() >= deadline {
+                break;
             }
         }
         let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
@@ -17243,7 +17254,9 @@ async fn npc_action_until(
         let (mut last, mut still) = (one.position(), Instant::now());
         while !done(one) {
             assert!(!one.closed, "{}: closed waiting for {what}", one.name);
-            if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
+            if sent.elapsed() > Duration::from_secs(20)
+                || still.elapsed() > Duration::from_secs(3)
+                || Instant::now() >= deadline
             {
                 let npc_at = npc_tile_of(one, index);
                 left = Some((index, npc_at));
@@ -17265,7 +17278,7 @@ async fn npc_action_until(
         }
     }
     panic!(
-        "{}: {what} after six attempts (last texts {:?})",
+        "{}: {what} not done in {NPC_ACTION_BUDGET:?} of tries (last texts {:?})",
         one.name,
         one.texts.iter().rev().take(8).collect::<Vec<_>>()
     );
