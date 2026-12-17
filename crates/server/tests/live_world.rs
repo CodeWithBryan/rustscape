@@ -17190,8 +17190,12 @@ const OTTO_BED: [i32; 2] = [2500, 3490];
 /// of reach, never end), which depends only on where it happens to step.
 /// So when the player has stood still for three seconds, or 20 seconds
 /// passed, without `done`, the NPC is picked again where it now is and the
-/// packet sent again, as a player clicks again; at most four times. Returns
-/// the index of the last send.
+/// packet sent again, as a player clicks again; at most six times. When
+/// the NPC still stands where the last try left it (a walk that ended next
+/// to it but behind a wall or fence, which it reached around with its own
+/// path: full run 19, the Doomsayer at 3230,3236 one tile north of the
+/// player, four tries in 15 s without the dialogue), the next try waits up
+/// to 30 s for it to step first. Returns the index of the last send.
 async fn npc_action_until(
     one: &mut Client,
     what: &str,
@@ -17200,7 +17204,23 @@ async fn npc_action_until(
     done: impl Fn(&Client) -> bool,
 ) -> i32 {
     let mut ping = Instant::now();
-    for attempt in 1..=4 {
+    let npc_tile_of = |c: &Client, index: i32| {
+        c.base
+            .zip(c.npcs.actors.get(&(index as usize)))
+            .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+    };
+    let mut left: Option<(i32, Option<[i32; 3]>)> = None;
+    for attempt in 1..=6 {
+        if let Some((last, at)) = left {
+            let wait = Instant::now() + Duration::from_secs(30);
+            while Instant::now() < wait && npc_tile_of(one, last) == at && !done(one) {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            if done(one) {
+                return last;
+            }
+        }
         let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
         one.send(packet(index)).await;
         let sent = Instant::now();
@@ -17209,10 +17229,8 @@ async fn npc_action_until(
             assert!(!one.closed, "{}: closed waiting for {what}", one.name);
             if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
             {
-                let npc_at = one
-                    .base
-                    .zip(one.npcs.actors.get(&(index as usize)))
-                    .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]);
+                let npc_at = npc_tile_of(one, index);
+                left = Some((index, npc_at));
                 eprintln!(
                     "{}: {what} not yet after attempt {attempt} (at {:?}, NPC {index} at {npc_at:?}); the NPC is picked again",
                     one.name,
@@ -17231,7 +17249,7 @@ async fn npc_action_until(
         }
     }
     panic!(
-        "{}: {what} after four attempts (last texts {:?})",
+        "{}: {what} after six attempts (last texts {:?})",
         one.name,
         one.texts.iter().rev().take(8).collect::<Vec<_>>()
     );
