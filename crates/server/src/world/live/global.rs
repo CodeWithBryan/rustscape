@@ -2489,6 +2489,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // PCObjectHandler.handle(player, node, option).
+                super::scenery::SceneryPlugin::PestControl => match call.target.as_ref() {
+                    Some(object) => self
+                        .pc_object_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // MageArenaPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::MageArena => match call.target.as_ref() {
                     Some(object) => self

@@ -71,6 +71,24 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // PestControlSquire's "talk-to" and "leave"
+        // (super::super::items::pest_control_game).
+        if class == super::super::items::pest_control_game::SQUIRE_CLASS {
+            let npc = P(call.npc.clone());
+            match self.pc_squire_option(&p, &npc, &call.option) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self
+                        .inner
+                        .message(&p, crate::world::legacy_interaction::NOTHING);
+                }
+                Err(e) => self
+                    .inner
+                    .log_line(format!("PestControlSquire failed: {e:?}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // PCIslandOptionPlugin's "exchange" (super::super::items::pest_control).
         if class == super::super::items::pest_control::ISLAND_CLASS {
             if let Err(e) = self.pest_control_exchange(&p, &call.option) {

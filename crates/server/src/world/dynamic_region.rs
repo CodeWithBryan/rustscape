@@ -355,6 +355,40 @@ pub fn assemble_player_list(region: &region::Handle, z: usize) -> Result<Vec<Opt
     }
     Ok(list)
 }
+/// `assembleObjectList(z)`: chunk x, y order, then each chunk's tiles and
+/// their four slots.
+pub fn assemble_object_list(
+    region: &region::Handle,
+    z: usize,
+) -> Result<Vec<crate::world::doors::Handle>> {
+    let mut list = Vec::new();
+    for x in 0..CHUNKS {
+        for y in 0..CHUNKS {
+            let chunk = chunk_at(region, x, y, z)?;
+            let objects = chunk.read().objects.clone();
+            let objects = objects.read();
+            for column in objects.iter() {
+                for tile in column.iter() {
+                    list.extend(tile.iter().flatten().cloned());
+                }
+            }
+        }
+    }
+    Ok(list)
+}
+/// The players of `getChunks()[x][y][z]`, x and y over the chunks and z
+/// over the planes, in that order.
+pub fn assemble_chunk_players(region: &region::Handle) -> Result<Vec<Option<NodeHandle>>> {
+    let mut list = Vec::new();
+    for x in 0..CHUNKS {
+        for y in 0..CHUNKS {
+            for z in 0..PLANES {
+                list.extend(chunk_at(region, x, y, z)?.read().players.values());
+            }
+        }
+    }
+    Ok(list)
+}
 /// `assembleNpcList(z)`.
 pub fn assemble_npc_list(region: &region::Handle, z: usize) -> Result<Vec<Option<NodeHandle>>> {
     let mut list = Vec::new();

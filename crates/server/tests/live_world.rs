@@ -2105,6 +2105,7 @@ async fn drive(
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
                 "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
+                "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,

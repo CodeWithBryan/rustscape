@@ -129,6 +129,8 @@ pub enum SceneryPlugin {
     DungeonEntrance(crate::world::dungeon_entrances::Class),
     /// MageArenaPlugin (super::items::mage_arena).
     MageArena,
+    /// PCObjectHandler (super::items::pest_control_game).
+    PestControl,
     /// SpinSpinningWheelPlugin (super::items::crafting_stations).
     Wheel,
     /// FireOvenPlugin (super::items::crafting_pottery).
@@ -204,6 +206,7 @@ impl SceneryPlugin {
             Self::RegionAccess(class) => class.class(),
             Self::DungeonEntrance(class) => class.class(),
             Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
+            Self::PestControl => super::items::pest_control_game::OBJECT_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
             Self::Oven => crate::world::crafting_pottery::OVEN_CLASS,
             Self::StarChart => {
@@ -250,6 +253,7 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
+            | Self::PestControl
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
@@ -303,6 +307,7 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
+            | Self::PestControl
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
@@ -356,6 +361,7 @@ impl SceneryPlugin {
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
+            | Self::PestControl
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
@@ -471,6 +477,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::MageArena);
+        }
+        if handler
+            .value::<super::items::pest_control_game::PcObjectPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::PestControl);
         }
         if let Some(plugin) =
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
