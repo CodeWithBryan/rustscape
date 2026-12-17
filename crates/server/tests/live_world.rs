@@ -14709,6 +14709,7 @@ async fn tracking_part(address: std::net::SocketAddr, players: &std::path::Path)
 /// getSkillSuccessChance(50, 100, 99), about two in five: a miss lands it
 /// beside the player and it will not take the same pit next, so the part
 /// alternates the pits until a varp change shows a pit caught (state 3).
+/// A pit that collapses (two minutes after its trap) is trapped again.
 /// "dismantle" on the caught graahk's pit gives big bones, a graahk fur
 /// (good or tatty), Hunter experience and "You've caught a horned graahk!".
 async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) {
@@ -14718,7 +14719,18 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
         "traceone",
         "pitman",
         [2767, 3012, 0],
-        &[(0, 946, 1), (1, 1511, 1), (2, 1511, 1), (3, 10029, 1)],
+        // Two logs for the first traps, four more for the traps made again
+        // after a collapse.
+        &[
+            (0, 946, 1),
+            (1, 1511, 1),
+            (2, 1511, 1),
+            (3, 10029, 1),
+            (4, 1511, 1),
+            (5, 1511, 1),
+            (6, 1511, 1),
+            (7, 1511, 1),
+        ],
         |save| {
             save["skills"][21]["static"] = Value::String("99".into());
             save["skills"][21]["dynamic"] = Value::String("99".into());
@@ -14737,11 +14749,12 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
     let before = pit.skills.get(&21).map(|s| s.1).unwrap_or(0);
     // "trap" both pits: a log each (the knife is kept), and the pit's varp.
     let mut pit_varps = vec![];
+    let trapped_from = pit.messages.len();
     for (n, (id, x, y)) in pits.iter().enumerate() {
         let frame = pit.frames.len();
         pit.send(scenery_option(PITFALL_TRAP, *id, *x, *y)).await;
         pit.until_pinging(Duration::from_secs(15), "a pit trapped", |c| {
-            hunter_amount(c, 1511) == 1 - n as i32 && hunter_amount(c, 946) == 1
+            hunter_amount(c, 1511) == 5 - n as i32 && hunter_amount(c, 946) == 1
         })
         .await;
         pit.pump(Duration::from_secs(1)).await;
@@ -14796,15 +14809,44 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
     // "jump" until the graahk falls into a pit. The graahk walks with the
     // NPCs' dumb pathfinder, so a pit between it and pitman can hold it
     // back: each attempt walks pitman to the jump spot nearest the graahk
-    // (not of the pit it last missed, which it will not take twice), waits
+    // (not of the pit it last missed, which it will not take twice; spots it
+    // did not follow to last), waits
     // for it to follow within three tiles (the original's `getDistance <
     // 3.0`), teases it again if it wandered off or did not follow, and
     // jumps.
     let mut caught = None;
     let mut missed: Option<usize> = None;
+    let mut unfollowed: HashMap<[i32; 3], usize> = HashMap::new();
     let euclid =
         |a: [i32; 3], b: [i32; 3]| (((a[0] - b[0]).pow(2) + (a[1] - b[1]).pow(2)) as f64).sqrt();
+    // The trap's collapse pulse (201 ticks, then two minutes since the
+    // trap) puts a pit back to state 0 with "Your pitfall trap has
+    // collapsed.": the leads and teases can outlast it, so a collapsed
+    // pit is trapped again (a log), and a varp change with a collapse is
+    // no catch.
+    const COLLAPSED: &str = "Your pitfall trap has collapsed.";
+    let mut collapses = trapped_from;
     for attempt in 0..16 {
+        if hunter_said(&pit, collapses, COLLAPSED) {
+            pit.pump(Duration::from_secs(2)).await;
+            collapses = pit.messages.len();
+            for &(id, x, y) in &pits {
+                let logs = hunter_amount(&pit, 1511);
+                pit.send(scenery_option(PITFALL_TRAP, id, x, y)).await;
+                let mut ping = Instant::now();
+                let end = Instant::now() + Duration::from_secs(8);
+                while Instant::now() < end && hunter_amount(&pit, 1511) == logs {
+                    pit.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                eprintln!(
+                    "pitman's attempt {attempt}: a pit collapsed; {x},{y} trapped again: {}",
+                    hunter_amount(&pit, 1511) < logs
+                );
+            }
+            // The graahk is led from where it stands.
+            pit.pump(Duration::from_secs(1)).await;
+        }
         let Some(g) = npc_tile(&pit, index as usize) else {
             pit.pump(Duration::from_secs(1)).await;
             continue;
@@ -14823,9 +14865,17 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
                 spots.push((n, spot));
             }
         }
+        // A spot the graahk did not follow pitman to (its dumb path from
+        // where it stands is blocked) is tried again only after the others
+        // (full run 14: ten tries of one spot the graahk never reached).
         let (n, spot) = *spots
             .iter()
-            .min_by(|a, b| euclid(a.1, g).total_cmp(&euclid(b.1, g)))
+            .min_by(|a, b| {
+                let tried = |s: &[i32; 3]| unfollowed.get(s).copied().unwrap_or(0);
+                tried(&a.1)
+                    .cmp(&tried(&b.1))
+                    .then(euclid(a.1, g).total_cmp(&euclid(b.1, g)))
+            })
             .unwrap();
         // The graahk that fights pitman (its latest face-entity mask is on
         // pitman; CombatPulse.stop faces null) chases him to any spot. A
@@ -14869,6 +14919,7 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
                 pit.position(),
                 npc_tile(&pit, index as usize)
             );
+            *unfollowed.entry(spot).or_default() += 1;
             pit.send(npc_option(PITFALL_TEASE, index)).await;
             pit.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
                 .await;
@@ -14885,6 +14936,7 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
             if varps(&pit)
                 .iter()
                 .any(|(f, v, _)| *f >= frame && pit_varps.contains(v))
+                && !hunter_said(&pit, collapses, COLLAPSED)
             {
                 caught = Some((id, x, y));
                 break;
