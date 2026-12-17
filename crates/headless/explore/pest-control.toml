@@ -1,0 +1,12 @@
+# Pest Control (docs/pest-control.md): SquireDialogue on the Port Sarim squire (3790: who,
+# where, outpost, fine) and the outpost squire (3781: back to Port Sarim, fine). The sailing
+# paths end in the ship's travel pulse, which closes the chatbox.
+[[target]]
+npc = 3790
+label = "Squire, Port Sarim"
+reach = ["Hi, how can I help you?"]
+
+[[target]]
+npc = 3781
+label = "Squire, outpost"
+reach = ["Ok, but please come back soon and help us."]

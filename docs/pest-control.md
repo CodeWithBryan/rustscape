@@ -155,6 +155,10 @@ on NPC 3781 and SquireDialogue (3781, 3790). Pest movement goes through
 `world::player_walk::content_motion` (a `MovementPulse` with the class's
 path finder).
 
+Dialogue explorer: `crates/headless/explore/pest-control.toml` (SquireDialogue on
+3790 and 3781; 2 targets, 7 paths, all ok): `RS09_EXPLORE=pest-control cargo test -p
+rs09-headless --test dialogue_explorer -- --nocapture`.
+
 ## Not ported
 
 - Live, each refused or skipped by name where it is reached: the
