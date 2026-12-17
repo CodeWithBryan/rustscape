@@ -77,11 +77,14 @@ pub(super) async fn edgeville_scenario(address: std::net::SocketAddr, saves: &st
         c.position()
     );
     // The door walk opens the door (another id on another tile) and puts it
-    // back a few ticks later: wait for the closed door before clicking it.
+    // back a few ticks later: wait for the closed door before clicking it,
+    // then for handleAutowalkDoor's lock(4), which outlasts the door's
+    // two-tick opening by a tick (a click while locked is dropped).
     c.until_pinging(Duration::from_secs(20), "the door closed again", |c| {
         added(c, l, 29319, [door[0], door[1], 0])
     })
     .await;
+    c.pump(Duration::from_millis(1500)).await;
     let o = c.opened.len();
     c.send(scenery_option(1, 29319, door[0], door[1])).await;
     c.until_pinging(Duration::from_secs(20), "back through the door", |c| {
@@ -210,6 +213,8 @@ pub(super) async fn taverley_gate_scenario(address: std::net::SocketAddr, saves:
         added(c, l, 2623, [gate[0], gate[1], 0])
     })
     .await;
+    // handleAutowalkDoor's lock(4) outlasts the gate's opening by a tick.
+    c.pump(Duration::from_millis(1500)).await;
     c.send(scenery_option(1, 2623, gate[0], gate[1])).await;
     c.until_pinging(Duration::from_secs(20), "back through the gate", |c| {
         c.position()[0] <= 2923

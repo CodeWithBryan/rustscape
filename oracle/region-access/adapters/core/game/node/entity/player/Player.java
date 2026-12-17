@@ -21,6 +21,13 @@ public final class Player extends Entity {
     public core.game.container.Container getInventory() { return inventory; }
     private final core.game.container.impl.BankContainer bank = new core.game.container.impl.BankContainer();
     public core.game.container.impl.BankContainer getBank() { return bank; }
+    private final core.game.node.entity.player.link.appearance.Appearance appearance = new core.game.node.entity.player.link.appearance.Appearance();
+    public core.game.node.entity.player.link.appearance.Appearance getAppearance() { return appearance; }
+    private final core.game.node.entity.impl.WalkingQueue walkingQueue = new core.game.node.entity.impl.WalkingQueue();
+    public core.game.node.entity.impl.WalkingQueue getWalkingQueue() { return walkingQueue; }
+    public void lock(int ticks) { W.emit("lock", ticks); }
+    public void lock() { W.emit("lock"); }
+    public void unlock() { W.emit("unlock"); }
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key) {
         W.emit("getAttribute", key);

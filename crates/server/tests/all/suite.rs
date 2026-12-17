@@ -172,6 +172,9 @@ pub mod crafting_weaving;
 #[path = "../defence_animation.rs"]
 pub mod defence_animation;
 
+#[path = "../desert_zone.rs"]
+pub mod desert_zone;
+
 #[path = "../dialogue.rs"]
 pub mod dialogue;
 

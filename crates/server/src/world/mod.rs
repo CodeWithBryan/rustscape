@@ -46,6 +46,7 @@ pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod creatures;
 pub mod dark_zone;
+pub mod desert_zone;
 pub mod dialogue;
 pub mod dialogue_dsl;
 pub mod disconnection;

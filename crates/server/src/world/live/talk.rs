@@ -916,6 +916,9 @@ pub enum Script {
     /// TokenExchangeInterface's Buy-X handler (`rc_guild::exchange_input`).
     RcGuild(super::items::rc_guild::RcScript),
     Vinesweeper(super::items::vinesweeper::VsScript),
+    /// BogrogPouchSwapper's Swap X handler (`summoning::bogrog::swap_input`),
+    /// of its player, with the item.
+    Bogrog(super::items::bogrog::BogrogScript),
     /// PortalDialogue's friend's name handler, of its player
     /// (`construction::town::friend`).
     Friend(NodeHandle),
@@ -1142,6 +1145,19 @@ impl input::Context for Prompt<'_> {
                     .rc_guild_amount(&script, value)
                     .map_err(|e| match e {
                         crate::world::rc_guild::Error::Cast => input::Error::Type,
+                        other => ierror(other),
+                    })
+            }
+            Script::Bogrog(script) => {
+                use crate::world::summoning::bogrog::Input;
+                let value = match &value {
+                    Response::Int(n) => Input::Int(*n),
+                    Response::Text(text) => Input::Text(String::from_utf16_lossy(text)),
+                };
+                self.live
+                    .bogrog_amount(&script, &value)
+                    .map_err(|e| match e {
+                        crate::world::summoning::bogrog::Error::ClassCast => input::Error::Type,
                         other => ierror(other),
                     })
             }
@@ -1497,6 +1513,25 @@ impl Live {
             InputType::Amount,
             utf16(prompt),
             Script::RcGuild(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, InputType.AMOUNT, prompt, handler)` of
+    /// BogrogPouchSwapper's Swap X.
+    pub fn bogrog_prompt(
+        &mut self,
+        p: &P,
+        prompt: &str,
+        script: super::items::bogrog::BogrogScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            InputType::Amount,
+            utf16(prompt),
+            Script::Bogrog(script),
         );
         self.inner.drain(p);
         result

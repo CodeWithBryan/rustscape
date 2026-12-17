@@ -37,6 +37,10 @@ UNMODIFIED = [
     "content/region/misc/keldagrim/handlers/KeldagrimPlugin.kt",
     "content/region/desert/handlers/ShantayPassPlugin.java",
     "content/region/desert/handlers/ShantayOptionPlugin.java",
+    "content/region/desert/dialogue/ShantayDialogue.java",
+    "content/region/desert/dialogue/ShantayGuard.java",
+    "content/region/misc/keldagrim/handlers/KeldagrimListeners.kt",
+    "content/region/misc/keldagrim/handlers/KeldagrimCartMethods.kt",
     "core/game/dialogue/FacialExpression.java",
     "core/tools/TickUtils.kt",
     "core/api/Container.kt",
@@ -63,8 +67,12 @@ OBSERVED = [
     "core/tools/DialogueConst.kt",
     "core/game/node/item/Item.java",
     "content/minigame/blastfurnace/BlastFurnace.kt",
-    "content/region/misc/keldagrim/handlers/KeldagrimCartMethods.kt",
     "core/game/node/entity/impl/Properties.java",
+    "core/game/interaction/InteractionListener.kt",
+    "core/game/interaction/IntType.kt",
+    "content/data/Quests.kt",
+    "core/game/node/entity/player/link/appearance/Appearance.java",
+    "core/game/node/entity/impl/WalkingQueue.java",
     "core/cache/def/impl/NPCDefinition.java",
     "core/game/container/Container.java",
     "core/game/container/impl/BankContainer.java",
@@ -93,6 +101,7 @@ OBSERVED = [
     "core/game/world/map/path/Pathfinder.java",
     "core/game/world/map/path/Path.java",
     "core/game/world/update/flag/context/Animation.java",
+    "core/game/world/repository/Repository.kt",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8",
              "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
@@ -119,17 +128,29 @@ SCOPE = (
     "with ComponentDefinition.put, InterfaceManager.close, PulseManager.run with its PulseType, playAudio and "
     "Location.getDistance as adapters; the scenery attributes wildy_ditch and wildy_gate are declared by an attribute "
     "op where content outside this corpus would set them. handleBotDitch (bots) is not driven. KeldagrimPlugin.kt is "
-    "compiled unchanged; only KeldagrimOptionHandlers is driven (its handle by option and id, with "
-    "Properties.setTeleportLocation and DialogueInterpreter.open recorded); GETrapdoorDialogue and "
-    "BlastFurnaceDoorDialogue compile against shape-only adapters and are not driven. "
+    "compiled unchanged; KeldagrimOptionHandlers is driven (its handle by option and id, with "
+    "Properties.setTeleportLocation and DialogueInterpreter.open recorded), and GETrapdoorDialogue as the interpreter "
+    "does (getIds, newInstance(player), open, handle(0, button), the stage after each; options through the "
+    "interpreter's recorded sendOptions); BlastFurnaceDoorDialogue compiles against shape-only adapters and is not "
+    "driven. KeldagrimListeners and KeldagrimCartMethods (with TravelToKeldagrimPulse and TravelFromKeldagrimPulse) "
+    "are compiled unchanged: InteractionListener.on is a recording adapter keeping the handler (invoked with the "
+    "player and a scenery), hasRequirement is recorded with the quest's name and answered by the case's requirement "
+    "flag (QuestReq is not covered), and NPC(id) with its location, direction, init and clear, Appearance.rideCart, "
+    "WalkingQueue.reset and addPath and InterfaceManager.open/close(Component) are recording adapters; each pulse's "
+    "body is run by index tick by tick (no walk, fade, cart animation or NPC spawn in a world is established). "
     "ShantayPassPlugin (with its ShantayComponentPlugin on 565) and ShantayOptionPlugin are compiled unchanged and "
     "driven through handle (a scenery, or an NPC for the NPC option keys: npcHandle), getDestination and the "
     "component's handle, with NPCDefinition's handler map, ComponentDefinition.forId().setPlugin, the inventory over "
     "the case's declared items, the bank's open, DialogueInterpreter's open, sendDialogue, sendDialogues (recorded at "
     "the overload every other reaches) and sendItemMessage, InterfaceManager.open, and ContentAPI's handleDoor, "
     "sendMessage, sendNPCDialogue (whole messages: splitLines is not covered) and forceMove as recording adapters; "
-    "inInventory and removeItem keep their bodies for the inventory. The dialogues they open (ShantayDialogue 836, "
-    "ShantayGuard 838) are not driven. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
+    "inInventory and removeItem keep their bodies for the inventory. The dialogues they open, ShantayDialogue (836) and "
+    "ShantayGuard (837, 838), are compiled unchanged and driven as the interpreter does: the prototype's getIds, "
+    "newInstance(player) and open(args) (an NPC, null, true or none), then handle(0, button) per step, with the "
+    "stage after each; DialoguePlugin's end and close, player(...) (through the interpreter), sendOptions, "
+    "NPC.openShop, Player.lock/unlock, Repository.findNPC (the case's \"found\" ids) and the world pulser's submit "
+    "are recording adapters, and the submitted jail and walk pulses' bodies are run by index with the player where "
+    "the operation says. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
     "each in registration order."
 )
 

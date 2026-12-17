@@ -98,6 +98,14 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // BogrogPlugin's "swap" (super::super::items::bogrog).
+        if class == crate::world::summoning::bogrog::PLUGIN_CLASS {
+            if let Err(e) = self.bogrog_option(&p, &call.option) {
+                self.inner.log_line(format!("BogrogPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // CustomsOfficerPlugin's "pay-fare" (super::super::items::ships).
         if class == crate::world::ships::CUSTOMS_PLUGIN_CLASS {
             let npc = P(call.npc.clone());
