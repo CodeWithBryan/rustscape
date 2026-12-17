@@ -1663,6 +1663,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original WallBeastBehavior and WallBeastNTrigger (wall-beast)"
+xtask = ["wall-beast-oracle", "--check"]
+inputs = [
+  "oracle/wall-beast/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/wall-beast/**",
+]
+
+[[check]]
 name = "Reproduce original familiar dialogues and option plugins (summoning-dialogues)"
 xtask = ["summoning-dialogues-oracle", "--check"]
 inputs = [

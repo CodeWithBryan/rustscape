@@ -197,6 +197,7 @@ pub const SUIT_PULSE_CLASS: &str = "content.region.asgarnia.taverley.handlers.Ar
 
 pub mod dialogues;
 pub mod keldagrim;
+pub mod rug;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -340,6 +341,8 @@ pub enum DialogueArgs {
     NullTrue,
     /// `open(id, npc)`.
     Npc(i32),
+    /// `open(id, npc, true, true)` (RugMerchantPlugin's "travel").
+    NpcTrueTrue(i32),
 }
 
 /// What Shantay's handlers ask of the world beyond [`Host`] and

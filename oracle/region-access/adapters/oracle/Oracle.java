@@ -66,6 +66,8 @@ public final class Oracle {
         W.pulses.clear();
         W.components.clear();
         W.listeners.clear();
+        W.defined.clear();
+        W.logoutListeners.clear();
         core.game.node.entity.npc.AbstractNPC.reset();
         java.lang.reflect.Field suits = Class.forName("content.region.asgarnia.taverley.handlers.TaverlyDungeonPlugin").getDeclaredField("ARMOUR_SUITS");
         suits.setAccessible(true);
@@ -160,6 +162,29 @@ public final class Oracle {
                 JSONArray ids = new JSONArray();
                 for (int id : proto.getIds()) ids.add(id);
                 return ids;
+            }
+            case "init": {
+                // ClassScanner's DIALOGUE branch: the no-argument constructor, then init() (DialogueInterpreter.add
+                // under each id; RugMerchantDialogue's also defines its RugMerchantPlugin, kept by class name).
+                W.registrations = new JSONArray();
+                W.defined.clear();
+                core.game.dialogue.DialoguePlugin proto = (core.game.dialogue.DialoguePlugin) Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
+                proto.init();
+                for (Object plugin : W.defined) {
+                    if (plugin instanceof OptionHandler) HANDLERS.put(plugin.getClass().getName(), (OptionHandler) plugin);
+                }
+                return W.registrations;
+            }
+            case "stop":
+                // The submitted pulse's stop() (Pulse.update calls it when pulse() answers true).
+                W.pulses.get(((Number) op.get("index")).intValue()).stop();
+                return null;
+            case "logout": {
+                // The player's logout: the listener registered under the key, if any.
+                kotlin.jvm.functions.Function1<core.game.node.entity.player.Player, kotlin.Unit> listener = W.logoutListeners.get((String) op.get("key"));
+                if (listener == null) return false;
+                listener.invoke(PLAYER);
+                return true;
             }
             case "dialogue": {
                 // DialogueInterpreter.open(id, args...): the prototype's newInstance(player), then open(args).

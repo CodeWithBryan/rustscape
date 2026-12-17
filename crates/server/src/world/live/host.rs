@@ -727,6 +727,10 @@ impl repository::Host<P> for Live {
         // (super::items::sorceress_garden).
         self.garden_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
+        // RugDestination.travel's "magic-carpet" listener
+        // (super::items::region_access).
+        self.carpet_logout_listener(p)
+            .map_err(repository::Error::Exception)?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1933,6 +1937,10 @@ impl driver::Host<P> for Live {
             }
             // Teleport pulses (super::magic).
             if let Some(result) = self.magic_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // WallBeastNTrigger's transformNpc restore (super::wall_beast).
+            if let Some(result) = self.wall_beast_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // The pulses of the install round after the dragons (super::round).

@@ -8,6 +8,13 @@ import oracle.W;
  * player as -1 and a null expression as -1.
  */
 public final class DialogueInterpreter {
+    /** DialogueInterpreter.add(id, plugin): recorded as a registration row ["dialogue", id]. */
+    @SuppressWarnings("unchecked")
+    public static void add(int id, DialoguePlugin plugin) {
+        org.json.simple.JSONArray row = new org.json.simple.JSONArray();
+        row.add("dialogue"); row.add(id);
+        W.registrations.add(row);
+    }
     @SuppressWarnings("unchecked")
     public boolean open(int id, Object... args) {
         if (args.length == 0) { W.emit("openDialogue", id); return true; }

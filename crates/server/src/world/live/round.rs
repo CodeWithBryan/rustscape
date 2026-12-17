@@ -131,6 +131,9 @@ pub struct Round {
     pub crafting_leather: super::items::crafting_leather::CraftingLeatherWorld,
     /// The Gnome Stronghold course (super::items::agility).
     pub agility: super::items::agility::AgilityWorld,
+    /// WallBeastNTrigger's restore pulses and the holes' creation
+    /// (super::wall_beast).
+    pub wall_beast: super::wall_beast::WallBeastWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).

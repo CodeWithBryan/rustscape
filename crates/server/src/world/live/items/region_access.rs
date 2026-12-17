@@ -55,6 +55,7 @@ use crate::world::content::{everyday::Container as Holding, lumbridge::tutors};
 use crate::world::dialogue::{self as dlg, Plugin, PluginBody};
 use crate::world::region_access::dialogues::{self as dl, TalkHost};
 use crate::world::region_access::keldagrim::{self as kg, CartHost, Ride};
+use crate::world::region_access::rug::{self, Carpet, RugHost};
 use crate::world::region_access::{DialogueArgs, DitchHost, ShantayHost};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -91,6 +92,9 @@ pub struct AccessWorld {
     /// `wildy_gate` WildernessInterfacePlugin reads), by player node: the
     /// scenery and its handle.
     pub scenery_attributes: std::collections::HashMap<(usize, String), (Node, doors::Handle)>,
+    /// The players with RugDestination.travel's "magic-carpet" logout
+    /// listener registered, by node.
+    pub carpet_logout: BTreeSet<usize>,
 }
 
 /// WildernessInterfacePlugin on component 382.
@@ -114,6 +118,8 @@ pub enum AccessPulse {
     Pass(P, [i32; 3]),
     /// A KeldagrimCartMethods ride: its player and its state.
     Cart(P, Ride<P>),
+    /// RugDestination.travel's carpet pulse: its player and its fields.
+    Carpet(P, Carpet),
 }
 
 /// KeldagrimListeners' `on(DOORWAY_x, SCENERY, "enter")` lambda, by its
@@ -312,6 +318,11 @@ impl ShantayHost for Access<'_> {
         let args = match args {
             DialogueArgs::NullTrue => vec![Arg::Null, Arg::Bool(true)],
             DialogueArgs::Npc(_) => vec![Arg::Npc(self.npc.clone().ok_or(Error::Null)?)],
+            DialogueArgs::NpcTrueTrue(_) => vec![
+                Arg::Npc(self.npc.clone().ok_or(Error::Null)?),
+                Arg::Bool(true),
+                Arg::Bool(true),
+            ],
         };
         let interpreter = self.live.interpreter_of(&p);
         let opened = interpreter.open(self.live, id, &args);
@@ -780,6 +791,18 @@ impl Live {
                     .map_err(|e| format!("{}: {e:?}", which.class_name()))?;
             }
         }
+        // RugMerchantDialogue: init() under its ids, then
+        // ClassScanner.definePlugin(new RugMerchantPlugin()): "option:travel"
+        // on each id's NPC definition.
+        if scanned.contains(&rug::RUG_DIALOGUE_CLASS) {
+            let registry = self.round.talk.registry.clone();
+            Plugin::prototype(RugTalk::default())
+                .init(self, &registry)
+                .map_err(|e| format!("{}: {e:?}", rug::RUG_DIALOGUE_CLASS))?;
+            for id in rug::ids() {
+                self.put_content_npc_handler(*id, rug::TRAVEL_KEY, rug::RUG_PLUGIN_CLASS);
+            }
+        }
         // GETrapdoorDialogue: ClassScanner.definePlugin, init() under its id.
         if scanned.contains(&kg::TRAPDOOR_DIALOGUE_CLASS) {
             let registry = self.round.talk.registry.clone();
@@ -944,6 +967,32 @@ impl Live {
                     self.inner.drain(&p);
                     if let Some(entry) = self.round.access.pulses.get_mut(at) {
                         entry.1 = AccessPulse::Cart(p, ride);
+                    }
+                    done
+                }
+            }
+            AccessPulse::Carpet(p, mut carpet) => {
+                if !self.inner.node_active(p.node()) {
+                    // Pulse(1, player): the node check (Node.isActive, false
+                    // from the logout's Entity.clear on) stops it (stop():
+                    // the unlock of a player who left).
+                    Ok(true)
+                } else {
+                    let mut host = Access {
+                        live: self,
+                        p: Some(p.clone()),
+                        door: None,
+                        npc: None,
+                        plugin: None,
+                    };
+                    let mut done = rug::carpet_pulse(&mut host, &mut carpet);
+                    // Pulse.update: a true pulse() is followed by stop().
+                    if matches!(done, Ok(true)) {
+                        done = rug::carpet_stop(&mut host).map(|()| true);
+                    }
+                    self.inner.drain(&p);
+                    if let Some(entry) = self.round.access.pulses.get_mut(at) {
+                        entry.1 = AccessPulse::Carpet(p, carpet);
                     }
                     done
                 }
@@ -1595,5 +1644,281 @@ impl Live {
         let entered = kg::enter(&mut host, index);
         self.inner.drain(player);
         entered
+    }
+}
+
+impl RugHost for Access<'_> {
+    fn weapon_equipped(&mut self) -> Result<bool> {
+        let p = self.player()?;
+        Ok(self.live.equipment_slot(&p, rug::SLOT_WEAPON).is_some())
+    }
+    fn equipment_replace(&mut self, item: Option<i32>, slot: i32) -> Result<()> {
+        // equipment.replace(new Item(id), slot): Item(id) is one, charge 1000.
+        let p = self.player()?;
+        crate::world::combat_pulse::Host::equipment_replace(
+            self.live,
+            &p,
+            item.map(|id| (id, 1, 1000)),
+            slot,
+        )
+        .map_err(fail)
+    }
+    fn equipment_remove(&mut self, id: i32) -> Result<bool> {
+        // ContentAPI removeItem(player, id, EQUIPMENT): equipment.remove(new
+        // Item(id)), fired.
+        let p = self.player()?;
+        let item = tutors::Host::constant_item(self.live, id, 1).map_err(fail)?;
+        let removed = super::super::equipment::with(self.live, &p, |c, defs, ctx| {
+            c.remove(Some(&item), None, true, defs, ctx)
+        })
+        .map_err(fail);
+        self.live.inner.drain(&p);
+        removed
+    }
+    fn set_varp(&mut self, index: i32, value: i32) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::set_varp(ctx, Some(owner), index, value, false)
+            })
+            .map_err(fail)
+    }
+    fn game_ticks(&mut self) -> Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn set_disabled_ticks(&mut self, ticks: i32) -> Result<()> {
+        let p = self.player()?;
+        crate::world::combat_pulse::impact::set_disabled_ticks(self.live, &p, ticks).map_err(fail)
+    }
+    fn remove_tabs(&mut self, tabs: &[i32]) -> Result<()> {
+        let p = self.player()?;
+        self.with_ui(&p, |inner, m| {
+            crate::world::interfaces::remove_tabs(inner, m, tabs)
+        })
+    }
+    fn restore_tabs(&mut self) -> Result<()> {
+        let p = self.player()?;
+        self.with_ui(&p, crate::world::interfaces::restore_tabs)
+    }
+    fn send_interface_config(&mut self, interface: i32, child: i32, hide: bool) -> Result<()> {
+        let p = self.player()?;
+        let counter = self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .manager()
+            .packet_count(1);
+        let frame = rs09_protocol::game::updates::interface_hidden(
+            hide,
+            counter,
+            interface.wrapping_shl(16) | child,
+        );
+        self.live.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn play_jingle(&mut self, id: i32) -> Result<()> {
+        // ContentAPI.playJingle: the secondary MusicPacket.
+        let p = self.player()?;
+        self.live
+            .inner
+            .queue_native(&p, super::super::tabs::music_frame(id, true));
+        Ok(())
+    }
+    fn register_logout_listener(&mut self, _: &str) -> Result<()> {
+        let p = self.player()?;
+        self.live.round.access.carpet_logout.insert(p.node());
+        Ok(())
+    }
+    fn clear_logout_listener(&mut self, _: &str) -> Result<()> {
+        let p = self.player()?;
+        self.live.round.access.carpet_logout.remove(&p.node());
+        Ok(())
+    }
+    fn agility_walk_run(&mut self, start: [i32; 3], end: [i32; 3]) -> Result<()> {
+        let p = self.player()?;
+        self.live
+            .agility_walk(
+                &p,
+                crate::world::agility::Walk {
+                    course_index: -1,
+                    start,
+                    end,
+                    animation: None,
+                    experience: 0.0,
+                    message: None,
+                    infinite_run: true,
+                },
+            )
+            .map_err(fail)
+    }
+    fn animate_reset(&mut self) -> Result<()> {
+        // player.animate(new Animation(-1)).
+        let p = self.player()?;
+        let animator = self.live.inner.canonical(&p).animator.clone();
+        animator
+            .animate(
+                &mut self.live.walk.animations,
+                Some(crate::world::animation::Animation::new(-1)),
+                None,
+            )
+            .map(drop)
+            .map_err(fail)
+    }
+    fn move_step(&mut self) -> Result<()> {
+        let p = self.player()?;
+        let at = self.player_location()?;
+        self.live
+            .entity_move_step(p.node(), Location::new(at[0], at[1], at[2]))
+            .map_err(fail)
+    }
+    fn submit_carpet_pulse(&mut self, carpet: Carpet) -> Result<()> {
+        // GameWorld.getPulser().submit(new Pulse(1, player) {..}).
+        let p = self.player()?;
+        self.submit_player_pulse(
+            &p,
+            rug::CARPET_PULSE_DELAY,
+            rug::CARPET_PULSE_CLASS,
+            AccessPulse::Carpet(p.clone(), carpet),
+        )
+    }
+}
+
+impl Access<'_> {
+    /// An InterfaceManager call on the player's manager.
+    fn with_ui<T>(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(
+            &mut super::super::inner::Inner,
+            &crate::world::interfaces::Manager,
+        ) -> crate::world::interfaces::Result<T>,
+    ) -> Result<T> {
+        let manager = self.live.inner.canonical(p).player.manager();
+        let previous = self.live.inner.current.replace(p.clone());
+        let result = f(&mut self.live.inner, &manager);
+        self.live.inner.current = previous;
+        self.live.inner.drain(p);
+        result.map_err(fail)
+    }
+}
+
+/// RugMerchantDialogue as a native DialoguePlugin: its fields between
+/// screens.
+#[derive(Default)]
+pub struct RugTalk {
+    rug: Mutex<rug::Rug>,
+}
+impl RugTalk {
+    fn run(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        f: impl FnOnce(&mut Access<'_>, &mut rug::Rug) -> Result<bool>,
+    ) -> dlg::Result<bool> {
+        let player = P(this.player().ok_or(dlg::Error::Null)?);
+        let mut talk = self.rug.lock().map_err(|_| dlg::Error::Null)?.clone();
+        let mut h = Access {
+            live: host,
+            p: Some(player.clone()),
+            door: None,
+            npc: this.npc(),
+            plugin: Some(this.clone()),
+        };
+        let result = f(&mut h, &mut talk);
+        host.inner.drain(&player);
+        this.set_stage(talk.stage);
+        *self.rug.lock().map_err(|_| dlg::Error::Null)? = talk;
+        result.map_err(|e| match e {
+            Error::Null => dlg::Error::Null,
+            Error::Index => dlg::Error::Index,
+            Error::Binding(t) => dlg::Error::Binding(format!("{}: {t}", rug::RUG_DIALOGUE_CLASS)),
+        })
+    }
+}
+impl PluginBody<Live> for RugTalk {
+    fn class_name(&self) -> &str {
+        rug::RUG_DIALOGUE_CLASS
+    }
+    fn ids(&self, _: &mut Live, _: &Plugin<Live>) -> dlg::Result<Vec<i32>> {
+        Ok(rug::ids().to_vec())
+    }
+    fn new_instance(
+        &self,
+        host: &mut Live,
+        _: &Plugin<Live>,
+        player: Option<dlg::NodeHandle>,
+    ) -> dlg::Result<Option<Plugin<Live>>> {
+        Plugin::new(host, player, RugTalk::default()).map(Some)
+    }
+    fn open(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        args: &[dlg::Arg<Live>],
+    ) -> dlg::Result<bool> {
+        let args: Vec<rug::Arg> = args
+            .iter()
+            .map(|a| match a {
+                dlg::Arg::Npc(n) => {
+                    this.set_npc(Some(n.clone()));
+                    rug::Arg::Npc(host.inner.npcs.rows.get(&n.node()).map_or(-1, |r| r.id))
+                }
+                dlg::Arg::Null => rug::Arg::Null,
+                _ => rug::Arg::Other,
+            })
+            .collect();
+        self.run(host, this, |h, talk| rug::open(h, talk, &args))
+    }
+    fn handle(
+        &self,
+        host: &mut Live,
+        this: &Plugin<Live>,
+        _: i32,
+        button: i32,
+    ) -> dlg::Result<bool> {
+        self.run(host, this, |h, talk| rug::handle(h, talk, button))
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl Live {
+    /// RugMerchantPlugin's "travel": its `handle(player, npc, option)`.
+    pub fn rug_travel_option(&mut self, p: &P, npc: &P) -> Result<bool> {
+        let id = self
+            .inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .map_or(-1, |row| row.id);
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: None,
+            npc: Some(npc.clone()),
+            plugin: None,
+        };
+        let handled = rug::travel_option(&mut host, id);
+        self.inner.drain(p);
+        handled
+    }
+
+    /// RugDestination.travel's "magic-carpet" logout listener: the carpet
+    /// out of the equipment.
+    pub fn carpet_logout_listener(&mut self, p: &P) -> std::result::Result<(), String> {
+        if !self.round.access.carpet_logout.remove(&p.node()) {
+            return Ok(());
+        }
+        let mut host = Access {
+            live: self,
+            p: Some(p.clone()),
+            door: None,
+            npc: None,
+            plugin: None,
+        };
+        rug::logout(&mut host).map_err(|e| format!("magic-carpet: {e:?}"))
     }
 }

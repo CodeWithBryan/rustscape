@@ -2010,13 +2010,26 @@ reach with `dev = false`.
   `world/dungeon_entrances.rs`, docs/dungeon-entrances.md; the library is
   replayed against the JVM corpus `fixtures/dungeon-entrances`, the live
   binding by live_world `edgeville`, `varrockmanhole`, `swampcaves`,
-  `taverleygate`, `kalphite`, `sanibochpay` and `karamja`): EdgevilleNodePlugin's
+  `taverleygate`, `kalphite` and `karamja`): EdgevilleNodePlugin's
   handlers (its door's warning 382 is the region access binding's),
   VarrockInteractionListener, LumbridgeSwampHoleListener and
   TaverleyDungeonListeners as listeners, KalphiteEntranceHandler (its rope
   UseWithHandler, climbs and teleport pulse), SanibochPlugin's "pay" (shadowed
-  by the unported BrimhavenDungeonListeners' own "pay", refused by name) and
+  by BrimhavenDungeonListeners' own "pay", which the agility binding installs:
+  docs/agility.md, live_world `brimdungeon`) and
   KaramjaListeners (the palm tree's script queued on the player).
+  The Lumbridge Swamp Caves' wall beasts are installed (`wall_beast.rs`
+  over `world/wall_beast.rs`, docs/wall-beast.md, live_world `wallbeast`):
+  WallBeastNTrigger's MapArea zone, its two STRONG scripts (the hole's on
+  the NPC's own script queue, run from the NPC's tick for these ids only),
+  WallBeastBehavior's onCreation and onDeathFinished, and transformNpc's
+  300-tick restore pulse.
+  The Yanille Agility Dungeon's listeners are installed by the agility
+  binding (`items/agility/yanille_dungeon.rs` over
+  `world/yanille_dungeon.rs`, docs/agility.md, live_world
+  `yanilledungeon`): its MapZone, the ladders, the rubble, the balancing
+  ledges with their failure pulse and the sinister chest;
+  SalarinTwistedNPC is not ported.
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed
   against the JVM corpus `fixtures/region-access`, the live binding is
@@ -2031,7 +2044,11 @@ reach with `dev = false`.
   ShantayPassPlugin (the gates, the chest, the jail door, the guard's
   "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
   and ShantayDialogue/ShantayGuard as native dialogue plugins (the pass
-  sale, the jail and its fine, the guard's pass check and walk).
+  sale, the jail and its fine, the guard's pass check and walk), and
+  RugMerchantDialogue (2291-2294, 2296, 2298, 3020) as a native dialogue
+  plugin with its RugMerchantPlugin "travel" and the magic carpet ride (a
+  player pulse; its "magic-carpet" logout listener runs at logout;
+  live_world `rugmerchant`).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick

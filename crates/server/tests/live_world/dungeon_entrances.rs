@@ -276,52 +276,6 @@ pub(super) async fn kalphite_scenario(address: std::net::SocketAddr, saves: &std
     logout(c).await;
 }
 
-/// SanibochPlugin's "pay" on Saniboch (option 3) is shadowed in the
-/// original: PacketProcessor runs InteractionListeners first, and the
-/// unported BrimhavenDungeonListeners registers its own "pay" on him. So
-/// `sanibochfee` (1000 coins) is refused by name (the log names
-/// BrimhavenDungeonListeners), keeps the coins and gets no dialogue.
-pub(super) async fn saniboch_pay_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
-    let players = saves.join("players");
-    write_spell_save(
-        &players,
-        "sanibochfee",
-        [2746, 3152, 0],
-        &[(0, 995, 1000)],
-        &[],
-        |_| {},
-    );
-    let mut c = enter_welcomed(address, "sanibochfee", 1).await;
-    let tap = LOG_TAP.get().cloned().expect("the live world's log tap");
-    tap.enable();
-    let _ = (tap.take_world(), tap.take_for("sanibochfee"));
-    let t = c.texts.len();
-    let index = nearest_npcs(&c, &[1595])
-        .first()
-        .map(|n| n.0 as i32)
-        .expect("Saniboch in view");
-    c.send(npc_option3(index)).await;
-    let (start, mut ping, mut seen) = (Instant::now(), Instant::now(), Vec::<String>::new());
-    while !seen.iter().any(|l| l.contains("BrimhavenDungeonListeners")) {
-        assert!(
-            start.elapsed() < Duration::from_secs(30),
-            "sanibochfee: no refusal of BrimhavenDungeonListeners' pay: {seen:?}"
-        );
-        c.pump_pinging(&mut ping, Duration::from_millis(200)).await;
-        seen.extend(tap.take_world());
-        seen.extend(tap.take_for("sanibochfee"));
-    }
-    tap.disable();
-    c.pump(Duration::from_millis(1200)).await;
-    assert_eq!(inventory_amount(&c, 995), 1000, "the fee stays unpaid");
-    assert!(
-        !shown(&c, t, "875 coins"),
-        "no Saniboch dialogue after the refused pay"
-    );
-    eprintln!("sanibochfee: Pay refused by name (BrimhavenDungeonListeners)");
-    logout(c).await;
-}
-
 /// KaramjaListeners: `karapothole` climbs down the volcano's pot hole 492
 /// ("You climb down through the pot hole.") to (2856, 9567) and climbs the
 /// rope 1764 back out. Its cache option is "Climb", which KaramjaListeners'

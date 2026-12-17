@@ -48,6 +48,8 @@ mod all_fired_up;
 mod blast_furnace;
 #[path = "live_world/bogrog.rs"]
 mod bogrog;
+#[path = "live_world/brimhaven_dungeon.rs"]
+mod brimhaven_dungeon;
 #[path = "live_world/desert_zone.rs"]
 mod desert_zone;
 #[path = "live_world/dungeon_entrances.rs"]
@@ -92,10 +94,14 @@ mod sorceress_garden;
 mod tutorial;
 #[path = "live_world/vinesweeper.rs"]
 mod vinesweeper;
+#[path = "live_world/wall_beast.rs"]
+mod wall_beast;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
 #[path = "live_world/wolf_whistle.rs"]
 mod wolf_whistle;
+#[path = "live_world/yanille_dungeon.rs"]
+mod yanille_dungeon;
 
 const TRACE: &str = include_str!("../../../fixtures/world-trace/trace.jsonl");
 const ORIGINS: &str = include_str!("../../../fixtures/world-login/origins.jsonl");
@@ -2129,7 +2135,11 @@ async fn drive(
                 "swampcaves" => dungeon_entrances::swamp_caves_scenario(address, saves).await,
                 "taverleygate" => dungeon_entrances::taverley_gate_scenario(address, saves).await,
                 "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
-                "sanibochpay" => dungeon_entrances::saniboch_pay_scenario(address, saves).await,
+                "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
+                "yanilledungeon" => yanille_dungeon::yanille_dungeon_scenario(address, saves).await,
+                "brimdungeon" => {
+                    brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
+                }
                 "karamja" => dungeon_entrances::karamja_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
@@ -2137,6 +2147,7 @@ async fn drive(
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
                 "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
+                "rugmerchant" => region_access::rug_merchant_scenario(address, saves).await,
                 "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
@@ -2339,13 +2350,16 @@ async fn drive(
     dungeon_entrances::swamp_caves_scenario(address, saves).await;
     dungeon_entrances::taverley_gate_scenario(address, saves).await;
     dungeon_entrances::kalphite_scenario(address, saves).await;
-    dungeon_entrances::saniboch_pay_scenario(address, saves).await;
+    brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
+    wall_beast::wall_beast_scenario(address, saves).await;
+    yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
     region_access::shantay_pass_scenario(address, saves).await;
     region_access::shantay_dialogue_scenario(address, saves).await;
     region_access::keldagrim_cart_scenario(address, saves).await;
+    region_access::rug_merchant_scenario(address, saves).await;
     desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;

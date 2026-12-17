@@ -1330,6 +1330,17 @@ impl<S: Services> World<'_, S> {
             )
             .map_err(Error::Pulse)
     }
+    /// `pulse.stop()` of one of the entity's pulses (WallBeastNTrigger's
+    /// `movementPulse.stop()` of the manager's current pulse).
+    pub fn stop_pulse(&mut self, node: Node, pulse: &pulses::Handle) -> Result<()> {
+        use pulses::Context as _;
+        PulseBridge {
+            services: self.services,
+            owner: Some(node),
+        }
+        .stop(pulse, self.state)
+        .map_err(Error::Pulse)
+    }
     pub fn disconnect(&mut self, node: Node) -> Result<()> {
         {
             let a = self.state.actor_mut(node)?;
