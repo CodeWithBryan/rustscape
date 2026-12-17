@@ -933,6 +933,12 @@ impl cp::Host for Live {
             .rows
             .get(&entity.node())
             .and_then(|row| row.class);
+        // RockCrabNPC.sendImpact (super::super::rock_crab): never super's.
+        if self.is_rock_crab(entity.node()) {
+            return self
+                .rock_crab_send_impact(&mut state.estimated_hit)
+                .map_err(|e| Error::Binding(format!("RockCrabNPC.sendImpact: {e:?}")));
+        }
         if class == Some(WorldClass::Dragon(DragonClass::Mithril)) {
             let style = state.style;
             return dragons::mithril_send_impact(self, style, &mut state.estimated_hit);

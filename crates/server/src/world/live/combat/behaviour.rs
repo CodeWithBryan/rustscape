@@ -81,7 +81,15 @@ impl Live {
             let mut ai = Ai::new(behaviour, class);
             ai.invisible = invisible;
             ai.task = super::super::slayer::npc_task_level(id);
-            if let Some((radius, switching, chance, tolerance)) = fields {
+            // RockCrabNPC's constructor handler (AGGRO_BEHAVIOR), kept when
+            // NPC.init's setDefaultBehavior made none (super::super::rock_crab).
+            let kept = self.content.rock_crab_kept.contains(&node);
+            if kept {
+                let behaviour: Arc<dyn AggressiveBehaviour<Live>> =
+                    Arc::new(super::super::rock_crab::CrabAggression);
+                ai.handler = Some(aggression::Handler::new(self, npc.clone(), behaviour));
+            }
+            if let Some((radius, switching, chance, tolerance)) = fields.filter(|_| !kept) {
                 let behaviour: Arc<dyn AggressiveBehaviour<Live>> =
                     if self.inner.combat.wilderness_aggressors.contains(&node) {
                         Arc::new(aggression::Wilderness)

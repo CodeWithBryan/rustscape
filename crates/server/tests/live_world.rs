@@ -46,8 +46,12 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 mod all_fired_up;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
+#[path = "live_world/bogrog.rs"]
+mod bogrog;
 #[path = "live_world/brimhaven_dungeon.rs"]
 mod brimhaven_dungeon;
+#[path = "live_world/desert_zone.rs"]
+mod desert_zone;
 #[path = "live_world/dungeon_entrances.rs"]
 mod dungeon_entrances;
 #[path = "live_world/familiar_dialogues.rs"]
@@ -62,6 +66,8 @@ mod jobs;
 mod nechryael;
 #[path = "live_world/npc_magic.rs"]
 mod npc_magic;
+#[path = "live_world/pest_control.rs"]
+mod pest_control;
 #[path = "live_world/pyramid_plunder.rs"]
 mod pyramid_plunder;
 #[path = "live_world/pyre_site.rs"]
@@ -72,6 +78,8 @@ mod ranging_guild;
 mod rc_guild;
 #[path = "live_world/region_access.rs"]
 mod region_access;
+#[path = "live_world/rock_crab.rs"]
+mod rock_crab;
 #[path = "live_world/rogues_den.rs"]
 mod rogues_den;
 #[path = "live_world/ships.rs"]
@@ -2096,6 +2104,8 @@ async fn drive(
                 "warriorsguild" => warriors_guild::warriors_guild_scenario(address, saves).await,
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
+                "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
+                "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
@@ -2129,6 +2139,9 @@ async fn drive(
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
                 "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
+                "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
+                "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
+                "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
                 "shipentrana" => ships::ship_entrana_scenario(address, saves).await,
@@ -2198,6 +2211,7 @@ async fn drive(
                 "summoning" => summoning_scenario(address, saves, logged).await,
                 "wolfwhistleplay" => wolf_whistle::wolf_whistle_play_scenario(address, saves).await,
                 "commands" => commands_scenario(address, saves, accounts).await,
+                "bogrog" => bogrog::bogrog_scenario(address, saves).await,
                 "prayerhook" => prayer_hook_scenario(address, saves.to_path_buf()).await,
                 "events" => events_scenario(address, saves).await,
                 "multiway" => multiway_scenario(address, saves).await,
@@ -2307,6 +2321,8 @@ async fn drive(
     warriors_guild::warriors_guild_scenario(address, saves).await;
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
+    rock_crab::rock_crab_scenario(address, saves).await;
+    pest_control::pest_control_rewards_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;
     sorceress_garden::sorceress_garden_scenario(address, saves).await;
@@ -2334,6 +2350,9 @@ async fn drive(
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
     region_access::shantay_pass_scenario(address, saves).await;
+    region_access::shantay_dialogue_scenario(address, saves).await;
+    region_access::keldagrim_cart_scenario(address, saves).await;
+    desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
@@ -2395,6 +2414,7 @@ async fn drive(
     wolf_whistle::wolf_whistle_play_scenario(address, saves).await;
     commands_scenario(address, saves, accounts).await;
     events_scenario(address, saves).await;
+    bogrog::bogrog_scenario(address, saves).await;
     multiway_scenario(address, saves).await;
     donie_scenario(address, saves).await;
     skill_tutors_scenario(address, saves).await;

@@ -1579,6 +1579,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original DesertZone (desert-zone)"
+xtask = ["desert-zone-oracle", "--check"]
+inputs = [
+  "oracle/desert-zone/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/desert-zone/**",
+]
+
+[[check]]
 name = "Reproduce original Mage Training Arena: MageTrainingArenaPlugin, MTAType, MTAZone, MTAShop and the four rooms (mta)"
 xtask = ["mta-oracle", "--check"]
 inputs = [
@@ -1791,4 +1803,24 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/dungeon-entrances/**",
+]
+
+[[check]]
+name = "Reproduce original RockCrabNPC: AGGRO_BEHAVIOR, onAttack, handleTickActions, sendImpact (rock-crab)"
+xtask = ["rock-crab-oracle", "--check"]
+inputs = [
+  "oracle/rock-crab/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/rock-crab/**",
+]
+
+[[check]]
+name = "Reproduce original Pest Control rewards: PCRewardInterface, PCIslandOptionPlugin (pest-control-reward)"
+xtask = ["pest-control-reward-oracle", "--check"]
+inputs = [
+  "oracle/pest-control-reward/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/pest-control-reward/**",
 ]
