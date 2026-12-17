@@ -14827,7 +14827,21 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
             .iter()
             .min_by(|a, b| euclid(a.1, g).total_cmp(&euclid(b.1, g)))
             .unwrap();
-        if euclid(spot, g) > 8.0 {
+        // The graahk that fights pitman (its latest face-entity mask is on
+        // pitman; CombatPulse.stop faces null) chases him to any spot. A
+        // miss teleports it past the pit and it attacks pitman there, so
+        // from a far spot it is led, not teased: a tease only makes it
+        // fight where it stands (full run 12: fifteen teases of a graahk
+        // 8.06 tiles from the one pit left, until the attempts ran out).
+        let me = pit.index | 0x8000;
+        let fights = pit
+            .npc_masks
+            .iter()
+            .rev()
+            .filter(|(i, _)| *i == index as usize)
+            .find_map(|(_, m)| m.face_entity)
+            == Some(me);
+        if euclid(spot, g) > 8.0 && !fights {
             // The graahk has wandered: tease it again (pitman walks to it).
             eprintln!("pitman's attempt {attempt}: the graahk at {g:?} is far, teased again");
             pit.send(npc_option(PITFALL_TEASE, index)).await;
