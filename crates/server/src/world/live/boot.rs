@@ -693,6 +693,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // BlastFurnace, BlastFurnaceListeners and
     // BlastFurnaceInterfaceListener (items::blast_furnace).
     live.install_blast_furnace()?;
+    // RockCrabNPC (an AbstractNPC of the initializable scan: super::rock_crab).
+    live.install_rock_crab();
+    live.install_pest_control_rewards();
     // RunecraftingGuildListeners, TokenExchangeInterface and
     // MapTableInterface (items::rc_guild).
     live.install_rc_guild()?;
@@ -708,6 +711,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_rogues_den()?;
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
+    // BogrogPlugin and its BogrogDialogue (items::bogrog).
+    live.install_bogrog()?;
     live.install_gnome_restaurant()?;
     live.install_pick_doors()?;
     // The guild classes' scenery handlers and ChampionsGuildDoor's listener
@@ -715,12 +720,14 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_guild_doors()?;
     live.install_ranging_guild()?;
     live.define_champions_guild_door()?;
+    live.define_keldagrim_listeners()?;
     live.define_dungeon_listeners()?;
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
     live.install_dungeon_entrances()?;
     live.install_region_access()?;
     live.install_smoke_dungeon()?;
+    live.install_desert_zone()?;
     live.install_fishing_trawler()?;
     // Ship travel's listeners, dialogue plugins and option handlers
     // (items::ships).

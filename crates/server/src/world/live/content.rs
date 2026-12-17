@@ -45,6 +45,19 @@ pub struct ContentWorld {
     /// Each nechryael's `deathSpawns` attribute (an `ArrayList<NPC>`),
     /// by node ([`super::nechryael`]).
     pub death_spawns: BTreeMap<Node, Vec<P>>,
+    /// `RockCrabNPC` is the class of its ids (the class scan names it).
+    pub rock_crab_installed: bool,
+    /// Each rock crab's `aggressor` and `target` fields, by node
+    /// ([`super::rock_crab`]).
+    pub rock_crabs: BTreeMap<Node, crate::world::rock_crab::Crab<P>>,
+    /// The last location the rock crab binding read of each entity.
+    pub rock_crab_seen: BTreeMap<Node, [i32; 3]>,
+    /// The crabs that keep their constructor's AGGRO_BEHAVIOR handler
+    /// ([`super::rock_crab`]).
+    pub rock_crab_kept: std::collections::BTreeSet<Node>,
+    /// PCRewardInterface's "pc-reward" attribute (a Reward constant) by
+    /// player (super::items::pest_control).
+    pub pc_rewards: BTreeMap<Node, crate::world::pest_control::reward::Reward>,
 }
 
 impl ContentWorld {
@@ -59,6 +72,11 @@ impl ContentWorld {
             transient_npcs: Default::default(),
             equipment_handlers: BTreeMap::new(),
             death_spawns: BTreeMap::new(),
+            rock_crab_installed: false,
+            rock_crabs: BTreeMap::new(),
+            rock_crab_seen: BTreeMap::new(),
+            rock_crab_kept: Default::default(),
+            pc_rewards: BTreeMap::new(),
         }
     }
 }
@@ -161,6 +179,8 @@ impl Live {
             .map_err(|e| format!("GraveController.tick: {e:?}"))?;
         // SmokeDungeon's world pulse (super::items::smoke_dungeon).
         self.smoke_tick()?;
+        // DesertZone's heat pulse (super::items::desert_zone).
+        self.desert_tick()?;
         // The Mage Training Arena's room pulses and dragonstone respawns
         // (super::items::mta).
         self.mta_tick()?;

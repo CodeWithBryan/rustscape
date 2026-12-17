@@ -46,6 +46,7 @@ pub mod all_fired_up;
 pub mod altar;
 pub mod barbarian;
 pub mod blast_furnace;
+pub mod bogrog;
 pub mod bones;
 pub mod brewing;
 pub mod brimhaven_dialogues;
@@ -64,6 +65,7 @@ pub mod crafting_tools;
 pub mod crafting_wares;
 pub mod crafting_weaving;
 pub mod decant;
+pub mod desert_zone;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
@@ -97,6 +99,7 @@ pub mod mining;
 pub mod mta;
 pub mod otto;
 pub mod patch_zone;
+pub mod pest_control;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
@@ -2002,6 +2005,11 @@ impl listeners::Context for Ctx<'_> {
         // FiremakingListener's "light" on ground logs (super::firemaking).
         if f.value::<firemaking::LightLogs>().is_some() {
             return self.0.firemaking_light(p, n).map_err(lerr);
+        }
+        // KeldagrimListeners' doorways (super::region_access).
+        if let Some(door) = f.value::<region_access::KeldagrimDoorway>() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.keldagrim_enter(&player, door.0).map_err(lerr);
         }
         // BrimhavenDungeonListeners' "pay" on Saniboch, refused by name
         // (super::dungeon_entrances).

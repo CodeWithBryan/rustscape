@@ -1,0 +1,36 @@
+# ShantayDialogue (836) and ShantayGuard (837, 838), docs/region-access.md:
+# the pass sale, the outlaw's jail and its fine (paid, or Port Sarim's prison),
+# the guards' pass check.
+[[target]]
+npc = 836
+at = [3303, 3122, 0]
+label = "ten coins"
+inventory = [[0, 995, 10]]
+reach = ["You purchase a Shantay Pass.", "Great, Effendi, now please try to keep the peace.", "You are to be transported to a maximum security"]
+gains = [[1854, 1], [995, -5]]
+
+[[target]]
+npc = 836
+at = [3303, 3122, 0]
+label = "no coins"
+reach = ["Sorry, I don't seem to have enough money."]
+
+[[target]]
+npc = 837
+at = [3303, 3122, 0]
+label = "gate guard"
+reach = ["The guard seems quite bad tempered"]
+
+[[target]]
+npc = 838
+at = [3304, 3119, 0]
+label = "with a pass"
+inventory = [[0, 1854, 1]]
+reach = ["Sure, here you go!"]
+gains = [[1854, -1]]
+
+[[target]]
+npc = 838
+at = [3304, 3119, 0]
+label = "no pass"
+reach = ["You need a Shantay pass to get through this gate."]

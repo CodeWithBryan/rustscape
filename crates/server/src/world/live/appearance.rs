@@ -323,3 +323,19 @@ pub fn set_animations(inner: &Inner, p: &P) -> Result<()> {
         wild_pvp: false,
     })
 }
+
+/// `Appearance.rideCart(ride)` (KeldagrimCartMethods' pulses): the cart's
+/// render animation 211 or the weapon's animations, the riding flag, then
+/// `sync()`.
+pub fn ride_cart(inner: &Inner, p: &P, ride: bool) -> Result<()> {
+    let appearance = inner.canonical(p).player.appearance();
+    let skulls = HashMap::new();
+    appearance.ride_cart(
+        &mut Receivers {
+            inner,
+            skulls: &skulls,
+            wild_pvp: false,
+        },
+        ride,
+    )
+}

@@ -1,0 +1,72 @@
+{
+  "caseCount": 92,
+  "fixtureSha256": "e5f640cd9f7137d24385a6001625e64da7829a9399ec6784be390610c604a22b",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "attack": 33,
+    "flags": 39,
+    "ignore": 4,
+    "impact": 40,
+    "move": 19,
+    "new": 88,
+    "proto": 4,
+    "select": 20,
+    "select:throws": 1,
+    "tick": 43,
+    "tick:throws": 2
+  },
+  "scope": "Unchanged RockCrabNPC, compiled with javac (JDK 11). Entity/NPC/AbstractNPC (location, inCombat, isInvisible, the walking queue, id, original id, transform, reTransform, setWalks, setAggressive, setAggressiveHandler), AggressiveBehavior's base canSelectTarget (a declared answer), AggressiveHandler, BattleState (the estimated hit) and RandomFunction.random(int) (declared draws) are recording adapters; Location's getDistance and withinDistance are transcribed from Location.kt. The driver runs both constructors with getIds and construct, AGGRO_BEHAVIOR's two members, onAttack, handleTickActions (after the recorded super call) and sendImpact, and reads the private aggressor and target fields after every operation. NPC.init's setDefaultBehavior, combat, aggression ticks and the transform's definition change in a world are not established here.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/rock-crab/adapters/core/game/node/entity/Entity.java": "b77b0dedabec49b7d7683d6894e16036e8bacf393a92a919be188197e36492d0",
+    "oracle/rock-crab/adapters/core/game/node/entity/combat/BattleState.java": "0226f5d66ae484d21c266735ef473801a8855a9b9a768e8af05304c5f41fda59",
+    "oracle/rock-crab/adapters/core/game/node/entity/npc/AbstractNPC.java": "cf7c079c3d6a51577ab7a75682e35f29bc950afd519a3cb08af2fdabab4ffb09",
+    "oracle/rock-crab/adapters/core/game/node/entity/npc/NPC.java": "8daf0396a8ad5cff7c4cf77fb571e665c48b11dc8cbddb023443ac562da5a182",
+    "oracle/rock-crab/adapters/core/game/node/entity/npc/agg/AggressiveBehavior.java": "f3641bb28c539ea1033b2b09cbe32565d4e84e4d2bd375fb82025c6404458529",
+    "oracle/rock-crab/adapters/core/game/node/entity/npc/agg/AggressiveHandler.java": "0cf8efc12e5bcf2d14e4ad834ad5e56dcf1ca894b892e169968250850b96caa1",
+    "oracle/rock-crab/adapters/core/game/world/map/Location.java": "ca25f6be03c9193a2c8f7379154c562c0c0b43761e9ba069ed11911914712adb",
+    "oracle/rock-crab/adapters/core/plugin/Initializable.java": "00e8c0fd91c2b3c3c2a3069a0d7076bc38e73b8d3195d701683aac7bb315b361",
+    "oracle/rock-crab/adapters/core/plugin/Plugin.java": "39490958ee029835de84a708b76c8c962e5f482485d8bb46646b6eb6db823c88",
+    "oracle/rock-crab/adapters/core/tools/RandomFunction.java": "4ac1c59ab65b0f048b4bbe9a80969b5743cc584853119e610de7ccfb42327e7c",
+    "oracle/rock-crab/adapters/oracle/Oracle.java": "d020cebf0937bf11ed52e597c5881730465f275acafbb1287d9e9b6bb434f18e",
+    "oracle/rock-crab/adapters/oracle/W.java": "de97e898c90d27040cc5be12750bd66e5aa443a7088ee6b8d1fc0d0ad0ed75b9",
+    "oracle/rock-crab/cases.py": "ad60eeaf2bdd35daa91877643e01a4fdbb1848c5649551b92c10f6a9b46c8edb",
+    "oracle/rock-crab/generate.py": "a6609b074ad32e5f8d73fa62b09c871a015a19f8d43908a33c79c3d2814232a0",
+    "reference/server/Server/src/main/content/region/fremennik/rellekka/handlers/RockCrabNPC.java": "bc2c4fd99440cbb3c37b90bb53e7b2d079200adc524f0772fa459e62bbad1769",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/combat/BattleState.java": "0843b3feb9e4adebaad25ce5746886670bcdb05c5c595fc9ee99c25f963cf8ef",
+    "reference/server/Server/src/main/core/game/node/entity/npc/AbstractNPC.java": "eb248996deefa82163d6c53f79972b2c63e1cc3f02c78c12bb853ecc976b7d52",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPC.java": "94c42d1425150d5a231e9deb77ec247fc0ef6de03188a860f4b4cae48a73d3f5",
+    "reference/server/Server/src/main/core/game/node/entity/npc/agg/AggressiveBehavior.java": "755b9b74aa0f8cad109493c2292af5266c2b4cb980852533ec919bfa32fdb3a7",
+    "reference/server/Server/src/main/core/game/node/entity/npc/agg/AggressiveHandler.java": "e4e03f4b3c7c6324d2cad36d400e5855c8a6b9a66d63a031fd3a5e2527cbb879",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/tools/RandomFunction.java": "054fb47b8718ce25da6fe35af85765f3cdea3b2056ef0e4d678435b230ad559e",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

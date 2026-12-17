@@ -402,6 +402,16 @@ impl interface_packets::Context for Buttons<'_> {
                 .shantay_button(&Self::p(p), b.button)
                 .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
         }
+        // PCRewardInterface on 267 (super::items::pest_control).
+        if plugin
+            .value::<super::items::pest_control::RewardPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .pest_control_reward_button(&Self::p(p), b.button)
+                .map_err(|e| interfaces::Error::Binding(format!("{e:?}")));
+        }
         // FOGRewardsInterface on 732 (super::items::fist_of_guthix).
         if plugin
             .value::<super::items::fist_of_guthix::RewardsPlugin>()
