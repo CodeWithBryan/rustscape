@@ -84,9 +84,22 @@ pub(super) async fn edgeville_scenario(address: std::net::SocketAddr, saves: &st
         added(c, l, 29319, [door[0], door[1], 0])
     })
     .await;
+    // Under load the 1.5 s can still fall short of the lock (the legacy
+    // handler ignores an interaction-locked player): a dropped click is
+    // repeated.
     c.pump(Duration::from_millis(1500)).await;
     let o = c.opened.len();
-    c.send(scenery_option(1, 29319, door[0], door[1])).await;
+    let mut ping = Instant::now();
+    for _ in 0..5 {
+        c.send(scenery_option(1, 29319, door[0], door[1])).await;
+        let end = Instant::now() + Duration::from_secs(4);
+        while Instant::now() < end && c.position()[1] > 9917 {
+            c.pump_pinging(&mut ping, Duration::from_millis(200)).await;
+        }
+        if c.position()[1] <= 9917 {
+            break;
+        }
+    }
     c.until_pinging(Duration::from_secs(20), "back through the door", |c| {
         c.position()[1] <= 9917
     })

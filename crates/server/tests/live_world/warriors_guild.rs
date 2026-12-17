@@ -283,6 +283,18 @@ pub(super) async fn warriors_guild_scenario(
         "{:?}",
         &one.messages[messages..]
     );
+    // The throw's pulse unlocks the player only on its last run, with the
+    // shot dropped east of the thrower: a fumble's message comes a few
+    // ticks before it, and a click while still locked is lost.
+    // (The test client files ground items under the plane of its last
+    // rebuild, not the teleport's.)
+    let from = [one.position()[0], one.position()[1], one.ground.plane];
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the thrown shot on the ground",
+        |c| ground_with(c, 8858, from, 13).is_some(),
+    )
+    .await;
     eprintln!("wgone: threw the shot: {:?}", &one.messages[messages..]);
 
     // The cyclopes room: Kamfreena's dialogue the first time, then in for
@@ -425,6 +437,13 @@ pub(super) async fn warriors_guild_scenario(
 /// wielded (the defence tab 411 opens), a defence picked, a launch defended
 /// or not; a step off the spot takes the shield off.
 async fn catapult_part(one: &mut Client) {
+    // The catapult zone's borders (2837-2847, 3542-3556) have no plane, so
+    // they also cover the cyclopes room's west end on plane 2: a cyclops
+    // fight that ends there has entered the zone on plane 2 (`enter` adds
+    // only plane-1 players) and a teleport to the target keeps it in the
+    // zone with no second `enter`, so no launch ever reaches the player.
+    // Out of the borders first, so the target's teleport enters the zone.
+    tele(one, [TARGET[0] + 1, TARGET[1] - 4, 1]).await;
     tele(one, TARGET).await;
     let messages = one.messages.len();
     let slot = one.slot_of(93, SHIELD).expect("the defensive shield");
