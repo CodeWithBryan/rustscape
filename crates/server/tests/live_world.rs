@@ -6679,25 +6679,34 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
         .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
         .collect();
     found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
-    let hits_from = one.npc_hits.len();
+    // A hit mark alone can be another character's: an earlier scenario's
+    // character that logged out in combat stays in the world fighting its
+    // NPC (Player.allowRemoval), and MapZone.checkMulti refuses this player
+    // that NPC ("Someone else is already fighting this.", full run 16: the
+    // autocast mage's chicken). Such a refusal moves on to the next NPC.
+    const REFUSED: &str = "Someone else is already fighting this.";
     for (index, tile) in found.into_iter().take(4) {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        let (hits_from, said) = (one.npc_hits.len(), one.messages.len());
+        let refused = |c: &Client| c.messages[said..].iter().any(|(_, m)| m == REFUSED);
+        let hit = |c: &Client| c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index);
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
         let mut ping = Instant::now();
-        while Instant::now() < end
-            && !one.npc_hits[hits_from..]
-                .iter()
-                .any(|(i, _, _)| *i == index)
-        {
+        while Instant::now() < end && !hit(one) && !refused(one) {
             one.pump_pinging(&mut ping, Duration::from_millis(200))
                 .await;
         }
-        if one.npc_hits[hits_from..]
-            .iter()
-            .any(|(i, _, _)| *i == index)
-        {
+        // The refusal can follow another fight's hit mark by a tick.
+        if hit(one) && !refused(one) {
+            one.pump_pinging(&mut ping, Duration::from_millis(1200))
+                .await;
+        }
+        if hit(one) && !refused(one) {
             return index;
+        }
+        if refused(one) {
+            eprintln!("{}: {what} {index} is someone else's fight", one.name);
         }
         one.send(frame(93, &[])).await;
     }
