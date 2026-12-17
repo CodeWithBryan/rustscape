@@ -29251,8 +29251,9 @@ async fn house_stairs_part(
 /// a tinderbox, the character enters in building mode and sits on the
 /// chair (the ForceMovement takes it onto the chair's tile and the seated
 /// pulse runs); a walk stops the pulse (its stop() lifts the interaction
-/// lock), and "Light" on the fireplace takes the logs, gives 80 Firemaking
-/// experience and shows the lit fireplace (13610).
+/// lock), and "Light" on the fireplace is answered by AFUBeaconListeners'
+/// option-wide "light", which shadows FireplacePlugin in the original too
+/// (logs kept, nothing lit).
 async fn house_seats_part(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
@@ -29313,32 +29314,62 @@ async fn house_seats_part(
     })
     .await;
     one.pump(Duration::from_millis(1200)).await;
-    let locs = one.locs.len();
+    // "Light" on the fireplace: AFUBeaconListeners' option-wide
+    // on(SCENERY, "add-logs", "light") answers before FireplacePlugin's
+    // definition handler (PacketProcessor runs InteractionListeners first,
+    // an id's listener and then an option-wide one), so in the original as
+    // here the fireplace is not lit: AFUBeacon.forLocation falls back to
+    // River Salve ("Unhandled Beacon Location") and, without All Fired Up,
+    // the player thinks "I probably shouldn't mess with this.". The logs and
+    // the tinderbox stay, no lit fireplace (13610) is added, no experience.
+    let (locs, texts) = (one.locs.len(), one.texts.len());
     one.send(scenery_option(1, 13609, bx + 43, by + 31)).await;
-    one.until_pinging(Duration::from_secs(20), "the lit fireplace", |c| {
-        c.messages
-            .iter()
-            .any(|(_, m)| m == "You light the fireplace.")
-            && c.locs[locs..]
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the beacon listener's answer",
+        |c| {
+            c.texts[texts..]
                 .iter()
-                .any(|(_, added, _, _, id)| *added && *id == 13610)
-    })
+                .any(|(_, _, t)| t == "I probably shouldn't mess with this.")
+        },
+    )
     .await;
-    eprintln!("{name}: lit the fireplace");
-    one.pump(Duration::from_millis(1200)).await;
+    one.pump(Duration::from_millis(2400)).await;
+    assert!(
+        !one.locs[locs..]
+            .iter()
+            .any(|(_, added, _, _, id)| *added && *id == 13610),
+        "{name}: no lit fireplace"
+    );
+    assert!(
+        !one.messages
+            .iter()
+            .any(|(_, m)| m == "You light the fireplace."),
+        "{name}: FireplacePlugin did not answer"
+    );
+    let kept = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.values().any(|(item, _)| *item == id))
+    };
+    assert!(
+        kept(&one, 1511) && kept(&one, 590),
+        "{name}: the logs and tinderbox kept"
+    );
+    eprintln!("{name}: Light on the fireplace answered by AFUBeaconListeners (not lit)");
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
     logout_save(
         &players,
         name,
         before,
-        "the fireplace's experience",
+        "no fireplace experience",
         None,
         |s| {
-            s["skills"][11]["experience"] == "80.0"
+            s["skills"][11]["experience"] == "0.0"
                 && s["core_data"]["inventory"]
                     .as_array()
-                    .is_some_and(|i| !i.iter().any(|i| i["id"] == "1511"))
+                    .is_some_and(|i| i.iter().any(|i| i["id"] == "1511"))
         },
     )
     .await;
