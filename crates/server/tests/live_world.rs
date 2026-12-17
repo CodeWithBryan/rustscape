@@ -15269,17 +15269,18 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
     let begun = Instant::now();
     let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
     // An imp walks into the box only by chance (HunterNPC
-    // .getMovementDestination picks a trap hook in 6 of 171 wander walks), so
-    // the wait is long and counted in the world's ticks (player updates), not
-    // wall time: a full live_world run an hour in ticks slower (full run 17
-    // gave up after five minutes of wall time).
+    // .getMovementDestination picks a trap hook in 6 of 171 wander walks).
+    // The wait stays five minutes of wall time; the failure names the
+    // world's ticks (player updates) in it, which a full live_world run an
+    // hour in has fewer of (full run 17).
+    let deadline = Instant::now() + Duration::from_secs(300);
     let ticks_from = hunter.updates.len();
     let mut tries = 0;
     let caught = loop {
         assert!(
-            hunter.updates.len() - ticks_from < 1000,
-            "no imp was caught in 1,000 ticks ({tries} box(es) laid, {:.0?} wall time, {} imps in view)",
-            begun.elapsed(),
+            Instant::now() < deadline,
+            "no imp was caught in five minutes ({} ticks, {tries} box(es) laid, {} imps in view)",
+            hunter.updates.len() - ticks_from,
             hunter
                 .npcs
                 .actors
@@ -15344,11 +15345,13 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
         "impman's hunter experience ({before} -> {after})"
     );
     // An imp's teleport graphic (1119) from the imps in view.
+    let window = Duration::from_secs(360);
     let mut ping = Instant::now();
     while !hunter_chunk_graphic(&hunter, start, 1119) {
         assert!(
-            hunter.updates.len() - ticks_from < 1600,
-            "no imp teleport graphic (1119) in 1,600 ticks"
+            begun.elapsed() < window,
+            "no imp teleport graphic (1119) in six minutes ({} ticks)",
+            hunter.updates.len() - ticks_from
         );
         assert!(!hunter.closed, "impman was disconnected");
         hunter
@@ -22308,7 +22311,13 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     let mut spent = false;
     let fights_from = one.messages.len();
     let mut tried: Vec<usize> = vec![];
+    // All tries share the 90 s the part had before (three warriors, 30 s
+    // each), the waits for a warrior inside the zone included.
+    let budget = Instant::now() + Duration::from_secs(90);
     'fight: for _ in 0..8 {
+        if Instant::now() >= budget {
+            break;
+        }
         // The nearest warrior not tried yet, from where the owner now is,
         // inside the palace's multiway zone (3282..3303 x 3159..3177, a tile
         // in from the border): Familiar.handleTickActions joins the owner's
@@ -22337,7 +22346,7 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
             one.position()
         );
         one.send(frame(3, &[&la16(index as i32)])).await;
-        let end = Instant::now() + Duration::from_secs(30);
+        let end = (Instant::now() + Duration::from_secs(30)).min(budget);
         let mut ping = Instant::now();
         while Instant::now() < end {
             one.pump_pinging(&mut ping, Duration::from_millis(2400))
