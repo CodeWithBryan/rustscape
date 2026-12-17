@@ -6687,19 +6687,20 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
     const REFUSED: &str = "Someone else is already fighting this.";
     for (index, tile) in found.into_iter().take(4) {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
-        let (hits_from, said) = (one.npc_hits.len(), one.messages.len());
+        let (hits_from, said, ticks) = (one.npc_hits.len(), one.messages.len(), one.updates.len());
         let refused = |c: &Client| c.messages[said..].iter().any(|(_, m)| m == REFUSED);
-        let hit = |c: &Client| c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index);
+        // The refusal comes as the click is handled, a tick or two after it,
+        // and can follow another fight's hit mark: a hit counts from the
+        // third tick after the click (no swing of this player lands sooner).
+        let hit = |c: &Client| {
+            c.updates.len() - ticks > 2
+                && c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index)
+        };
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
         let mut ping = Instant::now();
         while Instant::now() < end && !hit(one) && !refused(one) {
             one.pump_pinging(&mut ping, Duration::from_millis(200))
-                .await;
-        }
-        // The refusal can follow another fight's hit mark by a tick.
-        if hit(one) && !refused(one) {
-            one.pump_pinging(&mut ping, Duration::from_millis(1200))
                 .await;
         }
         if hit(one) && !refused(one) {
