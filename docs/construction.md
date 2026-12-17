@@ -210,6 +210,10 @@ was ported before as a listener (`world/content/varrock/sawmill_listener.rs`).
   lock of 2, animation 3658 and a world Pulse(2, player) that, if the fireplace is still active, takes one log,
   gives 80 Firemaking experience (no player modifier), replaces `new Scenery(id, location)` (type 10, rotation 0)
   by the lit form `id + 1` for 1000 ticks and says "You light the fireplace.").
+  In the original, and live, FireplacePlugin's "light" is never reached: AFUBeaconListeners registers an
+  option-wide `on(SCENERY, "add-logs", "light")`, and PacketProcessor runs InteractionListeners (an id's, then an
+  option-wide one) before definition handlers; the house fireplace gets the beacon answer (River Salve's fallback,
+  "I probably shouldn't mess with this." without All Fired Up). The live_world `house` scenario checks that.
 - Live (`world/live/seats.rs`): each plugin is the definition handler of its option when the class scan names it
   (`SceneryPlugin::HouseSeats`, no destination override); the ForceMovement is agility's
   (`Live::force_movement_run`), the seat's pulse a standard pulse (its `stop()` from the pulse manager's stop

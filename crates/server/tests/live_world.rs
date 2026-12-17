@@ -6694,25 +6694,35 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
         .map(|(i, n)| (*i, [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]))
         .collect();
     found.sort_by_key(|(_, t)| (t[0] - here[0]).abs() + (t[1] - here[1]).abs());
-    let hits_from = one.npc_hits.len();
+    // A hit mark alone can be another character's: an earlier scenario's
+    // character that logged out in combat stays in the world fighting its
+    // NPC (Player.allowRemoval), and MapZone.checkMulti refuses this player
+    // that NPC ("Someone else is already fighting this.", full run 16: the
+    // autocast mage's chicken). Such a refusal moves on to the next NPC.
+    const REFUSED: &str = "Someone else is already fighting this.";
     for (index, tile) in found.into_iter().take(4) {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
+        let (hits_from, said, ticks) = (one.npc_hits.len(), one.messages.len(), one.updates.len());
+        let refused = |c: &Client| c.messages[said..].iter().any(|(_, m)| m == REFUSED);
+        // The refusal comes as the click is handled, a tick or two after it,
+        // and can follow another fight's hit mark: a hit counts from the
+        // third tick after the click (no swing of this player lands sooner).
+        let hit = |c: &Client| {
+            c.updates.len() - ticks > 2
+                && c.npc_hits[hits_from..].iter().any(|(i, _, _)| *i == index)
+        };
         one.send(frame(3, &[&la16(index as i32)])).await;
         let end = Instant::now() + Duration::from_secs(20);
         let mut ping = Instant::now();
-        while Instant::now() < end
-            && !one.npc_hits[hits_from..]
-                .iter()
-                .any(|(i, _, _)| *i == index)
-        {
+        while Instant::now() < end && !hit(one) && !refused(one) {
             one.pump_pinging(&mut ping, Duration::from_millis(200))
                 .await;
         }
-        if one.npc_hits[hits_from..]
-            .iter()
-            .any(|(i, _, _)| *i == index)
-        {
+        if hit(one) && !refused(one) {
             return index;
+        }
+        if refused(one) {
+            eprintln!("{}: {what} {index} is someone else's fight", one.name);
         }
         one.send(frame(93, &[])).await;
     }
@@ -14724,6 +14734,7 @@ async fn tracking_part(address: std::net::SocketAddr, players: &std::path::Path)
 /// getSkillSuccessChance(50, 100, 99), about two in five: a miss lands it
 /// beside the player and it will not take the same pit next, so the part
 /// alternates the pits until a varp change shows a pit caught (state 3).
+/// A pit that collapses (two minutes after its trap) is trapped again.
 /// "dismantle" on the caught graahk's pit gives big bones, a graahk fur
 /// (good or tatty), Hunter experience and "You've caught a horned graahk!".
 async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) {
@@ -14733,7 +14744,18 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
         "traceone",
         "pitman",
         [2767, 3012, 0],
-        &[(0, 946, 1), (1, 1511, 1), (2, 1511, 1), (3, 10029, 1)],
+        // Two logs for the first traps, four more for the traps made again
+        // after a collapse.
+        &[
+            (0, 946, 1),
+            (1, 1511, 1),
+            (2, 1511, 1),
+            (3, 10029, 1),
+            (4, 1511, 1),
+            (5, 1511, 1),
+            (6, 1511, 1),
+            (7, 1511, 1),
+        ],
         |save| {
             save["skills"][21]["static"] = Value::String("99".into());
             save["skills"][21]["dynamic"] = Value::String("99".into());
@@ -14752,11 +14774,12 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
     let before = pit.skills.get(&21).map(|s| s.1).unwrap_or(0);
     // "trap" both pits: a log each (the knife is kept), and the pit's varp.
     let mut pit_varps = vec![];
+    let trapped_from = pit.messages.len();
     for (n, (id, x, y)) in pits.iter().enumerate() {
         let frame = pit.frames.len();
         pit.send(scenery_option(PITFALL_TRAP, *id, *x, *y)).await;
         pit.until_pinging(Duration::from_secs(15), "a pit trapped", |c| {
-            hunter_amount(c, 1511) == 1 - n as i32 && hunter_amount(c, 946) == 1
+            hunter_amount(c, 1511) == 5 - n as i32 && hunter_amount(c, 946) == 1
         })
         .await;
         pit.pump(Duration::from_secs(1)).await;
@@ -14811,15 +14834,44 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
     // "jump" until the graahk falls into a pit. The graahk walks with the
     // NPCs' dumb pathfinder, so a pit between it and pitman can hold it
     // back: each attempt walks pitman to the jump spot nearest the graahk
-    // (not of the pit it last missed, which it will not take twice), waits
+    // (not of the pit it last missed, which it will not take twice; spots it
+    // did not follow to last), waits
     // for it to follow within three tiles (the original's `getDistance <
     // 3.0`), teases it again if it wandered off or did not follow, and
     // jumps.
     let mut caught = None;
     let mut missed: Option<usize> = None;
+    let mut unfollowed: HashMap<[i32; 3], usize> = HashMap::new();
     let euclid =
         |a: [i32; 3], b: [i32; 3]| (((a[0] - b[0]).pow(2) + (a[1] - b[1]).pow(2)) as f64).sqrt();
+    // The trap's collapse pulse (201 ticks, then two minutes since the
+    // trap) puts a pit back to state 0 with "Your pitfall trap has
+    // collapsed.": the leads and teases can outlast it, so a collapsed
+    // pit is trapped again (a log), and a varp change with a collapse is
+    // no catch.
+    const COLLAPSED: &str = "Your pitfall trap has collapsed.";
+    let mut collapses = trapped_from;
     for attempt in 0..16 {
+        if hunter_said(&pit, collapses, COLLAPSED) {
+            pit.pump(Duration::from_secs(2)).await;
+            collapses = pit.messages.len();
+            for &(id, x, y) in &pits {
+                let logs = hunter_amount(&pit, 1511);
+                pit.send(scenery_option(PITFALL_TRAP, id, x, y)).await;
+                let mut ping = Instant::now();
+                let end = Instant::now() + Duration::from_secs(8);
+                while Instant::now() < end && hunter_amount(&pit, 1511) == logs {
+                    pit.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                eprintln!(
+                    "pitman's attempt {attempt}: a pit collapsed; {x},{y} trapped again: {}",
+                    hunter_amount(&pit, 1511) < logs
+                );
+            }
+            // The graahk is led from where it stands.
+            pit.pump(Duration::from_secs(1)).await;
+        }
         let Some(g) = npc_tile(&pit, index as usize) else {
             pit.pump(Duration::from_secs(1)).await;
             continue;
@@ -14838,11 +14890,33 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
                 spots.push((n, spot));
             }
         }
+        // A spot the graahk did not follow pitman to (its dumb path from
+        // where it stands is blocked) is tried again only after the others
+        // (full run 14: ten tries of one spot the graahk never reached).
         let (n, spot) = *spots
             .iter()
-            .min_by(|a, b| euclid(a.1, g).total_cmp(&euclid(b.1, g)))
+            .min_by(|a, b| {
+                let tried = |s: &[i32; 3]| unfollowed.get(s).copied().unwrap_or(0);
+                tried(&a.1)
+                    .cmp(&tried(&b.1))
+                    .then(euclid(a.1, g).total_cmp(&euclid(b.1, g)))
+            })
             .unwrap();
-        if euclid(spot, g) > 8.0 {
+        // The graahk that fights pitman (its latest face-entity mask is on
+        // pitman; CombatPulse.stop faces null) chases him to any spot. A
+        // miss teleports it past the pit and it attacks pitman there, so
+        // from a far spot it is led, not teased: a tease only makes it
+        // fight where it stands (full run 12: fifteen teases of a graahk
+        // 8.06 tiles from the one pit left, until the attempts ran out).
+        let me = pit.index | 0x8000;
+        let fights = pit
+            .npc_masks
+            .iter()
+            .rev()
+            .filter(|(i, _)| *i == index as usize)
+            .find_map(|(_, m)| m.face_entity)
+            == Some(me);
+        if euclid(spot, g) > 8.0 && !fights {
             // The graahk has wandered: tease it again (pitman walks to it).
             eprintln!("pitman's attempt {attempt}: the graahk at {g:?} is far, teased again");
             pit.send(npc_option(PITFALL_TEASE, index)).await;
@@ -14870,6 +14944,7 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
                 pit.position(),
                 npc_tile(&pit, index as usize)
             );
+            *unfollowed.entry(spot).or_default() += 1;
             pit.send(npc_option(PITFALL_TEASE, index)).await;
             pit.pump_pinging(&mut Instant::now(), Duration::from_secs(4))
                 .await;
@@ -14886,6 +14961,7 @@ async fn pitfall_part(address: std::net::SocketAddr, players: &std::path::Path) 
             if varps(&pit)
                 .iter()
                 .any(|(f, v, _)| *f >= frame && pit_varps.contains(v))
+                && !hunter_said(&pit, collapses, COLLAPSED)
             {
                 caught = Some((id, x, y));
                 break;
@@ -15192,12 +15268,25 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
     let start = hunter.frames.len();
     let begun = Instant::now();
     let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
+    // An imp walks into the box only by chance (HunterNPC
+    // .getMovementDestination picks a trap hook in 6 of 171 wander walks).
+    // The wait stays five minutes of wall time; the failure names the
+    // world's ticks (player updates) in it, which a full live_world run an
+    // hour in has fewer of (full run 17).
     let deadline = Instant::now() + Duration::from_secs(300);
+    let ticks_from = hunter.updates.len();
     let mut tries = 0;
     let caught = loop {
         assert!(
             Instant::now() < deadline,
-            "no imp was caught in five minutes"
+            "no imp was caught in five minutes ({} ticks, {tries} box(es) laid, {} imps in view)",
+            hunter.updates.len() - ticks_from,
+            hunter
+                .npcs
+                .actors
+                .values()
+                .filter(|n| n.type_id == 708)
+                .count()
         );
         tries += 1;
         let at = hunter.position();
@@ -15261,7 +15350,8 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
     while !hunter_chunk_graphic(&hunter, start, 1119) {
         assert!(
             begun.elapsed() < window,
-            "no imp teleport graphic (1119) in six minutes"
+            "no imp teleport graphic (1119) in six minutes ({} ticks)",
+            hunter.updates.len() - ticks_from
         );
         assert!(!hunter.closed, "impman was disconnected");
         hunter
@@ -17113,14 +17203,23 @@ const ALTAR: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 2] = [3243, 3208];
 /// Otto's bed (scenery 25268) in his grotto.
 const OTTO_BED: [i32; 2] = [2500, 3490];
+/// The whole wait of [`npc_action_until`] (its tries and the waits for the
+/// NPC to step between them).
+const NPC_ACTION_BUDGET: Duration = Duration::from_secs(80);
 /// Sends `packet` for the NPC `find` picks (its index) and waits for
 /// `done`, for an NPC that wanders. The walk to a walking NPC leads it and
 /// can end a tile or two from where it then stands (or, when it walks out
 /// of reach, never end), which depends only on where it happens to step.
 /// So when the player has stood still for three seconds, or 20 seconds
 /// passed, without `done`, the NPC is picked again where it now is and the
-/// packet sent again, as a player clicks again; at most four times. Returns
-/// the index of the last send.
+/// packet sent again, as a player clicks again; at most six times. When
+/// the NPC still stands where the last try left it (a walk that ended next
+/// to it but behind a wall or fence, which it reached around with its own
+/// path: full run 19, the Doomsayer at 3230,3236 one tile north of the
+/// player, four tries in 15 s without the dialogue), the next try waits for
+/// it to step first. All of it shares one budget of 80 s from the first
+/// send (four tries of 20 s, the budget before the waits were added): it
+/// fails when that is spent. Returns the index of the last send.
 async fn npc_action_until(
     one: &mut Client,
     what: &str,
@@ -17129,19 +17228,41 @@ async fn npc_action_until(
     done: impl Fn(&Client) -> bool,
 ) -> i32 {
     let mut ping = Instant::now();
-    for attempt in 1..=4 {
+    let npc_tile_of = |c: &Client, index: i32| {
+        c.base
+            .zip(c.npcs.actors.get(&(index as usize)))
+            .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
+    };
+    let mut left: Option<(i32, Option<[i32; 3]>)> = None;
+    let deadline = Instant::now() + NPC_ACTION_BUDGET;
+    for attempt in 1..=6 {
+        if Instant::now() >= deadline {
+            break;
+        }
+        if let Some((last, at)) = left {
+            while Instant::now() < deadline && npc_tile_of(one, last) == at && !done(one) {
+                one.pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            if done(one) {
+                return last;
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+        }
         let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
         one.send(packet(index)).await;
         let sent = Instant::now();
         let (mut last, mut still) = (one.position(), Instant::now());
         while !done(one) {
             assert!(!one.closed, "{}: closed waiting for {what}", one.name);
-            if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
+            if sent.elapsed() > Duration::from_secs(20)
+                || still.elapsed() > Duration::from_secs(3)
+                || Instant::now() >= deadline
             {
-                let npc_at = one
-                    .base
-                    .zip(one.npcs.actors.get(&(index as usize)))
-                    .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]]);
+                let npc_at = npc_tile_of(one, index);
+                left = Some((index, npc_at));
                 eprintln!(
                     "{}: {what} not yet after attempt {attempt} (at {:?}, NPC {index} at {npc_at:?}); the NPC is picked again",
                     one.name,
@@ -17160,7 +17281,7 @@ async fn npc_action_until(
         }
     }
     panic!(
-        "{}: {what} after four attempts (last texts {:?})",
+        "{}: {what} not done in {NPC_ACTION_BUDGET:?} of tries (last texts {:?})",
         one.name,
         one.texts.iter().rev().take(8).collect::<Vec<_>>()
     );
@@ -22188,10 +22309,44 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     // Attack a warrior; the titan assists and its charged swing clears
     // the charge, so a press takes a scroll again.
     let mut spent = false;
-    'fight: for index in warriors(&one).into_iter().take(3) {
-        eprintln!("famhands attacks warrior {index}");
+    let fights_from = one.messages.len();
+    let mut tried: Vec<usize> = vec![];
+    // All tries share the 90 s the part had before (three warriors, 30 s
+    // each), the waits for a warrior inside the zone included.
+    let budget = Instant::now() + Duration::from_secs(90);
+    'fight: for _ in 0..8 {
+        if Instant::now() >= budget {
+            break;
+        }
+        // The nearest warrior not tried yet, from where the owner now is,
+        // inside the palace's multiway zone (3282..3303 x 3159..3177, a tile
+        // in from the border): Familiar.handleTickActions joins the owner's
+        // fight only when the familiar, the owner and the victim are all in
+        // a multiway zone, and a warrior wanders out of it (full run 21:
+        // three warriors, 30 s each, no swing of the titan).
+        let inside = |i: &usize| {
+            let base = one.base.unwrap();
+            one.npcs.actors.get(i).is_some_and(|n| {
+                let (x, y) = (base[0] + n.tile[0], base[1] + n.tile[1]);
+                (3283..=3302).contains(&x) && (3160..=3176).contains(&y)
+            })
+        };
+        let Some(index) = warriors(&one)
+            .into_iter()
+            .find(|i| !tried.contains(i) && inside(i))
+        else {
+            one.pump_pinging(&mut Instant::now(), Duration::from_secs(3))
+                .await;
+            continue;
+        };
+        tried.push(index);
+        let titan = nearest_npcs(&one, &[7375]).first().map(|n| n.1);
+        eprintln!(
+            "famhands attacks warrior {index} (famhands at {:?}, the titan at {titan:?})",
+            one.position()
+        );
         one.send(frame(3, &[&la16(index as i32)])).await;
-        let end = Instant::now() + Duration::from_secs(30);
+        let end = (Instant::now() + Duration::from_secs(30)).min(budget);
         let mut ping = Instant::now();
         while Instant::now() < end {
             one.pump_pinging(&mut ping, Duration::from_millis(2400))
@@ -22207,7 +22362,10 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     }
     assert!(
         spent,
-        "the titan's charged swing spent the charge (Iron Within took a scroll again: 4 to 3)"
+        "the titan's charged swing spent the charge (Iron Within took a scroll again: 4 to 3); famhands at {:?}, the titan at {:?}, messages {:?}",
+        one.position(),
+        nearest_npcs(&one, &[7375]).first().map(|n| n.1),
+        &one.messages[fights_from..]
     );
     eprintln!("famhands: the iron titan swung with its charge; Iron Within charged again");
     one.send(frame(93, &[])).await;
@@ -29130,8 +29288,9 @@ async fn house_stairs_part(
 /// a tinderbox, the character enters in building mode and sits on the
 /// chair (the ForceMovement takes it onto the chair's tile and the seated
 /// pulse runs); a walk stops the pulse (its stop() lifts the interaction
-/// lock), and "Light" on the fireplace takes the logs, gives 80 Firemaking
-/// experience and shows the lit fireplace (13610).
+/// lock), and "Light" on the fireplace is answered by AFUBeaconListeners'
+/// option-wide "light", which shadows FireplacePlugin in the original too
+/// (logs kept, nothing lit).
 async fn house_seats_part(
     address: std::net::SocketAddr,
     saves: &std::path::Path,
@@ -29192,32 +29351,62 @@ async fn house_seats_part(
     })
     .await;
     one.pump(Duration::from_millis(1200)).await;
-    let locs = one.locs.len();
+    // "Light" on the fireplace: AFUBeaconListeners' option-wide
+    // on(SCENERY, "add-logs", "light") answers before FireplacePlugin's
+    // definition handler (PacketProcessor runs InteractionListeners first,
+    // an id's listener and then an option-wide one), so in the original as
+    // here the fireplace is not lit: AFUBeacon.forLocation falls back to
+    // River Salve ("Unhandled Beacon Location") and, without All Fired Up,
+    // the player thinks "I probably shouldn't mess with this.". The logs and
+    // the tinderbox stay, no lit fireplace (13610) is added, no experience.
+    let (locs, texts) = (one.locs.len(), one.texts.len());
     one.send(scenery_option(1, 13609, bx + 43, by + 31)).await;
-    one.until_pinging(Duration::from_secs(20), "the lit fireplace", |c| {
-        c.messages
-            .iter()
-            .any(|(_, m)| m == "You light the fireplace.")
-            && c.locs[locs..]
+    one.until_pinging(
+        Duration::from_secs(20),
+        "the beacon listener's answer",
+        |c| {
+            c.texts[texts..]
                 .iter()
-                .any(|(_, added, _, _, id)| *added && *id == 13610)
-    })
+                .any(|(_, _, t)| t == "I probably shouldn't mess with this.")
+        },
+    )
     .await;
-    eprintln!("{name}: lit the fireplace");
-    one.pump(Duration::from_millis(1200)).await;
+    one.pump(Duration::from_millis(2400)).await;
+    assert!(
+        !one.locs[locs..]
+            .iter()
+            .any(|(_, added, _, _, id)| *added && *id == 13610),
+        "{name}: no lit fireplace"
+    );
+    assert!(
+        !one.messages
+            .iter()
+            .any(|(_, m)| m == "You light the fireplace."),
+        "{name}: FireplacePlugin did not answer"
+    );
+    let kept = |c: &Client, id: i32| {
+        c.containers
+            .get(&93)
+            .is_some_and(|slots| slots.values().any(|(item, _)| *item == id))
+    };
+    assert!(
+        kept(&one, 1511) && kept(&one, 590),
+        "{name}: the logs and tinderbox kept"
+    );
+    eprintln!("{name}: Light on the fireplace answered by AFUBeaconListeners (not lit)");
     let before = save_stamp(&players, name);
     one.writer.close(1000, "logout").await.unwrap();
     logout_save(
         &players,
         name,
         before,
-        "the fireplace's experience",
+        "no fireplace experience",
         None,
         |s| {
-            s["skills"][11]["experience"] == "80.0"
+            s["skills"][11]["experience"] == "0.0"
                 && s["core_data"]["inventory"]
                     .as_array()
-                    .is_some_and(|i| !i.iter().any(|i| i["id"] == "1511"))
+                    .is_some_and(|i| i.iter().any(|i| i["id"] == "1511"))
         },
     )
     .await;
@@ -30174,6 +30363,25 @@ async fn abyss_scenario(address: std::net::SocketAddr, saves: &std::path::Path) 
     let saved = players.join("abyssman.json");
     let mut save: Value = serde_json::from_str(&std::fs::read_to_string(&saved).unwrap()).unwrap();
     save["core_data"]["location"] = Value::String("3052,4854,0".into());
+    // The teleport rotated the obstacles to its random spot on the ring
+    // (AbyssPlugin.rotateObstacles: varbit 625, saved, in varp 491), so the
+    // obstacle 7149 here could be a boil or tendrils (full run 18: "You
+    // don't have a tinderbox to burn it."). Varp 491 goes back to its value
+    // before the teleport (none: 0), where 7149 at 3049,4849 is the gap.
+    // (PlayerSaver writes core_data.varp; the legacy varps key too.)
+    let mut rotated = vec![];
+    for pointer in ["/core_data/varp", "/varps"] {
+        if let Some(varps) = save.pointer_mut(pointer).and_then(Value::as_array_mut) {
+            rotated.extend(
+                varps
+                    .iter()
+                    .filter(|v| v["index"].as_str() == Some("491"))
+                    .cloned(),
+            );
+            varps.retain(|v| v["index"].as_str() != Some("491"));
+        }
+    }
+    eprintln!("abyssman: the teleport's saved obstacle rotation {rotated:?} reset");
     std::fs::write(&saved, serde_json::to_string(&save).unwrap()).unwrap();
     let mut man = enter(address, "abyssman").await;
     for _ in 0..10 {
