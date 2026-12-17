@@ -300,12 +300,20 @@ pub(super) async fn saniboch_pay_scenario(address: std::net::SocketAddr, saves: 
         .first()
         .map(|n| n.0 as i32)
         .expect("Saniboch in view");
+    let said = c.messages.len();
+    let from = (c.position(), npc_tile(&c, index as usize));
     c.send(npc_option3(index)).await;
     let (start, mut ping, mut seen) = (Instant::now(), Instant::now(), Vec::<String>::new());
     while !seen.iter().any(|l| l.contains("BrimhavenDungeonListeners")) {
         assert!(
             start.elapsed() < Duration::from_secs(30),
-            "sanibochfee: no refusal of BrimhavenDungeonListeners' pay: {seen:?}"
+            "sanibochfee: no refusal of BrimhavenDungeonListeners' pay (sanibochfee, Saniboch at the click {from:?}, now {:?} {:?}; messages {:?}): {:?}",
+            c.position(),
+            npc_tile(&c, index as usize),
+            &c.messages[said..],
+            seen.iter()
+                .filter(|l| !l.contains("ZoneMonitor.move") && !l.contains("skipped:"))
+                .collect::<Vec<_>>()
         );
         c.pump_pinging(&mut ping, Duration::from_millis(200)).await;
         seen.extend(tap.take_world());
