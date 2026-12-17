@@ -18079,10 +18079,16 @@ async fn conversation_ends(mut one: Client) {
         "{}: the end closes the chatbox (149): frames {after:?}",
         one.name
     );
-    assert_eq!(
-        one.texts.len(),
-        texts,
-        "{}: nothing is said after the end",
+    // The Alchemists' Playground's pulse (AlchemistZone.PULSE, every 53
+    // ticks, 15 in dev mode) sends its new prices to the room's interface
+    // 194 whenever it comes round: not something said.
+    let said: Vec<&(usize, i32, String)> = one.texts[texts..]
+        .iter()
+        .filter(|(_, p, _)| p >> 16 != 194)
+        .collect();
+    assert!(
+        said.is_empty(),
+        "{}: nothing is said after the end: {said:?}",
         one.name
     );
     one.writer.close(1000, "logout").await.unwrap();
