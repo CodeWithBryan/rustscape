@@ -280,6 +280,7 @@ fn main() -> Result<()> {
         Some("fishing-trawler-oracle") => profile_oracle::generate(root, &args, "fishing-trawler")?,
         Some("mage-arena-oracle") => profile_oracle::generate(root, &args, "mage-arena")?,
         Some("rock-crab-oracle") => profile_oracle::generate(root, &args, "rock-crab")?,
+        Some("pest-control-oracle") => profile_oracle::generate(root, &args, "pest-control")?,
         Some("pest-control-reward-oracle") => {
             profile_oracle::generate(root, &args, "pest-control-reward")?
         }
@@ -418,6 +419,7 @@ fn main() -> Result<()> {
         Some("force-movement-oracle") => profile_oracle::generate(root, &args, "force-movement")?,
         Some("npc-classes-oracle") => profile_oracle::generate(root, &args, "npc-classes")?,
         Some("nechryael-oracle") => profile_oracle::generate(root, &args, "nechryael")?,
+        Some("wall-beast-oracle") => profile_oracle::generate(root, &args, "wall-beast")?,
         Some("summoning-dialogues-oracle") => {
             profile_oracle::generate(root, &args, "summoning-dialogues")?
         }

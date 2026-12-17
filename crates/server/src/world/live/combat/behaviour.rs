@@ -57,6 +57,8 @@ impl Live {
             let behaviour = super::super::slayer::behaviour_for(id)
                 // NechryaelBehavior, DeathspawnBehavior (super::super::nechryael).
                 .or_else(|| super::super::nechryael::behaviour_for(id))
+                // WallBeastBehavior (super::super::wall_beast).
+                .or_else(|| super::super::wall_beast::behaviour_for(id))
                 .or_else(|| {
                     // ImplingBehavior and ImplingSpawnerBehavior
                     // (super::super::items::implings).

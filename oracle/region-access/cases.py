@@ -26,7 +26,7 @@ def census(out):
 
 
 def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=(), items=None,
-          found=None):
+          found=None, ticks=None, equipment=None):
     out = dict(objects=dict(objects or {}), player=list(player or WEST), attributes=dict(attributes or {}),
                attacking=list(attacking or []), inCombat=list(in_combat or []), levels=dict(levels or {}))
     if items is not None:
@@ -35,6 +35,10 @@ def state(objects=None, player=None, attributes=None, attacking=None, in_combat=
         out[lock] = True
     if found is not None:
         out["found"] = list(found)
+    if ticks is not None:
+        out["ticks"] = ticks
+    if equipment is not None:
+        out["equipment"] = {str(k): v for k, v in equipment.items()}
     return out
 
 
@@ -226,6 +230,7 @@ def requests():
                                                                        **{"class": SHANTAY})])
     shantay_dialogues(case)
     keldagrim_leftovers(case)
+    rug_merchants(case)
     return cases
 
 
@@ -358,3 +363,125 @@ def keldagrim_leftovers(case):
         case(f"cart-from-{dest[0]}", [dict(op="cart", dest=list(dest), player=[2908, 10170, 0])] + ticks(28),
              locks=("requirement",))
     case("cart-from-no-quest", [dict(op="cart", dest=[3140, 3507, 0])])
+
+
+RUG = "content.region.desert.dialogue.RugMerchantDialogue"
+RUG_PLUGIN = "content.region.desert.dialogue.RugMerchantDialogue$RugMerchantPlugin"
+RUG_IDS = [2291, 2292, 2293, 2294, 2296, 2298, 3020]
+# RugDestination: npc, location, waypoints (the source's order).
+RUG_DEST = {
+    "SHANTAY_PASS": (2291, (3308, 3110, 0), []),
+    "BEDABIN_CAMP": (2292, (3180, 3045, 0), [(3305, 3107, 0), (3299, 3107, 0), (3285, 3088, 0), (3285, 3073, 0), (3268, 3073, 0),
+                                             (3263, 3068, 0), (3246, 3068, 0), (3246, 3057, 0), (3232, 3057, 0), (3215, 3057, 0),
+                                             (3200, 3057, 0), (3179, 3057, 0), (3179, 3047, 0), (3180, 3045, 0)]),
+    "NORTH_POLLNIVNEACH": (2294, (3349, 3003, 0), [(3308, 3096, 0), (3308, 3079, 0), (3308, 3066, 0), (3311, 3057, 0), (3319, 3042, 0),
+                                                   (3332, 3033, 0), (3341, 3020, 0), (3350, 3009, 0), (3351, 3003, 0), (3349, 3003, 0)]),
+    "UZER": (2293, (3469, 3113, 0), [(3308, 3105, 0), (3325, 3105, 0), (3332, 3105, 0), (3332, 3080, 0), (3341, 3080, 0),
+                                     (3341, 3082, 0), (3358, 3082, 0), (3370, 3082, 0), (3382, 3082, 0), (3396, 3082, 0),
+                                     (3432, 3082, 0), (3432, 3093, 0), (3440, 3093, 0), (3454, 3107, 0), (3469, 3107, 0),
+                                     (3469, 3113, 0)]),
+    "NARDAH": (2296, (3401, 2916, 0), [(3351, 2942, 0), (3350, 2936, 0), (3362, 2936, 0), (3380, 2928, 0), (3392, 2920, 0),
+                                       (3397, 2916, 0), (3401, 2916, 0)]),
+    "SOPHANEM": (2298, (3285, 2813, 0), [(3351, 2934, 0), (3351, 2928, 0), (3351, 2919, 0), (3346, 2902, 0), (3339, 2884, 0),
+                                         (3328, 2877, 0), (3328, 2862, 0), (3328, 2845, 0), (3318, 2838, 0), (3307, 2828, 0),
+                                         (3292, 2817, 0), (3285, 2818, 0), (3285, 2813, 0)]),
+    "SOUTH_POLLNIVNEACH": (3020, (3351, 2942, 0), []),
+}
+RUG_OPTIONS = {2291: ["UZER", "BEDABIN_CAMP", "NORTH_POLLNIVNEACH"], 2292: ["SHANTAY_PASS"], 2293: ["SHANTAY_PASS"],
+               2294: ["SHANTAY_PASS"], 3020: ["NARDAH", "SOPHANEM"], 2296: ["SOUTH_POLLNIVNEACH"], 2298: ["SOUTH_POLLNIVNEACH"]}
+
+
+def rug_route(npc, dest):
+    """The carpet pulse's locs: the destination's waypoints, or (to Shantay Pass and South Pollnivneach) the merchant's
+    reversed, then the destination."""
+    current = next(v for v in RUG_DEST.values() if v[0] == npc)
+    if dest in ("SHANTAY_PASS", "SOUTH_POLLNIVNEACH"):
+        return list(reversed(current[2])) + [RUG_DEST[dest][1]]
+    return list(RUG_DEST[dest][2])
+
+
+def rug_merchants(case):
+    """RugMerchantDialogue: init (its ids and RugMerchantPlugin's "travel" keys), the option's open, the talk to each
+    merchant, every destination's fare, quest, weapon and button checks, and the carpet pulse tick by tick (the
+    waypoints reached, never reached, count 200's skip, the landing), its stop and the logout listener."""
+    init = [dict(op="init", **{"class": RUG})]
+    case("rug-init", init)
+    case("rug-ids", [dict(op="ids", **{"class": RUG})])
+    for npc in RUG_IDS + [836]:
+        case(f"rug-travel-option-{npc}", init + [dict(op="npcHandle", node=npc, at=[3311, 3109, 0], option="travel",
+                                                       player=[3310, 3109, 0], **{"class": RUG_PLUGIN})])
+
+    def opened(args, player=(3310, 3109, 0)):
+        return dict(op="dialogue", args=list(args), player=list(player), **{"class": RUG})
+
+    def talk(*buttons):
+        return [dict(op="talk", button=b) for b in buttons]
+
+    case("rug-no-args", [opened([])])
+    case("rug-null-npc", [opened([None])])
+    case("rug-null-npc-travel", [opened([None, True, True])])
+    coins = {995: 200}
+    for npc in RUG_IDS:
+        case(f"rug-talk-no-thanks-{npc}", [opened([f"npc:{npc}"])] + talk(1, 1, 2, 1, 1))
+        case(f"rug-talk-other-button-{npc}", [opened([f"npc:{npc}"])] + talk(1, 1, 3, 1))
+        case(f"rug-talk-yes-{npc}", [opened([f"npc:{npc}"])] + talk(1, 1, 1, 1, 1, 1), items=coins, locks=("requirement",),
+             ticks=500)
+        case(f"rug-talk-yes-poor-{npc}", [opened([f"npc:{npc}"])] + talk(1, 1, 1, 1, 1, 1, 1), items={995: 199})
+        case(f"rug-two-args-{npc}", [opened([f"npc:{npc}", True])] + talk(1), items=coins, locks=("requirement",))
+        for button, dest in enumerate(RUG_OPTIONS[npc], 1):
+            for name, world in [("ok", dict(items=coins, locks=("requirement",), ticks=1000)),
+                                ("no-quest", dict(items=coins)),
+                                ("weapon", dict(items=coins, locks=("requirement",), equipment={3: 1277})),
+                                ("shield", dict(items={995: 450}, locks=("requirement",), equipment={5: 1171})),
+                                ("poor", dict(items={995: 150}, locks=("requirement",)))]:
+                case(f"rug-fly-{npc}-{button}-{name}", [opened([f"npc:{npc}", True, True])] + talk(button) + talk(button),
+                     **world)
+        for button in (0, 4, -1):
+            case(f"rug-fly-{npc}-button-{button}", [opened([f"npc:{npc}", True, True])] + talk(button), items=coins,
+                 locks=("requirement",))
+
+    def ride(npc, button, dest, wait=0, logout=False, extra=0):
+        """The whole ride: the player stands on the previous waypoint each tick (after `wait` ticks short of it)."""
+        launch = next(v for v in RUG_DEST.values() if v[0] == npc)[1]
+        ops = [opened([f"npc:{npc}", True, True])] + talk(button)
+        locs = rug_route(npc, dest)
+        here = (launch[0] - 1, launch[1], 0)
+        count, index = 0, 0
+        stuck = wait
+        while True:
+            count += 1
+            op = dict(op="pulse", index=0)
+            if count >= 5 and count not in (200, 901, 902) and index < len(locs) and index > 0:
+                if stuck:
+                    stuck -= 1
+                    here = (locs[index - 1][0] + 1, locs[index - 1][1], 0)
+                else:
+                    here = locs[index - 1]
+            op["player"] = list(here)
+            ops.append(op)
+            if count == 902:
+                break
+            if count >= 5 and count not in (200, 901):
+                if index > len(locs) - 1:
+                    count = 900
+                elif index == 0 or tuple(here) == tuple(locs[index - 1]):
+                    index += 1
+            if logout and count == 6:
+                ops.append(dict(op="logout", key="magic-carpet"))
+        for _ in range(extra):
+            ops.append(dict(op="pulse", index=0, player=list(here)))
+        ops.append(dict(op="stop", index=0))
+        return ops
+
+    for npc in RUG_IDS:
+        for button, dest in enumerate(RUG_OPTIONS[npc], 1):
+            case(f"rug-ride-{npc}-{dest}", ride(npc, button, dest), items=coins, locks=("requirement",), ticks=77)
+    case("rug-ride-stuck-200", ride(2291, 3, "NORTH_POLLNIVNEACH", wait=210), items=coins, locks=("requirement",))
+    # Arriving on the tick before, at and after count 200, whose case skips the walk.
+    for wait in (193, 194, 195):
+        case(f"rug-ride-arrive-{wait}", ride(2291, 3, "NORTH_POLLNIVNEACH", wait=wait), items=coins, locks=("requirement",))
+    case("rug-ride-logout", ride(2292, 1, "SHANTAY_PASS", logout=True, extra=2), items=coins, locks=("requirement",))
+    case("rug-logout-none", [dict(op="logout", key="magic-carpet")])
+    case("rug-logout-no-carpet", [opened(["npc:2293", True, True])] + talk(1)
+         + [dict(op="logout", key="magic-carpet")], items=coins, locks=("requirement",), equipment={})
+

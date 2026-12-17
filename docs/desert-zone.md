@@ -62,6 +62,12 @@ answers true). That place in the tick is a deviation: the original runs it
 on the world pulser. ContentAPI `impact` is `manualHit` then the hurt
 sound; `playAudio` is the synth sound with delay 0 and one loop.
 
+A player already cleared at logout (`finishClear`: `Entity.clear`, then
+the zone monitor's logout leave) does not enter: here its walk can still
+finish a region move in the same tick, and an enter then would keep a
+departed player in PLAYERS (the pulse then reads a slot that is gone; the
+region-access dialogue explorer's carpet and Shantay targets found it).
+
 live_world `desertheat`: `deserthot` (a jug of water and a full waterskin)
 and `desertdry` (nothing held) step inside the desert; after the delay the
 jug evaporates and `deserthot` drinks, `desertdry` hears the advice and

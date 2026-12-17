@@ -116,6 +116,10 @@ impl Live {
         if let Some(result) = self.kolodion_tick(npc) {
             return result;
         }
+        // The Pest Control classes' tick (super::items::pest_control_game).
+        if let Some(result) = self.pc_npc_tick(npc) {
+            return result;
+        }
         // AnimatedArmour.handleTickActions (super::items::warriors_guild),
         // then the NPC tick.
         if let Some(result) = self.wg_armour_tick(npc) {
@@ -154,6 +158,11 @@ pub fn npc_finalize_death(
         return live
             .pyre_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
+    }
+    // The Pest Control classes' finalizeDeath
+    // (super::items::pest_control_game).
+    if let Some(result) = live.pc_npc_finalize_death(&n, &k) {
+        return result.map_err(npc_death::Error::Binding);
     }
     // AnimatedArmour.finalizeDeath (super::items::warriors_guild).
     if let Some(result) = live.wg_armour_death(&n, &k) {
@@ -212,6 +221,10 @@ pub fn on_impact(
         return live
             .wg_armour_impact(victim, attacker, state)
             .map_err(|e| crate::world::combat_swing::Error::Binding(format!("{e:?}")));
+    }
+    // The Pest Control classes' onImpact (super::items::pest_control_game).
+    if live.is_pc_npc(victim.node()) {
+        return live.pc_npc_impact(victim, attacker, state);
     }
     if npc_class(live, victim.node()).is_none() {
         nb::combat::on_impact(live, victim, attacker, state)?;

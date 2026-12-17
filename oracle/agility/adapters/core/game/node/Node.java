@@ -11,6 +11,7 @@ public abstract class Node {
     public int getId() { return id; }
     public core.game.world.map.Direction getDirection() { return direction; }
     public core.game.node.scenery.Scenery asScenery() { return (core.game.node.scenery.Scenery) this; }
+    public core.game.node.entity.npc.NPC asNpc() { return (core.game.node.entity.npc.NPC) this; }
     public core.game.node.entity.player.Player asPlayer() { return (core.game.node.entity.player.Player) this; }
     public boolean isActive() {
         oracle.W.emit("active", oracle.W.label(this));

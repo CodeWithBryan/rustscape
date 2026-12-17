@@ -100,6 +100,7 @@ pub mod mta;
 pub mod otto;
 pub mod patch_zone;
 pub mod pest_control;
+pub mod pest_control_game;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
@@ -2011,12 +2012,23 @@ impl listeners::Context for Ctx<'_> {
             let player = self.player_of(p).map_err(lerr)?;
             return self.0.keldagrim_enter(&player, door.0).map_err(lerr);
         }
-        // BrimhavenDungeonListeners' "pay" on Saniboch, refused by name
-        // (super::dungeon_entrances).
-        if f.value::<dungeon_entrances::BrimhavenPayRefused>()
-            .is_some()
-        {
-            return lrefused(dungeon_entrances::BRIMHAVEN_PAY_REFUSAL);
+        // YanilleAgilityDungeonListeners' lambdas (super::agility::yanille_dungeon).
+        if let Some(listener) = f.value::<agility::yanille_dungeon::YanilleFn>() {
+            let listener = *listener;
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .yanille_dungeon_on(&listener, &player, n)
+                .map_err(lerr);
+        }
+        // BrimhavenDungeonListeners' lambdas (super::agility::brimhaven_dungeon).
+        if let Some(listener) = f.value::<agility::brimhaven_dungeon::DungeonFn>() {
+            let listener = *listener;
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .brimhaven_dungeon_on(&listener, &player, n)
+                .map_err(lerr);
         }
         // The dungeon entrance listeners (super::dungeon_entrances).
         if let Some(listen) = f.value::<dungeon_entrances::DungeonListen>() {

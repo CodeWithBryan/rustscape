@@ -11,6 +11,7 @@
 //! mapping, the submitted pulses and TaverlyDungeonPlugin's `ARMOUR_SUITS`.
 use rs09_server::world::region_access::dialogues::{self as dl, TalkHost};
 use rs09_server::world::region_access::keldagrim::{self as kg, CartHost, Ride};
+use rs09_server::world::region_access::rug::{self, RugHost};
 use rs09_server::world::region_access::{
     self as ra, Class, DialogueArgs, DitchHost, Error, Host, LadderClimb, LadderHost, Node, Result,
     ShantayHost, Suits,
@@ -35,9 +36,21 @@ enum Submitted {
     Pass([i32; 3]),
     /// A KeldagrimCartMethods ride.
     Cart(Ride<usize>),
+    /// RugDestination.travel's carpet pulse.
+    Carpet(rug::Carpet),
 }
 
 struct World {
+    /// The open RugMerchantDialogue's fields.
+    rug: Option<rug::Rug>,
+    /// Whether init() defined RugMerchantPlugin.
+    rug_plugin: bool,
+    /// The declared equipment (slot to id).
+    equipment: std::collections::BTreeMap<i32, i32>,
+    /// `GameWorld.getTicks()`.
+    ticks: i32,
+    /// The registered logout listeners' keys.
+    logout: Vec<String>,
     /// The open GETrapdoorDialogue's stage.
     trapdoor: Option<i32>,
     /// InteractionListener.on's registrations so far.
@@ -354,6 +367,7 @@ impl ShantayHost for World {
         let args = match args {
             DialogueArgs::NullTrue => json!([null, true]),
             DialogueArgs::Npc(npc) => json!([format!("npc:{npc}")]),
+            DialogueArgs::NpcTrueTrue(npc) => json!([format!("npc:{npc}"), true, true]),
         };
         self.trace.push(json!(["openDialogue", id, args]));
         Ok(())
@@ -533,6 +547,96 @@ impl CartHost for World {
     }
 }
 
+impl RugHost for World {
+    fn weapon_equipped(&mut self) -> Result<bool> {
+        self.trace.push(json!(["equipmentGet", rug::SLOT_WEAPON]));
+        Ok(self.equipment.contains_key(&rug::SLOT_WEAPON))
+    }
+    fn equipment_replace(&mut self, item: Option<i32>, slot: i32) -> Result<()> {
+        self.trace.push(json!(["equipmentReplace", item, slot]));
+        match item {
+            Some(id) => self.equipment.insert(slot, id),
+            None => self.equipment.remove(&slot),
+        };
+        Ok(())
+    }
+    fn equipment_remove(&mut self, id: i32) -> Result<bool> {
+        self.trace.push(json!(["equipmentRemove", id, 1]));
+        let slot = self
+            .equipment
+            .iter()
+            .find(|(_, held)| **held == id)
+            .map(|(slot, _)| *slot);
+        Ok(slot.is_some_and(|slot| self.equipment.remove(&slot).is_some()))
+    }
+    fn set_varp(&mut self, index: i32, value: i32) -> Result<()> {
+        self.trace.push(json!(["setVarp", index, value, false]));
+        Ok(())
+    }
+    fn game_ticks(&mut self) -> Result<i32> {
+        Ok(self.ticks)
+    }
+    fn set_disabled_ticks(&mut self, ticks: i32) -> Result<()> {
+        self.trace.push(json!(["disabledTicks", ticks]));
+        Ok(())
+    }
+    fn remove_tabs(&mut self, tabs: &[i32]) -> Result<()> {
+        self.trace.push(json!(["removeTabs", tabs]));
+        Ok(())
+    }
+    fn restore_tabs(&mut self) -> Result<()> {
+        self.trace.push(json!(["restoreTabs"]));
+        Ok(())
+    }
+    fn send_interface_config(&mut self, interface: i32, child: i32, hide: bool) -> Result<()> {
+        self.trace
+            .push(json!(["interfaceConfig", interface, child, hide]));
+        Ok(())
+    }
+    fn play_jingle(&mut self, id: i32) -> Result<()> {
+        self.trace.push(json!(["playJingle", id]));
+        Ok(())
+    }
+    fn register_logout_listener(&mut self, key: &str) -> Result<()> {
+        self.trace.push(json!(["registerLogoutListener", key]));
+        self.logout.retain(|k| k != key);
+        self.logout.push(key.into());
+        Ok(())
+    }
+    fn clear_logout_listener(&mut self, key: &str) -> Result<()> {
+        self.trace.push(json!(["clearLogoutListener", key]));
+        self.logout.retain(|k| k != key);
+        Ok(())
+    }
+    fn agility_walk_run(&mut self, start: [i32; 3], end: [i32; 3]) -> Result<()> {
+        self.trace.push(json!([
+            "agilityWalkRun",
+            -1,
+            start,
+            end,
+            null,
+            0.0,
+            null,
+            true
+        ]));
+        Ok(())
+    }
+    fn animate_reset(&mut self) -> Result<()> {
+        self.trace.push(json!(["animate", -1]));
+        Ok(())
+    }
+    fn move_step(&mut self) -> Result<()> {
+        self.trace.push(json!(["moveStep"]));
+        Ok(())
+    }
+    fn submit_carpet_pulse(&mut self, carpet: rug::Carpet) -> Result<()> {
+        self.pulses.push(Submitted::Carpet(carpet));
+        self.trace
+            .push(json!(["submit", rug::CARPET_PULSE_DELAY, -1]));
+        Ok(())
+    }
+}
+
 /// The dialogue class of a case's `class`.
 fn which(class: &str) -> dl::Which {
     match class {
@@ -588,6 +692,84 @@ fn bools(v: &Value) -> Vec<bool> {
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     let index = || op["index"].as_u64().unwrap() as usize;
     match op["op"].as_str().unwrap() {
+        "init" => {
+            assert_eq!(op["class"], rug::RUG_DIALOGUE_CLASS);
+            let mut rows: Vec<Value> = rug::ids()
+                .iter()
+                .map(|id| json!(["dialogue", id]))
+                .collect();
+            rows.extend(
+                rug::ids()
+                    .iter()
+                    .map(|id| json!(["npcOption", id, rug::TRAVEL_KEY])),
+            );
+            w.rug_plugin = true;
+            Ok(Value::Array(rows))
+        }
+        "ids" if op["class"] == rug::RUG_DIALOGUE_CLASS => Ok(json!(rug::ids())),
+        "npcHandle" if op["class"] == rug::RUG_PLUGIN_CLASS => {
+            w.player = tile(&op["player"]);
+            if !w.rug_plugin {
+                return Err(Error::Null);
+            }
+            rug::travel_option(w, op["node"].as_i64().unwrap() as i32).map(Value::from)
+        }
+        "dialogue" if op["class"] == rug::RUG_DIALOGUE_CLASS => {
+            w.player = tile(&op["player"]);
+            let args: Vec<rug::Arg> = op["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|a| match a {
+                    Value::Null => rug::Arg::Null,
+                    Value::String(t) if t.starts_with("npc:") => {
+                        rug::Arg::Npc(t[4..].parse().unwrap())
+                    }
+                    _ => rug::Arg::Other,
+                })
+                .collect();
+            let mut talk = rug::Rug::default();
+            let opened = rug::open(w, &mut talk, &args);
+            let stage = talk.stage;
+            w.rug = Some(talk);
+            opened.map(|done| json!([done, stage]))
+        }
+        "talk" if w.rug.is_some() => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            let mut talk = w.rug.clone().unwrap();
+            let handled = rug::handle(w, &mut talk, op["button"].as_i64().unwrap() as i32);
+            let stage = talk.stage;
+            w.rug = Some(talk);
+            handled.map(|done| json!([done, stage]))
+        }
+        "pulse" if matches!(w.pulses[index()], Submitted::Carpet(_)) => {
+            if !op["player"].is_null() {
+                w.player = tile(&op["player"]);
+            }
+            let Submitted::Carpet(carpet) = &w.pulses[index()] else {
+                unreachable!()
+            };
+            let mut carpet = carpet.clone();
+            let done = rug::carpet_pulse(w, &mut carpet);
+            w.pulses[index()] = Submitted::Carpet(carpet);
+            done.map(Value::from)
+        }
+        "stop" => {
+            if matches!(w.pulses[index()], Submitted::Carpet(_)) {
+                rug::carpet_stop(w)?;
+            }
+            Ok(Value::Null)
+        }
+        "logout" => {
+            let key = op["key"].as_str().unwrap();
+            if !w.logout.iter().any(|k| k == key) {
+                return Ok(Value::from(false));
+            }
+            rug::logout(w)?;
+            Ok(Value::from(true))
+        }
         "register" => {
             let name = op["class"].as_str().unwrap();
             if name == ra::SUIT_CLASS {
@@ -737,7 +919,9 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             Submitted::Ladder(climb) => ra::ladder_pulse(w, &climb).map(Value::from),
             // The MovementPulse's pulse(): handleDitch, then true.
             Submitted::Ditch(node) => ra::ditch_jump(w, &node).map(|()| Value::from(true)),
-            Submitted::Jail | Submitted::Pass(_) | Submitted::Cart(_) => unreachable!(),
+            Submitted::Jail | Submitted::Pass(_) | Submitted::Cart(_) | Submitted::Carpet(_) => {
+                unreachable!()
+            }
         },
         "button" => {
             w.player = tile(&op["player"]);
@@ -812,6 +996,17 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
 pub fn replay(case: &Value) -> Value {
     let state = &case["state"];
     let mut w = World {
+        rug: None,
+        rug_plugin: false,
+        equipment: state["equipment"]
+            .as_object()
+            .map_or_else(Default::default, |m| {
+                m.iter()
+                    .map(|(k, v)| (k.parse().unwrap(), v.as_i64().unwrap() as i32))
+                    .collect()
+            }),
+        ticks: state["ticks"].as_i64().unwrap_or(0) as i32,
+        logout: Vec::new(),
         talk: None,
         trapdoor: None,
         listeners: 0,

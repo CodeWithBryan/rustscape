@@ -11,7 +11,9 @@ entrance and exit), and `content/region/desert/handlers/ShantayPassPlugin.java` 
 and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/dialogue/ShantayDialogue.java` and
 `ShantayGuard.java` (Shantay's and the guards' talk, the pass sale, the jail and its fine), and Keldagrim's
 `KeldagrimListeners.kt` (the doorways 23286/23287), KeldagrimPlugin.kt's `GETrapdoorDialogue` and
-`KeldagrimCartMethods.kt` (the cart rides `TravelToKeldagrimPulse` and `TravelFromKeldagrimPulse`): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
+`KeldagrimCartMethods.kt` (the cart rides `TravelToKeldagrimPulse` and `TravelFromKeldagrimPulse`), and
+`content/region/desert/dialogue/RugMerchantDialogue.java` (the rug merchants, their "travel" option and the magic
+carpet ride): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
 
 | original | here |
 |---|---|
@@ -31,13 +33,14 @@ and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/di
 | `GETrapdoorDialogue` `getIds`, `open`, `handle` | `keldagrim::trapdoor_ids`, `trapdoor_open`, `trapdoor_handle` |
 | `KeldagrimCartMethods.goToKeldagrim`, `leaveKeldagrimTo`; the two pulses' `pulse()` | `keldagrim::go_to_keldagrim`, `leave_keldagrim_to`; `ride_pulse` |
 | `ShantayDialogue`/`ShantayGuard` `open`, `handle`, `getIds`; their pulses; `ShantayGuard.handleShantayPass` | `dialogues::open`, `handle`, `Which::ids`; `jail_pulse`, `pass_pulse`; `handle_shantay_pass` |
+| `RugMerchantDialogue` `getIds`, `open`, `handle` (`handleDefault`, `sendOptions`), `getDestination`; `RugMerchantPlugin.handle`; `RugDestination` with `travel`, its pulse's `pulse()` and `stop()`, the logout listener | `rug::ids`, `open`, `handle`, `destinations`; `travel_option`; `Dest`, `travel`, `carpet_pulse`, `carpet_stop`, `logout` |
 
 ## Rules for changes
 
 - Run `cargo xtask region-access-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
   suite::region_access::`; the live binding runs live_world's `gnomestronghold`, `wildernessditch`, `keldagrim`, `shantaypass`,
-  `shantaydialogue` and `keldagrimcart` scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 256 cases
-  (1144 operations).
+  `shantaydialogue`, `keldagrimcart` and `rugmerchant` scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 392 cases
+  (2686 operations).
 - Keep the original's quirks: TaverlyDungeonPlugin answers false for ids other than 2143/2144; from the west with
   `spawned_suits` unset it recreates only the suits that are gone (none recreated: it walks through instead), each
   `NPC.create(453, spot)` stored, `init()` (ArmourSuitNPC's: `setRespawn(false)`, its 50-tick pulse), then the
@@ -99,6 +102,22 @@ and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/di
   opens 170 at 0, teleports to 2911,10171 then rides at 4, walks to 2936,10171 at 5, closes and reopens 170 at 6,
   opens 120 at 14, resets the walk, teleports to the destination and stops riding at 21, swaps 120 for 170 at 23,
   unlocks and closes 170 and stops at 25.
+- RugMerchantDialogue: `open` reads `args[0]` as the NPC (none throws AIOOBE, a null NPC throws at `getId()`); with
+  two arguments or more (RugMerchantPlugin's "travel" opens it with `(npc, true, true)`) it sends the destinations and
+  sets stage 11, so a single destination's "Travel back to X?" (sendOptions' stage 8) is overwritten and its Continue
+  flies at once; stages 8 and 9 are unreachable. Stage 10 does the same. Stage 11: fewer than 200 coins, the fare
+  line (stage 20); else `end()` first, then the destination (`options[buttonId - 1]` with more than one: a button out
+  of range throws after the end), hasRequirement only for Uzer (The Golem), Bedabin Camp (The Tourist Trap) and
+  Sophanem (Icthlarin's Little Helper), then the weapon slot (the colorized message, coins kept), then the coins
+  removed and `travel`. `travel` locks, sets varp 499 to 0, disables impacts until tick + 200, removes tabs 0-13,
+  puts the carpet 5614 in the weapon slot, hides 548:69, plays 1196 and jingle 132, registers "magic-carpet" (the
+  carpet out of the equipment at logout) and submits `Pulse(1, player)`. The pulse counts from 1: 1 faces the
+  merchant's launch tile (to Shantay Pass and South Pollnivneach the route becomes the merchant's waypoints reversed
+  plus the destination), 2 walks there (AgilityHandler.walk), 3 faces the destination, 4 sets varp 499 to 1, 200
+  does nothing; any other count walks (infiniteRun) to the next waypoint when the player stands on the previous one
+  (or at the first), and past the last jumps the count to 900; 901 lands (weapon slot cleared, tabs restored,
+  548:69 shown, impacts on, unlock, animation -1, varp 0, 1195, the listener cleared), 902 moves a step and ends;
+  `stop()` unlocks.
 - GnomeStrongholdLadderListener answers only for 1747 at 2408,3435,0 and 1746 at 2408,3435,1; any other 1747/1746
   answers false so the ladder's option handler runs. A locked player (interaction, then movement) is refused with
   true.
@@ -128,7 +147,12 @@ and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/di
   KeldagrimCartMethods (`cart`, then the pulse op tick by tick) are compiled unchanged over recording
   hasRequirement (the case's `requirement` flag), NPC(id) with its location, direction, init and clear,
   Appearance.rideCart, WalkingQueue.reset/addPath and InterfaceManager.open/close(Component).
-  `tests/region_access.rs` replays every case over this module.
+  RugMerchantDialogue is compiled unchanged with Globals.kt (colorize): the `init` op runs ClassScanner's dialogue
+  branch (DialogueInterpreter.add recorded, the RugMerchantPlugin it defines driven by `npcHandle`), `dialogue` and
+  `talk` as above, the carpet pulse by `pulse`, `stop` and `logout`, over recording setVarp, playJingle,
+  register/clearLogoutListener, removeItem (equipment), GameWorld.getTicks, setDisabledTicks, removeTabs/restoreTabs,
+  the equipment's get/replace/remove, sendInterfaceConfig, animate, moveStep and AgilityHandler.walk's infiniteRun
+  overload. `tests/region_access.rs` replays every case over this module.
 - What it does not establish (`scope` in the provenance): option dispatch, the door walk, NPC spawning, combat,
   pulse scheduling (the delay and node checks), forced movement, path walking, the ladder's walk to its approach
   tile, and scenery changes in a world.
@@ -175,6 +199,14 @@ through to 3303,3115. live_world `keldagrimcart`: `keldoor` goes through 23287 (
 The Giant Dwarf's requirement levels) is refused with hasRequirement's message; `keldcart` (visited, Crafting 12,
 Firemaking 16, Magic 33, Thieving 14 and five quest points: The Giant Dwarf is not a registered quest, so its
 requirements are what hasRequirement asks) takes "Travel to Keldagrim" and rides the cart (fade 115) to the station, put down at y 10176.
+RugMerchantDialogue is a native dialogue plugin (`RugTalk`) registered for its seven ids when the scan names it, its
+RugMerchantPlugin's "travel" a content NPC handler (super::super::ported::npc_options); the carpet pulse is a player
+pulse (stop() unlocks after the landing; a player who left ends it), the "magic-carpet" listener runs in the logout
+chain (`Live::carpet_logout_listener`), AgilityHandler.walk is world::agility's, hasRequirement the live quest API's.
+live_world `rugmerchant`: `rugpoor` (150 coins) is asked for 200; `rugsword` (a bronze sword wielded) takes "Travel"
+and is refused by the red unequip message; `rugfly` talks the Shantay Pass merchant 2291 through to North
+Pollnivneach: the fare paid, the carpet in the weapon slot, the waypoints flown, put down a step from 3349,3003
+without the carpet.
 
 live_world `gnomestronghold` (tests/live_world/region_access.rs): `gnomegate` walks up to gate 190 from the south
 and is walked through and back; `gnometree` through the Grand Tree's door 1967 and back; `gnomelow` (Agility 36) is
@@ -191,7 +223,8 @@ suits never come to life there). The `druidic_ritual` scenario walks from the du
 - The wilderness warning interface 382 is never opened by any ported content (the ditch's warning is commented out
   in the original; the gates that set `wildy_gate` are not ported), so its live binding is reached by no live check.
   `handleBotDitch` (bots) is not ported.
-- The Shantay Pass's other content: the desert heat is DesertZone (docs/desert-zone.md); the rug merchants are not ported. The jail door
+- The Shantay Pass's other content: the desert heat is DesertZone (docs/desert-zone.md); the rug merchants are RugMerchantDialogue (above; the quest
+  checks for Uzer, Bedabin Camp and Sophanem are the live hasRequirement's, not driven by a live check). The jail door
   itself is ShantayPassPlugin's (above); the saved `shantay-jail` is never cleared by paying at stage 705, as in the
   original.
 - The rest of Keldagrim (its NPCs and dialogues: CartConductorDialogue, the only caller of leaveKeldagrimTo, and

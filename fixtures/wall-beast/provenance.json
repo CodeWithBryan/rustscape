@@ -1,0 +1,92 @@
+{
+  "caseCount": 52,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "16629ce6e2171938a8464409edd693036cc49fda21ddfc8cec8558eddd6d8f81",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "borders": 1,
+    "create": 3,
+    "death": 2,
+    "enter": 30,
+    "enter:throws": 2,
+    "find": 27,
+    "find:throws": 5,
+    "helmet": 8,
+    "helmet:throws": 1,
+    "ids": 1,
+    "run": 55
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged WallBeastBehavior.kt (WallBeastBehavior and WallBeastNTrigger with its companion) and ContentInterface.kt, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. ContentAPI's lock, stopWalk, face, queueScript, animate, delayScript, stopExecuting, transformNpc, impact and inEquipment, the MapArea interface, NPCBehavior's constructor and hooks, NPC's walkRadius, isNeverWalks, id and reTransform, the entity's location and pulse manager's current pulse (a MovementPulse whose stop is recorded, another pulse or none), Repository.npcs (the declared NPCs in order), ZoneBorders' constructor, ImpactHandler.HitsplatType and QueueStrength are recording adapters answering from declared case state; Location.getDistance is the original body; Kotlin's Random.Default (the (13..18).random() hit) is a shadowed JDK8PlatformImplementations answering the case's declared draws. They are service inputs, not ports. The driver calls onCreation, onDeathFinished, defineAreaBorders, areaEnter, findNearestNPC and isHelmetInEquipment, and runs each queued lambda at the stages a case names, as the script processor would. No zone entry, script queue timing, NPC transform or combat hit in a world is established by this corpus.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/wall-beast/adapters/core/api/ContentAPI.kt": "ff5d858c38ea3867fe824e332e9c408da387471a0c6442d1f8a83c0fe918526c",
+    "oracle/wall-beast/adapters/core/api/MapArea.kt": "0a6e21b986580ace122a805abf23d203d391967d82cf7655b7ba4dc985a334a7",
+    "oracle/wall-beast/adapters/core/game/interaction/MovementPulse.java": "95abdee709f7fe75f95ccc8410a7addbc0a7e91164709d8f100bc1742505ffea",
+    "oracle/wall-beast/adapters/core/game/interaction/QueueStrength.kt": "60c9dc44b8430d9858d10b10a5a6c79727525a5a4bdd0e4fb9f0dfd730745589",
+    "oracle/wall-beast/adapters/core/game/node/Node.java": "8cf69d12b75e6da9a88e3bc09f4db6f2ae5b55afef3e878be7ced669beb046b5",
+    "oracle/wall-beast/adapters/core/game/node/entity/Entity.java": "66b82d2fe6a75c9ad691d7f5abeae8374e9eb7ce3da9956a649bbb4f3de20b5a",
+    "oracle/wall-beast/adapters/core/game/node/entity/combat/ImpactHandler.java": "c5187c12419b2c16e816429b3ff3323da2945abe605bbcd9ca348214c86de89e",
+    "oracle/wall-beast/adapters/core/game/node/entity/impl/PulseManager.java": "080b1ed935b617f03f207935fd742f3ebdcdbe46f0e3ee902bba55450af7eb37",
+    "oracle/wall-beast/adapters/core/game/node/entity/npc/NPC.java": "0da711d3f6dbb2cc41ffa8fa213ffac0b96e7b96bff581cba6aaaedb2974289b",
+    "oracle/wall-beast/adapters/core/game/node/entity/npc/NPCBehavior.kt": "bd68d20725276100fd3d2a8a6517236ef3a9a4dc26eacf56084d4d6744306529",
+    "oracle/wall-beast/adapters/core/game/node/entity/player/Player.java": "abc09dca2d98595bcaca72d905f5bf29af9f23add21d324fefc11d6a847dc6b8",
+    "oracle/wall-beast/adapters/core/game/system/task/Pulse.java": "5c863a62290dc224a149c1ac20d3976b0564bebd10c824925f04935501d8c7a4",
+    "oracle/wall-beast/adapters/core/game/world/map/Location.kt": "be565e2ec87f9454d4ced40be0353d53edc01cb6a97a34f889277e1b18788f32",
+    "oracle/wall-beast/adapters/core/game/world/map/zone/ZoneBorders.java": "fcfd9998b8f34f1abe780ad3611eb506bdd0f551dc351f35c3d5d8400f7d6c46",
+    "oracle/wall-beast/adapters/core/game/world/repository/Repository.kt": "ab9a8290153d10e0bf200402fc1b317efdd6c530b0fed06baf34153aac3464d5",
+    "oracle/wall-beast/adapters/kotlin/internal/jdk8/JDK8PlatformImplementations.java": "6edd911fe835de1477eda5c7dbae3c2f4fa73f12b58f90d96cdac618c17c337b",
+    "oracle/wall-beast/adapters/oracle/Oracle.java": "48a5a04f73358a3ece5fe3500954935e00a1deca04d7ab99248077ddc6ae46e7",
+    "oracle/wall-beast/adapters/oracle/W.java": "fde9ef18ede6b84c454591cc00454e278318d29cec4cc2bd776649bdf424c361",
+    "oracle/wall-beast/cases.py": "c0349ce11a90b57499a1050234e0982c4e50e828c10c592dfe8d43f35c7e9609",
+    "oracle/wall-beast/generate.py": "7b03089542a9cb85603b2439b1754577a60744104f45f5828886383186b6e7ab",
+    "reference/server/Server/src/main/content/region/misthalin/lumbridge/handlers/WallBeastBehavior.kt": "780da7feb0ba1487830a558c8c0b9febf786d536e7d2cc868a4ad47fbeea9cd0",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/api/ContentInterface.kt": "58d54d31074cef1a26853787f4bef52f1d0e364613954350d55ccfbc5427184c",
+    "reference/server/Server/src/main/core/api/MapArea.kt": "3ff3d9fe8eba32cdaab316b0381a345b5cc012dcdb0bb8e5260bc288def572fe",
+    "reference/server/Server/src/main/core/game/interaction/MovementPulse.java": "5411d2040a8bc02a1b9dd2a85f259e4a9a9567c48490ed5ef90396e88f70bd91",
+    "reference/server/Server/src/main/core/game/interaction/Script.kt": "386492193dc0b711d6bd6dcc3661a8d52376fe48f4e6bef404b95c3f7f5bff65",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/combat/ImpactHandler.java": "9ba865d0d25b1a3a0054d08bcdf33f567b46e27712aa929296d28c4c9f5ec68e",
+    "reference/server/Server/src/main/core/game/node/entity/impl/PulseManager.java": "f775f2966fafee12c35b2c54b46becc3942925f01a940a6e333e1d91b8e5e678",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPC.java": "94c42d1425150d5a231e9deb77ec247fc0ef6de03188a860f4b4cae48a73d3f5",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPCBehavior.kt": "aed248fdfa6d65d920859cdbe0e4110f31fdb560b91ec0eb9745f7c099de1737",
+    "reference/server/Server/src/main/core/game/node/entity/player/Player.java": "d3d00ccf27c0e914ae240e25bd836e7824eaa0939844a45e79aa03e7050bb8ed",
+    "reference/server/Server/src/main/core/game/system/task/Pulse.java": "f2c9520364843507678e2859478abf48fbabc9538a59569b64f96729a2c2bf52",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/game/world/map/zone/ZoneBorders.java": "e119de9cfa93e6bbb85838a4d36379304d71f28c66dae5198336d157f7221eb6",
+    "reference/server/Server/src/main/core/game/world/repository/Repository.kt": "34746e34469ca84966cce1300d8505d6645f03b5e2e894630ca17c6c68f97e4e",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

@@ -115,6 +115,8 @@ pub struct Round {
     pub trawler: super::items::fishing_trawler::TrawlerWorld,
     /// The Mage Arena's pulses (super::items::mage_arena).
     pub mage_arena: super::items::mage_arena::MageArenaWorld,
+    /// The Pest Control game's state (super::items::pest_control_game).
+    pub pest_control: super::items::pest_control_game::PcWorld,
     /// The Mage Training Arena's statics (super::items::mta).
     pub mta: super::items::mta::MtaWorld,
     /// ZogreFletchingListeners' runTask pulses (super::items::fletching_zogre).
@@ -129,6 +131,9 @@ pub struct Round {
     pub crafting_leather: super::items::crafting_leather::CraftingLeatherWorld,
     /// The Gnome Stronghold course (super::items::agility).
     pub agility: super::items::agility::AgilityWorld,
+    /// WallBeastNTrigger's restore pulses and the holes' creation
+    /// (super::wall_beast).
+    pub wall_beast: super::wall_beast::WallBeastWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
@@ -262,6 +267,8 @@ impl super::host::Live {
         self.round.pyre.attribute.remove(&node);
         // A Fishing Trawler passenger still waiting for the boat.
         self.trawler_forget(node);
+        // A Pest Control player's session extension.
+        self.pc_forget(node);
         // The player's TelekineticZone, also after leaving the theatre.
         self.mta_logout(node);
         self.round

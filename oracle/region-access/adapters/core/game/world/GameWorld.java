@@ -16,6 +16,8 @@ public final class GameWorld {
             W.emit("submit", pulse.getDelay(), check instanceof core.game.node.entity.npc.NPC ? ((core.game.node.entity.npc.NPC) check).index : -1);
         }
     }
+    /** GameWorld.getTicks(): the case's "ticks". */
+    public static int getTicks() { return W.ticks(); }
     private static final Pulser PULSER = new Pulser();
     public static Pulser getPulser() { return PULSER; }
 }

@@ -25,6 +25,13 @@ public final class Player extends Entity {
     public core.game.node.entity.player.link.appearance.Appearance getAppearance() { return appearance; }
     private final core.game.node.entity.impl.WalkingQueue walkingQueue = new core.game.node.entity.impl.WalkingQueue();
     public core.game.node.entity.impl.WalkingQueue getWalkingQueue() { return walkingQueue; }
+    private final core.game.container.impl.EquipmentContainer equipment = new core.game.container.impl.EquipmentContainer();
+    public core.game.container.impl.EquipmentContainer getEquipment() { return equipment; }
+    private final core.game.node.entity.combat.ImpactHandler impactHandler = new core.game.node.entity.combat.ImpactHandler();
+    public core.game.node.entity.combat.ImpactHandler getImpactHandler() { return impactHandler; }
+    /** sendMessages(message): the packet dispatch's sendMessage. */
+    public void sendMessage(String message) { dispatch.sendMessage(message); }
+    public void moveStep() { W.emit("moveStep"); }
     public void lock(int ticks) { W.emit("lock", ticks); }
     public void lock() { W.emit("lock"); }
     public void unlock() { W.emit("unlock"); }

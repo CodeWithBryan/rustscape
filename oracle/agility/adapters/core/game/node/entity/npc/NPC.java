@@ -2,6 +2,8 @@ package core.game.node.entity.npc;
 import core.game.world.map.Location;
 // NPC.create, init, tick, the walk radius and sendChat are recorded, the NPC labelled by its creation order.
 public class NPC extends core.game.node.entity.Entity {
+    // setAggressive is SalarinTwistedNPC's constructor's (never constructed).
+    public void setAggressive(boolean aggressive) {}
     private int walkRadius;
     public NPC() {}
     /** new NPC(id): recorded, labelled in creation order; its location is its own once set. */
