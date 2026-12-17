@@ -44,6 +44,8 @@ UNMODIFIED = [
     "core/game/dialogue/FacialExpression.java",
     "core/tools/TickUtils.kt",
     "core/api/Container.kt",
+    "content/region/desert/dialogue/RugMerchantDialogue.java",
+    "core/tools/Globals.kt",
 ]
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
@@ -102,6 +104,8 @@ OBSERVED = [
     "core/game/world/map/path/Path.java",
     "core/game/world/update/flag/context/Animation.java",
     "core/game/world/repository/Repository.kt",
+    "core/game/container/impl/EquipmentContainer.java",
+    "core/game/node/entity/combat/ImpactHandler.java",
 ]
 JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "-Dfile.encoding=UTF-8",
              "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
@@ -150,7 +154,16 @@ SCOPE = (
     "stage after each; DialoguePlugin's end and close, player(...) (through the interpreter), sendOptions, "
     "NPC.openShop, Player.lock/unlock, Repository.findNPC (the case's \"found\" ids) and the world pulser's submit "
     "are recording adapters, and the submitted jail and walk pulses' bodies are run by index with the player where "
-    "the operation says. Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
+    "the operation says. RugMerchantDialogue (2291-2294, 2296, 2298, 3020) is compiled unchanged with Globals.kt "
+    "(colorize) and driven through ClassScanner's dialogue branch (init: DialogueInterpreter.add recorded, the "
+    "RugMerchantPlugin it defines kept and driven by npcHandle), the interpreter's open and handle as above, the carpet "
+    "pulse's pulse() tick by tick with the player where the operation says, its stop() and the logout listener it "
+    "registers; DialoguePlugin's init and npc(..) keep their bodies, and ContentAPI's setVarp, playJingle, "
+    "registerLogoutListener, clearLogoutListener and removeItem (the equipment over the case's declared slots), "
+    "GameWorld.getTicks (the case's ticks), ImpactHandler.setDisabledTicks, InterfaceManager.removeTabs/restoreTabs, "
+    "EquipmentContainer's get, replace and remove, PacketDispatch.sendInterfaceConfig, Entity.animate, "
+    "Player.moveStep and AgilityHandler.walk's infiniteRun overload are recording adapters (no flight, walk, tab or "
+    "appearance change in a world is established). Registrations are grouped by kind (scenery keys, NPC option keys, the rest), "
     "each in registration order."
 )
 

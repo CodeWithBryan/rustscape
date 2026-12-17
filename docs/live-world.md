@@ -2044,7 +2044,11 @@ reach with `dev = false`.
   ShantayPassPlugin (the gates, the chest, the jail door, the guard's
   "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
   and ShantayDialogue/ShantayGuard as native dialogue plugins (the pass
-  sale, the jail and its fine, the guard's pass check and walk).
+  sale, the jail and its fine, the guard's pass check and walk), and
+  RugMerchantDialogue (2291-2294, 2296, 2298, 3020) as a native dialogue
+  plugin with its RugMerchantPlugin "travel" and the magic carpet ride (a
+  player pulse; its "magic-carpet" logout listener runs at logout;
+  live_world `rugmerchant`).
   SmokeDungeon is installed (`items/smoke_dungeon.rs` over
   `world/smoke_dungeon.rs`, docs/smoke-dungeon.md; corpus
   `fixtures/smoke-dungeon`): its zone, its smoke pulse (run among the tick

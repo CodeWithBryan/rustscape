@@ -8,4 +8,8 @@ public final class AgilityHandler {
     public static void walk(Player player, int courseIndex, Location start, Location end, Animation animation, double experience, String message) {
         W.emit("agilityWalk", courseIndex, W.tile(start), W.tile(end), animation == null ? null : animation.getId(), experience, message);
     }
+    /** The infiniteRun overload (the seven-argument one is its false), recorded apart. */
+    public static void walk(Player player, int courseIndex, Location start, Location end, Animation animation, double experience, String message, boolean infiniteRun) {
+        W.emit("agilityWalkRun", courseIndex, W.tile(start), W.tile(end), animation == null ? null : animation.getId(), experience, message, infiniteRun);
+    }
 }

@@ -727,6 +727,10 @@ impl repository::Host<P> for Live {
         // (super::items::sorceress_garden).
         self.garden_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("garden logout listener: {e}")))?;
+        // RugDestination.travel's "magic-carpet" listener
+        // (super::items::region_access).
+        self.carpet_logout_listener(p)
+            .map_err(repository::Error::Exception)?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))

@@ -677,3 +677,123 @@ pub(super) async fn keldagrim_cart_scenario(
     eprintln!("keldcart: rode to Keldagrim ({:?})", cart.position());
     cart.writer.close(1000, "logout").await.unwrap();
 }
+
+/// The rug merchant at the Shantay Pass and the one at Bedabin Camp.
+const RUG_SHANTAY: i32 = 2291;
+const BRONZE_SWORD: i32 = 1277;
+const MAGIC_CARPET: i32 = 5614;
+
+/// RugMerchantDialogue and the magic carpet (`rugmerchant`,
+/// docs/region-access.md), played through the chatbox:
+///
+/// - `rugpoor` (150 coins) asks the Shantay Pass merchant 2291 for a ride
+///   to North Pollnivneach: "A travel on one of my rugs costs 200 gold
+///   coins.".
+/// - `rugsword` (200 coins, a bronze sword wielded) takes "Travel" (the NPC
+///   option, RugMerchantPlugin: the destinations at once) and is refused by
+///   the red unequip message; the coins stay.
+/// - `rugfly` (200 coins) talks the merchant through ("Yes, please.",
+///   North Pollnivneach): the coins paid, the carpet (5614) in the weapon
+///   slot while flying, the carpet pulse's waypoints flown and the player
+///   put down a step from 3349,3003 with the carpet gone.
+pub(super) async fn rug_merchant_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+
+    write_spell_save(
+        &players,
+        "rugpoor",
+        [3310, 3109, 0],
+        &[(0, COINS, 150)],
+        &[],
+        |_| {},
+    );
+    let mut poor = enter_welcomed(address, "rugpoor", 1).await;
+    talk_to(&mut poor, RUG_SHANTAY, "Hello.").await;
+    next(&mut poor, "Hello.", "Greetings, desert traveller.").await;
+    next(&mut poor, "Greetings, desert traveller.", "No thanks.").await;
+    choose(&mut poor, 228, 2, "Yes, please.").await;
+    next(&mut poor, "Yes, please.", "North Pollnivneach").await;
+    choose(
+        &mut poor,
+        230,
+        4,
+        "A travel on one of my rugs costs 200 gold",
+    )
+    .await;
+    assert_eq!(inventory_amount(&poor, COINS), 150, "nothing paid");
+    eprintln!("rugpoor: refused the fare");
+    poor.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(
+        &players,
+        "rugsword",
+        [3310, 3109, 0],
+        &[(0, COINS, 200)],
+        &[],
+        |save| {
+            save["core_data"]["equipment"] = serde_json::json!([
+                {"slot": "3", "id": BRONZE_SWORD.to_string(), "amount": "1", "charge": "1000"}
+            ]);
+        },
+    );
+    let mut sword = enter_welcomed(address, "rugsword", 1).await;
+    let found = nearest_npcs(&sword, &[RUG_SHANTAY]);
+    let (index, _) = *found.first().expect("the rug merchant in view");
+    let from = sword.texts.len();
+    sword.send(npc_option(3, index as i32)).await;
+    wait_shown(&mut sword, from, "North Pollnivneach").await;
+    let messages = sword.messages.len();
+    sword.send(continue_option(230, 4)).await;
+    sword
+        .until_pinging(Duration::from_secs(20), "the weapon refused", |c| {
+            c.messages[messages..].iter().any(|(_, m)| {
+                m.contains("You must unequip all your weapons before you can fly on a carpet.")
+            })
+        })
+        .await;
+    sword.pump(Duration::from_secs(1)).await;
+    assert_eq!(inventory_amount(&sword, COINS), 200, "the fare kept");
+    eprintln!("rugsword: refused with a weapon");
+    sword.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(
+        &players,
+        "rugfly",
+        [3310, 3109, 0],
+        &[(0, COINS, 200)],
+        &[],
+        |_| {},
+    );
+    let mut fly = enter_welcomed(address, "rugfly", 1).await;
+    talk_to(&mut fly, RUG_SHANTAY, "Hello.").await;
+    next(&mut fly, "Hello.", "Greetings, desert traveller.").await;
+    next(&mut fly, "Greetings, desert traveller.", "No thanks.").await;
+    choose(&mut fly, 228, 2, "Yes, please.").await;
+    next(&mut fly, "Yes, please.", "North Pollnivneach").await;
+    fly.send(continue_option(230, 4)).await;
+    fly.until_pinging(Duration::from_secs(20), "the carpet worn", |c| {
+        c.containers
+            .get(&94)
+            .and_then(|e| e.get(&3))
+            .is_some_and(|(id, _)| *id == MAGIC_CARPET)
+    })
+    .await;
+    assert_eq!(inventory_amount(&fly, COINS), 0, "the fare paid");
+    eprintln!("rugfly: took off ({:?})", fly.position());
+    fly.until_pinging(
+        Duration::from_secs(120),
+        "landed at North Pollnivneach",
+        |c| {
+            let [x, y, z] = c.position();
+            let worn = c
+                .containers
+                .get(&94)
+                .and_then(|e| e.get(&3))
+                .is_some_and(|(id, _)| *id == MAGIC_CARPET);
+            z == 0 && (x - 3349).abs() + (y - 3003).abs() == 1 && !worn
+        },
+    )
+    .await;
+    eprintln!("rugfly: landed ({:?})", fly.position());
+    fly.writer.close(1000, "logout").await.unwrap();
+}
