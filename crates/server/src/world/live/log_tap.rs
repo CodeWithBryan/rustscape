@@ -18,21 +18,22 @@ use std::sync::{
 /// Lines kept for a player before the oldest are dropped (a client that
 /// never reads them must not grow the world's memory without bound).
 const PLAYER_LIMIT: usize = 4096;
-/// Lines written outside any player's packet or tick that are kept.
-const WORLD_LIMIT: usize = 1024;
-
-/// One copied line: the player whose packet or tick wrote it, if any.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TapLine {
-    pub player: Option<String>,
-    pub line: String,
-}
+/// Lines written outside any player's packet or tick that are kept. The
+/// world's context gets every entity's movement answers (ZoneMonitor.move,
+/// about 1,100 lines a tick an hour into the live_world run), so this holds
+/// many ticks of them: a line a test waits for (a refusal at a walk's
+/// arrival, which the movement pulses run in the world's context) must not
+/// be pushed out before the test's next read.
+const WORLD_LIMIT: usize = 1 << 16;
 
 #[derive(Default)]
 struct State {
     /// The player whose packet or tick runs now (lower-case name).
     context: Option<String>,
-    lines: Vec<TapLine>,
+    /// The kept lines by context (None: the world's), oldest first, apart
+    /// so that a push costs the same however many lines the other contexts
+    /// hold (a player that never reads its lines keeps up to its limit).
+    lines: std::collections::HashMap<Option<String>, std::collections::VecDeque<String>>,
     /// Each player's server state digest after its last tick ([`digest`]).
     states: std::collections::HashMap<String, String>,
 }
@@ -80,13 +81,11 @@ impl LogTap {
         } else {
             WORLD_LIMIT
         };
-        let kept = state.lines.iter().filter(|l| l.player == player).count();
-        if kept >= limit
-            && let Some(i) = state.lines.iter().position(|l| l.player == player)
-        {
-            state.lines.remove(i);
+        let kept = state.lines.entry(player).or_default();
+        if kept.len() >= limit {
+            kept.pop_front();
         }
-        state.lines.push(TapLine { player, line });
+        kept.push_back(line);
     }
     /// Names the player whose packet, tick or pulse runs now (an empty name:
     /// none, the world's); answers the previous context for
@@ -109,12 +108,11 @@ impl LogTap {
     /// Removes and answers the lines written for `player` (any case), oldest
     /// first.
     pub fn take_for(&self, player: &str) -> Vec<String> {
-        let player = player.to_ascii_lowercase();
-        self.take(|l| l.player.as_deref() == Some(player.as_str()))
+        self.take(Some(player.to_ascii_lowercase()))
     }
     /// Removes and answers the lines written outside any player's context.
     pub fn take_world(&self) -> Vec<String> {
-        self.take(|l| l.player.is_none())
+        self.take(None)
     }
     /// Records `player`'s state digest ([`digest`]) when the tap is on.
     pub fn set_state(&self, player: &str, digest: impl FnOnce() -> String) {
@@ -133,12 +131,12 @@ impl LogTap {
             .get(&player.to_ascii_lowercase())
             .cloned()
     }
-    fn take(&self, mine: impl Fn(&TapLine) -> bool) -> Vec<String> {
-        let mut state = self.state();
-        let (taken, rest): (Vec<_>, Vec<_>) =
-            std::mem::take(&mut state.lines).into_iter().partition(mine);
-        state.lines = rest;
-        taken.into_iter().map(|l| l.line).collect()
+    fn take(&self, context: Option<String>) -> Vec<String> {
+        self.state()
+            .lines
+            .remove(&context)
+            .map(Vec::from)
+            .unwrap_or_default()
     }
 }
 
