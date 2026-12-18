@@ -2030,6 +2030,12 @@ reach with `dev = false`.
   `yanilledungeon`): its MapZone, the ladders, the rubble, the balancing
   ledges with their failure pulse and the sinister chest;
   SalarinTwistedNPC is not ported.
+  The canoes (CanoeListener) are installed by the agility binding
+  (`items/agility/canoe.rs` over `world/canoe.rs`, docs/canoe.md, corpus
+  `fixtures/canoe`, live_world `canoe`): the stations' options with their
+  scripts, the shaping interface 52 with its pulse and the station map 53
+  with the ride; an onOpen of 52 or 53 outside the binding's own open is
+  refused by name.
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed
   against the JVM corpus `fixtures/region-access`, the live binding is

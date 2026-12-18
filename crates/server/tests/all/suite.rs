@@ -67,6 +67,9 @@ pub mod brewing;
 #[path = "../brimhaven_dialogues.rs"]
 pub mod brimhaven_dialogues;
 
+#[path = "../canoe.rs"]
+pub mod canoe;
+
 #[path = "../canonical_player.rs"]
 pub mod canonical_player;
 

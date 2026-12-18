@@ -101,6 +101,8 @@ pub enum Queued {
     Farming(crate::world::farming::actions::Script),
     /// WildernessCourse's stepping stones: the `fail` the script captured.
     WildStones(bool),
+    /// CanoeListener's chop-down and float scripts (super::items::agility::canoe).
+    Canoe(crate::world::canoe::Script),
     /// SteppingStoneShortcut's: the destination and the offset.
     SteppingStones([i32; 3], (i32, i32)),
     /// StileShortcut's and the grapples' scripts.
@@ -512,6 +514,7 @@ impl Live {
                 }
                 Some(Queued::DigsiteSteal(loot)) => self.digsite_steal_queued(&p, loot, stage),
                 Some(Queued::WildStones(fail)) => self.agility_stones_queued(&p, *fail, stage),
+                Some(Queued::Canoe(script)) => self.canoe_queued(&p, *script, stage),
                 Some(Queued::SteppingStones(dest, offset)) => {
                     self.agility_stepping_queued(&p, *dest, *offset)
                 }

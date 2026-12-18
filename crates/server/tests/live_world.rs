@@ -50,6 +50,8 @@ mod blast_furnace;
 mod bogrog;
 #[path = "live_world/brimhaven_dungeon.rs"]
 mod brimhaven_dungeon;
+#[path = "live_world/canoe.rs"]
+mod canoe;
 #[path = "live_world/desert_zone.rs"]
 mod desert_zone;
 #[path = "live_world/dungeon_entrances.rs"]
@@ -2137,6 +2139,7 @@ async fn drive(
                 "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
                 "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
                 "yanilledungeon" => yanille_dungeon::yanille_dungeon_scenario(address, saves).await,
+                "canoe" => canoe::canoe_scenario(address, saves).await,
                 "brimdungeon" => {
                     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
                 }
@@ -2355,6 +2358,7 @@ async fn drive(
     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
     wall_beast::wall_beast_scenario(address, saves).await;
     yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
+    canoe::canoe_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;

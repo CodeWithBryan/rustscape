@@ -467,6 +467,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         jobs: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
+        canoe: Default::default(),
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),

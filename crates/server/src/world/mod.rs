@@ -20,6 +20,7 @@ pub mod bots;
 pub mod brewing;
 pub mod brimhaven_dialogues;
 pub mod brimhaven_dungeon;
+pub mod canoe;
 pub mod chunk;
 pub mod chunk_sync;
 pub mod clipping;

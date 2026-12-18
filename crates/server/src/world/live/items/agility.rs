@@ -72,6 +72,7 @@ use crate::{
 use std::collections::{BTreeMap, HashMap};
 
 pub mod brimhaven_dungeon;
+pub mod canoe;
 pub mod werewolf;
 pub mod yanille_dungeon;
 
@@ -142,6 +143,8 @@ enum Kept {
     Brim(BrimPulse),
     /// One of BrimhavenUtils' anonymous Pulses (the Brimhaven Dungeon).
     Dungeon(crate::world::brimhaven_dungeon::DungeonPulse),
+    /// CanoeListener's shaping pulse or ride (canoe).
+    Canoe(crate::world::canoe::CanoePulse),
 }
 
 /// BrimhavenArena's state the walking queue reads: whether the zone is
@@ -1532,6 +1535,19 @@ impl Live {
                 }
                 done
             }
+            Kept::Canoe(mut task) => {
+                let done = canoe::pulse_with(&mut host, &mut task);
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    if matches!(done, Ok(false)) {
+                        pulses[at].2 = Kept::Canoe(task);
+                    } else {
+                        // The base stop follows; nothing else holds it.
+                        pulses.remove(at);
+                    }
+                }
+                done
+            }
             Kept::Dungeon(mut task) => {
                 let done = crate::world::brimhaven_dungeon::pulse(&mut host, &mut task);
                 let pulses = &mut self.round.agility.pulses;
@@ -1774,6 +1790,7 @@ impl Live {
                 | Kept::Animate(_)
                 | Kept::Pyramid(_)
                 | Kept::Brim(_)
+                | Kept::Canoe(_)
                 | Kept::Climb(_)
         ) {
             // An agility Pulse keeps the base stop.
@@ -1804,6 +1821,7 @@ impl Live {
             | Kept::Animate(_)
             | Kept::Pyramid(_)
             | Kept::Brim(_)
+            | Kept::Canoe(_)
             | Kept::Climb(_) => Ok(()),
         };
         self.inner.drain(&p);
@@ -2266,6 +2284,13 @@ impl Live {
         for name in crate::startup::scan::section("scan.contentInterfaces") {
             if name == crate::world::agility_werewolf::COURSE_CLASS {
                 if let Err(e) = self.install_werewolf_course() {
+                    self.inner
+                        .log_line(format!("Error loading content {name}: {e:?}"));
+                }
+                continue;
+            }
+            if name == crate::world::canoe::CLASS {
+                if let Err(e) = self.install_canoe() {
                     self.inner
                         .log_line(format!("Error loading content {name}: {e:?}"));
                 }
