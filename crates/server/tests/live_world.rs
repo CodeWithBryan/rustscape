@@ -3727,8 +3727,27 @@ fn write_spell_save(
 
 /// A login of a character with the tutorial complete: the welcome screen
 /// (378), its play button, then the rebuild with the inventory's items.
+/// `Client::login`, retried while it answers 5 (already logged in) for up
+/// to 30 s. A part that logs a character out waits for its save on disk
+/// (`logout_save`), but GameWorld's autosave (every 50 ticks) can write
+/// that same save while the character is still in the repository: the
+/// DisconnectionQueue removes it (then saves) on a later third tick, or
+/// only once it is out of combat (Player.allowRemoval). Until then the
+/// next login of that name answers 5, faithfully.
+async fn login_after_logout(address: std::net::SocketAddr, name: &str) -> (i32, Option<Client>) {
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        let (code, client) = Client::login(address, name).await;
+        if code != 5 || Instant::now() > end {
+            return (code, client);
+        }
+        eprintln!("{name}: the login answered 5 (still in the world); again");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
 async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize) -> Client {
-    let (code, client) = Client::login(address, name).await;
+    let (code, client) = login_after_logout(address, name).await;
     assert_eq!(code, 2, "{name}'s login");
     let mut client = client.unwrap();
     client
@@ -19925,7 +19944,7 @@ async fn commands_scenario(
 }
 
 async fn enter(address: std::net::SocketAddr, name: &str) -> Client {
-    let (code, client) = Client::login(address, name).await;
+    let (code, client) = login_after_logout(address, name).await;
     assert_eq!(code, 2, "{name}'s login");
     let mut client = client.unwrap();
     client
