@@ -132,12 +132,20 @@ pub(super) async fn pyre_ship_scenario(address: std::net::SocketAddr, saves: &st
     assert_eq!(inventory_amount(&one, CHEWED), 0, "the bones are burnt");
     assert_eq!(xp(&one, 12) - crafting, 10, "10 Crafting experience");
     assert_eq!(xp(&one, 11) - firemaking, 40, "40 Firemaking experience");
-    let held = one.containers.get(&93).map_or(0, |slots| slots.len());
-    assert_eq!(
-        held,
-        4,
-        "logs and bones gone, one reward: {:?}",
-        one.containers.get(&93)
+    // One reward (PyreSiteListener.getRandomItem): a two-of item that does
+    // not stack (unfinished ranarr potions, diamonds, mithril grapples)
+    // takes two slots.
+    let pack = one.containers.get(&93).cloned().unwrap_or_default();
+    let rewards: Vec<(i32, i32)> = pack
+        .values()
+        .filter(|(id, _)| ![TINDERBOX, BRONZE_AXE, BONES].contains(id))
+        .copied()
+        .collect();
+    assert!(
+        pack.len() == 3 + rewards.len()
+            && matches!(rewards.len(), 1 | 2)
+            && rewards.iter().all(|r| r.0 == rewards[0].0),
+        "logs and bones gone, one reward: {pack:?}"
     );
     eprintln!("pyreone: 10 Crafting, 40 Firemaking, the spirit and a reward");
     one.until_pinging(Duration::from_secs(40), "the boat burnt away", |c| {
