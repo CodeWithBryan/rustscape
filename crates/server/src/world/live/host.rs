@@ -392,6 +392,10 @@ impl Live {
                     self.brim_interact(&P(player), &object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::CavernInteract(player, object) => Some(
+                    self.cavern_interact(&P(player), &object)
+                        .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
+                ),
                 Deferred::EctoWorship(player) => Some(
                     self.ecto_worship(&player)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

@@ -2038,6 +2038,13 @@ reach with `dev = false`.
   scripts, the shaping interface 52 with its pulse and the station map 53
   with the ride; an onOpen of 52 or 53 outside the binding's own open is
   refused by name.
+  The Ancient Cavern (AncientCavern with WhirlpoolWarningDialogue) is
+  installed by the agility binding (`items/agility/ancient_cavern.rs` over
+  `world/ancient_cavern.rs`, docs/ancient-cavern.md, corpus
+  `fixtures/ancient-cavern`, live_world `ancientcavern`): the whirlpool's
+  handler and destination, the zone's log ride and skeleton piles
+  (`Decision::Cavern`), the three pulses and the warning file; the log
+  overlay's CloseEvent is not installed.
   The region access handlers are installed (`items/region_access.rs` over
   `world/region_access.rs`, docs/region-access.md; the library is replayed
   against the JVM corpus `fixtures/region-access`, the live binding is

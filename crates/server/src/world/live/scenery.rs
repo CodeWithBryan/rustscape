@@ -112,6 +112,8 @@ pub enum SceneryPlugin {
     Chest,
     /// ThievingGuidePlugin (super::items::rogues_den).
     RoguesDen,
+    /// AncientCavern's whirlpool handler (super::items::agility::ancient_cavern).
+    AncientCavern,
     /// SorceressGardenObject and SorceressApprenticePlugin
     /// (super::items::sorceress_garden).
     Garden(super::items::sorceress_garden::GardenPlugin),
@@ -198,6 +200,7 @@ impl SceneryPlugin {
             Self::Picking => crate::world::ingredients::PICKING_CLASS,
             Self::Chest => crate::world::thieving_chest::CLASS,
             Self::RoguesDen => crate::world::rogues_den::CLASS,
+            Self::AncientCavern => crate::world::ancient_cavern::HANDLER_CLASS,
             Self::Garden(plugin) => plugin.class(),
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
@@ -249,6 +252,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::AncientCavern
             | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
@@ -303,6 +307,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::AncientCavern
             | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
@@ -357,6 +362,7 @@ impl SceneryPlugin {
             | Self::Picking
             | Self::Chest
             | Self::RoguesDen
+            | Self::AncientCavern
             | Self::Garden(_)
             | Self::Door
             | Self::PickDoor
@@ -456,6 +462,12 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::RoguesDen);
+        }
+        if handler
+            .value::<super::items::agility::ancient_cavern::CavernPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::AncientCavern);
         }
         if handler
             .value::<crate::world::door_option::Program>()

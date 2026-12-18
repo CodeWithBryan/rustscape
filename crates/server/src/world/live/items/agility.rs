@@ -71,6 +71,7 @@ use crate::{
 };
 use std::collections::{BTreeMap, HashMap};
 
+pub mod ancient_cavern;
 pub mod brimhaven_dungeon;
 pub mod canoe;
 pub mod werewolf;
@@ -145,6 +146,9 @@ enum Kept {
     Dungeon(crate::world::brimhaven_dungeon::DungeonPulse),
     /// CanoeListener's shaping pulse or ride (canoe).
     Canoe(crate::world::canoe::CanoePulse),
+    /// One of AncientCavern's anonymous Pulses (ancient_cavern); the
+    /// skeleton's has no player (its owner is `usize::MAX`).
+    Cavern(ancient_cavern::CavernPulse),
 }
 
 /// BrimhavenArena's state the walking queue reads: whether the zone is
@@ -1466,6 +1470,14 @@ impl Live {
         if let Kept::Brim(BrimPulse::Arena) = &kept {
             return Some(self.brim_arena_pulse());
         }
+        if let Kept::Cavern(task @ crate::world::ancient_cavern::Pulse::Skeleton { .. }) = &kept {
+            let done = self.cavern_skeleton_pulse(task);
+            let pulses = &mut self.round.agility.pulses;
+            if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                pulses.remove(at);
+            }
+            return Some(done.map_err(bind));
+        }
         let Some(p) = self.agility_owner(owner) else {
             // The player left: its logout listeners already placed it.
             self.round.agility.pulses.remove(at);
@@ -1543,6 +1555,18 @@ impl Live {
                         pulses[at].2 = Kept::Canoe(task);
                     } else {
                         // The base stop follows; nothing else holds it.
+                        pulses.remove(at);
+                    }
+                }
+                done
+            }
+            Kept::Cavern(mut task) => {
+                let done = ancient_cavern::pulse_with(&mut host, &mut task);
+                let pulses = &mut self.round.agility.pulses;
+                if let Some(at) = pulses.iter().position(|(h, ..)| h.same(&handle)) {
+                    if matches!(done, Ok(false)) {
+                        pulses[at].2 = Kept::Cavern(task);
+                    } else {
                         pulses.remove(at);
                     }
                 }
@@ -1791,6 +1815,7 @@ impl Live {
                 | Kept::Pyramid(_)
                 | Kept::Brim(_)
                 | Kept::Canoe(_)
+                | Kept::Cavern(_)
                 | Kept::Climb(_)
         ) {
             // An agility Pulse keeps the base stop.
@@ -1822,6 +1847,7 @@ impl Live {
             | Kept::Pyramid(_)
             | Kept::Brim(_)
             | Kept::Canoe(_)
+            | Kept::Cavern(_)
             | Kept::Climb(_) => Ok(()),
         };
         self.inner.drain(&p);

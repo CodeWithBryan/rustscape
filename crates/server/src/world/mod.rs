@@ -9,6 +9,7 @@ pub mod agility_pyramid;
 pub mod agility_shortcuts;
 pub mod agility_werewolf;
 pub mod all_fired_up;
+pub mod ancient_cavern;
 pub mod animation;
 pub mod api_utils;
 pub mod appearance;

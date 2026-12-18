@@ -716,6 +716,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_rogues_den()?;
+    live.install_ancient_cavern()?;
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).

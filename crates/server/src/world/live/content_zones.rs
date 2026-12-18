@@ -392,6 +392,10 @@ pub enum Decision {
     /// An arena room's `interact` takes the target (it answers true): run
     /// with the whole world (super::items::mta), right after the caller.
     Mta(crate::world::mta::Room),
+    /// AncientCavern takes the log ride (25216) or a skeleton pile (25362),
+    /// by `getId()`, every option: its `interact` runs with the whole world
+    /// (super::items::agility::ancient_cavern), right after the caller.
+    Cavern,
 }
 
 /// VarrockGuardSignpost's zone's effect, a named skip.
@@ -499,6 +503,16 @@ pub fn decide_for(
             && target.id == crate::world::skill_items::ecto::ECTOFUNTUS
         {
             return Decision::Worship;
+        }
+        if scenery
+            && row.interact == crate::world::ancient_cavern::CLASS
+            && [
+                crate::world::ancient_cavern::LOG,
+                crate::world::ancient_cavern::SKELETON_PILE,
+            ]
+            .contains(&target.id)
+        {
+            return Decision::Cavern;
         }
         if scenery
             && row.interact == crate::world::hunter::puro::PLUGIN_CLASS
@@ -738,6 +752,16 @@ pub fn scenery_interact(
                 room.name()
             )),
         },
+        Decision::Cavern => match arena {
+            Some((deferred, player)) => {
+                deferred.push(super::walk::Deferred::CavernInteract(player, object.clone()));
+                Ok(true)
+            }
+            None => Err(
+                "not ported in the live world: AncientCavern.interact from an InteractionListeners arrival"
+                    .into(),
+            ),
+        },
         Decision::Arena => match arena {
             Some((deferred, player)) => {
                 deferred.push(super::walk::Deferred::BrimInteract(player, object.clone()));
@@ -796,6 +820,9 @@ pub fn entity_interact(
         }
         Decision::Refused(what) => Err(what),
         Decision::Swap(_) => Err(format!("unexpected trapdoor swap for a {kind:?} target")),
+        Decision::Cavern => Err(format!(
+            "unexpected AncientCavern take of a {kind:?} target"
+        )),
         Decision::Arena => Err(format!(
             "unexpected BrimhavenArena take of a {kind:?} target"
         )),

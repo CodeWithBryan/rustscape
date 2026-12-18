@@ -16,6 +16,9 @@ pub mod agility;
 #[path = "../all_fired_up.rs"]
 pub mod all_fired_up;
 
+#[path = "../ancient_cavern.rs"]
+pub mod ancient_cavern;
+
 #[path = "../animator.rs"]
 pub mod animator;
 

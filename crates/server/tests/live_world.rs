@@ -44,6 +44,8 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 
 #[path = "live_world/all_fired_up.rs"]
 mod all_fired_up;
+#[path = "live_world/ancient_cavern.rs"]
+mod ancient_cavern;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
 #[path = "live_world/bogrog.rs"]
@@ -2143,6 +2145,7 @@ async fn drive(
                 "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
                 "yanilledungeon" => yanille_dungeon::yanille_dungeon_scenario(address, saves).await,
                 "canoe" => canoe::canoe_scenario(address, saves).await,
+                "ancientcavern" => ancient_cavern::ancient_cavern_scenario(address, saves).await,
                 "brimdungeon" => {
                     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
                 }
@@ -2362,6 +2365,7 @@ async fn drive(
     wall_beast::wall_beast_scenario(address, saves).await;
     yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
     canoe::canoe_scenario(address, saves).await;
+    ancient_cavern::ancient_cavern_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
