@@ -423,6 +423,10 @@ impl Live {
                         .map(|_| ())
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}")))
                 }),
+                Deferred::PlunderInactive(node) => Some(
+                    self.plunder_npc_inactive(node)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::NpcRestoreTimers(node) => self.combat_entity(node).map(|npc| {
                     self.remove_npc_timer(&npc, "poison")
                         .and_then(|_| self.remove_npc_timer(&npc, "poison:immunity"))

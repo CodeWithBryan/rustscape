@@ -1159,7 +1159,9 @@ ported bodies submit (mute's store pulse for an offline name, `reply`,
 `ChargedItem` and `Item.setCharge` (`::charge`), the data-file read of
 `::modcr`, Castle Wars' `::to` row, and from the Misc, Spawn and Stats sets:
 NPC creation (`::npc`), scenery and region queries (`::object`,
-`::objects`, `::loc` and the like), varps, varbits and varcs, interfaces and
+`::objects`, `::loc` and the like), varcs (`setVarp`, `setVarbit` and
+`getVarbit` are ContentAPI's over the player's varps: `::setvarp`,
+`::setvarbit`, `::setvarbits` and `::getvarbit` run), interfaces and
 books (`::stats`), action locks, the swing handlers' calculations, skills
 reads, diaries, quests, ironman, slayer, clue and stats counters, compost
 bins and brewing (`::grow` and `::diseasecrops` run the CropGrowth timer of
@@ -2156,8 +2158,11 @@ reach with `dev = false`.
   handlers, pulses, tick and logout listeners, PlunderData with the guardian
   mummy, GuardianMummyDialogue, TarikDialogue (Sophanem's Tarik, who sets
   the "tarik-spoken-to" attribute the entrances check) and the leave-tomb
-  file. The attacking
-  mummy and swarm are refused by name; the sceptres are not ported.
+  file. The attacking mummy and swarm (PyramidPlunderNPC with its two
+  subclasses, `items/plunder_npc.rs` over `world/plunder_npc.rs`, corpus
+  `fixtures/pyramid-plunder-npc`, live_world `plunderattackers`) run their
+  tick, `isAttackable`, `isIgnoreMultiBoundaries` and region inactivity
+  from the NPC, combat and region hooks; the sceptres are not ported.
   The Rogues' Den is installed (`items/rogues_den.rs` over
   `world/rogues_den.rs`, docs/rogues-den.md; the library is replayed
   against the JVM corpus `fixtures/rogues-den`, the live binding runs

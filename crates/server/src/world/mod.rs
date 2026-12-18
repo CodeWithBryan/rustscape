@@ -142,6 +142,7 @@ pub mod player_managers;
 pub mod player_render;
 pub mod player_tabs;
 pub mod player_walk;
+pub mod plunder_npc;
 pub mod prayer;
 pub mod prayer_altar;
 pub mod prepared_animation;

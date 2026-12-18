@@ -1193,7 +1193,11 @@ impl Live {
     /// `RegionManager.getSpawnLocation(owner, node)` (ported from the pinned
     /// RegionManager.kt without a corpus): the first of the eight directions
     /// (`Direction.get(0..7)`) whose tiles are all teleport-permitted.
-    fn familiar_spawn_location(&mut self, owner: &P, node: &P) -> Result<Option<Loc>> {
+    pub(in crate::world::live) fn familiar_spawn_location(
+        &mut self,
+        owner: &P,
+        node: &P,
+    ) -> Result<Option<Loc>> {
         let owner_size = fm::Host::size(self, owner)?;
         let node_size = fm::Host::size(self, node)?;
         let [ox, oy, oz] = self
@@ -1249,7 +1253,11 @@ impl Live {
     }
     /// `startFollowing()`'s `MovementPulse(this, owner, Pathfinder.DUMB)`
     /// on the familiar's pulse manager (STANDARD).
-    fn familiar_follow(&mut self, npc: &P, owner: Option<&P>) -> Result<()> {
+    pub(in crate::world::live) fn familiar_follow(
+        &mut self,
+        npc: &P,
+        owner: Option<&P>,
+    ) -> Result<()> {
         let option = Shared::new(OptionData::new(None, -1));
         let approach = Approach {
             player: npc.node(),

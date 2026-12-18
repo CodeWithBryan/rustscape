@@ -104,6 +104,7 @@ pub mod pest_control_game;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
+pub mod plunder_npc;
 pub mod puro;
 pub mod pyramid_plunder;
 pub mod pyre_site;

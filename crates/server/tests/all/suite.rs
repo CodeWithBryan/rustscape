@@ -475,6 +475,9 @@ pub mod player_tabs;
 #[path = "../player_walk.rs"]
 pub mod player_walk;
 
+#[path = "../plunder_npc.rs"]
+pub mod plunder_npc;
+
 #[path = "../prayer.rs"]
 pub mod prayer;
 

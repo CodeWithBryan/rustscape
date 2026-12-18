@@ -2116,6 +2116,9 @@ async fn drive(
                 "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
+                "plunderattackers" => {
+                    pyramid_plunder::plunder_attackers_scenario(address, saves).await
+                }
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
                 "gnomerestaurant" => {
                     gnome_restaurant::gnome_restaurant_scenario(address, saves).await
@@ -2370,6 +2373,7 @@ async fn drive(
     region_access::boatman_scenario(address, saves).await;
     desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
+    pyramid_plunder::plunder_attackers_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;

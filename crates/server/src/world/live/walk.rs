@@ -73,6 +73,9 @@ pub struct Walk {
     /// The BarbFishingSpot NPCs (super::items::barbarian): their class
     /// overrides `handleTickActions`.
     pub barbarian_spots: Vec<Node>,
+    /// Pyramid Plunder's attackers (super::items::plunder_npc): their
+    /// handleTickActions replaces NPC's.
+    pub plunder_attackers: Vec<Node>,
     /// The familiars' follow pulses' option handles with their NPC
     /// (super::familiars): their `pulse()` answers false.
     pub familiar_follows: Vec<(crate::world::interaction::OptionHandle, Node)>,
@@ -209,6 +212,9 @@ impl Walk {
 /// What the walk services ask of the rest of the world after the call
 /// returns: these need the interface context, which the state's call holds.
 pub enum Deferred {
+    /// PyramidPlunderNPC.onRegionInactivity's `clear()` after NPC's
+    /// (super::items::plunder_npc).
+    PlunderInactive(Node),
     CloseInterfaces(Node),
     CloseChatbox(Node),
     RunToggled(Node, bool),

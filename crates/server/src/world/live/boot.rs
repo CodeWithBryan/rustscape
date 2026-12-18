@@ -526,6 +526,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             content_pulses: Vec::new(),
             stopping_pulses: Vec::new(),
             barbarian_spots: Vec::new(),
+            plunder_attackers: Vec::new(),
             familiar_follows: Vec::new(),
             spell_motions: Vec::new(),
             fog_ladders: false,

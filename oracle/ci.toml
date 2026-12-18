@@ -1519,6 +1519,17 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Pyramid Plunder attackers: PyramidPlunderNPC, PyramidPlunderMummyNPC, PyramidPlunderSwarmNPC (pyramid-plunder-npc)"
+xtask = ["pyramid-plunder-npc-oracle", "--check"]
+inputs = [
+  "oracle/pyramid-plunder-npc/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "fixtures/pyramid-plunder-npc/**",
+]
+
+[[check]]
 name = "Reproduce original Sorceress's Garden (sorceress-garden)"
 xtask = ["sorceress-garden-oracle", "--check"]
 inputs = [
