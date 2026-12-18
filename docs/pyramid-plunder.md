@@ -26,8 +26,8 @@ two attackers `PyramidPlunderMummyNPC` and `PyramidPlunderSwarmNPC` with their s
 ## Rules for changes
 
 - Run `cargo xtask pyramid-plunder-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
-  suite::pyramid_plunder::`; the live binding runs live_world's `pyramidplunder` scenario. Preserve the 458 cases
-  (2944 operations). The attackers: `cargo xtask pyramid-plunder-npc-oracle --check` and `suite::plunder_npc::`
+  suite::pyramid_plunder::`; the live binding runs live_world's `pyramidplunder` scenario. Preserve the 465 cases
+  (3131 operations). The attackers: `cargo xtask pyramid-plunder-npc-oracle --check` and `suite::plunder_npc::`
   (248 cases), live_world `plunderattackers`.
 - Keep the attackers' quirks: the end time is `(ticks + 1000 / 0.6)` truncated to an int (1666 ticks later);
   `init` stores the spawn location even when it is null (the next tick then fails as the original's NPE) and
@@ -60,7 +60,7 @@ two attackers `PyramidPlunderMummyNPC` and `PyramidPlunderSwarmNPC` with their s
 
 ## Evidence, and what it does not show
 
-- `fixtures/pyramid-plunder/oracle.jsonl` (458 cases, 2944 operations) is recorded by
+- `fixtures/pyramid-plunder/oracle.jsonl` (465 cases, 3131 operations) is recorded by
   `oracle/pyramid-plunder/generate.py` (`cargo xtask pyramid-plunder-oracle`): the Kotlin above with Pulse,
   IntType, FacialExpression, TickListener, LogoutListener, ContentInterface and DialogueConst compiled unchanged
   (Kotlin 1.8.20, JDK 11) over recording adapters (ContentAPI with `runTask`'s original body, the Player with a
