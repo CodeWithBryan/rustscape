@@ -5817,8 +5817,13 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
     // Each entry is a new copy with a random maze; a maze whose walkway
     // has no clear projectile path to the statue from the tiles tried is
     // left by its exit portal and the theatre entered again.
+    // Only two mazes' statues were ever reached from the start's row or
+    // column (every successful run's grab: [8, 54, 0] and [27, 29, 1]); in
+    // the others the walkway tiles tried have no clear path, so six random
+    // entries all missed about one run in eight. Other mazes are left at
+    // once, and up to 30 entries are made.
     let mut grabbed = None;
-    for _ in 0..6 {
+    for _ in 0..30 {
         let from = one.messages.len();
         one.send(scenery_option(1, 10778, 3363, 3315)).await;
         one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
@@ -5849,7 +5854,8 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
             _ => [1, 0],
         };
         let mut spots = Vec::new();
-        for k in [0, 1, -1, 2, -2] {
+        let reachable = matches!(base, [8, 54, 0] | [27, 29, 1]);
+        for k in [0, 1, -1, 2, -2].into_iter().filter(|_| reachable) {
             spots.push(if dir[0] == 0 {
                 [statue[0] + k, at[1], at[2]]
             } else {
@@ -5893,7 +5899,10 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         if grabbed.is_some() {
             break;
         }
-        eprintln!("mtatele found no clear path to this maze's statue: out and in again");
+        eprintln!(
+            "mtatele found no clear path to this maze's statue{}: out and in again",
+            if reachable { "" } else { " (not tried)" }
+        );
         one.send(scenery_option(1, 10782, portal[0], portal[1]))
             .await;
         one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
