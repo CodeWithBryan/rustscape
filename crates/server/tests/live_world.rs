@@ -5837,9 +5837,13 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
     // column (every successful run's grab: [8, 54, 0] and [27, 29, 1]); in
     // the others the walkway tiles tried have no clear path, so six random
     // entries all missed about one run in eight. Other mazes are left at
-    // once, and up to 30 entries are made.
+    // once, and entries go on while the old six entries' wall time lasts:
+    // each could take its entry (30 s), statue (10 s), five spots (4 s
+    // walk + 8 s grab) and exit (30 s) waits.
+    const MTA_ENTRIES_BUDGET: Duration = Duration::from_secs(6 * (30 + 10 + 5 * (4 + 8) + 30));
+    let deadline = Instant::now() + MTA_ENTRIES_BUDGET;
     let mut grabbed = None;
-    for _ in 0..30 {
+    while Instant::now() < deadline {
         let from = one.messages.len();
         one.send(scenery_option(1, 10778, 3363, 3315)).await;
         one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
@@ -5926,8 +5930,9 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         })
         .await;
     }
-    let (statue, dir, portal, slid) =
-        grabbed.unwrap_or_else(|| panic!("mtatele: no maze's statue was reached"));
+    let (statue, dir, portal, slid) = grabbed.unwrap_or_else(|| {
+        panic!("mtatele: no maze's statue was reached in {MTA_ENTRIES_BUDGET:?}")
+    });
     // The mover pulse ends once the statue is blocked; the grab took an air
     // and a law rune and gave its experience.
     one.until_pinging(Duration::from_secs(20), "the statue at rest", |c| {

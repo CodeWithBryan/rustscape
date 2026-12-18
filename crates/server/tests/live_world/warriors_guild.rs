@@ -525,10 +525,20 @@ async fn settle_after_drop(one: &mut Client) {
 /// a drop starts the balancing over.
 async fn barrel_part(one: &mut Client) {
     const DROPPED: &str = "Some of the barrels hit you on their way to the floor.";
+    // The settle after a fall must not stretch the part past the wall time
+    // its four attempts had before it: each could take the teleport (15 s),
+    // two kegs (20 s + the 2 s lock wait), the equipment lock (10 s) and
+    // the 2 s pump after a fall.
+    const BUDGET: Duration = Duration::from_secs(4 * (15 + 2 * (20 + 2) + 10 + 2));
+    let deadline = Instant::now() + BUDGET;
     let mut attempt = 0;
     let messages = 'balanced: loop {
         attempt += 1;
         assert!(attempt <= 4, "the kegs fell on every attempt");
+        assert!(
+            Instant::now() < deadline,
+            "the kegs fell on every attempt in {BUDGET:?}"
+        );
         tele(one, [2869, 3537, 1]).await;
         let mut dropped = false;
         for (n, (keg, (pile, at))) in KEGS.iter().zip(KEG_PILES).enumerate() {
