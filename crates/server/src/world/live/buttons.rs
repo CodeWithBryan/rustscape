@@ -156,6 +156,11 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.blast_button(&callback, player, button.button) {
             return result.map_err(ui);
         }
+        // CanoeListener's on(52) and on(53) (super::items::agility::canoe).
+        let id = component.read().id;
+        if let Some(result) = self.live.canoe_button(&callback, player, id, button) {
+            return result.map_err(ui);
+        }
         // TokenExchangeInterface's on(779) and MapTableInterface's on(778)
         // (super::items::rc_guild).
         if let Some(result) = self.live.rc_guild_button(&callback, player, button) {

@@ -537,6 +537,11 @@ impl zones::Host for Live {
         entity: &NodeHandle,
         victim: &NodeHandle,
     ) -> zones::Result<bool> {
+        // PyramidPlunderNPC's override (super::items::plunder_npc).
+        if let Some(answer) = self.plunder_npc_ignore_multi(&P(entity.clone()), &P(victim.clone()))
+        {
+            return answer.map_err(zones::Error::Binding);
+        }
         // Entity.isIgnoreMultiBoundaries(victim).
         crate::world::npc_behaviour::combat::is_ignore_multi_boundaries(
             self,

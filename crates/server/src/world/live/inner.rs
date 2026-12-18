@@ -215,6 +215,8 @@ pub struct Inner {
     pub blast: super::items::blast_furnace::BlastWorld,
     /// The Runecrafting Guild binding's state (super::items::rc_guild).
     pub rc_guild: super::items::rc_guild::RcWorld,
+    /// CanoeListener's onOpen listeners (super::items::agility::canoe).
+    pub canoe: super::items::agility::canoe::CanoeWorld,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -685,6 +687,22 @@ impl interfaces::Context for Inner {
                     "not ported in the live world: a Blast Furnace onOpen outside its openInterface"
                         .into(),
                 ));
+            }
+            // CanoeListener's onOpen(52) and onOpen(53)
+            // (super::items::agility::canoe): run with the world right after
+            // the binding's openInterface returns.
+            if callback
+                .value::<super::items::agility::canoe::CanoeIface>()
+                .is_some()
+            {
+                if !self.canoe.opening {
+                    return Err(interfaces::Error::Binding(format!(
+                        "not ported in the live world: CanoeListener's onOpen({id}) outside its openInterface"
+                    )));
+                }
+                let p = self.current()?;
+                self.canoe.opened.push((p.0.node, id));
+                return Ok(());
             }
             // TokenExchangeInterface's onOpen(779) and MapTableInterface's
             // onOpen(780) and onOpen(778) (super::items::rc_guild): run

@@ -467,6 +467,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         jobs: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
+        canoe: Default::default(),
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
@@ -525,6 +526,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             content_pulses: Vec::new(),
             stopping_pulses: Vec::new(),
             barbarian_spots: Vec::new(),
+            plunder_attackers: Vec::new(),
             familiar_follows: Vec::new(),
             spell_motions: Vec::new(),
             fog_ladders: false,
@@ -714,6 +716,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             .ok_or("configuration has no RUNECRAFTING_FORMULA_REVISION")? as i32;
     live.install_chests()?;
     live.install_rogues_den()?;
+    live.install_ancient_cavern()?;
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).

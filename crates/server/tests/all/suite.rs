@@ -16,6 +16,9 @@ pub mod agility;
 #[path = "../all_fired_up.rs"]
 pub mod all_fired_up;
 
+#[path = "../ancient_cavern.rs"]
+pub mod ancient_cavern;
+
 #[path = "../animator.rs"]
 pub mod animator;
 
@@ -66,6 +69,9 @@ pub mod brewing;
 
 #[path = "../brimhaven_dialogues.rs"]
 pub mod brimhaven_dialogues;
+
+#[path = "../canoe.rs"]
+pub mod canoe;
 
 #[path = "../canonical_player.rs"]
 pub mod canonical_player;
@@ -471,6 +477,9 @@ pub mod player_tabs;
 
 #[path = "../player_walk.rs"]
 pub mod player_walk;
+
+#[path = "../plunder_npc.rs"]
+pub mod plunder_npc;
 
 #[path = "../prayer.rs"]
 pub mod prayer;

@@ -44,12 +44,16 @@ static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
 
 #[path = "live_world/all_fired_up.rs"]
 mod all_fired_up;
+#[path = "live_world/ancient_cavern.rs"]
+mod ancient_cavern;
 #[path = "live_world/blast_furnace.rs"]
 mod blast_furnace;
 #[path = "live_world/bogrog.rs"]
 mod bogrog;
 #[path = "live_world/brimhaven_dungeon.rs"]
 mod brimhaven_dungeon;
+#[path = "live_world/canoe.rs"]
+mod canoe;
 #[path = "live_world/desert_zone.rs"]
 mod desert_zone;
 #[path = "live_world/dungeon_entrances.rs"]
@@ -2114,6 +2118,9 @@ async fn drive(
                 "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
                 "pyramidplunder" => pyramid_plunder::pyramid_plunder_scenario(address, saves).await,
+                "plunderattackers" => {
+                    pyramid_plunder::plunder_attackers_scenario(address, saves).await
+                }
                 "roguesden" => rogues_den::rogues_den_scenario(address, saves).await,
                 "gnomerestaurant" => {
                     gnome_restaurant::gnome_restaurant_scenario(address, saves).await
@@ -2137,6 +2144,8 @@ async fn drive(
                 "kalphite" => dungeon_entrances::kalphite_scenario(address, saves).await,
                 "wallbeast" => wall_beast::wall_beast_scenario(address, saves).await,
                 "yanilledungeon" => yanille_dungeon::yanille_dungeon_scenario(address, saves).await,
+                "canoe" => canoe::canoe_scenario(address, saves).await,
+                "ancientcavern" => ancient_cavern::ancient_cavern_scenario(address, saves).await,
                 "brimdungeon" => {
                     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await
                 }
@@ -2355,6 +2364,8 @@ async fn drive(
     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
     wall_beast::wall_beast_scenario(address, saves).await;
     yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
+    canoe::canoe_scenario(address, saves).await;
+    ancient_cavern::ancient_cavern_scenario(address, saves).await;
     dungeon_entrances::karamja_scenario(address, saves).await;
     region_access::wilderness_ditch_scenario(address, saves).await;
     region_access::keldagrim_scenario(address, saves).await;
@@ -2366,6 +2377,7 @@ async fn drive(
     region_access::boatman_scenario(address, saves).await;
     desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
+    pyramid_plunder::plunder_attackers_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
     familiar_dialogues::carved_turnip_scenario(address, saves).await;
     familiar_dialogues::kitten_talk_scenario(address, saves).await;

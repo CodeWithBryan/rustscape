@@ -86,4 +86,4 @@ live_world `pyreship`: see the scenario's module doc.
 
 - All Fired Up, which also burns logs, is `docs/all-fired-up.md`.
 - The Ancient Cavern's whirlpool (AncientCavern), which reads
-  `barbtraining:pyreship`, is not part of this port.
+  `barbtraining:pyreship`, is its own port: docs/ancient-cavern.md.
