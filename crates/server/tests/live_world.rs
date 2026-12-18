@@ -18306,10 +18306,12 @@ async fn conversation_ends(mut one: Client) {
     );
     // The Alchemists' Playground's pulse (AlchemistZone.PULSE, every 53
     // ticks, 15 in dev mode) sends its new prices to the room's interface
-    // 194 whenever it comes round: not something said.
+    // 194 whenever it comes round, and the music player names the track
+    // it plays on the music tab (187, "Harmony (76)" in Lumbridge): not
+    // something said.
     let said: Vec<&(usize, i32, String)> = one.texts[texts..]
         .iter()
-        .filter(|(_, p, _)| p >> 16 != 194)
+        .filter(|(_, p, _)| p >> 16 != 194 && p >> 16 != 187)
         .collect();
     assert!(
         said.is_empty(),
