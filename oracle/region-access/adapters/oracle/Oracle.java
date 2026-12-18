@@ -17,6 +17,8 @@ import org.json.simple.parser.JSONParser;
 /** Drives the region access handlers over the recording world, one JSON case per line. */
 public final class Oracle {
     private static final Player PLAYER = new Player();
+    /** The case's player (the interpreter's player field). */
+    public static Player player() { return PLAYER; }
     private static final Map<String, OptionHandler> HANDLERS = new HashMap<>();
     private static final Map<String, core.game.interaction.PluginInteraction> INTERACTIONS = new HashMap<>();
     /** The dialogue the case opened (ClassScanner's prototype's newInstance(player)). */
@@ -61,6 +63,8 @@ public final class Oracle {
         HANDLERS.clear();
         INTERACTIONS.clear();
         dialogue = null;
+        PLAYER.getDialogueInterpreter().dialogue = null;
+        PLAYER.getDialogueInterpreter().activeTopics.clear();
         SCENERIES.clear();
         W.npcs.clear();
         W.pulses.clear();
@@ -191,6 +195,7 @@ public final class Oracle {
                 if (op.get("player") != null) W.state.put("player", op.get("player"));
                 core.game.dialogue.DialoguePlugin proto = (core.game.dialogue.DialoguePlugin) Class.forName((String) op.get("class")).getDeclaredConstructor().newInstance();
                 dialogue = proto.newInstance(PLAYER);
+                PLAYER.getDialogueInterpreter().dialogue = dialogue;
                 JSONArray given = (JSONArray) op.get("args");
                 Object[] args = new Object[given.size()];
                 for (int i = 0; i < args.length; i++) {
@@ -212,6 +217,15 @@ public final class Oracle {
                 JSONArray out = new JSONArray();
                 out.add(dialogue.handle(0, ((Number) op.get("button")).intValue()));
                 out.add(dialogue.stage);
+                return out;
+            }
+            case "choose": {
+                // The interpreter's handle(0, button): topics, END_DIALOGUE, else the plugin's handle(0, button - 1).
+                if (op.get("player") != null) W.state.put("player", op.get("player"));
+                PLAYER.getDialogueInterpreter().handle(0, ((Number) op.get("button")).intValue());
+                JSONArray out = new JSONArray();
+                out.add(dialogue.stage);
+                out.add(PLAYER.getDialogueInterpreter().activeTopics.size());
                 return out;
             }
             case "pulse":

@@ -96,3 +96,54 @@ fun clearLogoutListener(player: core.game.node.entity.player.Player, key: String
     W.emit("clearLogoutListener", key)
     W.logoutListeners.remove(key)
 }
+
+/** The original's body: the entity's getAttribute (GameAttributes reads a "/save:" key stripped). */
+fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {
+    return (entity as core.game.node.entity.player.Player).getAttribute(attribute, default)
+}
+
+/** The original's body: the entity's setAttribute. */
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) {
+    (entity as core.game.node.entity.player.Player).setAttribute(attribute, value)
+}
+
+/** The original's body: the packet dispatch's sendInterfaceConfig (recorded). */
+fun setComponentVisibility(player: core.game.node.entity.player.Player, iface: Int, child: Int, hide: Boolean) {
+    player.packetDispatch.sendInterfaceConfig(iface, child, hide)
+}
+
+/** The original's body: the interpreter's sendOptions (recorded). */
+fun sendDialogueOptions(player: core.game.node.entity.player.Player, title: String, vararg options: String) {
+    player.dialogueInterpreter.sendOptions(title, *options)
+}
+
+/** The original's body: the world pulser's submit (recorded, kept for the driver). */
+fun submitWorldPulse(pulse: core.game.system.task.Pulse) {
+    core.game.world.GameWorld.Pulser.submit(pulse)
+}
+
+/** The original's body: entity.lock(duration) (recorded). */
+fun lock(entity: Entity, duration: Int) {
+    entity.lock(duration)
+}
+
+/** The original's body: entity.unlock() (recorded). */
+fun unlock(entity: Entity) {
+    entity.unlock()
+}
+
+/** The original's body: the interface manager's open(Component(id)) (recorded). */
+fun openInterface(player: core.game.node.entity.player.Player, id: Int) {
+    player.interfaceManager.open(core.game.component.Component(id))
+}
+
+/** The original's body: the interface manager's close() (recorded). */
+fun closeInterface(player: core.game.node.entity.player.Player) {
+    player.interfaceManager.close()
+}
+
+/** The original's INSTANT branch: the teleport location set (recorded as Properties.setTeleportLocation is). */
+fun teleport(entity: Entity, loc: core.game.world.map.Location): Boolean {
+    W.emit("teleport", W.tile(loc))
+    return true
+}

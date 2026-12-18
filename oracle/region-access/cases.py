@@ -26,7 +26,7 @@ def census(out):
 
 
 def state(objects=None, player=None, attributes=None, attacking=None, in_combat=None, levels=None, locks=(), items=None,
-          found=None, ticks=None, equipment=None):
+          found=None, ticks=None, equipment=None, username=None):
     out = dict(objects=dict(objects or {}), player=list(player or WEST), attributes=dict(attributes or {}),
                attacking=list(attacking or []), inCombat=list(in_combat or []), levels=dict(levels or {}))
     if items is not None:
@@ -39,6 +39,8 @@ def state(objects=None, player=None, attributes=None, attacking=None, in_combat=
         out["ticks"] = ticks
     if equipment is not None:
         out["equipment"] = {str(k): v for k, v in equipment.items()}
+    if username is not None:
+        out["username"] = username
     return out
 
 
@@ -231,6 +233,8 @@ def requests():
     shantay_dialogues(case)
     keldagrim_leftovers(case)
     rug_merchants(case)
+    cart_conductors(case)
+    boatmen(case)
     return cases
 
 
@@ -485,3 +489,82 @@ def rug_merchants(case):
     case("rug-logout-no-carpet", [opened(["npc:2293", True, True])] + talk(1)
          + [dict(op="logout", key="magic-carpet")], items=coins, locks=("requirement",), equipment={})
 
+
+CONDUCTOR = "content.region.misc.keldagrim.dialogue.CartConductorDialogue"
+
+
+def cart_conductors(case):
+    """CartConductorDialogue: each conductor visited or not, the fare paid or short, "No, thanks.", the Keldagrim
+    conductor's three destinations (with and without The Giant Dwarf), other buttons, another NPC, no or a null NPC."""
+    def opened(args, player=(3000, 9837, 0)):
+        return dict(op="dialogue", args=list(args), player=list(player), **{"class": CONDUCTOR})
+
+    def talk(*buttons):
+        return [dict(op="talk", button=b) for b in buttons]
+
+    visited = {"keldagrim-visited": True}
+    case("conductor-ids", [dict(op="ids", **{"class": CONDUCTOR})])
+    case("conductor-no-args", [opened([])])
+    case("conductor-null", [opened([None])])
+    case("conductor-other-npc", [opened(["npc:836"])] + talk(1, 1))
+    for npc in (2180, 2181):
+        case(f"conductor-{npc}-not-visited", [opened([f"npc:{npc}"])] + talk(1, 1, 1))
+        case(f"conductor-{npc}-visited-false", [opened([f"npc:{npc}"])] + talk(1, 1), attributes={"keldagrim-visited": False})
+        for coins in (0, 99, 100, 150):
+            case(f"conductor-{npc}-pay-{coins}", [opened([f"npc:{npc}"])] + talk(1, 1, 1, 1),
+                 attributes=visited, items={995: coins} if coins else {}, locks=("requirement",))
+        case(f"conductor-{npc}-no-quest", [opened([f"npc:{npc}"])] + talk(1, 1, 1), attributes=visited, items={995: 150})
+        case(f"conductor-{npc}-no-thanks", [opened([f"npc:{npc}"])] + talk(1, 1, 2, 1), attributes=visited,
+             items={995: 150})
+        case(f"conductor-{npc}-other-button", [opened([f"npc:{npc}"])] + talk(1, 1, 3, 0), attributes=visited,
+             items={995: 150})
+    for button in (1, 2, 3, 4, 0):
+        case(f"conductor-keldagrim-{button}", [opened(["npc:2182"], (2908, 10170, 0))] + talk(1, 1, button, 1),
+             locks=("requirement",))
+    case("conductor-keldagrim-no-quest", [opened(["npc:2182"], (2908, 10170, 0))] + talk(1, 1, 1))
+    case("conductor-keldagrim-ride", [opened(["npc:2182"], (2908, 10170, 0))] + talk(1, 1, 2)
+         + [dict(op="pulse", index=0) for _ in range(27)], locks=("requirement",))
+
+
+BOAT_FORTH = "content.region.misc.keldagrim.dialogue.DwarvenBoatmanForthDialogue"
+BOAT_BACK = "content.region.misc.keldagrim.dialogue.DwarvenBoatmanBackDialogue"
+
+
+def boatmen(case):
+    """DwarvenBoatmanForthDialogue (2205) and DwarvenBoatmanBackDialogue (2206) through DialoguePlugin's open and the
+    interpreter's handle: every path, both topics, the Giant Dwarf options' buttons, a topic re-shown, a topic past
+    the list, the END_DIALOGUE close and what follows it, keldagrim-visited either way, no or a null NPC, another NPC,
+    and the travel pulses tick by tick."""
+    def opened(cls, args, player=(2829, 10129, 0)):
+        return dict(op="dialogue", args=list(args), player=list(player), **{"class": cls})
+
+    def choose(*buttons):
+        return [dict(op="choose", button=b) for b in buttons]
+
+    def ride(n=8):
+        return [dict(op="pulse", index=0) for _ in range(n)]
+
+    visited = {"keldagrim-visited": True}
+    for cls, name in ((BOAT_FORTH, "forth"), (BOAT_BACK, "back")):
+        case(f"boat-{name}-ids", [dict(op="ids", **{"class": cls})])
+        case(f"boat-{name}-init", [dict(op="init", **{"class": cls})])
+        case(f"boat-{name}-no-args", [opened(cls, [])])
+        case(f"boat-{name}-null", [opened(cls, [None])])
+    forth = [opened(BOAT_FORTH, ["npc:2205"])]
+    to_topics = choose(1, 1, 1, 1, 1, 1, 1)
+    case("boat-forth-new-deal", forth + to_topics + choose(2, 1, 1, 1, 2, 1, 1) + ride(), username="Zezima")
+    case("boat-forth-new-mines", forth + to_topics + choose(3, 1, 1))
+    case("boat-forth-new-not-now", forth + to_topics + choose(2, 1, 1, 1, 3, 1, 1))
+    case("boat-forth-new-other-buttons", forth + to_topics + choose(2, 1, 1, 1, 4, 0, 2, 1, 1) + ride(2))
+    case("boat-forth-new-reshown", forth + to_topics + choose(1, 5, 1, 1))
+    case("boat-forth-new-continue-topics", forth + to_topics + choose(0, 2, 1))
+    case("boat-forth-visited-false", forth + choose(1, 1), attributes={"keldagrim-visited": False}, username="Bob")
+    case("boat-forth-visited-go", forth + choose(1, 2, 1) + ride(), attributes=visited, username="Zezima")
+    case("boat-forth-visited-no", forth + choose(1, 3, 1, 1, 1), attributes=visited)
+    case("boat-forth-visited-reshown", forth + choose(1, 1, 5, 1), attributes=visited)
+    case("boat-forth-other-npc", [opened(BOAT_FORTH, ["npc:836"])] + choose(1, 1), attributes=visited)
+    back = [opened(BOAT_BACK, ["npc:2206"], (2888, 10225, 0))]
+    case("boat-back-go", back + choose(1, 2, 1) + ride())
+    case("boat-back-no", back + choose(1, 3, 1, 1, 1, 1))
+    case("boat-back-other-buttons", back + choose(0, 1, 2, 1))
+    case("boat-back-other-npc", [opened(BOAT_BACK, ["npc:2205"])] + choose(1, 3, 1))
