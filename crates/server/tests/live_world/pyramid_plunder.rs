@@ -25,6 +25,8 @@ const TARIK: i32 = 4478;
 /// The north entrance: the cache's location 16543 (shown as 16484 or its
 /// open form through varbit 2371) north of the pyramid.
 const NORTH_ENTRANCE: [i32; 2] = [3288, 2799];
+/// Where pptarik searches the north entrance from.
+const PPTARIK_START: [i32; 3] = [3288, 2801, 0];
 const GUARDIAN_ROOM: [i32; 3] = [1968, 4420, 2];
 const EMPTY_ROOM: [i32; 3] = [1934, 4450, 2];
 
@@ -205,15 +207,29 @@ async fn tarik_continue(one: &mut Client, what: &str) {
 }
 
 async fn tarik_part(address: std::net::SocketAddr, saves: &std::path::Path) {
+    // Tarik spawns at 3291,2787 and wanders up to 5 tiles from it (the
+    // NPC's walk radius 11 / 2), sometimes past the 15-tile view of the
+    // north entrance's side: the login 3 tiles north of the spawn keeps
+    // his whole walk area in view, then the player is moved to the
+    // entrance's side (his index stays his).
     let (mut one, tarik) = near_npc_of(
         address,
         saves,
         "pptarik",
-        [3288, 2801, 0],
+        [3291, 2790, 0],
         &[],
         thief,
         &[TARIK],
     )
+    .await;
+    one.send(command(&format!(
+        "tele {} {} {}",
+        PPTARIK_START[0], PPTARIK_START[1], PPTARIK_START[2]
+    )))
+    .await;
+    one.until_pinging(Duration::from_secs(10), "by the north entrance", |c| {
+        c.position() == PPTARIK_START
+    })
     .await;
     let from = one.texts.len();
     one.send(scenery_option(

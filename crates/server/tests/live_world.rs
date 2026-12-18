@@ -18227,10 +18227,10 @@ async fn near_npc_of(
             .find(|(_, n)| ids.contains(&n.type_id))
             .map(|(i, _)| *i as i32)
     };
-    // A wandering NPC can be past the 15-tile view at the login (Tarik,
-    // 4478, spawned 14 tiles south of pptarik, wanders a few tiles from
-    // it): wait for its walk to bring it back.
-    one.until_pinging(Duration::from_secs(90), "the NPC in view", |c| {
+    // Pinging: a wandering NPC's walk can bring it into view during the
+    // wait. A part whose NPC wanders starts close enough that its whole
+    // walk area is in view.
+    one.until_pinging(Duration::from_secs(15), "the NPC in view", |c| {
         find(c).is_some()
     })
     .await;
