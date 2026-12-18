@@ -497,16 +497,48 @@ async fn catapult_part(one: &mut Client) {
     .await;
 }
 
+/// After the kegs fell: a pile click still walking when they fell is
+/// handled afterwards (the hat is empty and `barrel_count` removed, so it
+/// is a first keg: message, lock(5), Pulse(3) to the hat), and its message
+/// can come before the next attempt counts messages while its lock drops
+/// that attempt's click. Waits past that lock and pulse, and a late keg
+/// leaves with the room (BarrelRoom.leave), so every attempt starts bare.
+async fn settle_after_drop(one: &mut Client) {
+    let mut ping = Instant::now();
+    for _ in 0..25 {
+        one.pump_pinging(&mut ping, Duration::from_millis(200))
+            .await;
+    }
+    if one.containers.get(&94).is_some_and(|e| e.contains_key(&0)) {
+        eprintln!("wgone: a late pick-up balanced a keg after the fall; out of the room");
+        tele(one, [2857, 3551, 0]).await;
+        one.until_pinging(Duration::from_secs(10), "the late keg gone", |c| {
+            c.containers.get(&94).is_none_or(|e| !e.contains_key(&0))
+        })
+        .await;
+    }
+}
+
 /// BarrelRoom: two kegs picked up and balanced on the head (the hat slot,
 /// the equipment lock's refusal), then out of the room the kegs are gone.
 /// The room's pulse drops the kegs on a roll (run energy against the kegs):
 /// a drop starts the balancing over.
 async fn barrel_part(one: &mut Client) {
     const DROPPED: &str = "Some of the barrels hit you on their way to the floor.";
+    // The settle after a fall must not stretch the part past the wall time
+    // its four attempts had before it: each could take the teleport (15 s),
+    // two kegs (20 s + the 2 s lock wait), the equipment lock (10 s) and
+    // the 2 s pump after a fall.
+    const BUDGET: Duration = Duration::from_secs(4 * (15 + 2 * (20 + 2) + 10 + 2));
+    let deadline = Instant::now() + BUDGET;
     let mut attempt = 0;
     let messages = 'balanced: loop {
         attempt += 1;
         assert!(attempt <= 4, "the kegs fell on every attempt");
+        assert!(
+            Instant::now() < deadline,
+            "the kegs fell on every attempt in {BUDGET:?}"
+        );
         tele(one, [2869, 3537, 1]).await;
         let mut dropped = false;
         for (n, (keg, (pile, at))) in KEGS.iter().zip(KEG_PILES).enumerate() {
@@ -535,7 +567,7 @@ async fn barrel_part(one: &mut Client) {
         }
         if dropped {
             eprintln!("wgone: the kegs fell, balancing again");
-            one.pump(Duration::from_secs(2)).await;
+            settle_after_drop(one).await;
             continue;
         }
         // Remove (the worn items 387:28, the hat slot): the equipment lock.
@@ -558,6 +590,7 @@ async fn barrel_part(one: &mut Client) {
             break 'balanced messages;
         }
         eprintln!("wgone: the kegs fell, balancing again");
+        settle_after_drop(one).await;
     };
     // Balanced for a few of the room's pulses, then out of the room.
     let mut ping = Instant::now();

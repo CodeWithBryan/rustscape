@@ -3743,8 +3743,27 @@ fn write_spell_save(
 
 /// A login of a character with the tutorial complete: the welcome screen
 /// (378), its play button, then the rebuild with the inventory's items.
+/// `Client::login`, retried while it answers 5 (already logged in) for up
+/// to 30 s. A part that logs a character out waits for its save on disk
+/// (`logout_save`), but GameWorld's autosave (every 50 ticks) can write
+/// that same save while the character is still in the repository: the
+/// DisconnectionQueue removes it (then saves) on a later third tick, or
+/// only once it is out of combat (Player.allowRemoval). Until then the
+/// next login of that name answers 5, faithfully.
+async fn login_after_logout(address: std::net::SocketAddr, name: &str) -> (i32, Option<Client>) {
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        let (code, client) = Client::login(address, name).await;
+        if code != 5 || Instant::now() > end {
+            return (code, client);
+        }
+        eprintln!("{name}: the login answered 5 (still in the world); again");
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
 async fn enter_welcomed(address: std::net::SocketAddr, name: &str, items: usize) -> Client {
-    let (code, client) = Client::login(address, name).await;
+    let (code, client) = login_after_logout(address, name).await;
     assert_eq!(code, 2, "{name}'s login");
     let mut client = client.unwrap();
     client
@@ -5814,8 +5833,17 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
     // Each entry is a new copy with a random maze; a maze whose walkway
     // has no clear projectile path to the statue from the tiles tried is
     // left by its exit portal and the theatre entered again.
+    // Only two mazes' statues were ever reached from the start's row or
+    // column (every successful run's grab: [8, 54, 0] and [27, 29, 1]); in
+    // the others the walkway tiles tried have no clear path, so six random
+    // entries all missed about one run in eight. Other mazes are left at
+    // once, and entries go on while the old six entries' wall time lasts:
+    // each could take its entry (30 s), statue (10 s), five spots (4 s
+    // walk + 8 s grab) and exit (30 s) waits.
+    const MTA_ENTRIES_BUDGET: Duration = Duration::from_secs(6 * (30 + 10 + 5 * (4 + 8) + 30));
+    let deadline = Instant::now() + MTA_ENTRIES_BUDGET;
     let mut grabbed = None;
-    for _ in 0..6 {
+    while Instant::now() < deadline {
         let from = one.messages.len();
         one.send(scenery_option(1, 10778, 3363, 3315)).await;
         one.until_pinging(Duration::from_secs(30), "the Telekinetic Theatre", |c| {
@@ -5846,7 +5874,8 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
             _ => [1, 0],
         };
         let mut spots = Vec::new();
-        for k in [0, 1, -1, 2, -2] {
+        let reachable = matches!(base, [8, 54, 0] | [27, 29, 1]);
+        for k in [0, 1, -1, 2, -2].into_iter().filter(|_| reachable) {
             spots.push(if dir[0] == 0 {
                 [statue[0] + k, at[1], at[2]]
             } else {
@@ -5890,7 +5919,10 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         if grabbed.is_some() {
             break;
         }
-        eprintln!("mtatele found no clear path to this maze's statue: out and in again");
+        eprintln!(
+            "mtatele found no clear path to this maze's statue{}: out and in again",
+            if reachable { "" } else { " (not tried)" }
+        );
         one.send(scenery_option(1, 10782, portal[0], portal[1]))
             .await;
         one.until_pinging(Duration::from_secs(30), "out of the theatre", |c| {
@@ -5898,8 +5930,9 @@ async fn mta_theatre_scenario(address: std::net::SocketAddr, saves: &std::path::
         })
         .await;
     }
-    let (statue, dir, portal, slid) =
-        grabbed.unwrap_or_else(|| panic!("mtatele: no maze's statue was reached"));
+    let (statue, dir, portal, slid) = grabbed.unwrap_or_else(|| {
+        panic!("mtatele: no maze's statue was reached in {MTA_ENTRIES_BUDGET:?}")
+    });
     // The mover pulse ends once the statue is blocked; the grab took an air
     // and a law rune and gave its experience.
     one.until_pinging(Duration::from_secs(20), "the statue at rest", |c| {
@@ -18199,7 +18232,10 @@ async fn near_npc_of(
             .find(|(_, n)| ids.contains(&n.type_id))
             .map(|(i, _)| *i as i32)
     };
-    one.until(Duration::from_secs(15), "the NPC in view", |c| {
+    // Pinging: a wandering NPC's walk can bring it into view during the
+    // wait. A part whose NPC wanders starts close enough that its whole
+    // walk area is in view.
+    one.until_pinging(Duration::from_secs(15), "the NPC in view", |c| {
         find(c).is_some()
     })
     .await;
@@ -18307,10 +18343,12 @@ async fn conversation_ends(mut one: Client) {
     );
     // The Alchemists' Playground's pulse (AlchemistZone.PULSE, every 53
     // ticks, 15 in dev mode) sends its new prices to the room's interface
-    // 194 whenever it comes round: not something said.
+    // 194 whenever it comes round, and the music player names the track
+    // it plays on the music tab (187, "Harmony (76)" in Lumbridge): not
+    // something said.
     let said: Vec<&(usize, i32, String)> = one.texts[texts..]
         .iter()
-        .filter(|(_, p, _)| p >> 16 != 194)
+        .filter(|(_, p, _)| p >> 16 != 194 && p >> 16 != 187)
         .collect();
     assert!(
         said.is_empty(),
@@ -19957,7 +19995,7 @@ async fn commands_scenario(
 }
 
 async fn enter(address: std::net::SocketAddr, name: &str) -> Client {
-    let (code, client) = Client::login(address, name).await;
+    let (code, client) = login_after_logout(address, name).await;
     assert_eq!(code, 2, "{name}'s login");
     let mut client = client.unwrap();
     client
