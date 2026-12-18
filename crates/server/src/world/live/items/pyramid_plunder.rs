@@ -61,6 +61,8 @@ pub struct PlunderWorld {
     pulses: Vec<(pulses::Handle, usize, Pulse<doors::Handle>)>,
     /// "pyramid-entrance" by player.
     entrances: HashMap<usize, Loc>,
+    /// The attacking NPCs (super::plunder_npc).
+    pub attackers: super::plunder_npc::AttackerWorld,
 }
 
 /// `world::pyramid_plunder`'s Host over the live world, with the dialogue
@@ -415,14 +417,14 @@ impl pp::Host for Plunder<'_> {
         self.live.inner.drain(&p);
         opened.map_err(fail)
     }
-    fn spawn_attacker(&mut self, kind: Attacker, _: &usize, _: Loc) -> Result<()> {
-        let class = match kind {
-            Attacker::Mummy => "PyramidPlunderMummyNPC",
-            Attacker::Swarm => "PyramidPlunderSwarmNPC",
+    fn spawn_attacker(&mut self, kind: Attacker, p: &usize, _: Loc) -> Result<()> {
+        // `new X(player.location, player)` and the rest (super::plunder_npc).
+        let kind = match kind {
+            Attacker::Mummy => crate::world::plunder_npc::Kind::Mummy,
+            Attacker::Swarm => crate::world::plunder_npc::Kind::Swarm,
         };
-        Err(Error::Binding(format!(
-            "not ported in the live world: {class} (Pyramid Plunder's attacking NPC classes)"
-        )))
+        let p = self.p(*p)?;
+        self.live.plunder_npc_spawn(kind, &p).map_err(fail)
     }
     fn next_int(&mut self, bound: i32) -> Result<i32> {
         Ok(crate::world::drop_tables::random::Source::next_int(

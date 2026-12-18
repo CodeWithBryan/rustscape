@@ -150,6 +150,9 @@ pub fn npc_finalize_death(
         }
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
+    // A Pyramid Plunder attacker dies as an NPC (no finalizeDeath of its
+    // own; no respawn): forget it (super::items::plunder_npc).
+    live.plunder_npc_forget(npc.node);
     let (n, k) = (P(npc.clone()), P(killer.clone()));
     // FerociousBarbarianNPC.finalizeDeath: super, then the target's
     // attribute (super::items::pyre_site).

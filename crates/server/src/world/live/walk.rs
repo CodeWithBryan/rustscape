@@ -73,6 +73,9 @@ pub struct Walk {
     /// The BarbFishingSpot NPCs (super::items::barbarian): their class
     /// overrides `handleTickActions`.
     pub barbarian_spots: Vec<Node>,
+    /// Pyramid Plunder's attackers (super::items::plunder_npc): their
+    /// handleTickActions replaces NPC's.
+    pub plunder_attackers: Vec<Node>,
     /// The familiars' follow pulses' option handles with their NPC
     /// (super::familiars): their `pulse()` answers false.
     pub familiar_follows: Vec<(crate::world::interaction::OptionHandle, Node)>,
@@ -209,6 +212,9 @@ impl Walk {
 /// What the walk services ask of the rest of the world after the call
 /// returns: these need the interface context, which the state's call holds.
 pub enum Deferred {
+    /// PyramidPlunderNPC.onRegionInactivity's `clear()` after NPC's
+    /// (super::items::plunder_npc).
+    PlunderInactive(Node),
     CloseInterfaces(Node),
     CloseChatbox(Node),
     RunToggled(Node, bool),
@@ -330,6 +336,9 @@ pub enum Deferred {
     /// BrimhavenArena.interact took a scenery option (it answered true):
     /// its body with the whole world.
     BrimInteract(NodeHandle, crate::world::doors::Handle),
+    /// AncientCavern.interact took the scenery (the log or a skeleton
+    /// pile): run with the whole world (super::items::agility).
+    CavernInteract(NodeHandle, crate::world::doors::Handle),
     /// PuroPuroPlugin.interact's `pushThrough` (super::items::puro).
     PuroPush(NodeHandle, crate::world::doors::Handle),
     /// PhasmatysZone's worship of the Ectofuntus (super::items::skill_items).
@@ -1281,6 +1290,21 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Chest => return Ok(None),
                 // ThievingGuidePlugin has no getDestination override.
                 super::scenery::SceneryPlugin::RoguesDen => return Ok(None),
+                // AncientCavern's handler getDestination(mover, destination):
+                // the whirlpool's bank tile on the mover's side.
+                super::scenery::SceneryPlugin::AncientCavern => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "AncientCavern getDestination without a mover".into(),
+                        ));
+                    };
+                    let [x, ..] = state
+                        .node_location(mover)?
+                        .ok_or(player_walk::Error::Null)?
+                        .coordinates();
+                    let [dx, dy, dz] = crate::world::ancient_cavern::destination(x);
+                    return Ok(Some(Location::new(dx, dy, dz)));
+                }
                 // SorceressGardenObject and SorceressApprenticePlugin have no
                 // getDestination override.
                 super::scenery::SceneryPlugin::Garden(_) => return Ok(None),

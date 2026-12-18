@@ -1519,6 +1519,17 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Pyramid Plunder attackers: PyramidPlunderNPC, PyramidPlunderMummyNPC, PyramidPlunderSwarmNPC (pyramid-plunder-npc)"
+xtask = ["pyramid-plunder-npc-oracle", "--check"]
+inputs = [
+  "oracle/pyramid-plunder-npc/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "fixtures/pyramid-plunder-npc/**",
+]
+
+[[check]]
 name = "Reproduce original Sorceress's Garden (sorceress-garden)"
 xtask = ["sorceress-garden-oracle", "--check"]
 inputs = [
@@ -1636,6 +1647,30 @@ inputs = [
   "oracle/auth/json.lock.json",
   "oracle/bank/constants.lock.json",
   "fixtures/rc-guild/**",
+]
+
+[[check]]
+name = "Reproduce original canoes: CanoeListener (canoe)"
+xtask = ["canoe-oracle", "--check"]
+inputs = [
+  "oracle/canoe/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/canoe/**",
+]
+
+[[check]]
+name = "Reproduce original Ancient Cavern: AncientCavern, WhirlpoolWarningDialogue (ancient-cavern)"
+xtask = ["ancient-cavern-oracle", "--check"]
+inputs = [
+  "oracle/ancient-cavern/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/ancient-cavern/**",
 ]
 
 [[check]]

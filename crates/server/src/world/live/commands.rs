@@ -1185,14 +1185,29 @@ impl sets::Host for CommandHost<'_> {
     fn add_item_or_drop(&mut self, _: &P, _: i32, _: i32) -> Result<()> {
         refuse("core.api.addItemOrDrop from a command set")
     }
-    fn set_varp(&mut self, _: &P, _: i32, _: i32, _: bool) -> Result<()> {
-        refuse("core.api.setVarp from a command set")
+    fn set_varp(&mut self, p: &P, id: i32, value: i32, save: bool) -> Result<()> {
+        // ContentAPI setVarp over the player's varps (content_api::vars).
+        let result = self.live.inner.variables(p, |ctx, owner| {
+            crate::world::content_api::vars::set_varp(ctx, owner, id, value, save)
+        });
+        self.live.inner.drain(p);
+        result.map_err(bind)
     }
-    fn set_varbit(&mut self, _: &P, _: i32, _: i32, _: bool) -> Result<()> {
-        refuse("core.api.setVarbit from a command set")
+    fn set_varbit(&mut self, p: &P, id: i32, value: i32, save: bool) -> Result<()> {
+        // ContentAPI setVarbit (a missing definition is the context's log).
+        let result = self.live.inner.variables(p, |ctx, owner| {
+            crate::world::content_api::vars::set_varbit(ctx, owner, id, value, save)
+        });
+        self.live.inner.drain(p);
+        result.map_err(bind)
     }
-    fn get_varbit(&mut self, _: &P, _: i32) -> Result<i32> {
-        refuse("core.api.getVarbit from a command set")
+    fn get_varbit(&mut self, p: &P, id: i32) -> Result<i32> {
+        self.live
+            .inner
+            .variables(p, |ctx, owner| {
+                crate::world::content_api::vars::get_varbit(ctx, owner, id)
+            })
+            .map_err(bind)
     }
     fn start_timer(&mut self, p: &P, timer: Timer) -> Result<()> {
         match timer {

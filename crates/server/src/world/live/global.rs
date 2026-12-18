@@ -2460,6 +2460,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // AncientCavern's whirlpool handler (super::items::agility).
+                super::scenery::SceneryPlugin::AncientCavern => match call.target.as_ref() {
+                    Some(object) => self
+                        .cavern_dive(&p, object)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // ThievingGuidePlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::RoguesDen => match call.target.as_ref() {
                     Some(object) => self

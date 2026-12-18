@@ -72,9 +72,8 @@ PlagueCityListeners' `onDig`).
 
 ## Not ported
 
-SlayerTowerZone and the slayer dungeons' other classes: AncientCavern (the
-whirlpool's handler, which opens WhirlpoolWarningDialogue, the log ride
-and the skeletons) and FremennikDungeon. SmokeDungeon's well and rope
+SlayerTowerZone and the slayer dungeons' other classes but AncientCavern
+(ported on its own: docs/ancient-cavern.md): FremennikDungeon. SmokeDungeon's well and rope
 handler (`SmokeDungeon$2`) is installed through this module's `Class::Smoke`
 (docs/smoke-dungeon.md). StrongholdSlayerCave is commented out whole in
 the pinned source and LumbridgeDungeon (the wall beasts) carries no

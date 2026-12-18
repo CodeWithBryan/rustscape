@@ -85,6 +85,10 @@ impl npc_walk::Services for WalkHost<'_> {
                     // FerociousBarbarianNPC overrides handleTickActions
                     // (no super call), which Live::npc_tick_of ran.
                     false
+                } else if self.walk.plunder_attackers.contains(&node) {
+                    // PyramidPlunderNPC overrides handleTickActions (no
+                    // super call), which Live::npc_tick_of ran.
+                    false
                 } else if self.walk.barbarian_spots.contains(&node) {
                     // BarbFishingSpot overrides handleTickActions, which
                     // Live::npc_tick_of ran too: nothing else happens here.
@@ -166,7 +170,16 @@ impl npc_walk::Services for WalkHost<'_> {
                     .unlock_kind(action_locks::Kind::Movement)
                     .map_err(nerror)
             }
-            npc::Event::Inactivity => super::npc_life::on_region_inactivity(state, self, node),
+            npc::Event::Inactivity => {
+                super::npc_life::on_region_inactivity(state, self, node)?;
+                // PyramidPlunderNPC.onRegionInactivity's clear() after
+                // NPC's, with the whole world (super::items::plunder_npc).
+                if self.walk.plunder_attackers.contains(&node) {
+                    self.deferred
+                        .push(super::walk::Deferred::PlunderInactive(node));
+                }
+                Ok(())
+            }
             npc::Event::Restore => {
                 // Entity.fullRestore(): skills.restore() (every level back to
                 // its static level, lifepoints to the maximum), then
@@ -485,6 +498,14 @@ impl Live {
         // the spirit (WalkHost::npc_query), and Entity.tick (walking,
         // timers, masks) follows. A cleared spirit moves no further.
         if reaches_entity_tick && let Some(result) = self.pyre_spirit_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
+        // PyramidPlunderNPC.handleTickActions (super::items::plunder_npc)
+        // in place of NPC's, as the ferocious spirit's.
+        if reaches_entity_tick && let Some(result) = self.plunder_npc_tick(p) {
             result?;
             if !self.inner.node_active(node) {
                 return Ok(());

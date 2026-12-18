@@ -1838,6 +1838,21 @@ impl Live {
                                 .map_err(lerr)?;
                             Some(Location::new(x, y, z))
                         }
+                        // CanoeListener's overrides: the station's tile
+                        // (super::items::agility::canoe).
+                        None if function
+                            .value::<super::items::agility::canoe::CanoeDest>()
+                            .is_some() =>
+                        {
+                            let INode::Scenery(object) = &target else {
+                                return Err(listeners::Error::Type);
+                            };
+                            let dest = *function
+                                .value::<super::items::agility::canoe::CanoeDest>()
+                                .ok_or(listeners::Error::Type)?;
+                            let [x, y, z] = self.canoe_dest(&dest, object).map_err(lerr)?;
+                            Some(Location::new(x, y, z))
+                        }
                         None if function
                             .value::<super::items::agility::werewolf::WerewolfFn>()
                             .is_some() =>

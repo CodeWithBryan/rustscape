@@ -104,6 +104,7 @@ pub mod pest_control_game;
 pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
+pub mod plunder_npc;
 pub mod puro;
 pub mod pyramid_plunder;
 pub mod pyre_site;
@@ -2011,6 +2012,12 @@ impl listeners::Context for Ctx<'_> {
         if let Some(door) = f.value::<region_access::KeldagrimDoorway>() {
             let player = self.player_of(p).map_err(lerr)?;
             return self.0.keldagrim_enter(&player, door.0).map_err(lerr);
+        }
+        // CanoeListener's lambdas (super::agility::canoe).
+        if let Some(listener) = f.value::<agility::canoe::CanoeFn>() {
+            let listener = *listener;
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.canoe_on(&listener, &player, n).map_err(lerr);
         }
         // YanilleAgilityDungeonListeners' lambdas (super::agility::yanille_dungeon).
         if let Some(listener) = f.value::<agility::yanille_dungeon::YanilleFn>() {

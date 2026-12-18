@@ -1,0 +1,79 @@
+{
+  "caseCount": 248,
+  "fixtureSha256": "928f3e4a4b030ee1a68bf936cbe925eace639cbcfbedd055c1a7ed8900960cc6",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "attackable": 96,
+    "inactivity": 2,
+    "multi": 6,
+    "set": 172,
+    "spawn": 248,
+    "tick": 700,
+    "tick:throws": 2
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged PyramidPlunderNPC, PyramidPlunderMummyNPC and PyramidPlunderSwarmNPC (the constructor's endTime, init() with the spawn location and startFollowing, handleTickActions with the time limit, the dialogue player, the player's leaving, the follow, the combat and the taunt roll, isAttackable, isIgnoreMultiBoundaries and onRegionInactivity), driven through PyramidPlunderMinigame's spawn sequence (new X(player.location, player), isRespawn = false, init(), attack(player)), with MapDistance, compiled with Kotlin 1.8.20/JDK 11; each case runs in a class loader of its own. RandomFunction.random(int) and Location's withinDistance and getDistance are pinned text spliced into adapter shells; RandomFunction.RANDOM is the JDK's java.util.Random, seeded per case. AbstractNPC (init, clear, the super calls, the locks, the pulse manager, the combat pulse, chat, face, respawn), Entity.attack, the players, GameWorld.getTicks and RegionManager.getSpawnLocation are recording adapters answered from declared case state; they are service inputs, not ports. Not established: the NPC's combat, its walking after the follow pulse, the spawn location search and the clear in a world.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/pyramid-plunder-npc/adapters/core/game/interaction/MovementPulse.java": "ecba6044574bfc845e76ce63416aae7e2ee38eb73c932691c2b0c97322ec61a4",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/Node.java": "5d6318ebaf7d7d90c705bc20868e67dc7ff1f0c1e3196336684ab68c52317548",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/entity/Entity.java": "71e0f14410e72626dc70d0f351dfabcb0a168c288105198cae05ae2f966ac127",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/entity/combat/CombatStyle.java": "476eb75557b1624412e37ec3ab9458056d5c789f1e5f9b7726c0691471467f22",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/entity/impl/PulseType.java": "b59b3175dd595d9f99eb2c9caa4d59f884faedb2b2c83b14428e4da3e8076fb8",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/entity/npc/AbstractNPC.java": "b9e73449c90a283e3950cc739569aa31bf42aae9d2c0abd9dbb4d3bdbb5fc3e4",
+    "oracle/pyramid-plunder-npc/adapters/core/game/node/entity/player/Player.java": "a85a2c64f791008e5ce4134517f21d17f448478cb6d14d720a23cfc0230f252f",
+    "oracle/pyramid-plunder-npc/adapters/core/game/world/GameWorld.java": "027ce072c6d035837932aa125e530979681c59e6540bd900de65354d1071418d",
+    "oracle/pyramid-plunder-npc/adapters/core/game/world/map/Location.kt": "24359cc856d1a646d7669e5a48c30cf11edeb3c4fbb87e8464792afa0241d163",
+    "oracle/pyramid-plunder-npc/adapters/core/game/world/map/RegionManager.java": "0061d29a96c9b93d74c957139f4cf50dca0e6b4718dc791288c4917493a7dbcd",
+    "oracle/pyramid-plunder-npc/adapters/core/game/world/map/path/Pathfinder.java": "1bce8fd81e36bffcabcc287cd79678170d80667941f8487735f76afc1a798119",
+    "oracle/pyramid-plunder-npc/adapters/core/plugin/Plugin.java": "c46135e5a43f7eeff1e0076bf76cab9c7bbffb03cf3ce96978c11ed4d23ca19a",
+    "oracle/pyramid-plunder-npc/adapters/core/tools/RandomFunction.java": "9e5d7fdf7efedaeabf32fafefa9dab5a76abc31e337c550ce8d0a32b9c2d64c5",
+    "oracle/pyramid-plunder-npc/adapters/oracle/Case.java": "15c4939a01e8849548d22b1cae71ba0800b033a034ee751d28a992dd4761dc2d",
+    "oracle/pyramid-plunder-npc/adapters/oracle/Oracle.java": "26a2374566bfc07a2ed00c943e305cf06d9dcd117941a3a9e8ea355f851bf505",
+    "oracle/pyramid-plunder-npc/adapters/oracle/W.java": "99ecdcdd054b510ba065b0248fc1940007c4bb7e7d27f22312d03088d80119b9",
+    "oracle/pyramid-plunder-npc/cases.py": "33ada67af5ef6bd4186c9623141a754a1824cc6ddde486666724262289065e3b",
+    "oracle/pyramid-plunder-npc/generate.py": "eabdfad6f82af747e85ba5a2e192b2d2483da9e61593d6e1d63f05a5a6d22141",
+    "reference/server/Server/src/main/content/minigame/pyramidplunder/PyramidPlunderMinigame.kt": "88a5f2eb4de77f925c3868408166b93b4ce5772ade1c014da3a48f4086267dae",
+    "reference/server/Server/src/main/content/minigame/pyramidplunder/PyramidPlunderMummyNPC.java": "66b8374e33469095b526fee99c5bd63b38d51716a905bebccdc14f179a08b13e",
+    "reference/server/Server/src/main/content/minigame/pyramidplunder/PyramidPlunderNPC.java": "3d2cf8ddabb293da7b853a561b7cf77b85f1f74bccb57fda9bfe191ae6b5ff6c",
+    "reference/server/Server/src/main/content/minigame/pyramidplunder/PyramidPlunderSwarmNPC.java": "660cf31a215744f5817617e0335ec63ec3b06347cc537a4eaf9dcdd766cb812f",
+    "reference/server/Server/src/main/core/game/interaction/MovementPulse.java": "5411d2040a8bc02a1b9dd2a85f259e4a9a9567c48490ed5ef90396e88f70bd91",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/npc/AbstractNPC.java": "eb248996deefa82163d6c53f79972b2c63e1cc3f02c78c12bb853ecc976b7d52",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPC.java": "94c42d1425150d5a231e9deb77ec247fc0ef6de03188a860f4b4cae48a73d3f5",
+    "reference/server/Server/src/main/core/game/world/GameWorld.kt": "53fff09bf6ed15145006688545c8ba01f0b5eea27cb64ec73e6c296f15ddba5f",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "reference/server/Server/src/main/core/game/world/map/MapDistance.java": "8dc2c8263cf6bd5f8cbd5fe32f5c441384e6d98b7329a67a3cedab013ec31140",
+    "reference/server/Server/src/main/core/game/world/map/RegionManager.kt": "c2b3bbc5b205e9ea6e8322a1eceb53dfc081975706db23a182b48af68707f7e3",
+    "reference/server/Server/src/main/core/plugin/Plugin.java": "642ad4f3a2999d3d1194916fd323c7e7c508e20aaa308d024822694ab4a1f764",
+    "reference/server/Server/src/main/core/tools/RandomFunction.java": "054fb47b8718ce25da6fe35af85765f3cdea3b2056ef0e4d678435b230ad559e",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

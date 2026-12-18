@@ -836,6 +836,10 @@ impl cp::Host for Live {
         {
             return Ok(answer);
         }
+        // PyramidPlunderNPC.isAttackable (super::super::items::plunder_npc).
+        if let Some(answer) = self.plunder_npc_attackable(victim, attacker, style, message) {
+            return answer.map_err(Error::Binding);
+        }
         // PCSquireNPC.isAttackable (super::super::items::pest_control_game).
         if let Some(answer) = self.pc_squire_attackable(victim, attacker) {
             return answer.map_err(Error::Binding);
