@@ -62,3 +62,47 @@ label = "fare"
 inventory = [[0, 995, 200]]
 reach = ["Greetings, desert traveller."]
 gains = [[995, -200]]
+
+# CartConductorDialogue (2180-2182), docs/region-access.md: not visited,
+# the fare paid or short, the Keldagrim conductor's destinations.
+[[target]]
+npc = 2180
+label = "not visited"
+reach = ["who have been there before."]
+
+[[target]]
+npc = 2180
+label = "visited, fare"
+inventory = [[0, 995, 150]]
+attributes = { "keldagrim-visited" = true }
+reach = ["Alright, that'll cost ye 150gp."]
+
+[[target]]
+npc = 2181
+label = "visited, short"
+inventory = [[0, 995, 50]]
+attributes = { "keldagrim-visited" = true }
+reach = ["You can not afford that."]
+
+[[target]]
+npc = 2182
+label = "keldagrim"
+reach = ["Alright, where would ye like to go?"]
+
+# DwarvenBoatmanDialogue (2205, 2206), docs/region-access.md: the Forth
+# boatman not visited and visited, the Back boatman.
+[[target]]
+npc = 2205
+label = "not visited"
+reach = ["Ho there, human!", "I prefer the mines to the city."]
+
+[[target]]
+npc = 2205
+label = "visited"
+attributes = { "keldagrim-visited" = true }
+reach = ["Want to go back to Keldagrim?"]
+
+[[target]]
+npc = 2206
+label = "back"
+reach = ["Want me to take you back to the mines?", "slight accident"]

@@ -38,5 +38,5 @@ fn native_region_access_matches_the_original_cases() {
             operations += 1;
         }
     }
-    assert!(operations >= 2686, "{operations} operations compared");
+    assert!(operations >= 2990, "{operations} operations compared");
 }

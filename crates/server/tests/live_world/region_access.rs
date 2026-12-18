@@ -797,3 +797,230 @@ pub(super) async fn rug_merchant_scenario(address: std::net::SocketAddr, saves: 
     eprintln!("rugfly: landed ({:?})", fly.position());
     fly.writer.close(1000, "logout").await.unwrap();
 }
+
+/// CartConductorDialogue (`keldconductor`, docs/region-access.md), played
+/// through the chatbox. `condnew` (not visited) is refused by the Ice
+/// Mountain conductor 2180; `condpoor` (visited, 50 coins) cannot afford
+/// the White Wolf Mountain conductor 2181's 100; `condice` (visited, The
+/// Giant Dwarf's requirements, 150 coins) pays 2180 and rides the cart to
+/// Keldagrim (put down at y 10176); `condout` asks the Keldagrim conductor
+/// 2182 for the Grand Exchange and rides out (TravelFromKeldagrimPulse) to
+/// 3140,3507.
+pub(super) async fn cart_conductor_scenario(
+    address: std::net::SocketAddr,
+    saves: &std::path::Path,
+) {
+    let players = saves.join("players");
+    let levels = [(12, 12), (11, 16), (6, 33), (17, 14)];
+
+    write_spell_save(&players, "condnew", [2997, 9836, 0], &[], &[], |save| {
+        keldagrim_save(save, false, true)
+    });
+    let mut new = enter_welcomed(address, "condnew", 0).await;
+    talk_to(&mut new, 2180, "I'd like to use your cart, please.").await;
+    next(
+        &mut new,
+        "I'd like to use your cart, please.",
+        "who have been there before.",
+    )
+    .await;
+    eprintln!("condnew: refused");
+    new.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(
+        &players,
+        "condpoor",
+        [2874, 9870, 0],
+        &[(0, COINS, 50)],
+        &[],
+        |save| keldagrim_save(save, true, true),
+    );
+    let mut poor = enter_welcomed(address, "condpoor", 1).await;
+    talk_to(&mut poor, 2181, "I'd like to use your cart, please.").await;
+    next(
+        &mut poor,
+        "I'd like to use your cart, please.",
+        "that'll cost ye 100gp.",
+    )
+    .await;
+    next(&mut poor, "that'll cost ye 100gp.", "No, thanks.").await;
+    choose(&mut poor, 228, 2, "You can not afford that.").await;
+    assert_eq!(inventory_amount(&poor, COINS), 50, "nothing paid");
+    eprintln!("condpoor: cannot afford it");
+    poor.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(
+        &players,
+        "condice",
+        [2997, 9836, 0],
+        &[(0, COINS, 150)],
+        &levels,
+        |save| keldagrim_save(save, true, true),
+    );
+    let mut ice = enter_welcomed(address, "condice", 1).await;
+    talk_to(&mut ice, 2180, "I'd like to use your cart, please.").await;
+    next(
+        &mut ice,
+        "I'd like to use your cart, please.",
+        "that'll cost ye 150gp.",
+    )
+    .await;
+    next(&mut ice, "that'll cost ye 150gp.", "No, thanks.").await;
+    ice.send(continue_option(228, 2)).await;
+    ice.until_pinging(Duration::from_secs(60), "the cart ride in", |c| {
+        let [x, y, z] = c.position();
+        z == 0 && y == 10176 && (2900..=2943).contains(&x)
+    })
+    .await;
+    assert_eq!(inventory_amount(&ice, COINS), 0, "the fare paid");
+    eprintln!("condice: rode to Keldagrim ({:?})", ice.position());
+    ice.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(
+        &players,
+        "condout",
+        [2908, 10175, 0],
+        &[],
+        &levels,
+        |save| keldagrim_save(save, true, true),
+    );
+    let mut out = enter_welcomed(address, "condout", 0).await;
+    talk_to(&mut out, 2182, "I'd like to use your cart, please.").await;
+    next(
+        &mut out,
+        "I'd like to use your cart, please.",
+        "where would ye like to go?",
+    )
+    .await;
+    next(&mut out, "where would ye like to go?", "Ice Mountain").await;
+    out.send(continue_option(230, 2)).await;
+    out.until_pinging(Duration::from_secs(60), "the cart ride out", |c| {
+        c.position() == [3140, 3507, 0]
+    })
+    .await;
+    eprintln!("condout: rode to the Grand Exchange ({:?})", out.position());
+    out.writer.close(1000, "logout").await.unwrap();
+}
+
+/// DwarvenBoatmanForthDialogue and DwarvenBoatmanBackDialogue
+/// (`keldboatman`, docs/region-access.md), played through the chatbox:
+///
+/// - `boatnew` (keldagrim-visited unset) hears the boatman out at the
+///   White Wolf Mountain mines (2205 at 2842,10129), takes "That's a deal!",
+///   answers "Yes" to the Giant Dwarf options and is ferried by
+///   TravelForthPulse to Keldagrim (2892,10225).
+/// - `boatnew` then takes the Back boatman (2206) up on "Yes, please take
+///   me." and is ferried back to the mines (2838,10127); talking to the Forth
+///   boatman again greets them as a visitor ("Hello again, boatnew!"): the
+///   pulse set keldagrim-visited.
+/// - `boatno` declines at the mines ("I prefer the mines to the city."): no
+///   ride.
+pub(super) async fn boatman_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
+    let players = saves.join("players");
+
+    write_spell_save(&players, "boatno", [2841, 10129, 0], &[], &[], |save| {
+        keldagrim_save(save, false, false)
+    });
+    let mut no = enter_welcomed(address, "boatno", 0).await;
+    talk_to(&mut no, 2205, "Ho there, human!").await;
+    next(&mut no, "Ho there, human!", "boatno.").await;
+    next(&mut no, "boatno.", "Want to take a ride with me?").await;
+    next(&mut no, "Want to take a ride with me?", "Across the river?").await;
+    next(&mut no, "Across the river?", "Keldagrim, my home!").await;
+    next(
+        &mut no,
+        "Keldagrim, my home!",
+        "How much will that cost me then?",
+    )
+    .await;
+    next(
+        &mut no,
+        "How much will that cost me then?",
+        "I can do it for free!",
+    )
+    .await;
+    next(
+        &mut no,
+        "I can do it for free!",
+        "I prefer the mines to the city.",
+    )
+    .await;
+    choose(&mut no, 228, 3, "I prefer the mines to the city.").await;
+    next(
+        &mut no,
+        "I prefer the mines to the city.",
+        "Well, suit yourself then!",
+    )
+    .await;
+    assert_eq!(no.position(), [2841, 10129, 0], "no ride");
+    eprintln!("boatno: declined");
+    no.writer.close(1000, "logout").await.unwrap();
+
+    write_spell_save(&players, "boatnew", [2841, 10129, 0], &[], &[], |save| {
+        keldagrim_save(save, false, false)
+    });
+    let mut new = enter_welcomed(address, "boatnew", 0).await;
+    talk_to(&mut new, 2205, "Ho there, human!").await;
+    next(&mut new, "Ho there, human!", "boatnew.").await;
+    next(&mut new, "boatnew.", "Want to take a ride with me?").await;
+    next(
+        &mut new,
+        "Want to take a ride with me?",
+        "Across the river?",
+    )
+    .await;
+    next(&mut new, "Across the river?", "Keldagrim, my home!").await;
+    next(
+        &mut new,
+        "Keldagrim, my home!",
+        "How much will that cost me then?",
+    )
+    .await;
+    next(
+        &mut new,
+        "How much will that cost me then?",
+        "I can do it for free!",
+    )
+    .await;
+    next(&mut new, "I can do it for free!", "That's a deal!").await;
+    choose(&mut new, 228, 2, "That's a deal!").await;
+    next(&mut new, "That's a deal!", "waiting for my ship").await;
+    next(&mut new, "waiting for my ship", "Are you sure").await;
+    next(&mut new, "Are you sure", "Start The Giant Dwarf quest?").await;
+    choose(&mut new, 228, 2, "don't mind it taking a few minutes.").await;
+    next(
+        &mut new,
+        "don't mind it taking a few minutes.",
+        "let's not waste any more time then!",
+    )
+    .await;
+    let frame = super::skill_items::continue_after(&new, "let's not waste any more time then!");
+    new.send(frame).await;
+    new.until_pinging(Duration::from_secs(30), "the boat to Keldagrim", |c| {
+        c.position() == [2892, 10225, 0]
+    })
+    .await;
+    eprintln!("boatnew: ferried to Keldagrim ({:?})", new.position());
+    // The pulse unlocks the player three ticks after the teleport.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+
+    talk_to(&mut new, 2206, "Want me to take you back to the mines?").await;
+    next(
+        &mut new,
+        "Want me to take you back to the mines?",
+        "Yes, please take me.",
+    )
+    .await;
+    choose(&mut new, 228, 2, "Yes, please take me.").await;
+    let frame = super::skill_items::continue_after(&new, "Yes, please take me.");
+    new.send(frame).await;
+    new.until_pinging(Duration::from_secs(30), "the boat back", |c| {
+        c.position() == [2838, 10127, 0]
+    })
+    .await;
+    eprintln!("boatnew: ferried back ({:?})", new.position());
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    talk_to(&mut new, 2205, "Hello again, boatnew!").await;
+    eprintln!("boatnew: greeted as a visitor");
+    new.writer.close(1000, "logout").await.unwrap();
+}

@@ -9,6 +9,7 @@
 //! keeps what the original's statics and core keep: the NPCs in creation
 //! order (ArmourSuitNPC's registered prototype is one), the AbstractNPC
 //! mapping, the submitted pulses and TaverlyDungeonPlugin's `ARMOUR_SUITS`.
+use rs09_server::world::region_access::boatman::{self as boat, BoatHost, BoatTopic};
 use rs09_server::world::region_access::dialogues::{self as dl, TalkHost};
 use rs09_server::world::region_access::keldagrim::{self as kg, CartHost, Ride};
 use rs09_server::world::region_access::rug::{self, RugHost};
@@ -38,9 +39,28 @@ enum Submitted {
     Cart(Ride<usize>),
     /// RugDestination.travel's carpet pulse.
     Carpet(rug::Carpet),
+    /// A boatman's travel pulse.
+    Boat(boat::Boat),
+}
+
+/// The open boatman dialogue: Back or Forth, its stage and NPC (by id).
+#[derive(Clone)]
+struct Boatman {
+    back: bool,
+    stage: i32,
+    npc: Option<i32>,
+    /// Still the interpreter's dialogue (end() and the close clear it).
+    open: bool,
 }
 
 struct World {
+    /// The open DwarvenBoatman dialogue, the interpreter's active topics and
+    /// the case's username.
+    boat: Option<Boatman>,
+    topics: Vec<BoatTopic>,
+    username: String,
+    /// The open CartConductorDialogue's fields.
+    conductor: Option<kg::Conductor>,
     /// The open RugMerchantDialogue's fields.
     rug: Option<rug::Rug>,
     /// Whether init() defined RugMerchantPlugin.
@@ -99,13 +119,16 @@ impl Host for World {
         self.trace.push(json!(["getAttribute", key]));
         Ok(self
             .attributes
-            .get(key)
+            .get(key.strip_prefix("/save:").unwrap_or(key))
             .and_then(Value::as_bool)
             .unwrap_or(false))
     }
     fn set_attribute_bool(&mut self, key: &str, value: bool) -> Result<()> {
         self.trace.push(json!(["setAttribute", key, value]));
-        self.attributes.insert(key.into(), json!(value));
+        self.attributes.insert(
+            key.strip_prefix("/save:").unwrap_or(key).into(),
+            json!(value),
+        );
         Ok(())
     }
     fn remove_attribute(&mut self, key: &str) -> Result<()> {
@@ -462,6 +485,10 @@ impl TalkHost for World {
     }
     fn end(&mut self) -> Result<()> {
         self.trace.push(json!(["end"]));
+        if let Some(b) = self.boat.as_mut() {
+            b.open = false;
+            self.topics.clear();
+        }
         Ok(())
     }
     fn close(&mut self) -> Result<()> {
@@ -689,9 +716,172 @@ fn bools(v: &Value) -> Vec<bool> {
     })
 }
 
+impl BoatHost for World {
+    fn username(&mut self) -> Result<String> {
+        Ok(self.username.clone())
+    }
+    fn npcl(&mut self, expr: i32, message: &str) -> Result<()> {
+        // npc(expr, splitLines(msg, 54)): the NPC's id, or the first id.
+        let lines = split(message);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let b = self.boat.clone().unwrap();
+        let id = b.npc.unwrap_or(if b.back {
+            boat::BACK_BOATMAN
+        } else {
+            boat::FORTH_BOATMAN
+        });
+        self.send_dialogues(id, expr, false, &lines)
+    }
+    fn playerl(&mut self, expr: i32, message: &str) -> Result<()> {
+        let lines = split(message);
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        self.send_dialogues(-1, expr, false, &lines)
+    }
+    fn show_topics(&mut self, topics: &[BoatTopic]) -> Result<()> {
+        // Two topics: added to the active list, the options sent.
+        self.topics.extend_from_slice(topics);
+        let texts: Vec<&str> = topics.iter().map(|t| t.text).collect();
+        self.send_options(dl::OPTIONS_TITLE, &texts)
+    }
+    fn submit_boat_pulse(&mut self, back: bool) -> Result<()> {
+        self.trace.push(json!(["submit", boat::PULSE_DELAY, -1]));
+        self.pulses
+            .push(Submitted::Boat(boat::Boat { back, counter: 0 }));
+        Ok(())
+    }
+}
+
+/// DialUtils.splitLines(message, 54).
+fn split(message: &str) -> Vec<String> {
+    let text: Vec<u16> = message.encode_utf16().collect();
+    rs09_server::world::plain_dialogue::split_lines(&text, 54)
+        .unwrap()
+        .into_iter()
+        .map(|l| String::from_utf16(&l).unwrap())
+        .collect()
+}
+
+/// The boatman's handle with the open dialogue's stage.
+fn boat_handle(w: &mut World, button: i32) -> Result<bool> {
+    let mut b = w.boat.clone().ok_or(Error::Null)?;
+    let handled = if b.back {
+        boat::back_handle(w, &mut b.stage, button)
+    } else {
+        boat::forth_handle(w, &mut b.stage, button)
+    };
+    if let Some(open) = w.boat.as_mut() {
+        open.stage = b.stage;
+    }
+    handled
+}
+
+/// DialogueInterpreter.handle(0, button) for the open boatman: the
+/// END_DIALOGUE close, a topic, else the plugin's handle(0, button - 1).
+fn boat_interpret(w: &mut World, button: i32) -> Result<()> {
+    let b = w.boat.clone().filter(|b| b.open).ok_or(Error::Null)?;
+    if b.stage == boat::END_DIALOGUE {
+        w.boat.as_mut().unwrap().open = false;
+        w.topics.clear();
+        return w.close();
+    }
+    if !w.topics.is_empty() && button >= 2 {
+        let topic = w.topics[(button - 2) as usize];
+        w.send_dialogues(-1, topic.expr, false, &[topic.text])?;
+        w.boat.as_mut().unwrap().stage = topic.to;
+        w.topics.clear();
+        return Ok(());
+    }
+    boat_handle(w, button - 1).map(|_| ())
+}
+
 fn step(w: &mut World, op: &Value) -> Result<Value> {
     let index = || op["index"].as_u64().unwrap() as usize;
+    if op["op"] == "dialogue" {
+        // The driver makes an NPC for each "npc:" argument: it takes the
+        // next creation index.
+        for arg in op["args"].as_array().unwrap() {
+            if arg.as_str().is_some_and(|t| t.starts_with("npc:")) {
+                w.npcs.push(Npc {
+                    at: [0, 0, 0],
+                    suit: false,
+                    active: true,
+                });
+            }
+        }
+    }
+    let boat_class = op["class"] == boat::FORTH_CLASS || op["class"] == boat::BACK_CLASS;
     match op["op"].as_str().unwrap() {
+        "ids" if boat_class => Ok(json!(if op["class"] == boat::BACK_CLASS {
+            boat::back_ids()
+        } else {
+            boat::forth_ids()
+        })),
+        "init" if boat_class => {
+            let ids = if op["class"] == boat::BACK_CLASS {
+                boat::back_ids()
+            } else {
+                boat::forth_ids()
+            };
+            Ok(Value::Array(
+                ids.iter().map(|id| json!(["dialogue", id])).collect(),
+            ))
+        }
+        "dialogue" if boat_class => {
+            // DialoguePlugin.open: the topics cleared, args[0] as the NPC
+            // (none an index error, null a NullPointerException), then the
+            // interpreter's handle(0, 0).
+            w.player = tile(&op["player"]);
+            w.boat = Some(Boatman {
+                back: op["class"] == boat::BACK_CLASS,
+                stage: 0,
+                npc: None,
+                open: true,
+            });
+            w.topics.clear();
+            let npc = match op["args"].as_array().unwrap().first() {
+                None => return Err(Error::Index),
+                Some(Value::String(t)) if t.starts_with("npc:") => t[4..].parse().unwrap(),
+                Some(_) => return Err(Error::Null),
+            };
+            w.boat.as_mut().unwrap().npc = Some(npc);
+            boat_interpret(w, 0)?;
+            Ok(json!([true, w.boat.as_ref().map_or(0, |b| b.stage)]))
+        }
+        "choose" => {
+            boat_interpret(w, op["button"].as_i64().unwrap() as i32)?;
+            Ok(json!([
+                w.boat.as_ref().map_or(0, |b| b.stage),
+                w.topics.len()
+            ]))
+        }
+        "pulse" if matches!(w.pulses[index()], Submitted::Boat(_)) => {
+            let Submitted::Boat(mut b) = w.pulses[index()] else {
+                unreachable!()
+            };
+            let done = boat::boat_pulse(w, &mut b);
+            w.pulses[index()] = Submitted::Boat(b);
+            done.map(Value::from)
+        }
+        "ids" if op["class"] == kg::CONDUCTOR_DIALOGUE_CLASS => Ok(json!(kg::conductor_ids())),
+        "dialogue" if op["class"] == kg::CONDUCTOR_DIALOGUE_CLASS => {
+            w.player = tile(&op["player"]);
+            let npc = op["args"].as_array().unwrap().first().map(|a| match a {
+                Value::String(t) if t.starts_with("npc:") => Some(t[4..].parse().unwrap()),
+                _ => None,
+            });
+            let mut talk = kg::Conductor::default();
+            let opened = kg::conductor_open(w, &mut talk, npc);
+            let stage = talk.stage;
+            w.conductor = Some(talk);
+            opened.map(|done| json!([done, stage]))
+        }
+        "talk" if w.conductor.is_some() => {
+            let mut talk = w.conductor.clone().unwrap();
+            let handled = kg::conductor_handle(w, &mut talk, op["button"].as_i64().unwrap() as i32);
+            let stage = talk.stage;
+            w.conductor = Some(talk);
+            handled.map(|done| json!([done, stage]))
+        }
         "init" => {
             assert_eq!(op["class"], rug::RUG_DIALOGUE_CLASS);
             let mut rows: Vec<Value> = rug::ids()
@@ -919,7 +1109,11 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             Submitted::Ladder(climb) => ra::ladder_pulse(w, &climb).map(Value::from),
             // The MovementPulse's pulse(): handleDitch, then true.
             Submitted::Ditch(node) => ra::ditch_jump(w, &node).map(|()| Value::from(true)),
-            Submitted::Jail | Submitted::Pass(_) | Submitted::Cart(_) | Submitted::Carpet(_) => {
+            Submitted::Jail
+            | Submitted::Pass(_)
+            | Submitted::Cart(_)
+            | Submitted::Carpet(_)
+            | Submitted::Boat(_) => {
                 unreachable!()
             }
         },
@@ -996,6 +1190,10 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
 pub fn replay(case: &Value) -> Value {
     let state = &case["state"];
     let mut w = World {
+        boat: None,
+        topics: Vec::new(),
+        username: state["username"].as_str().unwrap_or("Player").to_owned(),
+        conductor: None,
         rug: None,
         rug_plugin: false,
         equipment: state["equipment"]

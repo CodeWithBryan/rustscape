@@ -195,6 +195,7 @@ pub const SUIT_PULSE_DELAY: i32 = 50;
 /// The anonymous pulse's class name.
 pub const SUIT_PULSE_CLASS: &str = "content.region.asgarnia.taverley.handlers.ArmourSuitNPC$1";
 
+pub mod boatman;
 pub mod dialogues;
 pub mod keldagrim;
 pub mod rug;

@@ -12,6 +12,8 @@ and `ShantayOptionPlugin.java` (the Shantay Pass), and `content/region/desert/di
 `ShantayGuard.java` (Shantay's and the guards' talk, the pass sale, the jail and its fine), and Keldagrim's
 `KeldagrimListeners.kt` (the doorways 23286/23287), KeldagrimPlugin.kt's `GETrapdoorDialogue` and
 `KeldagrimCartMethods.kt` (the cart rides `TravelToKeldagrimPulse` and `TravelFromKeldagrimPulse`), and
+`content/region/misc/keldagrim/dialogue/CartConductorDialogue.kt` (the three cart conductors),
+`content/region/misc/keldagrim/dialogue/DwarvenBoatmanDialogue.kt` (the two boatmen and their travel pulses), and
 `content/region/desert/dialogue/RugMerchantDialogue.java` (the rug merchants, their "travel" option and the magic
 carpet ride): their handlers, the keys `newInstance` puts on definitions, `getDestination`, their pulses.
 
@@ -33,14 +35,16 @@ carpet ride): their handlers, the keys `newInstance` puts on definitions, `getDe
 | `GETrapdoorDialogue` `getIds`, `open`, `handle` | `keldagrim::trapdoor_ids`, `trapdoor_open`, `trapdoor_handle` |
 | `KeldagrimCartMethods.goToKeldagrim`, `leaveKeldagrimTo`; the two pulses' `pulse()` | `keldagrim::go_to_keldagrim`, `leave_keldagrim_to`; `ride_pulse` |
 | `ShantayDialogue`/`ShantayGuard` `open`, `handle`, `getIds`; their pulses; `ShantayGuard.handleShantayPass` | `dialogues::open`, `handle`, `Which::ids`; `jail_pulse`, `pass_pulse`; `handle_shantay_pass` |
+| `CartConductorDialogue` `getIds`, `open`, `handle`, `purchaseTrip`, its `npc(..)` | `keldagrim::conductor_ids`, `conductor_open`, `conductor_handle`, `purchase_trip`, `conductor_npc` |
+| `DwarvenBoatmanForthDialogue`/`DwarvenBoatmanBackDialogue` `getIds`, `handle`; `TravelForthPulse`/`TravelBackPulse` `pulse()` | `boatman::forth_ids`, `back_ids`, `forth_handle`, `back_handle`; `boat_pulse` |
 | `RugMerchantDialogue` `getIds`, `open`, `handle` (`handleDefault`, `sendOptions`), `getDestination`; `RugMerchantPlugin.handle`; `RugDestination` with `travel`, its pulse's `pulse()` and `stop()`, the logout listener | `rug::ids`, `open`, `handle`, `destinations`; `travel_option`; `Dest`, `travel`, `carpet_pulse`, `carpet_stop`, `logout` |
 
 ## Rules for changes
 
 - Run `cargo xtask region-access-oracle --check` (JDK 11) and `cargo test -p rs09-server --test all
   suite::region_access::`; the live binding runs live_world's `gnomestronghold`, `wildernessditch`, `keldagrim`, `shantaypass`,
-  `shantaydialogue`, `keldagrimcart` and `rugmerchant` scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 392 cases
-  (2686 operations).
+  `shantaydialogue`, `keldagrimcart`, `rugmerchant`, `keldconductor` and `keldboatman` scenarios and the `druidic_ritual` quest scenario (which walks through the Taverley gate). Preserve the 444 cases
+  (2990 operations).
 - Keep the original's quirks: TaverlyDungeonPlugin answers false for ids other than 2143/2144; from the west with
   `spawned_suits` unset it recreates only the suits that are gone (none recreated: it walks through instead), each
   `NPC.create(453, spot)` stored, `init()` (ArmourSuitNPC's: `setRespawn(false)`, its 50-tick pulse), then the
@@ -102,6 +106,26 @@ carpet ride): their handlers, the keys `newInstance` puts on definitions, `getDe
   opens 170 at 0, teleports to 2911,10171 then rides at 4, walks to 2936,10171 at 5, closes and reopens 170 at 6,
   opens 120 at 14, resets the walk, teleports to the destination and stops riding at 21, swaps 120 for 170 at 23,
   unlocks and closes 170 and stops at 25.
+- CartConductorDialogue: `open` reads `args[0] as NPC` (none: AIOOBE; null: NPE), then `keldagrim-visited`, then the
+  player's "I'd like to use your cart, please."; the stage by the NPC: 2180/2181 go to 100/200 when visited, else 0
+  ("only take people who have been there before", then 1000 ends); 2182 to 300; any other NPC keeps 0. Its `npc(..)`
+  is `npc(OLD_NORMAL, ..)`. At 102/202 button 1 ends first, then purchaseTrip (containsItem of the whole fare, then
+  remove and goToKeldagrim, else the plain "You can not afford that."), button 2 ends, others do nothing and the
+  stage stays. At 302 buttons 1-3 call leaveKeldagrimTo (the Grand Exchange 3140,3507, White Wolf Mountain
+  2875,9871, Ice Mountain 2997,9837) and then end; any other button does nothing.
+- DwarvenBoatmanDialogue: both keep DialoguePlugin's own `open` (the active topics cleared, `args[0]` as the NPC: none
+  throws AIOOBE and null an NPE at the warning's `getClass()`, then the interpreter's `handle(0, 0)`, so stage 0 runs
+  at once and the dialogue opens at stage 1). The Forth handle re-reads `/save:keldagrim-visited` on every call (the
+  attribute read stripped). Not visited: 0-6 alternate npcl/playerl (the player's line at 1 is the username and a
+  period), 7 shows the topics ("That's a deal!" to 8, "I prefer the mines to the city." to 15); a Continue on the
+  topics (button below 2) runs stage 7 again and appends both topics again, so a later topic button counts over the
+  longer list. 10 hides 228's child 6, shows child 9 and sends "(Not Done) Start The Giant Dwarf quest?" Yes/No; 11
+  takes buttons 1 (to 12) and 2 (to 14), others do nothing; 13 ends first, then submits TravelForthPulse; 14 and 15
+  set END_DIALOGUE, whose next handle closes. Visited: 0 greets by name, 1 the topics (to 2 or 3), 2 ends and
+  submits the pulse, 3 (OLD_NORMAL) ends. Back: 0, 1 the topics, 2 ends and submits TravelBackPulse, 3-5 the
+  "slight accident" lines, END. The pulses (Pulse(1), no node check): counter 0 lock(10) and opens 120, 3 teleports
+  (Forth 2892,10225, Back 2838,10127), 4 closes and opens 170, 6 unlocks, closes, Forth sets
+  `/save:keldagrim-visited` true, and answers true.
 - RugMerchantDialogue: `open` reads `args[0]` as the NPC (none throws AIOOBE, a null NPC throws at `getId()`); with
   two arguments or more (RugMerchantPlugin's "travel" opens it with `(npc, true, true)`) it sends the destinations and
   sets stage 11, so a single destination's "Travel back to X?" (sendOptions' stage 8) is overwritten and its Continue
@@ -147,6 +171,12 @@ carpet ride): their handlers, the keys `newInstance` puts on definitions, `getDe
   KeldagrimCartMethods (`cart`, then the pulse op tick by tick) are compiled unchanged over recording
   hasRequirement (the case's `requirement` flag), NPC(id) with its location, direction, init and clear,
   Appearance.rideCart, WalkingQueue.reset/addPath and InterfaceManager.open/close(Component).
+  DwarvenBoatmanDialogue is compiled unchanged with DialUtils.kt, DialogueTopic.kt and DialogueConst.kt: `dialogue`
+  runs DialoguePlugin's own open (adapter body is the original's), and `choose` runs the interpreter's handle with the
+  original's body for a plugin without a file (the chatbox-buttonid attribute and the selection event are not
+  covered); its result is the plugin's stage and the active topics' count.
+  CartConductorDialogue is compiled unchanged and driven the same way; the interpreter's sendDialogues returns a
+  component (never null), as the original's does, since the Kotlin override returns it as a non-null Component.
   RugMerchantDialogue is compiled unchanged with Globals.kt (colorize): the `init` op runs ClassScanner's dialogue
   branch (DialogueInterpreter.add recorded, the RugMerchantPlugin it defines driven by `npcHandle`), `dialogue` and
   `talk` as above, the carpet pulse by `pulse`, `stop` and `logout`, over recording setVarp, playJingle,
@@ -199,6 +229,16 @@ through to 3303,3115. live_world `keldagrimcart`: `keldoor` goes through 23287 (
 The Giant Dwarf's requirement levels) is refused with hasRequirement's message; `keldcart` (visited, Crafting 12,
 Firemaking 16, Magic 33, Thieving 14 and five quest points: The Giant Dwarf is not a registered quest, so its
 requirements are what hasRequirement asks) takes "Travel to Keldagrim" and rides the cart (fade 115) to the station, put down at y 10176.
+CartConductorDialogue is a native dialogue plugin (`ConductorTalk`) registered for 2180-2182 when the scan names it;
+its rides are KeldagrimCartMethods' above. live_world `keldconductor`: `condnew` (not visited) is refused by 2180;
+`condpoor` (50 coins) cannot afford 2181's 100; `condice` (visited, The Giant Dwarf's requirements, 150 coins) pays
+2180 and rides into Keldagrim; `condout` asks 2182 for the Grand Exchange and rides out to 3140,3507.
+The boatmen are native dialogue plugins (`BoatTalk`) registered for 2205 and 2206 when the scan names them; npcl,
+playerl and showTopics are the dialogue library's, and the interpreter's topic selection sets the stage the handle
+reads. The travel pulses are world pulses without a node check; one whose player has left ends (the original runs on
+over the logged-out player, whose save is already written, so keldagrim-visited is lost either way). live_world
+`keldboatman`: `boatno` declines at the mines; `boatnew` (not visited) takes the deal and the Giant Dwarf "Yes", is
+ferried to 2892,10225, rides back with 2206 to 2838,10127 and is then greeted by 2205 as a visitor.
 RugMerchantDialogue is a native dialogue plugin (`RugTalk`) registered for its seven ids when the scan names it, its
 RugMerchantPlugin's "travel" a content NPC handler (super::super::ported::npc_options); the carpet pulse is a player
 pulse (stop() unlocks after the landing; a player who left ends it), the "magic-carpet" listener runs in the logout
@@ -227,9 +267,8 @@ suits never come to life there). The `druidic_ritual` scenario walks from the du
   checks for Uzer, Bedabin Camp and Sophanem are the live hasRequirement's, not driven by a live check). The jail door
   itself is ShantayPassPlugin's (above); the saved `shantay-jail` is never cleared by paying at stage 705, as in the
   original.
-- The rest of Keldagrim (its NPCs and dialogues: CartConductorDialogue, the only caller of leaveKeldagrimTo, and
-  DwarvenBoatmanDialogue, which sets `keldagrim-visited`) is not ported. leaveKeldagrimTo is ported and checked
-  but reached by no live content. The trapdoor is scenery, so the dialogue explorer (NPC targets) does not walk it;
+- The rest of Keldagrim's NPCs and dialogues are not ported here (CartConductorDialogue and DwarvenBoatmanDialogue
+  are, above). The Giant Dwarf quest the boatman's options name is not ported. The trapdoor is scenery, so the dialogue explorer (NPC targets) does not walk it;
   `keldagrimcart` does.
 
 Nothing else of Taverley Dungeon or the Gnome Stronghold: the agility course is world::agility's

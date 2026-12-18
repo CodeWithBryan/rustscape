@@ -209,3 +209,138 @@ pub fn trapdoor_handle<H: CartHost + ?Sized>(h: &mut H, stage: i32, button: i32)
         _ => Ok(()),
     }
 }
+
+pub const CONDUCTOR_DIALOGUE_CLASS: &str =
+    "content.region.misc.keldagrim.dialogue.CartConductorDialogue";
+/// The conductors at Ice Mountain, White Wolf Mountain and Keldagrim.
+pub const ICE_MOUNTAIN_CONDUCTOR: i32 = 2180;
+pub const WHITE_WOLF_CONDUCTOR: i32 = 2181;
+pub const KELDAGRIM_CONDUCTOR: i32 = 2182;
+/// `FacialExpression.OLD_NORMAL` (the conductor's `npc(..)` override).
+pub const OLD_NORMAL: i32 = 594;
+/// Where the Keldagrim conductor's three options ride to.
+pub const CONDUCTOR_DESTINATIONS: [[i32; 3]; 3] =
+    [[3140, 3507, 0], [2875, 9871, 0], [2997, 9837, 0]];
+
+/// CartConductorDialogue's fields: its stage, its NPC (by id) and
+/// `visitedKeldagrim`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Conductor {
+    pub stage: i32,
+    pub npc: Option<i32>,
+    pub visited: bool,
+}
+
+/// `CartConductorDialogue.getIds()`.
+pub fn conductor_ids() -> &'static [i32] {
+    &[
+        ICE_MOUNTAIN_CONDUCTOR,
+        WHITE_WOLF_CONDUCTOR,
+        KELDAGRIM_CONDUCTOR,
+    ]
+}
+
+/// The conductor's `npc(..)`: `super.npc(OLD_NORMAL, ..)`, the NPC's id (the
+/// first id without one).
+fn conductor_npc<H: CartHost + ?Sized>(h: &mut H, c: &Conductor, lines: &[&str]) -> Result<()> {
+    let id = c.npc.unwrap_or(ICE_MOUNTAIN_CONDUCTOR);
+    h.send_dialogues(id, OLD_NORMAL, false, lines)
+}
+
+/// `CartConductorDialogue.open(args)`: `args[0] as NPC` (none throws an
+/// index error, null a NullPointerException), `keldagrim-visited`, the
+/// player's line, then the stage by the conductor (unchanged for another
+/// NPC).
+pub fn conductor_open<H: CartHost + ?Sized>(
+    h: &mut H,
+    c: &mut Conductor,
+    npc: Option<Option<i32>>,
+) -> Result<bool> {
+    let id = npc.ok_or(super::Error::Index)?.ok_or(super::Error::Null)?;
+    c.npc = Some(id);
+    c.visited = h.attribute_bool(VISITED)?;
+    h.send_dialogues(-1, -1, false, &["I'd like to use your cart, please."])?;
+    match id {
+        ICE_MOUNTAIN_CONDUCTOR => c.stage = if c.visited { 100 } else { 0 },
+        WHITE_WOLF_CONDUCTOR => c.stage = if c.visited { 200 } else { 0 },
+        KELDAGRIM_CONDUCTOR => c.stage = 300,
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// `CartConductorDialogue.handle`: always true.
+pub fn conductor_handle<H: CartHost + ?Sized>(
+    h: &mut H,
+    c: &mut Conductor,
+    button: i32,
+) -> Result<bool> {
+    match c.stage {
+        0 => {
+            conductor_npc(
+                h,
+                c,
+                &[
+                    "Sorry, but I can only take people",
+                    "who have been there before.",
+                ],
+            )?;
+            c.stage = 1000;
+        }
+        100 | 200 => {
+            let line = if c.stage == 100 {
+                "Alright, that'll cost ye 150gp."
+            } else {
+                "Alright, that'll cost ye 100gp."
+            };
+            conductor_npc(h, c, &[line])?;
+            c.stage += 1;
+        }
+        101 | 201 => {
+            h.send_options(OPTIONS_TITLE, &["Okay, sure.", "No, thanks."])?;
+            c.stage += 1;
+        }
+        102 | 202 => match button {
+            1 => {
+                h.end()?;
+                purchase_trip(h, if c.stage == 102 { 150 } else { 100 })?;
+            }
+            2 => h.end()?,
+            _ => {}
+        },
+        300 => {
+            conductor_npc(h, c, &["Alright, where would ye like to go?"])?;
+            c.stage += 1;
+        }
+        301 => {
+            h.send_options(
+                OPTIONS_TITLE,
+                &["Grand Exchange", "White Wolf Mountain", "Ice Mountain"],
+            )?;
+            c.stage += 1;
+        }
+        302 => {
+            if let Some(dest) = usize::try_from(button - 1)
+                .ok()
+                .and_then(|i| CONDUCTOR_DESTINATIONS.get(i))
+            {
+                leave_keldagrim_to(h, *dest)?;
+                h.end()?;
+            }
+        }
+        1000 => h.end()?,
+        _ => {}
+    }
+    Ok(true)
+}
+
+/// `purchaseTrip(player, cost)`: the coins (`containsItem`, then
+/// `remove`) and goToKeldagrim, else "You can not afford that.".
+fn purchase_trip<H: CartHost + ?Sized>(h: &mut H, cost: i32) -> Result<()> {
+    if h.inventory_contains_item(super::COINS, cost)? {
+        h.inventory_remove(super::COINS, cost)?;
+        go_to_keldagrim(h)
+    } else {
+        h.send_plain_dialogue(&["You can not afford that."])
+    }
+}

@@ -2148,6 +2148,8 @@ async fn drive(
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
                 "keldagrimcart" => region_access::keldagrim_cart_scenario(address, saves).await,
                 "rugmerchant" => region_access::rug_merchant_scenario(address, saves).await,
+                "keldconductor" => region_access::cart_conductor_scenario(address, saves).await,
+                "keldboatman" => region_access::boatman_scenario(address, saves).await,
                 "desertheat" => desert_zone::desert_heat_scenario(address, saves).await,
                 "vinesweeper" => vinesweeper::vinesweeper_scenario(address, saves).await,
                 "shipkaramja" => ships::ship_karamja_scenario(address, saves).await,
@@ -2360,6 +2362,8 @@ async fn drive(
     region_access::shantay_dialogue_scenario(address, saves).await;
     region_access::keldagrim_cart_scenario(address, saves).await;
     region_access::rug_merchant_scenario(address, saves).await;
+    region_access::cart_conductor_scenario(address, saves).await;
+    region_access::boatman_scenario(address, saves).await;
     desert_zone::desert_heat_scenario(address, saves).await;
     pyramid_plunder::pyramid_plunder_scenario(address, saves).await;
     familiar_dialogues::familiar_dialogues_scenario(address, saves).await;
@@ -15297,17 +15301,18 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
     let begun = Instant::now();
     let before = hunter.skills.get(&21).map(|s| s.1).unwrap_or(0);
     // An imp walks into the box only by chance (HunterNPC
-    // .getMovementDestination picks a trap hook in 6 of 171 wander walks), so
-    // the wait is long and counted in the world's ticks (player updates), not
-    // wall time: a full live_world run an hour in ticks slower (full run 17
-    // gave up after five minutes of wall time).
+    // .getMovementDestination picks a trap hook in 6 of 171 wander walks).
+    // The wait stays five minutes of wall time; the failure names the
+    // world's ticks (player updates) in it, which a full live_world run an
+    // hour in has fewer of (full run 17).
+    let deadline = Instant::now() + Duration::from_secs(300);
     let ticks_from = hunter.updates.len();
     let mut tries = 0;
     let caught = loop {
         assert!(
-            hunter.updates.len() - ticks_from < 1000,
-            "no imp was caught in 1,000 ticks ({tries} box(es) laid, {:.0?} wall time, {} imps in view)",
-            begun.elapsed(),
+            Instant::now() < deadline,
+            "no imp was caught in five minutes ({} ticks, {tries} box(es) laid, {} imps in view)",
+            hunter.updates.len() - ticks_from,
             hunter
                 .npcs
                 .actors
@@ -15372,11 +15377,13 @@ async fn magic_box_part(address: std::net::SocketAddr, players: &std::path::Path
         "impman's hunter experience ({before} -> {after})"
     );
     // An imp's teleport graphic (1119) from the imps in view.
+    let window = Duration::from_secs(360);
     let mut ping = Instant::now();
     while !hunter_chunk_graphic(&hunter, start, 1119) {
         assert!(
-            hunter.updates.len() - ticks_from < 1600,
-            "no imp teleport graphic (1119) in 1,600 ticks"
+            begun.elapsed() < window,
+            "no imp teleport graphic (1119) in six minutes ({} ticks)",
+            hunter.updates.len() - ticks_from
         );
         assert!(!hunter.closed, "impman was disconnected");
         hunter
@@ -17228,6 +17235,9 @@ const ALTAR: [i32; 2] = [3243, 3206];
 const ALTAR_STAND: [i32; 2] = [3243, 3208];
 /// Otto's bed (scenery 25268) in his grotto.
 const OTTO_BED: [i32; 2] = [2500, 3490];
+/// The whole wait of [`npc_action_until`] (its tries and the waits for the
+/// NPC to step between them).
+const NPC_ACTION_BUDGET: Duration = Duration::from_secs(80);
 /// Sends `packet` for the NPC `find` picks (its index) and waits for
 /// `done`, for an NPC that wanders. The walk to a walking NPC leads it and
 /// can end a tile or two from where it then stands (or, when it walks out
@@ -17238,8 +17248,10 @@ const OTTO_BED: [i32; 2] = [2500, 3490];
 /// the NPC still stands where the last try left it (a walk that ended next
 /// to it but behind a wall or fence, which it reached around with its own
 /// path: full run 19, the Doomsayer at 3230,3236 one tile north of the
-/// player, four tries in 15 s without the dialogue), the next try waits up
-/// to 30 s for it to step first. Returns the index of the last send.
+/// player, four tries in 15 s without the dialogue), the next try waits for
+/// it to step first. All of it shares one budget of 80 s from the first
+/// send (four tries of 20 s, the budget before the waits were added): it
+/// fails when that is spent. Returns the index of the last send.
 async fn npc_action_until(
     one: &mut Client,
     what: &str,
@@ -17254,15 +17266,21 @@ async fn npc_action_until(
             .map(|(base, n)| [base[0] + n.tile[0], base[1] + n.tile[1], base[2]])
     };
     let mut left: Option<(i32, Option<[i32; 3]>)> = None;
+    let deadline = Instant::now() + NPC_ACTION_BUDGET;
     for attempt in 1..=6 {
+        if Instant::now() >= deadline {
+            break;
+        }
         if let Some((last, at)) = left {
-            let wait = Instant::now() + Duration::from_secs(30);
-            while Instant::now() < wait && npc_tile_of(one, last) == at && !done(one) {
+            while Instant::now() < deadline && npc_tile_of(one, last) == at && !done(one) {
                 one.pump_pinging(&mut ping, Duration::from_millis(200))
                     .await;
             }
             if done(one) {
                 return last;
+            }
+            if Instant::now() >= deadline {
+                break;
             }
         }
         let index = find(one).unwrap_or_else(|| panic!("{}: no NPC for {what}", one.name));
@@ -17271,7 +17289,9 @@ async fn npc_action_until(
         let (mut last, mut still) = (one.position(), Instant::now());
         while !done(one) {
             assert!(!one.closed, "{}: closed waiting for {what}", one.name);
-            if sent.elapsed() > Duration::from_secs(20) || still.elapsed() > Duration::from_secs(3)
+            if sent.elapsed() > Duration::from_secs(20)
+                || still.elapsed() > Duration::from_secs(3)
+                || Instant::now() >= deadline
             {
                 let npc_at = npc_tile_of(one, index);
                 left = Some((index, npc_at));
@@ -17293,7 +17313,7 @@ async fn npc_action_until(
         }
     }
     panic!(
-        "{}: {what} after six attempts (last texts {:?})",
+        "{}: {what} not done in {NPC_ACTION_BUDGET:?} of tries (last texts {:?})",
         one.name,
         one.texts.iter().rev().take(8).collect::<Vec<_>>()
     );
@@ -22328,7 +22348,13 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
     let mut spent = false;
     let fights_from = one.messages.len();
     let mut tried: Vec<usize> = vec![];
+    // All tries share the 90 s the part had before (three warriors, 30 s
+    // each), the waits for a warrior inside the zone included.
+    let budget = Instant::now() + Duration::from_secs(90);
     'fight: for _ in 0..8 {
+        if Instant::now() >= budget {
+            break;
+        }
         // The nearest warrior not tried yet, from where the owner now is,
         // inside the palace's multiway zone (3282..3303 x 3159..3177, a tile
         // in from the border): Familiar.handleTickActions joins the owner's
@@ -22357,7 +22383,7 @@ async fn familiar_handlers_scenario(address: std::net::SocketAddr, saves: &std::
             one.position()
         );
         one.send(frame(3, &[&la16(index as i32)])).await;
-        let end = Instant::now() + Duration::from_secs(30);
+        let end = (Instant::now() + Duration::from_secs(30)).min(budget);
         let mut ping = Instant::now();
         while Instant::now() < end {
             one.pump_pinging(&mut ping, Duration::from_millis(2400))

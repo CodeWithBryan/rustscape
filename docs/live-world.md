@@ -2047,6 +2047,9 @@ reach with `dev = false`.
   "bribe", its component 565) with ShantayOptionPlugin's "buy-pass"
   and ShantayDialogue/ShantayGuard as native dialogue plugins (the pass
   sale, the jail and its fine, the guard's pass check and walk), and
+  CartConductorDialogue (2180-2182, live_world `keldconductor`),
+  DwarvenBoatmanDialogue (2205, 2206 and their travel pulses, live_world
+  `keldboatman`) and
   RugMerchantDialogue (2291-2294, 2296, 2298, 3020) as a native dialogue
   plugin with its RugMerchantPlugin "travel" and the magic carpet ride (a
   player pulse; its "magic-carpet" logout listener runs at logout;
