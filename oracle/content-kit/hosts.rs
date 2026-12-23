@@ -1904,4 +1904,28 @@ impl content::keldagrim::blast_furnace_foreman_dialogue::Host for Model {
     }
 }
 
+/// GrandExchangeClerk's Grand Exchange calls, as the kit's stand-ins record
+/// them (oracle/content-kit/stand-ins/core/game/ge/GrandExchangeRecords.java,
+/// content/global/handlers/iface/ge/StockMarket.java and ExchangeItemSets.java):
+/// the player is the case's player, oid 0.
+impl content::varrock::grand_exchange_clerk::Host for Model {
+    fn stock_market_open_for(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("StockMarket.openFor", vec![json!(0)])
+    }
+    fn records_open_collection_box(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GrandExchangeRecords.getInstance", vec![json!(0)])?;
+        self.emit("GrandExchangeRecords.openCollectionBox", vec![json!(0)])
+    }
+    fn records_open_history_log(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GrandExchangeRecords.getInstance", vec![json!(0)])?;
+        self.emit(
+            "GrandExchangeRecords.openHistoryLog",
+            vec![json!(0), json!(0)],
+        )
+    }
+    fn exchange_item_sets_open_for(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("ExchangeItemSets.openFor", vec![json!(0)])
+    }
+}
+
 // content-scaffold: recording hosts

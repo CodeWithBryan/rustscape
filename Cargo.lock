@@ -1259,6 +1259,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rs09-ge-dashboard"
+version = "0.1.0"
+dependencies = [
+ "rs09-cache",
+ "rs09-client-data",
+ "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rs09-headless"
 version = "0.1.0"
 dependencies = [

@@ -107,15 +107,15 @@ jobs:
             ${FORCE:+--force} ${EXISTING_TAG:+--existing "$EXISTING_TAG"}
       - name: Build the server
         if: steps.decide.outputs.release == 'true'
-        run: cargo build --release --locked -p rs09-server
+        run: cargo build --release --locked -p rs09-server -p rs09-ge-dashboard
       - name: Package
         if: steps.decide.outputs.release == 'true'
         env:
           TAG: ${{ steps.decide.outputs.tag }}
         run: |
           mkdir -p package/deploy
-          cp target/release/rs09-server package/
-          cp deploy/add-player.py deploy/starter.json deploy/rs09-update deploy/rs09-world.service deploy/rs09-update.service deploy/rs09-update.timer package/deploy/
+          cp target/release/rs09-server target/release/rs09-ge-dashboard package/
+          cp deploy/add-player.py deploy/starter.json deploy/rs09-update deploy/rs09-world.service deploy/rs09-update.service deploy/rs09-update.timer deploy/rs09-ge-dashboard.service package/deploy/
           cp deploy/setup-accounts.sh package/deploy/
           cp fixtures/sql/schema.sql package/deploy/accounts-schema.sql
           echo "$TAG" > package/RELEASE

@@ -2588,6 +2588,10 @@ impl Live {
                     }
                     None => Err(Error::Null),
                 },
+                // GrandExchangePlugin.handle(player, node, option) (super::ge).
+                super::scenery::SceneryPlugin::GrandExchange => self
+                    .ge_booth_option(&p, &call.option)
+                    .map_err(|e| Error::Binding(Some(e))),
                 // PortsObjectPlugin.handle(player, node, option).
                 super::scenery::SceneryPlugin::Ports => match call.target.as_ref() {
                     Some(object) => {

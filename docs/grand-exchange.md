@@ -25,7 +25,17 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   and the worker that dies on its first exception. The DB is native
   (`rusqlite`, bundled); every other outside call is a required Host service
   with no default. The worker is `exchange::run_worker`, which the world must
-  schedule; nothing installs the library.
+  schedule.
+- The live world installs the library in `world/live/ge.rs` (see "In the live
+  world"). After changing it, `ge.rs`, the GE parts of `walk.rs`,
+  `scenery.rs`, `talk.rs`, `buttons.rs`, `server.rs` or the GE save hook in
+  `inner.rs`, run `RS09_LIVE_SCENARIOS=grandexchange cargo test -p rs09-server
+  --test live_world -- --test-threads=1` (two players trade nature runes
+  through the clerks and both collect) and `cargo test -p rs09-server --test
+  all`. Keep the four scheduling differences listed there and nothing more:
+  every other Host service is the world's own or a named refusal. The
+  clerks' NPC options are by definition slot: 6528's "Exchange" is slot 3
+  (slot 2 is empty).
 
 ## Overview
 
@@ -36,9 +46,9 @@ index and guide prices, a player's offer records with the collection box and
 history, the periodic notification timer, item sets, bot prices and the
 start-up auto stock, and the interface handlers that drive it (StockMarket on
 105/107/389, GrandExchangeInterface on 109/389/642/644/645, ExchangeItemSets)
-plus PacketProcessor's `GESetOfferItem` branch. It is a library. Nothing
-installs it in a live world yet (see the last section). Java is a test
-oracle; nothing here runs it.
+plus PacketProcessor's `GESetOfferItem` branch. The library is installed in
+the live world by `world/live/ge.rs` (see "In the live world"). Java is a
+test oracle; nothing here runs it.
 
 | Original | Rust | Scope |
 | --- | --- | --- |
@@ -195,17 +205,56 @@ processIfAction checks before a button reaches the listeners, and command
 dispatch (the three bodies are compared, not their registration in the
 command system).
 
-## What the next steps need from this
+## In the live world
 
-The start-up step needs one `Exchange` per world, `exchange::startup` at the
-GrandExchange start-up listener (with `GRAND_EXCHANGE_DATA_PATH`),
-`auto_stock::autostock` at GEAutoStock's, the two `define_interface_listeners`
-and `interface::new_instance` during the class scan, and the three commands
-in the command system. The worker needs a place to run `run_worker` (its own
-thread with the world's host, or a fixed phase of the tick). The tick driver
-needs `Handler::GrandExchange` (the `GESetOfferItem` route) to call
-`stock_market::set_offer_item`, IF_ACTION on 105/107/109/389/642/644/645 to
-reach the registry and plugin, pulses submitted by the GE to run in the
-world's pulse runner (`run_pulse`), and the GE timer (`timer::run`). Login
-needs `records::login` and `records::parse_player` on the class-scan
-instance (`Exchange::hook`), and the saver `records::save_player`.
+`world/live/ge.rs` installs the library at start-up (`boot.rs`, after the
+summoning install): `GrandExchange.startup()` over
+`grand_exchange_data_path` (made absolute against the world directory, as
+the save path is, and created if missing; the database is
+`grandexchange.db` there), the CS2 mapping 1089 for the item sets, the two
+InterfaceListeners definitions, `GrandExchangeInterface.newInstance`, and
+GrandExchangePlugin's options: booth 28089 (use, exchange, collect,
+history, sets; "use" opens the clerk's dialogue with a new clerk NPC, as the
+original's `NPC.create(6528, ...)`), the clerks 6528 to 6531 (exchange,
+history, sets), the guides 6523 to 6527 (their info options) and
+GENPCPlugin's 6533 "collect". Their destinations are the original's
+`getDestination` overrides (the tile in front of the clerk by its facing;
+the booth's when the player stands within two tiles). The clerk and tutor
+dialogues (docs/grand-exchange-clerk.md, docs/grand-exchange-tutor.md) open
+the same interfaces.
+
+`GeHost` is `grand_exchange::Host` over the world: the world's items and
+their map order, the player's inventory, interfaces, varps, audio, jingles,
+messages, iron man state and bank PIN state, the world's news (honouring
+global chat and the news mute), the active players by uid, and the input
+prompts (made by the live world right after the call, through the
+dialogue's input script). The GE packet (`GESetOfferItem`), the buttons of
+105/107/389 (StockMarket) and the plugin interfaces (109, 642, 644, 645)
+are routed to it. Login runs `GrandExchangeRecords.login` and the
+PersistPlayer hook parses and saves "ge-history" with the player's save.
+The shops' player stock clear calls `addBotOffer`.
+
+Refused by name (logged, never a silent success): the bank PIN entry
+interface from the exchange, `PlayerDetails.getDetails` for artificial players' shared account
+(there are no bots in this world), CS2 mappings other than 1089 and
+container listeners other than the inventory's and the GE's.
+`Discord.postNewOffer` returns at its URL check, as the original does with
+no webhook configured. `GEAutoStock` runs only when
+`ServerConstants.GE_AUTOSTOCK_ENABLED` is set, which, as in the original,
+it never is (ServerConfigParser reads `world.autostock_ge` into the world
+settings, not the constant).
+
+Scheduling differences, all the live world's (the library is unchanged):
+- The worker is not a thread: `exchange::run_worker` runs on the world
+  thread right after each GE call that queued an offer, so an offer is
+  matched before the call that placed it returns to the player.
+- The GE's pulses (GrandExchangeInterface's one-tick pulse, the cheat
+  pulse) run from the world's tick, not the world's pulse runner.
+- GrandExchangeTimer runs every 500 ticks per player from the same tick
+  hook, not from the player's TimerManager.
+- ExchangeItemSets' inventory listener is marked by an inventory change
+  made outside the GE and redrawn at the end of that tick.
+
+Not installed: the three GE commands in the command system, the Varrock
+shortcut and bot traders. The web dashboard (docs/ge-dashboard.md) reads
+the same database.

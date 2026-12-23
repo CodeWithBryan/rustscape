@@ -63,8 +63,8 @@ directory (`cargo xtask startup-loaders-oracle` extracts
 `runs/startup-loaders-oracle/template`):
 
 ```bash
-cargo build --release --locked -p rs09-server
-mkdir -p bundle && cp target/release/rs09-server bundle/
+cargo build --release --locked -p rs09-server -p rs09-ge-dashboard
+mkdir -p bundle && cp target/release/rs09-server target/release/rs09-ge-dashboard bundle/
 cp -r assets/cache bundle/cache
 cp -r runs/startup-loaders-oracle/template bundle/world
 cp -r deploy bundle/deploy
@@ -81,7 +81,9 @@ run, as root:
 
 It creates an unprivileged Ubuntu 24.04 container (2 cores, 4 GB, 8 GB disk
 unless overridden), unpacks the bundle and runs `install.sh`, which installs
-to `/opt/rs09` and enables `rs09-world.service`. The game listens on TCP
+to `/opt/rs09` and enables `rs09-world.service` (and
+`rs09-ge-dashboard.service` when the bundle has the dashboard; an older
+bundle without it installs as before). The game listens on TCP
 43594 and binary WebSocket 43595.
 
 Clients connect with:
@@ -91,6 +93,35 @@ rs09-client --connect ADDRESS:43594 --cache cache --world-cache cache
 ```
 
 An empty cache directory is filled from the server on the first run.
+
+## Grand Exchange dashboard
+
+`rs09-ge-dashboard` ([docs/ge-dashboard.md](../docs/ge-dashboard.md)) is a
+web page with the Grand Exchange's stock, offers, prices and trade volume
+over time. `rs09-ge-dashboard.service` runs it as `rs09`: it reads
+`/opt/rs09/world/data/eco/grandexchange.db` (the world's `paths.eco_data`)
+read-only, keeps its own history in `/opt/rs09/ge-dashboard/history.db`
+(90 days), takes item names from `/opt/rs09/cache` and listens on
+`127.0.0.1:8090` only.
+
+The world writes that database (`grand_exchange_data_path`): `install.sh`
+and `rs09-update` create `/opt/rs09/world/data/eco` owned by `rs09`, so a
+host installed before the exchange ran gets it at its next update. Until
+the world has started once with the exchange, the page says the GE
+database was not found and `journalctl -u rs09-ge-dashboard` logs the same
+each minute; nothing else is wrong.
+
+To let friends on the LAN see it, create `/etc/default/rs09-ge-dashboard`:
+
+```bash
+RS09_GE_DASHBOARD_AUTH=friends:choose-a-password
+RS09_GE_DASHBOARD_ARGS=--listen 0.0.0.0:8090
+```
+
+then `systemctl restart rs09-ge-dashboard` and open
+`http://ADDRESS:8090/` (basic auth, no TLS: keep it on the LAN or put a
+reverse proxy with TLS in front). Without the file it stays on loopback;
+`ssh -L 8090:127.0.0.1:8090 HOST` reaches it from another machine.
 
 ## Updates from releases
 
@@ -109,5 +140,8 @@ the server exists anywhere else. Players online are disconnected for the
 restart.
 
 Check or force an update with `systemctl start rs09-update.service` and
-`journalctl -u rs09-update`. A release changes only the binary and these
+`journalctl -u rs09-update`. A release changes only the binaries and these
 files; a release that needs new cache or world data needs a new bundle.
+Releases also carry `rs09-ge-dashboard`: when its unit is installed (it is
+copied with the other units), `rs09-update` replaces the dashboard binary
+after the world has started and restarts the dashboard.

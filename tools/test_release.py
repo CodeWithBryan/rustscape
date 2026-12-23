@@ -20,7 +20,7 @@ import release_fingerprint as fp  # noqa: E402
 
 BLOBS = fp.tracked_blobs()
 SETUP = {
-    component: (fp.metadata(spec["target"]), fp.tree(spec["package"], spec["target"]))
+    component: (fp.metadata(spec["target"]), fp.component_tree(spec))
     for component, spec in fp.COMPONENTS.items()
 }
 
@@ -88,6 +88,10 @@ class Decisions(unittest.TestCase):
         self.assertEqual(changed(["crates/server/src/world/live/talk.rs"]), {"server"})
         self.assertEqual(changed(["crates/server/src/world/live/new_module.rs"]), {"server"})
         self.assertEqual(changed(["deploy/rs09-update"]), {"server"})
+        # The GE dashboard ships in the server bundle.
+        self.assertEqual(changed(["crates/ge-dashboard/src/api.rs"]), {"server"})
+        self.assertEqual(changed(["crates/ge-dashboard/web/app.js"]), {"server"})
+        self.assertEqual(changed(["deploy/rs09-ge-dashboard.service"]), {"server"})
 
     def test_client_only(self):
         self.assertEqual(changed(["crates/client/src/main.rs"]), {"client"})

@@ -686,19 +686,6 @@ impl Live {
         }
         Ok(handled)
     }
-    /// ContentAPI `hasAwaitingGrandExchangeCollections(player)`.
-    pub fn ge_awaiting_collections(&mut self, _: &P) -> Result<bool, String> {
-        // GrandExchangeRecords.getInstance(player).offerRecords: no offer
-        // record is loaded while the Grand Exchange is not installed.
-        self.inner.not_ported.default_answer(
-            "hasAwaitingGrandExchangeCollections (the Grand Exchange is not installed: no offer records, false)",
-        );
-        Ok(false)
-    }
-    /// ContentAPI `openGrandExchangeCollectionBox(player)`.
-    pub fn ge_open_collection_box(&mut self, _: &P) -> Result<(), String> {
-        Err("not ported in the live world: openGrandExchangeCollectionBox (the Grand Exchange is not installed)".into())
-    }
     /// `BankInterface`'s listeners in the live InterfaceListeners registry.
     pub fn define_bank_interface(&mut self) -> interfaces::Result<()> {
         Program::default().define(&self.listeners)

@@ -1264,6 +1264,21 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Mta => return Ok(None),
                 // PortsObjectPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::Ports => return Ok(None),
+                // GrandExchangePlugin.getDestination(node, n) of the booth:
+                // the player's own tile when it is within distance 2 of the
+                // booth, else null.
+                super::scenery::SceneryPlugin::GrandExchange => {
+                    let Some(mover) = mover else {
+                        return Ok(None);
+                    };
+                    let Some(here) = state.node_location(mover)? else {
+                        return Ok(None);
+                    };
+                    let [x, y, _] = here.coordinates();
+                    let [bx, by, _] = object.read().location.coordinates();
+                    let (dx, dy) = (f64::from(x - bx), f64::from(y - by));
+                    return Ok(((dx * dx + dy * dy).sqrt() < 2.0).then_some(here));
+                }
                 // PortalOptionPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::HousePortal => return Ok(None),
                 // HunterTracking has no getDestination override.
@@ -1439,6 +1454,35 @@ impl player_walk::Services for WalkHost<'_> {
             && self.players.contains_key(&target)
         {
             return Ok(None);
+        }
+        // GrandExchangePlugin.getDestination and GENPCPlugin.getDestination
+        // of an NPC (super::ge): the tile beside the NPC by its direction.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && let Some(class) = super::host::Live::content_npc_handler_class(&handler)
+            && (class == super::ge::PLUGIN_CLASS || class == super::ge::NPC_PLUGIN_CLASS)
+        {
+            use rs09_game_core::direction::Direction as D;
+            let actor = state.actor(target)?;
+            let (direction, at) = {
+                let entity = actor.queue.state.read().entity.clone();
+                (entity.direction, entity.location)
+            };
+            let Some(at) = at else {
+                return Err(player_walk::Error::Null);
+            };
+            let clerk = class == super::ge::PLUGIN_CLASS;
+            let step = match direction {
+                Some(D::East) => Some(if clerk { (-1, 0) } else { (1, 0) }),
+                Some(D::North) => Some((0, 1)),
+                Some(D::South) => Some((0, -1)),
+                Some(D::West) => Some(if clerk { (1, 0) } else { (-1, 0) }),
+                _ => None,
+            };
+            let [x, y, z] = at.coordinates();
+            return Ok(step.map(|(dx, dy)| Location::new(x + dx, y + dy, z)));
         }
         // An NPC option handler's getDestination: OptionHandler's null.
         // FamiliarNPCOptionPlugin (super::familiars) and the ported content

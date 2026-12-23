@@ -64,6 +64,8 @@ mod familiar_dialogues;
 mod fist_of_guthix;
 #[path = "live_world/gnome_restaurant.rs"]
 mod gnome_restaurant;
+#[path = "live_world/grand_exchange.rs"]
+mod grand_exchange;
 #[path = "live_world/jobs.rs"]
 mod jobs;
 #[path = "live_world/nechryael.rs"]
@@ -757,6 +759,11 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     };
     let saves = std::env::temp_dir().join(format!("rs09-live-world-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&saves);
+    // The Grand Exchange keeps its offers in the data directory's
+    // `grand_exchange_data_path` ("@data/eco"), which this world shares with
+    // every earlier run: the `grandexchange` scenario starts from an empty
+    // exchange, so the database of the last run goes.
+    let _ = std::fs::remove_file(data.join("data/eco/grandexchange.db"));
     let booted = Instant::now();
     let running = server::start(Options {
         data,
@@ -2116,6 +2123,7 @@ async fn drive(
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
+                "grandexchange" => grand_exchange::grand_exchange_scenario(address, saves).await,
                 "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
                 "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
@@ -2345,6 +2353,7 @@ async fn drive(
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
     rock_crab::rock_crab_scenario(address, saves).await;
+    grand_exchange::grand_exchange_scenario(address, saves).await;
     pest_control::pest_control_rewards_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;

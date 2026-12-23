@@ -112,7 +112,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   their pulses, the dialogues and the rewards shop are live: live_world `mtaarena`,
   `mtashop`, `mtatheatre`, `mtahat` and `mtaalchemy`, docs/mta.md), Bounty Hunter,
   NPC Contact's Bert and Larry, ForceMovement,
-  quick chat, the Grand Exchange and region unloading remain open; commands
+  quick chat and region unloading remain open (the Grand Exchange is
+  installed: world/live/ge.rs, docs/grand-exchange.md); commands
   are world/live/commands.rs (`::setlevel` there is ported without a
   corpus; the refusals and what any player can do under dev = true are in
   docs/live-world.md).
@@ -258,8 +259,8 @@ bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
 other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
 and the agility shortcuts', the stile's and the grapples' (docs/agility.md),
-the command bodies listed below as refused, quick chat, abuse reports, the
-Grand Exchange and every handler listed below as refused are not installed,
+the command bodies listed below as refused, quick chat, abuse reports and
+every handler listed below as refused are not installed,
 and every such call is answered by name below.
 
 ```powershell
@@ -334,7 +335,7 @@ modes of `rs09-server` are unchanged.
 | projectiles | `Projectile` (create, ranged, magic, copy), `Projectile.send`, `ProjectileUpdateFlag` | `combat/projectiles.rs`: the projectile fields (source centre, victim, end location, heights, delay, speed, angle, distance) kept per foreign chunk flag (`chunk_sync::Flag::Foreign`) on the source location's chunk; written by `RegionChunk.update` as opcode 16 inside the chunk update (230) with the target index and end location read at write time; dropped by `ChunkUpdateTracker.resetAll`. Ranged swings (`AmmunitionCopy`, the dark bow's `create`, NPC `ranged`), Retribution (location-based) and the specials send through it |
 | ammunition, poison | `RangeSwingHandler.useAmmo`, `applyPoison` from a swing | `equipment.replace(item, slot)` over the canonical equipment (`Container.replace` with its listeners); `applyPoison` is `timers::content::apply_poison` over the victim's timer manager (a player; an NPC victim refuses: NPC timers) |
 | special attacks | the 34 special handler classes' `newInstance` (`CombatSwingHandler.register`), `Player.getSwingHandler`, the subclass members, `CombatTabInterface`'s special bar and `handleInstantSpec` | `combat/specials.rs`: one handler instance per `Special` in the swing handler table (`HandlerSlot.special`), `register_all` at boot over the melee and range singletons; `combat_pulse::Host::overrides` answers `special_attacks::overrides`, `swing_handler` answers `player_swing_handler`; `special_attacks::Host` over the live world (settings recorded and made after the call, spawned timers through the timer registry, the specials' pulses on `GameWorld.Pulser` dispatched by identity, their projectiles); the global handlers' `special_handler`, `special_instant`, `combat_victim` and `special_swing` |
-| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`), LeatherCraftDialogue (`items/crafting_leather.rs`) and the ported content plugins marked live (its `PORT`, `live: true`) (registered by `ported/mod.rs` in scan order among themselves, after the other installs; a failing `init()` is printed and skipped as in ClassScanner.definePlugin: Donie, docs/donie-dialogue.md; the Lumbridge combat tutors Harlan, Nemarti and Mikasi, docs/combat-tutors.md; the six Lumbridge skill tutors and the Lumbridge Guide, docs/lumbridge-tutors.md; SmithingApparenticeDialogue for the Lumbridge Smelting tutor 4904 and the Varrock Smithing apprentice 7959 (`world::content::varrock`, no outside call, nothing refused; docs/lumbridge-tutors.md; LumbridgeInstructorNPC, the tutors' AbstractNPC, is still not ported); docs/content-porting.md) |
+| dialogue | `DialogueInterpreter` (one per player), `DialoguePlugin`/`DialogueFile`, DialogueLabeller/DialogueBuilder, the ContinueOption branch | `talk.rs`: `world::dialogue` and `world::dialogue_dsl` with the live world as `dialogue::Host`, `dialogue_dsl::Host` and `banker::BankHost` (interface packets through the player's packet counter, the chatbox through the native InterfaceManager, attributes, NPC id, `setDialoguePlayer`, the NPC's walking queue reset and pulse clear, definitions); an interpreter made the first time a player's is asked for; `interface_packets::continue_option` over it (`buttons.rs`); `DialogueInterpreter.close()` from IfAction, the walk request (right after the request returns) and the trade; `DialogueClosed` hooks run from the close event; `Component.setUnclosable`'s close event. The plugin registry holds SkillDialoguePlugin (`items/fletching.rs`), LeatherCraftDialogue (`items/crafting_leather.rs`) and the ported content plugins marked live (its `PORT`, `live: true`) (registered by `ported/mod.rs` in scan order among themselves, after the other installs; a failing `init()` is printed and skipped as in ClassScanner.definePlugin: Donie, docs/donie-dialogue.md; the Lumbridge combat tutors Harlan, Nemarti and Mikasi, docs/combat-tutors.md; the six Lumbridge skill tutors and the Lumbridge Guide, docs/lumbridge-tutors.md; SmithingApparenticeDialogue for the Lumbridge Smelting tutor 4904 and the Varrock Smithing apprentice 7959 (`world::content::varrock`, no outside call, nothing refused; docs/lumbridge-tutors.md; LumbridgeInstructorNPC, the tutors' AbstractNPC, is still not ported); the Grand Exchange clerks (6528-6531, GrandExchangeClerk, docs/grand-exchange-clerk.md) and the Grand Exchange Tutor (6521, docs/grand-exchange-tutor.md), whose clerks' four Grand Exchange calls after `end()` go to `Live::ge_open_stock_market`, `ge_open_collection_box`, `ge_open_history_log` and `ge_open_item_sets` (`bank.rs`), refused by name while the Grand Exchange is not installed (live_world `geclerk`, `getutor`); docs/content-porting.md) |
 | farming growth | `CropGrowth` (`PersistTimer` "farming:crops": `run`, `onRegister`, `getInitialRunDelay`, `save`, `parse`), `Patch`, the farming varbits | `farming.rs` (docs/farming.md): `world::farming` over the player's varbits (cache layouts), the clock, `LocalTime` minute (UTC) and the shared random; `Farmed` answers the timer in the tick, at login and at save. `items/farming.rs`: UseWithPatchHandler (items on a patch), PatchRaker, CropHarvester ("harvest", "pick"), InspectionHandler ("inspect"), HealthChecker ("check-health"), FruitAndBerryPicker and FruitTreeChopper over `world::farming::actions`, their pulses STANDARD pulses of the player's pulse manager and their scripts WEAK scripts. Scenario `farming` (a saved patch through login, `::grow` and the logout save; then rake, plant, `::grow` and harvest on the Falador allotment; then `::diseasecrops`, inspect and plant cure). The compost bins (CompostBinOptionHandler, UseWithBinHandler, the `Compost` timer) and the tool leprechauns (`items/leprechaun.rs`: ToolLeprechaunInterface's listeners on 125 and 126, the amount prompts, LeprechaunNoter, ToolLeprechaunHandler's "exchange"; their three dialogues through the content kit) are bound too; the farmers' protection (`items/farmers.rs`: FarmerPayOptionHandler's "pay" options, FarmerPayOptionDialogue as a native DialogueFile) is bound too; DigUpPatchDialogue is a native DialoguePlugin (`items/dig.rs`); SackBasketOptionHandler is on the sacks' and baskets' item definitions (`items/sacks.rs`); SeedlingListener's use-with lambdas and the SeedlingGrowth and StumpGrowth timers (`items/seedlings.rs`, `farming.rs`) are bound too; the `farming` scenario ends with the shed, pay, dig, sack, seed and stump parts and `toolleprechaun` (tests/live_dialogues) walks the dialogue. FarmingPatchZone is bound too (`items/patch_zone.rs`: its MapZone over the three borders, its tick first among the tick listeners, Githan's spawn and SpiritDialogue as a native DialogueFile; scenario `patchzone`). The Vinesweeper teleport is the Vinesweeper binding's (docs/vinesweeper.md). GardenerDialoguePlugin (Talk-to on every farmer: docs/gardener-dialogue-plugin.md, `ported/gardener_dialogue_plugin.rs` over `items/farmers.rs` `gardener_patch`) is bound too; scenarios `gardener` and `gardenercrops` (tests/live_dialogues) |
 | content's everyday services | ContentAPI's item, attribute, varp, animation, chat, interface, message, skill and openNpcShop functions; `Container.add/remove/contains/containsItem/freeSlots/hasSpaceFor/getAmount/get`, `Entity.sendChat/animate/graphics/visualize`, `Animator.forceAnimation`, `Player.get/set/removeAttribute`, `Skills.addExperience` | `ported/everyday.rs` (`content::Services`, docs/content-porting.md "Shared services"): the ContentAPI functions run the ported bodies of `world::content_api` over the live binding `ported/content_api.rs` (`LiveApi`, docs/content-api.md), every member it does not bind refused by name; the other calls go to the canonical containers through their listeners, the NPC's ForceChat mask, the player's or NPC's `Animator`, the canonical GameAttributes and skills. Refused by name: a player's `sendChat`. A test-only probe dialogue (world/content/probe.rs, `boot::Options::content_probe`, never set by `rs09-server`) checks them live in the `everyday` scenario |
 | slayer | `SlayerManager` (its login listener, save section and `NPCKilled` hook), `SlayerFlags`, `SlayerUtils`, `Master`, `Tasks`; `SlayerMasterDialogue` | `slayer.rs` (`world::slayer`, docs/slayer.md) and `ported/slayer_master_dialogue.rs` (docs/slayer-master-dialogue.md): one manager per player made at login, saved and parsed in the save's `slayer` section, a kill of a task NPC rewarding Slayer experience, the task varp 2502 and completion; the six masters assign tasks and the gem. Refused by name: `AchievementDiary.finishTask` (Vannaka's and Duradel's assignments), the Varrock diary statics, Animal Magnetism's `setStage`. Combat (`slayer::combat`): `SlayerEquipmentFlags` (equip, unequip, death), the black mask/slayer helmet bonus and the task for the combat handlers, `NPC.task` (the Slayer level to wound a task monster), BansheeNPC, GargoyleNPC and its rock hammer, KuraskNPC, DesertLizardPlugin and its ice cooler, TurothBehavior and RockSlug with its salt, AberrantSpectreNPC, BasiliskNPC and CockatriceNPC with MirrorShieldHandler, BugSwarmNPC, CaveHorrorNPC, DustDevilNPC, BuglanternPlugin (use-with handler 37 and the lit lantern's "extinguish"; live_world `slayermonsters`), AbyssalDemonNPC (its swing's teleport: `getPathableRandomLocalCoordinate` shared with hunter's, graphic 409, `Entity.teleport(location, 1)`'s pulse as `combat::Submitted::Teleport`; live_world `abyssaldemon`). Rewards (`slayer::rewards`): SlayerRewardPlugin on 161, 163 and 164, the masters' "rewards" (SlayerMasterPlugin), SlayerHelmCraftPlugin and the helm's "disassemble" (its anonymous OptionHandler under "option:disassemble" in the helm's definition handlers, dispatched by `items.rs` `handler_handle`; live_world `slayerhelm`). The enchanted gem: EnchantedGemListener's dialogue file on the native interpreter (`items/everyday.rs`, `EverydayFile`) with the manager's answers; ActivateEnchantedGem registers "option:activate" on the gem's definition (`talk.rs` `install_activate_enchanted_gem`) and is dispatched by `handler_handle`, but EnchantedGemListener's "activate" answers first, as in the original. Not ported: the other slayer NPC classes |
@@ -954,15 +955,16 @@ the termination's `PlayerMonitor.flushRemainingEventsImmediately`,
 writes are ported), a packet after the termination (dropped) and a world
 pulse after the termination (ended without its body);
 the termination's `AIRepository.clearAllBots` is a default answer (no bots);
-`addAutoTimers`' GrandExchangeTimer and HolidayRandoms,
+`addAutoTimers`' GrandExchangeTimer (run instead every 500 ticks per player
+from world/live/ge.rs, docs/grand-exchange.md) and HolidayRandoms,
 `AggressiveHandler`'s tolerance calls from the NPC renderer,
 `GlobalStats.incrementDeathCount`,
 `PlayerMonitor.log` PK
 (logged only), `Repository.sendNews` (permadeath),
 `checkForWealthUpdate`,
 BankerNPC's prototype construction, `PlayerMonitor.logTrade` (logged only),
-`GrandExchange.addBotOffer` from the shops' player stock clear (the items
-are dropped without being offered),
+`GrandExchange.addBotOffer` from the shops' player stock clear only when
+the Grand Exchange did not start (installed, the items are offered),
 `CombatPulse.stop` before an interaction, `Commands.define`,
 `ComponentPlugin.open`, `Discord.postPlayerAlert`,
 the equip listeners' `removeWeakScripts` with no content listener (also on
@@ -1068,8 +1070,8 @@ The original's answer with no content registered: `AssistSession` (none),
 `DialogueInterpreter.open` of an NPC key without a ported plugin (false: only
 the classes of the live `content::PORTS` are registered), `DialogueInterpreter.close` after an equip or a drop (true),
 `AntiMacro.getEventNpc` and `HolidayRandoms.getEventNpc` (null: no random
-event content), `hasAwaitingGrandExchangeCollections` (false: no offer
-records without the Grand Exchange), `AIRepository.PulseRepository` (no
+event content), `hasAwaitingGrandExchangeCollections` (false only when the
+Grand Exchange did not start), `AIRepository.PulseRepository` (no
 bot),
 `DegradableEquipment.checkWeaponDegrades`/`checkArmourDegrades`/
 `degrade` (nothing: no degradable equipment registered),
@@ -1160,7 +1162,7 @@ Exchange records and `sendSkillDialogue`; ManDialoguePlugin's cider branch itsel
 the diary, which no caller passes and no native dialogue argument can carry;
 docs/man-dialogue-plugin.md);
 the routed packets
-the driver refuses (quick chat, report abuse, GE); in the command system
+the driver refuses (quick chat, report abuse); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
 and logged as "Command refused or failed"): every `Body::Content` command
 body (the commands of the classes the commands-oracle registry names as
@@ -1248,7 +1250,7 @@ and item containers' other calls (`get`, `add`, `refresh`,
 `getAmount`)); talking and banking: the bank PIN entry interface and PIN
 settings, BankInterface's help and deposit dialogues, a transfer's after
 callback other than the deposit box's refresh,
-buying the secondary bank account, the Grand Exchange collection box,
+buying the secondary bank account,
 `new NPC(id)`, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
 conversations, a
@@ -2429,7 +2431,7 @@ reach with `dev = false`.
   corpus of their own, and its Lost City stage is read from the save (no quest
   content sets it).
 
-- The remaining routed handlers: the driver's refused packets (quick chat, abuse reports, the GE packet); the command bodies refused above;
+- The remaining routed handlers: the driver's refused packets (quick chat, abuse reports); the command bodies refused above;
   the global handlers' `openDialogue` and `DialogueInterpreter.contains`
   (the bank booth's banker dialogue) are still refused;
   `ZoneMonitor.interact` for items inside a zone,
@@ -2465,7 +2467,7 @@ reach with `dev = false`.
   teleports (above), the teleport jewellery and tablets, the everyday item handlers
   other than the four use-with listeners installed (`items/everyday.rs`), zone overlays
   and `ZoneMonitor.interact` for an item inside a zone; the command bodies
-  without a port, quick chat, abuse reports and the Grand Exchange; the equipment registers and
+  without a port, quick chat and abuse reports; the equipment registers and
   the creatures.
 - This round's bindings have no corpus of their own: the libraries are the
   differentially tested ports (dialogue-oracle, dialogue-dsl-oracle,

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Grand Exchange dashboard</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <a href="#/" class="home" aria-label="Overview">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" class="logo-ring"/><path d="M7 13l3-3 3 3 4-5" class="logo-line"/></svg>
+      <span>Grand Exchange</span>
+    </a>
+  </div>
+  <div class="status" id="status" role="status" aria-live="polite">Loading…</div>
+  <div class="ranges" role="group" aria-label="Time range" id="ranges">
+    <button type="button" data-range="1h">1h</button>
+    <button type="button" data-range="24h">24h</button>
+    <button type="button" data-range="7d">7d</button>
+    <button type="button" data-range="all">All</button>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="banner" hidden></div>
+
+  <section id="overview" aria-labelledby="overview-title">
+    <h1 id="overview-title" class="sr-only">Market overview</h1>
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <figure class="card"><figcaption>Estimated market value <span class="hint">coins, stock × guide price</span></figcaption><div class="chart" id="c-value"></div></figure>
+      <figure class="card"><figcaption>Bot stock <span class="hint">units</span></figcaption><div class="chart" id="c-stock"></div></figure>
+      <figure class="card"><figcaption>Open player offers <span class="hint">count</span></figcaption><div class="chart" id="c-offers"></div></figure>
+      <figure class="card"><figcaption>Units traded <span class="hint" id="c-trades-hint">per sample</span></figcaption><div class="chart" id="c-trades"></div></figure>
+    </div>
+
+    <section class="card table-card" aria-labelledby="items-title">
+      <div class="table-head">
+        <h2 id="items-title">Items</h2>
+        <div class="table-tools">
+          <label class="search"><span class="sr-only">Search items</span>
+            <input type="search" id="q" placeholder="Search by name or id" autocomplete="off">
+          </label>
+          <label class="toggle"><input type="checkbox" id="scope-all"> Include unlisted</label>
+          <span class="count" id="count"></span>
+        </div>
+      </div>
+      <div class="scroll">
+        <table class="grid" id="items">
+          <thead><tr>
+            <th data-sort="name" class="l">Item</th>
+            <th data-sort="id">Id</th>
+            <th data-sort="price">Guide price</th>
+            <th data-sort="stock">Bot stock</th>
+            <th data-sort="buy_qty">Open buy</th>
+            <th data-sort="sell_qty">Open sell</th>
+            <th data-sort="bid">Best bid</th>
+            <th data-sort="ask">Best ask</th>
+            <th data-sort="volume">24h volume</th>
+            <th data-sort="change">24h change</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="items-empty" hidden>No items yet.</p>
+    </section>
+  </section>
+
+  <section id="detail" hidden aria-labelledby="detail-title">
+    <div class="detail-head">
+      <a href="#/" class="back">← All items</a>
+      <h1 id="detail-title"></h1>
+      <span class="muted" id="detail-id"></span>
+    </div>
+    <div class="tiles" id="detail-tiles"></div>
+    <div class="charts">
+      <figure class="card wide"><figcaption>Price <span class="hint">coins each</span></figcaption><div class="legend" id="l-price"></div><div class="chart" id="d-price"></div></figure>
+      <figure class="card"><figcaption>Bot stock <span class="hint">units</span></figcaption><div class="chart" id="d-stock"></div></figure>
+      <figure class="card"><figcaption>Open player quantity <span class="hint">units remaining</span></figcaption><div class="legend" id="l-open"></div><div class="chart" id="d-open"></div></figure>
+      <figure class="card wide"><figcaption>Units traded <span class="hint" id="d-volume-hint">per sample</span></figcaption><div class="chart" id="d-volume"></div></figure>
+    </div>
+    <section class="card table-card" aria-labelledby="offers-title">
+      <div class="table-head"><h2 id="offers-title">Open player offers</h2><span class="count" id="offers-count"></span></div>
+      <div class="scroll">
+        <table class="grid" id="offers">
+          <thead><tr><th class="l">Side</th><th>Offer</th><th>Player uid</th><th>Price each</th><th>Filled</th><th>Remaining</th><th class="l">State</th><th class="l">Placed</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="empty" id="offers-empty" hidden>No open player offers for this item.</p>
+    </section>
+  </section>
+</main>
+<div class="tooltip" id="tooltip" role="presentation" hidden></div>
+<footer class="foot">Read-only view of the world's GE database · refreshes every <span id="refresh-secs">30</span> s</footer>
+</body>
+</html>

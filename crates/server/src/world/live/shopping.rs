@@ -296,15 +296,16 @@ impl shops::Host for ShopHost<'_> {
         self.pending.push(Pending::Input(p, prompt.into(), script));
         Ok(())
     }
-    fn ge_offer(&mut self, _: i32, _: i32) -> Result<bool> {
+    fn ge_offer(&mut self, item: i32, amount: i32) -> Result<bool> {
         // GrandExchange.addBotOffer(id, amount) of an item the general
-        // stores' player stock is about to drop: the Grand Exchange is not
-        // installed, so the item is not offered (the stock is still
-        // cleared, as the original does after offering).
-        self.inner.not_ported.skip(
-            "GrandExchange.addBotOffer from the shops' player stock clear (the Grand Exchange is not installed)",
-        );
-        Ok(false)
+        // stores' player stock is about to drop (super::ge).
+        if !self.inner.ge.installed {
+            self.inner.not_ported.skip(
+                "GrandExchange.addBotOffer from the shops' player stock clear (the Grand Exchange did not start)",
+            );
+            return Ok(false);
+        }
+        super::ge::add_bot_offer(self.inner, item, amount).map_err(service)
     }
     fn tanning(&mut self, p: &NodeHandle, _: i32) -> Result<()> {
         // TanningProduct.open(player, npc): the npc is not read;

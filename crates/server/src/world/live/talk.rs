@@ -883,6 +883,8 @@ pub enum Script {
     Dsl(RunScript<Live>),
     /// The shops' Buy-X/Sell-X handler (`shop::run_amount`).
     Shop(crate::world::shops::shop::AmountScript),
+    /// StockMarket's quantity and price handlers (`stock_market::run_input`).
+    Ge(crate::world::grand_exchange::InputScript),
     /// A trade's Offer-X/Remove-X handler (`trade::plugin::run_amount`).
     Trade(crate::world::trade::AmountScript<NodeHandle>),
     /// CookingDialogue's amount handler (`cooking::AmountInput::run`).
@@ -1205,6 +1207,11 @@ impl input::Context for Prompt<'_> {
                     .silver_amount(&script, &value)
                     .map_err(station_error)
             }
+            Script::Ge(script) => self.live.ge_input(&script, &value).map_err(|e| match e {
+                crate::world::grand_exchange::Error::Number => input::Error::Number,
+                crate::world::grand_exchange::Error::ClassCast => input::Error::Type,
+                other => ierror(other),
+            }),
             Script::Shop(script) => self
                 .live
                 .shop_call(None, |host| {
@@ -1385,6 +1392,26 @@ impl Live {
             InputType::Amount,
             utf16(prompt),
             Script::Shop(script),
+        );
+        self.inner.drain(p);
+        result
+    }
+    /// `sendInputDialogue(player, type, prompt, handler)` of StockMarket's
+    /// quantity (170) and price (185) buttons.
+    pub fn ge_prompt(
+        &mut self,
+        p: &P,
+        kind: InputType,
+        prompt: &str,
+        script: crate::world::grand_exchange::InputScript,
+    ) -> input::Result<()> {
+        let owner = p.0.clone();
+        let result = input::send(
+            &mut Prompt { live: self },
+            &owner,
+            kind,
+            utf16(prompt),
+            Script::Ge(script),
         );
         self.inner.drain(p);
         result

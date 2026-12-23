@@ -21,6 +21,26 @@ use rs09_protocol::game::updates::{ScriptArg, WireItem};
 /// ExchangeItemSets' private `InventoryListener(player)`.
 pub struct SetsListener {
     pub player: NodeHandle,
+    /// Set when the inventory changed outside the GE's own container
+    /// context (a host that cannot run the redraw at once marks it and
+    /// redraws after; docs/grand-exchange.md). Not part of the original.
+    dirty: std::sync::atomic::AtomicBool,
+}
+impl SetsListener {
+    pub fn new(player: NodeHandle) -> Self {
+        Self {
+            player,
+            dirty: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
+    /// The inventory changed: `update`/`refresh` is owed.
+    pub fn mark_dirty(&self) {
+        self.dirty.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    /// Whether an update is owed, clearing the mark.
+    pub fn take_dirty(&self) -> bool {
+        self.dirty.swap(false, std::sync::atomic::Ordering::Relaxed)
+    }
 }
 impl NativeListener for SetsListener {
     fn retained_nodes(&self) -> Vec<NodeHandle> {
@@ -60,7 +80,7 @@ pub fn open_for<H: Host + ?Sized>(h: &mut H, p: &NodeHandle) -> Result<()> {
     interfaces::open_single_tab(&mut Ui::new(h, p), &m, &side)?;
     // The constructor's `init` draws both grids before the attribute is set.
     create_containers(h, p)?;
-    let listener = Listener::new(SetsListener { player: p.clone() });
+    let listener = Listener::new(SetsListener::new(p.clone()));
     h.set_sets_listener(p, listener.clone())?;
     h.inventory(p)?.listener_list().add(Some(listener));
     Ok(())

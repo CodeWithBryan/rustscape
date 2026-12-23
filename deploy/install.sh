@@ -6,6 +6,8 @@
 #   cache/                 the revision 530 cache (assets/cache)
 #   world/                 the world directory (worldprops/default.conf, data/configs)
 #   deploy/                this directory
+#   rs09-ge-dashboard      optional: the Grand Exchange dashboard binary
+#                          (docs/ge-dashboard.md); older bundles lack it
 # Safe to run again: saves are never touched, and an existing world
 # configuration is kept.
 set -euo pipefail
@@ -56,9 +58,27 @@ install -m 644 "$BUNDLE/deploy/starter.json" "$BUNDLE/deploy/accounts-schema.sql
 install -m 644 "$BUNDLE/deploy/rs09-world.service" "$BUNDLE/deploy/rs09-update.service" "$BUNDLE/deploy/rs09-update.timer" /etc/systemd/system/
 [ -e "$BUNDLE/RELEASE" ] && cp "$BUNDLE/RELEASE" "$ROOT/RELEASE"
 
-# The server writes only under saves/.
-chown -R rs09:rs09 "$ROOT/saves"
+# The Grand Exchange dashboard, when the bundle has it: read-only on the
+# world's GE database, its own history under ge-dashboard/, loopback only
+# unless /etc/default/rs09-ge-dashboard says otherwise (deploy/README.md).
+DASHBOARD=false
+if [ -e "$BUNDLE/rs09-ge-dashboard" ] && [ -e "$BUNDLE/deploy/rs09-ge-dashboard.service" ]; then
+    DASHBOARD=true
+    systemctl stop rs09-ge-dashboard.service 2>/dev/null || true
+    install -m 755 "$BUNDLE/rs09-ge-dashboard" "$ROOT/bin/rs09-ge-dashboard"
+    install -m 644 "$BUNDLE/deploy/rs09-ge-dashboard.service" /etc/systemd/system/
+    mkdir -p "$ROOT/ge-dashboard"
+    chown rs09:rs09 "$ROOT/ge-dashboard"
+fi
+
+# The server writes only under saves/ and the Grand Exchange database
+# directory (grand_exchange_data_path "@data/eco", docs/grand-exchange.md).
+mkdir -p "$ROOT/world/data/eco"
+chown -R rs09:rs09 "$ROOT/saves" "$ROOT/world/data/eco"
 systemctl daemon-reload
 systemctl enable --now rs09-world.service rs09-update.timer
+if [ "$DASHBOARD" = true ]; then
+    systemctl enable --now rs09-ge-dashboard.service
+fi
 sleep 5
 systemctl --no-pager --lines=8 status rs09-world.service || true

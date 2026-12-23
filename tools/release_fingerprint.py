@@ -5,8 +5,9 @@ when its fingerprint differs from the one stored on its last release
 (.github/workflows/auto-release.yml). The fingerprint lists:
 
 - `file`: every git-tracked file of every local package (workspace members
-  and path dependencies such as vendor/macroquad) in the binary's dependency
-  closure for its target platform, as `cargo metadata --filter-platform`
+  and path dependencies such as vendor/macroquad) in the dependency closure
+  of the component's binaries (the server bundle also ships
+  rs09-ge-dashboard: `extra_packages`) for its target platform, as `cargo metadata --filter-platform`
   resolves it with normal and build edges (dev-dependencies are not part of
   a binary). A package's tests/, benches/ and examples/ directories, its
   Markdown, and `src/**/*_tests.rs` files that are only declared under
@@ -52,6 +53,8 @@ TAGS = {"server": re.compile(r"^(server-|v\d)"), "client": re.compile(r"^client-
 COMPONENTS = {
     "server": {
         "package": "rs09-server",
+        # Other binaries shipped in the same bundle (docs/ge-dashboard.md).
+        "extra_packages": ["rs09-ge-dashboard"],
         "target": "x86_64-unknown-linux-gnu",
         "recipe": [
             WORKFLOW,
@@ -62,6 +65,7 @@ COMPONENTS = {
             "deploy/rs09-world.service",
             "deploy/rs09-update.service",
             "deploy/rs09-update.timer",
+            "deploy/rs09-ge-dashboard.service",
             "deploy/setup-accounts.sh",
             "fixtures/sql/schema.sql",
         ],
@@ -112,6 +116,20 @@ def metadata(target, cwd=ROOT):
             cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8",
         ).stdout
     )
+
+
+def packages(spec):
+    """The binaries a component's bundle ships: its package and any
+    `extra_packages`."""
+    return [spec["package"], *spec.get("extra_packages", [])]
+
+
+def component_tree(spec, cwd=ROOT):
+    """The dependency lines of every binary in the component's bundle."""
+    lines = set()
+    for package in packages(spec):
+        lines.update(tree(package, spec["target"], cwd))
+    return sorted(lines)
 
 
 def tree(package, target, cwd=ROOT):
@@ -238,17 +256,18 @@ def lines_for(component, meta, deps, blobs, read, toolchain):
     answers a tracked file's text."""
     spec = COMPONENTS[component]
     root = pathlib.Path(meta["workspace_root"]).resolve()
-    files, local = {}, []
-    for package, _ in closure(meta, spec["package"]):
-        if package["source"] is None:
-            directory = pathlib.PurePosixPath(
-                pathlib.Path(package["manifest_path"]).parent.resolve().relative_to(root).as_posix()
-            )
-            local.append(f"local {package['name']} {directory}")
-            files.update(local_files(directory, blobs, read))
+    files, local = {}, set()
+    for name in packages(spec):
+        for package, _ in closure(meta, name):
+            if package["source"] is None:
+                directory = pathlib.PurePosixPath(
+                    pathlib.Path(package["manifest_path"]).parent.resolve().relative_to(root).as_posix()
+                )
+                local.add(f"local {package['name']} {directory}")
+                files.update(local_files(directory, blobs, read))
     out = [
         f"component {component}",
-        f"package {spec['package']}",
+        *[f"package {name}" for name in packages(spec)],
         f"target {spec['target']}",
         f"toolchain {toolchain}",
         "manifest " + json.dumps(
@@ -291,7 +310,7 @@ def compute(component, toolchain, commit=None, cwd=ROOT):
     blobs = tracked_blobs(cwd)
     spec = COMPONENTS[component]
     meta = metadata(spec["target"], cwd)
-    deps = tree(spec["package"], spec["target"], cwd)
+    deps = component_tree(spec, cwd)
 
     def read(path):
         return (pathlib.Path(cwd) / path).read_text(encoding="utf-8", errors="replace")
