@@ -32,8 +32,11 @@ after 10 wrong-password logins from one address in 5 minutes
 (`max_failed_logins_per_ip`, `failed_login_window`), that address's logins
 are answered `LoginLimitExceeded` (9, the reply the original's address
 limit sends) before any password check, until the window ends. Loopback
-addresses are not counted. `TooManyIncorrectLogins` is not used: the
-original never sends it.
+addresses are not counted. The check runs again after a login waits for
+an authentication worker. At most 4,096 addresses are counted at once;
+when all of them are inside their window, a new address is not counted
+until one ends. `TooManyIncorrectLogins` is not used: the original never
+sends it.
 
 ## Preserved behavior
 

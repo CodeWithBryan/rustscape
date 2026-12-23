@@ -126,7 +126,7 @@ pub struct Service {
     outgoing: Arc<Semaphore>,
     rng: Mutex<JavaRandom>,
     per_ip: Arc<AddressCounts>,
-    failed_logins: Mutex<HashMap<IpAddr, FailedLogins>>,
+    failed_logins: Mutex<FailedLoginTable>,
 }
 pub struct Running {
     pub tcp: SocketAddr,
@@ -199,7 +199,7 @@ impl Service {
             return false;
         }
         let failures = self.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
-        failures.get(&address).is_some_and(|entry| {
+        failures.entries.get(&address).is_some_and(|entry| {
             now.duration_since(entry.since) < self.config.failed_login_window
                 && entry.count >= limit
         })
@@ -212,21 +212,7 @@ impl Service {
         }
         let window = self.config.failed_login_window;
         let mut failures = self.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
-        // Many addresses each failing once must not grow the map forever.
-        if failures.len() >= FAILED_LOGIN_ADDRESSES {
-            failures.retain(|_, entry| now.duration_since(entry.since) < window);
-        }
-        let entry = failures.entry(address).or_insert(FailedLogins {
-            since: now,
-            count: 0,
-        });
-        if now.duration_since(entry.since) >= window {
-            *entry = FailedLogins {
-                since: now,
-                count: 0,
-            };
-        }
-        entry.count += 1;
+        failures.fail(address, now, window);
     }
     pub fn startup_configuration(&self) -> Option<&Configuration> {
         self.config.startup.as_deref()
@@ -486,42 +472,48 @@ impl Service {
                                     .await
                                     .map_err(io::Error::other)?;
                                 drop(waiting);
-                                let clock = Arc::clone(&self.config.auth_clock);
-                                let metrics = Arc::clone(&self.metrics);
-                                tokio::task::spawn_blocking(move || {
-                                    let _permit = permit;
-                                    metrics.account_checks.fetch_add(1, Ordering::Relaxed);
-                                    let decision = admission::check(parsed, &auth, &*clock);
-                                    match decision {
-                                        Decision::Ready(authenticated) => {
-                                            metrics
-                                                .accounts_verified
-                                                .fetch_add(1, Ordering::Relaxed);
-                                            match crate::player::prepare(authenticated, clock) {
-                                                Ok(prepared) => {
-                                                    metrics
-                                                        .metadata_prepared
-                                                        .fetch_add(1, Ordering::Relaxed);
-                                                    Ok(prepared)
+                                // Failures recorded while this login waited count too.
+                                if self.login_blocked(peer.ip(), Instant::now()) {
+                                    drop(permit);
+                                    Err(AuthResponse::LoginLimitExceeded)
+                                } else {
+                                    let clock = Arc::clone(&self.config.auth_clock);
+                                    let metrics = Arc::clone(&self.metrics);
+                                    tokio::task::spawn_blocking(move || {
+                                        let _permit = permit;
+                                        metrics.account_checks.fetch_add(1, Ordering::Relaxed);
+                                        let decision = admission::check(parsed, &auth, &*clock);
+                                        match decision {
+                                            Decision::Ready(authenticated) => {
+                                                metrics
+                                                    .accounts_verified
+                                                    .fetch_add(1, Ordering::Relaxed);
+                                                match crate::player::prepare(authenticated, clock) {
+                                                    Ok(prepared) => {
+                                                        metrics
+                                                            .metadata_prepared
+                                                            .fetch_add(1, Ordering::Relaxed);
+                                                        Ok(prepared)
+                                                    }
+                                                    Err(_) => Err(AuthResponse::UnexpectedError),
                                                 }
-                                                Err(_) => Err(AuthResponse::UnexpectedError),
+                                            }
+                                            Decision::Reply(response) => {
+                                                metrics
+                                                    .accounts_rejected
+                                                    .fetch_add(1, Ordering::Relaxed);
+                                                Err(response)
                                             }
                                         }
-                                        Decision::Reply(response) => {
-                                            metrics
-                                                .accounts_rejected
-                                                .fetch_add(1, Ordering::Relaxed);
-                                            Err(response)
+                                    })
+                                    .await
+                                    .unwrap_or(Err(AuthResponse::UnexpectedError))
+                                    .inspect_err(|response| {
+                                        if *response == AuthResponse::InvalidCredentials {
+                                            self.login_failed(peer.ip(), Instant::now());
                                         }
-                                    }
-                                })
-                                .await
-                                .unwrap_or(Err(AuthResponse::UnexpectedError))
-                                .inspect_err(|response| {
-                                    if *response == AuthResponse::InvalidCredentials {
-                                        self.login_failed(peer.ip(), Instant::now());
-                                    }
-                                })
+                                    })
+                                }
                             } else {
                                 Err(AuthResponse::LoginServerOffline)
                             }
@@ -774,8 +766,47 @@ struct FailedLogins {
     since: Instant,
     count: u32,
 }
-/// Addresses with failed logins at which expired windows are dropped.
+/// The most addresses whose wrong-password logins are counted at once.
 const FAILED_LOGIN_ADDRESSES: usize = 4096;
+/// Wrong-password logins by address, bounded to [`FAILED_LOGIN_ADDRESSES`].
+#[derive(Default)]
+struct FailedLoginTable {
+    entries: HashMap<IpAddr, FailedLogins>,
+    /// When expired windows were last dropped.
+    pruned: Option<Instant>,
+}
+impl FailedLoginTable {
+    /// Counts one failure. When the table is full, expired windows are
+    /// dropped at most once per sixteenth of a window, so a flood of new
+    /// addresses costs one scan per interval instead of one per failure;
+    /// an address that still finds no room is not counted until one frees.
+    fn fail(&mut self, address: IpAddr, now: Instant, window: Duration) {
+        if !self.entries.contains_key(&address) && self.entries.len() >= FAILED_LOGIN_ADDRESSES {
+            let due = self
+                .pruned
+                .is_none_or(|last| now.duration_since(last) >= window / 16);
+            if due {
+                self.entries
+                    .retain(|_, entry| now.duration_since(entry.since) < window);
+                self.pruned = Some(now);
+            }
+            if self.entries.len() >= FAILED_LOGIN_ADDRESSES {
+                return;
+            }
+        }
+        let entry = self.entries.entry(address).or_insert(FailedLogins {
+            since: now,
+            count: 0,
+        });
+        if now.duration_since(entry.since) >= window {
+            *entry = FailedLogins {
+                since: now,
+                count: 0,
+            };
+        }
+        entry.count += 1;
+    }
+}
 /// The open connections of each counted address.
 type AddressCounts = Mutex<HashMap<IpAddr, usize>>;
 impl Drop for AddressSlot {
@@ -878,6 +909,37 @@ mod address_limit_tests {
             service.login_failed(local, start);
         }
         assert!(!service.login_blocked(local, start));
+    }
+
+    #[test]
+    fn failure_tracking_is_bounded_and_prunes_once_per_interval() {
+        let window = Duration::from_secs(300);
+        let start = Instant::now();
+        let mut table = FailedLoginTable::default();
+        let address = |n: usize| IpAddr::from([10, (n >> 16) as u8, (n >> 8) as u8, n as u8]);
+        for n in 0..FAILED_LOGIN_ADDRESSES {
+            table.fail(address(n), start, window);
+        }
+        // Full of live windows: a new address is not counted, the table stays bounded.
+        table.fail(address(FAILED_LOGIN_ADDRESSES), start, window);
+        assert_eq!(table.entries.len(), FAILED_LOGIN_ADDRESSES);
+        assert!(!table.entries.contains_key(&address(FAILED_LOGIN_ADDRESSES)));
+        assert_eq!(table.pruned, Some(start));
+        // Known addresses keep counting.
+        table.fail(address(0), start, window);
+        assert_eq!(table.entries[&address(0)].count, 2);
+        // After the windows end, the next prune (not before its interval) frees room.
+        let later = start + window;
+        table.fail(address(FAILED_LOGIN_ADDRESSES), later, window);
+        assert_eq!(table.pruned, Some(later));
+        assert_eq!(table.entries.len(), 1);
+        // Within the interval no further scan runs.
+        table.fail(
+            address(FAILED_LOGIN_ADDRESSES + 1),
+            later + window / 32,
+            window,
+        );
+        assert_eq!(table.pruned, Some(later));
     }
 
     #[test]
