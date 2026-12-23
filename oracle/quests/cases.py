@@ -23,6 +23,10 @@ def druidic(when='before'):
     return dict(kind='druidic', quest='DRUIDIC_RITUAL', when=when)
 
 
+def prince(when='before'):
+    return dict(kind='prince', quest='PRINCE_ALI_RESCUE', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -62,7 +66,8 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
-                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing']
+                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
+                 'inventory_add_item', 'ground_create']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -344,7 +349,36 @@ def druidic_cases():
                                     op('get_config', quest='DRUIDIC_RITUAL', stage=20), op('to_string', quest='DRUIDIC_RITUAL')]), 0
 
 
+def prince_cases():
+    # PrinceAliRescue (the unchanged class): newInstance through the scan (definePlugins of its four plugins), the
+    # journal of each stage argument (a switch on the argument: the saved stage only reaches the base body), with the
+    # four items held or not (containsItem) at 20 and 30 and the "guard-drunk" attribute at 40; the finish with its
+    # message, reward texts, the coins' model, the coins added or dropped (room false) and the attribute removed.
+    P = 24
+    ITEMS = {954: 1, 2424: 1, 1013: 1, 2419: 1}
+    yield case([prince(when='none'), DORIC], [op('scan', quest='PRINCE_ALI_RESCUE'), op('get_quest', quest='PRINCE_ALI_RESCUE'),
+                                             op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=0)]), 0
+    for stage, argument, inventory, attributes, sweep in [
+            (0, 0, None, None, 0), (5, 5, None, None, None), (10, 10, None, None, 0), (20, 20, None, None, 0),
+            (20, 20, ITEMS, None, 0), (20, 20, {954: 1, 1013: 1}, None, None), (30, 30, None, None, 0),
+            (30, 30, ITEMS, None, None), (40, 40, None, None, 0), (40, 40, None, {'guard-drunk': True}, 0),
+            (50, 50, None, None, 0), (60, 60, None, None, 0), (100, 100, None, None, 0), (100, 60, None, None, None),
+            (60, 100, None, None, None), (100, 7, None, None, None)]:
+        yield case([prince(), DORIC], [op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=argument)],
+                   [player(stages=[(P, stage)], inventory=inventory, attributes=attributes)]), sweep
+    for room, sweep in [(True, 0), (False, 0)]:
+        yield case([prince(), DORIC], [op('finish', quest='PRINCE_ALI_RESCUE'), op('close_reward'),
+                                      op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=100)],
+                   [player(stages=[(P, 60)], points=2, room=room, attributes={'guard-drunk': True})]), sweep
+    yield case([prince(), DORIC], [op('finish', quest='PRINCE_ALI_RESCUE'), op('finish', quest='PRINCE_ALI_RESCUE')],
+               [player(stages=[(P, 60)])]), None
+    yield case([prince(), DORIC], [op('start', quest='PRINCE_ALI_RESCUE'), op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=10),
+                                   op('set_stage', quest='PRINCE_ALI_RESCUE', stage=20),
+                                   op('get_config', quest='PRINCE_ALI_RESCUE', stage=20), op('get_config', quest='PRINCE_ALI_RESCUE', stage=100),
+                                   op('to_string', quest='PRINCE_ALI_RESCUE')]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases]:
+                  rune_cases, wolf_cases, druidic_cases, prince_cases]:
         yield from group()

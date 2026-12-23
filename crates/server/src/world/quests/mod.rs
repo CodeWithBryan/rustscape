@@ -539,6 +539,27 @@ pub trait Host {
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()>;
     /// `player.getInterfaceManager().closeChatbox()`.
     fn close_chatbox(&mut self, player: Player) -> Result<()>;
+    /// `ClassScanner.definePlugin(plugin)` of a quest class's `newInstance`
+    /// (`definePlugins(...)` calls it for each in turn), by the plugin's
+    /// class name.
+    fn define_plugin(&mut self, class: &str) -> Result<()>;
+    /// `player.getPacketDispatch().sendItemZoomOnInterface(item, amount,
+    /// zoom, interface, child)` (the five-argument form).
+    fn item_zoom_amount(
+        &mut self,
+        player: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()>;
+    /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
+    /// -1)`, nothing dropped.
+    fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `GroundItemManager.create(new Item(id, amount), player)`: the item
+    /// dropped for the player where they stand.
+    fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// ContentAPI `queueScript(player, delay, strength, persist) { ... }`:
     /// the script is queued on the player's ScriptProcessor and run later by
     /// the host (its body is the quest's, [`Queued`]).
