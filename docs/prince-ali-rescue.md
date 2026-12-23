@@ -47,8 +47,8 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   `cargo test -p rs09-server --test all -- suite::prince_ali_rescue:: suite::quests:: suite::content_dialogues::
   suite::content_registry:: suite::sorceress_garden::`. Preserve the 1,663 `prince-ali-rescue` cases (11,755
   operations), the 14,430 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
-- The live binding runs live_world's `prince_ali_rescue` quest scenario (`RS09_LIVE_SCENARIOS=prince_ali_rescue`)
-  and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
+- The live binding runs live_world's `prince_ali_rescue` and `prince_ali_rescue_jail` quest scenarios
+  (`RS09_LIVE_SCENARIOS=prince_ali_rescue,prince_ali_rescue_jail`) and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
 - Keep the original's quirks:
   - TollGateOptionPlugin's Pay-toll does not read the removal's answer.
   - BorderGuardDialogue compares the player's location again for every tile it names. A gate found from the tile
@@ -101,8 +101,8 @@ framework's stage and `set_quest_stage` is the repository's monotonic `setStage`
   WigDyePlugin, and Aggie, Leela and the rest of the quest are live.
 - `QuestTabUtils` and `Requirement.kt` name `PRINCE_ALI_RESCUE` only in their tables. They are the quest
   framework's (docs/quests.md).
-- No live check walks Leela's key, Joe's beers, Lady Keli's imprint and rope, the prison door, Prince Ali's disguise
-  or Aggie's paste. The corpora cover them; the scenario sets the stage to 60 instead (below).
+- No live check walks Leela's briefing and key, Lady Keli's imprint, Osman's key (stage 30) or Aggie's paste: the
+  rescue scenario starts from a save at stage 40 holding the key and the disguise (below). The corpora cover them.
 
 ## The corpora
 
@@ -130,21 +130,27 @@ framework's stage and `set_quest_stage` is the repository's monotonic `setStage`
   dialogue interpreter, the pulse runner, the NPC renderer and the quest repository in a world. The scenario covers
   part of that.
 
-## The live scenario
+## The live scenarios
 
-`RS09_LIVE_SCENARIOS=prince_ali_rescue` (tests/live_quests/prince_ali_rescue.toml):
+`RS09_LIVE_SCENARIOS=prince_ali_rescue` (tests/live_quests/prince_ali_rescue.toml), the start:
 1. A character with 20 coins asks Hassan for work and starts the quest (stage 10). The journal sends it to Osman.
-2. At the Lumbridge side of the toll gate it talks to the border guard south of the gate. The guard's
+2. Osman tells it what he needs (stage 20; the journal names the kidnapping).
+3. At the Lumbridge side of the toll gate it talks to the border guard south of the gate. The guard's
    `getDestination` tile is 3267,3227, so BorderGuardDialogue finds the gate from it. The character asks where the
    money goes and turns the toll down ("As you wish. Don't go too near the scorpions.").
-3. It pays at the gate (35549's Pay-toll, option 4: "You quickly pay the 10 gold toll and go through the gates.",
-   on 3268,3227 with 10 coins left).
-4. Osman tells it what he needs (stage 20; the journal names the kidnapping).
-5. The stage is set to 60 (`::setqueststage`), and Hassan pays the reward: the reward screen's texts, stage 100
-   and 3 quest points.
-6. At the gate the guards let it through for free. It ends holding 710 coins.
+4. It pays at the gate (35549's Pay-toll, option 4: "You quickly pay the 10 gold toll and go through the gates.",
+   on 3268,3227 with 10 coins left). The save keeps stage 20.
 
-The save keeps stage 100 and the points.
+`RS09_LIVE_SCENARIOS=prince_ali_rescue_jail` (tests/live_quests/prince_ali_rescue_jail.toml), the rescue, from a
+save at stage 40 holding three beers, a rope, the bronze key, the paste, the yellow wig and the pink skirt:
+1. In Lady Keli's hideout Joe takes the three beers ("The guard is drunk, and no longer a problem."; `guard-drunk`
+   saved).
+2. The rope used on Lady Keli (the runner's `useon` step) ties her up: stage 50, Keli hidden.
+3. The prison door (2881 at 3123,3243) unlocks with the key ("You unlock the door.").
+4. Prince Ali takes the disguise and the key (stage 60, `guard-drunk` removed) and escapes.
+5. Hassan pays the reward: the reward screen's texts, stage 100 and 3 quest points.
+6. At the gate the guards let it through for free. It ends holding the 700 coins, and the save keeps stage 100, the
+   points and no `guard-drunk`.
 
 ## Dialogue explorer
 

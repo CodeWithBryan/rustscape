@@ -1,19 +1,17 @@
-# Prince Ali Rescue (docs/prince-ali-rescue.md) in the live world: a fresh character with 20
-# coins asks Hassan, in the Al Kharid palace, for work and starts the quest (stage 10). At the
-# Lumbridge side of the toll gate it talks to the border guard south of the gate
-# (PrinceAliRescuePlugin's Talk-to and its getDestination tile, BorderGuardDialogue: the gate found
-# from that tile), asks where the money goes and turns the toll down, then pays it at the gate
-# (TollGateOptionPlugin's Pay-toll: 10 coins and the walk through the gate). Osman, in the
-# palace, tells it what he needs (OsmanDialogue, world::sorceress_garden: stage 20, the journal
-# names the kidnapping). The quest is set to 60 (the prince rescued; Leela's briefing, the key,
-# the disguise and the jail are not walked here), Hassan pays the reward (3 quest points, 700
-# coins), and back at the gate the guards let the character through for free.
+# Prince Ali Rescue (docs/prince-ali-rescue.md) in the live world, the start: a fresh character
+# with 20 coins asks Hassan, in the Al Kharid palace, for work and starts the quest (stage 10). Osman,
+# in the palace, tells it what he needs (OsmanDialogue, world::sorceress_garden: stage 20, the
+# journal names the kidnapping). At the Lumbridge side of the toll gate it talks to the border guard
+# south of the gate (PrinceAliRescuePlugin's Talk-to and its getDestination tile,
+# BorderGuardDialogue: the gate found from that tile), asks where the money goes and turns the toll
+# down, then pays it at the gate (TollGateOptionPlugin's Pay-toll: 10 coins and the walk through the
+# gate). The rescue and the reward are prince_ali_rescue_jail.toml, which starts at stage 40.
 quest = "PRINCE_ALI_RESCUE"
 npc = 923
 at = [3301, 3165, 0]
 character = "princeali"
 inventory = [[0, 995, 20]]
-holds = [[995, 710]]
+holds = [[995, 10]]
 
 [[step]]
 press = "talk"
@@ -95,6 +93,9 @@ chatbox = 230
 journal = ["has been <col=8A0808>kidnapped"]
 
 [[step]]
+stage = 20
+
+[[step]]
 goto = [3267, 3227, 0]
 npc = 925
 
@@ -144,37 +145,3 @@ scenery = [35549, 3268, 3227, 4]
 message = "You quickly pay the 10 gold toll and go through the gates."
 reach = [3268, 3227]
 holds = [[995, 10]]
-
-[[step]]
-set = 60
-
-[[step]]
-goto = [3301, 3165, 0]
-npc = 923
-
-[[step]]
-press = "talk"
-expect = "You have the eternal gratitude of the Emir for"
-chatbox = 243
-
-[[step]]
-press = "next"
-reward = ["3 Quests Points", "700 Coins", "You have completed the Prince Ali Rescue Quest!"]
-
-[[step]]
-stage = 100
-
-[[step]]
-points = 3
-
-[[step]]
-close = true
-
-[[step]]
-goto = [3267, 3227, 0]
-
-[[step]]
-scenery = [35549, 3268, 3227, 4]
-message = "The guards let you through for free."
-reach = [3268, 3227]
-holds = [[995, 710]]

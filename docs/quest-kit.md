@@ -203,8 +203,10 @@ docs/prince-ali-rescue.md. The kit's replay host (oracle/content-kit/hosts.rs)
 stores a `/save:` attribute key without its prefix when the case declares
 quest stages, as the overlay Player (GameAttributes) does: Joe's saved
 `guard-drunk`. `live_quests/prince_ali_rescue.toml` starts the quest with
-Hassan, pays the toll, hears Osman, and finishes the quest from a `set` to 60.
-The free toll comes after that.
+Hassan, hears Osman and pays the toll; `live_quests/prince_ali_rescue_jail.toml`
+starts from a stage-40 save and plays Joe's beers, the rope on Lady Keli (the
+runner's `useon` step: an item used on the current NPC), the prison door, the
+prince's escape, the reward and the free toll.
 
 ## Rules for changes
 
@@ -222,7 +224,7 @@ The free toll comes after that.
   docs/prince-ali-rescue.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,prince_ali_rescue,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
