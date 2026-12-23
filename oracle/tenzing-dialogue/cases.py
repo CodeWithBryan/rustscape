@@ -37,6 +37,7 @@ def case(name, actions, sweep=None, stage=0, registered=True, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
+    out['bank'] = {'remove': out.pop('remove', True)}  # removeItem's answer
     out.setdefault('stackable', [995])
     out.setdefault('unstackable', [3105, 3107, 2309, 333, 3104])
     out['questClasses'] = [QUEST] if registered else []
@@ -100,5 +101,16 @@ def cases():
         for opt in [1, 2]:
             walk = start + C(2) + [O(opt)] + C(3)
             yield case(f'stage {stage}: lost topic {opt}', walk, 4, stage=stage, inventory=inv(map=1))
+    yield from refused()
     yield case('no npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], None)
     yield case('no npc at stage 20', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], None, stage=20)
+
+
+def refused():
+    """removeItem answering false."""
+    start = [REGISTER, TALK]
+    buy = start + C(2) + [O(1)] + C(2) + [O(1)] + C(1)
+    yield case('buy: removal refused', buy, len(buy) - 1, inventory=inv(coins=100), remove=False)
+    full = inv(spiked=1, bread=10, trout=10)
+    for at in [3, 4]:
+        yield case(f'stage 24: removal refused at {at}', start + C(at + 1), at + 1, stage=24, inventory=full, remove=False)

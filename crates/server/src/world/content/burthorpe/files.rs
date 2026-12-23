@@ -150,3 +150,33 @@ pub fn new_item<H: content::Host>(host: &mut H, id: i32, amount: Option<i32>) ->
         Some(amount) => crate::world::dialogue_dsl::Host::new_item_amount(host, id, amount),
     }
 }
+
+/// One `playerl(expression, message)` or `npcl(expression, message)` line.
+#[derive(Clone, Copy)]
+pub enum Line {
+    P(F, &'static str),
+    N(F, &'static str),
+}
+/// The line said in a DialogueFile.
+pub fn say<H: content::Host>(host: &mut H, this: &File<H>, line: Line) -> Result<()> {
+    match line {
+        Line::P(x, m) => playerl(host, this, x, m),
+        Line::N(x, m) => npcl(host, this, x, m),
+    }
+}
+/// The line said in a Kotlin DialoguePlugin.
+pub fn say_plugin<H: content::Host>(
+    host: &mut H,
+    this: &d::Plugin<H>,
+    line: Line,
+) -> Result<()> {
+    match line {
+        Line::P(x, m) => this.playerl(host, Some(x), Some(&text(m)))?,
+        Line::N(x, m) => this.npcl(host, Some(x), Some(&text(m)))?,
+    };
+    Ok(())
+}
+/// `Topic(text, stage)`: the ASKING expression.
+pub fn asking<H: d::Host>(message: &str, stage: i32) -> Topic<H> {
+    topic(F::Asking, message, stage)
+}
