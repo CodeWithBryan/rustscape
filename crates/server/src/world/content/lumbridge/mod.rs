@@ -27,4 +27,5 @@ pub mod ranged_tutor_dialogue;
 pub mod rune_mysteries;
 pub mod seth_groats_dialogue;
 pub mod tutors;
+pub mod warrior_dialogue;
 pub mod woodsman_tutor_dialogue;
