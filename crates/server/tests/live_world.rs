@@ -757,6 +757,11 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     };
     let saves = std::env::temp_dir().join(format!("rs09-live-world-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&saves);
+    // The Grand Exchange keeps its offers in the data directory's
+    // `grand_exchange_data_path` ("@data/eco"), which this world shares with
+    // every earlier run: the `grandexchange` scenario starts from an empty
+    // exchange, so the database of the last run goes.
+    let _ = std::fs::remove_file(data.join("data/eco/grandexchange.db"));
     let booted = Instant::now();
     let running = server::start(Options {
         data,

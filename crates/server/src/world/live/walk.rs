@@ -1467,7 +1467,6 @@ impl player_walk::Services for WalkHost<'_> {
                 return Err(player_walk::Error::Null);
             };
             let clerk = class == super::ge::PLUGIN_CLASS;
-            eprintln!("GEDEBUG destination {class} {direction:?} {at:?}");
             let step = match direction {
                 Some(D::East) => Some(if clerk { (-1, 0) } else { (1, 0) }),
                 Some(D::North) => Some((0, 1)),

@@ -666,8 +666,7 @@ impl Live {
         for request in pending {
             match request {
                 Pending::Input(p, kind, prompt, script) => {
-                    self.ge_prompt(&p, kind, &prompt, script)
-                        .map_err(service)?;
+                    self.ge_prompt(&p, kind, &prompt, script).map_err(service)?;
                 }
             }
         }
@@ -783,8 +782,12 @@ impl Live {
 
     /// GrandExchangePlugin.handle(player, node, option) and
     /// GENPCPlugin.handle: false when the option is not the plugin's.
-    pub fn ge_option(&mut self, p: &P, npc: Option<i32>, option: &str) -> std::result::Result<bool, String> {
-        eprintln!("GEDEBUG option {npc:?} {option}");
+    pub fn ge_option(
+        &mut self,
+        p: &P,
+        npc: Option<i32>,
+        option: &str,
+    ) -> std::result::Result<bool, String> {
         let option = option.to_lowercase();
         // GENPCPlugin's options (6528/6529/6533/6535 "talk-to", 6535
         // "bank", 6533 "collect").

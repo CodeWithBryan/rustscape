@@ -3,13 +3,16 @@
 //!
 //! `geseller` opens the exchange with a clerk's "Exchange" option, puts its
 //! runes up for sale at the guide price and confirms; `gebuyer` opens it
-//! too, searches for the runes (the GESetOfferItem packet), asks for ten at
-//! 5% over the guide price and confirms. The worker matches the two offers:
-//! the buyer collects ten runes, the seller collects the coins.
+//! too, searches for the runes (the GESetOfferItem packet), adds ten to the
+//! default quantity of one (eleven), raises the price 5% over the guide price
+//! and confirms. The worker matches the two offers: the buyer collects
+//! eleven runes, the seller collects the coins.
 use super::*;
 
 /// Nature rune.
 const RUNE: i32 = 561;
+/// The buyer's quantity: the offer's default one plus "+10" (164).
+const BOUGHT: i32 = 11;
 /// The clerk north of the desk (6528, at 3165,3491 facing north).
 const CLERK: i32 = 6528;
 
@@ -21,7 +24,7 @@ fn clerk(c: &Client) -> Option<i32> {
         .map(|(i, _)| *i as i32)
 }
 
-/// The clerk's "Exchange" (its second option), until 105 opens.
+/// The clerk's "Exchange" (its third option slot: 2 is empty), until 105 opens.
 async fn open_exchange(c: &mut Client) {
     c.until(Duration::from_secs(15), "the clerk", |c| clerk(c).is_some())
         .await;
@@ -30,7 +33,7 @@ async fn open_exchange(c: &mut Client) {
         c,
         "the exchange interface",
         clerk,
-        |index| npc_option(2, index),
+        |index| npc_option(3, index),
         |c| c.opened[opened..].iter().any(|(_, id)| *id == 105),
     )
     .await;
@@ -88,7 +91,7 @@ pub(super) async fn grand_exchange_scenario(
         .await;
     eprintln!("geseller: 100 nature runes on offer");
 
-    // The buyer: Exchange, buy slot 0, the item search, ten at +5%, confirm.
+    // The buyer: Exchange, buy slot 0, the item search, +10 (eleven), +5%, confirm.
     let (code, buyer) = Client::login(address, "gebuyer").await;
     assert_eq!(code, 2, "gebuyer's login");
     let mut buyer = buyer.unwrap();
@@ -119,7 +122,7 @@ pub(super) async fn grand_exchange_scenario(
         })
         .await;
     let offered = coins - inventory_amount(&buyer, 995);
-    eprintln!("gebuyer: {offered} coins offered for ten nature runes");
+    eprintln!("gebuyer: {offered} coins offered for eleven nature runes");
 
     // The buyer collects the runes and the change (slot 0's view, then the
     // two withdraw boxes).
@@ -129,15 +132,15 @@ pub(super) async fn grand_exchange_scenario(
     buyer.pump(Duration::from_millis(1300)).await;
     buyer.send(market(211)).await;
     buyer
-        .until(Duration::from_secs(10), "ten runes collected", |c| {
-            inventory_amount(c, RUNE) == 10
+        .until(Duration::from_secs(10), "eleven runes collected", |c| {
+            inventory_amount(c, RUNE) == BOUGHT
         })
         .await;
     buyer.pump(Duration::from_millis(1300)).await;
     let paid = coins - inventory_amount(&buyer, 995);
     assert!(paid > 0 && paid <= offered, "paid {paid} of {offered}");
 
-    // The seller collects the coins for ten runes.
+    // The seller collects the coins for eleven runes.
     seller.send(market(18)).await;
     seller.pump(Duration::from_millis(1300)).await;
     seller.send(market(209)).await;
@@ -150,7 +153,7 @@ pub(super) async fn grand_exchange_scenario(
         .await;
     let earned = inventory_amount(&seller, 995);
     eprintln!(
-        "grand exchange: gebuyer paid {paid} coins for ten nature runes, geseller collected {earned}"
+        "grand exchange: gebuyer paid {paid} coins for eleven nature runes, geseller collected {earned}"
     );
     assert_eq!(earned, paid, "the seller is paid what the buyer paid");
     seller.send(close_interface()).await;

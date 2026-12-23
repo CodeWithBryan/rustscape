@@ -471,9 +471,18 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             // `world.autostock_ge` into the world settings, never into the
             // constant, so it keeps its initial false.
             autostock: false,
+            // A relative path (Unix, see `portable`) is the world
+            // directory's, as the save path is.
             data_path: configuration.constants()["GRAND_EXCHANGE_DATA_PATH"]
                 .as_str()
-                .map(str::to_owned),
+                .map(|path| {
+                    let path = path.replace('\\', "/");
+                    if Path::new(&path).is_absolute() {
+                        path
+                    } else {
+                        format!("{}/{path}", slashes(&world_root))
+                    }
+                }),
             ..Default::default()
         },
         mta_shop_closed: Vec::new(),
@@ -648,7 +657,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // start leaves the GE off and is logged, as the original's startup
     // listener exception is.
     if let Err(e) = live.install_grand_exchange(enums.as_ref()) {
-        live.inner.log_line(format!("Error starting the Grand Exchange: {e}"));
+        live.inner
+            .log_line(format!("Error starting the Grand Exchange: {e}"));
     }
     live.install_training_room()?;
     live.install_familiar_dialogues()?;
