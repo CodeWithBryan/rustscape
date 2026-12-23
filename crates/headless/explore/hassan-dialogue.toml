@@ -1,0 +1,32 @@
+# Hassan (HassanDialogue, docs/prince-ali-rescue.md) in the Al Kharid palace. The dialogue reads
+# Prince Ali Rescue's stage (quest index 24): the three topics and the start (0), the reminder
+# (10), the reward not yet paid (20 to 50), the finish (60) and after the quest (100).
+[[target]]
+npc = 923
+label = "not started"
+reach = ["I need the services of someone yes. If you are", "The chancellor hands you some water."]
+
+[[target]]
+npc = 923
+label = "stage 10"
+quests = [[24, 10]]
+reach = ["Have you found the spymaster, Osman, yet? You"]
+
+[[target]]
+npc = 923
+label = "stage 30"
+quests = [[24, 30]]
+reach = ["I understand the Spymaster has hired you. I will pay"]
+
+[[target]]
+npc = 923
+label = "stage 60"
+quests = [[24, 60]]
+reach = ["You have the eternal gratitude of the Emir for"]
+gains = [[995, 700]]
+
+[[target]]
+npc = 923
+label = "complete"
+quests = [[24, 100]]
+reach = ["You are a friend of the town of Al-Kharid. If we have"]

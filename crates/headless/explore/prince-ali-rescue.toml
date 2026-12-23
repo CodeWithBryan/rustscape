@@ -1,0 +1,22 @@
+# Prince Ali Rescue's native dialogues (world::prince_ali_rescue, docs/prince-ali-rescue.md): the
+# border guard (BorderGuardDialogue, 925) talked to from the Lumbridge side of the toll gate before
+# and after the quest (quest index 24), and Lady Keli (LadyKeliDialogue, 919) before the quest.
+# Prince Ali (920) has no target: he is behind the prison door, which needs Lady Keli tied up.
+[[target]]
+npc = 925
+at = [3267, 3227, 0]
+label = "border guard, not started, 20 coins"
+inventory = [[0, 995, 20]]
+reach = ["Can I come through this gate?", "You must pay a toll of 10 gold coins to pass.", "The money goes to the city of Al-Kharid."]
+
+[[target]]
+npc = 925
+at = [3267, 3227, 0]
+label = "border guard, complete"
+quests = [[24, 100]]
+reach = ["You may pass for free, you are a friend of Al-Kharid."]
+
+[[target]]
+npc = 919
+label = "Lady Keli, not started"
+reach = ["Are you the famous Lady Keli? Leader of the toughest", "I am Keli, you have heard of me then?"]

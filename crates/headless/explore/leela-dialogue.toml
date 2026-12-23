@@ -1,0 +1,31 @@
+# Leela (LeelaDialogue, docs/prince-ali-rescue.md) near Draynor Village. The dialogue reads Prince
+# Ali Rescue's stage (quest index 24): nothing to do (0), the plan (20), the key handed over (30),
+# the guard (40 and 50) and after the rescue (60 and 100).
+[[target]]
+npc = 915
+label = "not started"
+reach = ["Hi!"]
+
+[[target]]
+npc = 915
+label = "stage 20"
+quests = [[24, 20]]
+reach = ["I am here to help you free the prince."]
+
+[[target]]
+npc = 915
+label = "stage 30"
+quests = [[24, 30]]
+reach = ["My father sent this key for you."]
+
+[[target]]
+npc = 915
+label = "stage 40"
+quests = [[24, 40]]
+reach = ["would think it will take at least 3 beers to do it well."]
+
+[[target]]
+npc = 915
+label = "complete"
+quests = [[24, 100]]
+reach = ["Thank you, Al-Kharid will forever owe you for your"]
