@@ -35,7 +35,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle and
 DruidicRitual over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 8,085 cases: 155 designed and 7,930 injected failures
+(fixtures/quests) has 13,019 cases: 193 designed and 12,826 injected failures
 (every recorded call of a marked operation fails once in turn). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
@@ -73,7 +73,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Death Plateau). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -175,7 +175,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 8,085 cases (155 designed, 7,930 injected failures).
+  Preserve the 13,019 cases (193 designed, 12,826 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

@@ -58,9 +58,10 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(HaroldDialogue)
 }
 
+/// A named refusal (docs/death-plateau.md "Not ported").
 fn refuse<T>(what: &str) -> Result<T> {
-    Err(d::Error::Binding(format!(
-        "not ported: Harold's {what} (docs/death-plateau.md)"
+    Err(content::refused(&format!(
+        "HaroldDialogue/HaroldDialogueFile: the {what}"
     )))
 }
 const GIVE_ALE: &str = "You give Harold an Asgarnian Ale.";

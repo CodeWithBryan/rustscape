@@ -218,10 +218,9 @@ impl<H: content::Host> PluginBody<H> for DenulthDialogue {
             quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
             1..=99
         ) {
-            return Err(d::Error::Binding(
-                "not ported: Troll Stronghold's DenulthDialogueFile \
-                 (content.region.asgarnia.burthorpe.quest.trollstronghold)"
-                    .into(),
+            return Err(content::refused(
+                "content.region.asgarnia.burthorpe.quest.trollstronghold.DenulthDialogueFile \
+                 (Troll Stronghold is not ported)",
             ));
         }
         let p = this.player().ok_or(d::Error::Null)?;

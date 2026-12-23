@@ -257,10 +257,9 @@ impl<H: content::Host> PluginBody<H> for DunstanDialogue {
             quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
             1..=99
         ) {
-            return Err(d::Error::Binding(
-                "not ported: Troll Stronghold's DunstanDialogueFile \
-                 (content.region.asgarnia.burthorpe.quest.trollstronghold)"
-                    .into(),
+            return Err(content::refused(
+                "content.region.asgarnia.burthorpe.quest.trollstronghold.DunstanDialogueFile \
+                 (Troll Stronghold is not ported)",
             ));
         }
         let p = this.player().ok_or(d::Error::Null)?;

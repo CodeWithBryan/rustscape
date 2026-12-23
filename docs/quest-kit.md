@@ -162,6 +162,20 @@ port, `cauldron-of-thunder-listener`, 32 cases): docs/druidic-ritual.md.
 Herblore lesson and cleans a herb after it. The quest's close event queues a
 script; the quest host's `queue_script` (docs/quests.md) carries it.
 
+## 8. Death Plateau (partial)
+
+`DeathPlateau` in the quests corpus, and the dialogues of Denulth, Eohric,
+Harold (part), Saba, Tenzing, Dunstan and the Burthorpe villagers, each over
+the overlay with its own corpus: docs/death-plateau.md. The overlay gained
+the original ContentAPI dialogue helpers (`sendItemDialogue`,
+`sendDoubleItemDialogue`, `sendDialogue`, `sendPlayerDialogue`,
+`setInterfaceText`, `location`), a recording `runTask` (no native
+counterpart: Harold's steps that need it refuse by name) and
+`NPC.isWalks`/`setWalks`; `quests::Host` gained `api_add_item_or_drop`. The
+dice game, DeathPlateauInteractionListener and SecretWayLocation are not
+ported. `live_quests/death_plateau.toml` plays the ported stages and `set`s
+past the rest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -171,10 +185,11 @@ script; the quest host's `queue_script` (docs/quests.md) carries it.
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
-  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md), the kit
+  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Death
+  Plateau's seven, docs/death-plateau.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
