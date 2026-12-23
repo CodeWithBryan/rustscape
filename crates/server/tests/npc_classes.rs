@@ -862,6 +862,15 @@ impl Host for World {
         self.emit("questStarted", vec![json!(quest), k])?;
         Ok(self.answer_bool("questStarted", false))
     }
+    fn quest_stage(&mut self, player: &N, quest: &str) -> Result<i32> {
+        let k = self.raw_key(*player);
+        self.emit("questStage", vec![json!(quest), k])?;
+        Ok(self.answer_int("questStage", 0))
+    }
+    fn quest_set_stage(&mut self, player: &N, quest: &str, stage: i32) -> Result<()> {
+        let k = self.raw_key(*player);
+        self.emit("questSetStage", vec![json!(quest), k, json!(stage)])
+    }
     fn get_diary(&mut self, player: &N, diary: Diary) -> Result<bool> {
         let k = self.raw_key(*player);
         self.emit("getDiary", vec![k, json!(diary.name())])?;
@@ -1291,14 +1300,18 @@ fn every_case_replays() {
 }
 
 /// `register_scanned` over the start-up manifest registers what the oracle's
-/// scan-order case registers, in the same order, and the registry holds the
-/// same class for every id.
+/// scan-order cases register, in the same order, and the registry holds the
+/// same class for every id: "scan order" (the classes before the Priest in
+/// Peril ones) and "scan order with the quest classes" (all of them).
 #[test]
 fn scanned_registration_matches_the_scan_order_case() {
-    let case = cases()
-        .into_iter()
-        .find(|c| c["name"] == "scan order")
-        .unwrap();
+    let quest = |p: Plugin| matches!(p, Plugin::Npc(Class::TempleGuardian | Class::MonkOfZamorak));
+    scanned_registration_matches("scan order", 15, |p| !quest(p));
+    scanned_registration_matches("scan order with the quest classes", 17, |_| true);
+}
+
+fn scanned_registration_matches(name: &str, count: usize, accept: impl Fn(Plugin) -> bool) {
+    let case = cases().into_iter().find(|c| c["name"] == name).unwrap();
     let mut expected_events = Vec::new();
     let mut for_id = Vec::new();
     for (op, step) in case["ops"]
@@ -1322,8 +1335,8 @@ fn scanned_registration_matches_the_scan_order_case() {
     }
     let mut w = World::new(&case);
     let mut registry: Registry<Class, N> = Registry::default();
-    let done = listeners::register_scanned(&mut w, &mut registry, |_| true).unwrap();
-    assert_eq!(done.len(), 15);
+    let done = listeners::register_scanned(&mut w, &mut registry, accept).unwrap();
+    assert_eq!(done.len(), count);
     // Labels number objects in the order they are first shown; compare
     // without the numbers for the prototypes the scan never labels.
     let strip = |e: &Json| -> Json {
@@ -1405,5 +1418,5 @@ fn native_registrar_installs_the_functions() {
     assert_eq!(native.npc_handlers[0].0, 598);
     assert_eq!(native.npc_handlers[0].1, "option:hair-cut");
     assert_eq!(classes.for_id(520).unwrap().0, Class::Shop);
-    assert_eq!(classes.len(), 339);
+    assert_eq!(classes.len(), 341);
 }

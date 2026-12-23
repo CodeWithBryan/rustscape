@@ -2,7 +2,8 @@
 
 Compiled unchanged: AbstractNPC and IdleAbstractNPC (core/game/node/entity/npc), the generic NPC classes ShopNPC,
 BankerNPC (with its listeners, destination override and companion), CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC,
-HighwayManNPC, IceGiantNPC, DarkWizardNPC and InfernalMageNPC (content/global/skill/slayer), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
+HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC (content/global/skill/slayer), TempleGuardianNPC and
+MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
 gnome cooking job table (GnomeCookingJob, GnomeCookingConstants), with the unchanged OptionHandler, Plugin, IntType,
 core.api.Container and Direction. The members named in `markers` are original text inserted into the adapters of
 adapters.py at generation time (NPC.create, the Skills ids, BankBoothListener.BANK_BOOTHS, the BarcrawlType constants'
@@ -53,6 +54,8 @@ UNCHANGED = [
     H + 'IceGiantNPC.java',
     H + 'DarkWizardNPC.java',
     'content/global/skill/slayer/InfernalMageNPC.java',
+    'content/region/misthalin/quest/priestinperil/TempleGuardianNPC.java',
+    'content/region/misthalin/quest/priestinperil/MonkOfZamorakNPC.java',
     H + 'NPCDisturbPlugin.java',
     H + 'HairCutPlugin.java',
     'content/minigame/gnomecooking/GnomeCookingJob.kt',
