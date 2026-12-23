@@ -5,8 +5,8 @@
 //! player. The warrior in the swamp starts it (`warrior_dialogue`), Shamus
 //! the leprechaun (`shamus_dialogue`, found by `shamus_tree_listener`) sends
 //! the player to Entrana (stage 20), the Tree Spirit's death sets 21
-//! (`world::npc_classes`, `Class::TreeSpirit`), and the shed door in the
-//! swamp finishes it (`lost_city_listeners`).
+//! (`tree_spirit_npc`), and the shed door in the swamp finishes it
+//! (`lost_city_listeners`).
 //!
 //! Replayed against the quests corpus (fixtures/quests), which compiles the
 //! unchanged class over the framework's recording adapters.

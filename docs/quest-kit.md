@@ -117,6 +117,17 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `SceneryRef`). These changed the provenance (only) of the earlier quest
   corpora.
 
+- for Lost City (Shamus, his tree and the cave monk): static-NPC members on
+  the overlay `NPC` (`NPC(id, Location)`, unrecorded, and `init`,
+  `setWalks`, `isWalks`, `setInvisible`, `isInvisible`, `getProperties`,
+  `getDialoguePlayer`, recorded with the NPC's id; the flags per case from
+  the case's statics), an overlay `Properties` (`getSpawnLocation`, a
+  compile-only `getTeleportLocation`) and `Skills.getPrayerPoints` and
+  `decrementPrayerPoints`. The content kit gained the stand-ins
+  `SkillingTool.getHatchet` (the case's `hatchet`) and a recording
+  `ShamusTreeListener` (`disappearShamus`) for ShamusDialogue. These changed
+  the provenance (only) of the earlier quest corpora.
+
 No new kit op was needed for the earlier ports: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
 `quest_kit`) runs the native quest framework over the recording host with the
@@ -191,6 +202,16 @@ definitions and the scenery InteractPlugin reaches it through
 `SceneryPlugin::Content`. `live_quests/priest_in_peril.toml` plays from King
 Roald to the essence count (the dog fight is `set`).
 
+## 9. Lost City
+
+`WarriorDialogue` (`warrior-dialogue`, 513 cases), `ShamusDialogue`
+(`shamus-dialogue`, 244), `ShamusTreeListener` (`shamus-tree-listener`, 104)
+and `CaveMonk` (`cave-monk`, 529) over the overlay, `LostCityListeners` and
+`TreeSpiritNPC` in their own `lost-city` oracle (53), and `LostCity` in the
+quests corpus: docs/lost-city.md. `live_quests/lost_city.toml` plays from the
+warrior to Zanaris (the Tree Spirit fight is `set`); it added the runner's
+`equipment` key.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -202,10 +223,12 @@ Roald to the essence count (the dog fight is `set`).
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
   `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Priest in
   Peril's `door-peril-dialogue`, `drezel-dialogue`, `drezel-monument-dialogue`
-  and `priest-in-peril-use-listener`, docs/priest-in-peril.md), the kit
+  and `priest-in-peril-use-listener`, docs/priest-in-peril.md; Lost City's
+  `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
+  `cave-monk`, docs/lost-city.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,lost_city,priest_in_peril,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

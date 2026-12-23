@@ -1,0 +1,16 @@
+# The cave monk by the ladder down to the Entrana dungeon (CaveMonk,
+# docs/lost-city.md). The dialogue reads Lost City's stage (quest index 83):
+# "None of your business." before the quest (0) and at 10, and the warning,
+# the choice and the way down (or the prayer drained) from 20.
+[[target]]
+npc = 656
+at = [2822, 3374, 0]
+label = "stage 0"
+reach = ["None of your business."]
+
+[[target]]
+npc = 656
+at = [2822, 3374, 0]
+label = "stage 20"
+quests = [[83, 20]]
+reach = ["I don't think I'm strong enough to enter then.", "Well that is a risk I will have to take."]
