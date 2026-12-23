@@ -25351,6 +25351,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "at",
             "character",
             "inventory",
+            "equipment",
             "stages",
             "items",
             "holds",
@@ -25564,7 +25565,19 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     })
                     .collect()
             });
+    let equipment: Vec<Vec<i32>> = stacks("equipment");
     let edit = move |save: &mut Value| {
+        if !equipment.is_empty() {
+            save["core_data"]["equipment"] = Value::Array(
+                equipment
+                    .iter()
+                    .map(|e| {
+                        serde_json::json!({"slot": e[0].to_string(), "id": e[1].to_string(),
+                            "amount": e[2].to_string(), "charge": "1000"})
+                    })
+                    .collect(),
+            );
+        }
         if !stages.is_empty() {
             save["quests"]["questStages"] = Value::Array(
                 stages

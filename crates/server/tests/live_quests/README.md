@@ -14,6 +14,7 @@ npc = 278                    # the NPC the dialogue steps talk to (in view of `a
 at = [3208, 3213, 0]         # where the character logs in
 character = "cookquest"      # optional, at most 12 characters; default: the file name
 inventory = [[0, 1927, 1]]   # optional: [slot, id, amount] stacks in the save
+equipment = [[3, 772, 1]]    # optional: [slot, id, amount] worn stacks in the save
 stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
 items = 0                    # optional: the inventory's stack count after the steps
 holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
