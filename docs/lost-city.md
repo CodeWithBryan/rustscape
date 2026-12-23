@@ -98,7 +98,7 @@ The dialogue and listener kits' services, plus:
 - `shamus-tree-listener` (`suite::content_listeners::lumbridge::shamus_tree_listener`): 104 cases, 12 designed and
   92 injected failures.
 - `cave-monk` (`suite::content_dialogues::entrana::cave_monk`): 529 cases, 25 designed and 504 injected failures.
-- `lost-city` (`cargo xtask lost-city-oracle --check`, replayed by `crates/server/tests/lost_city.rs`): 53 cases.
+- `lost-city` (`cargo xtask lost-city-oracle --check`, replayed by `suite::lost_city::` (crates/server/tests/lost_city.rs)): 53 cases.
   LostCityListeners and TreeSpiritNPC compiled unchanged over a recording world (oracle/lost-city/adapters): the
   registrations, the door from inside and outside at every stage band, with and without the staff, teleblocked,
   the door's pulse, the knife at and below Crafting 31 and its task, the spirit's ticks and its deaths.
@@ -116,7 +116,7 @@ fight is the `lost-city` corpus's), and opens the shed door from outside: the sh
 ## Rules for changes
 
 - Run `suite::content_dialogues::lumbridge::`, `suite::content_dialogues::entrana::`,
-  `suite::content_listeners::lumbridge::shamus_tree_listener`, `--test lost_city`, `suite::quests::` and the oracles
+  `suite::content_listeners::lumbridge::shamus_tree_listener`, `suite::lost_city::`, `suite::quests::` and the oracles
   `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener`, `cave-monk`, `lost-city` and `quests` with
   `--check`, the explorer (`RS09_EXPLORE=warrior-dialogue,cave-monk`) and the live_world `lost_city` scenario.
   Preserve the 513, 244, 104, 529 and 53 cases.
