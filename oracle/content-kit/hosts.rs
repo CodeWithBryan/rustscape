@@ -219,7 +219,13 @@ impl content::Services for Model {
     fn put_attribute(&mut self, _: &NodeHandle, key: &str, value: Attr) -> Result<()> {
         let value = attr_json(&value);
         self.emit("setAttribute", vec![json!(0), json!(key), value.clone()])?;
-        self.store_attribute(key, Some(value));
+        // The quest kit's overlay Player (a case with questStages) stores a
+        // "/save:" key without its prefix, as GameAttributes does.
+        let stored = match key.strip_prefix("/save:") {
+            Some(bare) if self.source.get("questStages").is_some() => bare,
+            _ => key,
+        };
+        self.store_attribute(stored, Some(value));
         Ok(())
     }
     fn remove_attribute_key(&mut self, _: &NodeHandle, key: &str) -> Result<()> {
@@ -1261,6 +1267,38 @@ mod quest_kit {
             self.emit("groundCreatePlayer", args)?;
             Ok(false)
         }
+        /// The kit's ClassScanner stand-in records `definePlugin` with the
+        /// plugin's class name.
+        fn define_plugin(&mut self, class: &str) -> Result<()> {
+            self.emit("definePlugin", vec![json!(class)])
+        }
+        fn item_zoom_amount(
+            &mut self,
+            _: Player,
+            _: i32,
+            _: i32,
+            _: i32,
+            _: i32,
+            _: i32,
+        ) -> Result<()> {
+            Err(Error::Binding(
+                "the quest overlay has no five-argument sendItemZoomOnInterface".into(),
+            ))
+        }
+        /// The overlay Container's `add(item)` of a new Item.
+        fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
+        }
+        /// The overlay's `GroundItemManager.create(item, player)`.
+        fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            self.emit(
+                "groundCreatePlayer",
+                vec![json!(id), json!(amount), json!(0)],
+            )
+        }
         fn open_info_bars(&mut self, _: Player) -> Result<()> {
             let node = self.node();
             d::Host::manager(self.m, &node).map_err(lift)?;
@@ -1292,13 +1330,6 @@ mod quest_kit {
             self.emit("gameRemoveAttribute", vec![json!(0), json!(key)])?;
             self.m.remove_attr(key);
             Ok(())
-        }
-        /// The overlay Container's `add(item)` of a new Item.
-        fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
-            let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
-            let node = self.node();
-            let inventory = super::Container::Inventory;
-            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
         }
         /// `GroundItemManager.create(new Item(id, amount),
         /// player.getLocation(), player)`: "newItem", "location", then

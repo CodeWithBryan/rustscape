@@ -79,10 +79,14 @@ public class Container {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
         return oracle.Support.room();
     }
-    // add(item): add(item, true, -1), answered by the case's "room"; nothing is dropped.
+    // add(item): add(item, true, -1) (PriestInPeril's and PrinceAliRescue's rewards), answered by the case's "room";
+    // nothing is dropped. containsItem is the original body.
     public boolean add(core.game.node.item.Item item) {
         oracle.Support.emit("inventory_add_item", item.getId(), item.getAmount());
         return oracle.Support.room();
+    }
+    public boolean containsItem(core.game.node.item.Item item) {
+        return contains(item.getId(), item.getAmount());
     }
 }
 '''
@@ -106,8 +110,13 @@ public class GameAttributes {
 ADAPTERS['core/game/node/item/GroundItemManager.java'] = '''package core.game.node.item;
 import core.game.node.entity.player.Player;
 import core.game.world.map.Location;
-// create(item, location, player) is recorded with the item, the location and nothing else (the player is the case's).
+// create(item, player) (PrinceAliRescue) is recorded with the item; create(item, location, player) (PriestInPeril)
+// with the item, the location and nothing else (the player is the case's). The ground item itself is not modelled.
 public class GroundItemManager {
+    public static Object create(Item item, Player player) {
+        oracle.Support.emit("ground_create", item.getId(), item.getAmount());
+        return null;
+    }
     public static Object create(Item item, Location location, Player player) {
         oracle.Support.emit("ground_create", item.getId(), item.getAmount(), java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
         return null;
@@ -145,6 +154,7 @@ public class PacketDispatch {
     public void sendMessage(String message) { oracle.Support.emit("packet_message", message); }
     public void sendRunScript(int id, String string, Object... objects) { oracle.Support.emit("run_script", id, string, Arrays.asList(objects)); }
     public void sendItemZoomOnInterface(int itemId, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom", itemId, zoom, interfaceId, childId); }
+    public void sendItemZoomOnInterface(int itemId, int amount, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom_amount", itemId, amount, zoom, interfaceId, childId); }
 }
 '''
 
@@ -213,6 +223,52 @@ public class NPC extends core.game.node.entity.Entity {
         return new NPC(id);
     }
     public int getId() { return id; }
+}
+'''
+
+ADAPTERS['core/plugin/ClassScanner.java'] = '''package core.plugin;
+// definePlugins' loop is the original's; each definePlugin (a registration) is recorded with the plugin's class.
+public final class ClassScanner {
+    public static void definePlugins(Plugin<?>... plugins) {
+        int pluginsLength = plugins.length;
+        for (int i = 0; i < pluginsLength; i++) {
+            Plugin<?> p = plugins[i];
+            definePlugin(p);
+        }
+    }
+    public static void definePlugin(Plugin<?> plugin) { oracle.Support.emit("define_plugin", plugin.getClass().getName()); }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/LadyKeliDialogue.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class LadyKeliDialogue implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/LadyKeliNPC.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class LadyKeliNPC implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/PrinceAliRescuePlugin.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class PrinceAliRescuePlugin implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/WigDyePlugin.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class WigDyePlugin implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
 }
 '''
 

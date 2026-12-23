@@ -117,6 +117,9 @@ pub enum SceneryPlugin {
     /// SorceressGardenObject and SorceressApprenticePlugin
     /// (super::items::sorceress_garden).
     Garden(super::items::sorceress_garden::GardenPlugin),
+    /// TollGateOptionPlugin and PrinceAliRescuePlugin
+    /// (super::items::prince_ali_rescue).
+    PrinceAli(crate::world::prince_ali_rescue::Class),
     /// DoorManagingPlugin (super::items::doors).
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
@@ -209,6 +212,7 @@ impl SceneryPlugin {
             Self::RoguesDen => crate::world::rogues_den::CLASS,
             Self::AncientCavern => crate::world::ancient_cavern::HANDLER_CLASS,
             Self::Garden(plugin) => plugin.class(),
+            Self::PrinceAli(class) => class.class(),
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
@@ -264,6 +268,7 @@ impl SceneryPlugin {
             | Self::RoguesDen
             | Self::AncientCavern
             | Self::Garden(_)
+            | Self::PrinceAli(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -323,6 +328,7 @@ impl SceneryPlugin {
             | Self::RoguesDen
             | Self::AncientCavern
             | Self::Garden(_)
+            | Self::PrinceAli(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -382,6 +388,7 @@ impl SceneryPlugin {
             | Self::RoguesDen
             | Self::AncientCavern
             | Self::Garden(_)
+            | Self::PrinceAli(_)
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -477,6 +484,9 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::items::sorceress_garden::GardenPlugin>() {
             return Ok(SceneryPlugin::Garden(*plugin));
+        }
+        if let Some(plugin) = handler.value::<super::items::prince_ali_rescue::ParPlugin>() {
+            return Ok(SceneryPlugin::PrinceAli(plugin.0));
         }
         if handler
             .value::<super::items::rogues_den::DenPlugin>()

@@ -5,6 +5,7 @@
 //! the generator wrote (world/quests/table.rs) are compared with the ones the
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
+use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
@@ -332,6 +333,34 @@ impl Host for World {
     fn open_info_bars(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["open_info_bars"]))
     }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["define_plugin", class]))
+    }
+    fn item_zoom_amount(
+        &mut self,
+        _: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "item_zoom_amount",
+            item,
+            amount,
+            zoom,
+            interface,
+            child
+        ]))
+    }
+    fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add_item", id, amount]))?;
+        Ok(self.acting()["room"].as_bool().unwrap_or(true))
+    }
+    fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["ground_create", id, amount]))
+    }
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()> {
         // rewardXP's original body: player.skills.addExperience.
         self.add_experience(player, skill, amount)
@@ -345,10 +374,6 @@ impl Host for World {
     }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
-    }
-    fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
-        self.emit(json!(["inventory_add_item", id, amount]))?;
-        Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
     fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         let at = druidic_ritual::ScriptHost::location(self)?;
@@ -418,6 +443,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "priest" {
         return Arc::new(PriestInPeril::default());
+    }
+    if spec["kind"] == "prince" {
+        return Arc::new(PrinceAliRescue::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -660,7 +688,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 11092);
+    assert_eq!(provenance["caseCount"], 14430);
 }
 
 #[test]

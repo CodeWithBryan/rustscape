@@ -539,6 +539,27 @@ pub trait Host {
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()>;
     /// `player.getInterfaceManager().closeChatbox()`.
     fn close_chatbox(&mut self, player: Player) -> Result<()>;
+    /// `ClassScanner.definePlugin(plugin)` of a quest class's `newInstance`
+    /// (`definePlugins(...)` calls it for each in turn), by the plugin's
+    /// class name.
+    fn define_plugin(&mut self, class: &str) -> Result<()>;
+    /// `player.getPacketDispatch().sendItemZoomOnInterface(item, amount,
+    /// zoom, interface, child)` (the five-argument form).
+    fn item_zoom_amount(
+        &mut self,
+        player: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()>;
+    /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
+    /// -1)`, nothing dropped.
+    fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `GroundItemManager.create(new Item(id, amount), player)`: the item
+    /// dropped for the player where they stand.
+    fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).
@@ -546,9 +567,6 @@ pub trait Host {
     /// `player.getGameAttributes().removeAttribute(key)`: the attribute and
     /// its saved mark removed, without Entity's AttributeRemoveEvent.
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
-    /// `player.getInventory().add(item)`: `add(item, true, -1)`, false when
-    /// it does not fit (nothing dropped).
-    fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
     /// player)`: the item made, the location read, the item dropped there
     /// for the player.

@@ -25,6 +25,7 @@ use super::{
     inner::{Inner, SkillsContext, placeholder_skills},
 };
 use crate::player::persisted::quests::Repository;
+use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
@@ -42,7 +43,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 5] = [
+pub const PORTED: [(&str, MakeQuest); 6] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -53,6 +54,9 @@ pub const PORTED: [(&str, MakeQuest); 5] = [
         priest_in_peril::CLASS,
         || Arc::new(PriestInPeril::default()),
     ),
+    (prince_ali_rescue::CLASS, || {
+        Arc::new(PrinceAliRescue::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -464,6 +468,26 @@ impl quests::Host for QuestHost<'_> {
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))
     }
+    fn define_plugin(&mut self, _: &str) -> Result<()> {
+        // ClassScanner.definePlugin of a quest class's newInstance: the live
+        // world registers the defined classes it ports when the class scan
+        // reaches the quest (`content::DEFINED_BY`, `Live::install_ported`;
+        // the others stay unregistered, as every unported plugin is).
+        Ok(())
+    }
+    fn item_zoom_amount(
+        &mut self,
+        player: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        // DisplayModel's ITEM value: the amount when above 0, else the zoom.
+        let value = if amount > 0 { amount } else { zoom };
+        self.item_zoom(player, item, value, interface, child)
+    }
     fn game_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
         let p = self.p(player)?;
         self.inner
@@ -500,6 +524,16 @@ impl quests::Host for QuestHost<'_> {
             .map_err(binding)?;
         inner.drain(&p);
         Ok(added)
+    }
+    fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        // The quest host holds the world's Inner only; the ground item
+        // manager is the walk state's.
+        let why = format!(
+            "not ported in the live world: GroundItemManager.create({id} x{amount}, player) \
+             from a quest class (a full inventory)"
+        );
+        self.inner.log_line(format!("Refused: {why}"));
+        Err(Error::Binding(why))
     }
     fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         // The quest host holds the world's Inner only; the ground item

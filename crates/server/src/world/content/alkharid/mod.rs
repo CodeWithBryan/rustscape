@@ -4,3 +4,6 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 pub mod ellis_dialogue;
+pub mod hassan_dialogue;
+pub mod par;
+pub mod prince_ali_rescue;

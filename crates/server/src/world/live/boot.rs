@@ -752,6 +752,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_ancient_cavern()?;
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
+    live.install_prince_ali_rescue()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).
     live.install_bogrog()?;
     live.install_gnome_restaurant()?;

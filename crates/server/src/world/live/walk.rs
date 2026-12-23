@@ -1326,6 +1326,9 @@ impl player_walk::Services for WalkHost<'_> {
                 // SorceressGardenObject and SorceressApprenticePlugin have no
                 // getDestination override.
                 super::scenery::SceneryPlugin::Garden(_) => return Ok(None),
+                // TollGateOptionPlugin has no getDestination override;
+                // PrinceAliRescuePlugin's answers null for a scenery.
+                super::scenery::SceneryPlugin::PrinceAli(_) => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.
@@ -1457,6 +1460,25 @@ impl player_walk::Services for WalkHost<'_> {
             && self.players.contains_key(&target)
         {
             return Ok(None);
+        }
+        // PrinceAliRescuePlugin.getDestination of an NPC (the border guard's
+        // "talk-to", super::items::prince_ali_rescue): the gate-side tile of
+        // the guard's own tile, null on any other tile.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::content_npc_handler_class(&handler)
+                == Some(crate::world::prince_ali_rescue::PLUGIN_CLASS)
+        {
+            let at = state
+                .node_location(target)?
+                .ok_or(player_walk::Error::Null)?
+                .coordinates();
+            return Ok(crate::world::prince_ali_rescue::GUARD_DESTINATIONS
+                .iter()
+                .find(|(guard, _)| *guard == at)
+                .map(|(_, [x, y, z])| Location::new(*x, *y, *z)));
         }
         // GrandExchangePlugin.getDestination and GENPCPlugin.getDestination
         // of an NPC (super::ge): the tile beside the NPC by its direction.

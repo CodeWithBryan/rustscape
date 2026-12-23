@@ -191,6 +191,23 @@ definitions and the scenery InteractPlugin reaches it through
 `SceneryPlugin::Content`. `live_quests/priest_in_peril.toml` plays from King
 Roald to the essence count (the dog fight is `set`).
 
+## 9. Prince Ali Rescue
+
+`HassanDialogue`, `LeelaDialogue` and `JoeGuardDialogue` (`hassan-dialogue`,
+369 cases; `leela-dialogue`, 725; `joe-guard-dialogue`, 291) over the overlay,
+and `PrinceAliRescue` in the quests corpus. The content outside the quest
+class (the toll gates, the border guard, Lady Keli, Prince Ali, Aggie, the
+wig dye and the rope) is a native library with its own corpus
+(`prince-ali-rescue`, 1,663 cases), and OsmanDialogue is world::sorceress_garden's:
+docs/prince-ali-rescue.md. The kit's replay host (oracle/content-kit/hosts.rs)
+stores a `/save:` attribute key without its prefix when the case declares
+quest stages, as the overlay Player (GameAttributes) does: Joe's saved
+`guard-drunk`. `live_quests/prince_ali_rescue.toml` starts the quest with
+Hassan, hears Osman and pays the toll; `live_quests/prince_ali_rescue_jail.toml`
+starts from a stage-40 save and plays Joe's beers, the rope on Lady Keli (the
+runner's `useon` step: an item used on the current NPC), the prison door, the
+prince's escape, the reward and the free toll.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -202,10 +219,12 @@ Roald to the essence count (the dog fight is `set`).
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
   `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Priest in
   Peril's `door-peril-dialogue`, `drezel-dialogue`, `drezel-monument-dialogue`
-  and `priest-in-peril-use-listener`, docs/priest-in-peril.md), the kit
+  and `priest-in-peril-use-listener`, docs/priest-in-peril.md; Prince
+  Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
+  docs/prince-ali-rescue.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
