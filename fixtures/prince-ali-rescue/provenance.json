@@ -6,7 +6,7 @@
   },
   "fixtureSha256": "ddeab7afd9256571046c54ead00ca27d188c8a5846326529d7cc97183f991fbc",
   "format": 1,
-  "javaVersion": "openjdk version \"21.0.13.1\" 2026-11-17",
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
   "jvmFlags": [
     "-Xmx512m",
     "-Dfile.encoding=UTF-8",
