@@ -79,6 +79,10 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.shop_button(&callback, player, button) {
             return result;
         }
+        // StockMarket's on(105) and on(107) (super::ge).
+        if let Some(result) = self.live.ge_button(&callback, player, button) {
+            return result;
+        }
         // SummoningTabListener's on(662) (super::familiars).
         if callback.value::<super::familiars::TabButtons>().is_some() {
             return self
@@ -268,6 +272,13 @@ impl interface_packets::Context for Buttons<'_> {
         c: &Handle,
         b: Button,
     ) -> interfaces::Result<bool> {
+        // GrandExchangeInterface on 109, 389, 642, 644 and 645 (super::ge).
+        if plugin
+            .value::<crate::world::grand_exchange::InterfacePlugin>()
+            .is_some()
+        {
+            return self.live.ge_plugin_button(p, c, b);
+        }
         // TradeInterfacePlugin on 334, 335 and 336 (super::trading).
         if plugin.value::<crate::world::trade::TradePlugin>().is_some() {
             return self.live.trade_button(p, c, b).map_err(ui);

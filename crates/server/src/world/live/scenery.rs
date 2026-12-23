@@ -157,6 +157,8 @@ pub enum SceneryPlugin {
     Mta,
     /// PortsObjectPlugin (super::items::ships).
     Ports,
+    /// GrandExchangePlugin on the booth (super::ge).
+    GrandExchange,
     /// ObeliskOptionPlugin (super::items::summoning).
     Obelisk,
     /// SummoningTrainingRoom (super::items::summoning).
@@ -224,6 +226,7 @@ impl SceneryPlugin {
             Self::Runecrafting => crate::world::runecrafting::PLUGIN_CLASS,
             Self::Mta => crate::world::mta::PLUGIN_CLASS,
             Self::Ports => crate::world::ships::PORTS_CLASS,
+            Self::GrandExchange => super::ge::PLUGIN_CLASS,
             Self::Obelisk => crate::world::summoning::creation::OBELISK_OPTION_CLASS,
             Self::TrainingRoom => crate::world::summoning::training_room::CLASS,
             Self::KyattOption => crate::world::summoning::dialogues::KYATT_OPTION_CLASS,
@@ -294,6 +297,8 @@ impl SceneryPlugin {
             Self::Mta => false,
             // PortsObjectPlugin: OptionHandler's isWalk() true.
             Self::Ports => true,
+            // GrandExchangePlugin: OptionHandler's isWalk() true.
+            Self::GrandExchange => true,
         }
     }
     /// `isWalk(player, node)`: OptionHandler's false.
@@ -349,6 +354,8 @@ impl SceneryPlugin {
             Self::Mta => true,
             // PortsObjectPlugin: OptionHandler's isWalk(player, node) false.
             Self::Ports => false,
+            // GrandExchangePlugin: OptionHandler's isWalk(player, node) false.
+            Self::GrandExchange => false,
         }
     }
     /// `isDelayed(player)`: OptionHandler's true.
@@ -399,6 +406,7 @@ impl SceneryPlugin {
             Self::MageArena => true,
             Self::Mta => true,
             Self::Ports => true,
+            Self::GrandExchange => true,
         }
     }
 }
@@ -568,6 +576,9 @@ impl WalkHost<'_> {
             .is_some()
         {
             return Ok(SceneryPlugin::Ports);
+        }
+        if handler.value::<super::ge::BoothPlugin>().is_some() {
+            return Ok(SceneryPlugin::GrandExchange);
         }
         if handler
             .value::<super::items::summoning::ObeliskPlugin>()

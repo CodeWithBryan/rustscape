@@ -235,6 +235,8 @@ pub struct Inner {
     /// `InterfaceContainer.index` (one Exchange's counter per world) and the
     /// deposit box's waiting onOpen (super::interface_container).
     pub interface_container: super::interface_container::InterfaceContainer,
+    /// The Grand Exchange (super::ge).
+    pub ge: super::ge::GeState,
     /// The players whose Mage Training Arena shop closed since the arena
     /// last read its viewers (super::items::mta's `ShopClose`).
     pub mta_shop_closed: Vec<usize>,
@@ -435,6 +437,13 @@ impl Inner {
         f: impl FnOnce(&Player, &State, &mut Environment<'_, LiveTimers<'_, '_, '_>, Rest>) -> T,
     ) -> T {
         let player = self.canonical(p).player.clone();
+        // GrandExchangeRecords.savePlayer's section, made with the world
+        // before the save host borrows it (super::ge).
+        let mut ge_saved = if self.ge.installed {
+            super::host::Live::ge_saved(self, p)
+        } else {
+            None
+        };
         // The timers of the file: content::Natives over the save host
         // (super::timers::Saving); the rights are read before the parse.
         let rights = self
@@ -475,6 +484,9 @@ impl Inner {
                 jobs_saved: Vec::new(),
                 blast_hook: None,
                 blast: None,
+                ge_hook: None,
+                ge_saved: None,
+                ge_parsed: None,
             },
             failures: Vec::new(),
             farming,
@@ -513,6 +525,9 @@ impl Inner {
             blast_hook: super::items::blast_furnace::hook_index()
                 .filter(|_| self.blast.installed && !self.blast.busy),
             blast: None,
+            ge_hook: super::ge::hook_index().filter(|_| self.ge.installed),
+            ge_saved: ge_saved.take(),
+            ge_parsed: None,
         };
         if rest.blast_hook.is_some()
             && let Some(slot) = self.players.get(&p.node())
@@ -563,6 +578,9 @@ impl Inner {
         }
         if let Some((_, states)) = rest.blast {
             self.blast.furnace.states = states;
+        }
+        if let Some(data) = rest.ge_parsed.take() {
+            self.ge.pending_parse.insert(p.node(), data);
         }
         for line in lines.into_iter().chain(failures) {
             self.log_line(line);
@@ -671,6 +689,10 @@ impl interfaces::Context for Inner {
                 return result.map(|_| ());
             }
             if let Some(result) = self.shop_open_listener(&callback) {
+                return result.map(|_| ());
+            }
+            // StockMarket's onOpen(105)/onOpen(389) (super::ge).
+            if let Some(result) = self.ge_open_listener(&callback) {
                 return result.map(|_| ());
             }
             // BlastFurnaceInterfaceListener's onOpen(28) and onOpen(30)
@@ -808,6 +830,11 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result;
             }
+            // StockMarket's onClose(105)/onClose(389) and ExchangeItemSets'
+            // onClose(645) (super::ge).
+            if let Some(result) = self.ge_open_listener(&callback) {
+                return result;
+            }
             // LoginInterface's onClose(WELCOME_SCREEN_378):
             // `player.locks.isLocked("login")`. The welcome screen refuses a
             // Close until its play button locked "login"; the visual client
@@ -902,6 +929,13 @@ impl interfaces::Context for Inner {
             // The gnome cooking interfaces' open runs after the open in
             // their openers (super::items::gnome_restaurant's
             // open_interface), the only openers of 434 to 437.
+            return Ok(());
+        }
+        if plugin
+            .value::<crate::world::grand_exchange::InterfacePlugin>()
+            .is_some()
+        {
+            // GrandExchangeInterface does not override ComponentPlugin.open.
             return Ok(());
         }
         if plugin.value::<super::slayer::SlayerRewards>().is_some() {
@@ -2382,6 +2416,12 @@ pub struct Rest {
     pub jobs_saved: Vec<(&'static str, i32)>,
     /// The same for BlastFurnace: the player's uid and the companion's
     /// `playerStates` (super::items::blast_furnace).
+    /// GrandExchangeRecords' hook index, the "ge-history" section its save
+    /// writes (made by the world before the save, super::ge) and the
+    /// section a parse found (parsed by the world after the load).
+    pub ge_hook: Option<usize>,
+    pub ge_saved: Option<rs09_game_core::java_json::Json>,
+    pub ge_parsed: Option<rs09_game_core::java_json::Json>,
     pub blast_hook: Option<usize>,
     #[allow(clippy::type_complexity)]
     pub blast: Option<(
@@ -2462,6 +2502,17 @@ impl Remaining for Rest {
             }
             return Ok(());
         }
+        if Some(hook) == self.ge_hook {
+            // GrandExchangeRecords.savePlayer: "ge-history".
+            let history = self
+                .ge_saved
+                .clone()
+                .unwrap_or(rs09_game_core::java_json::Json::Array(Vec::new()));
+            return root
+                .put("ge-history", history)
+                .map(|_| ())
+                .map_err(|_| save::Error::Type);
+        }
         self.skipped
             .push("PersistPlayer content hook save (content, writes nothing)");
         Ok(())
@@ -2514,6 +2565,12 @@ impl Remaining for Rest {
                     _ => save::Error::Type,
                 }
             });
+        }
+        if Some(hook) == self.ge_hook {
+            // GrandExchangeRecords.parsePlayer reads the database: the world
+            // parses the data after the load (super::ge).
+            self.ge_parsed = Some(root.clone());
+            return Ok(());
         }
         self.skipped
             .push("PersistPlayer content hook parse (content, reads nothing)");

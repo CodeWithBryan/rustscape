@@ -461,6 +461,21 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         combat: Default::default(),
         interface_listeners: Default::default(),
         interface_container: Default::default(),
+        ge: super::ge::GeState {
+            cheater: constant_bool(&configuration, "I_AM_A_CHEATER")?,
+            bots_influence: constant_bool(&configuration, "BOTS_INFLUENCE_PRICE_INDEX")?,
+            botstock_limit: configuration.constants()["BOTSTOCK_LIMIT"]
+                .as_i64()
+                .ok_or("configuration has no BOTSTOCK_LIMIT")? as i32,
+            // ServerConstants.GE_AUTOSTOCK_ENABLED: ServerConfigParser reads
+            // `world.autostock_ge` into the world settings, never into the
+            // constant, so it keeps its initial false.
+            autostock: false,
+            data_path: configuration.constants()["GRAND_EXCHANGE_DATA_PATH"]
+                .as_str()
+                .map(str::to_owned),
+            ..Default::default()
+        },
         mta_shop_closed: Vec::new(),
         slayer: Default::default(),
         barcrawl: Default::default(),
@@ -628,6 +643,13 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // from the enum archive (super::items::summoning).
     let enums = Archive::open(store.clone(), 17, None, Limits::default()).ok();
     live.install_summoning(enums.as_ref())?;
+    // GrandExchange.startup, GEAutoStock, StockMarket, ExchangeItemSets,
+    // GrandExchangeInterface and GrandExchangePlugin (super::ge). A failed
+    // start leaves the GE off and is logged, as the original's startup
+    // listener exception is.
+    if let Err(e) = live.install_grand_exchange(enums.as_ref()) {
+        live.inner.log_line(format!("Error starting the Grand Exchange: {e}"));
+    }
     live.install_training_room()?;
     live.install_familiar_dialogues()?;
     live.install_crafting_leather()?;

@@ -56,6 +56,7 @@ pub mod farming;
 pub mod faults;
 pub mod fishing_spots;
 pub mod follow;
+pub mod ge;
 pub mod furnish;
 pub mod global;
 pub mod global_ui;

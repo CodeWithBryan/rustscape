@@ -64,6 +64,8 @@ mod familiar_dialogues;
 mod fist_of_guthix;
 #[path = "live_world/gnome_restaurant.rs"]
 mod gnome_restaurant;
+#[path = "live_world/grand_exchange.rs"]
+mod grand_exchange;
 #[path = "live_world/jobs.rs"]
 mod jobs;
 #[path = "live_world/nechryael.rs"]
@@ -2114,6 +2116,7 @@ async fn drive(
                 "npcmagic" => npc_magic::npc_magic_scenario(address, saves).await,
                 "nechryael" => nechryael::nechryael_scenario(address, saves).await,
                 "rockcrab" => rock_crab::rock_crab_scenario(address, saves).await,
+                "grandexchange" => grand_exchange::grand_exchange_scenario(address, saves).await,
                 "pcrewards" => pest_control::pest_control_rewards_scenario(address, saves).await,
                 "pestcontrol" => pest_control::pest_control_game_scenario(address, saves).await,
                 "rangingguild" => ranging_guild::ranging_guild_scenario(address, saves).await,
@@ -2340,6 +2343,7 @@ async fn drive(
     npc_magic::npc_magic_scenario(address, saves).await;
     nechryael::nechryael_scenario(address, saves).await;
     rock_crab::rock_crab_scenario(address, saves).await;
+    grand_exchange::grand_exchange_scenario(address, saves).await;
     pest_control::pest_control_rewards_scenario(address, saves).await;
     ranging_guild::ranging_guild_scenario(address, saves).await;
     rogues_den::rogues_den_scenario(address, saves).await;

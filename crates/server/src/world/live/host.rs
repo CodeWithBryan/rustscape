@@ -1299,6 +1299,10 @@ impl login::Host<P> for Live {
             // JobManager.login (super::items::jobs).
             return self.jobs_login(p).map_err(login::Error::Exception);
         }
+        if class == super::ge::RECORDS_CLASS {
+            // GrandExchangeRecords.login (super::ge).
+            return self.ge_login(p).map_err(login::Error::Exception);
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
@@ -1314,7 +1318,10 @@ impl login::Host<P> for Live {
         let result = self.inner.environment_run(p, |player, state, env| {
             player.run_content_hooks(state, Some(&location), parser, env)
         });
-        result.map_err(native)?.map_err(native)
+        result.map_err(native)?.map_err(native)?;
+        // GrandExchangeRecords.parsePlayer: the save's section, parsed now
+        // that the database is reachable (super::ge).
+        self.ge_parse_player(p).map_err(login::Error::Exception)
     }
     fn init_reconnect(&mut self, p: &P) -> login::Result<()> {
         // Player.initReconnect(), in its order.
@@ -2308,6 +2315,8 @@ impl driver::Host<P> for Live {
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).
         self.shops_tick().map_err(fail)?;
+        // The Grand Exchange's pulses, timers and worker (super::ge).
+        self.ge_tick().map_err(fail)?;
         self.inner.not_ported.skip(
             "GameWorld.tickListeners (the content tick listeners other than those installed)",
         );

@@ -1151,6 +1151,17 @@ fn handle_packet(
             | Handler::TrackFinished,
             dispatch::Packet::Action { player, action, .. },
         ) => live.item_packet(player, action).map_err(super::host::fail),
+        // PacketProcessor's GESetOfferItem branch (super::ge).
+        (
+            Handler::GrandExchange,
+            dispatch::Packet::Action {
+                player,
+                action: rs09_protocol::game::ClientAction::GESetOfferItem { item_id },
+                ..
+            },
+        ) => live
+            .ge_set_offer_item(player, *item_id)
+            .map_err(super::host::fail),
         // The Command branch: the COMMAND decoder on the undecoded payload,
         // PlayerMonitor.log and CommandSystem.parse (super::commands).
         (

@@ -89,6 +89,29 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // GrandExchangePlugin's and GENPCPlugin's NPC options (super::super::ge).
+        if class == super::super::ge::PLUGIN_CLASS || class == super::super::ge::NPC_PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            let id = self
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node())
+                .map_or(-1, |row| row.id);
+            match self.ge_option(&p, Some(id), &call.option) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self
+                        .inner
+                        .message(&p, crate::world::legacy_interaction::NOTHING);
+                }
+                Err(e) => self
+                    .inner
+                    .log_line(format!("GrandExchangePlugin failed: {e}")),
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // PCIslandOptionPlugin's "exchange" (super::super::items::pest_control).
         if class == super::super::items::pest_control::ISLAND_CLASS {
             if let Err(e) = self.pest_control_exchange(&p, &call.option) {

@@ -149,6 +149,14 @@ impl binding::Services for Services<'_> {
                 .map_err(|e| inv::Error::Binding(e.to_string()))?;
             return receiver.update(inventory, Some(&event), self);
         }
+        if let Some(sets) =
+            listener.value::<crate::world::grand_exchange::sets_interface::SetsListener>()
+        {
+            // ExchangeItemSets' listener: redrawn by the live world after
+            // this change (world::live::ge).
+            sets.mark_dirty();
+            return Ok(());
+        }
         let (receiver, player) = self.receiver(&listener)?;
         player.apply(self.state, self.frames, self.clock, |_, _, context| {
             receiver.update_event(context, inventory, Some(&event))
@@ -166,6 +174,14 @@ impl binding::Services for Services<'_> {
                 .player_fields(&receiver.owner().ok_or(inv::Error::Null)?)
                 .map_err(|e| inv::Error::Binding(e.to_string()))?;
             return receiver.refresh(inventory, self);
+        }
+        if let Some(sets) =
+            listener.value::<crate::world::grand_exchange::sets_interface::SetsListener>()
+        {
+            // ExchangeItemSets' listener: redrawn by the live world after
+            // this change (world::live::ge).
+            sets.mark_dirty();
+            return Ok(());
         }
         let (receiver, player) = self.receiver(&listener)?;
         player.apply(self.state, self.frames, self.clock, |_, _, context| {
