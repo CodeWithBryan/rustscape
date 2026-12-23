@@ -2200,6 +2200,11 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<jobs::JobsOn>() {
             return self.0.jobs_on(*lambda, p, n).map_err(lerr);
         }
+        // LostCityListeners' shed door (super::super::lost_city).
+        if f.value::<super::lost_city::Lambda>().as_deref() == Some(&super::lost_city::Lambda::Door)
+        {
+            return self.0.lost_city_on(p, n).map_err(lerr);
+        }
         // PyreSiteListener's "construct" (super::pyre_site).
         if f.value::<pyre_site::Construct>().is_some() {
             return self.0.pyre_site_on(p, n).map_err(lerr);

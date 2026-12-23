@@ -2144,4 +2144,20 @@ impl content::lumbridge::shamus_tree_listener::Host for Model {
     }
 }
 
+/// CaveMonk's prayer points and teleport (the quest kit's Skills and Properties stand-ins; the player's oid is 0).
+impl content::entrana::cave_monk::Host for Model {
+    fn prayer_points(&mut self, _: &NodeHandle) -> Result<f64> {
+        self.emit("prayerPoints", vec![json!(0)])?;
+        Ok(self.source["prayerPoints"]
+            .as_f64()
+            .expect("the case has no prayerPoints"))
+    }
+    fn decrement_prayer_points(&mut self, _: &NodeHandle, amount: f64) -> Result<()> {
+        self.emit("decrementPrayerPoints", vec![json!(0), json!(amount)])
+    }
+    fn set_teleport_location(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
+        self.emit("teleportLocation", vec![json!(0), json!(at)])
+    }
+}
+
 // content-scaffold: recording hosts

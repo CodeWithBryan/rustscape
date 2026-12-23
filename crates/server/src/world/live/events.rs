@@ -546,7 +546,7 @@ impl ev::Host for LiveEvents<'_> {
                 if !dramen_tree_event(*target, option) {
                     return Ok(());
                 }
-                live.dramen_tree_hook(&P(entity.clone()))
+                live.dramen_tree_hook(&P(entity.clone()), *target, option)
                     .map_err(|e| EventError::Message(format!("DramenTreeHook.process: {e}")))
             }
             (LiveHook::DarkZone(_), LiveEvent::UseWith { used, with }) => {
