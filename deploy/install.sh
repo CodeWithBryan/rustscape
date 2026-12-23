@@ -13,7 +13,7 @@ set -euo pipefail
 BUNDLE="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 ROOT=/opt/rs09
 
-for needed in rs09-server cache world/worldprops/default.conf deploy/rs09-world.service; do
+for needed in rs09-server cache world/worldprops/default.conf deploy/rs09-world.service deploy/setup-accounts.sh deploy/accounts-schema.sql; do
     [ -e "$BUNDLE/$needed" ] || { echo "bundle is missing $needed" >&2; exit 1; }
 done
 
@@ -32,6 +32,9 @@ if [ ! -e "$ROOT/world/worldprops/default.conf" ]; then
     # ::setlevel or ::shutdown.
     sed -i -E 's/^noauth_default_admin[[:space:]]*=[[:space:]]*true/noauth_default_admin = false/' "$ROOT/world/worldprops/default.conf"
     sed -i -E 's/^dev[[:space:]]*=[[:space:]]*true/dev = false/' "$ROOT/world/worldprops/default.conf"
+    # Password accounts: players create an account on the title screen and
+    # log in with its password (MariaDB holds the accounts).
+    "$BUNDLE/deploy/setup-accounts.sh" "$ROOT/world/worldprops/default.conf" "$BUNDLE/deploy/accounts-schema.sql"
 fi
 # A kept configuration is not changed, but say so when it lets every player
 # run administrator commands.
@@ -39,8 +42,12 @@ if grep -Eq '^(dev|noauth_default_admin)[[:space:]]*=[[:space:]]*true' "$ROOT/wo
     echo "WARNING: $ROOT/world/worldprops/default.conf has dev = true or noauth_default_admin = true:" >&2
     echo "         every player can run administrator commands. Set both to false and restart rs09-world." >&2
 fi
-install -m 755 "$BUNDLE/deploy/add-player.py" "$BUNDLE/deploy/rs09-update" "$ROOT/deploy/"
-install -m 644 "$BUNDLE/deploy/starter.json" "$ROOT/deploy/"
+if grep -Eq '^use_auth[[:space:]]*=[[:space:]]*false' "$ROOT/world/worldprops/default.conf"; then
+    echo "WARNING: $ROOT/world/worldprops/default.conf has use_auth = false: any name logs in with any" >&2
+    echo "         password. Run $ROOT/deploy/setup-accounts.sh and restart rs09-world." >&2
+fi
+install -m 755 "$BUNDLE/deploy/add-player.py" "$BUNDLE/deploy/rs09-update" "$BUNDLE/deploy/setup-accounts.sh" "$ROOT/deploy/"
+install -m 644 "$BUNDLE/deploy/starter.json" "$BUNDLE/deploy/accounts-schema.sql" "$ROOT/deploy/"
 install -m 644 "$BUNDLE/deploy/rs09-world.service" "$BUNDLE/deploy/rs09-update.service" "$BUNDLE/deploy/rs09-update.timer" /etc/systemd/system/
 [ -e "$BUNDLE/RELEASE" ] && cp "$BUNDLE/RELEASE" "$ROOT/RELEASE"
 

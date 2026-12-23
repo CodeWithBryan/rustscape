@@ -13,11 +13,25 @@ of memory with nobody playing. `install.sh`, `create-container.sh` and
 
 ## What a host should know
 
-- **No passwords.** The world directory's `default.conf` selects the
-  original's development login (`use_auth = false`): any name is accepted
-  with any password. Password login needs the SQL account storage, and the
-  server has no account creation. Limit who can reach the port if that
-  matters. `install.sh` sets `noauth_default_admin = false`.
+- **Password accounts.** A first install runs `setup-accounts.sh`, which
+  installs MariaDB in the container, creates the original's `global`
+  account database from its schema (`fixtures/sql/schema.sql`, shipped as
+  `accounts-schema.sql`) and sets `use_auth = true` and
+  `persist_accounts = true` with a local database user and a random
+  password in `default.conf` (now readable by root and `rs09` only).
+  Players then press **Create Account** on the client's title screen (date
+  of birth, name, password: 5 to 20 characters, not the name), and log in
+  with that password; it is stored as a BCrypt hash. A name that already
+  has an account is refused. An existing host that still runs
+  `use_auth = false` (any name logs in with any password; `install.sh`
+  warns) is switched by running `/opt/rs09/deploy/setup-accounts.sh` once
+  as root and restarting `rs09-world`. Character saves stay in
+  `/opt/rs09/saves/players`, keyed by name, so the first account created
+  with a name takes that name's existing save. The schema has no unique
+  index on names; `setup-accounts.sh` adds one so two creates of one name
+  at once cannot both succeed. There is no e-mail, password reset or
+  account removal: change a password or remove an account with `mariadb
+  global` as root (`DELETE FROM members WHERE username = 'name';`).
 - **No admin commands for friends.** With `dev = true` (the original's
   development setting, also in the world template) every player passes the
   command rights check and can run `::item`, `::tele`, `::setlevel` or
@@ -27,13 +41,12 @@ of memory with nobody playing. `install.sh`, `create-container.sh` and
   `/opt/rs09/world/worldprops/default.conf` and restart `rs09-world`.
   Development mode also shortens some delays and adds debug messages, so
   those follow the original's non-development branches.
-- **New characters need a starter save.** A new character starts on Tutorial
-  Island and the tutorial is not ported: its hits miss and its experience is
-  capped. Before a friend's first login run
-  `/opt/rs09/deploy/add-player.py NAME` in the container, which starts them
-  in Lumbridge with `tutorial:complete`. `starter.json` is a save the server
-  wrote for a new character; replace it with a fresh one if the save format
-  changes.
+- **New characters start on Tutorial Island.** The tutorial's start, the
+  character design and Skippy's skip are ported
+  ([docs/tutorial-island.md](../docs/tutorial-island.md)); the rest of the
+  tutorial is not, so a new player talks to Skippy and skips to the
+  mainland. `/opt/rs09/deploy/add-player.py NAME` still gives a name a save
+  that starts in Lumbridge with `tutorial:complete`, if a host prefers.
 - **Capacity is not measured.** The service log (`journalctl -u rs09-world`)
   prints tick work times and the player count every minute.
 - The cache and the world directory are not in this repository or in a
@@ -53,6 +66,7 @@ mkdir -p bundle && cp target/release/rs09-server bundle/
 cp -r assets/cache bundle/cache
 cp -r runs/startup-loaders-oracle/template bundle/world
 cp -r deploy bundle/deploy
+cp fixtures/sql/schema.sql bundle/deploy/accounts-schema.sql
 tar -C bundle -czf rs09-bundle.tar.gz .
 ```
 

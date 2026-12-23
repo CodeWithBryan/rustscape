@@ -3,6 +3,7 @@ pub mod account;
 pub mod admission;
 pub mod factory;
 pub mod password;
+pub mod registry;
 pub mod sql;
 pub mod storage;
 use account::{Account, UserAccountInfo};

@@ -373,3 +373,98 @@ async fn blocked_account_work_preserves_cache_io_and_keeps_its_permit_after_sess
     restarted.shutdown().await.unwrap();
     assert_eq!(service.metrics.auth_waiters.load(Ordering::Relaxed), 0);
 }
+
+async fn register(address: std::net::SocketAddr, ws: bool, bytes: Vec<u8>) -> u8 {
+    rs09_net::registry::request(address, ws, bytes)
+        .await
+        .unwrap()
+}
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn account_register_creates_an_account_that_then_logs_in_with_its_password() {
+    use rs09_protocol::registry::{Response, encode_check_name, encode_create};
+    let storage = Arc::new(InMemoryStorage::default());
+    let codec = Arc::new(Passwords::with_salt_source(4, || Ok([0; 16])).unwrap());
+    let taken = UserAccountInfo::create_default(1000).shared();
+    taken.lock().unwrap().username = "alice".into();
+    storage.store(taken).unwrap();
+    let service = service(
+        Arc::new(Authenticator::new(Mode::Production, storage.clone(), codec)),
+        Arc::new(|| 1000),
+        2,
+    );
+    let server = service
+        .start(
+            "127.0.0.1:0".parse().unwrap(),
+            Some("127.0.0.1:0".parse().unwrap()),
+        )
+        .await
+        .unwrap();
+    let key = RsaKey::reference_public();
+    for (ws, name) in [(false, "New Guy"), (true, "web guy")] {
+        let address = if ws {
+            server.websocket.unwrap()
+        } else {
+            server.tcp
+        };
+        let stored = name.replace(' ', "_").to_lowercase();
+        let details = vec![147, 3, 4, 0x07, 0xc6, 0, 1];
+        for (bytes, expected, what) in [
+            (details, Response::Success, "details"),
+            (
+                encode_check_name("Alice"),
+                Response::NotAvailableUser,
+                "taken",
+            ),
+            (
+                encode_check_name("bad-name"),
+                Response::InvalidUsername,
+                "bad",
+            ),
+            (encode_check_name(""), Response::InvalidUsername, "empty"),
+            (encode_check_name(name), Response::Success, "free"),
+            (
+                encode_create(&key, name, "abc", 3, 4, 1990, 1).unwrap(),
+                Response::InvalidPassLength,
+                "short password",
+            ),
+            (
+                encode_create(&key, &stored, &stored, 3, 4, 1990, 1).unwrap(),
+                Response::PassSimilarToUser,
+                "same as name",
+            ),
+            (
+                encode_create(&key, name, "secret1", 3, 4, 1990, 1).unwrap(),
+                Response::Success,
+                "create",
+            ),
+            (
+                encode_check_name(name),
+                Response::NotAvailableUser,
+                "now taken",
+            ),
+            (
+                encode_create(&key, name, "secret2", 3, 4, 1990, 1).unwrap(),
+                Response::CannotCreate,
+                "create twice",
+            ),
+        ] {
+            assert_eq!(
+                register(address, ws, bytes).await,
+                expected.id(),
+                "{what}, ws={ws}"
+            );
+        }
+        assert!(storage.username_taken(&stored).unwrap());
+        // No world is attached, so a verified account ends at the world
+        // boundary (LoginServerOffline) and a wrong password before it.
+        assert_eq!(
+            submit(address, ws, stored.as_bytes(), b"secret1", 530).await,
+            AuthResponse::LoginServerOffline as u8
+        );
+        assert_eq!(
+            submit(address, ws, stored.as_bytes(), b"secret2", 530).await,
+            AuthResponse::InvalidCredentials as u8
+        );
+    }
+    server.shutdown().await.unwrap();
+}

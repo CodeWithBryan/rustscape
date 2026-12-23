@@ -9,6 +9,13 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `cargo xtask auth-oracle --check` and `cargo xtask auth-interop`. Use the same
   Python/JDK 11 selection as the login oracle. Account clock/entropy adapters
   must remain explicit; do not infer SQL or world-entry parity from these tests.
+- For account registration changes (`auth/registry.rs`,
+  `crates/protocol/src/registry.rs`, the handshake's opcodes 147, 186 and 36),
+  also run `cargo test -p rs09-protocol --lib registry` and
+  `cargo test -p rs09-server --test admission`, and the client's
+  `cargo test -p rs09-client --test account_creation` when the wire bytes
+  change. Keep AccountRegister's check order (revision, password length,
+  password equal to the name, name pattern, then storage) and its reply ids.
 
 ## Overview
 
@@ -56,6 +63,44 @@ preserves them and supplies configured endpoints.
 Native policy selection is available through `Mode` or `factory::Registry`.
 The game's Base37 login names are ASCII. Full default-locale and JDK-version
 Unicode lowercasing outside that name path is not yet claimed.
+
+## Account registration
+
+The handshake accepts AccountRegister's three requests, each on its own
+connection as the client sends them, and answers each with one
+RegistryResponse byte (`rs09_protocol::registry`, `auth::registry`, wired in
+`runtime.rs`):
+
+- 147 (date of birth, country): always Success (2), as the original.
+- 186 (name check): the name with spaces as underscores, lower case and `|`
+  removed must match `[a-z0-9_]{1,12}` (else 22), and `canCreateAccountWith`
+  must find it free (else 20).
+- 36 (create): the RSA block is read in the original's order: header 10 and
+  revision 530 (else 9), password of 5 to 20 characters (else 30), not equal
+  to the name (else 33), the name pattern (else 22), then the date of birth
+  and country (read, not stored, as the original). A taken name answers 9;
+  otherwise `createAccountWith` runs and the reply is Success whatever it
+  returned, as the original (the server logs `[accounts] new account NOT
+  stored` when storage failed). Production mode stores a BCrypt hash; the
+  development mode stores the account but its login ignores passwords.
+
+Differences, all on malformed input or missing services: a name check
+longer than 64 bytes before its terminator closes the connection (the
+original reads the whole socket buffer); a create block that ends early
+sends no reply, as the original's uncaught underflow; a storage error
+during a check answers 20 or 9 rather than throwing; and a server without
+an authenticator answers 3. The original answers a create on the next world
+tick; this one answers when the storage call returns. No JVM oracle covers
+registration yet: the tests read the pinned AccountRegister by hand.
+`rs09-headless --create-account` sends the name check and the create as the
+title screen does (`rs09_net::registry`). Hosted servers turn on production
+accounts with `deploy/setup-accounts.sh` ([deploy/README.md](../deploy/README.md)).
+Checked end to end on 2026-12-23 against `rs09-server --world` with MariaDB
+10.11: create over TCP and WebSocket, a second create of the name refused,
+wrong passwords refused, the right one entering the world on Tutorial
+Island, and the account kept across a restart. The visual client's create
+screens are covered by `crates/client/tests/account_creation.rs` against a
+scripted peer.
 
 ## Password compatibility
 
