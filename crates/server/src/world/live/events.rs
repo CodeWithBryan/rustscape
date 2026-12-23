@@ -486,10 +486,10 @@ impl ev::Host for MapEvents<'_> {
         }
         // DramenTreeHook's first test reads only the event: any other
         // interaction does nothing, wherever it is dispatched.
-        if let (LiveHook::DramenTree, LiveEvent::Interaction { target, option }) = (hook, event) {
-            if !dramen_tree_event(*target, option) {
-                return Ok(());
-            }
+        if let (LiveHook::DramenTree, LiveEvent::Interaction { target, option }) = (hook, event)
+            && !dramen_tree_event(*target, option)
+        {
+            return Ok(());
         }
         Err(refusal(hook, event, "from a site without the whole world"))
     }

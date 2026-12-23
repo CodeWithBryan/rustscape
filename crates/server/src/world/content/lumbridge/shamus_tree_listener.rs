@@ -111,7 +111,7 @@ fn show_shamus<H: ListenerHost>(host: &mut H, player: &NodeHandle) -> Result<()>
 
 /// The pulse's body: Shamus hidden once nobody is talking to him (true:
 /// the pulse stops), else false (it runs again in [`PULSE_DELAY`] ticks).
-pub fn pulse<H: Host + ?Sized>(host: &mut H) -> Result<bool> {
+pub fn pulse<H: Host>(host: &mut H) -> Result<bool> {
     if host.shamus_dialogue_player_none()? {
         host.shamus_set_invisible(true)?;
         return Ok(true);
