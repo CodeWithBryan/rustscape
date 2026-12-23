@@ -205,6 +205,7 @@ pub mod walk_request;
 pub mod walking;
 pub mod wall_beast;
 pub mod warriors_guild;
+pub mod wilderness_levers;
 pub mod wilderness_zone;
 pub mod yanille_dungeon;
 pub mod zone_claims;

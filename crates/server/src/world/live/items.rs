@@ -130,6 +130,7 @@ pub mod tracking;
 pub mod use_with;
 pub mod vinesweeper;
 pub mod warriors_guild;
+pub mod wilderness_levers;
 pub mod withnpc;
 pub mod withobject;
 pub mod woodcutting;
@@ -2036,6 +2037,17 @@ impl listeners::Context for Ctx<'_> {
                 .0
                 .brimhaven_dungeon_on(&listener, &player, n)
                 .map_err(lerr);
+        }
+        // WildernessGateHandler's "open" (super::wilderness_levers).
+        if f.value::<wilderness_levers::GateListen>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Scenery(object) = n else {
+                return Err(listeners::Error::Type);
+            };
+            return self
+                .0
+                .wilderness_gate(&player, object)
+                .map_err(|e| lerr(format!("{e:?}")));
         }
         // The dungeon entrance listeners (super::dungeon_entrances).
         if let Some(listen) = f.value::<dungeon_entrances::DungeonListen>() {

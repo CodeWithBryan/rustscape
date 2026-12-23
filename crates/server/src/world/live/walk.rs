@@ -1366,6 +1366,13 @@ impl player_walk::Services for WalkHost<'_> {
                     return Ok(crate::world::dungeon_entrances::destination(class, &node)
                         .map(|[x, y, z]| doors::Location::new(x, y, z)));
                 }
+                // WildernessLeverPlugin and KBDPlugin have none
+                // (world::wilderness_levers).
+                super::scenery::SceneryPlugin::WildernessLever(class) => {
+                    let node = super::items::wilderness_levers::node_of(&object);
+                    return Ok(crate::world::wilderness_levers::destination(class, &node)
+                        .map(|[x, y, z]| doors::Location::new(x, y, z)));
+                }
                 // The region access classes' getDestination
                 // (world::region_access::destination).
                 super::scenery::SceneryPlugin::RegionAccess(class) => {
