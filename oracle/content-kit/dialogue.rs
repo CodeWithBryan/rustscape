@@ -3,6 +3,7 @@
 //! actions `register` (the ported plugin's prototype, then `init`), `openId`
 //! (`DialogueInterpreter.open(id, npc)`), `openArgs`
 //! (`DialogueInterpreter.open(id, args...)`), `registerOption`, `option`,
+//! `sceneryOption`,
 //! `defineComponent` and `component` (oracle/content-kit/ops) on top of the corpus's own.
 //! A content test includes both files as sibling modules:
 //!
@@ -46,6 +47,7 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "openArgs" => Some(open_args(model, action)),
         "registerOption" => Some(register_option(model, action)),
         "option" => Some(option(model, action)),
+        "sceneryOption" => Some(scenery_option(model, action)),
         "defineComponent" => Some(define_component(model, action)),
         "component" => Some(component(model, action)),
         _ => None,
@@ -86,6 +88,33 @@ fn option(model: &mut Model, a: &J) -> Result<J> {
     let handler = rs09_server::world::content::npc_option_handler::<Model>(&class).unwrap();
     let player = model.node.clone();
     Ok(json!((handler.handle)(model, &player, &npc, name)?))
+}
+
+/// The scenery option handler stored under "option:<name>" in the
+/// scenery's definition (an unrecorded harness lookup, as
+/// ops/sceneryOption.java's), then its `handle(player, new Scenery(id,
+/// at), name)`; "none" when nothing is stored.
+fn scenery_option(model: &mut Model, a: &J) -> Result<J> {
+    let id = a["id"].as_i64().unwrap() as i32;
+    let name = a["option"].as_str().unwrap();
+    let at: Vec<i32> = a["at"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap() as i32)
+        .collect();
+    let Some(class) = model.kit.get(&format!("sceneryHandler:{id}:option:{name}")) else {
+        return Ok(json!("none"));
+    };
+    let class = class.as_str().unwrap().to_owned();
+    let handler = rs09_server::world::content::scenery_option_handler::<Model>(&class)
+        .unwrap_or_else(|| panic!("no native scenery side of {class}"));
+    let player = model.node.clone();
+    let scenery = rs09_server::world::content::SceneryRef {
+        id,
+        at: [at[0], at[1], at[2]],
+    };
+    Ok(json!((handler.handle)(model, &player, &scenery, name)?))
 }
 
 /// A ComponentPlugin class's `newInstance(null)` (ops/defineComponent.java).

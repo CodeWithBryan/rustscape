@@ -262,6 +262,8 @@ public class Quest {
     final String name;
     public Quest(String name) { this.name = name; }
     public boolean isStarted(Player player) { oracle.Support.emit("questStarted", name, player.key); return oracle.Support.answerBool("questStarted", false); }
+    public int getStage(Player player) { oracle.Support.emit("questStage", name, player.key); return oracle.Support.answerInt("questStage", 0); }
+    public void setStage(Player player, int stage) { oracle.Support.emit("questSetStage", name, player.key, stage); }
 }
 ''',
     'core/game/node/entity/player/link/quest/QuestRepository.java': r'''package core.game.node.entity.player.link.quest;
@@ -274,7 +276,7 @@ public class QuestRepository {
     }
 }
 ''',
-    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION }\n',
+    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION, PRIEST_IN_PERIL }\n',
     'core/game/node/entity/player/link/diary/DiaryType.java': 'package core.game.node.entity.player.link.diary;\npublic enum DiaryType { KARAMJA, VARROCK, LUMBRIDGE, FALADOR }\n',
     'core/game/node/entity/player/link/diary/AchievementDiary.java': r'''package core.game.node.entity.player.link.diary;
 import core.game.node.entity.player.Player;

@@ -125,6 +125,9 @@ pub enum SceneryPlugin {
     GuildDoor(crate::world::guild_doors::Guild),
     /// SlayerTowerPlugin and SlayerPlugin (super::items::slayer_entrances).
     SlayerEntrance(crate::world::slayer_entrances::Class),
+    /// A ported content option handler plugin's scenery side
+    /// (`content::scenery_option_handler`, super::ported): its class.
+    Content(&'static str),
     /// The region access handlers (super::items::region_access).
     RegionAccess(crate::world::region_access::Class),
     /// EdgevilleNodePlugin (super::items::dungeon_entrances).
@@ -210,6 +213,7 @@ impl SceneryPlugin {
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
             Self::SlayerEntrance(class) => class.class(),
+            Self::Content(class) => class,
             Self::RegionAccess(class) => class.class(),
             Self::DungeonEntrance(class) => class.class(),
             Self::WildernessLever(class) => class.class(),
@@ -265,6 +269,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::PestControl
             | Self::SlayerEntrance(_)
+            | Self::Content(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
             | Self::WildernessLever(_)
@@ -323,6 +328,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::PestControl
             | Self::SlayerEntrance(_)
+            | Self::Content(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
             | Self::WildernessLever(_)
@@ -381,6 +387,7 @@ impl SceneryPlugin {
             | Self::GuildDoor(_)
             | Self::PestControl
             | Self::SlayerEntrance(_)
+            | Self::Content(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
             | Self::WildernessLever(_)
@@ -514,6 +521,11 @@ impl WalkHost<'_> {
             handler.value::<super::items::slayer_entrances::SlayerEntrancePlugin>()
         {
             return Ok(SceneryPlugin::SlayerEntrance(plugin.0));
+        }
+        if let Some(plugin) =
+            handler.value::<super::ported::priest_in_peril_option_plugin::ContentSceneryHandler>()
+        {
+            return Ok(SceneryPlugin::Content(plugin.class));
         }
         if let Some(plugin) =
             handler.value::<super::items::dungeon_entrances::DungeonEntrancePlugin>()

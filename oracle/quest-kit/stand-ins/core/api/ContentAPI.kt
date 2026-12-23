@@ -41,7 +41,8 @@ fun openGrandExchangeCollectionBox(player: Player) { Rec.emit("collectionBox", p
 fun activateSecondaryBankAccount(player: Player): SecondaryBankAccountActivationResult { Rec.emit("activate", player.oid); return SecondaryBankAccountActivationResult.valueOf(oracle.Oracle.text("activation")) }
 fun hasActivatedSecondaryBankAccount(player: Player): Boolean { Rec.emit("activated", player.oid); return oracle.Oracle.flag("activated") }
 fun isUsingSecondaryBankAccount(player: Player): Boolean { Rec.emit("usingSecondary", player.oid); return oracle.Oracle.flag("secondary") }
-fun handleDoor(entity: Entity, door: core.game.node.scenery.Scenery) { throw IllegalStateException("handleDoor is not modelled by the quest kit") }
+/** handleDoor (DoorActionHandler.handleDoor): recorded as "handleDoor" with the entity's oid and the door's id and location. */
+fun handleDoor(entity: Entity, door: core.game.node.scenery.Scenery) { Rec.emit("handleDoor", (entity as Player).oid, door.id, door.location.x, door.location.y, door.location.z) }
 // queueScript is recorded (the player's oid, the delay, the strength's name and persist), never run: no quest kit
 // corpus reaches a queued script's body (the quests corpus, oracle/quests, runs DruidicRitual's). stopExecuting is
 // unreachable here.
@@ -63,6 +64,8 @@ fun setVarbit(player: Player, varbitId: Int, value: Int, save: Boolean = false) 
 // corpus, oracle/quests, pins the draw and the jingle).
 fun playJingle(player: Player, jingleId: Int) { Rec.emit("jingle", player.oid) }
 fun getStatLevel(entity: Entity, skill: Int): Int { Rec.emit("statLevel", skill); return core.game.node.entity.skill.Skills.level("levels", skill) }
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendNPCDialogue(player: Player, npc: Int, msg: String, */
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun getQuestPoints(player: Player): Int */
 

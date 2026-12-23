@@ -11,6 +11,7 @@ import pathlib
 import re
 
 H = 'content.global.handlers.npc.'
+PIP = 'content.region.misthalin.quest.priestinperil.'
 CLASSES = {
     'shop': H + 'ShopNPC',
     'banker': H + 'BankerNPC',
@@ -23,6 +24,8 @@ CLASSES = {
     'icegiant': H + 'IceGiantNPC',
     'darkwizard': H + 'DarkWizardNPC',
     'infernalmage': 'content.global.skill.slayer.InfernalMageNPC',
+    'templeguardian': PIP + 'TempleGuardianNPC',
+    'monkofzamorak': PIP + 'MonkOfZamorakNPC',
     'disturb': H + 'NPCDisturbPlugin',
     'haircut': H + 'HairCutPlugin',
     'talk': H + 'NPCTalkListener',
@@ -30,6 +33,8 @@ CLASSES = {
     'shopnamed': 'oracle.probe.ShopNPC',
 }
 ABSTRACT = ['shop', 'banker', 'cow', 'duck', 'rat', 'guard', 'monk', 'highwayman', 'icegiant', 'darkwizard', 'infernalmage']
+# Added after the first 831 cases; kept out of the earlier whole-registry cases so their rows stay as they were.
+QUEST_ABSTRACT = ['templeguardian', 'monkofzamorak']
 BY_CLASS = {v: k for k, v in CLASSES.items()}
 
 NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTick', 'npcFinalizeDeath', 'npcOnImpact', 'sendChat',
@@ -38,7 +43,7 @@ NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTi
                  'sendDialogue', 'apiMessage', 'playerMessage', 'apiGetAttribute', 'faceLocation', 'victim', 'inCombat',
                  'barcrawlInstance', 'barcrawlFinished', 'barcrawlStarted', 'barcrawlCompleted', 'randomIDs', 'antiMacroEventNpc',
                  'finalized', 'talkTo', 'holidayRandomIDs', 'holidayEventNpc', 'gcCompletionDialogue', 'removeItem', 'openBankAccount',
-                 'openCollectionBox', 'hasSealOfPassage', 'apiOpenDialogue', 'getQuest', 'questStarted', 'groundItem', 'getDiary',
+                 'openCollectionBox', 'hasSealOfPassage', 'apiOpenDialogue', 'getQuest', 'questStarted', 'questStage', 'questSetStage', 'groundItem', 'getDiary',
                  'diaryComplete', 'diaryUpdate', 'lifepoints', 'maximumLifepoints', 'heal', 'animate', 'setNextAttack', 'meleeSwing',
                  'setStyle', 'getSpell', 'setAutocastSpell', 'isAttacking', 'transform', 'reTransform', 'isInvisible', 'task', 'level',
                  'packetMessage', 'isDead', 'continueAttack', 'swingHandler', 'canSwing', 'setCombatFlags', 'combatAttack',
@@ -54,7 +59,10 @@ def class_ids(name):
         tasks = (SOURCES.parents[1] / 'skill/slayer/Tasks.java').read_text(encoding='utf-8')
         found = re.search(r'INFERNAL_MAGES\(\d+, new int\[\] \{([^}]*)\}', tasks)
         return [int(x) for x in re.findall(r'\d+', found.group(1))]
-    text = (SOURCES / name).read_text(encoding='utf-8')
+    if name in ('TempleGuardianNPC.java', 'MonkOfZamorakNPC.java'):
+        text = (SOURCES.parents[2] / 'region/misthalin/quest/priestinperil' / name).read_text(encoding='utf-8')
+    else:
+        text = (SOURCES / name).read_text(encoding='utf-8')
     if name == 'BankerNPC.kt':
         block = text[text.index('val NPC_IDS'):text.index('companion')]
         return [int(x) for x in re.findall(r'NPCs\.[A-Z_]+_(\d+)', block)]
@@ -64,7 +72,8 @@ def class_ids(name):
 
 FILES = {'shop': 'ShopNPC.java', 'banker': 'BankerNPC.kt', 'cow': 'CowNPC.java', 'duck': 'DuckNPC.java', 'rat': 'RatNPC.java',
          'guard': 'GuardNPC.java', 'monk': 'MonkNPC.java', 'highwayman': 'HighwayManNPC.java', 'icegiant': 'IceGiantNPC.java',
-         'darkwizard': 'DarkWizardNPC.java', 'infernalmage': 'InfernalMageNPC.java'}
+         'darkwizard': 'DarkWizardNPC.java', 'infernalmage': 'InfernalMageNPC.java',
+         'templeguardian': 'TempleGuardianNPC.java', 'monkofzamorak': 'MonkOfZamorakNPC.java'}
 
 
 def plugin(*names):
@@ -89,14 +98,15 @@ def create(id, key='n', location=(3200, 3200, 0), **extra):
     return dict(op='create', id=id, key=key, location=None if location is None else list(location), **extra)
 
 
-def scan_order():
+def scan_order(quest_classes=False):
     """The original's scan order (crates/server/src/startup/scan_order.txt, from the world-trace boot record)."""
     text = (pathlib.Path(__file__).resolve().parents[2] / 'crates/server/src/startup/scan_order.txt').read_text(encoding='utf-8')
     section, order = None, []
     for line in text.splitlines():
         if line.startswith('['):
             section = line
-        elif section in ('[scan.contentInterfaces]', '[scan.initializable]') and line in BY_CLASS:
+        elif section in ('[scan.contentInterfaces]', '[scan.initializable]') and line in BY_CLASS and (
+                quest_classes or BY_CLASS[line] not in QUEST_ABSTRACT):
             order.append((section, line))
     return order
 
@@ -118,6 +128,15 @@ def registration():
     for id in (0, -1, 1, 7727, 4999999, 69669):
         ops.append(dict(op='forId', id=id))
     yield case('registration', 'scan order', ops)
+    ops = []
+    for section, cls in scan_order(quest_classes=True):
+        ops.append(dict(op='listeners' if section == '[scan.contentInterfaces]' else 'plugin', **{'class': cls}))
+    for n in ABSTRACT + QUEST_ABSTRACT:
+        for id in class_ids(FILES[n]):
+            ops.append(dict(op='forId', id=id))
+    for id in (0, -1, 1, 7711, 1046):
+        ops.append(dict(op='forId', id=id))
+    yield case('registration', 'scan order with the quest classes', ops)
     # The same class twice: the second instance replaces the first silently.
     yield case('registration', 'same class twice', plugin('shop') + [dict(op='forId', id=520)] + plugin('shop') + [dict(op='forId', id=520)],
                sweep=2)
@@ -130,7 +149,7 @@ def registration():
 
 def creation():
     one = {'shop': 520, 'banker': 494, 'cow': 81, 'duck': 46, 'rat': 47, 'guard': 9, 'monk': 7727, 'highwayman': 180,
-           'icegiant': 111, 'darkwizard': 172, 'infernalmage': 1643}
+           'icegiant': 111, 'darkwizard': 172, 'infernalmage': 1643, 'templeguardian': 7711, 'monkofzamorak': 1046}
     for n, id in one.items():
         ops = plugin(n) + [create(id), dict(op='radius', node='n')]
         yield case('create', n, ops, sweep=1)
@@ -143,6 +162,8 @@ def creation():
     yield case('create', 'probe', plugin('probe') + [create(4999999, direction='WEST')], sweep=1)
     yield case('create', 'every class every id',
                [op for n in ABSTRACT for op in plugin(n)] + [create(id, key=f'{n}{id}') for n in ABSTRACT for id in class_ids(FILES[n])[:3]])
+    yield case('create', 'every quest class every id',
+               [op for n in QUEST_ABSTRACT for op in plugin(n)] + [create(id, key=f'{n}{id}') for n in QUEST_ABSTRACT for id in class_ids(FILES[n])])
 
 
 def inits():
@@ -208,6 +229,25 @@ def creatures():
         yield case('death', f'ice giant {name}', plugin('icegiant') + [create(111, location=at), dict(op='death', node='n', killer='k')],
                    sweep=2, nodes=killer, answers=dict(diaryComplete=complete))
     yield case('death', 'ice giant npc killer', base('icegiant', 111) + [dict(op='death', node='n', killer='o')], nodes=killer)
+    # TempleGuardianNPC.finalizeDeath: Priest in Peril stage 11 becomes 12; the killer is cast to Player.
+    for stage in (11, 10, 12, 0):
+        yield case('death', f'temple guardian stage {stage}', base('templeguardian', 7711) + [dict(op='death', node='n', killer='k')],
+                   sweep=2, nodes=killer, answers=dict(questStage=stage))
+    yield case('death', 'temple guardian npc killer', base('templeguardian', 7711) + [dict(op='death', node='n', killer='o')], nodes=killer)
+    yield case('death', 'temple guardian null killer', base('templeguardian', 7711) + [dict(op='death', node='n')], nodes=killer)
+    yield case('death', 'temple guardian quest missing', base('templeguardian', 7711) + [dict(op='death', node='n', killer='k')],
+               nodes=killer, answers=dict(questMissing=True))
+    yield case('tick', 'temple guardian tick is NPC.tick', base('templeguardian', 7711) + [dict(op='tick', node='n')], sweep=2)
+    # MonkOfZamorakNPC.finalizeDeath: a golden key at the monk for a killer with Priest in Peril started.
+    for started in (True, False):
+        yield case('death', f'monk of zamorak started {started}',
+                   plugin('monkofzamorak') + [create(1046, location=(3412, 3488, 0)), dict(op='death', node='n', killer='k')],
+                   sweep=2, nodes=killer, answers=dict(questStarted=started))
+    yield case('death', 'monk of zamorak npc killer', base('monkofzamorak', 1046) + [dict(op='death', node='n', killer='o')], nodes=killer)
+    yield case('death', 'monk of zamorak null killer', base('monkofzamorak', 1046) + [dict(op='death', node='n')], nodes=killer)
+    yield case('death', 'monk of zamorak quest missing', base('monkofzamorak', 1046) + [dict(op='death', node='n', killer='k')],
+               nodes=killer, answers=dict(questMissing=True))
+    yield case('tick', 'monk of zamorak tick is NPC.tick', base('monkofzamorak', 1046) + [dict(op='tick', node='n')], sweep=2)
     yield case('death', 'base npc', [create(1), dict(op='death', node='n', killer='k')], nodes=killer)
     # MonkNPC's swing handler: heal (animation 709, heal 2, next attack 4, -1) when hurt and randomize(10) < 2.
     for name, life, maximum, roll in [('heals', 5, 10, 1), ('heals at 0', 5, 10, 0), ('roll 2', 5, 10, 2), ('full', 10, 10, 0)]:

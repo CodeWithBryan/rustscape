@@ -2510,6 +2510,13 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // A ported content option handler's handle(player, node, option).
+                super::scenery::SceneryPlugin::Content(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .run_content_scenery_handler(&p, class, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // SlayerTowerPlugin's and SlayerPlugin's handle(player, node, option).
                 super::scenery::SceneryPlugin::SlayerEntrance(class) => {
                     match call.target.as_ref() {

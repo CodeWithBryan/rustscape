@@ -9,8 +9,8 @@
 //! (KingRoaldDialogue: ShieldofArrav's `newInstance` defines it).
 //!
 //! [`Afu`] answers the library's Host over this world. Refused by name: the
-//! three quest files King Roald opens (KingRoaldAFUDialogue,
-//! KingRoaldArravDialogue, KingRoaldPIPDialogue: the quests' dialogues are
+//! two quest files King Roald opens that are not ported (KingRoaldAFUDialogue,
+//! KingRoaldArravDialogue: the quests' dialogues are
 //! not ported). The tender speaks as the child its morphing NPC shows the
 //! player (`getShownNPC`, [`TenderDialogue`]). King Roald's
 //! DialogueFile is kept in the plugin's fields ([`afu::Roald`]); the
@@ -323,8 +323,9 @@ impl Host for Afu<'_> {
         refuse(match file {
             QuestFile::AllFiredUp(_) => "KingRoaldAFUDialogue (All Fired Up's quest dialogue)",
             QuestFile::Arrav => "KingRoaldArravDialogue (Shield of Arrav's quest dialogue)",
+            // Ported in world::all_fired_up (`pip_handle`): never routed here.
             QuestFile::PriestInPeril(_) => {
-                "KingRoaldPIPDialogue (Priest in Peril's quest dialogue)"
+                "KingRoaldPIPDialogue through the host (it is ported natively)"
             }
         })
     }

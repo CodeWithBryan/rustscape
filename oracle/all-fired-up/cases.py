@@ -296,4 +296,20 @@ def requests():
         for button in [2, 3]:
             add(f"roald {q} button {button}", state([player(quests=q)]),
                 [BOOT, talk(5838), handle(button), handle(), handle(), handle(), handle(), P()])
+    # KingRoaldPIPDialogue: Priest in Peril's talk with the king at each stage band (the file is the only option,
+    # so sendChoices loads it at once), the quest offered and taken (stage 10) or refused, the dog reported (stage
+    # 13), and past 17 the abandoned file. Then a second talk, at the new stage.
+    for stage, steps in [(5, 5), (10, 5), (11, 5), (12, 12), (13, 8), (14, 3), (15, 3), (16, 3), (17, 3), (18, 3),
+                         (60, 3)]:
+        add(f"roald pip {stage}", state([player(quests={PRIEST_IN_PERIL: stage})]),
+            [BOOT, talk(648)] + [handle()] * steps + [P()])
+    take = [BOOT, talk(648)] + [handle()] * 8
+    add("roald pip 0 sure", state([player()]), take + [handle(2), handle(), handle(), P(), talk(648), handle(),
+                                                       handle(), P()])
+    add("roald pip 0 boring", state([player()]), take + [handle(3), handle(), handle(), P()])
+    add("roald pip 0 no button", state([player()]), take + [handle(5), handle(), P()])
+    add("roald pip 12 then 13", state([player(quests={PRIEST_IN_PERIL: 12})]),
+        [BOOT, talk(648)] + [handle()] * 12 + [talk(648), handle(), handle(), P()])
+    add("roald pip 0 with arrav", state([player(quests={SHIELD_OF_ARRAV: 10})]),
+        [BOOT, talk(648), handle(2), handle(), handle(), handle(), P()])
     return cases
