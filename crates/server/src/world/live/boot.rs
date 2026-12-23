@@ -465,6 +465,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         slayer: Default::default(),
         barcrawl: Default::default(),
         jobs: Default::default(),
+        daily_accounts: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
         canoe: Default::default(),

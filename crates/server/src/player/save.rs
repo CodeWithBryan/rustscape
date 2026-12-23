@@ -8,6 +8,7 @@
 //! format, and no world login or logout path calls this module yet.
 mod order;
 pub mod parser;
+pub mod pending;
 use super::{
     appearance::{self, Appearance},
     attributes::{self, GameAttributes},

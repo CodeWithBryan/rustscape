@@ -577,6 +577,10 @@ impl Parser {
         H: Host + skills::Context + crate::player::settings::Context,
     {
         let path = format!("{save_path}{}.json", profile.name);
+        // A save the saver thread has not written yet is the newest one.
+        if let Some(text) = super::pending::text(std::path::Path::new(&path)) {
+            return self.parse_text(profile, env, &text).map(Some);
+        }
         if !std::path::Path::new(&path).exists() {
             env.host.log(
                 Level::Warn,

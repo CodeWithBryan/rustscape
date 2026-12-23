@@ -211,6 +211,9 @@ pub struct Inner {
     pub barcrawl: super::barcrawl::BarcrawlWorld,
     /// The players' job managers and the jobs' archive (super::items::jobs).
     pub jobs: super::items::jobs::JobsWorld,
+    /// ServerStore's "daily-accounts" archive: the names each address
+    /// logged in with today (login's account limit).
+    pub daily_accounts: DailyAccounts,
     /// The Blast Furnace's statics and binding state (super::items::blast_furnace).
     pub blast: super::items::blast_furnace::BlastWorld,
     /// The Runecrafting Guild binding's state (super::items::rc_guild).
@@ -1226,18 +1229,10 @@ impl social::Host<P> for Inner {
     }
     fn player_by_name(&mut self, name: &str) -> Option<P> {
         let wanted = rs09_game_core::java_lower::lowercase_root(name).replace(' ', "_");
-        self.repository
-            .name_entries()
-            .into_iter()
-            .find(|(n, _)| n.as_deref() == Some(wanted.as_str()))
-            .map(|(_, p)| p)
+        self.repository.player_by_key(&wanted)
     }
     fn player_names(&mut self) -> Vec<String> {
-        self.repository
-            .name_entries()
-            .into_iter()
-            .filter_map(|(n, _)| n)
-            .collect()
+        self.repository.names()
     }
     fn players(&mut self) -> Vec<P> {
         self.repository
@@ -2680,3 +2675,62 @@ impl settings::Context for Rest {
 /// the save host ([`super::timers::Saving`]).
 pub type LiveTimers<'w, 'n, 's> =
     super::farming::Farmed<'w, timers::content::Natives<'n, super::timers::Saving<'s>>>;
+
+/// ServerStore's "daily-accounts" archive, kept in memory: the account
+/// names each address logged in with since the day began. The original
+/// keeps it in its ServerStore file and empties every "daily" archive in
+/// the tick at local midnight (`ServerStore.clearDailyEntries`); here it
+/// empties at the first use after UTC midnight and does not outlive a
+/// restart.
+#[derive(Default)]
+pub struct DailyAccounts {
+    day: i64,
+    by_address: std::collections::HashMap<String, Vec<String>>,
+}
+
+impl DailyAccounts {
+    const DAY_MILLIS: i64 = 86_400_000;
+    fn today(&mut self, now_millis: i64) -> &mut std::collections::HashMap<String, Vec<String>> {
+        let day = now_millis.div_euclid(Self::DAY_MILLIS);
+        if day != self.day {
+            self.day = day;
+            self.by_address.clear();
+        }
+        &mut self.by_address
+    }
+    /// `getList<String>(ip)`.
+    pub fn list(&mut self, now_millis: i64, address: &str) -> Vec<String> {
+        self.today(now_millis)
+            .get(address)
+            .cloned()
+            .unwrap_or_default()
+    }
+    /// `addToList(ip, username)`.
+    pub fn add(&mut self, now_millis: i64, address: &str, username: &str) {
+        self.today(now_millis)
+            .entry(address.to_owned())
+            .or_default()
+            .push(username.to_owned());
+    }
+}
+
+#[cfg(test)]
+mod daily_accounts_tests {
+    use super::DailyAccounts;
+
+    #[test]
+    fn names_are_kept_per_address_until_the_day_changes() {
+        let mut daily = DailyAccounts::default();
+        let noon = 20_000 * DailyAccounts::DAY_MILLIS + 43_200_000;
+        daily.add(noon, "1.2.3.4", "alice");
+        daily.add(noon, "1.2.3.4", "bob");
+        daily.add(noon, "5.6.7.8", "carol");
+        assert_eq!(daily.list(noon + 1, "1.2.3.4"), ["alice", "bob"]);
+        assert_eq!(daily.list(noon + 1, "5.6.7.8"), ["carol"]);
+        assert!(
+            daily
+                .list(noon + DailyAccounts::DAY_MILLIS, "1.2.3.4")
+                .is_empty()
+        );
+    }
+}
