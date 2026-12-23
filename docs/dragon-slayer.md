@@ -57,6 +57,9 @@ the anti-dragon shield. Ported in parts; this document says exactly which.
   has no `break`: after its branch the default's `defaultDial` runs too, and with the piece held `defaultDial`
   runs twice (the options, then the first option's answer to the same button), as the original does. Its own
   `Host` is the Discord call. Registered by DragonSlayer's `newInstance`, live.
+  Live, Talk-to from outside his cell answers "I can't reach that.": DragonSlayerPlugin's `getDestination` for 745
+  ((3012, 3188)) is not ported, and whether the original's NPCTalkListener (which runs first, without that
+  destination) reaches him through the bars is not established. The explorer talks to him from inside the cell.
 - `DSChestDialogue` (3802875): the Dwarven Mine chest's inscription (four pages), the magic piece (1537) shown and
   added or dropped. Registered live, but its only opener is DragonSlayerPlugin's chest (2587), not ported: live
   nothing opens it.
