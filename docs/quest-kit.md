@@ -162,6 +162,17 @@ port, `cauldron-of-thunder-listener`, 32 cases): docs/druidic-ritual.md.
 Herblore lesson and cleans a herb after it. The quest's close event queues a
 script; the quest host's `queue_script` (docs/quests.md) carries it.
 
+## 8. Dragon Slayer
+
+`GuildmasterDialogue` (`guildmaster-dialogue`, 646 cases) over the overlay, with
+`DragonSlayer` in the quests corpus (docs/dragon-slayer.md). The overlay gained
+ClassScanner's `definePlugins` (the original body), SavedData's QuestData,
+PacketDispatch's `sendSceneryAnimation`, `core.api.Event`, Node's `getId` and
+`getName`, the case's quest points (`questPoints`), and leaves a quest class's
+static components out of the case. The recording host records `definePlugin`
+at a case's first use only, keeps a quest whose registration failed
+unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -171,7 +182,8 @@ script; the quest host's `queue_script` (docs/quests.md) carries it.
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
-  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md), the kit
+  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Dragon
+  Slayer's `guildmaster-dialogue`, docs/dragon-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
   (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world

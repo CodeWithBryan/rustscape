@@ -38,7 +38,11 @@ public class Player extends core.game.node.entity.Entity {
    if(!registered){registered=true;((java.util.Map)core.game.node.entity.player.link.quest.QuestRepository.getQuests()).clear();
     Object classes=oracle.Oracle.worldValue("questClasses");
     if(classes!=null)for(Object name:(java.util.List)classes){
-     try{core.plugin.Plugin plugin=(core.plugin.Plugin)Class.forName((String)name).getDeclaredConstructor().newInstance();
+     // Class.forName initialises the class, once a JVM: the components its static fields make (DragonSlayer's
+     // MAP_COMPONENT) are not the case's, so they are left out of the case's components (Component.all).
+     try{int made=core.game.component.Component.all.size();Class<?> type=Class.forName((String)name);
+      core.game.component.Component.all.subList(made,core.game.component.Component.all.size()).clear();
+      core.plugin.Plugin plugin=(core.plugin.Plugin)type.getDeclaredConstructor().newInstance();
       // ClassScanner.kt's QUEST branch: plugin.newInstance(null), then QuestRepository.register(plugin as Quest).
       plugin.newInstance(null);core.game.node.entity.player.link.quest.QuestRepository.register((core.game.node.entity.player.link.quest.Quest)plugin);
      }catch(Throwable e){Rec.emit("printStackTrace",String.valueOf(e));}}
@@ -51,6 +55,9 @@ public class Player extends core.game.node.entity.Entity {
    quests=new core.game.node.entity.player.link.quest.QuestRepository(this);
    Object stages=oracle.Oracle.worldValue("questStages");
    if(stages!=null)for(Object e:((java.util.Map)stages).entrySet()){java.util.Map.Entry en=(java.util.Map.Entry)e;quests.getQuestList().put(Integer.parseInt((String)en.getKey()),Rec.n(en.getValue()));}
+   // The case's quest points (world "questPoints", default 0), as a loaded save holds them.
+   Object points=oracle.Oracle.worldValue("questPoints");
+   if(points!=null)quests.incrementPoints(Rec.n(points));
   }
   return quests;}
  public String getName(){return username;}

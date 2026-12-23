@@ -199,6 +199,8 @@ pub enum QuestCall {
     RepositoryIsComplete,
     /// `questRepository.syncronizeTab(player)` (`quest` is not read): 0.
     SyncTab,
+    /// `questRepository.getPoints()` (`quest` is not read): the points.
+    RepositoryPoints,
 }
 
 /// The calls Rune Mysteries' dialogues (DukeHoracioDialogue and its
@@ -258,6 +260,7 @@ pub fn quest_call(
             return repository::is_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
         QuestCall::SyncTab => return repository::syncronize_tab(h, me).map(|()| Some(0)),
+        QuestCall::RepositoryPoints => return Ok(Some(h.repository(me)?.points)),
         _ => {}
     }
     let Some(object) = repository::get_quest(h, ordinal) else {
@@ -277,7 +280,10 @@ pub fn quest_call(
         QuestCall::SetStage(stage) => object.set_stage(h, me, stage).map(|()| Some(0)),
         QuestCall::Start => object.start(h, me).map(|()| Some(0)),
         QuestCall::Finish => object.finish(h, me).map(|()| Some(0)),
-        QuestCall::RepositoryStage | QuestCall::RepositoryIsComplete | QuestCall::SyncTab => {
+        QuestCall::RepositoryStage
+        | QuestCall::RepositoryIsComplete
+        | QuestCall::SyncTab
+        | QuestCall::RepositoryPoints => {
             unreachable!()
         }
     }

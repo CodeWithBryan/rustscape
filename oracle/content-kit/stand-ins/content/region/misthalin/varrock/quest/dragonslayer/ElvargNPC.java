@@ -1,0 +1,7 @@
+// Stand-in for ElvargNPC, one of the plugins DragonSlayer.newInstance defines (ClassScanner.definePlugins records its
+// class name). A port of ElvargNPC lists its source, which replaces this file.
+package content.region.misthalin.varrock.quest.dragonslayer;
+public class ElvargNPC implements core.plugin.Plugin<Object> {
+ public core.plugin.Plugin<Object> newInstance(Object arg){throw new IllegalStateException("ElvargNPC is not compiled here");}
+ public Object fireEvent(String identifier,Object... args){throw new IllegalStateException("ElvargNPC is not compiled here");}
+}
