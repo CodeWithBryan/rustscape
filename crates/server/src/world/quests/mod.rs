@@ -564,6 +564,39 @@ pub trait Host {
         persist: bool,
         script: Queued,
     ) -> Result<()>;
+    /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
+    fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
+    fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.hook(event, hook)`: one of the quest classes' event hooks.
+    fn hook(&mut self, player: Player, hook: Hook) -> Result<()>;
+    /// `player.unhook(hook)`.
+    fn unhook(&mut self, player: Player, hook: Hook) -> Result<()>;
+}
+
+/// The quest classes' event hooks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hook {
+    /// LostCity's `DramenTreeHook` on `Event.Interacted`: the Tree Spirit
+    /// (world::content::lumbridge::lost_city::dramen_tree_hook).
+    DramenTree,
+}
+
+impl Hook {
+    /// The event class's simple name.
+    pub fn event(self) -> &'static str {
+        match self {
+            Hook::DramenTree => "InteractionEvent",
+        }
+    }
+    /// The hook object's class name (a Kotlin anonymous object).
+    pub fn class(self) -> &'static str {
+        match self {
+            Hook::DramenTree => {
+                "content.region.misthalin.lumbridge.quest.lostcity.LostCity$DramenTreeHook$1"
+            }
+        }
+    }
 }
 
 /// A script a quest class queues with `queueScript`, run by the host when

@@ -64,6 +64,13 @@ public class Entity {
         return (T) oracle.Support.attribute(key, fail);
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
+    // Entity.hook/unhook (LostCity's DramenTreeHook): recorded with the event class and the hook's class.
+    public void hook(Class<?> event, core.game.event.EventHook hook) {
+        oracle.Support.emit("hook", event.getSimpleName(), hook.getClass().getName());
+    }
+    public void unhook(core.game.event.EventHook<?> hook) { oracle.Support.emit("unhook", hook.getClass().getName()); }
+    // Only DramenTreeHook's body (never run here) sets an attribute.
+    public void setAttribute(String key, Object value) { throw new IllegalStateException("Entity.setAttribute is not modelled"); }
 }
 '''
 
@@ -71,10 +78,25 @@ ADAPTERS['core/game/container/Container.java'] = '''package core.game.container;
 // The inventory: contains is recorded and answered from the case; add(item, player) (the add, or the item dropped
 // for the player) is one recorded call answered by the case's "room" (default true).
 public class Container {
+    // The bank and the equipment (LostCity's journal, through Player.hasItem) record bank_contains and
+    // equipment_contains, answered from the case's "bank" and "equipment".
+    private final String kind;
+    public Container() { this("inventory"); }
+    public Container(String kind) { this.kind = kind; }
     public boolean contains(int id, int amount) {
+        if (kind.equals("bank")) {
+            oracle.Support.emit("bank_contains", id, amount);
+            return oracle.Support.held("bank", id) >= amount;
+        }
+        if (kind.equals("equipment")) {
+            oracle.Support.emit("equipment_contains", id, amount);
+            return oracle.Support.held("equipment", id) >= amount;
+        }
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
     }
+    // The original body.
+    /* ORIGINAL_CONTAINS_ITEM */
     public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
         return oracle.Support.room();
@@ -134,6 +156,8 @@ public class Skills {
     public void addExperience(int slot, double experience) { oracle.Support.emit("add_experience", slot, experience); }
     public int getLevel(int slot) { oracle.Support.emit("skill_level", slot); return oracle.Support.dynamic(slot); }
     public int getStaticLevel(int slot) { oracle.Support.emit("static_level", slot); return oracle.Support.level(slot); }
+    // The original body.
+    /* ORIGINAL_HAS_LEVEL */
 }
 '''
 
@@ -176,6 +200,8 @@ public class Player extends core.game.node.entity.Entity {
     private final InterfaceManager interfaceManager = new InterfaceManager();
     private final Skills skills = new Skills();
     private final Container inventory = new Container();
+    private final Container bank = new Container("bank");
+    private final Container equipment = new Container("equipment");
     private final core.game.node.entity.impl.GameAttributes gameAttributes = new core.game.node.entity.impl.GameAttributes();
     public Player(String name) { this.name = name; }
     public core.game.node.entity.impl.GameAttributes getGameAttributes() { return gameAttributes; }
@@ -184,6 +210,10 @@ public class Player extends core.game.node.entity.Entity {
     public InterfaceManager getInterfaceManager() { return interfaceManager; }
     public Skills getSkills() { return skills; }
     public Container getInventory() { return inventory; }
+    public Container getBank() { return bank; }
+    public Container getEquipment() { return equipment; }
+    // The original body.
+    /* ORIGINAL_HAS_ITEM */
     public String getName() { return name; }
     public String getUsername() { return name; }
     public void sendMessage(String message) { oracle.Support.emit("player_message", message); }
@@ -320,6 +350,9 @@ fun stopExecuting(entity: Entity): Boolean {
     return true
 }
 
+// LostCity imports it and never calls it.
+fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }
+
 fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
     oracle.Support.emit("open_dialogue", dialogue, args.map { if (it is core.game.node.entity.npc.NPC) listOf("npc", it.id) else it })
 }
@@ -390,3 +423,57 @@ public class CaseQuest extends Quest {
     }
 }
 '''
+
+
+# LostCity (content/region/misthalin/lumbridge/quest/lostcity/LostCity.kt): its journal, finish, setStage and login are
+# recorded; what only DramenTreeHook's body reaches (never run here: no InteractionEvent is dispatched) throws.
+ADAPTERS['core/game/event/Event.kt'] = '''package core.game.event
+interface Event
+'''
+
+ADAPTERS['core/game/event/EventHook.kt'] = '''package core.game.event
+import core.game.node.entity.Entity
+interface EventHook <T: Event> {
+    fun process(entity: Entity, event: T)
+}
+'''
+
+ADAPTERS['core/game/event/Events.kt'] = '''package core.game.event
+import core.game.node.Node
+// The event LostCity hooks, as the original declares it.
+data class InteractionEvent(val target: Node, val option: String) : Event
+'''
+
+ADAPTERS['core/api/Event.kt'] = '''package core.api
+import core.game.event.*
+// The member LostCity reads.
+object Event {
+    @JvmStatic val Interacted = InteractionEvent::class.java
+}
+'''
+
+ADAPTERS['core/api/LoginListener.kt'] = '''package core.api
+import core.game.node.entity.player.Player
+interface LoginListener {
+    fun login(player: Player)
+}
+'''
+
+ADAPTERS['core/game/node/Node.java'] = '''package core.game.node;
+// An interaction's target (only the hook's body reads it).
+public class Node {
+    public int getId() { throw new IllegalStateException("Node.getId is not modelled"); }
+}
+'''
+
+ADAPTERS['content/region/misthalin/lumbridge/quest/lostcity/TreeSpiritNPC.java'] = (
+    'package content.region.misthalin.lumbridge.quest.lostcity;\n'
+    '// Made by DramenTreeHook (never run here).\n'
+    'public class TreeSpiritNPC extends core.game.node.entity.Entity {\n'
+    '    public TreeSpiritNPC(int id, core.game.world.map.Location location) { throw new IllegalStateException("TreeSpiritNPC is not modelled"); }\n'
+    '    public core.game.node.entity.player.Player getTarget() { return null; }\n'
+    '    public void setTarget(core.game.node.entity.player.Player target) {}\n'
+    '    public void init() {}\n'
+    '    public void attack(Object target) {}\n'
+    '    public void sendChat(String text) {}\n'
+    '}\n')

@@ -1327,6 +1327,29 @@ mod quest_kit {
                 vec![json!(0), json!(delay), json!(name), json!(persist)],
             )
         }
+        /// The kit Player's `getBank().contains(id, amount)`.
+        fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let bank = super::Container::Bank;
+            content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The kit Player's `getEquipment().contains(id, amount)`.
+        fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let equipment = super::Container::Equipment;
+            content::Services::container_contains(self.m, &node, equipment, id, amount)
+                .map_err(lift)
+        }
+        /// The overlay Player's `hook(event, hook)`: recorded "hook" with
+        /// the event class's simple name (the hook is not kept: no corpus
+        /// dispatches to a quest's hook).
+        fn hook(&mut self, _: Player, hook: rs09_server::world::quests::Hook) -> Result<()> {
+            self.emit("hook", vec![json!(0), json!(hook.event())])
+        }
+        /// The overlay Player's `unhook(hook)`.
+        fn unhook(&mut self, _: Player, _: rs09_server::world::quests::Hook) -> Result<()> {
+            self.emit("unhook", vec![json!(0)])
+        }
     }
 }
 

@@ -1887,7 +1887,7 @@ impl listeners::Context for Ctx<'_> {
         );
         Ok(())
     }
-    fn dispatch_on(&mut self, p: &Node, _: &Node, option: Text) -> listeners::Result<()> {
+    fn dispatch_on(&mut self, p: &Node, node: &Node, option: Text) -> listeners::Result<()> {
         // player.dispatch(InteractionEvent(node, option)).
         let p = self
             .player_of(p)
@@ -1897,8 +1897,12 @@ impl listeners::Context for Ctx<'_> {
             return Ok(());
         }
         let option = String::from_utf16_lossy(&option);
+        let target = Some(listeners::Context::id(self, node)?);
         self.0
-            .entity_event(&p.0, super::events::LiveEvent::Interaction { option })
+            .entity_event(
+                &p.0,
+                super::events::LiveEvent::Interaction { target, option },
+            )
             .map_err(|e| listeners::Error::Binding(e.to_string()))
     }
     fn dispatch_use(&mut self, p: &Node, used: i32, with: i32) -> listeners::Result<()> {

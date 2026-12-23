@@ -6,6 +6,7 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
+use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
@@ -367,6 +368,24 @@ impl Host for World {
         self.queued = Some(script);
         Ok(())
     }
+    fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["bank_contains", id, amount]))?;
+        let held = self.acting()["bank"].get(id.to_string()).map_or(0, int);
+        Ok(held >= amount)
+    }
+    fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["equipment_contains", id, amount]))?;
+        let held = self.acting()["equipment"]
+            .get(id.to_string())
+            .map_or(0, int);
+        Ok(held >= amount)
+    }
+    fn hook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.emit(json!(["hook", hook.event(), hook.class()]))
+    }
+    fn unhook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.emit(json!(["unhook", hook.class()]))
+    }
 }
 
 /// The queued script's calls, as the oracle's adapters record them.
@@ -418,6 +437,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "priest" {
         return Arc::new(PriestInPeril::default());
+    }
+    if spec["kind"] == "lost" {
+        return Arc::new(LostCity::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -575,6 +597,8 @@ fn run(w: &mut World, op: &Json) -> Result<Json> {
         "run_queued" => match w.queued.expect("a queued script") {
             quests::Queued::DruidicRitualLesson => json!(druidic_ritual::close_script(w)?),
         },
+        // LostCity is stateless: its login listener is the class's body.
+        "login" => json!(lost_city::login(&LostCity::default(), w, me)?),
         "scan" => json!(scan(w, object())?),
         "sync_tab" => json!(repository::syncronize_tab(w, me)?),
         "repo_set_stage" => json!(repository::set_stage(
@@ -660,7 +684,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 11092);
+    assert_eq!(provenance["caseCount"], 14055);
 }
 
 #[test]
