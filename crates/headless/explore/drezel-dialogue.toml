@@ -8,7 +8,7 @@ npc = 7690
 at = [3415, 3489, 2]
 label = "stage 13"
 quests = [[99, 13]]
-reach = ["Okay, well first thing's first; let's get you out of here."]
+reach = ["Okay, well first thing's first;"]
 
 [[target]]
 npc = 7690
