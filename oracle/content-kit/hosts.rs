@@ -2095,4 +2095,53 @@ impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
     }
 }
 
+impl content::lumbridge::shamus_dialogue::Host for Model {
+    fn disappear_shamus(&mut self) -> Result<()> {
+        self.emit("disappearShamus", vec![])
+    }
+}
+
+/// ShamusTreeListener's static Shamus (the quest kit's NPC static-NPC members, oid -1): its flags per case in the
+/// kit state (as made: visible, not walking), each call recorded with the oid and the id; getHatchet answered from
+/// the case's "hatchet".
+impl content::lumbridge::shamus_tree_listener::Host for Model {
+    fn shamus_init(&mut self) -> Result<()> {
+        self.emit("npcInit", vec![json!(-1), json!(654)])
+    }
+    fn shamus_set_walks(&mut self, walks: bool) -> Result<()> {
+        self.emit("npcSetWalks", vec![json!(-1), json!(654), json!(walks)])?;
+        self.kit.insert("shamus:walks".into(), json!(walks));
+        Ok(())
+    }
+    fn shamus_invisible(&mut self) -> Result<bool> {
+        self.emit("npcInvisible", vec![json!(-1), json!(654)])?;
+        Ok(self.kit.get("shamus:invisible") == Some(&J::Bool(true)))
+    }
+    fn shamus_set_invisible(&mut self, invisible: bool) -> Result<()> {
+        self.emit(
+            "npcSetInvisible",
+            vec![json!(-1), json!(654), json!(invisible)],
+        )?;
+        self.kit.insert("shamus:invisible".into(), json!(invisible));
+        Ok(())
+    }
+    fn shamus_teleport_to_spawn(&mut self) -> Result<()> {
+        self.emit("npcProperties", vec![json!(-1), json!(654)])?;
+        self.emit("npcProperties", vec![json!(-1), json!(654)])?;
+        self.emit("spawnLocation", vec![json!(-1)])?;
+        let [x, y, z] = content::lumbridge::shamus_tree_listener::SHAMUS_SPAWN;
+        self.emit("teleportLocation", vec![json!(-1), json!([x, y, z])])
+    }
+    fn shamus_dialogue_player_none(&mut self) -> Result<bool> {
+        unreachable!("the kit never runs a submitted pulse")
+    }
+    fn shamus_hatchet(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("getHatchet", vec![json!(0)])?;
+        Ok(self.source.get("hatchet") == Some(&J::Bool(true)))
+    }
+    fn shamus_submit_pulse(&mut self, delay: i32) -> Result<()> {
+        self.emit("submitPulse", vec![json!(delay)])
+    }
+}
+
 // content-scaffold: recording hosts

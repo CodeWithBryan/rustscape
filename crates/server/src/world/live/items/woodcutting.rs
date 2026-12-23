@@ -1226,6 +1226,14 @@ impl Live {
         self.gather_at(p, Target::Scenery(node.clone()), skill, f)
     }
 
+    /// `SkillingTool.getHatchet(player) != null` (ShamusTreeListener's
+    /// check, super::super::lost_city) over the gathering host.
+    pub fn has_usable_hatchet(&mut self, p: &P) -> Bound<bool> {
+        self.gather_at(p, Target::None, "woodcutting", |g| {
+            crate::world::gathering::tools::get_hatchet(g, PLAYER).map(|t| t.is_some())
+        })
+    }
+
     /// [`Self::gather`] for any target.
     pub(super) fn gather_at<T>(
         &mut self,

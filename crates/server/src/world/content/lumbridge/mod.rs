@@ -26,6 +26,8 @@ pub mod prayer_tutor_dialogue;
 pub mod ranged_tutor_dialogue;
 pub mod rune_mysteries;
 pub mod seth_groats_dialogue;
+pub mod shamus_dialogue;
+pub mod shamus_tree_listener;
 pub mod tutors;
 pub mod warrior_dialogue;
 pub mod woodsman_tutor_dialogue;
