@@ -1567,6 +1567,27 @@ impl player_walk::Services for WalkHost<'_> {
             .teleport_permitted(location.as_ref())
             .map_err(|e| player_walk::Error::Binding(e.0))
     }
+    fn door_destination(
+        &mut self,
+        state: &mut State,
+        mover: Option<Node>,
+        target: Option<Node>,
+    ) -> player_walk::Result<Option<Location>> {
+        // DestinationFlag.OBJECT of a wall-shaped scenery (shape below 4, or
+        // 9): DoorActionHandler.getDestination((Entity) mover, (Scenery)
+        // node), the walk an item used on a door takes (Priest in Peril's
+        // iron key on the cell door).
+        let (Some(mover), Some(target)) = (mover, target) else {
+            return Err(player_walk::Error::Binding(
+                "DoorActionHandler.getDestination without an entity or a door".into(),
+            ));
+        };
+        let object = state.scenery(target)?;
+        let mut side = super::items::doors::Side { state, host: self };
+        doors::destination(&mut side, mover, &object)
+            .map(Some)
+            .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))
+    }
 }
 
 fn script_error(what: &str) -> crate::scripts::Error {

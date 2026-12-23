@@ -116,12 +116,16 @@ The dialogue and listener kits' services, plus:
 ## The live scenario
 
 `RS09_LIVE_SCENARIOS=priest_in_peril` (tests/live_quests/priest_in_peril.toml): a character carrying the golden key,
-a bucket and 25 rune essence asks King Roald for the quest (stage 10), finds the temple door locked from inside,
-is set past the dog fight (12: the guardian's death is the npc-classes corpus's), is shouted at by the king (13),
-hears Drezel's plea (14) and finds the cell locked, swaps the golden key for the iron key at its monument and fills
-the bucket at the well, unlocks the cell (15), has the water blessed, pours it on the coffin (16), is sent down to
-the monument (17), hears about the essence (18), hands in 25 and is told 25 more are needed, and is turned back
-by the holy barrier. The save keeps stage 18.
+a bucket and a bucket of blessed water asks King Roald for the quest (stage 10), finds the temple door locked from
+inside, is set past the dog fight (12: the guardian's death is the npc-classes corpus's), is shouted at by the king
+(13), hears Drezel's plea (14; the scenario stands in the cell, since the runner has no wait for the door's
+talk-through) and finds the cell door locked, swaps the golden key for the iron key at its monument, unlocks the cell
+(15: the iron key used on the door walks to it through `DoorActionHandler.getDestination`, which the live walk now
+answers), is pointed to the Salve's water, pours the blessed water on the coffin (16), is sent down to the monument
+(17), fills the bucket at the well, hears about the essence (18) and is told 50 are needed, and is turned back by
+the holy barrier. The save keeps stage 18. Not in the scenario, because the runner's closing Continue allows no
+text after it and an inventory change sends the weight text: Drezel's blessing of the murky water and an essence
+hand-in (both in their corpora), and so the finish.
 
 ## Rules for changes
 
