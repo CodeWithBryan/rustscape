@@ -150,4 +150,14 @@ The save keeps stage 100 and the points.
 
 `crates/headless/explore/hassan-dialogue.toml`, `leela-dialogue.toml`, `joe-guard-dialogue.toml` and
 `prince-ali-rescue.toml` (the border guard and Lady Keli) give one target per stage band the dialogues read.
-`sorceress-garden.toml` adds Osman at stage 10.
+`sorceress-garden.toml` adds Osman at stage 10. With
+`RS09_EXPLORE=hassan-dialogue,leela-dialogue,joe-guard-dialogue,prince-ali-rescue,sorceress-garden`, every target
+is ok:
+- Hassan: the water given; the 700 coins at stage 60.
+- Leela: the key at 30; a lost key bought again for 15 coins at 40.
+- Joe: the three beers taken.
+- The border guard: 10 coins paid on two paths.
+- Lady Keli: 7 paths.
+- Osman at stage 10: 6 paths.
+
+Prince Ali and Aggie have no targets.
