@@ -16,8 +16,9 @@ use rs09_protocol::{
     session::{Decoder, Incoming, login_handshake_reply},
 };
 use std::{
+    collections::HashMap,
     io,
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering},
@@ -31,9 +32,17 @@ use tokio::{
     time::timeout,
 };
 
+/// How long [`Service::listen`] waits after a failed `accept` before it
+/// accepts again (a full descriptor table fails at once until one closes).
+const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
+
 #[derive(Clone)]
 pub struct Config {
     pub max_connections: usize,
+    /// The most open connections from one address (`0`: no limit). Loopback
+    /// addresses are not counted: local tools and tests share them. A
+    /// deviation from the original, which limits only accounts per address.
+    pub max_connections_per_ip: usize,
     pub pending_requests: usize,
     pub pending_replies: usize,
     pub outgoing_bytes: usize,
@@ -54,6 +63,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             max_connections: 2048,
+            max_connections_per_ip: 32,
             pending_requests: 40,
             pending_replies: 8,
             outgoing_bytes: 32 * 1024 * 1024,
@@ -95,6 +105,7 @@ pub struct Metrics {
     pub metadata_prepared: AtomicU64,
     pub accounts_rejected: AtomicU64,
     pub auth_waiters: AtomicUsize,
+    pub accept_errors: AtomicU64,
 }
 pub struct Service {
     pub catalog: Arc<Catalog>,
@@ -105,6 +116,7 @@ pub struct Service {
     authentication: Arc<Semaphore>,
     outgoing: Arc<Semaphore>,
     rng: Mutex<JavaRandom>,
+    per_ip: Arc<AddressCounts>,
 }
 pub struct Running {
     pub tcp: SocketAddr,
@@ -147,8 +159,25 @@ impl Service {
             authentication: Arc::new(Semaphore::new(config.auth_jobs)),
             outgoing: Arc::new(Semaphore::new(config.outgoing_bytes)),
             rng: Mutex::new(JavaRandom::new(seed)),
+            per_ip: Arc::default(),
             config,
         }))
+    }
+    /// A place for one more connection from `address`, or `None` when that
+    /// address already holds [`Config::max_connections_per_ip`].
+    fn admit_address(&self, address: IpAddr) -> Option<AddressSlot> {
+        let limit = self.config.max_connections_per_ip;
+        let address = address.to_canonical();
+        if limit == 0 || address.is_loopback() {
+            return Some(AddressSlot(None));
+        }
+        let mut counts = self.per_ip.lock().unwrap_or_else(|e| e.into_inner());
+        let count = counts.entry(address).or_insert(0);
+        if *count >= limit {
+            return None;
+        }
+        *count += 1;
+        Some(AddressSlot(Some((Arc::clone(&self.per_ip), address))))
     }
     pub fn startup_configuration(&self) -> Option<&Configuration> {
         self.config.startup.as_deref()
@@ -202,7 +231,22 @@ impl Service {
                 changed = stop.changed()=>{let _ = changed; break;},
                 Some(_) = sessions.join_next(), if !sessions.is_empty()=>{},
                 accepted = listener.accept()=>{
-                    let (socket, peer) = accepted?;
+                    // An accept error (out of file descriptors, a connection
+                    // reset before it was taken, ...) concerns that one
+                    // connection: returning would drop `sessions` and with it
+                    // every connected player. Back off briefly and go on.
+                    let (socket, peer) = match accepted {
+                        Ok(accepted) => accepted,
+                        Err(error) => {
+                            self.metrics.accept_errors.fetch_add(1, Ordering::Relaxed);
+                            eprintln!("[transport] accept failed: {error}");
+                            tokio::time::sleep(ACCEPT_BACKOFF).await;
+                            continue;
+                        }
+                    };
+                    let Some(address) = self.admit_address(peer.ip()) else {
+                        self.metrics.rejected.fetch_add(1, Ordering::Relaxed); continue;
+                    };
                     let Ok(slot) = Arc::clone(&self.slots).try_acquire_owned() else {
                         self.metrics.rejected.fetch_add(1, Ordering::Relaxed); continue;
                     };
@@ -210,7 +254,7 @@ impl Service {
                     sessions.spawn(async move {
                         service.metrics.accepted.fetch_add(1, Ordering::Relaxed);
                         service.metrics.active.fetch_add(1, Ordering::Relaxed);
-                        let active = Active {metrics: Arc::clone(&service.metrics), _slot: slot};
+                        let active = Active {metrics: Arc::clone(&service.metrics), _slot: slot, _address: address};
                         if let Ok(Ok((reader, writer))) = timeout(Duration::from_secs(10),
                             rs09_net::accept(socket, websocket, service.config.max_ingress)).await
                             && service.connection(reader, writer, peer).await.is_err() {
@@ -662,6 +706,25 @@ impl Drop for AuthWaiting {
 struct Active {
     metrics: Arc<Metrics>,
     _slot: OwnedSemaphorePermit,
+    _address: AddressSlot,
+}
+/// One connection counted against its address's
+/// [`Config::max_connections_per_ip`]; dropping it frees the place.
+struct AddressSlot(Option<(Arc<AddressCounts>, IpAddr)>);
+/// The open connections of each counted address.
+type AddressCounts = Mutex<HashMap<IpAddr, usize>>;
+impl Drop for AddressSlot {
+    fn drop(&mut self) {
+        if let Some((counts, address)) = self.0.take() {
+            let mut counts = counts.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(count) = counts.get_mut(&address) {
+                *count -= 1;
+                if *count == 0 {
+                    counts.remove(&address);
+                }
+            }
+        }
+    }
 }
 impl Drop for Active {
     fn drop(&mut self) {
@@ -684,4 +747,59 @@ struct Envelope {
     bytes: Bytes,
     close: Option<(u16, String)>,
     _budget: Budget,
+}
+
+#[cfg(test)]
+mod address_limit_tests {
+    use super::*;
+    use rs09_cache::{
+        Limits,
+        store::{StorageMode, Store},
+    };
+
+    fn service(max_connections_per_ip: usize) -> Arc<Service> {
+        let directory =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/cache");
+        let limits = Limits::default();
+        let store = Store::open(&directory, StorageMode::Resident, limits).unwrap();
+        let catalog = Arc::new(Catalog::new(store, limits, 128, 1_000_000).unwrap());
+        let config = Config {
+            max_connections_per_ip,
+            ..Config::default()
+        };
+        Service::new(catalog, config, 530).unwrap()
+    }
+
+    #[test]
+    fn an_address_holds_at_most_its_limit_and_a_closed_connection_frees_its_place() {
+        let service = service(2);
+        let remote: IpAddr = "203.0.113.7".parse().unwrap();
+        let other: IpAddr = "203.0.113.8".parse().unwrap();
+        let first = service.admit_address(remote).unwrap();
+        let _second = service.admit_address(remote).unwrap();
+        assert!(service.admit_address(remote).is_none());
+        // The same address seen as IPv4-mapped IPv6 is the same address.
+        assert!(
+            service
+                .admit_address("::ffff:203.0.113.7".parse().unwrap())
+                .is_none()
+        );
+        assert!(service.admit_address(other).is_some());
+        drop(first);
+        assert!(service.admit_address(remote).is_some());
+    }
+
+    #[test]
+    fn loopback_and_a_zero_limit_are_not_counted() {
+        let service = service(1);
+        let held: Vec<_> = (0..4)
+            .map(|_| service.admit_address("127.0.0.1".parse().unwrap()).unwrap())
+            .collect();
+        assert_eq!(held.len(), 4);
+        assert!(service.per_ip.lock().unwrap().is_empty());
+        let unlimited = super::address_limit_tests::service(0);
+        let remote: IpAddr = "198.51.100.1".parse().unwrap();
+        let _a = unlimited.admit_address(remote).unwrap();
+        assert!(unlimited.admit_address(remote).is_some());
+    }
 }

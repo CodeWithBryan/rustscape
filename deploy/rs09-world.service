@@ -10,7 +10,13 @@ WorkingDirectory=/opt/rs09
 ExecStart=/opt/rs09/bin/rs09-server --world --cache /opt/rs09/cache --data /opt/rs09/world --saves /opt/rs09/saves --tcp 0.0.0.0:43594 --websocket 0.0.0.0:43595
 # The server saves every playing character and stops on Ctrl+C only.
 KillSignal=SIGINT
-TimeoutStopSec=60
+# The termination (30 s), the transport (10 s) and the saver's drain (30 s)
+# can take 70 s together; SIGKILL before that would cut off the last saves.
+TimeoutStopSec=120
+# Each connection is a descriptor; the default soft limit of 1024 is below
+# the server's 2048 connections.
+LimitNOFILE=65536
+Environment=RUST_BACKTRACE=1
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
