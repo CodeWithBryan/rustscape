@@ -82,3 +82,71 @@ pub fn reset_harold<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<()
     content::Services::api_set_attribute(host, p, JUMP_STAGE, content::Attr::Int(0))?;
     content::Services::api_set_attribute(host, p, HAROLD_MONEY, content::Attr::Int(200))
 }
+
+fn interpreter_of<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<d::Interpreter<H>> {
+    d::Host::interpreter(host, p)?.ok_or(Error::Null)
+}
+fn split(message: &str) -> Result<d::Lines> {
+    crate::world::dialogue_dsl::split(&text(message))
+}
+/// ContentAPI `sendItemDialogue(player, id, message)`: `Item(id)`, then
+/// `sendItemMessage(item, *splitLines(message))`.
+pub fn send_item_dialogue<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    id: i32,
+    message: &str,
+) -> Result<()> {
+    let item = d::Host::new_item(host, id)?;
+    let interpreter = interpreter_of(host, p)?;
+    interpreter.send_item_message(host, &item, &split(message)?)?;
+    Ok(())
+}
+/// ContentAPI `sendDoubleItemDialogue(player, id1, id2, message)` with ids.
+pub fn send_double_item_dialogue<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    first: i32,
+    second: i32,
+    message: &str,
+) -> Result<()> {
+    let lines = split(message)?;
+    interpreter_of(host, p)?.send_double_item_message_ids(host, first, second, &lines)?;
+    Ok(())
+}
+/// ContentAPI `sendDialogue(player, message)`.
+pub fn send_dialogue<H: content::Host>(host: &mut H, p: &NodeHandle, message: &str) -> Result<()> {
+    let lines = split(message)?;
+    interpreter_of(host, p)?.send_dialogue(host, Some(&lines))?;
+    Ok(())
+}
+/// ContentAPI `inInventory(player, id, amount)`.
+pub fn held<H: content::Host>(host: &mut H, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
+    content::Services::api_in_inventory(host, p, id, amount)
+}
+/// ContentAPI `addItemOrDrop(player, id, amount)`.
+pub fn give<H: content::Host>(host: &mut H, p: &NodeHandle, id: i32, amount: i32) -> Result<()> {
+    content::Services::api_add_item_or_drop(host, p, id, amount)
+}
+/// ContentAPI `removeItem(player, Item(id[, amount]))` from the inventory.
+pub fn take<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    id: i32,
+    amount: Option<i32>,
+) -> Result<bool> {
+    let item = new_item(host, id, amount)?;
+    content::Services::api_remove_item(
+        host,
+        p,
+        content::ItemArg::Item(&item),
+        content::ApiContainer::Inventory,
+    )
+}
+/// `Item(id)` (`amount` 1) or `Item(id, amount)`, as the source writes it.
+pub fn new_item<H: content::Host>(host: &mut H, id: i32, amount: Option<i32>) -> Result<H::Item> {
+    match amount {
+        None => d::Host::new_item(host, id),
+        Some(amount) => crate::world::dialogue_dsl::Host::new_item_amount(host, id, amount),
+    }
+}
