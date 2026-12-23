@@ -86,12 +86,18 @@ fn healthz(app: &App) -> ApiResult {
     }))
 }
 
-/// Bucket width for a span, a multiple of the sampling interval.
+/// Bucket width for a span: wide enough for at most `MAX_POINTS` buckets
+/// whatever the stored samples' spacing (history kept from a shorter
+/// interval is as dense as it was recorded), a multiple of the sampling
+/// interval when it is at least one. 0 (every point) only when one-second
+/// buckets already fit.
 fn bucket_width(app: &App, span: i64) -> i64 {
     let interval = (app.interval_secs as i64).max(1);
     let want = (span + MAX_POINTS - 1) / MAX_POINTS;
-    if want <= interval {
+    if want <= 1 {
         0
+    } else if want < interval {
+        want
     } else {
         (want + interval - 1) / interval * interval
     }
@@ -227,14 +233,24 @@ fn rows(app: &App) -> Result<Vec<Row>, (u16, String)> {
         return Ok(Vec::new());
     };
     let states = history::latest_states(&conn).map_err(internal)?;
-    let (from_id, before) =
-        match history::first_sample_since(&conn, last_ts - DAY).map_err(internal)? {
-            Some((id, _)) => (id, history::states_at(&conn, id).map_err(internal)?),
-            None => (i64::MAX, Default::default()),
-        };
-    // Volume of samples after the 24h-ago one (the one at the start of the
-    // window is the change up to it).
-    let volume = history::volume_since(&conn, from_id.saturating_add(1)).map_err(internal)?;
+    let cutoff = last_ts - DAY;
+    // Volume of every sample inside the window (a sample's volume is the
+    // trades since the sample before it; the first sample records none), as
+    // the summary's totals count it.
+    let volume = match history::first_sample_since(&conn, cutoff).map_err(internal)? {
+        Some((id, _)) => history::volume_since(&conn, id).map_err(internal)?,
+        None => Default::default(),
+    };
+    // The price 24h ago: the newest sample at or before the cutoff, else the
+    // window's first.
+    let baseline = match history::last_sample_until(&conn, cutoff).map_err(internal)? {
+        Some(found) => Some(found),
+        None => history::first_sample_since(&conn, cutoff).map_err(internal)?,
+    };
+    let before = match baseline {
+        Some((id, _)) => history::states_at(&conn, id).map_err(internal)?,
+        None => Default::default(),
+    };
     Ok(states
         .into_iter()
         .map(|(id, now)| Row {

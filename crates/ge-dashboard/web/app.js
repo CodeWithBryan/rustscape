@@ -149,7 +149,9 @@ function chart(el, opts) {
   }
   const W = el.clientWidth || 600, H = el.clientHeight || 200;
   const bar = opts.type === "bar";
-  let lo = Math.min(...vals), hi = Math.max(...vals);
+  // A loop, not spread: a long series would overflow the call stack.
+  let lo = Infinity, hi = -Infinity;
+  for (const v of vals) { if (v < lo) lo = v; if (v > hi) hi = v; }
   if (bar || opts.zero) lo = Math.min(0, lo);
   if (bar && hi === 0) hi = 1;
   const y = yTicks(lo, hi);

@@ -71,8 +71,10 @@ if [ -e "$BUNDLE/rs09-ge-dashboard" ] && [ -e "$BUNDLE/deploy/rs09-ge-dashboard.
     chown rs09:rs09 "$ROOT/ge-dashboard"
 fi
 
-# The server writes only under saves/.
-chown -R rs09:rs09 "$ROOT/saves"
+# The server writes only under saves/ and the Grand Exchange database
+# directory (grand_exchange_data_path "@data/eco", docs/grand-exchange.md).
+mkdir -p "$ROOT/world/data/eco"
+chown -R rs09:rs09 "$ROOT/saves" "$ROOT/world/data/eco"
 systemctl daemon-reload
 systemctl enable --now rs09-world.service rs09-update.timer
 if [ "$DASHBOARD" = true ]; then

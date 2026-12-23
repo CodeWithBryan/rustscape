@@ -348,6 +348,16 @@ pub fn first_sample_since(conn: &Connection, ts: i64) -> rusqlite::Result<Option
     .optional()
 }
 
+/// The newest sample at or before `ts`: its id and time.
+pub fn last_sample_until(conn: &Connection, ts: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+    conn.query_row(
+        "SELECT id, ts FROM samples WHERE ts <= ?1 ORDER BY id DESC LIMIT 1",
+        [ts],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+    .optional()
+}
+
 /// The newest sample's id and time.
 pub fn last_sample(conn: &Connection) -> rusqlite::Result<Option<(i64, i64)>> {
     conn.query_row(

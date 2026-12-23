@@ -104,9 +104,12 @@ read-only, keeps its own history in `/opt/rs09/ge-dashboard/history.db`
 (90 days), takes item names from `/opt/rs09/cache` and listens on
 `127.0.0.1:8090` only.
 
-The GE is not installed in `rs09-server --world` yet, so until it is the
-page says the GE database was not found and `journalctl -u
-rs09-ge-dashboard` logs the same each minute; nothing else is wrong.
+The world writes that database (`grand_exchange_data_path`): `install.sh`
+and `rs09-update` create `/opt/rs09/world/data/eco` owned by `rs09`, so a
+host installed before the exchange ran gets it at its next update. Until
+the world has started once with the exchange, the page says the GE
+database was not found and `journalctl -u rs09-ge-dashboard` logs the same
+each minute; nothing else is wrong.
 
 To let friends on the LAN see it, create `/etc/default/rs09-ge-dashboard`:
 

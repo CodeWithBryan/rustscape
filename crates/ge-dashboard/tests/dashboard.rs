@@ -510,3 +510,49 @@ fn item_names_from_json() {
     c.extend(a);
     assert_eq!(c.get(1), "One");
 }
+
+/// History denser than the current interval (kept from a run with a shorter
+/// one) is still bucketed to at most `MAX_POINTS` points.
+#[test]
+fn dense_history_is_bucketed_whatever_the_interval() {
+    let dir = Dir::new("dense");
+    seed(&dir.join("grandexchange.db"));
+    let mut app = app(&dir);
+    app.interval_secs = 300;
+    for s in 0..1200 {
+        app.sample(T0 + s).unwrap();
+    }
+    let (status, whip) = get(&app, "/api/items/4151?range=1h");
+    assert_eq!(status, 200);
+    let points = whip["series"].as_array().unwrap().len() as i64;
+    assert!(
+        points <= rs09_ge_dashboard::api::MAX_POINTS + 1,
+        "{points} points"
+    );
+    let (_, sum) = get(&app, "/api/summary?range=1h");
+    let points = sum["series"].as_array().unwrap().len() as i64;
+    assert!(
+        points <= rs09_ge_dashboard::api::MAX_POINTS + 1,
+        "{points} points"
+    );
+}
+
+/// After a gap in sampling longer than a day, the first sample inside the
+/// window carries the trades since the one before it: they count in the
+/// items' 24h volume, and the price baseline is the sample before the gap.
+#[test]
+fn volume_after_a_long_gap_counts_the_first_sample_in_the_window() {
+    let dir = Dir::new("gap");
+    let path = dir.join("grandexchange.db");
+    seed(&path);
+    let app = app(&dir);
+    app.sample(T0).unwrap();
+    trade(&path);
+    app.sample(T0 + 2 * 86_400).unwrap();
+    let (_, items) = get(&app, "/api/items");
+    let list = items["items"].as_array().unwrap();
+    let logs = list.iter().find(|i| i["id"] == LOGS).unwrap();
+    assert_eq!(logs["volume_24h"], 50, "{items}");
+    let whip = list.iter().find(|i| i["id"] == WHIP).unwrap();
+    assert_eq!(whip["price_24h_ago"], 1_500_000, "{items}");
+}
