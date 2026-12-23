@@ -27,6 +27,14 @@ Configured network endpoints use it after packet validation, through separate
 bounded workers. Successful account checks stop at the unavailable world-entry
 boundary; character ownership, saves and map/entity streaming remain pending.
 
+The transport (runtime.rs) adds one limit the original does not have:
+after 10 wrong-password logins from one address in 5 minutes
+(`max_failed_logins_per_ip`, `failed_login_window`), that address's logins
+are answered `LoginLimitExceeded` (9, the reply the original's address
+limit sends) before any password check, until the window ends. Loopback
+addresses are not counted. `TooManyIncorrectLogins` is not used: the
+original never sends it.
+
 ## Preserved behavior
 
 `UserAccountInfo` preserves all eighteen ordered fields, initial-reference values,

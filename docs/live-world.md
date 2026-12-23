@@ -534,7 +534,11 @@ persists, and `::shutdown`/`::update` were refused.
   - The transport (runtime.rs) keeps accepting after an `accept` error
     instead of ending the listener (and with it every connection), and
     holds at most `max_connections_per_ip` (32) open connections per
-    address; loopback addresses are not counted.
+    address; loopback addresses are not counted. After
+    `max_failed_logins_per_ip` (10) wrong-password logins from one address
+    in `failed_login_window` (5 minutes), that address's logins are
+    answered `LoginLimitExceeded` without a password check until the
+    window ends (loopback not counted).
   - The player name lookup of the management events
     (`social::Host::player_by_name`) is a lookup in the repository's name
     map rather than a walk of a copy of it; the answer is the same.

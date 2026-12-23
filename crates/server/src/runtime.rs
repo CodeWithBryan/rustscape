@@ -23,7 +23,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
     net::TcpListener,
@@ -43,6 +43,13 @@ pub struct Config {
     /// addresses are not counted: local tools and tests share them. A
     /// deviation from the original, which limits only accounts per address.
     pub max_connections_per_ip: usize,
+    /// Wrong-password logins one address may make in
+    /// [`Config::failed_login_window`] before its logins are answered
+    /// `LoginLimitExceeded` without a password check, until the window
+    /// ends (`0`: no limit). Loopback addresses are not counted. A deviation
+    /// from the original, which has no such limit.
+    pub max_failed_logins_per_ip: u32,
+    pub failed_login_window: Duration,
     pub pending_requests: usize,
     pub pending_replies: usize,
     pub outgoing_bytes: usize,
@@ -64,6 +71,8 @@ impl Default for Config {
         Self {
             max_connections: 2048,
             max_connections_per_ip: 32,
+            max_failed_logins_per_ip: 10,
+            failed_login_window: Duration::from_secs(300),
             pending_requests: 40,
             pending_replies: 8,
             outgoing_bytes: 32 * 1024 * 1024,
@@ -117,6 +126,7 @@ pub struct Service {
     outgoing: Arc<Semaphore>,
     rng: Mutex<JavaRandom>,
     per_ip: Arc<AddressCounts>,
+    failed_logins: Mutex<HashMap<IpAddr, FailedLogins>>,
 }
 pub struct Running {
     pub tcp: SocketAddr,
@@ -160,6 +170,7 @@ impl Service {
             outgoing: Arc::new(Semaphore::new(config.outgoing_bytes)),
             rng: Mutex::new(JavaRandom::new(seed)),
             per_ip: Arc::default(),
+            failed_logins: Mutex::default(),
             config,
         }))
     }
@@ -178,6 +189,44 @@ impl Service {
         }
         *count += 1;
         Some(AddressSlot(Some((Arc::clone(&self.per_ip), address))))
+    }
+    /// Whether `address` used up its wrong-password logins in the current
+    /// window ([`Config::max_failed_logins_per_ip`]).
+    fn login_blocked(&self, address: IpAddr, now: Instant) -> bool {
+        let limit = self.config.max_failed_logins_per_ip;
+        let address = address.to_canonical();
+        if limit == 0 || address.is_loopback() {
+            return false;
+        }
+        let failures = self.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
+        failures.get(&address).is_some_and(|entry| {
+            now.duration_since(entry.since) < self.config.failed_login_window
+                && entry.count >= limit
+        })
+    }
+    /// Counts one wrong-password login from `address`.
+    fn login_failed(&self, address: IpAddr, now: Instant) {
+        let address = address.to_canonical();
+        if self.config.max_failed_logins_per_ip == 0 || address.is_loopback() {
+            return;
+        }
+        let window = self.config.failed_login_window;
+        let mut failures = self.failed_logins.lock().unwrap_or_else(|e| e.into_inner());
+        // Many addresses each failing once must not grow the map forever.
+        if failures.len() >= FAILED_LOGIN_ADDRESSES {
+            failures.retain(|_, entry| now.duration_since(entry.since) < window);
+        }
+        let entry = failures.entry(address).or_insert(FailedLogins {
+            since: now,
+            count: 0,
+        });
+        if now.duration_since(entry.since) >= window {
+            *entry = FailedLogins {
+                since: now,
+                count: 0,
+            };
+        }
+        entry.count += 1;
     }
     pub fn startup_configuration(&self) -> Option<&Configuration> {
         self.config.startup.as_deref()
@@ -422,7 +471,11 @@ impl Service {
                         })
                         .await
                         .map_err(io::Error::other)?;
-                        let prepared = if parsed.response == AuthResponse::Success {
+                        let prepared = if parsed.response == AuthResponse::Success
+                            && self.login_blocked(peer.ip(), Instant::now())
+                        {
+                            Err(AuthResponse::LoginLimitExceeded)
+                        } else if parsed.response == AuthResponse::Success {
                             if let Some(auth) = self.config.authenticator.clone() {
                                 // Separate admission prevents password/SQL work from
                                 // occupying the cache/RSA permit pool or socket workers.
@@ -464,6 +517,11 @@ impl Service {
                                 })
                                 .await
                                 .unwrap_or(Err(AuthResponse::UnexpectedError))
+                                .inspect_err(|response| {
+                                    if *response == AuthResponse::InvalidCredentials {
+                                        self.login_failed(peer.ip(), Instant::now());
+                                    }
+                                })
                             } else {
                                 Err(AuthResponse::LoginServerOffline)
                             }
@@ -711,6 +769,13 @@ struct Active {
 /// One connection counted against its address's
 /// [`Config::max_connections_per_ip`]; dropping it frees the place.
 struct AddressSlot(Option<(Arc<AddressCounts>, IpAddr)>);
+/// One address's wrong-password logins since `since`.
+struct FailedLogins {
+    since: Instant,
+    count: u32,
+}
+/// Addresses with failed logins at which expired windows are dropped.
+const FAILED_LOGIN_ADDRESSES: usize = 4096;
 /// The open connections of each counted address.
 type AddressCounts = Mutex<HashMap<IpAddr, usize>>;
 impl Drop for AddressSlot {
@@ -787,6 +852,32 @@ mod address_limit_tests {
         assert!(service.admit_address(other).is_some());
         drop(first);
         assert!(service.admit_address(remote).is_some());
+    }
+
+    #[test]
+    fn wrong_passwords_block_an_address_until_its_window_ends() {
+        let service = service(32);
+        let remote: IpAddr = "203.0.113.9".parse().unwrap();
+        let other: IpAddr = "203.0.113.10".parse().unwrap();
+        let start = Instant::now();
+        let window = service.config.failed_login_window;
+        for _ in 0..9 {
+            service.login_failed(remote, start);
+        }
+        assert!(!service.login_blocked(remote, start));
+        service.login_failed("::ffff:203.0.113.9".parse().unwrap(), start);
+        assert!(service.login_blocked(remote, start + window / 2));
+        assert!(!service.login_blocked(other, start));
+        // The window ends: the address may try again, from a fresh count.
+        assert!(!service.login_blocked(remote, start + window));
+        service.login_failed(remote, start + window);
+        assert!(!service.login_blocked(remote, start + window));
+        // Loopback is never counted.
+        let local: IpAddr = "127.0.0.1".parse().unwrap();
+        for _ in 0..20 {
+            service.login_failed(local, start);
+        }
+        assert!(!service.login_blocked(local, start));
     }
 
     #[test]
