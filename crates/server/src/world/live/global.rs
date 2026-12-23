@@ -2482,6 +2482,14 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // TollGateOptionPlugin's and PrinceAliRescuePlugin's
+                // handle(player, node, option).
+                super::scenery::SceneryPlugin::PrinceAli(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .par_scenery(class, &p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // PickableDoorHandler.handle(player, node, option).
                 super::scenery::SceneryPlugin::PickDoor => match call.target.as_ref() {
                     Some(door) => self

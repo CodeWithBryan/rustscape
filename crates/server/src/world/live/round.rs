@@ -167,6 +167,8 @@ pub struct Round {
     pub pyre: super::items::pyre_site::PyreWorld,
     /// The Sorceress's Garden (super::items::sorceress_garden).
     pub garden: super::items::sorceress_garden::GardenWorld,
+    /// Prince Ali Rescue's content (super::items::prince_ali_rescue).
+    pub prince_ali: super::items::prince_ali_rescue::RescueWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
