@@ -2102,3 +2102,5 @@ impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
         }
     }
 }
+
+// content-scaffold: recording hosts
