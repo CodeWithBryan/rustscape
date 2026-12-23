@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original GrandExchangeClerk content (grand-exchange-clerk)"
+xtask = ["grand-exchange-clerk-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

@@ -1,0 +1,42 @@
+# A Grand Exchange clerk (6528, GrandExchangeClerk in world/content/varrock,
+# docs/grand-exchange-clerk.md) in the Grand Exchange desk:
+# Talk-to through NPCTalkListener to the ported plugin, "Hi there.", the
+# salutation (the traceone save is male: "sir"), the five options and
+# "I'm fine, actually." to the Continue that ends it. The four Grand
+# Exchange options end by opening a Grand Exchange interface (105, 109, 643,
+# 645) after the chatbox closes, which the scenario format cannot check: the
+# explorer target (crates/headless/explore/grand-exchange-clerk.toml) walks
+# them. Nothing is given. The character logs in inside the desk, south of
+# the clerk: from outside, Talk-to's DestinationFlag.ENTITY picks that tile,
+# which the desk keeps the player from reaching (as in the original).
+npc = 6528
+at = [3165, 3490, 0]
+character = "geclerk"
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hi there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good day to you, sir, how can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm fine, actually."
+chatbox = 234
+lines = ["Select an Option", "I want to access the Grand Exchange, please.", "I want to collect my items.", "Can I see a history of my offers?", "Can you help me with item sets?", "I'm fine, actually."]
+
+[[step]]
+press = "pick"
+option = "I'm fine, actually."
+expect = "I'm fine, actually."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you say so, sir."
+chatbox = 241
