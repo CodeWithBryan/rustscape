@@ -1360,7 +1360,13 @@ impl dsl::Host for Model {
         )
     }
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
-        self.emit("invAmount", vec![json!(0), json!(item)])?;
+        // A content constant is recorded as the kit's Item stand-in has it: ref -1.
+        let r = if *item >= CONSTANT {
+            json!(-1)
+        } else {
+            json!(item)
+        };
+        self.emit("invAmount", vec![json!(0), r])?;
         let id = self.item(*item).id;
         // The content kit's Container keeps the inventory's live items
         // (oracle/content-kit/hosts.rs, "everyday:inventory"); the dialogue-dsl

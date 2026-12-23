@@ -192,7 +192,7 @@
     "oracle/quest-kit/stand-ins/core/game/node/Node.java": "a4520f877e62944721a802436448be9f7f8c3726df9bdb397df08b4191ca3d2b",
     "oracle/quest-kit/stand-ins/core/game/node/entity/impl/Properties.java": "9c41b2631260197b96b7c80b2f6ed410e83f0497806a14769be515ec6c71c06e",
     "oracle/quest-kit/stand-ins/core/game/node/entity/npc/NPC.java": "27c2c260fc838ea4e3b88adba18b6029decc46acf8b28f464087c3711537420d",
-    "oracle/quest-kit/stand-ins/core/game/node/entity/player/Player.java": "0b7707bd31efd5a1d4fe48b9052667ceb0b623c2c0f1e99ef33fb9301ee9ef3a",
+    "oracle/quest-kit/stand-ins/core/game/node/entity/player/Player.java": "45ae8d3606bd270865eb657bdc9fa9059f0151642db32e7de3110d0e638e39ad",
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/link/InterfaceManager.java": "eb41a98ca2a0257b7c099158aec17249ae518a959faef0eb4aaa1b2a3e400917",
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/link/PacketDispatch.java": "fe12df0aa0aa0d41d6a40ae84d5d6d1764a465e5e5d6332207ee9d16b575b483",
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/link/SavedData.java": "baf6039a1c006be79af11fbd92fe6e0ef44d025706fa8ed41a1b4ab6f36af4c5",

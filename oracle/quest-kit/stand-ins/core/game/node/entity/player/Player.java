@@ -19,7 +19,15 @@ public class Player extends core.game.node.entity.Entity {
  private final core.game.node.entity.impl.Properties properties;private final core.game.node.entity.player.link.diary.AchievementDiaryManager diaries;
  public Player(int oid){this.oid=oid;this.username="Player"+oid;inventory=new core.game.container.Container(oid,"inventory");bank=new core.game.container.Container(oid,"bank");bankSecondary=new core.game.container.Container(oid,"bankSecondary");equipment=new core.game.container.Container(oid,"equipment");registered=false;savedData=new SavedData(oid);
   skills=new core.game.node.entity.skill.Skills(oid);ironman=new IronmanManager(oid);properties=new core.game.node.entity.impl.Properties(oid);
-  diaries=new core.game.node.entity.player.link.diary.AchievementDiaryManager(oid);}
+  diaries=new core.game.node.entity.player.link.diary.AchievementDiaryManager(oid);
+  // The case's quest classes initialised first, as the original's start-up does before any player exists: the
+  // components their static fields make (DragonSlayer's MAP_COMPONENT) are made once a JVM, in whichever case first
+  // touches the class, so they are left out of the case's components (Component.all). A class that fails here
+  // fails again at its registration, which records it.
+  Object classes=oracle.Oracle.worldValue("questClasses");
+  if(classes!=null)for(Object name:(java.util.List)classes){int made=core.game.component.Component.all.size();
+   try{Class.forName((String)name);}catch(Throwable e){}
+   core.game.component.Component.all.subList(made,core.game.component.Component.all.size()).clear();}}
  public void raw(PacketDispatch d,InterfaceManager m,DialogueInterpreter i){dispatch=d;manager=m;interpreter=i;}
  public void rawMale(boolean b){male=b;}
  public Map<String,Object> rawAttributes(){return attributes;}
@@ -38,11 +46,7 @@ public class Player extends core.game.node.entity.Entity {
    if(!registered){registered=true;((java.util.Map)core.game.node.entity.player.link.quest.QuestRepository.getQuests()).clear();
     Object classes=oracle.Oracle.worldValue("questClasses");
     if(classes!=null)for(Object name:(java.util.List)classes){
-     // Class.forName initialises the class, once a JVM: the components its static fields make (DragonSlayer's
-     // MAP_COMPONENT) are not the case's, so they are left out of the case's components (Component.all).
-     try{int made=core.game.component.Component.all.size();Class<?> type=Class.forName((String)name);
-      core.game.component.Component.all.subList(made,core.game.component.Component.all.size()).clear();
-      core.plugin.Plugin plugin=(core.plugin.Plugin)type.getDeclaredConstructor().newInstance();
+     try{core.plugin.Plugin plugin=(core.plugin.Plugin)Class.forName((String)name).getDeclaredConstructor().newInstance();
       // ClassScanner.kt's QUEST branch: plugin.newInstance(null), then QuestRepository.register(plugin as Quest).
       plugin.newInstance(null);core.game.node.entity.player.link.quest.QuestRepository.register((core.game.node.entity.player.link.quest.Quest)plugin);
      }catch(Throwable e){Rec.emit("printStackTrace",String.valueOf(e));}}
