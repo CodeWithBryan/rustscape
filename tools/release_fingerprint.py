@@ -62,6 +62,8 @@ COMPONENTS = {
             "deploy/rs09-world.service",
             "deploy/rs09-update.service",
             "deploy/rs09-update.timer",
+            "deploy/setup-accounts.sh",
+            "fixtures/sql/schema.sql",
         ],
     },
     "client": {

@@ -141,7 +141,7 @@ list of what else to run.
 | Cache | `crates/cache/src` | [docs/cache.md](docs/cache.md) | `suite::cache::` (xtask), `cache-oracle`, `cache-audit` |
 | Transport | `crates/net/src` | [docs/server.md](docs/server.md) | `suite::transport::`, `network-oracle`, `network-interop`, `network-smoke` |
 | Login codecs | `world/login.rs` | [docs/login.md](docs/login.md) | `suite::login::`, `login-oracle`, `login-interop` |
-| Accounts, passwords and registration | `auth`, `crates/protocol/src/registry.rs`, `crates/net/src/registry.rs` | [docs/accounts.md](docs/accounts.md) | `suite::auth::`, `--test admission`, `auth-oracle`, `auth-interop` |
+| Accounts, passwords and registration | `auth`, `crates/protocol/src/registry.rs`, `crates/net/src/registry.rs`, `oracle/registry` | [docs/accounts.md](docs/accounts.md) | `suite::auth::`, `suite::registry::`, `--test admission`, `auth-oracle`, `registry-oracle`, `auth-interop` |
 | SQL storage | `auth/sql.rs` | [docs/sql-storage.md](docs/sql-storage.md) | `suite::sql::` (xtask), `sql-oracle` |
 | Configuration | `config` | [docs/configuration.md](docs/configuration.md) | `suite::config::`, `config-oracle` |
 | Gameplay packets | `crates/protocol/src` | [docs/game-packets.md](docs/game-packets.md) | `suite::game_packets::` (xtask), `game-packets-oracle` |

@@ -25,16 +25,21 @@ install -m 755 "$BUNDLE/rs09-server" "$ROOT/bin/rs09-server"
 rm -rf "$ROOT/cache.new" && cp -r "$BUNDLE/cache" "$ROOT/cache.new"
 rm -rf "$ROOT/cache" && mv "$ROOT/cache.new" "$ROOT/cache"
 if [ ! -e "$ROOT/world/worldprops/default.conf" ]; then
-    cp -r "$BUNDLE/world" "$ROOT/world"
+    # Prepared beside the live path and moved into place only once every
+    # step passed, so a failed first install (MariaDB not installing, say)
+    # runs all of it again rather than keeping a configuration that accepts
+    # any password.
+    rm -rf "$ROOT/world.new" && cp -r "$BUNDLE/world" "$ROOT/world.new"
     # Friends are regular players, not administrators. Development mode off
     # as well: with `dev = true` every player passes the command rights
     # check (CommandSystem's isDevMode branch) and can run ::item, ::tele,
     # ::setlevel or ::shutdown.
-    sed -i -E 's/^noauth_default_admin[[:space:]]*=[[:space:]]*true/noauth_default_admin = false/' "$ROOT/world/worldprops/default.conf"
-    sed -i -E 's/^dev[[:space:]]*=[[:space:]]*true/dev = false/' "$ROOT/world/worldprops/default.conf"
+    sed -i -E 's/^noauth_default_admin[[:space:]]*=[[:space:]]*true/noauth_default_admin = false/' "$ROOT/world.new/worldprops/default.conf"
+    sed -i -E 's/^dev[[:space:]]*=[[:space:]]*true/dev = false/' "$ROOT/world.new/worldprops/default.conf"
     # Password accounts: players create an account on the title screen and
     # log in with its password (MariaDB holds the accounts).
-    "$BUNDLE/deploy/setup-accounts.sh" "$ROOT/world/worldprops/default.conf" "$BUNDLE/deploy/accounts-schema.sql"
+    "$BUNDLE/deploy/setup-accounts.sh" "$ROOT/world.new/worldprops/default.conf" "$BUNDLE/deploy/accounts-schema.sql"
+    rm -rf "$ROOT/world" && mv "$ROOT/world.new" "$ROOT/world"
 fi
 # A kept configuration is not changed, but say so when it lets every player
 # run administrator commands.

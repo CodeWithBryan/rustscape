@@ -506,7 +506,6 @@ impl Service {
         &self,
         request: rs09_protocol::registry::Request,
     ) -> io::Result<Option<rs09_protocol::registry::Response>> {
-        use crate::auth::registry::{self as register, Created};
         use rs09_protocol::registry::{Request, Response};
         let Some(auth) = self.config.authenticator.clone() else {
             return Ok(Some(match request {
@@ -528,24 +527,7 @@ impl Service {
         let key = self.config.login_key.clone();
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            match request {
-                Request::Details { .. } => Some(Response::Success),
-                Request::Name(raw) => Some(register::check_name(&auth, &raw, &*clock)),
-                Request::Create(frame) => {
-                    let created = register::create(&auth, &frame, &key, &*clock);
-                    if let Created::Created { stored } = created {
-                        eprintln!(
-                            "[accounts] new account {}",
-                            if stored {
-                                "stored"
-                            } else {
-                                "NOT stored (storage failed)"
-                            }
-                        );
-                    }
-                    created.reply()
-                }
-            }
+            crate::auth::registry::handle(&auth, request, &key, &*clock)
         })
         .await
         .map_err(io::Error::other)

@@ -11,7 +11,9 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   must remain explicit; do not infer SQL or world-entry parity from these tests.
 - For account registration changes (`auth/registry.rs`,
   `crates/protocol/src/registry.rs`, the handshake's opcodes 147, 186 and 36),
-  also run `cargo test -p rs09-protocol --lib registry` and
+  also run `cargo test -p rs09-protocol --lib registry`,
+  `cargo test -p rs09-server --test all suite::registry::`,
+  `cargo xtask registry-oracle --check` (JDK 11, as the login oracle) and
   `cargo test -p rs09-server --test admission`, and the client's
   `cargo test -p rs09-client --test account_creation` when the wire bytes
   change. Keep AccountRegister's check order (revision, password length,
@@ -84,14 +86,31 @@ RegistryResponse byte (`rs09_protocol::registry`, `auth::registry`, wired in
   stored` when storage failed). Production mode stores a BCrypt hash; the
   development mode stores the account but its login ignores passwords.
 
-Differences, all on malformed input or missing services: a name check
-longer than 64 bytes before its terminator closes the connection (the
-original reads the whole socket buffer); a create block that ends early
-sends no reply, as the original's uncaught underflow; a storage error
-during a check answers 20 or 9 rather than throwing; and a server without
-an authenticator answers 3. The original answers a create on the next world
-tick; this one answers when the storage call returns. No JVM oracle covers
-registration yet: the tests read the pinned AccountRegister by hand.
+`cargo xtask registry-oracle` (oracle/registry) runs the complete pinned
+AccountRegister and RegistryResponse with the original UserAccountInfo,
+ByteBufferUtils, Constants and Login.decryptRSABuffer, over 96 cases
+(fixtures/registry): every reply code of the three opcodes, names and
+passwords at each boundary, headers, revisions, the check order (a short
+password before a bad name, the password compared with the normalized
+name), blocks cut at each field, and empty or cut RSA frames. Adapters
+record the queued replies and the authenticator's calls over a set of taken
+names. `suite::registry::` replays each case through the handshake decoder
+and `auth::registry::handle` and compares the reply, the names looked up and
+the accounts stored. Where the original's read throws (a buffer that ends
+early, an empty RSA integer) it sends nothing, and so does this server.
+
+Differences, all on malformed input or missing services: the handshake
+frames each request, so one that ends early (a name with no terminator, a
+create whose outer size promises more bytes than arrived: the corpus's
+`create_size_only`, where the original answers 9 from the bytes it has)
+waits for the rest instead of being read from what arrived; a name check
+longer than 64 bytes before its terminator closes the connection; a storage
+error during a check answers 20 or 9 rather than throwing; and a server
+without an authenticator answers 3. The original answers a successful
+create on the next world tick (a submitted pulse); this one answers when the
+storage call returns. Registrations are serialized (the availability check
+and the store run under one lock), so two creates of one name at once store
+one account; the original's check-then-insert does not guarantee that.
 `rs09-headless --create-account` sends the name check and the create as the
 title screen does (`rs09_net::registry`). Hosted servers turn on production
 accounts with `deploy/setup-accounts.sh` ([deploy/README.md](../deploy/README.md)).

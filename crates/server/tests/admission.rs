@@ -468,3 +468,44 @@ async fn account_register_creates_an_account_that_then_logs_in_with_its_password
     }
     server.shutdown().await.unwrap();
 }
+#[test]
+fn concurrent_creates_of_one_name_store_only_one_account() {
+    use rs09_protocol::registry::{Response, encode_create};
+    use rs09_server::auth::registry::{Created, create};
+    let storage = Arc::new(InMemoryStorage::default());
+    let codec = Arc::new(Passwords::with_salt_source(4, || Ok([0; 16])).unwrap());
+    let auth = Arc::new(Authenticator::new(
+        Mode::Production,
+        storage.clone(),
+        codec.clone(),
+    ));
+    let public = RsaKey::reference_public();
+    let private = RsaKey::reference_private();
+    let outcomes: Vec<(String, Created)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let password = format!("secret{i}");
+                let wire = encode_create(&public, "racer", &password, 1, 1, 1990, 0).unwrap();
+                let (auth, private) = (auth.clone(), private.clone());
+                scope.spawn(move || (password, create(&auth, &wire[2..], &private, &|| 1000)))
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let winners: Vec<_> = outcomes
+        .iter()
+        .filter(|(_, created)| matches!(created, Created::Created { stored: true }))
+        .collect();
+    assert_eq!(winners.len(), 1);
+    assert!(
+        outcomes
+            .iter()
+            .filter(|(_, created)| !matches!(created, Created::Created { .. }))
+            .all(|(_, created)| created.reply() == Some(Response::CannotCreate))
+    );
+    let stored = storage
+        .get_account_info_with_clock("racer", &|| 1000)
+        .unwrap();
+    let hash = stored.lock().unwrap().password.clone();
+    assert!(codec.verify(&winners[0].0, &hash).unwrap());
+}

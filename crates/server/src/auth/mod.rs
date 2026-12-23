@@ -44,6 +44,10 @@ pub struct Authenticator {
     pub storage: Arc<dyn AccountStorage>,
     passwords: Arc<dyn PasswordCodec>,
     configured_admin: Option<Arc<AtomicBool>>,
+    /// Held across a registration's availability check and its store, so
+    /// two creates of one name cannot both pass the check (the original's
+    /// check-then-insert is not atomic; storage has no insert-if-absent).
+    registration: std::sync::Mutex<()>,
 }
 pub struct AuthOutcome {
     pub response: AuthResponse,
@@ -60,11 +64,18 @@ impl Authenticator {
             storage,
             passwords,
             configured_admin: None,
+            registration: std::sync::Mutex::new(()),
         }
     }
     pub(crate) fn follow_admin_setting(mut self, setting: Arc<AtomicBool>) -> Self {
         self.configured_admin = Some(setting);
         self
+    }
+    /// Serializes registrations (see the field).
+    pub fn registration_lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.registration
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     pub fn can_create_account(&self, info: &Account) -> Result<bool> {
         let name = lock(info).username.clone();
