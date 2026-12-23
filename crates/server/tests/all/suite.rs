@@ -526,6 +526,9 @@ pub mod region_load;
 #[path = "../region_queries.rs"]
 pub mod region_queries;
 
+#[path = "../registry.rs"]
+pub mod registry;
+
 #[path = "../repository.rs"]
 pub mod repository;
 

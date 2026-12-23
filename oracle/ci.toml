@@ -137,6 +137,11 @@ xtask = ["auth-oracle", "--check"]
 always = "auth_oracle.rs runs rs09-server account code"
 
 [[check]]
+name = "Reproduce original AccountRegister replies (registry)"
+xtask = ["registry-oracle", "--check"]
+always = "registry.rs (suite::registry) replays it through rs09-protocol and rs09-server account code"
+
+[[check]]
 name = "Reproduce complete original configuration parser and settings"
 xtask = ["config-oracle", "--check"]
 # The fixture records ServerConfigParser.parsePath on Windows: it joins paths

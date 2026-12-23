@@ -1,7 +1,7 @@
 [Unit]
 Description=2009scape Rust world (rs09-server --world)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target mariadb.service
+Wants=network-online.target mariadb.service
 
 [Service]
 User=rs09
