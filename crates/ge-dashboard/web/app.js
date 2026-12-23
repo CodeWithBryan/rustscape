@@ -23,7 +23,8 @@ function compact(n) {
   for (const [v, s] of units) {
     if (a >= v) {
       const x = n / v;
-      return (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, "") + s;
+      const t = Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(2);
+      return (t.includes(".") ? t.replace(/\.?0+$/, "") : t) + s;
     }
   }
   return nf.format(Math.round(n * 100) / 100);
@@ -235,7 +236,7 @@ function chart(el, opts) {
     });
     hover.setAttribute("visibility", "visible");
     const title = bar && bucket > 60 ? clock(p.ts - bucket) + "–" + clock(p.ts) + ", " + dateTime(p.ts).split(",")[0] : dateTime(p.ts);
-    showTip(evt, title, series.map((sr) => ({ label: sr.label, cls: sr.cls, value: (opts.tipFmt || full)(p[sr.key]) })));
+    showTip(evt, title, series.map((sr) => ({ label: sr.label, cls: sr.cls, value: p[sr.key] == null ? "—" : (opts.tipFmt || full)(p[sr.key]) })));
   };
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerdown", move);

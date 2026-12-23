@@ -112,7 +112,7 @@ figcaption { font-weight: 600; margin-bottom: 4px; }
 .series.c1, .series.c2, .series.c3 { fill: none; }
 .bar.c1 { stroke: none; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); margin-bottom: 2px; flex-wrap: wrap; }
-.legend .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.sw { display: inline-block; flex: none; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .sw.c1 { background: var(--s1); }
 .sw.c2 { background: var(--s2); }
 .sw.c3 { background: var(--s3); }
@@ -125,7 +125,8 @@ figcaption { font-weight: 600; margin-bottom: 4px; }
   padding: 8px 10px; font-size: 12px; min-width: 140px;
 }
 .tooltip .t { color: var(--text-2); margin-bottom: 4px; }
-.tooltip .r { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.tooltip .r { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
+.tooltip .sw { margin-right: 0; }
 .tooltip .r span:first-child { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
 .tooltip .r b { font-weight: 600; }
 
