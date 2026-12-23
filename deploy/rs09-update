@@ -28,7 +28,11 @@ ASSET = "rs09-server-linux-x86_64.tar.gz"
 SERVICE = "rs09-world.service"
 START_WAIT = float(os.environ.get("RS09_START_WAIT", "15"))
 DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update"]
-UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer"]
+UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer", "rs09-ge-dashboard.service"]
+# The Grand Exchange dashboard (docs/ge-dashboard.md): in bundles from its
+# introduction on; a release without it leaves an installed one alone.
+DASHBOARD = "rs09-ge-dashboard"
+DASHBOARD_SERVICE = "rs09-ge-dashboard.service"
 SERVER_TAG = re.compile(r"^(server-|v\d)")
 
 
@@ -93,6 +97,25 @@ def started():
         return False
     time.sleep(START_WAIT)
     return subprocess.run(["systemctl", "is-active", "--quiet", SERVICE]).returncode == 0
+
+
+def install_dashboard(new):
+    """Install the bundle's dashboard binary, if it has one, and (re)start
+    its service. Its failure never affects the world."""
+    binary = os.path.join(new, DASHBOARD)
+    if not os.path.exists(binary) or not os.path.exists(f"/etc/systemd/system/{DASHBOARD_SERVICE}"):
+        return
+    subprocess.run(["systemctl", "stop", DASHBOARD_SERVICE])
+    os.chmod(binary, 0o755)
+    os.replace(binary, os.path.join(ROOT, "bin", DASHBOARD))
+    history = os.path.join(ROOT, "ge-dashboard")
+    os.makedirs(history, exist_ok=True)
+    try:
+        shutil.chown(history, "rs09", "rs09")
+    except (LookupError, PermissionError):
+        pass
+    subprocess.run(["systemctl", "enable", "--now", DASHBOARD_SERVICE])
+    subprocess.run(["systemctl", "restart", DASHBOARD_SERVICE])
 
 
 def main():
@@ -166,6 +189,7 @@ def main():
             sys.exit(f"release {tag} did not start; restored {installed or 'the previous binary'}")
         with open(marker, "w") as file:
             file.write(tag + "\n")
+        install_dashboard(new)
     print(f"installed release {tag} (was {installed or 'none'})")
 
 

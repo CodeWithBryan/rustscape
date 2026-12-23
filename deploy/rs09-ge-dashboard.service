@@ -1,0 +1,26 @@
+[Unit]
+Description=2009scape Rust Grand Exchange dashboard (read-only, docs/ge-dashboard.md)
+After=network-online.target rs09-world.service
+Wants=network-online.target
+
+[Service]
+User=rs09
+Group=rs09
+WorkingDirectory=/opt/rs09
+# Reads the world's GE database read-only and keeps its own history under
+# /opt/rs09/ge-dashboard. Loopback only by default: to let friends on the LAN
+# in, set RS09_GE_DASHBOARD_AUTH=user:password in
+# /etc/default/rs09-ge-dashboard and add --listen 0.0.0.0:8090 there via
+# RS09_GE_DASHBOARD_ARGS.
+EnvironmentFile=-/etc/default/rs09-ge-dashboard
+ExecStart=/opt/rs09/bin/rs09-ge-dashboard --eco-data /opt/rs09/world/data/eco --history /opt/rs09/ge-dashboard/history.db --cache /opt/rs09/cache $RS09_GE_DASHBOARD_ARGS
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/rs09/ge-dashboard
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

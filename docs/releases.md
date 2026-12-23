@@ -59,7 +59,9 @@ builds** run, whose two jobs show as skipped.
 ## What counts as a change
 
 `tools/release_fingerprint.py` writes a binary's inputs to
-`fingerprint.txt`, which every release carries:
+`fingerprint.txt`, which every release carries. The server archive also
+holds `rs09-ge-dashboard` (docs/ge-dashboard.md) and its unit, so the
+server's fingerprint covers both binaries (`extra_packages`):
 
 - every git-tracked file of every local package in the binary's dependency
   closure for its platform (`cargo metadata --filter-platform`, normal and
