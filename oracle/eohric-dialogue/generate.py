@@ -1,4 +1,4 @@
-"""Run the original EohricDialogue (content/region/asgarnia/burthorpe/dialogue/EohricDialogue.kt) on JDK 11 over the dialogue content kit
+"""Run the original EohricDialogue (content/region/asgarnia/burthorpe/dialogue/EohricDialogue.kt) and EohricDialogueFile on JDK 11 over the dialogue content kit
 (oracle/content-kit/dialogue.py) and record what it does. Laid out by tools/content_scaffold.py.
 
 The source is compiled unchanged on top of the dialogue-dsl build (its unchanged classes, inserted original text and

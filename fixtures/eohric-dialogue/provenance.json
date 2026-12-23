@@ -158,7 +158,7 @@
     "oracle/dialogue-dsl/cases.py": "3fe648c1f6993d94ee8285f00ea63ca1291c7965703e686d3f12978abf53a76a",
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
     "oracle/eohric-dialogue/cases.py": "0eb5f74dfcd777b1d6ea1e256ec4f7ff5eeccb52f255293dffa50426ef5dc30c",
-    "oracle/eohric-dialogue/generate.py": "895131c9e40e81fa462fa3c3744ac985cd46ad76b671cf9b428157055e7a5c43",
+    "oracle/eohric-dialogue/generate.py": "77996ac02725975523e7ec4aac7a307b08823be9e30bffbaead2d2aa3f0c70b7",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/quest-kit/stand-ins/core/ServerConstants.kt": "dce0d39a816c344f249ce695436b67343e360a2d7fd37363f33a58854038c007",
