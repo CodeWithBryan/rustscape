@@ -10,13 +10,27 @@ pub enum Phase {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Incoming {
-    CacheHandshake { revision: u32 },
-    LoginHandshake { name_hash: u8 },
-    WorldList { stamp: i32 },
+    CacheHandshake {
+        revision: u32,
+    },
+    LoginHandshake {
+        name_hash: u8,
+    },
+    WorldList {
+        stamp: i32,
+    },
     CacheRequest(crate::js5::Request),
-    CacheKey { key: u8, valid_padding: bool },
-    CacheControl { opcode: u8, value: u32 },
+    CacheKey {
+        key: u8,
+        valid_padding: bool,
+    },
+    CacheControl {
+        opcode: u8,
+        value: u32,
+    },
     LoginPacket(Vec<u8>),
+    /// AccountRegister's opcodes 147, 186 and 36. The phase stays Handshake.
+    Registry(crate::registry::Request),
     Disconnect,
 }
 pub struct Decoder {
@@ -76,6 +90,12 @@ impl Decoder {
             Phase::Handshake => match opcode {
                 14 => 2,
                 15 | 255 => 5,
+                147 | 186 | 36 => match crate::registry::frame_length(input)
+                    .map_err(|error| Error::new(self.position + error.offset, error.reason))?
+                {
+                    Some(length) => length,
+                    None => return Ok(None),
+                },
                 _ => 1,
             },
             Phase::Cache => {
@@ -121,6 +141,10 @@ impl Decoder {
                 255 => Incoming::WorldList {
                     stamp: i32::from_be_bytes(packet[1..5].try_into().unwrap()),
                 },
+                147 | 186 | 36 => Incoming::Registry(
+                    crate::registry::parse(packet)
+                        .map_err(|error| Error::new(self.position + error.offset, error.reason))?,
+                ),
                 _ => {
                     self.phase = Phase::Closed;
                     Incoming::Disconnect

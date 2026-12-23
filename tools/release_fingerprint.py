@@ -66,6 +66,8 @@ COMPONENTS = {
             "deploy/rs09-update.service",
             "deploy/rs09-update.timer",
             "deploy/rs09-ge-dashboard.service",
+            "deploy/setup-accounts.sh",
+            "fixtures/sql/schema.sql",
         ],
     },
     "client": {

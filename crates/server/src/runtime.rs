@@ -479,6 +479,13 @@ impl Service {
                         .await?;
                         return std::future::pending().await;
                     }
+                    Incoming::Registry(request) => {
+                        let reply = self.registry(request).await?;
+                        if let Some(reply) = reply {
+                            self.enqueue(&replies, Bytes::copy_from_slice(&[reply.id()]), None)
+                                .await?;
+                        }
+                    }
                     Incoming::Disconnect => {
                         self.enqueue(
                             &replies,
@@ -492,6 +499,38 @@ impl Service {
                 }
             }
         }
+    }
+    /// AccountRegister: opcode 147 answers at once; 186 and 36 use the
+    /// account workers, as a login's check does. `None` sends nothing.
+    async fn registry(
+        &self,
+        request: rs09_protocol::registry::Request,
+    ) -> io::Result<Option<rs09_protocol::registry::Response>> {
+        use rs09_protocol::registry::{Request, Response};
+        let Some(auth) = self.config.authenticator.clone() else {
+            return Ok(Some(match request {
+                Request::Details { .. } => Response::Success,
+                _ => Response::ContactError,
+            }));
+        };
+        if let Request::Details { .. } = request {
+            return Ok(Some(Response::Success));
+        }
+        self.metrics.auth_waiters.fetch_add(1, Ordering::Relaxed);
+        let waiting = AuthWaiting(Arc::clone(&self.metrics));
+        let permit = Arc::clone(&self.authentication)
+            .acquire_owned()
+            .await
+            .map_err(io::Error::other)?;
+        drop(waiting);
+        let clock = Arc::clone(&self.config.auth_clock);
+        let key = self.config.login_key.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            crate::auth::registry::handle(&auth, request, &key, &*clock)
+        })
+        .await
+        .map_err(io::Error::other)
     }
     async fn world_loop(
         &self,

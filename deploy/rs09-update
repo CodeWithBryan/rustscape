@@ -27,7 +27,7 @@ ROOT = os.environ.get("RS09_ROOT", "/opt/rs09")
 ASSET = "rs09-server-linux-x86_64.tar.gz"
 SERVICE = "rs09-world.service"
 START_WAIT = float(os.environ.get("RS09_START_WAIT", "15"))
-DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update"]
+DEPLOY_FILES = ["add-player.py", "starter.json", "rs09-update", "setup-accounts.sh", "accounts-schema.sql"]
 UNITS = ["rs09-world.service", "rs09-update.service", "rs09-update.timer", "rs09-ge-dashboard.service"]
 # The Grand Exchange dashboard (docs/ge-dashboard.md): in bundles from its
 # introduction on; a release without it leaves an installed one alone.
@@ -161,7 +161,7 @@ def main():
             if os.path.exists(source):
                 target = os.path.join(ROOT, "deploy", name)
                 shutil.copyfile(source, target + ".new")
-                os.chmod(target + ".new", 0o755 if name != "starter.json" else 0o644)
+                os.chmod(target + ".new", 0o644 if name.endswith((".json", ".sql")) else 0o755)
                 os.replace(target + ".new", target)
         if units_changed:
             subprocess.run(["systemctl", "daemon-reload"], check=True)

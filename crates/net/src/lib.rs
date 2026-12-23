@@ -9,6 +9,8 @@ pub mod login;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod peer;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod registry;
+#[cfg(not(target_arch = "wasm32"))]
 use bytes::{Bytes, BytesMut};
 #[cfg(not(target_arch = "wasm32"))]
 use futures_util::{
