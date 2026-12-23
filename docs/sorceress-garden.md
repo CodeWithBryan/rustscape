@@ -6,8 +6,8 @@ logout listeners, the SeasonDefinitions and HerbDefinition tables, the nested Sq
 and OsmanDialogue), SorceressGardenObject (the four gates), SorceressElementalNPC (its ElementalDefinition paths,
 `configure`, `canTeleport`, `tick`, `sendTeleport` and `getRespawnLocation`), SorceressApprenticePlugin,
 SorceressApprenticeDialogue (with its static `teleport`), DelMontyDialogue and SorcceresDialouge. OsmanDialogue's
-Prince Ali Rescue stages are ported in the library and replayed, but refused live by name (the quest is not
-ported).
+Prince Ali Rescue stages are ported in the library and replayed, and live since the quest's port
+(docs/prince-ali-rescue.md).
 
 | original | here |
 |---|---|
@@ -83,6 +83,7 @@ has no target: the original's dialogue never ends (every Continue answers "Meow.
 
 ## Not ported
 
-Prince Ali Rescue: OsmanDialogue at any quest stage but 0 and 100 is refused by name live (its stage reads and
-`setStage`), so Osman's quest instructions and key-making are not live. SorceressElementalNPC is not registered
+No live check walks OsmanDialogue's Prince Ali Rescue stages (they read the quest's stage and call
+`Quest.setStage`, the repository's monotonic set, as `world/live/items/prince_ali_rescue.rs` does).
+SorceressElementalNPC is not registered
 as a start-up NPC class (see the deviation above); elementals constructed later would be base NPCs.
