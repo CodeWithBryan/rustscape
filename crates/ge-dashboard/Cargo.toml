@@ -1,0 +1,16 @@
+[package]
+name = "rs09-ge-dashboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Read-only Grand Exchange dashboard: samples the GE database into its own history and serves a web UI"
+
+[dependencies]
+# The same pinned SQLite as rs09-server (the GE database's writer).
+rusqlite = { version = "=0.40.2", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+# Item names from the revision 530 cache (--cache).
+rs09-cache.workspace = true
+rs09-client-data.workspace = true
