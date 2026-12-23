@@ -589,6 +589,13 @@ impl Model {
         self.comps.push(Comp { id, close: None });
         self.comps.len() - 1
     }
+    /// Adds an NPC to the scenario's list without recording (the quest
+    /// kit's `NPC.create`, recorded by its caller); its oid.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn add_npc(&mut self, id: i32) -> usize {
+        self.npcs.push(Npc { id });
+        self.npcs.len() - 1
+    }
     /// Stores an attribute without recording (the quest kit: a "/save:"
     /// key stored without its prefix, as GameAttributes does).
     #[allow(dead_code)] // only the content tests call it

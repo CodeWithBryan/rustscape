@@ -6,3 +6,4 @@
 //! world/content/mod.rs.
 
 pub mod priest_in_peril;
+pub mod priest_in_peril_use_listener;

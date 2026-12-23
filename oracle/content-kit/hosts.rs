@@ -927,6 +927,7 @@ mod quest_kit {
             content::{
                 self,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
+                misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
@@ -943,6 +944,7 @@ mod quest_kit {
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
+    const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1007,6 +1009,7 @@ mod quest_kit {
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
                     Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
                     Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
+                    Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 quests::scan_register(&mut this, &mut registry, quest)?;
@@ -1514,6 +1517,20 @@ impl content::taverley::pikkupstix_dialogue::Host for Model {
 /// The overlay Player's QuestRepository through the quest framework, and
 /// the quest kit's GroundItemManager, Skillcape, EssenceTeleport, Player
 /// `lock` and GameWorld Pulser stand-ins.
+/// PriestInPerilUseListener's Drezel: the quest kit overlay's NPC.create
+/// (recorded "npcCreate" with the id and the location; a new NPC of the
+/// scenario's list) and setName (recorded "npcSetName").
+impl content::misthalin::priest_in_peril_use_listener::Host for Model {
+    fn pip_npc_create(&mut self, id: i32, location: Option<(i32, i32, i32)>) -> Result<usize> {
+        let at = location.map(|l| json!([l.0, l.1, l.2])).unwrap_or(J::Null);
+        self.emit("npcCreate", vec![json!(id), at])?;
+        Ok(self.add_npc(id))
+    }
+    fn pip_npc_set_name(&mut self, npc: &usize, name: &str) -> Result<()> {
+        self.emit("npcSetName", vec![json!(npc), json!(name)])
+    }
+}
+
 impl content::lumbridge::rune_mysteries::Host for Model {
     fn rune_quest(
         &mut self,
