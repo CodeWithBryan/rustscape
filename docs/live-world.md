@@ -2022,6 +2022,12 @@ reach with `dev = false`.
   by BrimhavenDungeonListeners' own "pay", which the agility binding installs:
   docs/agility.md, live_world `brimdungeon`) and
   KaramjaListeners (the palm tree's script queued on the player).
+  The Wilderness levers are installed (`items/wilderness_levers.rs` over
+  `world/wilderness_levers.rs`, docs/wilderness-levers.md; the library is
+  replayed against the JVM corpus `fixtures/wilderness-levers`, the live
+  binding by live_world `wildernesslevers`): WildernessLeverPlugin with its
+  LeverDialogue and pulse, KBDPlugin's levers and ladders, and
+  WildernessGateHandler's gate listener and GateDialogue.
   The Lumbridge Swamp Caves' wall beasts are installed (`wall_beast.rs`
   over `world/wall_beast.rs`, docs/wall-beast.md, live_world `wallbeast`):
   WallBeastNTrigger's MapArea zone, its two STRONG scripts (the hole's on

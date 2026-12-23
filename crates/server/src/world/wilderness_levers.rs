@@ -454,9 +454,11 @@ fn kbd<H: Host + ?Sized>(h: &mut H, node: &Node, option: &str) -> Result<bool> {
                 }
             }
         }
-        "pull" => match node.id {
-            KBD_LEVER_IN => {
-                if within_distance(h.player_location()?, KBD_LOCATIONS[5], RENDERING) {
+        "pull" => {
+            // A read of the player's location only: no outside effect.
+            let at = h.player_location()?;
+            match node.id {
+                KBD_LEVER_IN if within_distance(at, KBD_LOCATIONS[5], RENDERING) => {
                     h.animate_api(PULL_ANIMATION, false)?;
                     h.play_audio(LEVER_SOUND, 0, 1, AUDIO_RADIUS)?;
                     h.message("You pull the lever...")?;
@@ -466,9 +468,7 @@ fn kbd<H: Host + ?Sized>(h: &mut H, node: &Node, option: &str) -> Result<bool> {
                         KBD_MESSAGE_TICKS,
                     )?;
                 }
-            }
-            KBD_LEVER_OUT => {
-                if within_distance(h.player_location()?, KBD_LOCATIONS[4], RENDERING) {
+                KBD_LEVER_OUT if within_distance(at, KBD_LOCATIONS[4], RENDERING) => {
                     h.animate_api(PULL_ANIMATION, false)?;
                     h.play_audio(LEVER_SOUND, 0, 1, AUDIO_RADIUS)?;
                     h.message("You pull the lever...")?;
@@ -479,16 +479,17 @@ fn kbd<H: Host + ?Sized>(h: &mut H, node: &Node, option: &str) -> Result<bool> {
                         KBD_MESSAGE_TICKS,
                     )?;
                 }
+                _ => {}
             }
-            _ => {}
-        },
+        }
         _ => {}
     }
     Ok(true)
 }
 
 /// LeverDialogue's warning without the enhanced deep wilderness.
-pub const LEVER_WARNING: &str = "Warning! Pulling the lever will teleport you deep into the wilderness.";
+pub const LEVER_WARNING: &str =
+    "Warning! Pulling the lever will teleport you deep into the wilderness.";
 /// LeverDialogue's first line for `enterDeepWilderness`.
 pub const LEVER_DEEP_LINE: &str = "Pulling the lever will teleport you into the deep wilderness.";
 /// WildernessGateHandler's first line.

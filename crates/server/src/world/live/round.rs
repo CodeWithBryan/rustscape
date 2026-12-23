@@ -188,6 +188,13 @@ pub struct Round {
     /// KalphiteEntranceHandler's teleport pulses
     /// (super::items::dungeon_entrances).
     pub dungeon_pulses: Vec<super::items::dungeon_entrances::TeleportPulse>,
+    /// The Wilderness levers' pulses with the player's node
+    /// (super::items::wilderness_levers).
+    pub wilderness_pulses: Vec<(
+        crate::pulses::Handle,
+        usize,
+        super::items::wilderness_levers::Task,
+    )>,
     /// `ServerConstants.SECOND_BANK`.
     pub second_bank: bool,
 }

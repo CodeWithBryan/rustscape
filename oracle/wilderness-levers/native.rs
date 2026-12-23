@@ -110,7 +110,8 @@ impl Host for World {
         Ok(())
     }
     fn teleport(&mut self, to: [i32; 3], kind: &'static str, teleport_type: i32) -> Result<()> {
-        self.trace.push(json!(["teleport", to, kind, teleport_type]));
+        self.trace
+            .push(json!(["teleport", to, kind, teleport_type]));
         Ok(())
     }
     fn replace_for(&mut self, node: &Node, to: i32, ticks: i32) -> Result<()> {
@@ -196,7 +197,8 @@ impl Host for World {
         Ok(())
     }
     fn autowalk(&mut self, door: &Node) -> Result<()> {
-        self.trace.push(json!(["handleAutowalkDoor", scenery(door)]));
+        self.trace
+            .push(json!(["handleAutowalkDoor", scenery(door)]));
         Ok(())
     }
     fn deep_wilderness(&mut self) -> Result<bool> {
@@ -257,8 +259,9 @@ fn registration(class: &str) -> Vec<Value> {
     }
 }
 
-/// The interpreter's handle for the open file (EmptyPlugin's dialogue).
-fn file_button(w: &mut World, component: i32, button: i32) -> std::result::Result<(), String> {
+/// The interpreter's handle for the open file (EmptyPlugin's dialogue);
+/// the component is not read.
+fn file_button(w: &mut World, _component: i32, button: i32) -> std::result::Result<(), String> {
     let gate = w.file.clone().ok_or("Null")?;
     if gate.stage == wl::END_DIALOGUE {
         w.close();
@@ -273,7 +276,7 @@ fn file_button(w: &mut World, component: i32, button: i32) -> std::result::Resul
         // Every GateDialogue topic skips the player's line.
         w.file.as_mut().unwrap().stage = stage;
         w.topics.clear();
-        return file_button(w, component, button);
+        return file_button(w, _component, button);
     }
     wl::gate_dialogue(w, gate.callback, &gate.first_line, gate.stage).map_err(err)
 }
@@ -292,7 +295,8 @@ fn step(w: &mut World, op: &Value) -> std::result::Result<Value, String> {
             if class == wl::LEVER_CLASS {
                 w.registered.push(wl::LEVER_CLASS);
                 // ClassScanner.definePlugin(new LeverDialogue()): init().
-                w.trace.push(json!(["definePlugin", wl::LEVER_DIALOGUE_CLASS]));
+                w.trace
+                    .push(json!(["definePlugin", wl::LEVER_DIALOGUE_CLASS]));
                 let key = 1 << 16 | java_hash(wl::LEVER_DIALOGUE_NAME);
                 w.trace
                     .push(json!(["addDialogue", key, wl::LEVER_DIALOGUE_CLASS]));
@@ -348,7 +352,8 @@ fn step(w: &mut World, op: &Value) -> std::result::Result<Value, String> {
             let Some(d) = w.dialogue else {
                 return Ok(json!("none"));
             };
-            let stage = wl::lever_handle(w, d.set, d.id, d.stage, int(op, "button")).map_err(err)?;
+            let stage =
+                wl::lever_handle(w, d.set, d.id, d.stage, int(op, "button")).map_err(err)?;
             if let Some(open) = w.dialogue.as_mut() {
                 open.stage = stage;
             }
