@@ -539,6 +539,9 @@ pub trait Host {
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()>;
     /// `player.getInterfaceManager().closeChatbox()`.
     fn close_chatbox(&mut self, player: Player) -> Result<()>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)` (DeathPlateau's
+    /// claws): the item added, or dropped for the player where they stand.
+    fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// ContentAPI `queueScript(player, delay, strength, persist) { ... }`:
     /// the script is queued on the player's ScriptProcessor and run later by
     /// the host (its body is the quest's, [`Queued`]).

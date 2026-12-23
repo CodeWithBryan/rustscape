@@ -7,6 +7,7 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::quests::{
@@ -328,6 +329,9 @@ impl Host for World {
         self.emit(json!(["inventory_add", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
+    fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["add_item_or_drop", id, amount]))
+    }
     fn open_info_bars(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["open_info_bars"]))
     }
@@ -399,6 +403,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "druidic" {
         return Arc::new(DruidicRitual::default());
+    }
+    if spec["kind"] == "deathplateau" {
+        return Arc::new(DeathPlateau::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -641,7 +648,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 8085);
+    assert_eq!(provenance["caseCount"], 13019);
 }
 
 #[test]

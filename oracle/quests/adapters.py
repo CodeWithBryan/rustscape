@@ -285,6 +285,11 @@ fun stopExecuting(entity: Entity): Boolean {
     return true
 }
 
+// addItemOrDrop (DeathPlateau's claws) is recorded with the id and the amount.
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
+    oracle.Support.emit("add_item_or_drop", id, amount)
+}
+
 fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
     oracle.Support.emit("open_dialogue", dialogue, args.map { if (it is core.game.node.entity.npc.NPC) listOf("npc", it.id) else it })
 }
