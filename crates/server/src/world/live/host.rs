@@ -79,7 +79,9 @@ pub enum Task {
 /// A save file for the saver thread.
 pub struct SaveJob {
     pub path: std::path::PathBuf,
-    pub text: String,
+    pub text: std::sync::Arc<str>,
+    /// Its entry in [`crate::player::save::pending`].
+    pub generation: u64,
 }
 
 /// The live world.
@@ -887,8 +889,14 @@ impl repository::Host<P> for Live {
             self.test_faults.before_termination_save(&name);
         }
         let path = std::path::PathBuf::from(format!("{}{name}.json", self.inner.save_path));
+        let text: std::sync::Arc<str> = text.into();
+        let generation = crate::player::save::pending::queued(&path, text.clone());
         self.saves
-            .send(SaveJob { path, text })
+            .send(SaveJob {
+                path,
+                text,
+                generation,
+            })
             .map_err(|_| repository::Error::Exception("the saver thread stopped".into()))?;
         self.saved += 1;
         if self.system.terminated {
@@ -1154,19 +1162,18 @@ impl login::Host<P> for Live {
             .and_then(|t| t.get(key))
             .and_then(|v| v.as_integer()))
     }
-    fn daily_accounts(&mut self, _: Option<&str>) -> login::Result<Vec<String>> {
-        // ServerStore's "daily-accounts" archive: the store is read at
-        // start-up but its archive writes are not ported; every login starts
-        // from an empty list (no limit is enforced across logins).
-        self.inner
-            .not_ported
-            .default_answer("ServerStore daily-accounts (archive writes not ported: empty)");
-        Ok(Vec::new())
+    fn daily_accounts(&mut self, ip: Option<&str>) -> login::Result<Vec<String>> {
+        // ServerStore's "daily-accounts" archive, kept in memory
+        // (super::inner::DailyAccounts).
+        Ok(self
+            .inner
+            .daily_accounts
+            .list(now_millis(), ip.unwrap_or("null")))
     }
-    fn add_daily_account(&mut self, _: Option<&str>, _: &str) -> login::Result<()> {
+    fn add_daily_account(&mut self, ip: Option<&str>, username: &str) -> login::Result<()> {
         self.inner
-            .not_ported
-            .skip("ServerStore daily-accounts addToList (archive writes not ported)");
+            .daily_accounts
+            .add(now_millis(), ip.unwrap_or("null"), username);
         Ok(())
     }
     fn print_stack(&mut self, error: &login::Error) {
@@ -2111,6 +2118,10 @@ impl driver::Host<P> for Live {
             }
             // ArmourSuitNPC's pulses (super::items::region_access).
             if let Some(result) = self.access_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // The Wilderness levers' pulses (super::items::wilderness_levers).
+            if let Some(result) = self.wilderness_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // KalphiteEntranceHandler's teleport pulse

@@ -79,6 +79,23 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Runs one packet handler, pulse body or read, turning a Rust panic into
+/// the `Exception` the original's catch would have printed (an unchecked
+/// `RuntimeException`: a null, an index out of range). Without it one
+/// player's packet that reaches a panic unwinds out of the tick and ends
+/// the world for everyone. A deviation in mechanism only: the original
+/// has no panics, and each of these call sites already catches.
+pub fn caught<T>(body: impl FnOnce() -> Result<T>) -> Result<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).unwrap_or_else(|payload| {
+        let message = payload
+            .downcast_ref::<&str>()
+            .map(|text| (*text).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "a panic without a message".to_owned());
+        Err(Error::Exception(format!("panic: {message}")))
+    })
+}
+
 impl From<repository::Error> for Error {
     fn from(error: repository::Error) -> Self {
         match error {
@@ -401,7 +418,7 @@ impl<P: Clone + PartialEq, O: Clone> Driver<P, O> {
         session: &H::Session,
         bytes: &[u8],
     ) -> Result<Stop> {
-        let read = (|| {
+        let read = caught(|| {
             let bytes = match host.reading_queue(session) {
                 Some(mut queued) => {
                     // `queue.put(buffer)` into room for 100,000 more bytes.
@@ -415,7 +432,7 @@ impl<P: Clone + PartialEq, O: Clone> Driver<P, O> {
                 None => bytes.to_vec(),
             };
             self.read_buffer(host, session, Buffer { bytes, position: 0 })
-        })();
+        });
         match read {
             Err(error) if error.is_throwable() => {
                 host.driver_print_stack_trace(&error);
@@ -789,7 +806,8 @@ impl<P: Clone + PartialEq, O: Clone, H: Host<P, Outgoing = O>> packet_queue::Con
 {
     type Error = Error;
     fn process(&mut self, packet: &Packet<P>) -> Result<()> {
-        self.driver.dispatch(self.host, packet)
+        let (driver, host) = (self.driver, &mut *self.host);
+        caught(|| driver.dispatch(host, packet))
     }
     /// `catch (e: Exception)`: anything else leaves the loop.
     fn exception_text(&mut self, error: Error) -> Result<String> {
@@ -827,7 +845,8 @@ impl<P, H> PulseContext<'_, P, H> {
 
 impl<P, H: Host<P>> pulses::Context<()> for PulseContext<'_, P, H> {
     fn pulse(&mut self, pulse: &pulses::Handle, _: &mut ()) -> pulses::Result<bool> {
-        self.host.pulse_body(pulse).map_err(|e| self.keep(e))
+        let host = &mut *self.host;
+        caught(|| host.pulse_body(pulse)).map_err(|e| self.keep(e))
     }
     fn node_active(&mut self, node: pulses::Node, _: &mut ()) -> pulses::Result<bool> {
         self.host.pulse_node_active(node).map_err(|e| self.keep(e))
@@ -982,5 +1001,26 @@ impl<P: Clone + PartialEq, O: Clone, H: Host<P, Outgoing = O>> update::Context<P
     }
     fn ground_items(&mut self) -> update::Result<()> {
         self.host.ground_items_pulse().map_err(|e| self.keep(e))
+    }
+}
+
+#[cfg(test)]
+mod caught_tests {
+    use super::{Error, caught};
+
+    #[test]
+    fn a_panic_becomes_an_exception_and_results_pass_through() {
+        assert_eq!(caught(|| Ok(7)).unwrap(), 7);
+        assert!(matches!(
+            caught::<()>(|| Err(Error::Native("kept".into()))),
+            Err(Error::Native(text)) if text == "kept"
+        ));
+        let error = caught::<()>(|| panic!("index {} out of range", 9)).unwrap_err();
+        assert!(error.is_exception());
+        assert!(matches!(&error, Error::Exception(text) if text == "panic: index 9 out of range"));
+        let error = caught::<()>(|| std::panic::panic_any(5_u8)).unwrap_err();
+        assert!(
+            matches!(&error, Error::Exception(text) if text == "panic: a panic without a message")
+        );
     }
 }

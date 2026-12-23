@@ -2529,6 +2529,15 @@ impl Live {
                     }
                 }
                 // The region access classes' handle(player, node, option).
+                // WildernessLeverPlugin's and KBDPlugin's handle(player, node, option).
+                super::scenery::SceneryPlugin::WildernessLever(class) => {
+                    match call.target.as_ref() {
+                        Some(object) => self
+                            .wilderness_lever_handle(&p, class, object, &call.option)
+                            .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                        None => Err(Error::Null),
+                    }
+                }
                 super::scenery::SceneryPlugin::RegionAccess(class) => match call.target.as_ref() {
                     Some(object) => self
                         .region_access_handle(&p, class, object, &call.option)

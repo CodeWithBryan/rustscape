@@ -694,6 +694,9 @@ pub mod wield_requirements;
 #[path = "../wilderness.rs"]
 pub mod wilderness;
 
+#[path = "../wilderness_levers.rs"]
+pub mod wilderness_levers;
+
 #[path = "../world_login.rs"]
 pub mod world_login;
 

@@ -330,6 +330,23 @@ impl<E: Clone + PartialEq> Repository<E> {
     pub fn contains_uid(&self, uid: i32) -> bool {
         self.maps.read().uids.contains_key(&uid)
     }
+    /// `playerNames.get(key)` for a key already lower-cased with spaces
+    /// replaced. A map lookup: the names are unique keys, so this finds the
+    /// same player a walk of [`Self::name_entries`] would, without copying
+    /// every online name (a login's friend notification asks once per
+    /// online player).
+    pub fn player_by_key(&self, key: &str) -> Option<E> {
+        self.maps.read().names.get(&Some(key.to_owned())).cloned()
+    }
+    /// The names of `playerNames` in the order the map is walked.
+    pub fn names(&self) -> Vec<String> {
+        self.maps
+            .read()
+            .names
+            .iter()
+            .filter_map(|(n, _)| n.clone())
+            .collect()
+    }
     /// `playerNames` in the order the map is walked.
     pub fn name_entries(&self) -> Vec<(Option<String>, E)> {
         let maps = self.maps.read();

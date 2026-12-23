@@ -129,6 +129,8 @@ pub enum SceneryPlugin {
     RegionAccess(crate::world::region_access::Class),
     /// EdgevilleNodePlugin (super::items::dungeon_entrances).
     DungeonEntrance(crate::world::dungeon_entrances::Class),
+    /// WildernessLeverPlugin and KBDPlugin (super::items::wilderness_levers).
+    WildernessLever(crate::world::wilderness_levers::Class),
     /// MageArenaPlugin (super::items::mage_arena).
     MageArena,
     /// PCObjectHandler (super::items::pest_control_game).
@@ -210,6 +212,7 @@ impl SceneryPlugin {
             Self::SlayerEntrance(class) => class.class(),
             Self::RegionAccess(class) => class.class(),
             Self::DungeonEntrance(class) => class.class(),
+            Self::WildernessLever(class) => class.class(),
             Self::MageArena => crate::world::mage_arena::PLUGIN_CLASS,
             Self::PestControl => super::items::pest_control_game::OBJECT_CLASS,
             Self::Wheel => crate::world::crafting_stations::WHEEL_CLASS,
@@ -264,6 +267,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
+            | Self::WildernessLever(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -321,6 +325,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
+            | Self::WildernessLever(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -378,6 +383,7 @@ impl SceneryPlugin {
             | Self::SlayerEntrance(_)
             | Self::RegionAccess(_)
             | Self::DungeonEntrance(_)
+            | Self::WildernessLever(_)
             | Self::Wheel
             | Self::Oven
             | Self::StarChart
@@ -513,6 +519,11 @@ impl WalkHost<'_> {
             handler.value::<super::items::dungeon_entrances::DungeonEntrancePlugin>()
         {
             return Ok(SceneryPlugin::DungeonEntrance(plugin.0));
+        }
+        if let Some(plugin) =
+            handler.value::<super::items::wilderness_levers::WildernessLeverPlugin>()
+        {
+            return Ok(SceneryPlugin::WildernessLever(plugin.0));
         }
         if let Some(plugin) = handler.value::<super::items::region_access::RegionAccessPlugin>() {
             return Ok(SceneryPlugin::RegionAccess(plugin.0));

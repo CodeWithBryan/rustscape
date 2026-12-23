@@ -104,6 +104,8 @@ mod vinesweeper;
 mod wall_beast;
 #[path = "live_world/warriors_guild.rs"]
 mod warriors_guild;
+#[path = "live_world/wilderness_levers.rs"]
+mod wilderness_levers;
 #[path = "live_world/wolf_whistle.rs"]
 mod wolf_whistle;
 #[path = "live_world/yanille_dungeon.rs"]
@@ -2160,6 +2162,9 @@ async fn drive(
                 "karamja" => dungeon_entrances::karamja_scenario(address, saves).await,
                 "gnomestronghold" => region_access::gnome_stronghold_scenario(address, saves).await,
                 "wildernessditch" => region_access::wilderness_ditch_scenario(address, saves).await,
+                "wildernesslevers" => {
+                    wilderness_levers::wilderness_levers_scenario(address, saves).await
+                }
                 "keldagrim" => region_access::keldagrim_scenario(address, saves).await,
                 "shantaypass" => region_access::shantay_pass_scenario(address, saves).await,
                 "shantaydialogue" => region_access::shantay_dialogue_scenario(address, saves).await,
@@ -2372,6 +2377,7 @@ async fn drive(
     dungeon_entrances::kalphite_scenario(address, saves).await;
     brimhaven_dungeon::brimhaven_dungeon_scenario(address, saves).await;
     wall_beast::wall_beast_scenario(address, saves).await;
+    wilderness_levers::wilderness_levers_scenario(address, saves).await;
     yanille_dungeon::yanille_dungeon_scenario(address, saves).await;
     canoe::canoe_scenario(address, saves).await;
     ancient_cavern::ancient_cavern_scenario(address, saves).await;

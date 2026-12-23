@@ -513,6 +513,32 @@ persists, and `::shutdown`/`::update` were refused.
 
 ## Deviations from the original
 
+- Public hosting hardening (none of these changes what an honest player
+  sees in normal play):
+  - `run_ticks` admits at most `ADMISSIONS_PER_TICK` (20) logins a tick;
+    the rest wait for the next ticks. The original proceeds with each login
+    as it arrives. Hundreds in one tick stalled that tick for seconds.
+  - A Rust panic in a packet handler, a session's read or a world pulse
+    body becomes the `Exception` those call sites already catch
+    (`driver::caught`): the packet's error is logged, the read disconnects
+    its session, the pulse stops. Before, it unwound out of the tick and
+    ended the world for every player.
+  - A save the saver thread has not written yet is what a login parses
+    (`player::save::pending`), as the original's `saveImmediately` writes
+    the file before it returns. A quick re-login otherwise read the session
+    before's file.
+  - ServerStore's `daily-accounts` archive is kept in memory
+    (`inner::DailyAccounts`), so login's daily account limit per address
+    (`daily_accounts_per_ip`, `account_limit_exceptions.conf`, bypassed by
+    administrators and player moderators) is enforced. It empties at UTC
+    midnight rather than the host's local midnight, and on a restart.
+  - The transport (runtime.rs) keeps accepting after an `accept` error
+    instead of ending the listener (and with it every connection), and
+    holds at most `max_connections_per_ip` (32) open connections per
+    address; loopback addresses are not counted.
+  - The player name lookup of the management events
+    (`social::Host::player_by_name`) is a lookup in the repository's name
+    map rather than a walk of a copy of it; the answer is the same.
 - `Entity.setAttribute`/`removeAttribute` dispatch AttributeSetEvent/
   AttributeRemoveEvent in the original on every attribute write. The live
   world dispatches them only where the teleporter writes and removes its
@@ -953,7 +979,7 @@ wealth and off-map check, `PlayerMonitor.log`/`logChat`/`logPrivateChat`/
 `logXpGains`, `XPGainPlugins.run`, `PlayerStatsCounter.incrementKills`/`incrementRareDrop`, `core.api.sendNews`
 (rare drops) and `Repository.sendNews` (200m experience and level 99 news),
 the region activity pulse (no unloading),
-`RulesAndInfo.openFor`, ServerStore `daily-accounts` `addToList`,
+`RulesAndInfo.openFor`,
 `WalkingQueue.reset` at logout; in saves:
 `AttributeSetEvent` (the parse holds no world),
 persist-player content hooks. `HouseManager.parse` and `leave` are ported
@@ -1051,8 +1077,7 @@ bot),
 `degrade` (nothing: no degradable equipment registered),
 `ClueScrollPlugin.ORGANIZED` in a drop roll (none registered),
 `Player.logoutListeners` (empty),
-ServerStore `daily-accounts`
-(empty: the account limit counts nothing across logins) and `flagged-ips`
+ServerStore `flagged-ips`
 (empty),
 `ZoneMonitor.move` (no installed region zone overrides move: true),
 `ZoneMonitor.interact` for ground items (false), `ZoneMonitor.useWith` (false:
@@ -2024,6 +2049,12 @@ reach with `dev = false`.
   by BrimhavenDungeonListeners' own "pay", which the agility binding installs:
   docs/agility.md, live_world `brimdungeon`) and
   KaramjaListeners (the palm tree's script queued on the player).
+  The Wilderness levers are installed (`items/wilderness_levers.rs` over
+  `world/wilderness_levers.rs`, docs/wilderness-levers.md; the library is
+  replayed against the JVM corpus `fixtures/wilderness-levers`, the live
+  binding by live_world `wildernesslevers`): WildernessLeverPlugin with its
+  LeverDialogue and pulse, KBDPlugin's levers and ladders, and
+  WildernessGateHandler's gate listener and GateDialogue.
   The Lumbridge Swamp Caves' wall beasts are installed (`wall_beast.rs`
   over `world/wall_beast.rs`, docs/wall-beast.md, live_world `wallbeast`):
   WallBeastNTrigger's MapArea zone, its two STRONG scripts (the hole's on

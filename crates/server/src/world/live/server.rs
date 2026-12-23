@@ -34,6 +34,11 @@ use tokio::sync::{mpsc, oneshot};
 
 /// `MajorUpdateWorker`'s sleep target.
 pub const TICK: Duration = Duration::from_millis(600);
+/// The most logins [`run_ticks`] admits in one tick. A deviation from the
+/// original, which proceeds with every login as it arrives: a burst of
+/// hundreds of logins in one tick stalled that tick for seconds and timed
+/// out clients (docs/live-world.md).
+pub const ADMISSIONS_PER_TICK: usize = 20;
 /// The worker's ping timeout.
 pub const PING_TIMEOUT_MILLIS: i64 = 20_000;
 /// Frames waiting per session before it is treated as stalled.
@@ -430,6 +435,7 @@ fn start_world(options: Options, prepare: impl FnOnce(&mut Live)) -> Result<Runn
                 })();
                 match written {
                     Ok(()) => {
+                        crate::player::save::pending::written(&job.path, job.generation);
                         saver_stats.saves_written.fetch_add(1, Ordering::SeqCst);
                     }
                     Err(e) => {
@@ -567,7 +573,13 @@ fn run_ticks(
         let logged = live.inner.log.len();
         // What an admission queues (the management events' packets) waits
         // in the write queue for this tick's flush, as the original's does.
-        while let Ok(join) = admissions.try_recv() {
+        // At most ADMISSIONS_PER_TICK logins a tick; the rest wait in the
+        // channel for the next ticks, so a crowd logging in together
+        // spreads over a few ticks instead of stalling one.
+        for _ in 0..ADMISSIONS_PER_TICK {
+            let Ok(join) = admissions.try_recv() else {
+                break;
+            };
             admit(live, join, next_session);
             next_session += 1;
         }

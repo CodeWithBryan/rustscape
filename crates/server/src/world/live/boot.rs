@@ -489,6 +489,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         slayer: Default::default(),
         barcrawl: Default::default(),
         jobs: Default::default(),
+        daily_accounts: Default::default(),
         blast: Default::default(),
         rc_guild: Default::default(),
         canoe: Default::default(),
@@ -765,6 +766,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_ingredients()?;
     live.install_slayer_entrances()?;
     live.install_dungeon_entrances()?;
+    // The Wilderness levers and gates (items::wilderness_levers).
+    live.define_wilderness_gates()?;
+    live.install_wilderness_levers()?;
     live.install_region_access()?;
     live.install_smoke_dungeon()?;
     live.install_desert_zone()?;
