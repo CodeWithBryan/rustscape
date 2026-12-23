@@ -156,7 +156,7 @@
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/Player.java": "738f32a6e810c5e138a745ef10513e9e478ec6154f7275b89d555b4b5ac56383",
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/link/InterfaceManager.java": "eb41a98ca2a0257b7c099158aec17249ae518a959faef0eb4aaa1b2a3e400917",
     "oracle/quest-kit/stand-ins/core/game/node/entity/player/link/SavedData.java": "2d3c0f237643684a1c41648f1ec81832db46a96495a52acda3af18c4c6e0da69",
-    "oracle/quest-kit/stand-ins/core/game/node/entity/skill/Skills.java": "cd394c3a479012a1afa5e9cf47d437b9a3f3f93a20af811a40fdd2ffee8f1cb3",
+    "oracle/quest-kit/stand-ins/core/game/node/entity/skill/Skills.java": "8faa231433c3fe8ef819db88b7e10d2f04818d7ec339228dcae3cc1d8fa67c76",
     "oracle/quest-kit/stand-ins/core/game/node/item/GroundItem.java": "dded1a89f6312122c0bea5e214f004f6f79159a62b63cc4cfc240ad2d5d1e10b",
     "oracle/quest-kit/stand-ins/core/game/node/item/GroundItemManager.java": "b22bc243f9b64a8f4271972d6c916826e575cf4c8fc5a40d86544a9e710c84a5",
     "oracle/quest-kit/stand-ins/core/game/world/GameWorld.kt": "a5c1e28374a1658b5e0944ecccff16c8a3cd882be220c6c3ab672e6a7d163059",
