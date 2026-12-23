@@ -139,7 +139,7 @@ impl Live {
     }
 
     /// `GroundItemManager.create(item, player)`: at the player's location.
-    pub(super) fn content_drop(
+    pub(in crate::world::live) fn content_drop(
         &mut self,
         item: &crate::inventory::item::Handle,
         player: &NodeHandle,

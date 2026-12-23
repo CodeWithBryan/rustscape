@@ -9,13 +9,14 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (world/npc_classes: AbstractNPC's registry, newInstance, forId, construct
   and the subclass half of NPC.create, IdleAbstractNPC, ShopNPC, BankerNPC,
   CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC,
-  DarkWizardNPC, NPCTalkListener, NPCDisturbPlugin, HairCutPlugin, their
+  DarkWizardNPC, Priest in Peril's TempleGuardianNPC and MonkOfZamorakNPC, NPCTalkListener, NPCDisturbPlugin, HairCutPlugin, their
   registrations; the start-up join in startup/npcs.rs), run `cargo test -p
   rs09-server --test all suite::npc_classes::` and `cargo xtask npc-classes-oracle
   --check` with Python/JDK 11, plus the startup (its `npcs.subclasses`
   check needs runs/startup-loaders-oracle/template), npc_init, npc_behaviour,
   npc_walk, npc_render, npc_death, drop_tables, shops, global_handlers and
-  interaction_listeners suites. Preserve the 831 cases. Keep newInstance's
+  interaction_listeners suites. Preserve the 881 cases (the 831 rows from
+  before the Priest in Peril classes are unchanged). Keep newInstance's
   class identity (JDK 11's cached simple name: the same class replaces
   silently, another class keeps the id and logs once per id), the
   constructors' setWalks (and Guard's/DarkWizard's setAggressive),
@@ -71,6 +72,7 @@ that class in `classes` (`init`, `tick`, `tick_actions`, `finalize_death`,
 | `GuardNPC` | `Abstract for Class` | `setAggressive(false)` in both constructors |
 | `MonkNPC` | `classes::swing_handler`, `monk_swing` | the static `CombatAction` (one object for every monk): heal 2, animation 709, next attack 4 and `-1` when hurt and `randomize(10) < 2`, else the melee swing |
 | `DarkWizardNPC` | `classes::init`, `classes::on_impact` | the prototype's `setAggressive(true)`, the magic style and default spell (6 for 172, 4 for 174), the switch with `random(6) > 4` and `random(2)` over `SPELLS`, the `(CombatSpell)` cast |
+| `TempleGuardianNPC`, `MonkOfZamorakNPC` (content/region/misthalin/quest/priestinperil) | `classes::finalize_death` | `super.finalizeDeath`, then `(Player) killer` with no checks (an NPC killer fails on the cast, a null one on the dereference, a missing quest on `getStage`/`isStarted`): the guardian (7711) sets Priest in Peril stage 11 to 12, the monk (1046) drops the golden key (2944) at its location for the killer while the quest is started; their `tick` is `super.tick()` |
 | `InfernalMageNPC` (content/global/skill/slayer) | `classes::init` | `super.init()`, then `SpellBook.MODERN.getSpell(8)` (Fire Strike) as the autocast spell, the `(CombatSpell)` cast; ids `Tasks.INFERNAL_MAGES.getNpcs()` (1643-1647) |
 | `BankerNPC` | `banker` | the three listeners, the destination override (ogress, Magnus, 6532-6535 by direction, the booth search for a BankerNPC), `init`'s booth search (south, west, north, east), the companion's Lunar Isle rule, Odovacar's fee, `attemptBank`/`attemptCollect` |
 | `NPCTalkListener` | `talk` | the barcrawl handler (with `BarcrawlType.forId`) and the catch-all handler: random event and holiday NPCs, the holiday extra NPC, `facing_booth`, the combat refusals, gnome cooking deliveries (with `GnomeCookingJob`), the NPC's dialogue |
@@ -131,7 +133,8 @@ than reading the field (`getMovementDestination`).
 `startup::npcs` joins the registry to `npc_init::create`: the class scan
 (`ClassScanner.loadSideEffectfulPlugins`) constructs the prototypes of the
 classes in `STARTUP_NPC_CLASSES` (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC,
-MonkNPC, HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC:
+MonkNPC, HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC,
+TempleGuardianNPC, MonkOfZamorakNPC:
 `NPC(id, null)` with its definition
 lookups) and registers their ids; `NPCSpawner`'s `NPC.create` answers
 `AbstractNPC.forId` from that registry, constructs the class over a canonical

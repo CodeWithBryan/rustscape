@@ -139,6 +139,18 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // PrinceAliRescuePlugin's "talk-to" on the border guard
+        // (super::super::items::prince_ali_rescue).
+        if class == crate::world::prince_ali_rescue::PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.par_npc_option(&p, &npc) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner
+                    .log_line(format!("PrinceAliRescuePlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // SorceressApprenticePlugin's "teleport"
         // (super::super::items::sorceress_garden).
         if class == crate::world::sorceress_garden::APPRENTICE_PLUGIN_CLASS {

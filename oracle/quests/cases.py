@@ -23,6 +23,10 @@ def druidic(when='before'):
     return dict(kind='druidic', quest='DRUIDIC_RITUAL', when=when)
 
 
+def priest(when='before'):
+    return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
+def prince(when='before'):
+    return dict(kind='prince', quest='PRINCE_ALI_RESCUE', when=when)
 def dragon(when='before'):
     return dict(kind='dragon', quest='DRAGON_SLAYER', when=when)
 
@@ -70,8 +74,9 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
-                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'bank_contains', 'ds_attribute',
-                 'hook', 'unhook', 'define_plugin']
+                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
+                 'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'ds_attribute',
+                 'hook', 'unhook']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -353,6 +358,61 @@ def druidic_cases():
                                     op('get_config', quest='DRUIDIC_RITUAL', stage=20), op('to_string', quest='DRUIDIC_RITUAL')]), 0
 
 
+def priest_cases():
+    # PriestInPeril (the unchanged class): the journal draws from the stage argument (switch (stage)), so each case
+    # sets the saved stage and the argument alike, plus arguments with no case and one that differs from the stage;
+    # stage 18 reads the essence still owed from the GameAttributes object (50 when unset, or the case's). The finish
+    # with its reward lines, the attributes removed, the Wolfbane dagger added (or, with no room, dropped where the
+    # player stands), the Prayer experience and the dagger's model; the start and the config.
+    P = 99
+    for stage, argument, attributes, sweep in [
+            (0, 0, None, 0), (10, 10, None, 0), (11, 11, None, 0), (12, 12, None, None), (13, 13, None, 0),
+            (14, 14, None, None), (15, 15, None, 0), (16, 16, None, None), (17, 17, None, 0), (18, 18, None, 0),
+            (18, 18, {'priest-in-peril:rune': 23}, 0), (18, 18, {'priest-in-peril:rune': 0}, None), (100, 100, None, 0),
+            (5, 5, None, None), (19, 19, None, None), (99, 99, None, None), (100, 18, None, None), (18, 100, None, None),
+            (150, 150, None, None)]:
+        yield case([priest(), DORIC], [op('draw_journal', quest='PRIEST_IN_PERIL', stage=argument)],
+                   [player(stages=[(P, stage)], attributes=attributes)]), sweep
+    for room, attributes, sweep in [(True, None, 0), (False, {'priest-in-peril:rune': 0}, 0), (True, {'priest_in_peril:key': True}, None)]:
+        yield case([priest(), DORIC], [op('finish', quest='PRIEST_IN_PERIL'), op('close_reward'),
+                                       op('draw_journal', quest='PRIEST_IN_PERIL', stage=100)],
+                   [player(stages=[(P, 18)], points=3, room=room, attributes=attributes, location=(3423, 9890, 0))]), sweep
+    yield case([priest(), DORIC], [op('finish', quest='PRIEST_IN_PERIL'), op('finish', quest='PRIEST_IN_PERIL')],
+               [player(stages=[(P, 18)])]), None
+    yield case([priest(), DORIC], [op('start', quest='PRIEST_IN_PERIL'), op('draw_journal', quest='PRIEST_IN_PERIL', stage=10),
+                                   op('set_stage', quest='PRIEST_IN_PERIL', stage=13),
+                                   op('get_config', quest='PRIEST_IN_PERIL', stage=13), op('to_string', quest='PRIEST_IN_PERIL')]), 0
+
+
+def prince_cases():
+    # PrinceAliRescue (the unchanged class): newInstance through the scan (definePlugins of its four plugins), the
+    # journal of each stage argument (a switch on the argument: the saved stage only reaches the base body), with the
+    # four items held or not (containsItem) at 20 and 30 and the "guard-drunk" attribute at 40; the finish with its
+    # message, reward texts, the coins' model, the coins added or dropped (room false) and the attribute removed.
+    P = 24
+    ITEMS = {954: 1, 2424: 1, 1013: 1, 2419: 1}
+    yield case([prince(when='none'), DORIC], [op('scan', quest='PRINCE_ALI_RESCUE'), op('get_quest', quest='PRINCE_ALI_RESCUE'),
+                                             op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=0)]), 0
+    for stage, argument, inventory, attributes, sweep in [
+            (0, 0, None, None, 0), (5, 5, None, None, None), (10, 10, None, None, 0), (20, 20, None, None, 0),
+            (20, 20, ITEMS, None, 0), (20, 20, {954: 1, 1013: 1}, None, None), (30, 30, None, None, 0),
+            (30, 30, ITEMS, None, None), (40, 40, None, None, 0), (40, 40, None, {'guard-drunk': True}, 0),
+            (50, 50, None, None, 0), (60, 60, None, None, 0), (100, 100, None, None, 0), (100, 60, None, None, None),
+            (60, 100, None, None, None), (100, 7, None, None, None)]:
+        yield case([prince(), DORIC], [op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=argument)],
+                   [player(stages=[(P, stage)], inventory=inventory, attributes=attributes)]), sweep
+    for room, sweep in [(True, 0), (False, 0)]:
+        yield case([prince(), DORIC], [op('finish', quest='PRINCE_ALI_RESCUE'), op('close_reward'),
+                                      op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=100)],
+                   [player(stages=[(P, 60)], points=2, room=room, attributes={'guard-drunk': True})]), sweep
+    yield case([prince(), DORIC], [op('finish', quest='PRINCE_ALI_RESCUE'), op('finish', quest='PRINCE_ALI_RESCUE')],
+               [player(stages=[(P, 60)])]), None
+    yield case([prince(), DORIC], [op('start', quest='PRINCE_ALI_RESCUE'), op('draw_journal', quest='PRINCE_ALI_RESCUE', stage=10),
+                                   op('set_stage', quest='PRINCE_ALI_RESCUE', stage=20),
+                                   op('get_config', quest='PRINCE_ALI_RESCUE', stage=20), op('get_config', quest='PRINCE_ALI_RESCUE', stage=100),
+                                   op('to_string', quest='PRINCE_ALI_RESCUE')]), 0
+
+
 def dragon_cases():
     # DragonSlayer (the unchanged class): the journal (its blocks read getStage again; the argument only reaches the base
     # body) at every stage with each branch's inputs: the 32 quest points of stage 0; at 20 each map piece and the shield
@@ -393,5 +453,5 @@ def dragon_cases():
 
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, dragon_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases]:
         yield from group()

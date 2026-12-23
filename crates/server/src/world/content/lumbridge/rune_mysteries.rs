@@ -12,7 +12,7 @@
 //! docs/rune-mysteries.md has the scope.
 use crate::world::{
     content, dialogue as d,
-    quests::{self, Definition, Host as QuestHost, Player, Quest, Result, quest, repository},
+    quests::{self, Definition, Host as QuestHost, Player, Quest, Result, api, quest, repository},
 };
 use std::sync::Arc;
 
@@ -201,6 +201,13 @@ pub enum QuestCall {
     SyncTab,
     /// `questRepository.getPoints()` (`quest` is not read): the points.
     RepositoryPoints,
+    /// ContentAPI `getQuestStage(player, quest)`.
+    ApiStage,
+    /// ContentAPI `setQuestStage(player, quest, stage)` (the repository's
+    /// `setStage(getQuests()[quest]!!, stage)`, then the tab): 0.
+    ApiSetStage(i32),
+    /// ContentAPI `isQuestComplete(player, quest)`: 1 or 0.
+    ApiIsComplete,
 }
 
 /// The calls Rune Mysteries' dialogues (DukeHoracioDialogue and its
@@ -261,6 +268,13 @@ pub fn quest_call(
         }
         QuestCall::SyncTab => return repository::syncronize_tab(h, me).map(|()| Some(0)),
         QuestCall::RepositoryPoints => return Ok(Some(h.repository(me)?.points)),
+        QuestCall::ApiStage => return api::get_quest_stage(h, me, ordinal).map(Some),
+        QuestCall::ApiSetStage(stage) => {
+            return api::set_quest_stage(h, me, ordinal, stage).map(|()| Some(0));
+        }
+        QuestCall::ApiIsComplete => {
+            return api::is_quest_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
+        }
         _ => {}
     }
     let Some(object) = repository::get_quest(h, ordinal) else {
@@ -283,9 +297,10 @@ pub fn quest_call(
         QuestCall::RepositoryStage
         | QuestCall::RepositoryIsComplete
         | QuestCall::SyncTab
-        | QuestCall::RepositoryPoints => {
-            unreachable!()
-        }
+        | QuestCall::RepositoryPoints
+        | QuestCall::ApiStage
+        | QuestCall::ApiSetStage(_)
+        | QuestCall::ApiIsComplete => unreachable!(),
     }
 }
 

@@ -89,13 +89,51 @@ public class Container {
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
     }
-    // The original body.
-    public boolean containsItem(core.game.node.item.Item item) {
-        return contains(item.getId(), item.getAmount());
-    }
     public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
         return oracle.Support.room();
+    }
+    // add(item): add(item, true, -1) (PriestInPeril's and PrinceAliRescue's rewards), answered by the case's "room";
+    // nothing is dropped. containsItem is the original body.
+    public boolean add(core.game.node.item.Item item) {
+        oracle.Support.emit("inventory_add_item", item.getId(), item.getAmount());
+        return oracle.Support.room();
+    }
+    public boolean containsItem(core.game.node.item.Item item) {
+        return contains(item.getId(), item.getAmount());
+    }
+}
+'''
+
+ADAPTERS['core/game/node/entity/impl/GameAttributes.java'] = '''package core.game.node.entity.impl;
+// The GameAttributes object (player.getGameAttributes()): its reads and removals are recorded under their own names
+// (Entity's removeAttribute also dispatches an event; this one does not) and answered from the case's attributes. A
+// whole number of the case is an Integer, as the original stores one.
+public class GameAttributes {
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(String key, T fail) {
+        oracle.Support.emit("game_attribute", key, fail);
+        Object v = oracle.Support.attribute(key, fail);
+        if (v instanceof Long) v = ((Long) v).intValue();
+        return (T) v;
+    }
+    public void removeAttribute(String key) { oracle.Support.emit("game_remove_attribute", key); }
+}
+'''
+
+ADAPTERS['core/game/node/item/GroundItemManager.java'] = '''package core.game.node.item;
+import core.game.node.entity.player.Player;
+import core.game.world.map.Location;
+// create(item, player) (PrinceAliRescue) is recorded with the item; create(item, location, player) (PriestInPeril)
+// with the item, the location and nothing else (the player is the case's). The ground item itself is not modelled.
+public class GroundItemManager {
+    public static Object create(Item item, Player player) {
+        oracle.Support.emit("ground_create", item.getId(), item.getAmount());
+        return null;
+    }
+    public static Object create(Item item, Location location, Player player) {
+        oracle.Support.emit("ground_create", item.getId(), item.getAmount(), java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
+        return null;
     }
 }
 '''
@@ -131,6 +169,7 @@ public class PacketDispatch {
     public void sendRunScript(int id, String string, Object... objects) { oracle.Support.emit("run_script", id, string, Arrays.asList(objects)); }
     public void sendItemZoomOnInterface(int itemId, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom", itemId, zoom, interfaceId, childId); }
     public void sendSceneryAnimation(core.game.node.scenery.Scenery scenery, core.game.world.update.flag.context.Animation animation) { throw new IllegalStateException("sendSceneryAnimation is not modelled"); }
+    public void sendItemZoomOnInterface(int itemId, int amount, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom_amount", itemId, amount, zoom, interfaceId, childId); }
 }
 '''
 
@@ -164,7 +203,9 @@ public class Player extends core.game.node.entity.Entity {
     private final Container inventory = new Container();
     private final Container bank = new Container(true);
     private final core.game.node.entity.player.link.SavedData savedData = new core.game.node.entity.player.link.SavedData();
+    private final core.game.node.entity.impl.GameAttributes gameAttributes = new core.game.node.entity.impl.GameAttributes();
     public Player(String name) { this.name = name; }
+    public core.game.node.entity.impl.GameAttributes getGameAttributes() { return gameAttributes; }
     public QuestRepository getQuestRepository() { return questRepository; }
     public PacketDispatch getPacketDispatch() { return packetDispatch; }
     public InterfaceManager getInterfaceManager() { return interfaceManager; }
@@ -203,6 +244,52 @@ public class NPC extends core.game.node.entity.Entity {
         return new NPC(id);
     }
     public int getId() { return id; }
+}
+'''
+
+ADAPTERS['core/plugin/ClassScanner.java'] = '''package core.plugin;
+// definePlugins' loop is the original's; each definePlugin (a registration) is recorded with the plugin's class.
+public final class ClassScanner {
+    public static void definePlugins(Plugin<?>... plugins) {
+        int pluginsLength = plugins.length;
+        for (int i = 0; i < pluginsLength; i++) {
+            Plugin<?> p = plugins[i];
+            definePlugin(p);
+        }
+    }
+    public static void definePlugin(Plugin<?> plugin) { oracle.Support.emit("define_plugin", plugin.getClass().getName()); }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/LadyKeliDialogue.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class LadyKeliDialogue implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/LadyKeliNPC.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class LadyKeliNPC implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/PrinceAliRescuePlugin.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class PrinceAliRescuePlugin implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
+}
+'''
+
+ADAPTERS['content/region/desert/alkharid/quest/princealirescue/WigDyePlugin.java'] = '''package content.region.desert.alkharid.quest.princealirescue;
+// Compile-only: the plugin PrinceAliRescue.newInstance defines (its own port; only its class is read here).
+public class WigDyePlugin implements core.plugin.Plugin<Object> {
+    public core.plugin.Plugin<Object> newInstance(Object arg) { return this; }
+    public Object fireEvent(String identifier, Object... args) { return null; }
 }
 '''
 
@@ -449,15 +536,6 @@ ADAPTERS['core/integrations/discord/Discord.kt'] = '''package core.integrations.
 class Discord {
     companion object {
         @JvmStatic fun sendToOpenRSC(player: String, type: String) { throw IllegalStateException("Discord is not modelled") }
-    }
-}
-'''
-
-ADAPTERS['core/plugin/ClassScanner.kt'] = '''package core.plugin
-// definePlugins: each plugin recorded (define_plugin, its class name); the registration itself is not modelled.
-object ClassScanner {
-    fun definePlugins(vararg plugins: Plugin<*>) {
-        for (p in plugins) oracle.Support.emit("define_plugin", p.javaClass.name)
     }
 }
 '''

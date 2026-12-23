@@ -1070,6 +1070,9 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Global(plugin) => plugin,
                 // A content plugin without a getDestination override:
                 // OptionHandler's null.
+                // A ported content option handler without a getDestination
+                // override (PriestInPerilOptionPlugin): OptionHandler's null.
+                super::scenery::SceneryPlugin::Content(_) => return Ok(None),
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
                 // PCObjectHandler has no getDestination override.
                 super::scenery::SceneryPlugin::PestControl => return Ok(None),
@@ -1323,6 +1326,9 @@ impl player_walk::Services for WalkHost<'_> {
                 // SorceressGardenObject and SorceressApprenticePlugin have no
                 // getDestination override.
                 super::scenery::SceneryPlugin::Garden(_) => return Ok(None),
+                // TollGateOptionPlugin has no getDestination override;
+                // PrinceAliRescuePlugin's answers null for a scenery.
+                super::scenery::SceneryPlugin::PrinceAli(_) => return Ok(None),
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.
@@ -1455,6 +1461,25 @@ impl player_walk::Services for WalkHost<'_> {
         {
             return Ok(None);
         }
+        // PrinceAliRescuePlugin.getDestination of an NPC (the border guard's
+        // "talk-to", super::items::prince_ali_rescue): the gate-side tile of
+        // the guard's own tile, null on any other tile.
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::content_npc_handler_class(&handler)
+                == Some(crate::world::prince_ali_rescue::PLUGIN_CLASS)
+        {
+            let at = state
+                .node_location(target)?
+                .ok_or(player_walk::Error::Null)?
+                .coordinates();
+            return Ok(crate::world::prince_ali_rescue::GUARD_DESTINATIONS
+                .iter()
+                .find(|(guard, _)| *guard == at)
+                .map(|(_, [x, y, z])| Location::new(*x, *y, *z)));
+        }
         // GrandExchangePlugin.getDestination and GENPCPlugin.getDestination
         // of an NPC (super::ge): the tile beside the NPC by its direction.
         if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
@@ -1563,6 +1588,27 @@ impl player_walk::Services for WalkHost<'_> {
             .context(&mut self.walk.maps)
             .teleport_permitted(location.as_ref())
             .map_err(|e| player_walk::Error::Binding(e.0))
+    }
+    fn door_destination(
+        &mut self,
+        state: &mut State,
+        mover: Option<Node>,
+        target: Option<Node>,
+    ) -> player_walk::Result<Option<Location>> {
+        // DestinationFlag.OBJECT of a wall-shaped scenery (shape below 4, or
+        // 9): DoorActionHandler.getDestination((Entity) mover, (Scenery)
+        // node), the walk an item used on a door takes (Priest in Peril's
+        // iron key on the cell door).
+        let (Some(mover), Some(target)) = (mover, target) else {
+            return Err(player_walk::Error::Binding(
+                "DoorActionHandler.getDestination without an entity or a door".into(),
+            ));
+        };
+        let object = state.scenery(target)?;
+        let mut side = super::items::doors::Side { state, host: self };
+        doors::destination(&mut side, mover, &object)
+            .map(Some)
+            .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))
     }
 }
 

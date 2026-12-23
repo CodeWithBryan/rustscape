@@ -15,8 +15,8 @@
 //! does every NPC whose class `startup::npcs` does not register):
 //! `install_sorceress_garden` applies SorceressElementalNPC's `configure`
 //! to each, and their tick runs [`sg::tick`] (`super.tick()`, then the
-//! scan). Refused by name: OsmanDialogue at any Prince Ali Rescue stage but
-//! 0 and 100 (the quest is not ported; its sq'irk branches are live).
+//! scan). OsmanDialogue's Prince Ali Rescue stages are live too: the quest
+//! is ported (`world::content::alkharid::prince_ali_rescue`).
 use super::{super::host::Live, Ctx, Node, P, doors::Opener};
 use crate::{
     definitions::{item::Shared, option_handler},
@@ -202,17 +202,6 @@ impl Garden<'_> {
             .map_err(fail);
         self.live.inner.drain(p);
         done
-    }
-    /// OsmanDialogue reads the quest's stage only: any stage but 0 and 100
-    /// is Prince Ali Rescue's own conversation, which is not ported.
-    fn refuse_stage(stage: i32) -> Result<i32> {
-        if stage == 0 || stage == 100 {
-            return Ok(stage);
-        }
-        Err(Error::Binding(format!(
-            "not ported in the live world: Prince Ali Rescue (OsmanDialogue at quest stage {stage}; \
-             only its sq'irk conversation at stages 0 and 100 is live)"
-        )))
     }
 }
 
@@ -433,14 +422,15 @@ impl sg::Host for Garden<'_> {
         let stage = self.quest(p, |h, me, quest| {
             crate::world::quests::api::get_quest_stage(h, me, quest)
         })?;
-        Self::refuse_stage(stage)
+        Ok(stage)
     }
-    fn set_quest_stage(&mut self, _: &P, stage: i32) -> Result<()> {
-        // Only the quest stages' branches set a stage, and reading those
-        // stages is refused first.
-        Err(Error::Binding(format!(
-            "not ported in the live world: Prince Ali Rescue (OsmanDialogue's setStage({stage}))"
-        )))
+    fn set_quest_stage(&mut self, p: &P, stage: i32) -> Result<()> {
+        // Quest.setStage: the repository's monotonic setStage (no tab sync).
+        self.quest(p, |h, me, quest| {
+            let object = crate::world::quests::repository::get_quest(h, quest)
+                .ok_or(crate::world::quests::Error::Null)?;
+            crate::world::quests::repository::set_stage(h, me, object.definition(), stage)
+        })
     }
     fn has_requirement(&mut self, p: &P) -> Result<bool> {
         self.quest(p, |h, me, quest| {

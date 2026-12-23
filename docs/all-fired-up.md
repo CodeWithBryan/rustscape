@@ -5,7 +5,9 @@ Scope: the pinned `content/minigame/allfiredup/**` (`AFUBeacon` with
 queued scripts, `AFUTimer`, `AFURepairClimbHandler` with
 `RepairClimbObject`, `BeaconTenderDialogue`, `KingRoaldAFUMiniDialogue`) and
 `content/region/misthalin/varrock/dialogue/KingRoaldDialogue.kt` (defined by
-ShieldofArrav's `newInstance`), which routes to the mini-game file. The All
+ShieldofArrav's `newInstance`), which routes to the mini-game file, and
+Priest in Peril's file `KingRoaldPIPDialogue` (the quest offered and started,
+the dog's death reported: docs/priest-in-peril.md). The All
 Fired Up quest itself (`AllFiredUp`, `BlazeSharpeyeDialogue`,
 `SquireFyreDialogue`, `KingRoaldAFUDialogue`) is not part of it.
 
@@ -17,13 +19,14 @@ Fired Up quest itself (`AllFiredUp`, `BlazeSharpeyeDialogue`,
 | AFUTimer `run`, `addTime`, `getLitBeacons`, `getBonusExperience` | `timer_run`, `add_time`, `lit_beacons`, `bonus_experience` (the timer itself: `timers::content::Kind::AfuTimer`) |
 | AFURepairClimbHandler "repair", "climb", `isRepaired` | `repair_option`, `climb_option`, `is_repaired`, `Rco` |
 | BeaconTenderDialogue | `Tender`, `tender_open`, `tender_handle` |
+| KingRoaldPIPDialogue | `pip_handle` (from `roald_handle`; its stage is the `File::Quest` stage) |
 | KingRoaldDialogue and KingRoaldAFUMiniDialogue | `Roald`, `File`, `roald_open`, `roald_handle` |
 
 ## Rules for changes
 
 - Run `cargo xtask all-fired-up-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::all_fired_up::`. Preserve the 243 cases
-  (1168 operations). After changing `Kind::AfuTimer` also run
+  rs09-server --test all suite::all_fired_up::`. Preserve the 259 cases
+  (1324 operations). After changing `Kind::AfuTimer` also run
   `suite::content_timers::` (docs/content-timers.md), and after changing the
   live binding the live_world `allfiredup` scenario.
 - Keep the original's quirks: the queued fill, light and restore scripts do
@@ -43,9 +46,9 @@ Fired Up quest itself (`AllFiredUp`, `BlazeSharpeyeDialogue`,
 
 ## Evidence, and what it does not show
 
-- `fixtures/all-fired-up/oracle.jsonl` (243 cases, 1168 operations) is
+- `fixtures/all-fired-up/oracle.jsonl` (259 cases, 1324 operations) is
   recorded by `oracle/all-fired-up/generate.py` (`cargo xtask
-  all-fired-up-oracle`): the seven classes above with `Quests.kt`,
+  all-fired-up-oracle`): the eight classes above with `Quests.kt`,
   `NailType.java`, `DialUtils.kt`, `DialogueConst.kt` and `Globals.kt`
   compiled unchanged with Kotlin 1.8.20 (JDK 11) over recording adapters
   (scope in the provenance). `tests/all_fired_up.rs` replays every case
@@ -82,6 +85,5 @@ live_world `allfiredup`: see the scenario's module doc
 ## Not ported
 
 - The All Fired Up quest (AllFiredUp, BlazeSharpeyeDialogue,
-  SquireFyreDialogue) and the three quest files King Roald opens:
-  KingRoaldAFUDialogue, KingRoaldArravDialogue and KingRoaldPIPDialogue are
-  refused by name in the live world when their `handle` is reached.
+  SquireFyreDialogue) and two of the three quest files King Roald opens:
+  KingRoaldAFUDialogue and KingRoaldArravDialogue are refused by name in the live world when their `handle` is reached.

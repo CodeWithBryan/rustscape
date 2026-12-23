@@ -1350,6 +1350,9 @@ pub fn roald_handle<H: Host + ?Sized>(
     if let Some(file) = d.file {
         match file {
             File::Mini(stage) => mini_handle(h, p, d, stage)?,
+            File::Quest(QuestFile::PriestInPeril(q), stage) => {
+                pip_handle(h, p, d, q, stage, button)?
+            }
             File::Quest(q, stage) => h.quest_file_handle(p, q, stage, button)?,
         }
         return Ok(None);
@@ -1445,6 +1448,301 @@ fn mini_handle<H: Host + ?Sized>(h: &mut H, p: &H::P, d: &mut Roald, stage: i32)
         _ => {}
     }
     if let Some(File::Mini(s)) = &mut d.file {
+        *s = next;
+    }
+    Ok(())
+}
+
+/// `KingRoaldPIPDialogue(questStage).handle(componentID, buttonID)`
+/// (content/region/misthalin/quest/priestinperil/KingRoaldPIPDialogue.kt):
+/// Priest in Peril's talk with the king, by the stage read when the file
+/// was offered: the quest offered and started (0), no news (up to 11), the
+/// dog's death reported (12, stage 13), the king shouting (13), and the
+/// short lines of 14 to 17; past 17 the file is abandoned. The file's
+/// `npc(...)` is the king speaking with FRIENDLY (OLD_NORMAL past id 8591),
+/// `player(...)` the player with no expression; each `.also { stage++ }`
+/// moves the file's stage.
+fn pip_handle<H: Host + ?Sized>(
+    h: &mut H,
+    p: &H::P,
+    d: &mut Roald,
+    quest_stage: i32,
+    stage: i32,
+    button: i32,
+) -> Result<()> {
+    let npc = d.npc;
+    let mut next = stage;
+    let king = |h: &mut H, lines: &[&str]| {
+        h.entity_dialogue(p, Speaker::Npc(npc), Some(Expr::of_npc(npc)), lines)
+    };
+    let me = |h: &mut H, lines: &[&str]| h.entity_dialogue(p, Speaker::Player, None, lines);
+    if stage == START_DIALOGUE {
+        king(h, &["Well, hello there. What do you want?"])?;
+        next += 1;
+    } else if quest_stage == 0 {
+        match stage {
+            1 => {
+                me(h, &["I am looking for a quest!"])?;
+                next += 1;
+            }
+            2 => {
+                king(
+                    h,
+                    &[
+                        "A quest you say? Hmm, what an odd request to make",
+                        "of the king. It's funny you should mention it though, as",
+                        "there is something you can do for me.",
+                    ],
+                )?;
+                next += 1;
+            }
+            3 => {
+                king(
+                    h,
+                    &[
+                        "Are you aware of the temple east of here? It stands on",
+                        "the river Salve and guards the entrance to the lands of",
+                        "Morytania?",
+                    ],
+                )?;
+                next += 1;
+            }
+            4 => {
+                me(h, &["No, I don't think I know it..."])?;
+                next += 1;
+            }
+            5 => {
+                king(
+                    h,
+                    &[
+                        "Hmm, how strange that you don't. Well anyway, it has",
+                        "been some days since last I heard from Drezel, the",
+                        "priest who lives there.",
+                    ],
+                )?;
+                next += 1;
+            }
+            6 => {
+                king(
+                    h,
+                    &[
+                        "Be a sport and go make sure that nothing untoward",
+                        "has happened to the silly old codger for me, would you?",
+                    ],
+                )?;
+                next += 1;
+            }
+            7 => {
+                h.options(p, "Select an Option", &["Sure.", "No, that sounds boring."])?;
+                next += 1;
+            }
+            8 => match button {
+                1 => {
+                    me(h, &["Sure. I don't have anything better to do right now."])?;
+                    // Quest.start: setStage(10), then the tab.
+                    h.set_quest_stage(p, Quest::PriestInPeril, 10)?;
+                    h.sync_quest_tab(p)?;
+                    next += 1;
+                }
+                2 => {
+                    king(
+                        h,
+                        &[
+                            "Yes, I dare say it does. I wouldn't even have",
+                            "mentioned it had you not seemed to be looking for",
+                            "something to do anyway.",
+                        ],
+                    )?;
+                    next = END_DIALOGUE;
+                }
+                _ => {}
+            },
+            9 => {
+                king(
+                    h,
+                    &[
+                        "Many thanks adventurer! I would have sent one of my",
+                        "squires but they wanted payment for it!",
+                    ],
+                )?;
+                next = END_DIALOGUE;
+            }
+            _ => {}
+        }
+    } else if quest_stage <= 11 {
+        match stage {
+            1 => {
+                king(h, &["You have news of Drezel for me?"])?;
+                next += 1;
+            }
+            2 => {
+                me(h, &["No, not yet."])?;
+                next += 1;
+            }
+            3 => {
+                king(h, &["I would wish you would go check on my dear friend."])?;
+                next = END_DIALOGUE;
+            }
+            _ => {}
+        }
+    } else if quest_stage == 12 {
+        match stage {
+            1 => {
+                king(h, &["You have news of Drezel for me?"])?;
+                next += 1;
+            }
+            2 => {
+                me(
+                    h,
+                    &[
+                        "Yeah, I spoke to the guys at the temple and they said",
+                        "they were being bothered by that dog in the crypt, so I",
+                        "went and killed it for them. No problem.",
+                    ],
+                )?;
+                next += 1;
+            }
+            3 => {
+                king(h, &["YOU DID WHAT???"])?;
+                next += 1;
+            }
+            4 => {
+                king(
+                    h,
+                    &[
+                        "Are you mentally deficient??? That guard dog was",
+                        "protecting the route to Morytania! Without it we could",
+                        "be in severe peril of attack!",
+                    ],
+                )?;
+                next += 1;
+            }
+            5 => {
+                me(h, &["Did I make a mistake?"])?;
+                next += 1;
+            }
+            6 => {
+                king(
+                    h,
+                    &[
+                        "YES YOU DID!!!!! You need to get there right now",
+                        "and find out what is happening! Before it is too late for",
+                        "us all!",
+                    ],
+                )?;
+                next += 1;
+            }
+            7 => {
+                me(h, &["B-but Drezel TOLD me to...!"])?;
+                next += 1;
+            }
+            8 => {
+                king(
+                    h,
+                    &[
+                        "No, you absolute cretin! Obviously some fiend has done",
+                        "something to Drezel and tricked your feeble intellect",
+                        "into helping them kill that guard dog!",
+                    ],
+                )?;
+                next += 1;
+            }
+            9 => {
+                king(
+                    h,
+                    &[
+                        "You get back there and do whatever is necessary to",
+                        "safeguard my kingdom from attack, or I will see you",
+                        "beheaded for high treason!",
+                    ],
+                )?;
+                next += 1;
+            }
+            10 => {
+                me(h, &["Y-yes your Highness."])?;
+                h.set_quest_stage(p, Quest::PriestInPeril, 13)?;
+                next = END_DIALOGUE;
+            }
+            _ => {}
+        }
+    } else if quest_stage == 13 {
+        match stage {
+            1 => {
+                king(
+                    h,
+                    &[
+                        "AND MORE IMPORTANTLY, WHY HAVEN'T",
+                        "YOU ENSURED THE BORDER TO",
+                        "MORYTANIA IS SECURE YET?",
+                    ],
+                )?;
+                next += 1;
+            }
+            2 => {
+                me(
+                    h,
+                    &[
+                        "Okay, okay, I'm going, I'm going.... There's no need to",
+                        "shout...",
+                    ],
+                )?;
+                next += 1;
+            }
+            3 => {
+                king(h, &["NO NEED TO SHOUT?!"])?;
+                next += 1;
+            }
+            4 => {
+                king(
+                    h,
+                    &[
+                        "Listen, and listen well, and see if your puny mind can",
+                        "comprehend this; if the border is not protected, then we",
+                        "are at the mercy of the evil beings",
+                    ],
+                )?;
+                next += 1;
+            }
+            5 => {
+                king(
+                    h,
+                    &[
+                        "that live in Morytania. Given the most of the",
+                        "inhabitants consider humans to be nothing more than",
+                        "over talkative snack foods, I would",
+                    ],
+                )?;
+                next += 1;
+            }
+            6 => {
+                king(
+                    h,
+                    &[
+                        "say that me shouting at you for your incompetence is",
+                        "the LEAST of your worries right now, NOW GO!",
+                    ],
+                )?;
+                next = END_DIALOGUE;
+            }
+            _ => {}
+        }
+    } else if quest_stage == 14 {
+        if stage == 1 {
+            me(h, &["I'm looking for a key to unlock Drezel!"])?;
+            next = END_DIALOGUE;
+        }
+    } else if matches!(quest_stage, 15..=17) {
+        if stage == 1 {
+            me(h, &["I'm helping Drezel!"])?;
+            next = END_DIALOGUE;
+        }
+    } else {
+        // abandonFile(): the plugin's file cleared, then player("Huh. Nevermind.").
+        d.file = None;
+        me(h, &["Huh. Nevermind."])?;
+        return Ok(());
+    }
+    if let Some(File::Quest(QuestFile::PriestInPeril(_), s)) = &mut d.file {
         *s = next;
     }
     Ok(())

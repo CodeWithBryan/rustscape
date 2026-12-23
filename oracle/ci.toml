@@ -1547,6 +1547,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Prince Ali Rescue content (prince-ali-rescue)"
+xtask = ["prince-ali-rescue-oracle", "--check"]
+inputs = [
+  "oracle/prince-ali-rescue/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/prince-ali-rescue/**",
+]
+
+[[check]]
 name = "Reproduce original ThievingGuidePlugin (rogues-den)"
 xtask = ["rogues-den-oracle", "--check"]
 inputs = [

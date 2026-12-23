@@ -490,6 +490,9 @@ pub mod prayer_altar;
 #[path = "../prepared_masks.rs"]
 pub mod prepared_masks;
 
+#[path = "../prince_ali_rescue.rs"]
+pub mod prince_ali_rescue;
+
 #[path = "../projectile.rs"]
 pub mod projectile;
 

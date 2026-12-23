@@ -2482,6 +2482,14 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // TollGateOptionPlugin's and PrinceAliRescuePlugin's
+                // handle(player, node, option).
+                super::scenery::SceneryPlugin::PrinceAli(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .par_scenery(class, &p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // PickableDoorHandler.handle(player, node, option).
                 super::scenery::SceneryPlugin::PickDoor => match call.target.as_ref() {
                     Some(door) => self
@@ -2507,6 +2515,13 @@ impl Live {
                 super::scenery::SceneryPlugin::MageArena => match call.target.as_ref() {
                     Some(object) => self
                         .mage_arena_handle(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // A ported content option handler's handle(player, node, option).
+                super::scenery::SceneryPlugin::Content(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .run_content_scenery_handler(&p, class, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
