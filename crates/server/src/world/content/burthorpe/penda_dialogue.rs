@@ -2,7 +2,7 @@
 //! Penda (1087), a Burthorpe villager: a line drawn at random, thankful once
 //! Death Plateau is complete (burthorpe::villagers).
 //!
-//! Checked against fixtures/burthorpe-villagers (oracle/burthorpe-villagers);
+//! Checked against fixtures/penda-dialogue (oracle/penda-dialogue);
 //! docs/death-plateau.md has the scope.
 use super::files::Line::N;
 use super::villagers::Villager;
@@ -17,7 +17,7 @@ pub const PENDA: i32 = 1087;
 /// This module's entry in the content registry (crates/server/build.rs).
 pub const PORT: content::Port = content::Port {
     class: "content.region.asgarnia.burthorpe.dialogue.PendaDialogue",
-    topic: "burthorpe-villagers",
+    topic: "penda-dialogue",
     live: true,
 };
 

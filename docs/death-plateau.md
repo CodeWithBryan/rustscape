@@ -16,7 +16,7 @@ ported and read the quest's stage. Each port is checked against a JVM corpus:
 | `SabaDialogue` (1070, `content/region/asgarnia/trollheim/dialogue/`) and `SabaDialogueFile` | `world/content/trollheim/saba_dialogue.rs` | `saba-dialogue` |
 | `TenzingDialogue` (1071, trollheim) and `TenzingDialogueFile` | `world/content/trollheim/tenzing_dialogue.rs` | `tenzing-dialogue` |
 | `DunstanDialogue` (1082) and the quest's `DunstanDialogueFile` | `world/content/burthorpe/dunstan_dialogue.rs` | `dunstan-dialogue` |
-| `BreocaDialogue` (1084), `CeolburgDialogue` (1089), `HildDialogue` (1090), `HygdDialogue` (1088), `OcgaDialogue` (1085), `PendaDialogue` (1087) | `world/content/burthorpe/<name>_dialogue.rs` over `villagers.rs` | `burthorpe-villagers` |
+| `BreocaDialogue` (1084), `CeolburgDialogue` (1089), `HildDialogue` (1090), `HygdDialogue` (1088), `OcgaDialogue` (1085), `PendaDialogue` (1087) | `world/content/burthorpe/<name>_dialogue.rs` over `villagers.rs` | `<name>-dialogue` each |
 
 `world/content/burthorpe/files.rs` holds the Kotlin `DialogueFile` and ContentAPI calls the files share
 (`playerl`/`npcl`, `Topic`, `stage++`, `getQuestStage`/`setQuestStage` through Rune Mysteries' `QuestCall::ApiStage`
@@ -88,7 +88,8 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 | `saba-dialogue` | 717 | `suite::content_dialogues::trollheim::saba_dialogue` |
 | `tenzing-dialogue` | 2,649 | `suite::content_dialogues::trollheim::tenzing_dialogue` |
 | `dunstan-dialogue` | 1,062 | `suite::content_dialogues::burthorpe::dunstan_dialogue` |
-| `burthorpe-villagers` | 3,464 | `suite::content_dialogues::burthorpe::{breoca,ceolburg,hild,hygd,ocga,penda}_dialogue` |
+| `breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`, `ocga-dialogue` | 444 each | `suite::content_dialogues::burthorpe::<name>_dialogue` |
+| `penda-dialogue` | 1,244 | `suite::content_dialogues::burthorpe::penda_dialogue` |
 
 Each dialogue corpus compiles its plugin and file(s) unchanged with DeathPlateau, Quest and QuestRepository over
 the dialogue content kit and the quest kit's overlay (oracle/quest-kit/stand-ins). `removeItem` is answered by the
@@ -113,7 +114,8 @@ claws. The expected lines are cut from the corpora at 30 characters.
 
 - Run `suite::content_dialogues::burthorpe::` and `suite::content_dialogues::trollheim::`, `cargo xtask
   <topic>-oracle --check` for `denulth-dialogue`, `eohric-dialogue`, `harold-dialogue`, `saba-dialogue`,
-  `tenzing-dialogue`, `dunstan-dialogue` and `burthorpe-villagers`, `suite::quests::` and `cargo xtask
+  `tenzing-dialogue`, `dunstan-dialogue` and the six villagers' (`breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`,
+  `ocga-dialogue`, `penda-dialogue`), `suite::quests::` and `cargo xtask
   quests-oracle --check`, the explorer (`RS09_EXPLORE=eohric-dialogue,tenzing-dialogue,denulth-dialogue,
   dunstan-dialogue`) and the live_world `death_plateau` scenario. Preserve the case counts above.
 - Keep the original's quirks: Harold's plugin falls through after opening the file; Tenzing's purchase checks do

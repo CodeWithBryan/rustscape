@@ -145,9 +145,6 @@ press = "end"
 stage = 5
 
 [[step]]
-press = "end"
-
-[[step]]
 goto = [2900, 3566, 1]
 npc = 1080
 
@@ -479,9 +476,6 @@ press = "end"
 stage = 22
 
 [[step]]
-press = "end"
-
-[[step]]
 goto = [2898, 3529, 0]
 npc = 1060
 
@@ -555,9 +549,6 @@ press = "end"
 
 [[step]]
 stage = 23
-
-[[step]]
-press = "end"
 
 [[step]]
 goto = [2919, 3577, 0]

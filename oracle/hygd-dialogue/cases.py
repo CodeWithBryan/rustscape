@@ -1,5 +1,5 @@
-"""Cases for burthorpe-villagers: what the original Burthorpe villager dialogues do, recorded by
-oracle/burthorpe-villagers/generate.py.
+"""Cases for hygd-dialogue: what the original HygdDialogue do, recorded by
+oracle/hygd-dialogue/generate.py.
 
 `cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, kdraws: IntArray.random()'s draws) plus the
 quest kit's `questClasses` (DeathPlateau) and `questStages`. Actions: `register`, `openId` (Talk-to), `openArgs` (a
@@ -9,8 +9,8 @@ null NPC), `handle` (Continue). `sweep` is the index of an action whose recorded
 QUEST = 'content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau'
 INDEX = 44            # DeathPlateau's index
 PKG = 'content.region.asgarnia.burthorpe.dialogue.'
-VILLAGERS = {'Breoca': (1084, 3, 3), 'Ceolburg': (1089, 3, 3), 'Hild': (1090, 3, 3), 'Hygd': (1088, 3, 3),
-             'Ocga': (1085, 3, 3), 'Penda': (1087, 5, 12)}
+VILLAGERS = {k: v for k, v in {'Breoca': (1084, 3, 3), 'Ceolburg': (1089, 3, 3), 'Hild': (1090, 3, 3), 'Hygd': (1088, 3, 3),
+             'Ocga': (1085, 3, 3), 'Penda': (1087, 5, 12)}.items() if k == 'Hygd'}
 
 NEEDED_EVENTS = ['kotlinRandom']
 

@@ -5,7 +5,7 @@
 //! `newInstance` returns a `CeolburgDialogue` (as the original writes it), so
 //! talking to Hild runs Ceolburg's class with Ceolburg's NPC ids.
 //!
-//! Checked against fixtures/burthorpe-villagers (oracle/burthorpe-villagers);
+//! Checked against fixtures/hild-dialogue (oracle/hild-dialogue);
 //! docs/death-plateau.md has the scope.
 use super::files::Line::N;
 use super::villagers::Villager;
@@ -20,7 +20,7 @@ pub const HILD: i32 = 1090;
 /// This module's entry in the content registry (crates/server/build.rs).
 pub const PORT: content::Port = content::Port {
     class: "content.region.asgarnia.burthorpe.dialogue.HildDialogue",
-    topic: "burthorpe-villagers",
+    topic: "hild-dialogue",
     live: true,
 };
 

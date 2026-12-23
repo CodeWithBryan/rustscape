@@ -2,7 +2,7 @@
 //! Hygd (1088), a Burthorpe villager: a line drawn at random, thankful once
 //! Death Plateau is complete (burthorpe::villagers).
 //!
-//! Checked against fixtures/burthorpe-villagers (oracle/burthorpe-villagers);
+//! Checked against fixtures/hygd-dialogue (oracle/hygd-dialogue);
 //! docs/death-plateau.md has the scope.
 use super::files::Line::N;
 use super::villagers::Villager;
@@ -17,7 +17,7 @@ pub const HYGD: i32 = 1088;
 /// This module's entry in the content registry (crates/server/build.rs).
 pub const PORT: content::Port = content::Port {
     class: "content.region.asgarnia.burthorpe.dialogue.HygdDialogue",
-    topic: "burthorpe-villagers",
+    topic: "hygd-dialogue",
     live: true,
 };
 

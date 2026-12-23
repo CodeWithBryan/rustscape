@@ -2,7 +2,7 @@
 //! Ocga (1085), a Burthorpe villager: a line drawn at random, thankful once
 //! Death Plateau is complete (burthorpe::villagers).
 //!
-//! Checked against fixtures/burthorpe-villagers (oracle/burthorpe-villagers);
+//! Checked against fixtures/ocga-dialogue (oracle/ocga-dialogue);
 //! docs/death-plateau.md has the scope.
 use super::files::Line::N;
 use super::villagers::Villager;
@@ -17,7 +17,7 @@ pub const OCGA: i32 = 1085;
 /// This module's entry in the content registry (crates/server/build.rs).
 pub const PORT: content::Port = content::Port {
     class: "content.region.asgarnia.burthorpe.dialogue.OcgaDialogue",
-    topic: "burthorpe-villagers",
+    topic: "ocga-dialogue",
     live: true,
 };
 
