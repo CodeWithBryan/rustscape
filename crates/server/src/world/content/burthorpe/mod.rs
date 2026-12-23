@@ -4,3 +4,5 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 pub mod death_plateau;
+pub mod eohric_dialogue;
+pub mod files;

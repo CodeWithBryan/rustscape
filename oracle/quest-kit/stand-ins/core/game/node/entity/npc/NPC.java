@@ -28,5 +28,10 @@ public class NPC extends core.game.node.entity.Entity {
  public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",who(),a==null?null:a.rec(),g==null?null:g.rec());return true;}
  public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(who());}
  public static NPC create(int id,core.game.world.map.Location location){throw new IllegalStateException("NPC.create is not modelled by the quest kit");}
+ // isWalks/setWalks (HaroldDialogueFile holds Harold still while he drinks and rolls): recorded, the flag kept (true at
+ // first, as a spawned NPC's definition gives Harold).
+ public boolean walks=true;
+ public boolean isWalks(){Rec.emit("isWalks",oid);return walks;}
+ public void setWalks(boolean w){Rec.emit("setWalks",oid,w);walks=w;}
  public NPC getShownNPC(Player p){Rec.emit("shownNpc",oid,p==null?null:p.oid);return rawShown;}
 }

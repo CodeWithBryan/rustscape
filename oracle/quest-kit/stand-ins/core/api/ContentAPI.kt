@@ -49,6 +49,30 @@ fun queueScript(entity: Entity, delay: Int = 1, strength: core.game.interaction.
 fun stopExecuting(entity: Entity): Boolean { throw IllegalStateException("stopExecuting is not modelled by the quest kit") }
 fun toggleBankAccount(player: Player) { Rec.emit("toggleBank", player.oid); oracle.Oracle.toggle("secondary") }
 
+// Death Plateau (docs/death-plateau.md): the dialogue helpers its DialogueFiles call, original text over the recording
+// interpreter and packet dispatch; runTask recorded (the entity, the delay and the repeat count) and its task kept for
+// the case's runTask action (oracle/content-kit/ops/runTask.java), which runs it as the pulse would.
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendItemDialogue(player: Player, item: Any, message: String) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendDoubleItemDialogue(player: Player, item1: Any, item2: Any, message: String) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendDialogue(player: Player, message: String) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendPlayerDialogue(player: Player, msg: String, expr: core.game.dialogue.FacialExpression = core.game.dialogue.FacialExpression.NEUTRAL, hide: Boolean = false) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun location(x: Int, y: Int, z: Int): Location { */
+
+fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit) { Rec.emit("runTask", if (entity is Player) entity.oid else listOf("npc", entity.oid()), delay, repeatTimes); KitTasks.keep(task) }
+// The tasks runTask kept for the current case world, in order (ops/runTask.java runs one by its index).
+object KitTasks {
+    private var world: Any? = null
+    private val tasks = ArrayList<() -> Unit>()
+    @JvmStatic fun keep(task: () -> Unit) { if (world !== oracle.Oracle.npcs) { world = oracle.Oracle.npcs; tasks.clear() }; tasks.add(task) }
+    @JvmStatic fun get(i: Int): (() -> Unit)? = if (world === oracle.Oracle.npcs && i < tasks.size) tasks[i] else null
+}
+
 /* ORIGINAL_LINE core/api/ContentAPI.kt :: private class ContentAPI */
 
 // The quest kit: the calls Quest and QuestRepository make, recorded, and the ContentAPI quest functions, original
