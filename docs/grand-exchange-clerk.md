@@ -79,8 +79,8 @@ it is not part of this port.
 - Preserve the 757 cases. Read the salutation (`isMale`) at the top of every `handle`, before the stage switch.
 - Keep `end()` before each Grand Exchange call, and `getInstance` recorded before `openCollectionBox` and
   `openHistoryLog` (a failing `getInstance` opens nothing).
-- Keep the four `Live` entry points' signatures in `world/live/bank.rs`: the Grand Exchange install replaces their
-  bodies.
+- Keep the four `Live` entry points' signatures in `world/live/ge.rs`; after changing them run
+  `RS09_EXPLORE=grand-exchange-clerk` (four `interface` paths) and the live_world `grandexchange` scenario.
 
 ## Not covered
 
