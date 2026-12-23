@@ -1,0 +1,6 @@
+# The Grand Exchange Tutor (GrandExchangeTutor, docs/grand-exchange-tutor.md):
+# nothing depends on state.
+[[target]]
+npc = 6521
+at = [3161, 3473, 0]
+reach = ["Exchange. Good luck!", "He'll help you out.", "Fair enough."]

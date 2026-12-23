@@ -1,0 +1,76 @@
+# The Grand Exchange Tutor (6521, GrandExchangeTutor in world/content/varrock,
+# docs/grand-exchange-tutor.md) south of the Grand Exchange: Talk-to, the
+# options, and the whole four-step explanation (the server's name in step 4)
+# to the Continue that ends it. Nothing is given. The long lines arrive
+# reflowed by the line wrap (docs/dialogue-line-wrap.md), so the steps
+# expect their first words.
+npc = 6521
+at = [3161, 3473, 0]
+character = "getutor"
+items = 0
+
+[[step]]
+press = "talk"
+expect = "How can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you teach me about the Grand Exchange?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can you teach me about the Grand Exchange?"
+expect = "Can you teach me about the Grand Exchange?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Of course."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This is the Grand Exchange."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Let me describe the process in four steps:"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Step 1"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Step 2"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "When you're setting up a bid"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Step 3"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Step 4"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "There's plenty more information"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Exchange. Good luck!"
+chatbox = 241
