@@ -344,7 +344,14 @@ impl Host for World {
         interface: i32,
         child: i32,
     ) -> Result<()> {
-        self.emit(json!(["item_zoom_amount", item, amount, zoom, interface, child]))
+        self.emit(json!([
+            "item_zoom_amount",
+            item,
+            amount,
+            zoom,
+            interface,
+            child
+        ]))
     }
     fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_add_item", id, amount]))?;

@@ -1291,7 +1291,10 @@ mod quest_kit {
         }
         /// The overlay's `GroundItemManager.create(item, player)`.
         fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
-            self.emit("groundCreatePlayer", vec![json!(id), json!(amount), json!(0)])
+            self.emit(
+                "groundCreatePlayer",
+                vec![json!(id), json!(amount), json!(0)],
+            )
         }
         fn open_info_bars(&mut self, _: Player) -> Result<()> {
             let node = self.node();

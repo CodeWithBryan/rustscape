@@ -129,7 +129,12 @@ impl<H: content::Host> PluginBody<H> for HassanDialogue {
                         this.set_stage(20);
                     }
                     3 => {
-                        say(host, this, HG, &["Do you mind if I just kill your warriors?"])?;
+                        say(
+                            host,
+                            this,
+                            HG,
+                            &["Do you mind if I just kill your warriors?"],
+                        )?;
                         this.set_stage(30);
                     }
                     _ => {}

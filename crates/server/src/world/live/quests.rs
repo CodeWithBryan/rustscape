@@ -25,11 +25,11 @@ use super::{
     inner::{Inner, SkillsContext, placeholder_skills},
 };
 use crate::player::persisted::quests::Repository;
+use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
-use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::interfaces;
@@ -49,7 +49,9 @@ pub const PORTED: [(&str, MakeQuest); 5] = [
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
-    (prince_ali_rescue::CLASS, || Arc::new(PrinceAliRescue::default())),
+    (prince_ali_rescue::CLASS, || {
+        Arc::new(PrinceAliRescue::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

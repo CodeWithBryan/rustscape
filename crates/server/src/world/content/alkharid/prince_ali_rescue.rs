@@ -225,9 +225,8 @@ impl Quest for PrinceAliRescue {
         quest::draw_journal(h, &self.definition, player, stage)?;
         match stage {
             0 => {
-                let first = format!(
-                    "{B}I can start this quest by speaking to {R}Hassan {B}at the palace"
-                );
+                let first =
+                    format!("{B}I can start this quest by speaking to {R}Hassan {B}at the palace");
                 h.send_string(player, &first, 275, 4 + 7)?;
                 let second = format!("{B}in{R} Al-Kharid.");
                 h.send_string(player, &second, 275, 5 + 7)?;
@@ -236,9 +235,7 @@ impl Quest for PrinceAliRescue {
                 started(
                     h,
                     player,
-                    &format!(
-                        "{B}I should go and speak to {R}Osman {B}for details on the quest."
-                    ),
+                    &format!("{B}I should go and speak to {R}Osman {B}for details on the quest."),
                 )?;
             }
             20 => {

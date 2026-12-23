@@ -64,7 +64,12 @@ impl LeelaDialogue {
     ) -> Result<()> {
         match this.stage() {
             0 => {
-                npc(host, this, None, &["Foolish man!", "A new key will cost 15 coins."])?;
+                npc(
+                    host,
+                    this,
+                    None,
+                    &["Foolish man!", "A new key will cost 15 coins."],
+                )?;
                 this.set_stage(1);
             }
             1 => {
@@ -249,7 +254,12 @@ impl LeelaDialogue {
                 this.set_stage(if all { 14 } else { 15 });
             }
             14 => {
-                npc(host, this, None, &["You do have everything for the disguise."])?;
+                npc(
+                    host,
+                    this,
+                    None,
+                    &["You do have everything for the disguise."],
+                )?;
                 this.set_stage(15);
             }
             15 => {
@@ -336,8 +346,14 @@ impl<H: content::Host> PluginBody<H> for LeelaDialogue {
                 this.set_stage(0);
             }
             50 | 40 => {
-                if !inv(host, &p, BRONZE_KEY)? && !holds(host, &p, Container::Bank, BRONZE_KEY, 1)? {
-                    say(host, this, None, &["I'm afraid I lost that key you gave me."])?;
+                if !inv(host, &p, BRONZE_KEY)? && !holds(host, &p, Container::Bank, BRONZE_KEY, 1)?
+                {
+                    say(
+                        host,
+                        this,
+                        None,
+                        &["I'm afraid I lost that key you gave me."],
+                    )?;
                     this.set_stage(0);
                 } else {
                     let l = [
@@ -349,12 +365,20 @@ impl<H: content::Host> PluginBody<H> for LeelaDialogue {
                 }
             }
             30 => {
-                let l = ["My father sent this key for you.", "Be careful not to lose it."];
+                let l = [
+                    "My father sent this key for you.",
+                    "Be careful not to lose it.",
+                ];
                 npc(host, this, None, &l)?;
                 this.set_stage(0);
             }
             20 => {
-                say(host, this, None, &["I am here to help you free the prince."])?;
+                say(
+                    host,
+                    this,
+                    None,
+                    &["I am here to help you free the prince."],
+                )?;
                 this.set_stage(0);
             }
             _ => {
@@ -393,7 +417,10 @@ impl<H: content::Host> PluginBody<H> for LeelaDialogue {
             20 => self.stage_20(host, this, &p, button)?,
             _ => match this.stage() {
                 0 => {
-                    let l = ["Please leave me alone adventurer, I am", "a very busy woman."];
+                    let l = [
+                        "Please leave me alone adventurer, I am",
+                        "a very busy woman.",
+                    ];
                     npc(host, this, None, &l)?;
                     this.set_stage(1);
                 }

@@ -112,7 +112,10 @@ impl<H: content::Host> PluginBody<H> for JoeGuardDialogue {
         if this.stage() >= 10 && stage(host, &p)? == 40 {
             match this.stage() {
                 10 => {
-                    let l = ["Ah, that would be lovely, just one now,", "just to wet my throat."];
+                    let l = [
+                        "Ah, that would be lovely, just one now,",
+                        "just to wet my throat.",
+                    ];
                     npc(host, this, None, &l)?;
                     this.set_stage(11);
                 }
@@ -142,7 +145,12 @@ impl<H: content::Host> PluginBody<H> for JoeGuardDialogue {
                     this.set_stage(15);
                 }
                 15 => {
-                    say(host, this, None, &["Would you care for another, my friend?"])?;
+                    say(
+                        host,
+                        this,
+                        None,
+                        &["Would you care for another, my friend?"],
+                    )?;
                     this.set_stage(16);
                 }
                 16 => {
@@ -151,7 +159,10 @@ impl<H: content::Host> PluginBody<H> for JoeGuardDialogue {
                     this.set_stage(17);
                 }
                 17 => {
-                    let l = ["Here, just keep these for later,", "I hate to see a thirsty guard."];
+                    let l = [
+                        "Here, just keep these for later,",
+                        "I hate to see a thirsty guard.",
+                    ];
                     say(host, this, None, &l)?;
                     this.set_stage(18);
                 }
@@ -176,7 +187,11 @@ impl<H: content::Host> PluginBody<H> for JoeGuardDialogue {
                     this.set_stage(20);
                 }
                 20 => {
-                    message(host, this, &["The guard is drunk, and no longer a problem."])?;
+                    message(
+                        host,
+                        this,
+                        &["The guard is drunk, and no longer a problem."],
+                    )?;
                     this.set_stage(21);
                 }
                 21 => this.end(host)?,
