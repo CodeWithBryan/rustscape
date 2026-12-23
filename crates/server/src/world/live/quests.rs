@@ -31,6 +31,7 @@ use crate::world::content::lumbridge::{
 };
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
+use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -41,13 +42,14 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 4] = [
+pub const PORTED: [(&str, MakeQuest); 5] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
+    (dragon_slayer::CLASS, || Arc::new(DragonSlayer::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -498,6 +500,56 @@ impl quests::Host for QuestHost<'_> {
             .quest_scripts
             .push((p, at, delay, strength, persist, script));
         Ok(())
+    }
+    fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .bank()
+            .container()
+            .contains(id, amount))
+    }
+    fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool> {
+        let p = self.p(player)?;
+        self.inner
+            .with_profile(&p, |profile| {
+                profile
+                    .saved
+                    .quest
+                    .dragon_slayer_attribute(crate::player::saved_data::QuestName::Literal(name))
+            })
+            .map_err(binding)
+    }
+    /// DragonSlayer's hooks only post a Discord alert
+    /// (`Discord.sendToOpenRSC`, which returns at once while
+    /// `DISCORD_OPENRSC_HOOK` is empty, the default) and unhook themselves.
+    /// The live world has no Discord integration, so a hook would never do
+    /// anything: adding and removing one is a named skip, logged.
+    fn hook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.inner.log_line(format!(
+            "Skipped: player.hook({}, {}) (a Discord alert; no Discord integration)",
+            hook.event(),
+            hook.class()
+        ));
+        Ok(())
+    }
+    fn unhook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.inner.log_line(format!(
+            "Skipped: player.unhook({}) (a Discord alert; no Discord integration)",
+            hook.class()
+        ));
+        Ok(())
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        // The live registry is built without newInstance (`registry`); the
+        // classes a quest defines are registered by the content registry
+        // (`DEFINED_BY`).
+        Err(Error::Binding(format!(
+            "ClassScanner.definePlugin({class}) from a quest's newInstance: the live world registers \
+             defined plugins through the content registry"
+        )))
     }
 }
 

@@ -64,6 +64,12 @@ public class Entity {
         return (T) oracle.Support.attribute(key, fail);
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
+    // Entity.hook/unhook (DragonSlayer's event hooks): recorded with the event class and the hook's class.
+    public <T extends core.game.event.Event> void hook(Class<T> event, core.game.event.EventHook<T> hook) {
+        oracle.Support.emit("hook", event.getSimpleName(), hook.getClass().getName());
+    }
+    public void unhook(core.game.event.EventHook<?> hook) { oracle.Support.emit("unhook", hook.getClass().getName()); }
+    public String getName() { throw new IllegalStateException("Entity.getName is not modelled"); }
 }
 '''
 
@@ -71,9 +77,21 @@ ADAPTERS['core/game/container/Container.java'] = '''package core.game.container;
 // The inventory: contains is recorded and answered from the case; add(item, player) (the add, or the item dropped
 // for the player) is one recorded call answered by the case's "room" (default true).
 public class Container {
+    // The bank (DragonSlayer's journal) records bank_contains, answered from the case's "bank".
+    private final boolean bank;
+    public Container() { this(false); }
+    public Container(boolean bank) { this.bank = bank; }
     public boolean contains(int id, int amount) {
+        if (bank) {
+            oracle.Support.emit("bank_contains", id, amount);
+            return oracle.Support.banked(id) >= amount;
+        }
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
+    }
+    // The original body.
+    public boolean containsItem(core.game.node.item.Item item) {
+        return contains(item.getId(), item.getAmount());
     }
     public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
@@ -112,6 +130,7 @@ public class PacketDispatch {
     public void sendMessage(String message) { oracle.Support.emit("packet_message", message); }
     public void sendRunScript(int id, String string, Object... objects) { oracle.Support.emit("run_script", id, string, Arrays.asList(objects)); }
     public void sendItemZoomOnInterface(int itemId, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom", itemId, zoom, interfaceId, childId); }
+    public void sendSceneryAnimation(core.game.node.scenery.Scenery scenery, core.game.world.update.flag.context.Animation animation) { throw new IllegalStateException("sendSceneryAnimation is not modelled"); }
 }
 '''
 
@@ -143,13 +162,18 @@ public class Player extends core.game.node.entity.Entity {
     private final InterfaceManager interfaceManager = new InterfaceManager();
     private final Skills skills = new Skills();
     private final Container inventory = new Container();
+    private final Container bank = new Container(true);
+    private final core.game.node.entity.player.link.SavedData savedData = new core.game.node.entity.player.link.SavedData();
     public Player(String name) { this.name = name; }
     public QuestRepository getQuestRepository() { return questRepository; }
     public PacketDispatch getPacketDispatch() { return packetDispatch; }
     public InterfaceManager getInterfaceManager() { return interfaceManager; }
     public Skills getSkills() { return skills; }
     public Container getInventory() { return inventory; }
-    public String getName() { return name; }
+    public Container getBank() { return bank; }
+    public core.game.node.entity.player.link.SavedData getSavedData() { return savedData; }
+    public void faceLocation(core.game.world.map.Location location) { throw new IllegalStateException("faceLocation is not modelled"); }
+    @Override public String getName() { return name; }
     public String getUsername() { return name; }
     public void sendMessage(String message) { oracle.Support.emit("player_message", message); }
     public core.game.world.map.Location getLocation() { oracle.Support.emit("location"); return oracle.Support.location(); }
@@ -161,6 +185,7 @@ ADAPTERS['core/game/world/map/Location.java'] = '''package core.game.world.map;
 public class Location {
     private final int x, y, z;
     public Location(int x, int y, int z) { this.x = x; this.y = y; this.z = z; }
+    public static Location create(int x, int y, int z) { return new Location(x, y, z); }
     public int getX() { return x; }
     public int getY() { return y; }
     public int getZ() { return z; }
@@ -355,3 +380,152 @@ public class CaseQuest extends Quest {
     }
 }
 '''
+
+
+# DragonSlayer (content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt): what its journal, finish, setStage
+# and login reach is recorded; what only handleMagicDoor and the hooks' bodies reach (never run here) throws.
+ADAPTERS['core/game/node/entity/player/link/SavedData.java'] = '''package core.game.node.entity.player.link;
+// getQuestData() is the saved quest data.
+public class SavedData {
+    private final QuestData questData = new QuestData();
+    public QuestData getQuestData() { return questData; }
+}
+'''
+
+ADAPTERS['core/game/node/entity/player/link/QuestData.java'] = '''package core.game.node.entity.player.link;
+// Dragon Slayer's saved attributes: getDragonSlayerAttribute is recorded and answered from the case's "dsAttributes".
+public class QuestData {
+    public boolean getDragonSlayerAttribute(String key) {
+        oracle.Support.emit("ds_attribute", key);
+        return oracle.Support.dsAttribute(key);
+    }
+    public boolean getDragonSlayerItem(String key) { throw new IllegalStateException("getDragonSlayerItem is not modelled"); }
+}
+'''
+
+ADAPTERS['core/game/event/Event.kt'] = '''package core.game.event
+interface Event
+'''
+
+ADAPTERS['core/game/event/Events.kt'] = '''package core.game.event
+import core.game.node.Node
+// The two events DragonSlayer hooks (their members as the hooks read them).
+data class PickUpEvent(val itemId: Int) : Event
+data class SpellCastEvent(val spellId: Int, val target: Node? = null) : Event
+'''
+
+ADAPTERS['core/game/event/EventHook.kt'] = '''package core.game.event
+import core.game.node.entity.Entity
+interface EventHook <T: Event> {
+    fun process(entity: Entity, event: T)
+}
+'''
+
+ADAPTERS['core/api/Event.kt'] = '''package core.api
+import core.game.event.*
+// The two members DragonSlayer reads.
+object Event {
+    @JvmStatic val PickedUp = PickUpEvent::class.java
+    @JvmStatic val SpellCast = SpellCastEvent::class.java
+}
+'''
+
+ADAPTERS['core/api/LoginListener.kt'] = '''package core.api
+import core.game.node.entity.player.Player
+interface LoginListener {
+    fun login(player: Player)
+}
+'''
+
+ADAPTERS['core/game/node/Node.java'] = '''package core.game.node;
+// A spell's target (only the hooks' bodies read it).
+public class Node {
+    public int getId() { throw new IllegalStateException("Node.getId is not modelled"); }
+}
+'''
+
+ADAPTERS['core/integrations/discord/Discord.kt'] = '''package core.integrations.discord
+// Only the hooks' bodies reach it.
+class Discord {
+    companion object {
+        @JvmStatic fun sendToOpenRSC(player: String, type: String) { throw IllegalStateException("Discord is not modelled") }
+    }
+}
+'''
+
+ADAPTERS['core/plugin/ClassScanner.kt'] = '''package core.plugin
+// definePlugins: each plugin recorded (define_plugin, its class name); the registration itself is not modelled.
+object ClassScanner {
+    fun definePlugins(vararg plugins: Plugin<*>) {
+        for (p in plugins) oracle.Support.emit("define_plugin", p.javaClass.name)
+    }
+}
+'''
+
+ADAPTERS['content/global/skill/agility/AgilityHandler.java'] = '''package content.global.skill.agility;
+import core.game.node.entity.player.Player;
+import core.game.world.map.Location;
+import core.game.world.update.flag.context.Animation;
+// Only handleMagicDoor's pulse reaches it.
+public class AgilityHandler {
+    public static void walk(Player player, int courseIndex, Location start, Location end, Animation animation, double experience, String message) {
+        throw new IllegalStateException("AgilityHandler is not modelled");
+    }
+}
+'''
+
+ADAPTERS['core/game/system/task/Pulse.java'] = '''package core.game.system.task;
+// Only handleMagicDoor builds one.
+public abstract class Pulse {
+    public Pulse(int delay, Object... checks) { throw new IllegalStateException("Pulse is not modelled"); }
+    public abstract boolean pulse();
+}
+'''
+
+ADAPTERS['core/game/world/GameWorld.kt'] = '''package core.game.world
+import core.game.system.task.Pulse
+// Only handleMagicDoor submits a pulse.
+class PulseRunner { fun submit(pulse: Pulse) { throw IllegalStateException("Pulser is not modelled") } }
+object GameWorld {
+    @JvmStatic var Pulser = PulseRunner()
+}
+'''
+
+ADAPTERS['core/game/world/map/RegionManager.kt'] = '''package core.game.world.map
+import core.game.node.scenery.Scenery
+// Only handleMagicDoor looks a scenery up.
+object RegionManager {
+    @JvmStatic fun getObject(l: Location): Scenery? { throw IllegalStateException("RegionManager is not modelled") }
+}
+'''
+
+ADAPTERS['core/game/node/scenery/Scenery.java'] = '''package core.game.node.scenery;
+public class Scenery {
+    public core.game.world.map.Location getLocation() { throw new IllegalStateException("Scenery is not modelled"); }
+}
+'''
+
+ADAPTERS['core/game/world/update/flag/context/Animation.java'] = '''package core.game.world.update.flag.context;
+public class Animation {
+    public Animation(int id) { throw new IllegalStateException("Animation is not modelled"); }
+}
+'''
+
+# The plugins DragonSlayer.newInstance defines (definePlugins records each class name; none is run here).
+for _name in ['CrandorMapPlugin', 'DragonSlayerPlugin', 'DSMagicDoorPlugin', 'DragonSlayerCutscene', 'MazeDemonNPC', 'MazeGhostNPC',
+              'MazeSkeletonNPC', 'MazeZombieNPC', 'MeldarMadNPC', 'WormbrainNPC', 'ZombieRatNPC', 'DSChestDialogue',
+              'GuildmasterDialogue', 'ElvargNPC', 'WormbrainDialogue', 'OziachDialogue', 'NedDialogue']:
+    ADAPTERS[f'content/region/misthalin/varrock/quest/dragonslayer/{_name}.java'] = (
+        f'package content.region.misthalin.varrock.quest.dragonslayer;\n'
+        f'// Defined by DragonSlayer.newInstance (recorded by definePlugins); never run here.\n'
+        f'public class {_name} implements core.plugin.Plugin<Object> {{\n'
+        f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'}}\n')
+ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java'] = (
+    'package content.region.misthalin.lumbridge.dialogue;\n'
+    '// Defined by DragonSlayer.newInstance (recorded by definePlugins); never run here.\n'
+    'public class DukeHoracioDialogue implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("DukeHoracioDialogue is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("DukeHoracioDialogue is not modelled"); }\n'
+    '}\n')

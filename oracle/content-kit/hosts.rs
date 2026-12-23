@@ -1289,6 +1289,31 @@ mod quest_kit {
                 vec![json!(0), json!(delay), json!(name), json!(persist)],
             )
         }
+        fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            Err(Error::Binding(format!(
+                "bank contains {id} x{amount}: not in the quest kit"
+            )))
+        }
+        fn dragon_slayer_attribute(&mut self, _: Player, name: &str) -> Result<bool> {
+            Err(Error::Binding(format!(
+                "getDragonSlayerAttribute {name}: not in the quest kit"
+            )))
+        }
+        fn hook(&mut self, _: Player, hook: rs09_server::world::quests::Hook) -> Result<()> {
+            Err(Error::Binding(format!(
+                "hook {hook:?}: not in the quest kit"
+            )))
+        }
+        fn unhook(&mut self, _: Player, hook: rs09_server::world::quests::Hook) -> Result<()> {
+            Err(Error::Binding(format!(
+                "unhook {hook:?}: not in the quest kit"
+            )))
+        }
+        fn define_plugin(&mut self, class: &str) -> Result<()> {
+            Err(Error::Binding(format!(
+                "definePlugin {class}: not in the quest kit"
+            )))
+        }
     }
 }
 
