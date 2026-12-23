@@ -162,6 +162,21 @@ port, `cauldron-of-thunder-listener`, 32 cases): docs/druidic-ritual.md.
 Herblore lesson and cleans a herb after it. The quest's close event queues a
 script; the quest host's `queue_script` (docs/quests.md) carries it.
 
+## 8. Prince Ali Rescue
+
+`HassanDialogue`, `LeelaDialogue` and `JoeGuardDialogue` (`hassan-dialogue`,
+369 cases; `leela-dialogue`, 725; `joe-guard-dialogue`, 291) over the overlay,
+and `PrinceAliRescue` in the quests corpus. The content outside the quest
+class (the toll gates, the border guard, Lady Keli, Prince Ali, Aggie, the
+wig dye and the rope) is a native library with its own corpus
+(`prince-ali-rescue`, 1,663 cases), and OsmanDialogue is world::sorceress_garden's:
+docs/prince-ali-rescue.md. The kit's replay host (oracle/content-kit/hosts.rs)
+stores a `/save:` attribute key without its prefix when the case declares
+quest stages, as the overlay Player (GameAttributes) does: Joe's saved
+`guard-drunk`. `live_quests/prince_ali_rescue.toml` starts the quest with
+Hassan, pays the toll, hears Osman, and finishes the quest from a `set` to 60.
+The free toll comes after that.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -171,10 +186,12 @@ script; the quest host's `queue_script` (docs/quests.md) carries it.
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
-  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md), the kit
+  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Prince
+  Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
+  docs/prince-ali-rescue.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,prince_ali_rescue,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
