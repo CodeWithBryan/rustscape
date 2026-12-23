@@ -5,9 +5,9 @@
 //! the generator wrote (world/quests/table.rs) are compared with the ones the
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
+use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
-use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::quests::{

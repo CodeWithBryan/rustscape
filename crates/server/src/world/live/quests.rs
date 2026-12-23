@@ -25,11 +25,11 @@ use super::{
     inner::{Inner, SkillsContext, placeholder_skills},
 };
 use crate::player::persisted::quests::Repository;
+use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
-use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::interfaces;
