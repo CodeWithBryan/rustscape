@@ -116,6 +116,8 @@ jobs:
           mkdir -p package/deploy
           cp target/release/rs09-server package/
           cp deploy/add-player.py deploy/starter.json deploy/rs09-update deploy/rs09-world.service deploy/rs09-update.service deploy/rs09-update.timer package/deploy/
+          cp deploy/setup-accounts.sh package/deploy/
+          cp fixtures/sql/schema.sql package/deploy/accounts-schema.sql
           echo "$TAG" > package/RELEASE
           tar -C package -czf rs09-server-linux-x86_64.tar.gz .
           sha256sum rs09-server-linux-x86_64.tar.gz > rs09-server-linux-x86_64.tar.gz.sha256

@@ -28,6 +28,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mut scenery = Vec::<world::ScheduledScenery>::new();
     let mut username = String::from("agent");
     let mut password = String::from("testing");
+    let mut create_account = false;
     let mut request = Request {
         archive: 255,
         group: 255,
@@ -49,6 +50,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 rounds = args.get(i).ok_or("missing round count")?.parse()?;
             }
             "--websocket" => websocket = true,
+            "--create-account" => create_account = true,
             "--world" => observe_world = true,
             "--npcs" => {
                 npc_stream = true;
@@ -134,7 +136,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     "--scenery ID,X,Y,OPTION [--scenery-after N] sends an original scenery option0..4 after N player updates (default1). Repeat for a sequence. JSON scenery observations report received object/chunk/sound events; requests are not success acknowledgements."
                 );
                 println!(
-                    "rs09-headless [--address IP:PORT] [--clients N] [--rounds N] [--websocket] [--archive ID --group ID]\n--world --username NAME --password VALUE observes live scene/player updates. --walk X,Y [--run] [--walk-after N] sends one original absolute walk after N player updates (default 1). --npcs includes NPC observations and waits for both NPC and player updates. --ground-pack PATH loads the same prepared item metadata as the visual client and includes logical ground item observations, with no graphics engine. Complete gameplay actions remain pending."
+                    "rs09-headless [--address IP:PORT] [--clients N] [--rounds N] [--websocket] [--archive ID --group ID]\n--world --username NAME --password VALUE observes live scene/player updates. --create-account first creates the account (or N accounts NAME0.. with --clients N) as the title screen does, and exits after it without --world. --walk X,Y [--run] [--walk-after N] sends one original absolute walk after N player updates (default 1). --npcs includes NPC observations and waits for both NPC and player updates. --ground-pack PATH loads the same prepared item metadata as the visual client and includes logical ground item observations, with no graphics engine. Complete gameplay actions remain pending."
                 );
                 return Ok(());
             }
@@ -167,6 +169,31 @@ async fn main() -> Result<(), Box<dyn Error>> {
             "scenery update count must be positive and leave observation updates after the request"
                 .into(),
         );
+    }
+    if create_account {
+        // AccountRegister's name check and create, before any login.
+        for index in 0..clients {
+            let name = if clients == 1 {
+                username.clone()
+            } else {
+                format!("{username}{index}")
+            };
+            let reply = rs09_net::registry::create_account(
+                address,
+                websocket,
+                &rs09_protocol::login::RsaKey::reference_public(),
+                &name,
+                &password,
+            )
+            .await?;
+            println!("create account {name}: reply {reply}");
+            if reply != rs09_protocol::registry::Response::Success.id() {
+                return Err(format!("account {name} was not created (reply {reply})").into());
+            }
+        }
+        if !observe_world {
+            return Ok(());
+        }
     }
     if observe_world {
         let definitions = ground_pack
