@@ -27,7 +27,9 @@ of memory with nobody playing. `install.sh`, `create-container.sh` and
   warns) is switched by running `/opt/rs09/deploy/setup-accounts.sh` once
   as root and restarting `rs09-world`. Character saves stay in
   `/opt/rs09/saves/players`, keyed by name, so the first account created
-  with a name takes that name's existing save. The schema has no unique
+  with a name takes that name's existing save. On a host switched from
+  `use_auth = false`, keep the port closed to everyone else until each
+  friend has created the account for their old name. The schema has no unique
   index on names; `setup-accounts.sh` adds one so two creates of one name
   at once cannot both succeed. There is no e-mail, password reset or
   account removal: change a password or remove an account with `mariadb

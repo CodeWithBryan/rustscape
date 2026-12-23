@@ -24,7 +24,13 @@ SCHEMA="${2:-$HERE/accounts-schema.sql}"
 [ -e "$CONF" ] || { echo "no world configuration at $CONF" >&2; exit 1; }
 [ -e "$SCHEMA" ] || { echo "no account schema at $SCHEMA" >&2; exit 1; }
 
-if ! command -v mariadb >/dev/null 2>&1 && ! command -v mysql >/dev/null 2>&1; then
+# Every key must be there before anything changes (the database password
+# is only replaced once it can be written back).
+for key in use_auth persist_accounts database_name database_username database_password database_address; do
+    grep -Eq "^$key[[:space:]]*=" "$CONF" || { echo "missing $key in $CONF" >&2; exit 1; }
+done
+
+if ! command -v mariadbd >/dev/null 2>&1 && ! command -v mysqld >/dev/null 2>&1; then
     apt-get update
     DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server
 fi
@@ -38,11 +44,23 @@ for _ in $(seq 1 30); do "$SQL" -uroot -e 'SELECT 1' >/dev/null 2>&1 && break; s
 
 if [ -z "$("$SQL" -uroot -N -e "SHOW DATABASES LIKE 'global'")" ]; then
     "$SQL" -uroot < "$SCHEMA"
-    "$SQL" -uroot global -e 'ALTER TABLE members ADD UNIQUE KEY members_username (username)'
     echo "created the account database"
 else
     echo "keeping the existing account database"
 fi
+if [ -z "$("$SQL" -uroot -N -e "SELECT 1 FROM information_schema.statistics WHERE table_schema = 'global' AND table_name = 'members' AND index_name = 'members_username'")" ]; then
+    "$SQL" -uroot global -e 'ALTER TABLE members ADD UNIQUE KEY members_username (username)' || {
+        echo "could not add the unique username index; duplicate names:" >&2
+        "$SQL" -uroot global -e 'SELECT username, COUNT(*) FROM members GROUP BY username HAVING COUNT(*) > 1' >&2
+        exit 1
+    }
+fi
+
+# The configuration is about to hold a credential: restrict it first.
+if id rs09 >/dev/null 2>&1; then
+    chown root:rs09 "$CONF"
+fi
+chmod 640 "$CONF"
 
 PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 "$SQL" -uroot <<EOF
@@ -66,9 +84,4 @@ set_key database_name '"global"'
 set_key database_username '"rs09"'
 set_key database_password "\"$PASSWORD\""
 set_key database_address '"127.0.0.1"'
-# The configuration now holds a credential.
-if id rs09 >/dev/null 2>&1; then
-    chown root:rs09 "$CONF"
-fi
-chmod 640 "$CONF"
 echo "password accounts on in $CONF; restart rs09-world"
