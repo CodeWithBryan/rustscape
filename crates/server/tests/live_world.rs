@@ -25333,9 +25333,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 13] = [
+const QUEST_STEP_KINDS: [&str; 14] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery",
+    "walk", "scenery", "useon",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25489,6 +25489,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 assert!(
                     step.contains_key("message"),
                     "{}: {what}: a `{kind}` step names the `message` it waits for",
+                    path.display()
+                );
+            }
+            ["useon"] => {
+                known(step, &["useon", "expect", "chatbox"], &what);
+                let v = step["useon"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: useon is [item, slot] (used on the step's NPC)",
+                    path.display()
+                );
+                assert!(
+                    step.contains_key("expect") && step.contains_key("chatbox"),
+                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) it waits for",
                     path.display()
                 );
             }
@@ -25811,6 +25825,33 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
                     .await;
             }
+        } else if let Some(useon) = step.get("useon").and_then(|v| v.as_array()) {
+            // An item used on the current NPC (OPNPCU, walked to as the
+            // original walks, resent where the NPC now stands), waiting for
+            // the dialogue it opens.
+            let a: Vec<i32> = useon.iter().map(int).collect();
+            let (item, slot) = (a[0], a[1]);
+            let expect = step["expect"].as_str().unwrap().to_owned();
+            let from = one.texts.len();
+            npc_action_until(
+                &mut one,
+                &what,
+                |_| Some(npc),
+                move |index| use_with_npc(item, slot, index),
+                |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(&expect)),
+            )
+            .await;
+            let expect = step["expect"].as_str().unwrap();
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(
+                at >> 16,
+                int(&step["chatbox"]),
+                "{what}: {expect:?}'s chatbox"
+            );
         } else if let Some(walk) = step.get("walk").and_then(|v| v.as_array()) {
             // A click on the ground: the player walks there (the server's
             // path), waited for on the tile.

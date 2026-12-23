@@ -1,0 +1,188 @@
+# Prince Ali Rescue (docs/prince-ali-rescue.md) in the live world, the rescue: a character saved at
+# stage 40 (Leela's briefing done; the start is prince_ali_rescue.toml) holds three beers, a rope,
+# the bronze key and the disguise (paste, yellow wig, pink skirt). In Lady Keli's hideout it gives
+# Joe the beers (JoeGuardDialogue: "guard-drunk" saved), ties Lady Keli up with the rope
+# (RopeOnLadyKeli: stage 50, Keli hidden), unlocks the prison door with the key
+# (PrinceAliRescuePlugin), and hands the prince the disguise and the key (PrinceAliDialogue: stage
+# 60). Hassan pays the reward (3 quest points, 700 coins), and at the toll gate the guards let the
+# character through for free.
+quest = "PRINCE_ALI_RESCUE"
+npc = 916
+at = [3125, 3245, 0]
+character = "princejail"
+inventory = [
+  [0, 1917, 1], [1, 1917, 1], [2, 1917, 1], [3, 954, 1], [4, 2418, 1], [5, 2424, 1], [6, 2419, 1],
+  [7, 1013, 1],
+]
+stages = [["PRINCE_ALI_RESCUE", 40]]
+holds = [[995, 700]]
+absent = ["guard-drunk"]
+
+[[step]]
+stage = 40
+
+[[step]]
+press = "talk"
+expect = "I have some beer here, fancy one?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, that would be lovely, just one now,"
+chatbox = 242
+
+[[step]]
+press = "next"
+# One line in the original; the chatbox's line wrap (docs/dialogue-line-wrap.md) splits it.
+expect = "Of course, it must be tough being here without a"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You hand a beer to the guard, he drinks it in seconds."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "That was perfect, I can't thank you enough."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How are you? Still ok? Not too drunk?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Would you care for another, my friend?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I better not, I don't want to be drunk on duty."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here, just keep these for later,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You hand two more beers to the guard."
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Franksh, that wash just what I need to shtay on guard."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The guard is drunk, and no longer a problem."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3127, 3245, 0]
+npc = 919
+
+[[step]]
+useon = [954, 3]
+# One line in the original; the chatbox's line wrap splits it.
+expect = "You overpower Keli, tie her up, and put her in a"
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+[[step]]
+scenery = [2881, 3123, 3243, 1]
+message = "You unlock the door."
+
+[[step]]
+goto = [3123, 3242, 0]
+npc = 920
+
+[[step]]
+press = "talk"
+expect = "Prince, I come to rescue you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That is very kind of you, how do I get out?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "With a disguise. I have removed the Lady Keli. She is"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Take this disguise, and this key."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You hand the disguise and the key to the prince."
+chatbox = 210
+
+[[step]]
+stage = 60
+
+[[step]]
+press = "next"
+expect = "Thank you my friend, I must leave you now. My"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Go to Leela, she is close to here."
+chatbox = 64
+
+[[step]]
+press = "next"
+# Two lines in the original; the chatbox's line wrap makes three.
+expect = "The prince has escaped, well done!"
+chatbox = 212
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3301, 3165, 0]
+npc = 923
+
+[[step]]
+press = "talk"
+expect = "You have the eternal gratitude of the Emir for"
+chatbox = 243
+
+[[step]]
+press = "next"
+reward = ["3 Quests Points", "700 Coins", "You have completed the Prince Ali Rescue Quest!"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 3
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3267, 3227, 0]
+
+[[step]]
+scenery = [35549, 3268, 3227, 4]
+message = "The guards let you through for free."
+reach = [3268, 3227]
+holds = [[995, 700]]

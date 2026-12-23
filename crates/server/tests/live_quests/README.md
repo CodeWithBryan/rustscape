@@ -46,6 +46,9 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # containing `message`; optional `holds` as for press
 click = [199, 4]             # an item [id, slot]'s first option; `message` and
                              # optional `holds` as for use
+useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
+expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
+chatbox = 210
 walk = [2884, 9814]          # a click on the ground: waits on that tile
 scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walked to:
                              # waits for each of `message` (a game message containing
