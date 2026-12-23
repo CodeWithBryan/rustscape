@@ -1841,6 +1841,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Wilderness levers (wilderness-levers)"
+xtask = ["wilderness-levers-oracle", "--check"]
+inputs = [
+  "oracle/wilderness-levers/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/wilderness-levers/**",
+]
+
+[[check]]
 name = "Reproduce original RockCrabNPC: AGGRO_BEHAVIOR, onAttack, handleTickActions, sendImpact (rock-crab)"
 xtask = ["rock-crab-oracle", "--check"]
 inputs = [
