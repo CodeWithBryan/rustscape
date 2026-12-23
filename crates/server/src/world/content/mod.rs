@@ -518,7 +518,10 @@ pub fn live_listeners() -> impl Iterator<Item = &'static str> {
 /// The NPC option handler plugins the live world registers
 /// (`Live::install_ported`, ClassScanner's OPTION_HANDLER branch:
 /// `newInstance(null)`), by scanned class name.
-pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[lumbridge::game_instructor::CLASS];
+pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
+    lumbridge::game_instructor::CLASS,
+    misthalin::priest_in_peril_option_plugin::CLASS,
+];
 
 /// A ported NPC option handler plugin (an OptionHandler whose
 /// `newInstance` writes itself into NPC definitions): its registration and
@@ -537,6 +540,41 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: lumbridge::game_instructor::SIMPLE_NAME,
             new_instance: lumbridge::game_instructor::new_instance::<H>,
             handle: lumbridge::game_instructor::handle::<H>,
+        }),
+        misthalin::priest_in_peril_option_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: misthalin::priest_in_peril_option_plugin::SIMPLE_NAME,
+            new_instance: misthalin::priest_in_peril_option_plugin::new_instance::<H>,
+            handle: misthalin::priest_in_peril_option_plugin::handle_npc::<H>,
+        }),
+        _ => None,
+    }
+}
+
+/// A scenery node as a ported option handler receives it: the scenery's id
+/// and location (the original's Scenery object; the live world finds the
+/// object again by both).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SceneryRef {
+    pub id: i32,
+    pub at: [i32; 3],
+}
+
+/// A ported option handler plugin's scenery side: `handle(player, scenery,
+/// option)` for the handler its `newInstance` put into scenery definitions
+/// (the registration is its [`NpcOptionHandler`]'s `new_instance`, which
+/// writes both kinds of definition).
+pub struct SceneryOptionHandler<H: Host> {
+    /// `getClass().getSimpleName()`.
+    pub simple_name: &'static str,
+    pub handle: fn(&mut H, &dialogue::NodeHandle, &SceneryRef, &str) -> dialogue::Result<bool>,
+}
+
+/// The native scenery side of a scanned option handler class.
+pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandler<H>> {
+    match class {
+        misthalin::priest_in_peril_option_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: misthalin::priest_in_peril_option_plugin::SIMPLE_NAME,
+            handle: misthalin::priest_in_peril_option_plugin::handle_scenery::<H>,
         }),
         _ => None,
     }

@@ -49,7 +49,10 @@ pub const PORTED: [(&str, MakeQuest); 5] = [
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
-    (priest_in_peril::CLASS, || Arc::new(PriestInPeril::default())),
+    (
+        priest_in_peril::CLASS,
+        || Arc::new(PriestInPeril::default()),
+    ),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

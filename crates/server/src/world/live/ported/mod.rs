@@ -31,6 +31,7 @@ mod magic_tutor_dialogue;
 mod mathias_flaconry_dialogue;
 mod mta_dialogues;
 mod npc_options;
+pub mod priest_in_peril_option_plugin;
 mod priest_in_peril_use_listener;
 mod ranged_tutor_dialogue;
 mod rune_mysteries;

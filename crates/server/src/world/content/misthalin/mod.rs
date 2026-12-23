@@ -5,5 +5,9 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 
+pub mod door_peril_dialogue;
+pub mod drezel_dialogue;
+pub mod drezel_monument_dialogue;
 pub mod priest_in_peril;
+pub mod priest_in_peril_option_plugin;
 pub mod priest_in_peril_use_listener;

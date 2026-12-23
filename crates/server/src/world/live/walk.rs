@@ -1070,6 +1070,9 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::Global(plugin) => plugin,
                 // A content plugin without a getDestination override:
                 // OptionHandler's null.
+                // A ported content option handler without a getDestination
+                // override (PriestInPerilOptionPlugin): OptionHandler's null.
+                super::scenery::SceneryPlugin::Content(_) => return Ok(None),
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
                 // PCObjectHandler has no getDestination override.
                 super::scenery::SceneryPlugin::PestControl => return Ok(None),

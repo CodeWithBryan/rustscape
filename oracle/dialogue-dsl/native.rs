@@ -1185,6 +1185,15 @@ impl d::Host for Model {
     }
     fn npc_name(&mut self, id: i32) -> Result<Option<Text>> {
         self.emit("npcDef", vec![json!(id)])?;
+        // A name content set on the definition (the quest kit's
+        // NPCDefinition.setName, oracle/content-kit/hosts.rs).
+        if let Some(name) = self
+            .kit
+            .get(&format!("npcDefName:{id}"))
+            .and_then(J::as_str)
+        {
+            return Ok(Some(name.encode_utf16().collect()));
+        }
         Ok(Some(format!("Npc {id}").encode_utf16().collect()))
     }
     fn item_definition(&mut self, id: i32) -> Result<i32> {
@@ -1367,7 +1376,14 @@ impl dsl::Host for Model {
         )
     }
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
-        self.emit("invAmount", vec![json!(0), json!(item)])?;
+        // A static Item constant (built by a class initialiser) records its
+        // ref as the original's unrecorded Item does: -1.
+        let reference = if *item >= CONSTANT {
+            json!(-1)
+        } else {
+            json!(item)
+        };
+        self.emit("invAmount", vec![json!(0), reference])?;
         let id = self.item(*item).id;
         // The content kit's Container keeps the inventory's live items
         // (oracle/content-kit/hosts.rs, "everyday:inventory"); the dialogue-dsl

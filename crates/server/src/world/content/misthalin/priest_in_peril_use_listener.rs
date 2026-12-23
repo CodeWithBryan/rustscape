@@ -323,6 +323,9 @@ fn handler_10<H: ListenerHost>(
     }
     host.api_add_item(player, 1925, 1, ApiContainer::Inventory)?;
     quest_value(host, player, PRIEST_IN_PERIL, QuestCall::ApiSetStage(16))?;
-    host.api_message(player, text("You pour the blessed water over the coffin..."))?;
+    host.api_message(
+        player,
+        text("You pour the blessed water over the coffin..."),
+    )?;
     Ok(true)
 }

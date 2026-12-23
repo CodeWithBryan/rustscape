@@ -7,6 +7,7 @@
 // recorded Entity calls are the content kit's Player's (getBank the active bank, getBankPrimary, getBankSecondary;
 // sendChat, animate, graphics, visualize, getAnimator). lock(ticks) is recorded as "lock" (Sedridor's teleport
 // of the lost package). getAttribute(key), Entity's one-argument form, records as getAttribute(key, fail) does.
+// getImpactHandler is the content kit's ImpactHandler (PriestInPerilOptionPlugin).
 package core.game.node.entity.player;
 import oracle.Rec;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -63,6 +64,8 @@ public class Player extends core.game.node.entity.Entity {
  public SavedData getSavedData(){return savedData;}
  public IronmanManager getIronmanManager(){return ironman;}
  public core.game.node.entity.impl.Properties getProperties(){return properties;}
+ /** getImpactHandler(): unrecorded, the recorded handleImpact is the kit's ImpactHandler's. */
+ public core.game.node.entity.combat.ImpactHandler getImpactHandler(){return new core.game.node.entity.combat.ImpactHandler(oid);}
  public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}
  /** {@code getDetails().getRights() != Rights.REGULAR_PLAYER}: the world's {@code staff}. */
  public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}

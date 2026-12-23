@@ -341,9 +341,7 @@ impl Host for World {
     }
     fn game_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
         self.emit(json!(["game_attribute", key, default]))?;
-        Ok(self.acting()["attributes"]
-            .get(key)
-            .map_or(default, int))
+        Ok(self.acting()["attributes"].get(key).map_or(default, int))
     }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))

@@ -1980,4 +1980,94 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
 }
 
-// content-scaffold: recording hosts
+/// PriestInPerilOptionPlugin's calls, as the quest kit's overlay records
+/// them: the content kit's SceneryDefinition handler puts ("sceneryDef",
+/// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),
+/// ContentAPI handleDoor, Properties' setTeleportLocation and combat pulse,
+/// the ImpactHandler and the GameAttributes read.
+impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
+    fn put_scenery_option_handler(
+        &mut self,
+        id: i32,
+        key: &str,
+        class: &'static str,
+    ) -> Result<()> {
+        // Describe.value(handler): the class's simple name.
+        let simple = class.rsplit('.').next().unwrap_or(class);
+        self.emit("sceneryDef", vec![json!(id)])?;
+        self.emit(
+            "sceneryHandlerPut",
+            vec![json!(id), json!(key), json!(simple)],
+        )?;
+        self.kit
+            .insert(format!("sceneryHandler:{id}:{key}"), json!(class));
+        Ok(())
+    }
+    fn pip_handle_door(&mut self, _: &NodeHandle, door: &content::SceneryRef) -> Result<()> {
+        let [x, y, z] = door.at;
+        let args = vec![json!(0), json!(door.id), json!(x), json!(y), json!(z)];
+        self.emit("handleDoor", args)
+    }
+    fn pip_teleport(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
+        self.emit("teleportLocation", vec![json!(0), json!(at)])
+    }
+    fn pip_melee_impact(&mut self, _: &NodeHandle, hit: i32) -> Result<()> {
+        let args = vec![json!(0), json!(0), json!(hit), json!("MELEE")];
+        self.emit("handleImpact", args)
+    }
+    fn pip_combat_attack(&mut self, _: &NodeHandle, npc: &usize) -> Result<()> {
+        self.emit("combatAttack", vec![json!(0), json!(["npc", npc])])
+    }
+    fn pip_combat_stop(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("combatStop", vec![json!(0)])
+    }
+    fn pip_game_attribute_int(&mut self, _: &NodeHandle, key: &str, default: i32) -> Result<i32> {
+        self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+        match self.stored_attribute(key) {
+            None => Ok(default),
+            Some(Some(J::Number(n))) if n.is_i64() => Ok(n.as_i64().unwrap() as i32),
+            Some(_) => Err(rs09_server::world::dialogue::Error::Cast),
+        }
+    }
+    fn pip_game_set_attribute_int(&mut self, _: &NodeHandle, key: &str, value: i32) -> Result<()> {
+        self.emit("gameSetAttribute", vec![json!(0), json!(key), json!(value)])?;
+        let key = key.strip_prefix("/save:").unwrap_or(key);
+        self.store_attribute(key, Some(json!(value)));
+        Ok(())
+    }
+    fn pip_talked_drezel(&mut self, _: &NodeHandle) -> Result<bool> {
+        // The content kit's QuestData: the case's "talkedDrezel", then what
+        // the case set.
+        self.emit("talkedDrezel", vec![json!(0)])?;
+        Ok(self
+            .kit
+            .get("talkedDrezel")
+            .and_then(J::as_bool)
+            .unwrap_or(self.source["talkedDrezel"] == json!(true)))
+    }
+    fn pip_set_talked_drezel(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("setTalkedDrezel", vec![json!(0), json!(value)])?;
+        self.kit.insert("talkedDrezel".into(), json!(value));
+        Ok(())
+    }
+    fn pip_npc_definition_set_name(&mut self, id: i32, name: &str) -> Result<()> {
+        // The quest kit's NPCDefinition: forId, then setName.
+        self.emit("npcDef", vec![json!(id)])?;
+        self.emit("npcDefSetName", vec![json!(id), json!(name)])?;
+        self.kit.insert(format!("npcDefName:{id}"), json!(name));
+        Ok(())
+    }
+    fn pip_game_attribute_bool(
+        &mut self,
+        _: &NodeHandle,
+        key: &str,
+        default: bool,
+    ) -> Result<bool> {
+        self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+        match self.stored_attribute(key) {
+            None => Ok(default),
+            Some(Some(J::Bool(b))) => Ok(b),
+            Some(_) => Err(rs09_server::world::dialogue::Error::Cast),
+        }
+    }
+}

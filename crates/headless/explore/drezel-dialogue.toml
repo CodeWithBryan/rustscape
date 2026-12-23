@@ -1,0 +1,40 @@
+# Drezel in his cell at the top of the Paterdomus temple (DrezelDialogue,
+# docs/priest-in-peril.md). The dialogue reads Priest in Peril's stage (quest
+# index 99): the story and the plea for help (13, stage 14 after), the key not
+# found (14), the vampire and the murky water (15, without and with it) and
+# the escape (16, stage 17 after).
+[[target]]
+npc = 7690
+at = [3415, 3489, 2]
+label = "stage 13"
+quests = [[99, 13]]
+reach = ["Okay, well first thing's first; let's get you out of here."]
+
+[[target]]
+npc = 7690
+at = [3415, 3489, 2]
+label = "stage 14"
+quests = [[99, 14]]
+reach = ["Okay, OKAY, I get the picture!"]
+
+[[target]]
+npc = 7690
+at = [3415, 3489, 2]
+label = "stage 15, no water"
+quests = [[99, 15]]
+reach = ["somewhere?"]
+
+[[target]]
+npc = 7690
+at = [3415, 3489, 2]
+label = "stage 15, the murky water"
+quests = [[99, 15]]
+inventory = [[0, 2953, 1]]
+gains = [[2953, -1], [2954, 1]]
+
+[[target]]
+npc = 7690
+at = [3415, 3489, 2]
+label = "stage 16"
+quests = [[99, 16]]
+reach = ["Zamorakians!"]
