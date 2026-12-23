@@ -2,9 +2,10 @@
 //! (content/region/misthalin/varrock/dialogue/GrandExchangeClerk.java): each
 //! Grand Exchange call goes to the live world's Grand Exchange entry points
 //! (`Live::ge_open_stock_market`, `ge_open_collection_box`,
-//! `ge_open_history_log`, `ge_open_item_sets`, world/live/bank.rs), which
-//! refuse by name while the Grand Exchange is not installed; a refusal closes
-//! the (already ended) dialogue as every dead end does (docs/live-world.md).
+//! `ge_open_history_log`, `ge_open_item_sets`, world/live/ge.rs), which
+//! refuse by name only in a world where the Grand Exchange did not start; a
+//! refusal closes the (already ended) dialogue as every dead end does
+//! (docs/live-world.md).
 use super::super::{P, host::Live};
 use crate::world::{
     content::varrock::grand_exchange_clerk,

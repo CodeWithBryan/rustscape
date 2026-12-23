@@ -41,12 +41,14 @@ open offers. The page refreshes every 30 seconds.
 It is a monitoring tool, not part of the ported game: nothing in the
 original server corresponds to it, and it changes nothing the world does.
 
-**Current state of the data source.** The GE engine is ported as a library
-but not installed in `rs09-server --world` yet (docs/grand-exchange.md,
-"What the next steps need from this"), so a live world does not write
-`grandexchange.db` today. Until it does, the dashboard reports "GE database
-not found" (status banner, `/healthz` `degraded`) and keeps retrying every
-interval; it starts recording as soon as the file appears.
+**The data source.** `rs09-server --world` runs the Grand Exchange
+(docs/grand-exchange.md, "In the live world") and writes
+`grandexchange.db` in `grand_exchange_data_path` ("@data/eco": under the
+world's data directory, `/opt/rs09/world/data/eco` on an installed host).
+Until the world has started once and created the file, the dashboard
+reports "GE database not found" (status banner, `/healthz` `degraded`) and
+keeps retrying every interval; it starts recording as soon as the file
+appears.
 
 ## Running
 

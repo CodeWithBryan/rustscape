@@ -52,10 +52,10 @@ dialogue core on the clerk's path.
   `GrandExchangeRecords.getInstance` with the player's oid, then `openCollectionBox` (the records' player) or
   `openHistoryLog` (the records' player and the argument). The recording host's block in
   `oracle/content-kit/hosts.rs` records the same. Live (`world/live/ported/grand_exchange_clerk.rs`) each goes to
-  the live world's Grand Exchange entry point in `world/live/bank.rs`: `Live::ge_open_stock_market`,
+  the live world's Grand Exchange entry point in `world/live/ge.rs`: `Live::ge_open_stock_market`,
   `ge_open_collection_box` (shared with ContentAPI `openGrandExchangeCollectionBox`), `ge_open_history_log` and
-  `ge_open_item_sets`. Until the Grand Exchange is installed in the live world each refuses by name ("... (the Grand
-  Exchange is not installed)"); the dialogue has already ended, and the dead-end rule's close finds it closed.
+  `ge_open_item_sets`, which open the interface after the dialogue has ended (docs/grand-exchange.md, "In the live
+  world"). In a world where the Grand Exchange did not start each refuses by name.
 - `player.isMale()` is the dialogue host's read.
 
 ## Live
@@ -64,8 +64,8 @@ The live_world `geclerk` scenario (`crates/server/tests/live_dialogues/geclerk.t
 protocol: the greeting, the five options and "I'm fine, actually." to the Continue that ends it. The scenario
 format cannot check an interface opened after the dialogue; the explorer target
 (`crates/headless/explore/grand-exchange-clerk.toml`) takes every option, and its `reach` lists the four answers.
-With the Grand Exchange not installed the four Grand Exchange paths end `refused-closed`; once it is installed they
-open 105, 109, 643 and 645.
+The four Grand Exchange paths end `interface`: they open 105, 109, 643 and 645 (explorer run: 5 paths, 1 closed,
+4 interface, worst ok).
 
 Both log the character in **inside** the desk, on the tile south of 6528. From outside the desk, Talk-to's
 `DestinationFlag.ENTITY` picks the tile south of the clerk (its suggestion, and no other side passes the traversal

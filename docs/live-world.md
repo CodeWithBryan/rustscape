@@ -112,7 +112,8 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   their pulses, the dialogues and the rewards shop are live: live_world `mtaarena`,
   `mtashop`, `mtatheatre`, `mtahat` and `mtaalchemy`, docs/mta.md), Bounty Hunter,
   NPC Contact's Bert and Larry, ForceMovement,
-  quick chat, the Grand Exchange and region unloading remain open; commands
+  quick chat and region unloading remain open (the Grand Exchange is
+  installed: world/live/ge.rs, docs/grand-exchange.md); commands
   are world/live/commands.rs (`::setlevel` there is ported without a
   corpus; the refusals and what any player can do under dev = true are in
   docs/live-world.md).
@@ -258,8 +259,8 @@ bank PIN, assist sessions), NPC
 timers, the spells and teleports listed below as refused, ForceMovement
 other than the Gnome Stronghold, Barbarian Outpost and Wilderness courses'
 and the agility shortcuts', the stile's and the grapples' (docs/agility.md),
-the command bodies listed below as refused, quick chat, abuse reports, the
-Grand Exchange and every handler listed below as refused are not installed,
+the command bodies listed below as refused, quick chat, abuse reports and
+every handler listed below as refused are not installed,
 and every such call is answered by name below.
 
 ```powershell
@@ -928,15 +929,16 @@ the termination's `PlayerMonitor.flushRemainingEventsImmediately`,
 writes are ported), a packet after the termination (dropped) and a world
 pulse after the termination (ended without its body);
 the termination's `AIRepository.clearAllBots` is a default answer (no bots);
-`addAutoTimers`' GrandExchangeTimer and HolidayRandoms,
+`addAutoTimers`' GrandExchangeTimer (run instead every 500 ticks per player
+from world/live/ge.rs, docs/grand-exchange.md) and HolidayRandoms,
 `AggressiveHandler`'s tolerance calls from the NPC renderer,
 `GlobalStats.incrementDeathCount`,
 `PlayerMonitor.log` PK
 (logged only), `Repository.sendNews` (permadeath),
 `checkForWealthUpdate`,
 BankerNPC's prototype construction, `PlayerMonitor.logTrade` (logged only),
-`GrandExchange.addBotOffer` from the shops' player stock clear (the items
-are dropped without being offered),
+`GrandExchange.addBotOffer` from the shops' player stock clear only when
+the Grand Exchange did not start (installed, the items are offered),
 `CombatPulse.stop` before an interaction, `Commands.define`,
 `ComponentPlugin.open`, `Discord.postPlayerAlert`,
 the equip listeners' `removeWeakScripts` with no content listener (also on
@@ -1042,8 +1044,8 @@ The original's answer with no content registered: `AssistSession` (none),
 `DialogueInterpreter.open` of an NPC key without a ported plugin (false: only
 the classes of the live `content::PORTS` are registered), `DialogueInterpreter.close` after an equip or a drop (true),
 `AntiMacro.getEventNpc` and `HolidayRandoms.getEventNpc` (null: no random
-event content), `hasAwaitingGrandExchangeCollections` (false: no offer
-records without the Grand Exchange), `AIRepository.PulseRepository` (no
+event content), `hasAwaitingGrandExchangeCollections` (false only when the
+Grand Exchange did not start), `AIRepository.PulseRepository` (no
 bot),
 `DegradableEquipment.checkWeaponDegrades`/`checkArmourDegrades`/
 `degrade` (nothing: no degradable equipment registered),
@@ -1135,7 +1137,7 @@ Exchange records and `sendSkillDialogue`; ManDialoguePlugin's cider branch itsel
 the diary, which no caller passes and no native dialogue argument can carry;
 docs/man-dialogue-plugin.md);
 the routed packets
-the driver refuses (quick chat, report abuse, GE); in the command system
+the driver refuses (quick chat, report abuse); in the command system
 (`commands.rs`, each refusal named "not ported in the live world: ..."
 and logged as "Command refused or failed"): every `Body::Content` command
 body (the commands of the classes the commands-oracle registry names as
@@ -1223,7 +1225,7 @@ and item containers' other calls (`get`, `add`, `refresh`,
 `getAmount`)); talking and banking: the bank PIN entry interface and PIN
 settings, BankInterface's help and deposit dialogues, a transfer's after
 callback other than the deposit box's refresh,
-buying the secondary bank account, the Grand Exchange collection box,
+buying the secondary bank account,
 `new NPC(id)`, the
 Lunar Isle seal, a morphing NPC's shown NPC, random event and holiday NPC
 conversations, a
@@ -2398,7 +2400,7 @@ reach with `dev = false`.
   corpus of their own, and its Lost City stage is read from the save (no quest
   content sets it).
 
-- The remaining routed handlers: the driver's refused packets (quick chat, abuse reports, the GE packet); the command bodies refused above;
+- The remaining routed handlers: the driver's refused packets (quick chat, abuse reports); the command bodies refused above;
   the global handlers' `openDialogue` and `DialogueInterpreter.contains`
   (the bank booth's banker dialogue) are still refused;
   `ZoneMonitor.interact` for items inside a zone,
@@ -2434,7 +2436,7 @@ reach with `dev = false`.
   teleports (above), the teleport jewellery and tablets, the everyday item handlers
   other than the four use-with listeners installed (`items/everyday.rs`), zone overlays
   and `ZoneMonitor.interact` for an item inside a zone; the command bodies
-  without a port, quick chat, abuse reports and the Grand Exchange; the equipment registers and
+  without a port, quick chat and abuse reports; the equipment registers and
   the creatures.
 - This round's bindings have no corpus of their own: the libraries are the
   differentially tested ports (dialogue-oracle, dialogue-dsl-oracle,

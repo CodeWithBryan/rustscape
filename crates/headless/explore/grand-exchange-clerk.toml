@@ -2,13 +2,12 @@
 # nothing depends on state but the salutation (the save is male). Each of
 # the four Grand Exchange options ends the dialogue, then opens its
 # interface: the Grand Exchange (105), the collection box (109), the history
-# log (643) or the item sets (645). Until the live world installs the Grand
-# Exchange those four calls are named refusals after the end
-# (refused-closed, docs/live-world.md). The character logs in inside the
+# log (643) or the item sets (645), the live world's Grand Exchange
+# (docs/grand-exchange.md). The character logs in inside the
 # desk, south of the clerk: from outside, Talk-to's DestinationFlag.ENTITY
 # picks that tile, which the desk keeps the player from reaching (as in the
 # original; its Exchange, History and Sets options walk to the tile the clerk
-# faces through GrandExchangePlugin, not ported here).
+# faces through GrandExchangePlugin, world/live/ge.rs).
 [[target]]
 npc = 6528
 at = [3165, 3490, 0]
