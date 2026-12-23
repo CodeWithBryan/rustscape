@@ -55,10 +55,22 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
 }
 
 const WHITE_KNIGHTS: [Line; 5] = [
-    N(F::Angry, "You are right citizen. The White Knights have taken advantage of the old and weak king, they control most of Asgarnia, including Falador. However they do not control Burthorpe!"),
-    N(F::EvilLaugh, "We are the prince's elite troops! We keep Burthorpe secure!"),
-    N(F::Angry, "The White Knights have overlooked us until now! They are pouring money into their war against the Black Knights, They are looking for an excuse to stop our funding and I'm afraid they may have found it!"),
-    N(F::HalfWorried, "If we can not destroy the troll camp on Death Plateau then the Imperial Guard will be disbanded and Burthorpe will come under control of the White Knights. We cannot let this happen!"),
+    N(
+        F::Angry,
+        "You are right citizen. The White Knights have taken advantage of the old and weak king, they control most of Asgarnia, including Falador. However they do not control Burthorpe!",
+    ),
+    N(
+        F::EvilLaugh,
+        "We are the prince's elite troops! We keep Burthorpe secure!",
+    ),
+    N(
+        F::Angry,
+        "The White Knights have overlooked us until now! They are pouring money into their war against the Black Knights, They are looking for an excuse to stop our funding and I'm afraid they may have found it!",
+    ),
+    N(
+        F::HalfWorried,
+        "If we can not destroy the troll camp on Death Plateau then the Imperial Guard will be disbanded and Burthorpe will come under control of the White Knights. We cannot let this happen!",
+    ),
     N(F::Asking, "Is there anything else you'd like to know?"),
 ];
 const SARADOMIN: Line = N(F::Friendly, "Saradomin be with you, friend!");
@@ -89,7 +101,14 @@ impl DenulthDialogue {
                 this.show_topics(host, &t)?;
             }
             10 if !godric => {
-                say_plugin(host, this, N(F::Friendly, "We are busy preparing for an attack by night. Godric knows of a secret entrance to the stronghold. Once we destroy the stronghold Burthorpe will be safe! Friend, we are indebted to you!"))?;
+                say_plugin(
+                    host,
+                    this,
+                    N(
+                        F::Friendly,
+                        "We are busy preparing for an attack by night. Godric knows of a secret entrance to the stronghold. Once we destroy the stronghold Burthorpe will be safe! Friend, we are indebted to you!",
+                    ),
+                )?;
                 inc(this);
             }
             11 if !godric => {
@@ -97,7 +116,14 @@ impl DenulthDialogue {
                 this.set_stage(END_DIALOGUE);
             }
             10 if godric => {
-                say_plugin(host, this, N(F::HalfWorried, "I'm afraid I have bad news. We made our attack as planned, but we met unexpected resistance."))?;
+                say_plugin(
+                    host,
+                    this,
+                    N(
+                        F::HalfWorried,
+                        "I'm afraid I have bad news. We made our attack as planned, but we met unexpected resistance.",
+                    ),
+                )?;
                 inc(this);
             }
             11 if godric => {
@@ -105,7 +131,14 @@ impl DenulthDialogue {
                 inc(this);
             }
             12 if godric => {
-                say_plugin(host, this, N(F::Worried, "We were ambushed by trolls coming from the north. They captured Dunstan's son, Godric, who we enlisted at your request; we tried to follow but we were repelled at the foot of their stronghold."))?;
+                say_plugin(
+                    host,
+                    this,
+                    N(
+                        F::Worried,
+                        "We were ambushed by trolls coming from the north. They captured Dunstan's son, Godric, who we enlisted at your request; we tried to follow but we were repelled at the foot of their stronghold.",
+                    ),
+                )?;
                 inc(this);
             }
             13 if godric => {
@@ -116,7 +149,14 @@ impl DenulthDialogue {
                 this.show_topics(host, &t)?;
             }
             14 if godric => {
-                say_plugin(host, this, N(F::HalfWorried, "The way to the stronghold is treacherous, friend. Even if you manage to climb your way up, there will be many trolls defending the stronghold."))?;
+                say_plugin(
+                    host,
+                    this,
+                    N(
+                        F::HalfWorried,
+                        "The way to the stronghold is treacherous, friend. Even if you manage to climb your way up, there will be many trolls defending the stronghold.",
+                    ),
+                )?;
                 inc(this);
             }
             15 if godric => {
@@ -127,7 +167,14 @@ impl DenulthDialogue {
                 this.show_topics(host, &t)?;
             }
             16 if godric => {
-                say_plugin(host, this, N(F::Happy, "God speed friend! I would send some of my men with you, but none of them are brave enough to follow."))?;
+                say_plugin(
+                    host,
+                    this,
+                    N(
+                        F::Happy,
+                        "God speed friend! I would send some of my men with you, but none of them are brave enough to follow.",
+                    ),
+                )?;
                 this.set_stage(END_DIALOGUE);
                 let p = this.player().ok_or(d::Error::Null)?;
                 quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiSetStage(1))?;
@@ -167,7 +214,10 @@ impl<H: content::Host> PluginBody<H> for DenulthDialogue {
             return Ok(true);
         }
         let p = this.player().ok_or(d::Error::Null)?;
-        if matches!(quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?, 1..=99) {
+        if matches!(
+            quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
+            1..=99
+        ) {
             return Err(d::Error::Binding(
                 "not ported: Troll Stronghold's DenulthDialogueFile \
                  (content.region.asgarnia.burthorpe.quest.trollstronghold)"
@@ -193,30 +243,66 @@ impl<H: content::Host> PluginBody<H> for DenulthDialogue {
 /// Stages 0 to 4: the quest offered, lines 100 to 104 and 300 to 311.
 const OFFER: [Line; 5] = [
     N(F::Friendly, "I don't know if you can help us!"),
-    N(F::Friendly, "The trolls have taken up camp on the Death Plateau! They are using it to launch raids at night on the village. We have tried to attack the camp, but the main path is heavily guarded!"),
-    P(F::Asking, "Perhaps there is a way you can sneak up at night?"),
+    N(
+        F::Friendly,
+        "The trolls have taken up camp on the Death Plateau! They are using it to launch raids at night on the village. We have tried to attack the camp, but the main path is heavily guarded!",
+    ),
+    P(
+        F::Asking,
+        "Perhaps there is a way you can sneak up at night?",
+    ),
     N(F::Friendly, "If there is another way, I do not know of it."),
     N(F::Friendly, "Do you know of such a path?"),
 ];
 const BRIEFING: [Line; 11] = [
-    N(F::Friendly, "If you go up to Death Plateau, be very careful as the trolls will attack you on sight!"),
+    N(
+        F::Friendly,
+        "If you go up to Death Plateau, be very careful as the trolls will attack you on sight!",
+    ),
     P(F::Friendly, "I'll be careful."),
     N(F::Friendly, "One other thing."),
     P(F::Friendly, "What's that?"),
-    N(F::Friendly, "All of our equipment is kept in the castle on the hill."),
-    N(F::Friendly, "The stupid guard that was on duty last night lost the combination to the lock! I told the Prince that the Imperial Guard should've been in charge of security!"),
-    P(F::Asking, "No problem, what does the combination look like?"),
-    N(F::Friendly, "The equipment room is unlocked when the stone balls are placed in the correct order on the stone mechanism outside it. The right order is written on a piece of paper the guard had."),
+    N(
+        F::Friendly,
+        "All of our equipment is kept in the castle on the hill.",
+    ),
+    N(
+        F::Friendly,
+        "The stupid guard that was on duty last night lost the combination to the lock! I told the Prince that the Imperial Guard should've been in charge of security!",
+    ),
+    P(
+        F::Asking,
+        "No problem, what does the combination look like?",
+    ),
+    N(
+        F::Friendly,
+        "The equipment room is unlocked when the stone balls are placed in the correct order on the stone mechanism outside it. The right order is written on a piece of paper the guard had.",
+    ),
     P(F::Friendly, "A stone what...?!"),
-    N(F::Friendly, "Well citizen, the Prince is fond of puzzles. Why we couldn't just have a key is beyond me!"),
+    N(
+        F::Friendly,
+        "Well citizen, the Prince is fond of puzzles. Why we couldn't just have a key is beyond me!",
+    ),
     P(F::Suspicious, "I'll get on it right away!"),
 ];
-const WELCOME: Line = N(F::Happy, "Welcome to the Principality of Burthorpe! We are the Imperial Guard for his Royal Highness Prince Anlaf of Burthorpe. Can I assist you with anything else?");
+const WELCOME: Line = N(
+    F::Happy,
+    "Welcome to the Principality of Burthorpe! We are the Imperial Guard for his Royal Highness Prince Anlaf of Burthorpe. Can I assist you with anything else?",
+);
 /// Stages 5 to 21: lines 100 to 105.
 const REMINDER: [Line; 6] = [
-    N(F::HalfThinking, "You offered to see if you could find another way up Death Plateau. We could then use it to sneak up and attack the trolls by night."),
-    P(F::Thinking, "Ah yes, and the guard had lost the combination to your equipment rooms in the castle on the hill?"),
-    N(F::Happy, "That's right citizen, you offered to recover the combination and unlock the door."),
+    N(
+        F::HalfThinking,
+        "You offered to see if you could find another way up Death Plateau. We could then use it to sneak up and attack the trolls by night.",
+    ),
+    P(
+        F::Thinking,
+        "Ah yes, and the guard had lost the combination to your equipment rooms in the castle on the hill?",
+    ),
+    N(
+        F::Happy,
+        "That's right citizen, you offered to recover the combination and unlock the door.",
+    ),
     P(F::Friendly, "I'll get on it right away!"),
     N(F::Friendly, "Good work citizen!"),
     N(F::Asking, "Is there anything else you would like to know?"),
@@ -224,15 +310,24 @@ const REMINDER: [Line; 6] = [
 /// Stage 22: lines 0 to 9.
 const SIGN_UP: [Line; 10] = [
     P(F::Friendly, "Hello!"),
-    N(F::Friendly, "Hello citizen, have you found another way up Death Plateau?"),
+    N(
+        F::Friendly,
+        "Hello citizen, have you found another way up Death Plateau?",
+    ),
     P(F::Friendly, "Yes there is another way up Death Plateau!"),
     N(F::Friendly, "We are saved!"),
     P(F::Friendly, "There's one thing..."),
     N(F::Friendly, "And what is that citizen?"),
-    P(F::Friendly, "There is a Sherpa who will only show me the secret way if I first get some spikes for his climbing boots. The smith will only do this for me if you sign up his son for the Imperial Guard!"),
+    P(
+        F::Friendly,
+        "There is a Sherpa who will only show me the secret way if I first get some spikes for his climbing boots. The smith will only do this for me if you sign up his son for the Imperial Guard!",
+    ),
     N(F::Friendly, "Hmm...this is very irregular."),
     P(F::Friendly, "Will you not do this?"),
-    N(F::Friendly, "I have heard of Dunstan's son, he is a very promising young man. For the sake of your mission we can make an exception!"),
+    N(
+        F::Friendly,
+        "I have heard of Dunstan's son, he is a very promising young man. For the sake of your mission we can make an exception!",
+    ),
 ];
 const GIVEN: &str = "Denulth has given you a certificate.";
 const FOUND_IT: &str = "Hello citizen, have you found the secret way up Death Plateau?";
@@ -240,14 +335,24 @@ const FOUND_IT: &str = "Hello citizen, have you found the secret way up Death Pl
 /// `DenulthDialogueFile` (Death Plateau's).
 pub struct DenulthDialogueFile;
 impl DenulthDialogueFile {
-    fn start<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn start<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             0 => {
                 say(host, this, P(F::Friendly, "Hello!"))?;
                 next(host, this)?;
             }
             1 => {
-                say(host, this, N(F::Friendly, "Hello citizen, how can I help you?"))?;
+                say(
+                    host,
+                    this,
+                    N(F::Friendly, "Hello citizen, how can I help you?"),
+                )?;
                 next(host, this)?;
             }
             2 => f::topics(
@@ -267,7 +372,11 @@ impl DenulthDialogueFile {
                 host,
                 this,
                 &[
-                    topic(F::Thinking, "No, but perhaps I could try and find one?", 300),
+                    topic(
+                        F::Thinking,
+                        "No, but perhaps I could try and find one?",
+                        300,
+                    ),
                     topic(F::Annoyed, "No, sorry.", END_DIALOGUE),
                 ],
             )?,
@@ -276,7 +385,12 @@ impl DenulthDialogueFile {
                 f::goto(host, this, 2)?;
             }
             300 => {
-                f::npc(host, this, F::Friendly, &["Citizen you would be well rewarded!"])?;
+                f::npc(
+                    host,
+                    this,
+                    F::Friendly,
+                    &["Citizen you would be well rewarded!"],
+                )?;
                 next(host, this)?;
             }
             301..=310 => {
@@ -295,7 +409,10 @@ impl DenulthDialogueFile {
     fn reminder<H: content::Host>(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
         match stage {
             0 => {
-                let l = N(F::Happy, "Hello citizen, is there anything you'd like to know?");
+                let l = N(
+                    F::Happy,
+                    "Hello citizen, is there anything you'd like to know?",
+                );
                 say(host, this, l)?;
                 next(host, this)?;
             }
@@ -337,7 +454,14 @@ impl DenulthDialogueFile {
         }
         Ok(())
     }
-    fn certificate<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, quest: i32, stage: i32) -> Result<()> {
+    fn certificate<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        quest: i32,
+        stage: i32,
+    ) -> Result<()> {
         match (quest, stage) {
             (22, 0..=9) => {
                 say(host, this, SIGN_UP[stage as usize])?;
@@ -354,7 +478,11 @@ impl DenulthDialogueFile {
                 next(host, this)?;
             }
             (22, 12) => {
-                say(host, this, P(F::Friendly, "Thank you Denulth, I shall be back shortly!"))?;
+                say(
+                    host,
+                    this,
+                    P(F::Friendly, "Thank you Denulth, I shall be back shortly!"),
+                )?;
                 set_stage_of(host, p, 23)?;
                 f::goto(host, this, END_DIALOGUE)?;
             }
@@ -381,7 +509,11 @@ impl DenulthDialogueFile {
                 next(host, this)?;
             }
             (23, 4) => {
-                say(host, this, N(F::Friendly, "No problem, I have a duplicate."))?;
+                say(
+                    host,
+                    this,
+                    N(F::Friendly, "No problem, I have a duplicate."),
+                )?;
                 next(host, this)?;
             }
             (23, 5) => {
@@ -393,7 +525,13 @@ impl DenulthDialogueFile {
         }
         Ok(())
     }
-    fn finish<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn finish<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             0 => {
                 say(host, this, P(F::Friendly, "Hello!"))?;

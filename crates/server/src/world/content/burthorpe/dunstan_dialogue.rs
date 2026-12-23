@@ -17,9 +17,8 @@
 //! the scope.
 use super::death_plateau::{DEATH_PLATEAU, TROLL_STRONGHOLD};
 use super::files::{
-    self as f, Line, Line::N, Line::P, give, held, next, player_of, say, say_plugin,
-    send_dialogue, send_double_item_dialogue, send_item_dialogue, set_stage_of, stage_of, take,
-    topic,
+    self as f, Line, Line::N, Line::P, give, held, next, player_of, say, say_plugin, send_dialogue,
+    send_double_item_dialogue, send_item_dialogue, set_stage_of, stage_of, take, topic,
 };
 use crate::world::{
     content::{
@@ -128,7 +127,11 @@ impl DunstanDialogue {
             }
             2 => {
                 let t = [
-                    topic(F::Thinking, "Can you put some spikes on my Climbing boots?", 30),
+                    topic(
+                        F::Thinking,
+                        "Can you put some spikes on my Climbing boots?",
+                        30,
+                    ),
                     topic(F::Thinking, "Is it OK if I use your anvil?", 10),
                     topic(F::Friendly, "Nothing, thanks.", END_DIALOGUE),
                     topic(F::Friendly, "How is your son getting on?", 15),
@@ -141,12 +144,21 @@ impl DunstanDialogue {
             }
             15..=17 => {
                 let line = match (troll, stage) {
-                    (true, 15) => N(F::Friendly, "He is getting on fine! He has just been promoted to Sergeant! I'm really proud of him!"),
+                    (true, 15) => N(
+                        F::Friendly,
+                        "He is getting on fine! He has just been promoted to Sergeant! I'm really proud of him!",
+                    ),
                     (true, 16) => P(F::Friendly, "I'm happy for you!"),
                     (true, _) => ANYTHING_ELSE,
-                    (false, 15) => N(F::Sad, "He was captured by those cursed trolls! I don't know what to do. Even the imperial guard are too afraid to go rescue him."),
+                    (false, 15) => N(
+                        F::Sad,
+                        "He was captured by those cursed trolls! I don't know what to do. Even the imperial guard are too afraid to go rescue him.",
+                    ),
                     (false, 16) => P(F::Asking, "What happened?"),
-                    (false, _) => N(F::Sad, "Talk to Denulth, he can tell you all about it. Anything else before I get on with my work?"),
+                    (false, _) => N(
+                        F::Sad,
+                        "Talk to Denulth, he can tell you all about it. Anything else before I get on with my work?",
+                    ),
                 };
                 say_plugin(host, this, line)?;
                 this.set_stage(if stage == 17 { 2 } else { stage + 1 });
@@ -241,7 +253,10 @@ impl<H: content::Host> PluginBody<H> for DunstanDialogue {
             return Ok(true);
         }
         let p = this.player().ok_or(d::Error::Null)?;
-        if matches!(quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?, 1..=99) {
+        if matches!(
+            quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
+            1..=99
+        ) {
             return Err(d::Error::Binding(
                 "not ported: Troll Stronghold's DunstanDialogueFile \
                  (content.region.asgarnia.burthorpe.quest.trollstronghold)"
@@ -270,23 +285,47 @@ impl<H: content::Host> PluginBody<H> for DunstanDialogue {
 
 /// Stage 21: lines 2 to 11.
 const SON: [Line; 10] = [
-    P(F::Friendly, "Tenzing has asked me to bring you his climbing boots, he needs to have spikes put on them."),
-    N(F::Friendly, "He does, does he? Well I won't do it till he pays for the last set I made for him!"),
+    P(
+        F::Friendly,
+        "Tenzing has asked me to bring you his climbing boots, he needs to have spikes put on them.",
+    ),
+    N(
+        F::Friendly,
+        "He does, does he? Well I won't do it till he pays for the last set I made for him!",
+    ),
     P(F::Friendly, "This is really important!"),
     N(F::Friendly, "How so?"),
-    P(F::Friendly, "Well, I need the Sherpa to show me a secret way up Death Plateau so that the Imperial Guard can destroy the troll camp! He won't help me till I've got the spikes!"),
+    P(
+        F::Friendly,
+        "Well, I need the Sherpa to show me a secret way up Death Plateau so that the Imperial Guard can destroy the troll camp! He won't help me till I've got the spikes!",
+    ),
     N(F::Friendly, "Hmm. That's different!"),
-    N(F::Friendly, "Tell you what, I'll make them for you on one condition."),
+    N(
+        F::Friendly,
+        "Tell you what, I'll make them for you on one condition.",
+    ),
     P(F::Friendly, "*sigh* What's the condition?"),
-    N(F::Friendly, "My son has just turned 16 and I'd very much like him to join the Imperial Guard. The Prince's elite forces are invite only so it's very unlikely he'll get in. If you can arrange that you have a deal!"),
-    P(F::Friendly, "That won't be a problem as I'm helping out the Imperial Guard!"),
+    N(
+        F::Friendly,
+        "My son has just turned 16 and I'd very much like him to join the Imperial Guard. The Prince's elite forces are invite only so it's very unlikely he'll get in. If you can arrange that you have a deal!",
+    ),
+    P(
+        F::Friendly,
+        "That won't be a problem as I'm helping out the Imperial Guard!",
+    ),
 ];
 const SIGNED_UP: &str = "Have you managed to get my son signed up for the Imperial Guard?";
 
 /// `DunstanDialogueFile` (Death Plateau's).
 pub struct DunstanDialogueFile;
 impl DunstanDialogueFile {
-    fn boots<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn boots<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             START_DIALOGUE => {
                 say(host, this, P(F::Friendly, "Hi!"))?;

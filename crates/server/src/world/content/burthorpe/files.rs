@@ -165,11 +165,7 @@ pub fn say<H: content::Host>(host: &mut H, this: &File<H>, line: Line) -> Result
     }
 }
 /// The line said in a Kotlin DialoguePlugin.
-pub fn say_plugin<H: content::Host>(
-    host: &mut H,
-    this: &d::Plugin<H>,
-    line: Line,
-) -> Result<()> {
+pub fn say_plugin<H: content::Host>(host: &mut H, this: &d::Plugin<H>, line: Line) -> Result<()> {
     match line {
         Line::P(x, m) => this.playerl(host, Some(x), Some(&text(m)))?,
         Line::N(x, m) => this.npcl(host, Some(x), Some(&text(m)))?,

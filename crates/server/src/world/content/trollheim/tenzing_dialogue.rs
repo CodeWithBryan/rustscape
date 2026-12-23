@@ -25,7 +25,7 @@ use crate::world::{
     },
     dialogue::{
         self as d, Arg, END_DIALOGUE, FacialExpression as F, File, FileBody, NodeHandle, Plugin,
-        PluginBody, Result, START_DIALOGUE, Topic, TopicData, Target, text,
+        PluginBody, Result, START_DIALOGUE, Target, Topic, TopicData, text,
     },
     dialogue_dsl::{Dialogue, api},
 };
@@ -160,15 +160,27 @@ impl<H: content::Host> PluginBody<H> for TenzingDialogue {
             }
             12 => self.buy(host, this)?,
             20 => {
-                pnpcl(host, this, "We are expert guides that take adventurers such as yourself, on mountaineering expeditions.")?;
+                pnpcl(
+                    host,
+                    this,
+                    "We are expert guides that take adventurers such as yourself, on mountaineering expeditions.",
+                )?;
                 this.set_stage(END_DIALOGUE);
             }
             30 => {
-                pnpcl(host, this, "I used to take adventurers up Death Plateau and further north before the trolls came. I know these mountains well.")?;
+                pnpcl(
+                    host,
+                    this,
+                    "I used to take adventurers up Death Plateau and further north before the trolls came. I know these mountains well.",
+                )?;
                 this.set_stage(END_DIALOGUE);
             }
             40 => {
-                pnpcl(host, this, "Thanks, I built it myself! I'm usually self sufficient but I can't earn any money with the trolls camped on Death Plateau,")?;
+                pnpcl(
+                    host,
+                    this,
+                    "Thanks, I built it myself! I'm usually self sufficient but I can't earn any money with the trolls camped on Death Plateau,",
+                )?;
                 this.set_stage(END_DIALOGUE);
             }
             _ => {}
@@ -185,12 +197,24 @@ const SECRET_WAY: [(bool, &str); 9] = [
     (false, "Ah...Saba is still alive and kicking?"),
     (true, "Yeh, he seemed very bitter."),
     (false, "That's Saba alright!"),
-    (false, "I do know of a secret way up to Death Plateau, the Imperial Guard would be able to use it at night and not be seen until it was too late!"),
-    (false, "I'd be happy to show you it if you do something for me first."),
+    (
+        false,
+        "I do know of a secret way up to Death Plateau, the Imperial Guard would be able to use it at night and not be seen until it was too late!",
+    ),
+    (
+        false,
+        "I'd be happy to show you it if you do something for me first.",
+    ),
     (true, "Name it."),
-    (false, "I don't get into town much and I'm getting low on supplies. I need ten loaves of bread and ten cooked trout, that should see me through the winter."),
+    (
+        false,
+        "I don't get into town much and I'm getting low on supplies. I need ten loaves of bread and ten cooked trout, that should see me through the winter.",
+    ),
     (true, "Anything else?"),
-    (false, "Yes. My climbing boots need to have new spikes, so can you take them to Dunstan in Burthorpe? He always puts my spikes on for me."),
+    (
+        false,
+        "Yes. My climbing boots need to have new spikes, so can you take them to Dunstan in Burthorpe? He always puts my spikes on for me.",
+    ),
 ];
 const MAP_GIVEN: &str = "Tenzing has given you a map of the secret way!";
 const HIS_BOOTS: &str = "Tenzing has given you his Climbing boots.";
@@ -206,7 +230,13 @@ fn say<H: content::Host>(host: &mut H, this: &File<H>, player: bool, m: &str) ->
 /// `TenzingDialogueFile`.
 pub struct TenzingDialogueFile;
 impl TenzingDialogueFile {
-    fn stage_20<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn stage_20<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             START_DIALOGUE => {
                 playerl(host, this, F::Friendly, "Hello!")?;
@@ -252,7 +282,13 @@ impl TenzingDialogueFile {
         }
         Ok(())
     }
-    fn stage_21<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn stage_21<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             START_DIALOGUE => {
                 playerl(host, this, F::Friendly, "Hello!")?;
@@ -274,7 +310,12 @@ impl TenzingDialogueFile {
                 this.set_stage(host, END_DIALOGUE)?;
             }
             5 => {
-                npcl(host, this, F::Friendly, "Have you brought me the items I asked for?")?;
+                npcl(
+                    host,
+                    this,
+                    F::Friendly,
+                    "Have you brought me the items I asked for?",
+                )?;
                 next(host, this)?;
             }
             6 => {
@@ -295,14 +336,25 @@ impl TenzingDialogueFile {
         }
         Ok(())
     }
-    fn stage_24<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn stage_24<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             START_DIALOGUE => {
                 playerl(host, this, F::Friendly, "Hello!")?;
                 next(host, this)?;
             }
             1 => {
-                npcl(host, this, F::Friendly, "Have you brought me the items I asked for?")?;
+                npcl(
+                    host,
+                    this,
+                    F::Friendly,
+                    "Have you brought me the items I asked for?",
+                )?;
                 let all = held(host, p, SPIKED_BOOTS, 1)?
                     && held(host, p, BREAD, 10)?
                     && held(host, p, TROUT, 10)?;
@@ -378,7 +430,13 @@ impl TenzingDialogueFile {
         }
         Ok(())
     }
-    fn stage_25<H: content::Host>(&self, host: &mut H, this: &File<H>, p: &NodeHandle, stage: i32) -> Result<()> {
+    fn stage_25<H: content::Host>(
+        &self,
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        stage: i32,
+    ) -> Result<()> {
         match stage {
             START_DIALOGUE => {
                 playerl(host, this, F::Friendly, "Hello Tenzing!")?;

@@ -197,7 +197,12 @@ impl<H: content::Host> FileBody<H> for EohricDialogueFile {
                     next(host, this)?;
                 }
                 11 => {
-                    player(host, this, F::Friendly, &["Do you know where he is staying?"])?;
+                    player(
+                        host,
+                        this,
+                        F::Friendly,
+                        &["Do you know where he is staying?"],
+                    )?;
                     next(host, this)?;
                 }
                 12 => {

@@ -8,3 +8,4 @@ pub mod denulth_dialogue;
 pub mod dunstan_dialogue;
 pub mod eohric_dialogue;
 pub mod files;
+pub mod harold_dialogue;

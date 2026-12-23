@@ -85,16 +85,36 @@ impl<H: content::Host> PluginBody<H> for SabaDialogue {
 
 /// Stage 19's lines from 20 on, each followed by `stage++`.
 const SHERPA: [(F, bool, &str); 11] = [
-    (F::Annoyed, false, "Why would I want to go up there? I just want to be left in peace!"),
-    (F::Annoyed, false, "It used to be just humans trampling past my cave and making a racket. Now there's those blasted trolls too! Not only do they stink and argue with each other loudly but they are always fighting the humans."),
+    (
+        F::Annoyed,
+        false,
+        "Why would I want to go up there? I just want to be left in peace!",
+    ),
+    (
+        F::Annoyed,
+        false,
+        "It used to be just humans trampling past my cave and making a racket. Now there's those blasted trolls too! Not only do they stink and argue with each other loudly but they are always fighting the humans.",
+    ),
     (F::Annoyed, false, "I just want to be left in peace!"),
     (F::Friendly, true, "Ah... I might be able to help you."),
     (F::Annoyed, false, "How?!"),
-    (F::HalfThinking, true, "I'm trying to help the...er...humans to reclaim back Death Plateau. If you help me then at least you'd be rid of the trolls."),
+    (
+        F::HalfThinking,
+        true,
+        "I'm trying to help the...er...humans to reclaim back Death Plateau. If you help me then at least you'd be rid of the trolls.",
+    ),
     (F::Annoyed, false, "Hmph."),
     (F::Annoyed, false, "Let me see..."),
-    (F::HalfGuilty, false, "I've only been up Death Plateau once to complain about the noise but those pesky trolls started throwing rocks at me!"),
-    (F::HalfGuilty, false, "Before the trolls came there used to be a nettlesome Sherpa that took humans exploring or something equally stupid. Perhaps he'd know another way."),
+    (
+        F::HalfGuilty,
+        false,
+        "I've only been up Death Plateau once to complain about the noise but those pesky trolls started throwing rocks at me!",
+    ),
+    (
+        F::HalfGuilty,
+        false,
+        "Before the trolls came there used to be a nettlesome Sherpa that took humans exploring or something equally stupid. Perhaps he'd know another way.",
+    ),
     (F::Friendly, true, "Where does this Sherpa live?"),
 ];
 
@@ -129,7 +149,11 @@ impl<H: content::Host> FileBody<H> for SabaDialogueFile {
                         "I'm looking for the guard that was on the last night.",
                         10,
                     ),
-                    topic(F::Thinking, "Do you know of another way up Death Plateau?", 20),
+                    topic(
+                        F::Thinking,
+                        "Do you know of another way up Death Plateau?",
+                        20,
+                    ),
                     topic(F::HalfGuilty, "Nothing, sorry!", END_DIALOGUE),
                 ],
             )?,
@@ -166,7 +190,12 @@ impl<H: content::Host> FileBody<H> for SabaDialogueFile {
                 next(host, this)?;
             }
             (20, 2) => {
-                playerl(host, this, F::Friendly, "Where did you say this Sherpa was?")?;
+                playerl(
+                    host,
+                    this,
+                    F::Friendly,
+                    "Where did you say this Sherpa was?",
+                )?;
                 next(host, this)?;
             }
             (20, 3) => {

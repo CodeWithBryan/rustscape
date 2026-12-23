@@ -116,7 +116,10 @@ impl Quest for DeathPlateau {
                     j.line("I have found another way up Death Plateau.", stage > 26)?;
                     j.skip();
                     let done = stage > 18;
-                    j.line("I have found the combination to the equipment room and", done)?;
+                    j.line(
+                        "I have found the combination to the equipment room and",
+                        done,
+                    )?;
                     j.line("unlocked the door.", done)?;
                     j.skip();
                 }
@@ -133,7 +136,10 @@ impl Quest for DeathPlateau {
                 }
                 11..=12 => {
                     j.line(INN, guard)?;
-                    j.line("!!Toad and Chicken.?? the guard wouldn't talk to me!", guard)?;
+                    j.line(
+                        "!!Toad and Chicken.?? the guard wouldn't talk to me!",
+                        guard,
+                    )?;
                 }
                 13..=14 => {
                     j.line(INN, guard)?;
@@ -273,10 +279,7 @@ impl Quest for DeathPlateau {
                     "I gave Denulth the secret way map and the combination.",
                     true,
                 )?;
-                j.line(
-                    "Denulth gave me some Steel claws and trained me in.",
-                    true,
-                )?;
+                j.line("Denulth gave me some Steel claws and trained me in.", true)?;
                 j.line(
                     "attack. I'm now an honorary member of the Imperial Guard!",
                     true,
@@ -298,7 +301,12 @@ impl Quest for DeathPlateau {
     /// (`skills.addExperience`).
     fn finish(self: Arc<Self>, h: &mut dyn QuestHost, player: Player) -> Result<()> {
         quest::finish(h, self.clone(), player)?;
-        h.send_string(player, "You have completed the Death Plateau Quest!", 277, 4)?;
+        h.send_string(
+            player,
+            "You have completed the Death Plateau Quest!",
+            277,
+            4,
+        )?;
         h.item_zoom(player, STEEL_CLAWS, 240, 277, 5)?;
         for (line, text) in [
             "1 Quest Point",
