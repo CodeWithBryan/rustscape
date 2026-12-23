@@ -1273,6 +1273,41 @@ mod quest_kit {
             let m = d::Host::manager(self.m, &node).map_err(lift)?;
             d::Host::close_chatbox(self.m, m).map_err(lift)
         }
+        /// The overlay's GameAttributes (`player.getGameAttributes()`):
+        /// `getAttribute(key, fail)` recorded "gameAttribute".
+        fn game_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+            match self.m.stored_attribute(key) {
+                None => Ok(default),
+                Some(Some(J::Number(n))) => Ok(n.as_i64().unwrap() as i32),
+                Some(_) => Err(rs09_server::world::quests::Error::Cast),
+            }
+        }
+        /// The overlay's GameAttributes `removeAttribute(key)`, recorded
+        /// "gameRemoveAttribute".
+        fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            self.emit("gameRemoveAttribute", vec![json!(0), json!(key)])?;
+            self.m.remove_attr(key);
+            Ok(())
+        }
+        /// The overlay Container's `add(item)` of a new Item.
+        fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
+        }
+        /// `GroundItemManager.create(new Item(id, amount),
+        /// player.getLocation(), player)`: "newItem", "location", then
+        /// "groundCreate".
+        fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let at = dsl::Host::location(self.m, &node).map_err(lift)?;
+            let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
+            let args = vec![json!(id), json!(amount), json!([l.0, l.1, l.2]), json!(0)];
+            self.emit("groundCreate", args)
+        }
         /// The overlay's `queueScript`: recorded, never run (the corpora do
         /// not reach a queued script's body; the quests corpus does).
         fn queue_script(
