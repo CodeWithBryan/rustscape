@@ -1,5 +1,7 @@
-// The quest kit's NPC: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus NPC.create(id, location),
-// which DruidicRitual's close event script calls; no quest kit corpus runs that script, so it fails if reached.
+// The quest kit's NPC: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus NPC.create(id, location)
+// (DruidicRitual's close event script; PriestInPerilUseListener's Drezel), recorded as "npcCreate" with the id and
+// the location, a new NPC of the scenario's list that is never initialised, and setName/getName (recorded "npcSetName"
+// and "npcName"; the name is kept, "null" when never set: the definition's name is not modelled).
 // Replaces the dialogue-dsl NPC stand-in for content ports: the same members, plus openShop(player) (the Lumbridge
 // shopkeepers) and the Entity calls below, recorded as "openShop" with the NPC's and the player's oids and answered from the case world's "shop"
 // (absent: true). NPC.openShop's own body (the assistant's lookup of the keeper, Shops, the dialogue end) is not
@@ -27,11 +29,16 @@ public class NPC extends core.game.node.entity.Entity {
  public boolean graphics(core.game.world.update.flag.context.Graphics g){Rec.emit("graphics",who(),g==null?null:g.rec());return true;}
  public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",who(),a==null?null:a.rec(),g==null?null:g.rec());return true;}
  public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(who());}
- public static NPC create(int id,core.game.world.map.Location location){throw new IllegalStateException("NPC.create is not modelled by the quest kit");}
  // isWalks/setWalks (HaroldDialogueFile holds Harold still while he drinks and rolls): recorded, the flag kept (true at
  // first, as a spawned NPC's definition gives Harold).
  public boolean walks=true;
  public boolean isWalks(){Rec.emit("isWalks",oid);return walks;}
  public void setWalks(boolean w){Rec.emit("setWalks",oid,w);walks=w;}
+ public static NPC create(int id,core.game.world.map.Location location){
+  Rec.emit("npcCreate",id,location==null?null:java.util.Arrays.asList(location.x,location.y,location.z));
+  NPC n=new NPC(oracle.Oracle.npcs.size(),id);oracle.Oracle.npcs.add(n);return n;}
+ public String rawName;
+ public void setName(String name){Rec.emit("npcSetName",oid,name);rawName=name;}
+ public String getName(){Rec.emit("npcName",oid);return rawName;}
  public NPC getShownNPC(Player p){Rec.emit("shownNpc",oid,p==null?null:p.oid);return rawShown;}
 }

@@ -247,7 +247,7 @@ fn class_error(e: nc::Error) -> npc_init::Error {
 /// `world::dragonfire::dragons` (one `WorldClass` with this slice) construct
 /// plain dragons: their combat action and static dragonfire are made by a
 /// combat world (docs/dragonfire.md).
-pub const STARTUP_NPC_CLASSES: [WorldClass; 14] = [
+pub const STARTUP_NPC_CLASSES: [WorldClass; 16] = [
     WorldClass::Npc(Class::Shop),
     WorldClass::Npc(Class::Cow),
     WorldClass::Npc(Class::Duck),
@@ -258,6 +258,8 @@ pub const STARTUP_NPC_CLASSES: [WorldClass; 14] = [
     WorldClass::Npc(Class::IceGiant),
     WorldClass::Npc(Class::DarkWizard),
     WorldClass::Npc(Class::InfernalMage),
+    WorldClass::Npc(Class::TempleGuardian),
+    WorldClass::Npc(Class::MonkOfZamorak),
     WorldClass::Dragon(DragonClass::Chromatic),
     WorldClass::Dragon(DragonClass::Metal),
     WorldClass::Dragon(DragonClass::Brutal),

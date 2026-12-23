@@ -927,6 +927,7 @@ mod quest_kit {
             content::{
                 self,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
+                misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
@@ -944,6 +945,7 @@ mod quest_kit {
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
     const DEATH_PLATEAU: &str = rs09_server::world::content::burthorpe::death_plateau::CLASS;
+    const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1011,6 +1013,7 @@ mod quest_kit {
                     Some(DEATH_PLATEAU) => Arc::new(
                         rs09_server::world::content::burthorpe::death_plateau::DeathPlateau::default(),
                     ),
+                    Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 quests::scan_register(&mut this, &mut registry, quest)?;
@@ -1282,6 +1285,41 @@ mod quest_kit {
             let m = d::Host::manager(self.m, &node).map_err(lift)?;
             d::Host::close_chatbox(self.m, m).map_err(lift)
         }
+        /// The overlay's GameAttributes (`player.getGameAttributes()`):
+        /// `getAttribute(key, fail)` recorded "gameAttribute".
+        fn game_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+            match self.m.stored_attribute(key) {
+                None => Ok(default),
+                Some(Some(J::Number(n))) => Ok(n.as_i64().unwrap() as i32),
+                Some(_) => Err(rs09_server::world::quests::Error::Cast),
+            }
+        }
+        /// The overlay's GameAttributes `removeAttribute(key)`, recorded
+        /// "gameRemoveAttribute".
+        fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            self.emit("gameRemoveAttribute", vec![json!(0), json!(key)])?;
+            self.m.remove_attr(key);
+            Ok(())
+        }
+        /// The overlay Container's `add(item)` of a new Item.
+        fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
+        }
+        /// `GroundItemManager.create(new Item(id, amount),
+        /// player.getLocation(), player)`: "newItem", "location", then
+        /// "groundCreate".
+        fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let at = dsl::Host::location(self.m, &node).map_err(lift)?;
+            let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
+            let args = vec![json!(id), json!(amount), json!([l.0, l.1, l.2]), json!(0)];
+            self.emit("groundCreate", args)
+        }
         /// The overlay's `queueScript`: recorded, never run (the corpora do
         /// not reach a queued script's body; the quests corpus does).
         fn queue_script(
@@ -1488,6 +1526,20 @@ impl content::taverley::pikkupstix_dialogue::Host for Model {
 /// The overlay Player's QuestRepository through the quest framework, and
 /// the quest kit's GroundItemManager, Skillcape, EssenceTeleport, Player
 /// `lock` and GameWorld Pulser stand-ins.
+/// PriestInPerilUseListener's Drezel: the quest kit overlay's NPC.create
+/// (recorded "npcCreate" with the id and the location; a new NPC of the
+/// scenario's list) and setName (recorded "npcSetName").
+impl content::misthalin::priest_in_peril_use_listener::Host for Model {
+    fn pip_npc_create(&mut self, id: i32, location: Option<(i32, i32, i32)>) -> Result<usize> {
+        let at = location.map(|l| json!([l.0, l.1, l.2])).unwrap_or(J::Null);
+        self.emit("npcCreate", vec![json!(id), at])?;
+        Ok(self.add_npc(id))
+    }
+    fn pip_npc_set_name(&mut self, npc: &usize, name: &str) -> Result<()> {
+        self.emit("npcSetName", vec![json!(npc), json!(name)])
+    }
+}
+
 impl content::lumbridge::rune_mysteries::Host for Model {
     fn rune_quest(
         &mut self,
@@ -1934,6 +1986,98 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
     fn exchange_item_sets_open_for(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("ExchangeItemSets.openFor", vec![json!(0)])
+    }
+}
+
+/// PriestInPerilOptionPlugin's calls, as the quest kit's overlay records
+/// them: the content kit's SceneryDefinition handler puts ("sceneryDef",
+/// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),
+/// ContentAPI handleDoor, Properties' setTeleportLocation and combat pulse,
+/// the ImpactHandler and the GameAttributes read.
+impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
+    fn put_scenery_option_handler(
+        &mut self,
+        id: i32,
+        key: &str,
+        class: &'static str,
+    ) -> Result<()> {
+        // Describe.value(handler): the class's simple name.
+        let simple = class.rsplit('.').next().unwrap_or(class);
+        self.emit("sceneryDef", vec![json!(id)])?;
+        self.emit(
+            "sceneryHandlerPut",
+            vec![json!(id), json!(key), json!(simple)],
+        )?;
+        self.kit
+            .insert(format!("sceneryHandler:{id}:{key}"), json!(class));
+        Ok(())
+    }
+    fn pip_handle_door(&mut self, _: &NodeHandle, door: &content::SceneryRef) -> Result<()> {
+        let [x, y, z] = door.at;
+        let args = vec![json!(0), json!(door.id), json!(x), json!(y), json!(z)];
+        self.emit("handleDoor", args)
+    }
+    fn pip_teleport(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
+        self.emit("teleportLocation", vec![json!(0), json!(at)])
+    }
+    fn pip_melee_impact(&mut self, _: &NodeHandle, hit: i32) -> Result<()> {
+        let args = vec![json!(0), json!(0), json!(hit), json!("MELEE")];
+        self.emit("handleImpact", args)
+    }
+    fn pip_combat_attack(&mut self, _: &NodeHandle, npc: &usize) -> Result<()> {
+        self.emit("combatAttack", vec![json!(0), json!(["npc", npc])])
+    }
+    fn pip_combat_stop(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("combatStop", vec![json!(0)])
+    }
+    fn pip_game_attribute_int(&mut self, _: &NodeHandle, key: &str, default: i32) -> Result<i32> {
+        self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+        match self.stored_attribute(key) {
+            None => Ok(default),
+            Some(Some(J::Number(n))) if n.is_i64() => Ok(n.as_i64().unwrap() as i32),
+            Some(_) => Err(rs09_server::world::dialogue::Error::Cast),
+        }
+    }
+    fn pip_game_set_attribute_int(&mut self, _: &NodeHandle, key: &str, value: i32) -> Result<()> {
+        self.emit("gameSetAttribute", vec![json!(0), json!(key), json!(value)])?;
+        let key = key.strip_prefix("/save:").unwrap_or(key);
+        self.store_attribute(key, Some(json!(value)));
+        Ok(())
+    }
+    fn pip_talked_drezel(&mut self, _: &NodeHandle) -> Result<bool> {
+        // The content kit's QuestData: the case's "talkedDrezel", then what
+        // the case set.
+        self.emit("talkedDrezel", vec![json!(0)])?;
+        Ok(self
+            .kit
+            .get("talkedDrezel")
+            .and_then(J::as_bool)
+            .unwrap_or(self.source["talkedDrezel"] == json!(true)))
+    }
+    fn pip_set_talked_drezel(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("setTalkedDrezel", vec![json!(0), json!(value)])?;
+        self.kit.insert("talkedDrezel".into(), json!(value));
+        Ok(())
+    }
+    fn pip_npc_definition_set_name(&mut self, id: i32, name: &str) -> Result<()> {
+        // The quest kit's NPCDefinition: forId, then setName.
+        self.emit("npcDef", vec![json!(id)])?;
+        self.emit("npcDefSetName", vec![json!(id), json!(name)])?;
+        self.kit.insert(format!("npcDefName:{id}"), json!(name));
+        Ok(())
+    }
+    fn pip_game_attribute_bool(
+        &mut self,
+        _: &NodeHandle,
+        key: &str,
+        default: bool,
+    ) -> Result<bool> {
+        self.emit("gameAttribute", vec![json!(0), json!(key)])?;
+        match self.stored_attribute(key) {
+            None => Ok(default),
+            Some(Some(J::Bool(b))) => Ok(b),
+            Some(_) => Err(rs09_server::world::dialogue::Error::Cast),
+        }
     }
 }
 

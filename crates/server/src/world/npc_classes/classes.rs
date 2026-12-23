@@ -11,6 +11,10 @@ use super::{Class, CombatStyle, Diary, Error, Host, Kind, Result, Spell, Value, 
 pub const RAT_TAIL: i32 = 300;
 /// `Quests.WITCHS_POTION`.
 pub const WITCHS_POTION: &str = "WITCHS_POTION";
+/// `Quests.PRIEST_IN_PERIL`.
+pub const PRIEST_IN_PERIL: &str = "PRIEST_IN_PERIL";
+/// MonkOfZamorakNPC's `GOLDEN_KEY` (`new Item(2944, 1)`).
+pub const GOLDEN_KEY: i32 = 2944;
 /// `DarkWizardNPC.SPELLS`, by the position of the NPC's id in `ID`.
 pub const DARK_WIZARD_SPELLS: [[i32; 2]; 2] = [[6, 7], [4, 2]];
 
@@ -90,6 +94,31 @@ pub fn finalize_death<H: Host + ?Sized>(
             }
             Ok(())
         }
+        Some(Class::TempleGuardian) => {
+            h.base_finalize_death(npc, killer)?;
+            // `(Player) killer`, then getQuest(...).getStage(p) with no null
+            // checks.
+            let p = cast_player(h, killer)?;
+            if !h.get_quest(p, PRIEST_IN_PERIL)? {
+                return Err(Error::Null);
+            }
+            if h.quest_stage(p, PRIEST_IN_PERIL)? == 11 {
+                h.quest_set_stage(p, PRIEST_IN_PERIL, 12)?;
+            }
+            Ok(())
+        }
+        Some(Class::MonkOfZamorak) => {
+            h.base_finalize_death(npc, killer)?;
+            let p = cast_player(h, killer)?;
+            if !h.get_quest(p, PRIEST_IN_PERIL)? {
+                return Err(Error::Null);
+            }
+            if h.quest_started(p, PRIEST_IN_PERIL)? {
+                let location = h.location(npc)?;
+                h.ground_item(GOLDEN_KEY, 1, location, p)?;
+            }
+            Ok(())
+        }
         Some(Class::HighwayMan) => {
             h.base_finalize_death(npc, killer)?;
             if h.id(npc)? == 180
@@ -110,6 +139,16 @@ pub fn finalize_death<H: Host + ?Sized>(
         }
         _ => h.base_finalize_death(npc, killer),
     }
+}
+
+/// `(Player) killer` dereferenced: a null killer throws on the first member
+/// call, any other entity on the cast.
+fn cast_player<'a, H: Host + ?Sized>(h: &H, killer: Option<&'a H::Npc>) -> Result<&'a H::Npc> {
+    let killer = killer.ok_or(Error::Null)?;
+    if h.kind(killer) != Kind::Player {
+        return Err(Error::Cast);
+    }
+    Ok(killer)
 }
 
 /// `if (<first> && !getDiary(FALADOR).isComplete(level, task))

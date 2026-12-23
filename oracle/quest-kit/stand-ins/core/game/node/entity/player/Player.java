@@ -7,6 +7,7 @@
 // recorded Entity calls are the content kit's Player's (getBank the active bank, getBankPrimary, getBankSecondary;
 // sendChat, animate, graphics, visualize, getAnimator). lock(ticks) is recorded as "lock" (Sedridor's teleport
 // of the lost package). getAttribute(key), Entity's one-argument form, records as getAttribute(key, fail) does.
+// getImpactHandler is the content kit's ImpactHandler (PriestInPerilOptionPlugin).
 package core.game.node.entity.player;
 import oracle.Rec;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -63,6 +64,8 @@ public class Player extends core.game.node.entity.Entity {
  public SavedData getSavedData(){return savedData;}
  public IronmanManager getIronmanManager(){return ironman;}
  public core.game.node.entity.impl.Properties getProperties(){return properties;}
+ /** getImpactHandler(): unrecorded, the recorded handleImpact is the kit's ImpactHandler's. */
+ public core.game.node.entity.combat.ImpactHandler getImpactHandler(){return new core.game.node.entity.combat.ImpactHandler(oid);}
  public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager(){return diaries;}
  /** {@code getDetails().getRights() != Rights.REGULAR_PLAYER}: the world's {@code staff}. */
  public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}
@@ -84,6 +87,16 @@ public class Player extends core.game.node.entity.Entity {
  @Override public void dispatch(Event e){Rec.emit("event",oid,oracle.Describe.event(e));super.dispatch(e);}
  @Override public void hook(Class<?> event,EventHook hook){Rec.emit("hook",oid,event.getSimpleName());super.hook(event,hook);}
  @Override public void unhook(EventHook hook){Rec.emit("unhook",oid);super.unhook(hook);}
+ /** player.getGameAttributes(): the GameAttributes object over the same attributes, its calls recorded under their
+  * own names ("gameAttribute", "gameSetAttribute", "gameRemoveAttribute"; Entity's removeAttribute also dispatches an
+  * event). A "/save:" key is stored and read without its prefix, as GameAttributes does. */
+ public final class GameAttributes {
+  @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("gameAttribute",oid,key);Object v=attributes.get(key.replace("/save:",""));return v==null?fail:(T)v;}
+  public void setAttribute(String key,Object value){Rec.emit("gameSetAttribute",oid,key,oracle.Describe.value(value));attributes.put(key.startsWith("/save:")?key.substring(6):key,value);}
+  public void removeAttribute(String key){Rec.emit("gameRemoveAttribute",oid,key);attributes.remove(key);}
+ }
+ private final GameAttributes gameAttributes=new GameAttributes();
+ public GameAttributes getGameAttributes(){return gameAttributes;}
  /** A registered quest of the case known by its constructor values (see getQuestRepository). */
  public static final class Registered extends core.game.node.entity.player.link.quest.Quest {
   public Registered(content.data.Quests quest,int index,int button,int points,int[] configs){super(quest,index,button,points,configs);}

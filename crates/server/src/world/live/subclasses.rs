@@ -649,6 +649,32 @@ impl nc::Host for Classes<'_, '_> {
             })
             .map_err(bind)
     }
+    fn quest_stage(&mut self, player: &P, quest: &str) -> nc::Result<i32> {
+        // quest.getStage(player) over the world's registry (super::quests).
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                let object =
+                    crate::world::quests::repository::get_quest(h, super::quests::ordinal(quest)?)
+                        .ok_or(crate::world::quests::Error::Null)?;
+                crate::world::quests::quest::get_stage(h, object.definition(), me)
+            })
+            .map_err(bind)
+    }
+    fn quest_set_stage(&mut self, player: &P, quest: &str, stage: i32) -> nc::Result<()> {
+        // quest.setStage(player, stage) over the world's registry.
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                let object =
+                    crate::world::quests::repository::get_quest(h, super::quests::ordinal(quest)?)
+                        .ok_or(crate::world::quests::Error::Null)?;
+                crate::world::quests::quest::set_stage(h, object.definition(), me, stage)
+            })
+            .map_err(bind)
+    }
     fn get_diary(&mut self, player: &P, diary: Diary) -> nc::Result<bool> {
         let p = self.player(player)?;
         match diary {

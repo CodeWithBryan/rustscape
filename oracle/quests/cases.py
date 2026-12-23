@@ -25,6 +25,8 @@ def druidic(when='before'):
 
 def deathplateau(when='before'):
     return dict(kind='deathplateau', quest='DEATH_PLATEAU', when=when)
+def priest(when='before'):
+    return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
 
 
 def rune(when='before'):
@@ -66,7 +68,8 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'player_by_name', 'attribute', 'remove_attribute', 'inventory_contains', 'add_experience', 'print_stack_trace',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
-                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'add_item_or_drop']
+                 'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'game_attribute',
+                 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'add_item_or_drop']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -377,7 +380,33 @@ def deathplateau_cases():
                                          op('to_string', quest='DEATH_PLATEAU')]), 0
 
 
+def priest_cases():
+    # PriestInPeril (the unchanged class): the journal draws from the stage argument (switch (stage)), so each case
+    # sets the saved stage and the argument alike, plus arguments with no case and one that differs from the stage;
+    # stage 18 reads the essence still owed from the GameAttributes object (50 when unset, or the case's). The finish
+    # with its reward lines, the attributes removed, the Wolfbane dagger added (or, with no room, dropped where the
+    # player stands), the Prayer experience and the dagger's model; the start and the config.
+    P = 99
+    for stage, argument, attributes, sweep in [
+            (0, 0, None, 0), (10, 10, None, 0), (11, 11, None, 0), (12, 12, None, None), (13, 13, None, 0),
+            (14, 14, None, None), (15, 15, None, 0), (16, 16, None, None), (17, 17, None, 0), (18, 18, None, 0),
+            (18, 18, {'priest-in-peril:rune': 23}, 0), (18, 18, {'priest-in-peril:rune': 0}, None), (100, 100, None, 0),
+            (5, 5, None, None), (19, 19, None, None), (99, 99, None, None), (100, 18, None, None), (18, 100, None, None),
+            (150, 150, None, None)]:
+        yield case([priest(), DORIC], [op('draw_journal', quest='PRIEST_IN_PERIL', stage=argument)],
+                   [player(stages=[(P, stage)], attributes=attributes)]), sweep
+    for room, attributes, sweep in [(True, None, 0), (False, {'priest-in-peril:rune': 0}, 0), (True, {'priest_in_peril:key': True}, None)]:
+        yield case([priest(), DORIC], [op('finish', quest='PRIEST_IN_PERIL'), op('close_reward'),
+                                       op('draw_journal', quest='PRIEST_IN_PERIL', stage=100)],
+                   [player(stages=[(P, 18)], points=3, room=room, attributes=attributes, location=(3423, 9890, 0))]), sweep
+    yield case([priest(), DORIC], [op('finish', quest='PRIEST_IN_PERIL'), op('finish', quest='PRIEST_IN_PERIL')],
+               [player(stages=[(P, 18)])]), None
+    yield case([priest(), DORIC], [op('start', quest='PRIEST_IN_PERIL'), op('draw_journal', quest='PRIEST_IN_PERIL', stage=10),
+                                   op('set_stage', quest='PRIEST_IN_PERIL', stage=13),
+                                   op('get_config', quest='PRIEST_IN_PERIL', stage=13), op('to_string', quest='PRIEST_IN_PERIL')]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, deathplateau_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, deathplateau_cases]:
         yield from group()

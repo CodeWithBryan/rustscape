@@ -1,0 +1,514 @@
+# Priest in Peril (docs/priest-in-peril.md) in the live world. King Roald (KingRoaldDialogue's
+# Priest in Peril option, KingRoaldPIPDialogue) starts the quest (stage 10); the temple door is
+# locked from inside (PriestInPerilOptionPlugin). Killing the temple guardian dog is a fight
+# (TempleGuardianNPC's death moves 11 to 12, checked by the npc-classes corpus), so the scenario
+# sets stage 12 and King Roald sends the player back (13). Drezel (DrezelDialogue) asks for help
+# (14); his cell door is locked. The golden key the Monk of Zamorak drops (MonkOfZamorakNPC,
+# carried here) is swapped at its monument for the iron key (PriestInPerilUseListener); the iron
+# key unlocks the cell (15), Drezel points to the Salve's water, the blessed water (carried: the
+# blessing is the drezel-dialogue corpus's) poured on the coffin traps the vampire (16) and
+# Drezel goes down to the monument (17); the bucket is filled at the well. There (DrezelMonumentDialogue) he asks for fifty rune essence (18) and still
+# needs all 50, and the holy barrier stays shut until the quest is complete.
+quest = "PRIEST_IN_PERIL"
+npc = 648
+at = [3221, 3472, 0]
+character = "pipquest"
+inventory = [[0, 2944, 1], [1, 1925, 1], [2, 2954, 1]]
+holds = [[1925, 1], [2953, 1]]
+
+[[step]]
+press = "talk"
+expect = "Greetings, your Majesty."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, hello there. What do"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am looking for a quest!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A quest you say? Hmm, what an"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Are you aware of the temple"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No, I don't think I know it..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmm, how strange that you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Be a sport and go make sure"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sure."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Sure."
+expect = "Sure. I don't have anything"
+chatbox = 64
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "next"
+expect = "Many thanks adventurer! I"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["King Roald", "Drezel"]
+
+[[step]]
+goto = [3407, 3489, 0]
+
+[[step]]
+scenery = [30707, 3406, 3489, 1]
+message = "This door is securely locked from inside."
+
+[[step]]
+set = 12
+
+[[step]]
+goto = [3221, 3472, 0]
+npc = 648
+
+[[step]]
+press = "talk"
+expect = "Greetings, your Majesty."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, hello there. What do"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You have news of Drezel for"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeah, I spoke to the guys at"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "YOU DID WHAT???"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you mentally deficient???"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Did I make a mistake?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "YES YOU DID!!!!! You need to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "B-but Drezel TOLD me to...!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No, you absolute cretin!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You get back there and do"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Y-yes your Highness."
+chatbox = 64
+
+[[step]]
+stage = 13
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3414, 3489, 2]
+npc = 7690
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh! You do not appear to be"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "My name's"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "That is right! Oh, praise be"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "me up here, Misthalin would"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How is a river a good defence"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, it is a long tale, and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Tell me anyway."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "You're right, we don't."
+expect = "You're right, we don't."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, let's just say if we"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So what do you say"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes."
+expect = "Yes, of course. Any threat to"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, the immediate problem"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "who imprisoned me here were"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "there is a vampire in that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "survived the battle here all"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "and as those fiendish"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "the smell of my blood should"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Maybe I could kill it somehow"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No adventurer, I do not think"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "be extremely powerful to have"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, find the key to your"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "When you have done both of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Depending on the severity of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, well first thing's first;"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 14
+
+[[step]]
+scenery = [3463, 3413, 3487, 1]
+message = "The door is securely locked shut."
+
+[[step]]
+goto = [3418, 9892, 0]
+
+[[step]]
+use = [2944, 0, 3499, 3418, 9894]
+message = "You swap the golden key for the iron key."
+
+[[step]]
+goto = [3414, 3489, 2]
+npc = 7690
+
+[[step]]
+use = [2945, 0, 3463, 3413, 3487]
+message = "You have unlocked the cell door."
+
+[[step]]
+stage = 15
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "The key fitted the lock!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well excellent work"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do you have any idea about"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "well, the water of the salve"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Maybe you should try and get"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3412, 3489, 2]
+
+[[step]]
+use = [2954, 2, 30728, 3410, 3488]
+message = "You pour the blessed water over the coffin..."
+
+[[step]]
+stage = 16
+
+[[step]]
+goto = [3414, 3489, 2]
+npc = 7690
+
+[[step]]
+press = "talk"
+expect = "I poured the blessed water"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Excellent work adventurer! I"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Look for me down there, I"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 17
+
+[[step]]
+goto = [3418, 9892, 0]
+
+[[step]]
+use = [1925, 1, 3485, 3423, 9890]
+message = "You fill the bucket from the well."
+
+[[step]]
+goto = [3440, 9893, 0]
+npc = 7707
+
+[[step]]
+press = "talk"
+expect = "I see you finally made it down here."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Why, what happened?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "From what I can tell, after"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "and have used some kind of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "it will spread along the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What can we do to prevent"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, as you can see, I have"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "here focussing upon it to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "find some kind of way of"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Couldn't you bless the river"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No, that would not work, the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I have only one idea how we"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have heard rumours recently"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Should you be able to collect"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Kind of like a filter? Okay,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, I have no knowledge of"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 18
+
+[[step]]
+press = "talk"
+expect = "How many more essence do I"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I need 50 more."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [3443, 3440, 9886, 1]
+message = "A magic force prevents you from passing through."
+
+[[step]]
+journal = ["Drezel"]

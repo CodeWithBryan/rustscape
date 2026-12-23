@@ -582,8 +582,11 @@ before registration, a node of another kind and a second definition; replay with
 `onUseWithWildcard`, `defineInteraction` (interaction metadata and its scripts), `onDig` and `flagInstant` fail the
 generator loudly (their stand-ins throw): a class that uses them needs the kit extended first. The deprecated
 `on(option, type)` has no registration call yet. Live, a ground item node is refused by name. Option handler plugins
-(`OptionHandler.newInstance` writing into definitions) other than the NPC ones the dialogue kit's `registerOption` and
-`option` actions cover have no shared layer yet.
+(`OptionHandler.newInstance` writing into definitions) have the dialogue kit's `registerOption` and `option` actions
+for NPC definitions and, since Priest in Peril (docs/priest-in-peril.md), the `sceneryOption` action for scenery
+definitions (natively `content::scenery_option_handler` over `SceneryRef`; live, `SceneryPlugin::Content` finds the
+handler in the definition, world/live/ported/priest_in_peril_option_plugin.rs). Item and other definitions have no
+shared layer yet.
 
 ## Two conventions in the tree
 

@@ -8,6 +8,7 @@ use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::quests::{
@@ -342,6 +343,21 @@ impl Host for World {
     fn close_chatbox(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["close_chatbox"]))
     }
+    fn game_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["game_attribute", key, default]))?;
+        Ok(self.acting()["attributes"].get(key).map_or(default, int))
+    }
+    fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+        self.emit(json!(["game_remove_attribute", key]))
+    }
+    fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add_item", id, amount]))?;
+        Ok(self.acting()["room"].as_bool().unwrap_or(true))
+    }
+    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        let at = druidic_ritual::ScriptHost::location(self)?;
+        self.emit(json!(["ground_create", id, amount, at]))
+    }
     fn queue_script(
         &mut self,
         _: Player,
@@ -406,6 +422,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "deathplateau" {
         return Arc::new(DeathPlateau::default());
+    }
+    if spec["kind"] == "priest" {
+        return Arc::new(PriestInPeril::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -648,7 +667,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 13019);
+    assert_eq!(provenance["caseCount"], 16026);
 }
 
 #[test]

@@ -1,10 +1,10 @@
 {
-  "caseCount": 243,
+  "caseCount": 259,
   "constants": {
     "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
     "version": "1.4.28"
   },
-  "fixtureSha256": "ab3b916de32fd6c4de80137bec3e862501cd4eb3a13266716cab7eb753950e8f",
+  "fixtureSha256": "82a3bf7c0f6a8e9e34ef17dcdf1e94b08a1ee1755e77332c244d991b730680b3",
   "format": 1,
   "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
   "jvmFlags": [
@@ -19,14 +19,14 @@
   "kinds": {
     "beacon": 4,
     "beacon:throws": 1,
-    "boot": 198,
-    "handle": 243,
+    "boot": 214,
+    "handle": 348,
     "interact": 153,
     "interact:throws": 3,
-    "player": 208,
+    "player": 225,
     "repaired": 14,
     "script": 144,
-    "talk": 46,
+    "talk": 64,
     "timer": 75,
     "timerAdd": 16,
     "timerAdd:throws": 1,
@@ -34,10 +34,9 @@
     "timerRun": 20
   },
   "kotlinCompiler": "1.8.20",
-  "scope": "Unchanged AFUBeacon (with BeaconState), AFUBeaconListeners, AFURepairClimbHandler, AFUTimer, BeaconTenderDialogue, KingRoaldAFUMiniDialogue and KingRoaldDialogue, with Quests, NailType, DialUtils.splitLines, DialogueConst and Globals.colorize, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. The Player (levels, containers, attributes, varbits, quest repository, dialogue interpreter), NPC (getShownNPC), DialoguePlugin/DialogueFile (their npc, player, options, end, loadFile, addOption and sendChoices bodies), InteractionListener, ContentAPI members (varbits, lock, queueScript, delayScript, stopExecuting, attributes, messages, getOrStartTimer, quest stages, hasRequirement as a declared answer, items), PersistTimer/RSTimer, ForceMovement.run and the three quest files King Roald offers (KingRoaldAFUDialogue, KingRoaldArravDialogue, KingRoaldPIPDialogue: recording stand-ins) are adapters whose answers come from declared case state; they are service inputs, not ports. The driver runs the listeners' registration and handlers, the queued scripts at a given stage, the dialogue plugins' open and the interpreter's handle routing (the END_DIALOGUE close, the loaded file or the plugin with button - 1), and AFUTimer's run, addTime, parse and save. No script scheduling, timer ticking, force movement, varbit transmission, interface or quest content (the All Fired Up quest itself: AllFiredUp, BlazeSharpeyeDialogue, SquireFyreDialogue, KingRoaldAFUDialogue) is established here.",
+  "scope": "Unchanged AFUBeacon (with BeaconState), AFUBeaconListeners, AFURepairClimbHandler, AFUTimer, BeaconTenderDialogue, KingRoaldAFUMiniDialogue, KingRoaldDialogue and KingRoaldPIPDialogue (Priest in Peril's talk with the king), with Quests, NailType, DialUtils.splitLines, DialogueConst and Globals.colorize, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. The Player (levels, containers, attributes, varbits, quest repository, dialogue interpreter), NPC (getShownNPC), DialoguePlugin/DialogueFile (their npc, player, options, end, loadFile, addOption and sendChoices bodies), InteractionListener, ContentAPI members (varbits, lock, queueScript, delayScript, stopExecuting, attributes, messages, getOrStartTimer, quest stages, hasRequirement as a declared answer, items), PersistTimer/RSTimer, ForceMovement.run and the other two quest files King Roald offers (KingRoaldAFUDialogue, KingRoaldArravDialogue: recording stand-ins) are adapters whose answers come from declared case state; they are service inputs, not ports. The driver runs the listeners' registration and handlers, the queued scripts at a given stage, the dialogue plugins' open and the interpreter's handle routing (the END_DIALOGUE close, the loaded file or the plugin with button - 1), and AFUTimer's run, addTime, parse and save. No script scheduling, timer ticking, force movement, varbit transmission, interface or quest content (the All Fired Up quest itself: AllFiredUp, BlazeSharpeyeDialogue, SquireFyreDialogue, KingRoaldAFUDialogue) is established here.",
   "sourceHashAlgorithm": "sha256, CR removed",
   "sources": {
-    "oracle/all-fired-up/adapters/content/region/misthalin/quest/priestinperil/KingRoaldPIPDialogue.kt": "a723ec6f460fe241d44fb126184aee7149dd282144e28d005e1a494a85fb6d0d",
     "oracle/all-fired-up/adapters/content/region/misthalin/varrock/quest/allfiredup/KingRoaldAFUDialogue.kt": "590d32539d3997f497fcf85374854851010a194c4026a2c3807fd4b394245cd0",
     "oracle/all-fired-up/adapters/content/region/misthalin/varrock/quest/shieldofarrav/KingRoaldArravDialogue.kt": "fc2583fa9a13b8637ef7823d39b2de73880763dee35353af84bf8076cb4f9f38",
     "oracle/all-fired-up/adapters/core/api/ContentAPI.kt": "3d72106a66ff70486584c863f363df7264459aa380bd9a1f730e24d21fcf1c60",
@@ -69,8 +68,8 @@
     "oracle/all-fired-up/adapters/core/tools/RandomFunction.java": "17ca2a94e7a9ddab4aa10116314a1e5d1b04a8115f7a8c165b81541c6c14236b",
     "oracle/all-fired-up/adapters/oracle/Oracle.java": "6e84023e33c07239cd1f94eba7352cb14e7d9dd52deccc232707578c59e6c374",
     "oracle/all-fired-up/adapters/oracle/W.java": "c42ce1806feeba33a38eb8d3681f9054a7dd9c8618c2ac75b85d51d21b0f410c",
-    "oracle/all-fired-up/cases.py": "7d93ae76a4fdc3a29b4b353d81d858e897483019726bab960b9f4b3bb41be670",
-    "oracle/all-fired-up/generate.py": "156ac40d82fbe8f370936d15267b836e65a4e41ad773bafd96628b4f8d76a176",
+    "oracle/all-fired-up/cases.py": "635e659c2c28896af6a78b68c72512c83ed0a2a2c634853b75ee475efc054511",
+    "oracle/all-fired-up/generate.py": "2156a834f87d6a08b3492e95b2b25c292440af9399042193c2a54aa01f10fff8",
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
     "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
