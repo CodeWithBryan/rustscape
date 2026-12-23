@@ -73,7 +73,35 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
   "Skipped: player.hook(...)"). The corpus records both calls.
 - The login listener is not installed live: it only adds those hooks (and the original runs login listeners before
   the save is parsed, when the stage still reads 0).
-- `handleMagicDoor` (the companion's magic door body): see the magic door below.
+- `handleMagicDoor` (the companion's magic door body, called from DSMagicDoorPlugin and DragonSlayerPlugin): not
+  ported, with those plugins.
+- Not ported, by class (each is registered by DragonSlayer's `newInstance` in the original; the live world
+  registers none of them, so their options, NPCs and scenery answer as any unported content does: the generic
+  "Nothing interesting happens." of the legacy arrival, or the NPC's plain class):
+  - `DragonSlayerPlugin` (the option handler of Melzar's maze doors, ladders, chest and trapdoor, the coloured key
+    doors, the map pieces' "study", the Dwarven Mine chest (2587), the Lady Lumbridge's repair (planks, nails,
+    hammer: `setDragonSlayerPlanks`, varp 177), Crandor's entrances, climbs, secret door and wall, Elvarg's and
+    Wormbrain's "attack", and their destinations). The rest of the quest's path (stages 20 to 40) goes through it.
+  - `CrandorMapPlugin` (the three pieces joined into the map), `DSMagicDoorPlugin` (the Dwarven Mine's magic door
+    and the four items used on it), `DSListeners.kt`.
+  - `CabinBoyJenkins`, `NedDialogue` with `NedDSDialogue` and `DSNedNPC` (Ned's ship captaincy: hiring him,
+    the voyage). NedDialogue's topics also load Prince Ali Rescue's `NedPARDialogue` and the Lumbridge diary's
+    `NedDiaryDialogue`, both other ports' content: Ned is left for a port that covers all three.
+  - `DragonSlayerCutscene` (the voyage to Crandor and the shipwreck: an activity cutscene with its own region
+    and NPCs).
+  - `ElvargNPC` (Elvarg's combat: her dragonfire, the anti-dragon shield's protection, the death and the head),
+    `MeldarMadNPC` (Melzar the Mad's spells and drops), `MazeDemonNPC`, `MazeGhostNPC`, `MazeSkeletonNPC`,
+    `MazeZombieNPC` and `ZombieRatNPC` (the maze NPCs dropping the coloured keys), `WormbrainNPC` (his map piece
+    drop).
+- Outside the quest's directory, the small content that only checks `Quests.DRAGON_SLAYER`: the rune platebody's
+  equip gate (ItemQuestRequirementListener) and the Lady Lumbridge's gangplank (PortsObjectPlugin, 2593) were
+  already ported (docs/global-items2.md, docs/ships.md), as are the Crandor charter's `requireQuest`
+  (ShipCharter, docs/ships.md) and the south Crandor shooting star site's `hasRequirement` (docs/shooting-stars.md);
+  they read the stage through the quest repository, which now holds the ported DragonSlayer. Duke Horacio's file
+  is ported here. Not ported:
+  `OracleDialogue` (the Oracle on Ice Mountain, the magic door's riddle), `KlarenseDialogue` (selling the Lady
+  Lumbridge), the Wormbrain attack check in PortSarimPlugin and AhabDialogue's `isComplete` line: each is a
+  dialogue or plugin of its own, not only the quest check.
 - DragonSlayerPlugin's Oziach "trade" handler (`option:trade` on 747: the shop at 100, the dialogue's two-argument
   open at 10 to 40, else "I ain't got nothing to sell ye..."): unreachable in the original, as live. Shops'
   InteractionListener `on(IntType.NPC, "trade", "shop")` answers every NPC's Trade option first
