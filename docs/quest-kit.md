@@ -102,7 +102,22 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `rewardXP` is the kit's (`ContentAPI.rewardXP`). These changed the
   provenance (only) of the five earlier quest corpora.
 
-No new kit op was needed: registration happens in the overlay Player.
+- for Priest in Peril (the door, Drezel and the monument): the overlay
+  `NPC.create(id, location)` and `setName` (recorded `npcCreate`,
+  `npcSetName`), `Node.getId`, `Player.getGameAttributes`, ContentAPI's
+  `handleDoor`, the combat pulse's `attack` and `stop` (recorded
+  `combatAttack`, `combatStop`), `Player.getImpactHandler`, an overlay
+  `NPCDefinition.java` (the kit's plus `setName`, recorded `npcDefSetName`)
+  and an overlay `SavedData.java` (plus `getQuestData`). The content kit
+  gained the stand-ins `ImpactHandler` (`handleImpact`), `QuestData`
+  (`talkedDrezel`, `setTalkedDrezel`) and a compile-only Nature Spirit
+  `NSDrezelDialogue` (its construction throws), and the `sceneryOption` op:
+  the handler a scenery definition holds under `option:<name>`, run on a
+  scenery at a location (natively `content::scenery_option_handler` over
+  `SceneryRef`). These changed the provenance (only) of the earlier quest
+  corpora.
+
+No new kit op was needed for the earlier ports: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
 `quest_kit`) runs the native quest framework over the recording host with the
 same recorded names: the registry built from the case, the repository kept in
@@ -162,7 +177,21 @@ port, `cauldron-of-thunder-listener`, 32 cases): docs/druidic-ritual.md.
 Herblore lesson and cleans a herb after it. The quest's close event queues a
 script; the quest host's `queue_script` (docs/quests.md) carries it.
 
-## 8. Prince Ali Rescue
+## 8. Priest in Peril
+
+`DoorPerilDialogue` with `PriestInPerilOptionPlugin` (`door-peril-dialogue`,
+948 cases), `DrezelDialogue` (`drezel-dialogue`, 479) and
+`DrezelMonumentDialogue` (`drezel-monument-dialogue`, 820) over the overlay,
+`PriestInPerilUseListener` (`priest-in-peril-use-listener`, 167),
+`PriestInPeril` in the quests corpus, `KingRoaldPIPDialogue` in the
+all-fired-up corpus and the two NPC classes in npc-classes:
+docs/priest-in-peril.md. `PriestInPerilOptionPlugin` is the first ported
+scenery option handler plugin: live, its handler sits in the scenery
+definitions and the scenery InteractPlugin reaches it through
+`SceneryPlugin::Content`. `live_quests/priest_in_peril.toml` plays from King
+Roald to the essence count (the dog fight is `set`).
+
+## 9. Prince Ali Rescue
 
 `HassanDialogue`, `LeelaDialogue` and `JoeGuardDialogue` (`hassan-dialogue`,
 369 cases; `leela-dialogue`, 725; `joe-guard-dialogue`, 291) over the overlay,
@@ -186,12 +215,14 @@ The free toll comes after that.
   Mysteries' three: `rune-mysteries`, `sedridor-dialogue`,
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
-  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Prince
+  `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Priest in
+  Peril's `door-peril-dialogue`, `drezel-dialogue`, `drezel-monument-dialogue`
+  and `priest-in-peril-use-listener`, docs/priest-in-peril.md; Prince
   Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
   docs/prince-ali-rescue.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,prince_ali_rescue,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,prince_ali_rescue,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

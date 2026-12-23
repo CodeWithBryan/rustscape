@@ -30,6 +30,7 @@ use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
+use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::interfaces;
@@ -42,13 +43,17 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 5] = [
+pub const PORTED: [(&str, MakeQuest); 6] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
+    (
+        priest_in_peril::CLASS,
+        || Arc::new(PriestInPeril::default()),
+    ),
     (prince_ali_rescue::CLASS, || {
         Arc::new(PrinceAliRescue::default())
     }),
@@ -483,6 +488,21 @@ impl quests::Host for QuestHost<'_> {
         let value = if amount > 0 { amount } else { zoom };
         self.item_zoom(player, item, value, interface, child)
     }
+    fn game_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .integer(key, default)
+            .map_err(|_| Error::Cast)
+    }
+    fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        // GameAttributes.removeAttribute: no AttributeRemoveEvent.
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().remove(key);
+        Ok(())
+    }
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // Container.add(item): add(item, true, -1).
         let p = self.p(player)?;
@@ -511,6 +531,16 @@ impl quests::Host for QuestHost<'_> {
         let why = format!(
             "not ported in the live world: GroundItemManager.create({id} x{amount}, player) \
              from a quest class (a full inventory)"
+        );
+        self.inner.log_line(format!("Refused: {why}"));
+        Err(Error::Binding(why))
+    }
+    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        // The quest host holds the world's Inner only; the ground item
+        // manager is the walk state's.
+        let why = format!(
+            "not ported in the live world: GroundItemManager.create({id} x{amount}, location, \
+             player) from a quest class (a full inventory)"
         );
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))

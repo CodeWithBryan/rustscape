@@ -560,6 +560,17 @@ pub trait Host {
     /// `GroundItemManager.create(new Item(id, amount), player)`: the item
     /// dropped for the player where they stand.
     fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// `player.getGameAttributes().getAttribute(key, default)` with an
+    /// Integer default (no AttributeRemoveEvent path: the GameAttributes
+    /// object itself).
+    fn game_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32>;
+    /// `player.getGameAttributes().removeAttribute(key)`: the attribute and
+    /// its saved mark removed, without Entity's AttributeRemoveEvent.
+    fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
+    /// player)`: the item made, the location read, the item dropped there
+    /// for the player.
+    fn ground_create_here(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// ContentAPI `queueScript(player, delay, strength, persist) { ... }`:
     /// the script is queued on the player's ScriptProcessor and run later by
     /// the host (its body is the quest's, [`Queued`]).

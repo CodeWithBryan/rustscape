@@ -190,6 +190,10 @@ pub enum Class {
     DarkWizard,
     /// `content.global.skill.slayer.InfernalMageNPC`.
     InfernalMage,
+    /// `content.region.misthalin.quest.priestinperil.TempleGuardianNPC`.
+    TempleGuardian,
+    /// `content.region.misthalin.quest.priestinperil.MonkOfZamorakNPC`.
+    MonkOfZamorak,
 }
 
 /// `getIds()` of each class.
@@ -237,10 +241,14 @@ pub mod ids {
     pub const DARK_WIZARD: [i32; 2] = [172, 174];
     /// `Tasks.INFERNAL_MAGES.getNpcs()` (InfernalMageNPC's ids).
     pub const INFERNAL_MAGE: [i32; 5] = [1643, 1644, 1645, 1646, 1647];
+    /// `TempleGuardianNPC.ID`.
+    pub const TEMPLE_GUARDIAN: [i32; 1] = [7711];
+    /// `MonkOfZamorakNPC.ID`.
+    pub const MONK_OF_ZAMORAK: [i32; 1] = [1046];
 }
 
 impl Class {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -252,6 +260,8 @@ impl Class {
         Self::IceGiant,
         Self::DarkWizard,
         Self::InfernalMage,
+        Self::TempleGuardian,
+        Self::MonkOfZamorak,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -267,6 +277,10 @@ impl Class {
             Self::IceGiant => "content.global.handlers.npc.IceGiantNPC",
             Self::DarkWizard => "content.global.handlers.npc.DarkWizardNPC",
             Self::InfernalMage => "content.global.skill.slayer.InfernalMageNPC",
+            Self::TempleGuardian => {
+                "content.region.misthalin.quest.priestinperil.TempleGuardianNPC"
+            }
+            Self::MonkOfZamorak => "content.region.misthalin.quest.priestinperil.MonkOfZamorakNPC",
         }
     }
     pub fn named(name: &str) -> Option<Self> {
@@ -286,6 +300,8 @@ impl Class {
             Self::IceGiant => &ids::ICE_GIANT,
             Self::DarkWizard => &ids::DARK_WIZARD,
             Self::InfernalMage => &ids::INFERNAL_MAGE,
+            Self::TempleGuardian => &ids::TEMPLE_GUARDIAN,
+            Self::MonkOfZamorak => &ids::MONK_OF_ZAMORAK,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).
@@ -543,6 +559,10 @@ pub trait Host: Factory<Class = Class> {
     fn get_quest(&mut self, player: &Self::Npc, quest: &str) -> Result<bool>;
     /// `quest.isStarted(player)`.
     fn quest_started(&mut self, player: &Self::Npc, quest: &str) -> Result<bool>;
+    /// `quest.getStage(player)`.
+    fn quest_stage(&mut self, player: &Self::Npc, quest: &str) -> Result<i32>;
+    /// `quest.setStage(player, stage)`.
+    fn quest_set_stage(&mut self, player: &Self::Npc, quest: &str, stage: i32) -> Result<()>;
     /// `getAchievementDiaryManager().getDiary(type)`: `false` for null.
     fn get_diary(&mut self, player: &Self::Npc, diary: Diary) -> Result<bool>;
     /// `diary.isComplete(level, task)`.

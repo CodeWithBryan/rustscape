@@ -589,6 +589,13 @@ impl Model {
         self.comps.push(Comp { id, close: None });
         self.comps.len() - 1
     }
+    /// Adds an NPC to the scenario's list without recording (the quest
+    /// kit's `NPC.create`, recorded by its caller); its oid.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn add_npc(&mut self, id: i32) -> usize {
+        self.npcs.push(Npc { id });
+        self.npcs.len() - 1
+    }
     /// Stores an attribute without recording (the quest kit: a "/save:"
     /// key stored without its prefix, as GameAttributes does).
     #[allow(dead_code)] // only the content tests call it
@@ -1178,6 +1185,15 @@ impl d::Host for Model {
     }
     fn npc_name(&mut self, id: i32) -> Result<Option<Text>> {
         self.emit("npcDef", vec![json!(id)])?;
+        // A name content set on the definition (the quest kit's
+        // NPCDefinition.setName, oracle/content-kit/hosts.rs).
+        if let Some(name) = self
+            .kit
+            .get(&format!("npcDefName:{id}"))
+            .and_then(J::as_str)
+        {
+            return Ok(Some(name.encode_utf16().collect()));
+        }
         Ok(Some(format!("Npc {id}").encode_utf16().collect()))
     }
     fn item_definition(&mut self, id: i32) -> Result<i32> {
@@ -1360,7 +1376,14 @@ impl dsl::Host for Model {
         )
     }
     fn inventory_amount(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
-        self.emit("invAmount", vec![json!(0), json!(item)])?;
+        // A static Item constant (built by a class initialiser) records its
+        // ref as the original's unrecorded Item does: -1.
+        let reference = if *item >= CONSTANT {
+            json!(-1)
+        } else {
+            json!(item)
+        };
+        self.emit("invAmount", vec![json!(0), reference])?;
         let id = self.item(*item).id;
         // The content kit's Container keeps the inventory's live items
         // (oracle/content-kit/hosts.rs, "everyday:inventory"); the dialogue-dsl

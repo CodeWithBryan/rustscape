@@ -79,14 +79,47 @@ public class Container {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
         return oracle.Support.room();
     }
-    // add(item) (PrinceAliRescue's reward) is recorded and answered by the case's "room" too; containsItem is the
-    // original body.
+    // add(item): add(item, true, -1) (PriestInPeril's and PrinceAliRescue's rewards), answered by the case's "room";
+    // nothing is dropped. containsItem is the original body.
     public boolean add(core.game.node.item.Item item) {
         oracle.Support.emit("inventory_add_item", item.getId(), item.getAmount());
         return oracle.Support.room();
     }
     public boolean containsItem(core.game.node.item.Item item) {
         return contains(item.getId(), item.getAmount());
+    }
+}
+'''
+
+ADAPTERS['core/game/node/entity/impl/GameAttributes.java'] = '''package core.game.node.entity.impl;
+// The GameAttributes object (player.getGameAttributes()): its reads and removals are recorded under their own names
+// (Entity's removeAttribute also dispatches an event; this one does not) and answered from the case's attributes. A
+// whole number of the case is an Integer, as the original stores one.
+public class GameAttributes {
+    @SuppressWarnings("unchecked")
+    public <T> T getAttribute(String key, T fail) {
+        oracle.Support.emit("game_attribute", key, fail);
+        Object v = oracle.Support.attribute(key, fail);
+        if (v instanceof Long) v = ((Long) v).intValue();
+        return (T) v;
+    }
+    public void removeAttribute(String key) { oracle.Support.emit("game_remove_attribute", key); }
+}
+'''
+
+ADAPTERS['core/game/node/item/GroundItemManager.java'] = '''package core.game.node.item;
+import core.game.node.entity.player.Player;
+import core.game.world.map.Location;
+// create(item, player) (PrinceAliRescue) is recorded with the item; create(item, location, player) (PriestInPeril)
+// with the item, the location and nothing else (the player is the case's). The ground item itself is not modelled.
+public class GroundItemManager {
+    public static Object create(Item item, Player player) {
+        oracle.Support.emit("ground_create", item.getId(), item.getAmount());
+        return null;
+    }
+    public static Object create(Item item, Location location, Player player) {
+        oracle.Support.emit("ground_create", item.getId(), item.getAmount(), java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
+        return null;
     }
 }
 '''
@@ -153,7 +186,9 @@ public class Player extends core.game.node.entity.Entity {
     private final InterfaceManager interfaceManager = new InterfaceManager();
     private final Skills skills = new Skills();
     private final Container inventory = new Container();
+    private final core.game.node.entity.impl.GameAttributes gameAttributes = new core.game.node.entity.impl.GameAttributes();
     public Player(String name) { this.name = name; }
+    public core.game.node.entity.impl.GameAttributes getGameAttributes() { return gameAttributes; }
     public QuestRepository getQuestRepository() { return questRepository; }
     public PacketDispatch getPacketDispatch() { return packetDispatch; }
     public InterfaceManager getInterfaceManager() { return interfaceManager; }
@@ -188,16 +223,6 @@ public class NPC extends core.game.node.entity.Entity {
         return new NPC(id);
     }
     public int getId() { return id; }
-}
-'''
-
-ADAPTERS['core/game/node/item/GroundItemManager.java'] = '''package core.game.node.item;
-// create(item, player) is recorded with the item (the ground item itself is not modelled).
-public class GroundItemManager {
-    public static Object create(Item item, core.game.node.entity.player.Player player) {
-        oracle.Support.emit("ground_create", item.getId(), item.getAmount());
-        return null;
-    }
 }
 '''
 
