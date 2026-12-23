@@ -7,6 +7,10 @@ the anti-dragon shield. Ported in parts; this document says exactly which.
 | --- | --- | --- |
 | `DragonSlayer` (`content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt`) | `world/content/varrock/dragon_slayer.rs` | `quests` (docs/quests.md) |
 | `GuildmasterDialogue` (198) | `world/content/varrock/guildmaster_dialogue.rs` | `guildmaster-dialogue` |
+| `OziachDialogue` (747) | `world/content/varrock/oziach_dialogue.rs` | `oziach-dialogue` |
+| `WormbrainDialogue` (745) | `world/content/varrock/wormbrain_dialogue.rs` | `wormbrain-dialogue` |
+| `DSChestDialogue` (dialogue 3802875) | `world/content/varrock/dschest_dialogue.rs` | `dschest-dialogue` |
+| `DukeHoracioDSDialogue` (Duke Horacio's file) | `world/content/lumbridge/duke_horacio_dialogue.rs` | `rune-mysteries` (docs/rune-mysteries.md) |
 
 ## What is ported
 
@@ -29,6 +33,34 @@ the anti-dragon shield. Ported in parts; this document says exactly which.
   failed reads the unset `quest` field: a NullPointerException, kept. It is registered by DragonSlayer's
   `newInstance` (`DEFINED_BY`), live.
 
+- `OziachDialogue` (747, west of Edgeville): `open` debugs the stage (`player.debug`), then before the quest (and
+  at any stage no branch names) the fair day and its two options; at 10 the platebody asked about and the quest
+  set (`setStage(15)`) or the coward's answer; at 15 "Um... no."; at 20 and 30 the question then the end; at 40
+  "Nope, not yet." without Elvarg's head (11279), else the story, then every head removed
+  (`getAmount(ELVARG_HEAD)`, `remove(new Item(11279, heads))`) and, when the remove succeeds and the quest is not
+  complete, `finish`; at 100 the shop (`NPC.openShop`), the topics, and with the draconic visage (11286) in the
+  inventory the dragonfire shield (11283) forged for 1,250,000 coins and the anti-dragon shield (the visage, the
+  coins and the shield checked in that order). Opened with a second argument (`open(747, npc, true)`, the
+  Trade option's call in DragonSlayerPlugin) it refuses to sell at 15 to 40 and asks about the platebody at 10.
+  Registered by DragonSlayer's `newInstance` (`DEFINED_BY`), live.
+
+- `DukeHoracioDSDialogue` (the file Duke Horacio, 741, loads while Dragon Slayer is under way or done without the
+  shield): from stage 20 to 99 without the anti-dragon shield (1540) in the inventory, the bank or the equipment,
+  the story and the shield handed over (dropped for the player when the inventory is full); at 20 with it the
+  warning; at 100 without it the shield again; at any other stage the file abandons itself. It replaces the
+  refusal Rune Mysteries' port had for it.
+
+- `WormbrainDialogue` (745, Port Sarim's jail): "Whut you want?", then at stage 20 without his map piece (1536) in
+  the inventory or the bank the piece bought for 10,000 coins (`COINS`, a static Item: `containsItem` then
+  `remove`; the piece added or dropped, the item message, `Discord.sendToOpenRSC`: a named skip live, as the
+  hooks are), or "You don't have enough coins in order to do that."; the two topics otherwise. Stage 20's case
+  has no `break`: after its branch the default's `defaultDial` runs too, and with the piece held `defaultDial`
+  runs twice (the options, then the first option's answer to the same button), as the original does. Its own
+  `Host` is the Discord call. Registered by DragonSlayer's `newInstance`, live.
+- `DSChestDialogue` (3802875): the Dwarven Mine chest's inscription (four pages), the magic piece (1537) shown and
+  added or dropped. Registered live, but its only opener is DragonSlayerPlugin's chest (2587), not ported: live
+  nothing opens it.
+
 Quest calls go through the quest framework (the Guildmaster's through Rune Mysteries' shared `rune_quest`, with
 `QuestCall::RepositoryPoints` for `getPoints()`). The journal's bank reads are `quests::Host::bank_contains`, its saved
 attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest data, player/saved_data).
@@ -42,6 +74,12 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
 - The login listener is not installed live: it only adds those hooks (and the original runs login listeners before
   the save is parsed, when the stage still reads 0).
 - `handleMagicDoor` (the companion's magic door body): see the magic door below.
+- DragonSlayerPlugin's Oziach "trade" handler (`option:trade` on 747: the shop at 100, the dialogue's two-argument
+  open at 10 to 40, else "I ain't got nothing to sell ye..."): unreachable in the original, as live. Shops'
+  InteractionListener `on(IntType.NPC, "trade", "shop")` answers every NPC's Trade option first
+  (PacketProcessor runs InteractionListeners before PluginInteractionManager, and a listener with a method always
+  claims the click), and Oziach has a shop (171, "Oziach's Armour"): Trade opens the shop for anyone, at any stage.
+  The rune platebody is gated only by wearing it (ItemQuestRequirementListener, docs/global-items2.md).
 
 ## The corpora
 
@@ -58,12 +96,36 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
   an unregistered quest, and failure sweeps. The overlay leaves out of a case the components a quest class's
   static fields make (DragonSlayer's `MAP_COMPONENT`): the JVM makes them once a run, in whichever case first
   touches the class.
+- `wormbrain-dialogue` (`cargo xtask wormbrain-dialogue-oracle --check`,
+  `suite::content_dialogues::varrock::wormbrain_dialogue`): 269 cases (17 designed, 252 failure cases). The topics
+  at 0 and 100, and at 20 the piece held or banked, the price refused, the piece bought (added or dropped) and too
+  few coins.
+- `dschest-dialogue` (`cargo xtask dschest-dialogue-oracle --check`,
+  `suite::content_dialogues::varrock::dschest_dialogue`): 138 cases (8 designed, 130 failure cases). Every page,
+  the piece added or dropped.
+- `rune-mysteries` (docs/rune-mysteries.md): Duke Horacio's corpus, which talks through `DukeHoracioDSDialogue`
+  at each of its branches (1,131 cases).
+- `oziach-dialogue` (`cargo xtask oziach-dialogue-oracle --check`, replayed by
+  `suite::content_dialogues::varrock::oziach_dialogue`): 1,160 cases (42 designed, 1,118 failure cases, 3,546
+  actions), the same build as the Guildmaster's with OziachDialogue. The cases: every stage by Talk-to and by the
+  two-argument open, the quest given and refused, the heads taken and the finish (reward screen, experience,
+  unhooks), the shop, the visage and each outcome of the forge, an unregistered quest, and failure sweeps.
+- The explorer (`RS09_EXPLORE=guildmaster-dialogue,oziach-dialogue,wormbrain-dialogue`, one file each in
+  crates/headless/explore) talks to the three live.
+- The live_world scenario `live_quests/dragon_slayer.toml` (`RS09_LIVE_SCENARIOS=dragon_slayer`): the ported
+  stages end to end (below).
 - The explorer (`RS09_EXPLORE=guildmaster-dialogue`, crates/headless/explore/guildmaster-dialogue.toml) talks to
   the Guildmaster at each stage live.
 
 ## Rules for changes
 
 - Run `suite::quests::` and `cargo xtask quests-oracle --check` (JDK 11). Preserve the quests corpus's 12,159 cases.
+- For the Duke's file, run `cargo xtask rune-mysteries-oracle --check` and
+  `suite::content_dialogues::lumbridge::duke_horacio_dialogue` (docs/rune-mysteries.md's rules).
+- For Wormbrain and the chest, run `cargo xtask wormbrain-dialogue-oracle --check`,
+  `cargo xtask dschest-dialogue-oracle --check` and their replays, and preserve their 269 and 138 cases.
+- For Oziach, run `cargo xtask oziach-dialogue-oracle --check` and
+  `suite::content_dialogues::varrock::oziach_dialogue`, and preserve its 1,160 cases.
 - For the Guildmaster, run `cargo xtask guildmaster-dialogue-oracle --check` and
   `suite::content_dialogues::varrock::guildmaster_dialogue`, and preserve its 646 cases; for the quest kit overlay
   or the recording host's `quest_kit`, the rules of docs/quest-kit.md.

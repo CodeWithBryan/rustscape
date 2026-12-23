@@ -136,7 +136,7 @@ ports.
 
 Three dialogues (Duke Horacio, Sedridor, Aubury), each its own port with its
 own corpus (`rune-mysteries`, `sedridor-dialogue`, `aubury-dialogue-plugin`;
-901, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
+1,131, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
 corpus. None of the three classes is scanned: each module names the scanned
 class that defines it (`DEFINED_BY`, docs/content-porting.md). The scenario
 `live_quests/rune_mysteries.toml` plays the quest end to end with `goto`
@@ -168,8 +168,12 @@ script; the quest host's `queue_script` (docs/quests.md) carries it.
 `DragonSlayer` in the quests corpus (docs/dragon-slayer.md). The overlay gained
 ClassScanner's `definePlugins` (the original body), SavedData's QuestData,
 PacketDispatch's `sendSceneryAnimation`, `core.api.Event`, Node's `getId` and
-`getName`, the case's quest points (`questPoints`), and leaves a quest class's
-static components out of the case. The recording host records `definePlugin`
+`getName`, the case's quest points (`questPoints`), and initialises the case's quest classes when the
+Player is made, leaving the components their static fields make out of the
+case (the JVM makes them once a run, in whichever case first touches the
+class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
+(`wormbrain-dialogue`, 269) and the Dwarven Mine chest (`dschest-dialogue`,
+138) use the same build. The recording host records `definePlugin`
 at a case's first use only, keeps a quest whose registration failed
 unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 
@@ -183,7 +187,8 @@ unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
   `aubury-dialogue-plugin`, docs/rune-mysteries.md; Wolf Whistle's
   `pikkupstix-dialogue`, docs/wolf-whistle.md; Druidic Ritual's
   `kaqemeex-dialogue` and `sanfew-dialogue`, docs/druidic-ritual.md; Dragon
-  Slayer's `guildmaster-dialogue`, docs/dragon-slayer.md), the kit
+  Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
+  `dschest-dialogue`, docs/dragon-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
   (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world

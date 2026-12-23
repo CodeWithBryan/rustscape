@@ -38,6 +38,7 @@ mod tanners;
 mod tool_leprechaun_dialogue;
 mod tutors;
 mod wizard_korvak_dialogue;
+mod wormbrain_dialogue;
 mod zamorak_mage_dialogue;
 
 fn bind(e: impl std::fmt::Debug) -> Error {

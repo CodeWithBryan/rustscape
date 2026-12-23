@@ -1997,4 +1997,12 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
 }
 
+impl content::varrock::wormbrain_dialogue::Host for Model {
+    /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
+    /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
+    fn discord_send_to_open_rsc(&mut self, _: &NodeHandle, message: &str) -> Result<()> {
+        self.emit("discordOpenRSC", vec![json!("Player0"), json!(message)])
+    }
+}
+
 // content-scaffold: recording hosts
