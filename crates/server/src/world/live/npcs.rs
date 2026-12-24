@@ -647,12 +647,20 @@ impl Render<'_> {
 impl npc_render::Context for Render<'_> {
     fn hidden(
         &mut self,
-        _: &player_render::Handle,
+        viewer: &player_render::Handle,
         npc: &npc_render::Handle,
     ) -> npc_render::Result<bool> {
+        let node = self.node_of(npc).ok_or(player_render::Error::Null)?;
+        // LadyKeliNPC overrides isHidden(player) (super::items::prince_ali_rescue).
+        if let Some(p) = self.live.inner.by_render(viewer)
+            && let Some(hidden) = self.live.keli_hidden(&p, node)
+        {
+            return hidden.map_err(|e| {
+                player_render::Error::Binding(format!("LadyKeliNPC.isHidden: {e:?}"))
+            });
+        }
         // NPC.isHidden(player) = isInvisible(): inactive, respawning, or
         // the entity's invisible flag.
-        let node = self.node_of(npc).ok_or(player_render::Error::Null)?;
         let ticks = self.live.inner.ticks;
         let row = self
             .live

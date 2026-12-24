@@ -25,6 +25,7 @@ use super::{
     inner::{Inner, SkillsContext, placeholder_skills},
 };
 use crate::player::persisted::quests::Repository;
+use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
@@ -33,6 +34,7 @@ use crate::world::content::lumbridge::{
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
+use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -43,7 +45,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 6] = [
+pub const PORTED: [(&str, MakeQuest); 8] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -55,6 +57,10 @@ pub const PORTED: [(&str, MakeQuest); 6] = [
         priest_in_peril::CLASS,
         || Arc::new(PriestInPeril::default()),
     ),
+    (prince_ali_rescue::CLASS, || {
+        Arc::new(PrinceAliRescue::default())
+    }),
+    (dragon_slayer::CLASS, || Arc::new(DragonSlayer::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -466,6 +472,26 @@ impl quests::Host for QuestHost<'_> {
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))
     }
+    fn define_plugin(&mut self, _: &str) -> Result<()> {
+        // ClassScanner.definePlugin of a quest class's newInstance: the live
+        // world registers the defined classes it ports when the class scan
+        // reaches the quest (`content::DEFINED_BY`, `Live::install_ported`;
+        // the others stay unregistered, as every unported plugin is).
+        Ok(())
+    }
+    fn item_zoom_amount(
+        &mut self,
+        player: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        // DisplayModel's ITEM value: the amount when above 0, else the zoom.
+        let value = if amount > 0 { amount } else { zoom };
+        self.item_zoom(player, item, value, interface, child)
+    }
     fn game_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
         let p = self.p(player)?;
         self.inner
@@ -502,6 +528,16 @@ impl quests::Host for QuestHost<'_> {
             .map_err(binding)?;
         inner.drain(&p);
         Ok(added)
+    }
+    fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        // The quest host holds the world's Inner only; the ground item
+        // manager is the walk state's.
+        let why = format!(
+            "not ported in the live world: GroundItemManager.create({id} x{amount}, player) \
+             from a quest class (a full inventory)"
+        );
+        self.inner.log_line(format!("Refused: {why}"));
+        Err(Error::Binding(why))
     }
     fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         // The quest host holds the world's Inner only; the ground item
@@ -573,24 +609,56 @@ impl quests::Host for QuestHost<'_> {
             .equipment()
             .contains(id, amount))
     }
-    /// LostCity's `DramenTreeHook` (super::events::LiveHook::DramenTree).
-    fn hook(&mut self, player: Player, hook: quests::Hook) -> Result<()> {
+    fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool> {
         let p = self.p(player)?;
+        self.inner
+            .with_profile(&p, |profile| {
+                profile
+                    .saved
+                    .quest
+                    .dragon_slayer_attribute(crate::player::saved_data::QuestName::Literal(name))
+            })
+            .map_err(binding)
+    }
+    /// LostCity's `DramenTreeHook` (super::events::LiveHook::DramenTree).
+    /// DragonSlayer's hooks only post a Discord alert
+    /// (`Discord.sendToOpenRSC`, which returns at once while
+    /// `DISCORD_OPENRSC_HOOK` is empty, the default) and unhook themselves.
+    /// The live world has no Discord integration, so a hook would never do
+    /// anything: adding and removing one is a named skip, logged.
+    fn hook(&mut self, player: Player, hook: quests::Hook) -> Result<()> {
         match hook {
-            quests::Hook::DramenTree => self.inner.hook_entity(
-                p.node(),
-                crate::world::entity_events::EventClass::Interaction,
-                super::events::LiveHook::DramenTree,
-            ),
+            quests::Hook::DramenTree => {
+                let p = self.p(player)?;
+                self.inner.hook_entity(
+                    p.node(),
+                    crate::world::entity_events::EventClass::Interaction,
+                    super::events::LiveHook::DramenTree,
+                )
+            }
+            quests::Hook::SpellCast | quests::Hook::PickedUp => {
+                self.inner.log_line(format!(
+                    "Skipped: player.hook({}, {}) (a Discord alert; no Discord integration)",
+                    hook.event(),
+                    hook.class()
+                ));
+            }
         }
         Ok(())
     }
     fn unhook(&mut self, player: Player, hook: quests::Hook) -> Result<()> {
-        let p = self.p(player)?;
         match hook {
-            quests::Hook::DramenTree => self
-                .inner
-                .unhook_entity(p.node(), &super::events::LiveHook::DramenTree),
+            quests::Hook::DramenTree => {
+                let p = self.p(player)?;
+                self.inner
+                    .unhook_entity(p.node(), &super::events::LiveHook::DramenTree)
+            }
+            quests::Hook::SpellCast | quests::Hook::PickedUp => {
+                self.inner.log_line(format!(
+                    "Skipped: player.unhook({}) (a Discord alert; no Discord integration)",
+                    hook.class()
+                ));
+            }
         }
         Ok(())
     }

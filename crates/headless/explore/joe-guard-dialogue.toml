@@ -1,0 +1,20 @@
+# Joe (JoeGuardDialogue, docs/prince-ali-rescue.md), Lady Keli's door guard. The dialogue reads
+# Prince Ali Rescue's stage (quest index 24): the greeting, the beers at stage 40 (three beers, 1917,
+# held or not) and after the rescue.
+[[target]]
+npc = 916
+label = "not started"
+reach = ["Hi, I'm Joe, door guard for Lady Keli."]
+
+[[target]]
+npc = 916
+label = "stage 40, three beers"
+quests = [[24, 40]]
+inventory = [[0, 1917, 1], [1, 1917, 1], [2, 1917, 1]]
+reach = ["I have some beer here, fancy one?", "Ah, that would be lovely, just one now,"]
+
+[[target]]
+npc = 916
+label = "complete"
+quests = [[24, 100]]
+reach = ["Halt! Who goes there? Friend or foe?"]

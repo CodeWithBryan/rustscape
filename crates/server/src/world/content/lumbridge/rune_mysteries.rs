@@ -199,6 +199,8 @@ pub enum QuestCall {
     RepositoryIsComplete,
     /// `questRepository.syncronizeTab(player)` (`quest` is not read): 0.
     SyncTab,
+    /// `questRepository.getPoints()` (`quest` is not read): the points.
+    RepositoryPoints,
     /// ContentAPI `getQuestStage(player, quest)`.
     ApiStage,
     /// ContentAPI `setQuestStage(player, quest, stage)` (the repository's
@@ -270,6 +272,7 @@ pub fn quest_call(
             return repository::is_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
         QuestCall::SyncTab => return repository::syncronize_tab(h, me).map(|()| Some(0)),
+        QuestCall::RepositoryPoints => return Ok(Some(h.repository(me)?.points)),
         QuestCall::ApiStage => return api::get_quest_stage(h, me, ordinal).map(Some),
         QuestCall::ApiSetStage(stage) => {
             return api::set_quest_stage(h, me, ordinal, stage).map(|()| Some(0));
@@ -303,6 +306,7 @@ pub fn quest_call(
         QuestCall::RepositoryStage
         | QuestCall::RepositoryIsComplete
         | QuestCall::SyncTab
+        | QuestCall::RepositoryPoints
         | QuestCall::ApiStage
         | QuestCall::ApiSetStage(_)
         | QuestCall::ApiIsComplete

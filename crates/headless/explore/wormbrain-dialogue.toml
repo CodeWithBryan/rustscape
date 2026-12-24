@@ -1,0 +1,20 @@
+# Wormbrain (WormbrainDialogue, docs/dragon-slayer.md) in Port Sarim's jail.
+# The dialogue reads Dragon Slayer's stage (quest index 18): the two topics
+# (any stage), and at 20 the map piece (1536) bought for 10,000 coins. The
+# character stands inside the cell: from outside, live Talk-to answers "I
+# can't reach that." (DragonSlayerPlugin's destination for 745, (3012, 3188),
+# is not ported; docs/dragon-slayer.md).
+[[target]]
+npc = 745
+at = [3014, 3189, 0]
+label = "not started"
+reach = ["What are you in for?", "Well, that would be why then."]
+
+[[target]]
+npc = 745
+at = [3014, 3189, 0]
+label = "stage 20"
+quests = [[18, 20]]
+inventory = [[0, 995, 10000]]
+reach = ["Me not stoopid", "You buy the map piece from Wormbrain."]
+gains = [[1536, 1]]

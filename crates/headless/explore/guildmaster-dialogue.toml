@@ -1,0 +1,42 @@
+# The Guildmaster (GuildmasterDialogue, docs/dragon-slayer.md) in the
+# Champions' Guild. He talks only at 32 quest points or more: each target
+# completes seven quests (33 points, Quest.points summed at login). The
+# dialogue reads Dragon Slayer's stage (quest index 18): the quest offered (0),
+# the reminder (10), Oziach's quest told (15), the topics and Melzar's maze key
+# (20), the greeting then the end (30, 40) and another key (100).
+[[target]]
+npc = 198
+at = [3190, 3360, 0]
+label = "not started"
+quests = [[87, 100], [20, 100], [71, 100], [26, 100], [48, 100], [124, 100], [113, 100]]
+reach = ["Can I have a quest?", "the right to wear the legendary rune platebody!"]
+
+[[target]]
+npc = 198
+at = [3190, 3360, 0]
+label = "stage 10"
+quests = [[87, 100], [20, 100], [71, 100], [26, 100], [48, 100], [124, 100], [113, 100], [18, 10]]
+reach = ["Have you gone to talk to Oziach yet?"]
+
+[[target]]
+npc = 198
+at = [3190, 3360, 0]
+label = "stage 15"
+quests = [[87, 100], [20, 100], [71, 100], [26, 100], [48, 100], [124, 100], [113, 100], [18, 15]]
+reach = ["I talked to Oziach and he gave me a quest.", "Okay, I'll get going."]
+
+[[target]]
+npc = 198
+at = [3190, 3360, 0]
+label = "stage 20"
+quests = [[87, 100], [20, 100], [71, 100], [26, 100], [48, 100], [124, 100], [113, 100], [18, 20]]
+reach = ["Where is Melzar's map piece?", "The Guildmaster hands you a key."]
+gains = [[1542, 1]]
+
+[[target]]
+npc = 198
+at = [3190, 3360, 0]
+label = "complete"
+quests = [[87, 100], [20, 100], [71, 100], [26, 100], [48, 100], [124, 100], [113, 100], [18, 100]]
+reach = ["Can I have another key to Melzar's Maze?"]
+gains = [[1542, 1]]

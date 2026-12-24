@@ -50,8 +50,9 @@ would give a player a quest door or a toll gate for free, so:
   thieving chests, the lock-picked doors, the guild doors of
   docs/guild-doors.md, the Slayer Tower doors of
   docs/slayer-entrances.md, the Edgeville Dungeon's doors of
-  docs/dungeon-entrances.md and every other scenery 1530, which WarriorsGuild
-  handles) wins over the default in the option registry, so the table
+  docs/dungeon-entrances.md, the Al Kharid toll gates and Prince Ali
+  Rescue's prison doors of docs/prince-ali-rescue.md and every other scenery
+  1530, which WarriorsGuild handles) wins over the default in the option registry, so the table
   keeps the original's registrations while the live world installs them.
 
 What the list does not establish (see `scope` in
@@ -102,8 +103,10 @@ the original.
   cannot walk back through; `bigone` opens the castle's double door
   12349/12350 (both leaves 11382, seen by `bigtwo`), walks in and closes
   it; `shutone` closes the map's open door 36848 (its closed form 36847);
-  `tollone` is walked to the Al Kharid toll gate and refused there
-  (TollGateOptionPlugin, a definition handler: no change, no message);
+  `tollone` is walked to the Al Kharid toll gate, whose Open is
+  TollGateOptionPlugin's (a definition handler, installed by
+  docs/prince-ali-rescue.md): the border guard's dialogue opens, the gate
+  does not change and no message comes;
   `gateone` is refused at the Fishing Contest gate 47 before any walk
   (GateInteraction, a plugin); `restoreone` opens the castle's north-east
   door 36846, `restoretwo` logs in beside it 260 s later and sees it open

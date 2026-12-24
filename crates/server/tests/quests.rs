@@ -5,12 +5,14 @@
 //! the generator wrote (world/quests/table.rs) are compared with the ones the
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
+use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
+use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -293,6 +295,26 @@ impl Host for World {
             .map_or(0, int);
         Ok(held >= amount)
     }
+    fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["bank_contains", id, amount]))?;
+        let held = self.acting()["bank"].get(id.to_string()).map_or(0, int);
+        Ok(held >= amount)
+    }
+    fn dragon_slayer_attribute(&mut self, _: Player, name: &str) -> Result<bool> {
+        self.emit(json!(["ds_attribute", name]))?;
+        Ok(self.acting()["dsAttributes"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|v| v == name)))
+    }
+    fn hook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.emit(json!(["hook", hook.event(), hook.class()]))
+    }
+    fn unhook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
+        self.emit(json!(["unhook", hook.class()]))
+    }
+    fn define_plugin(&mut self, class: &str) -> Result<()> {
+        self.emit(json!(["define_plugin", class]))
+    }
     fn item_zoom(
         &mut self,
         _: Player,
@@ -333,6 +355,31 @@ impl Host for World {
     fn open_info_bars(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["open_info_bars"]))
     }
+    fn item_zoom_amount(
+        &mut self,
+        _: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()> {
+        self.emit(json!([
+            "item_zoom_amount",
+            item,
+            amount,
+            zoom,
+            interface,
+            child
+        ]))
+    }
+    fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add_item", id, amount]))?;
+        Ok(self.acting()["room"].as_bool().unwrap_or(true))
+    }
+    fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["ground_create", id, amount]))
+    }
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()> {
         // rewardXP's original body: player.skills.addExperience.
         self.add_experience(player, skill, amount)
@@ -346,10 +393,6 @@ impl Host for World {
     }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
-    }
-    fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
-        self.emit(json!(["inventory_add_item", id, amount]))?;
-        Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
     fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         let at = druidic_ritual::ScriptHost::location(self)?;
@@ -368,23 +411,12 @@ impl Host for World {
         self.queued = Some(script);
         Ok(())
     }
-    fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
-        self.emit(json!(["bank_contains", id, amount]))?;
-        let held = self.acting()["bank"].get(id.to_string()).map_or(0, int);
-        Ok(held >= amount)
-    }
     fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["equipment_contains", id, amount]))?;
         let held = self.acting()["equipment"]
             .get(id.to_string())
             .map_or(0, int);
         Ok(held >= amount)
-    }
-    fn hook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
-        self.emit(json!(["hook", hook.event(), hook.class()]))
-    }
-    fn unhook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
-        self.emit(json!(["unhook", hook.class()]))
     }
 }
 
@@ -440,6 +472,12 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "lost" {
         return Arc::new(LostCity::default());
+    }
+    if spec["kind"] == "prince" {
+        return Arc::new(PrinceAliRescue::default());
+    }
+    if spec["kind"] == "dragon" {
+        return Arc::new(DragonSlayer::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -597,9 +635,16 @@ fn run(w: &mut World, op: &Json) -> Result<Json> {
         "run_queued" => match w.queued.expect("a queued script") {
             quests::Queued::DruidicRitualLesson => json!(druidic_ritual::close_script(w)?),
         },
-        // LostCity is stateless: its login listener is the class's body.
-        "login" => json!(lost_city::login(&LostCity::default(), w, me)?),
         "scan" => json!(scan(w, object())?),
+        // LostCity and DragonSlayer are stateless: each login listener is the
+        // class's body.
+        "login" if op["quest"] == "LOST_CITY" => {
+            json!(lost_city::login(&LostCity::default(), w, me)?)
+        }
+        "login" => {
+            dragon_slayer::login(&DragonSlayer::default(), w, me)?;
+            Json::Null
+        }
         "sync_tab" => json!(repository::syncronize_tab(w, me)?),
         "repo_set_stage" => json!(repository::set_stage(
             w,
@@ -684,7 +729,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 14055);
+    assert_eq!(provenance["caseCount"], 21467);
 }
 
 #[test]

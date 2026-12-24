@@ -105,6 +105,7 @@ pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
 pub mod plunder_npc;
+pub mod prince_ali_rescue;
 pub mod puro;
 pub mod pyramid_plunder;
 pub mod pyre_site;
@@ -2441,6 +2442,14 @@ impl listeners::Context for Ctx<'_> {
         if let Some(mill) = f.value::<ingredients::MillUse>() {
             let mill = mill.0;
             return self.0.milling_use(mill, p, used).map_err(lerr);
+        }
+        // RopeOnLadyKeli's rope on Lady Keli (super::prince_ali_rescue).
+        if f.value::<prince_ali_rescue::RopeListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .par_rope(&player)
+                .map_err(|e| listeners::Error::Binding(format!("RopeOnLadyKeli: {e:?}")));
         }
         // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
         if f.value::<runecrafting::RuinUse>().is_some() {
