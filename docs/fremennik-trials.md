@@ -33,6 +33,10 @@ what is not.
   package path, so `quests::table::ORIGINAL` missed it and the live world registered 66 of the original's 67 quest
   classes (no stage, no tab varp, no requirement row for The Fremennik Trials). The generator now finds a class by
   its `package` line when the path does not match; the login's quest tab keeps one more entry (varp 347).
+  Requirements that name it now read its stage, as the original's do: `hasRequirement(LUNAR_DIPLOMACY)`
+  (`QuestReq(FREM_TRIALS)`) needs it complete, where it was met by its nested skills before. So the login sets a
+  lunar-book save without it back to Modern, and the Astral altar and runes refuse such a player, as in the original
+  (live_world's lunar saves complete it).
 
 - `ChieftanBrundt` (1294, the Rellekka longhall), live: `open` in the original's order (the hunting map 3701, the
   financial report 3708, `sigmundreturning`, `sigmund-steps` 5 then 4, then with `getQuestStage > 0` the vote count
