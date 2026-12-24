@@ -1,19 +1,33 @@
-# Dragon Slayer (docs/dragon-slayer.md) in the live world, the parts that are ported: a character
-# with 33 quest points (seven quests complete: the Guildmaster talks only at 32 or more) asks the
-# Guildmaster in the Champions' Guild for a quest (start: stage 10), hears Oziach west of Edgeville
-# set it (15), tells the Guildmaster (20: DragonSlayer's setStage hooks, skipped live: Discord only),
-# asks about the route and is handed Melzar's maze key. Stages 20 to 40 (Melzar's maze, the map
-# pieces, the ship, the voyage to Crandor and Elvarg) are not ported: `set = 40`, with Elvarg's head
-# carried from the start. Oziach takes the head and finishes the quest: the reward screen, the two
-# quest points (35 in all) and the experience, and the journal shows the quest complete. The walks
-# between the NPCs are `goto` (::tele). His shop after the quest is the explorer's (oziach-dialogue).
+# Dragon Slayer (docs/dragon-slayer.md) in the live world: a character with 33 quest points
+# (seven quests complete: the Guildmaster talks only at 32 or more) asks the Guildmaster in the
+# Champions' Guild for a quest (start: stage 10), hears Oziach west of Edgeville set it (15), tells
+# the Guildmaster (20: DragonSlayer's setStage hooks, skipped live: Discord only), asks about the
+# route and is handed Melzar's maze key. Then the quest's path with real actions: Melzar's chest in
+# the maze's dungeon opened and searched (the maze piece), the three pieces joined into the map
+# (CrandorMapPlugin), the Lady Lumbridge bought from Klarense (2,000 coins), her hull patched with
+# three planks (DragonSlayerPlugin's repair), Ned in Draynor hired and handed the map (30), Ned on
+# the ship asked to depart: the sail, then the voyage (DragonSlayerCutscene and DSNedDialogue in a
+# copy of region 7500, the storm, the dragon, the crash) leaves the player on Crandor's beach (40).
+# Down the hole, over the wall into Elvarg's lair, Elvarg killed (ElvargNPC: her head), back over
+# the wall and up the climbing rope; Oziach takes the head and finishes the quest: the reward
+# screen, the two quest points (35 in all) and the experience, and the journal shows the quest
+# complete. The Wormbrain and magic-door pieces are carried from the start (their paths are the
+# wormbrain-dialogue explorer's and the dragon-slayer corpus'; the magic door's chest dialogue,
+# dschest-dialogue, has its own corpus). The walks between the places are `goto` (::tele). The
+# character is strong enough for Elvarg as the live world fights her (her dragonfire swing is not
+# ported: docs/dragon-slayer.md). His shop after the quest is the explorer's (oziach-dialogue).
 quest = "DRAGON_SLAYER"
 npc = 198
 at = [3190, 3360, 0]
 character = "dslayer"
-inventory = [[0, 11279, 1]]
+inventory = [[0, 995, 2000], [1, 2347, 1], [2, 1539, 90], [3, 960, 1], [4, 960, 1], [5, 960, 1], [6, 1536, 1], [7, 1537, 1]]
+equipment = [[0, 1163, 1], [3, 4151, 1], [5, 1540, 1], [7, 1079, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
 stages = [["MERLINS_CRYSTAL", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100], ["ROMEO_JULIET", 100], ["DRUIDIC_RITUAL", 100], ["WITCHS_HOUSE", 100], ["SHEEP_HERDER", 100]]
-holds = [[1542, 1]]
+holds = [[1542, 1], [2347, 1]]
+# Quest.getConfig's base values (176: 1 started, 10 done), except at 40: the
+# cutscene's crash sets varp 176 to 8 itself after setStage(40).
+configs = [[10, 176, 1], [15, 176, 1], [20, 176, 1], [30, 176, 1], [40, 176, 8], [100, 176, 10]]
 
 [[step]]
 press = "talk"
@@ -318,10 +332,390 @@ chatbox = 241
 
 [[step]]
 press = "end"
-holds = [[11279, 1], [1542, 1]]
+holds = [[995, 2000], [2347, 1], [1539, 90], [960, 1], [960, 1], [960, 1], [1536, 1], [1537, 1], [1542, 1]]
 
 [[step]]
-set = 40
+goto = [2935, 9656, 0]
+
+[[step]]
+scenery = [2603, 2935, 9657, 1]
+message = "You open the chest."
+adds = 2604
+
+[[step]]
+scenery = [2604, 2935, 9657, 1]
+holds = [[995, 2000], [2347, 1], [1539, 90], [960, 1], [960, 1], [960, 1], [1536, 1], [1537, 1], [1542, 1], [1535, 1]]
+
+[[step]]
+combine = [1535, 9, 1536, 6]
+expect = "You put the three pieces together"
+chatbox = 242
+holds = [[995, 2000], [2347, 1], [1539, 90], [960, 1], [960, 1], [960, 1], [1542, 1], [1538, 1]]
+
+[[step]]
+goto = [3047, 3202, 0]
+npc = 744
+
+[[step]]
+press = "talk"
+expect = "So, are you interested in buying the Lady Lumbridge?"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Would you take me to Crandor when she's ready?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Crandor? You're joking, right?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No. I want to go to Crandor."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Then you must be crazy."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That island is surrounded by reefs that would rip this"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "even if you gould get to it, there's no way I'm going"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'd like to buy her."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Of course! I'm sure the work needed to do on it"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How does, 2,000 gold sound? I'll even throw in my"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yep, sounds good."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okey dokey, she's all yours!"
+chatbox = 241
+holds = [[2347, 1], [1539, 90], [960, 1], [960, 1], [960, 1], [1542, 1], [1538, 1]]
+
+[[step]]
+goto = [3048, 9640, 1]
+
+[[step]]
+scenery = [25036, 3047, 9639, 1]
+holds = [[2347, 1], [1539, 60], [960, 1], [960, 1], [1542, 1], [1538, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [25036, 3047, 9639, 1]
+holds = [[2347, 1], [1539, 30], [960, 1], [1542, 1], [1538, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [25036, 3047, 9639, 1]
+holds = [[2347, 1], [1542, 1], [1538, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3097, 3258, 0]
+npc = 743
+
+[[step]]
+press = "talk"
+expect = "Why, hello there, lad. Me friends call"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'd like to talk about Dragon Slayer."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I'd like to talk about Dragon Slayer."
+expect = "I'd like to talk about Dragon Slayer."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You're a sailor? Could you take me to"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I was a sailor. I've not been able"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sorry, where was it you said you wanted"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "To the island of Crandor."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Crandor? You've got to be out of your mind!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But... It would be a chance to sail a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then again, no captain in his right mind"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ah, you only live once! I'll do it!"
+chatbox = 241
+
+# The original's quirk: the saved "ned" flag is set mid-branch, so the next
+# Continue reads the hired branch's stage 8, which says nothing. The player
+# talks to Ned again.
+[[step]]
+press = "talk"
+expect = "Why, hello there, lad. Me friends call"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'd like to talk about Dragon Slayer."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I'd like to talk about Dragon Slayer."
+expect = "I'd like to talk about Dragon Slayer."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Will you take me to Crandor now, then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I Said I would and old Ned is a man of"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "So, where's your ship?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It's the Lady Lumbridge, in Port Sarim."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That old pile of junk? Last I heard, she"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I fixed her up!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You did? Excellent!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Just show me the map and we can get"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here you go."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You hand the map to Ned."
+chatbox = 241
+holds = [[2347, 1], [1542, 1]]
+
+[[step]]
+stage = 30
+
+[[step]]
+press = "next"
+expect = "Excellent! I'll meet you at the ship, then."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3047, 3208, 1]
+npc = 918
+
+[[step]]
+press = "talk"
+expect = "Ah, it's good to be on board a ship"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes, let's go!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, let's go!"
+expect = "Yes, let's go!"
+chatbox = 64
+
+# The Continue ends the dialogue and sails; 17 ticks later the cutscene
+# starts and its start pulse opens Ned's dialogue on the copied ship.
+[[step]]
+press = "end"
+
+[[step]]
+press = "wait"
+expect = "Ah it's good to feel that salt spray on"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "And this is a mighty fine ship. She"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How much longer until we reach Crandor?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Not long now! According to the chart,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Clouds surround the ship."
+chatbox = 210
+
+[[step]]
+press = "wait"
+expect = "Looks like theres a storm coming up,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh, well. The weather has been so good"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Did you see that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "See what?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I thought I saw something up above us."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's the dragon!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "We're going to sink!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Look! Land ahead!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We're going to crash!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "CRASH!"
+chatbox = 210
+
+[[step]]
+press = "wait"
+expect = "You are knocked unconscious and later"
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+# The beach's path to the cave entrance runs round the volcano: start beside it.
+[[step]]
+goto = [2833, 3252, 0]
+
+[[step]]
+scenery = [25154, 2832, 3254, 1]
+reach = [2833, 9658, 0]
+
+[[step]]
+scenery = [25161, 2846, 9635, 1]
+reach = [2847, 9635, 0]
+
+[[step]]
+attack = 742
+
+[[step]]
+scenery = [25161, 2846, 9635, 1]
+reach = [2845, 9635, 0]
+holds = [[2347, 1], [1542, 1], [11279, 1]]
+
+[[step]]
+scenery = [25213, 2833, 9657, 1]
+reach = [2834, 3258, 0]
 
 [[step]]
 goto = [3068, 3516, 0]
@@ -349,12 +743,12 @@ chatbox = 241
 
 [[step]]
 press = "next"
-expect = "I underestimated ye, adventurer. I apologize."
+expect = "I underestimated ye, adventurer. I"
 chatbox = 241
 
 [[step]]
 press = "next"
-expect = "Yer a true hero, and I'd be happy to sell ye rune"
+expect = "Yer a true hero, and I'd be happy to"
 chatbox = 242
 
 [[step]]
