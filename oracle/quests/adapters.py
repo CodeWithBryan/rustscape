@@ -409,7 +409,7 @@ fun stopExecuting(entity: Entity): Boolean {
     return true
 }
 
-// addItemOrDrop (DeathPlateau's claws) is recorded with the id and the amount.
+// addItemOrDrop (DeathPlateau's claws, PlagueCity's scroll) is recorded with the id and the amount.
 fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     oracle.Support.emit("add_item_or_drop", id, amount)
 }

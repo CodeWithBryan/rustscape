@@ -23,6 +23,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
 | `content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java` | `world::content::lumbridge::rune_mysteries` |
 | `content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt` | `world::content::varrock::dragon_slayer` (docs/dragon-slayer.md) |
+| `content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt` | `world::content::ardougne::plague_city` (docs/plague-city.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already
 `world::global_handlers::tabs::quest_journal`. Its quest services now answer
@@ -33,10 +34,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue and DragonSlayer over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer and PlagueCity over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 26,401 cases: 308 designed and 26,093 injected failures
+(fixtures/quests) has 27,143 cases: 336 designed and 26,807 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -60,7 +61,9 @@ inputs (the 32 quest points, each map piece and the shield in the inventory,
 the bank or neither, the ship bought and repaired, the "demon-slayer:memorize"
 attribute, Elvarg's head), finish it, set stage 20 (its two event hooks
 added), run its login listener and scan it (newInstance defining its
-eighteen plugins, empty stand-ins). `cargo test -p rs09-server --test all
+eighteen plugins, empty stand-ins). PlagueCity's (docs/plague-city.md) draw its
+journal at every stage band and finish it (the gas mask's model, the Mining
+experience, the scroll added or dropped, the two saved attributes removed). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -190,7 +193,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 26,401 cases (308 designed, 26,093 injected failures). Keep every
+  Preserve the 27,143 cases (336 designed, 26,807 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

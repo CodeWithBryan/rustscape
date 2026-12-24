@@ -6,6 +6,7 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
+use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -406,6 +407,11 @@ impl Host for World {
         self.emit(json!(["game_attribute", key, default]))?;
         Ok(self.acting()["attributes"].get(key).map_or(default, int))
     }
+    /// The quests oracle inserts ContentAPI `removeAttribute` as original
+    /// text: the Entity's `removeAttribute` without the "/save:" prefix.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        self.remove_attribute(player, &key.replace("/save:", ""))
+    }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }
@@ -496,6 +502,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "dragon" {
         return Arc::new(DragonSlayer::default());
+    }
+    if spec["kind"] == "plague" {
+        return Arc::new(PlagueCity::default());
     }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
@@ -747,7 +756,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 26401);
+    assert_eq!(provenance["caseCount"], 27143);
 }
 
 #[test]

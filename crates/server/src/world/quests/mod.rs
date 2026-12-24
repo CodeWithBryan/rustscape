@@ -540,7 +540,8 @@ pub trait Host {
     /// `player.getInterfaceManager().closeChatbox()`.
     fn close_chatbox(&mut self, player: Player) -> Result<()>;
     /// ContentAPI `addItemOrDrop(player, id, amount)` (DeathPlateau's
-    /// claws): the item added, or dropped for the player where they stand.
+    /// claws, PlagueCity's scroll): the item added, or dropped for the
+    /// player where they stand.
     fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// `ClassScanner.definePlugin(plugin)` of a quest class's `newInstance`
     /// (`definePlugins(...)` calls it for each in turn), by the plugin's
@@ -563,6 +564,9 @@ pub trait Host {
     /// `GroundItemManager.create(new Item(id, amount), player)`: the item
     /// dropped for the player where they stand.
     fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `removeAttribute(entity, key)` (PlagueCity's finish):
+    /// `entity.removeAttribute(key.replace("/save:", ""))`.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).

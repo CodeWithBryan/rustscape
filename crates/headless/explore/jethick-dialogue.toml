@@ -1,0 +1,31 @@
+# Jethick (JethickDialogue, docs/plague-city.md) in West Ardougne. Plague
+# City is quest index 98: King Tyras (0..1), the search for Elena with and
+# without her picture (7..9: the Rehnisons' book), her whereabouts (10..11).
+[[target]]
+npc = 725
+at = [2540, 3306, 0]
+label = "not started"
+reach = ["King Tyras has wandered off"]
+
+[[target]]
+npc = 725
+at = [2540, 3306, 0]
+label = "stage 7"
+quests = [[98, 7]]
+reach = ["Um... brown hair... in her twenties..."]
+
+[[target]]
+npc = 725
+at = [2540, 3306, 0]
+label = "stage 7 with the picture"
+quests = [[98, 7]]
+inventory = [[0, 1510, 1]]
+reach = ["Jethick gives you a book."]
+gains = [[1509, 1]]
+
+[[target]]
+npc = 725
+at = [2540, 3306, 0]
+label = "stage 10"
+quests = [[98, 10]]
+reach = ["Rehnison family"]

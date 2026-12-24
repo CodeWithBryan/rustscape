@@ -1,0 +1,34 @@
+# Bravek (BravekDialogue, docs/plague-city.md), upstairs in West Ardougne's
+# civic office. Plague City is quest index 98: the headache, Trudi's cure and the
+# scruffy note before 14, the hangover (14), the cure handed over (14 with the cure:
+# stage 15), the warrant (15: stage 16) and the thanks after.
+[[target]]
+npc = 711
+at = [2535, 3314, 1]
+label = "stage 13"
+quests = [[98, 13]]
+reach = ["My head hurts!", "Do you know what's in the cure?"]
+
+[[target]]
+npc = 711
+at = [2535, 3314, 1]
+label = "stage 14"
+quests = [[98, 14]]
+reach = ["Oh for one of Trudi's hangover cures!"]
+
+[[target]]
+npc = 711
+at = [2535, 3314, 1]
+label = "stage 14 with the cure"
+quests = [[98, 14]]
+inventory = [[0, 1504, 1]]
+reach = ["You give Bravek the hangover cure."]
+gains = [[1504, -1]]
+
+[[target]]
+npc = 711
+at = [2535, 3314, 1]
+label = "stage 15"
+quests = [[98, 15]]
+reach = ["Bravek hands you a warrant."]
+gains = [[1503, 1]]
