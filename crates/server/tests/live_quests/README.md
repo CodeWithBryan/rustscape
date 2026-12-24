@@ -53,7 +53,9 @@ expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `
 chatbox = 210
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
-walk = [2884, 9814]          # a click on the ground: waits on that tile
+walk = [2884, 9814]          # a click on the ground: waits on that tile; with
+resend = true                # `resend`, clicked again every 3 s (a minute at most)
+                             # while the player is not there (a cutscene's lock)
 scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walked to:
                              # waits for each of `message` (a game message containing
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),

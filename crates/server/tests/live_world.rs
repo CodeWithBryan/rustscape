@@ -25449,7 +25449,12 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["walk"] => {
-                known(step, &["walk"], &what);
+                known(step, &["walk", "resend"], &what);
+                assert!(
+                    step.get("resend").is_none_or(|v| v.as_bool() == Some(true)),
+                    "{}: {what}: resend is true or absent",
+                    path.display()
+                );
                 let walk = step["walk"].as_array();
                 assert!(
                     walk.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
@@ -25722,11 +25727,14 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     one.frames[frames..].iter().any(|f| f.opcode == 149),
                     "{what}: the end closes the chatbox (149)"
                 );
-                assert_eq!(
-                    one.texts.len(),
-                    texts,
-                    "{what}: nothing is said after the end"
-                );
+                // The music list (187), the quest list (274) and the
+                // equipment tab's weight (667) are not said: a track
+                // unlocked, a stage set or an item given resends them.
+                let said: Vec<_> = one.texts[texts..]
+                    .iter()
+                    .filter(|(_, at, _)| ![187, 274, 667].contains(&(at >> 16)))
+                    .collect();
+                assert!(said.is_empty(), "{what}: nothing is said after the end: {said:?}");
                 continue;
             }
             let press = match press {
@@ -25930,10 +25938,24 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             );
         } else if let Some(walk) = step.get("walk").and_then(|v| v.as_array()) {
             // A click on the ground: the player walks there (the server's
-            // path), waited for on the tile.
+            // path), waited for on the tile. With `resend`, the click is
+            // made again every three seconds until the player is there (a
+            // player kept locked a while, as a cutscene's end does).
             let to: Vec<i32> = walk.iter().map(int).collect();
             one.send(actions::worldspace_walk(to[0], to[1], false))
                 .await;
+            if step.contains_key("resend") {
+                let end = Instant::now() + Duration::from_secs(60);
+                let mut ping = Instant::now();
+                while one.position()[..2] != to[..] {
+                    assert!(Instant::now() < end, "{what}: never reached {to:?}");
+                    one.pump_pinging(&mut ping, Duration::from_secs(3)).await;
+                    if one.position()[..2] != to[..] {
+                        one.send(actions::worldspace_walk(to[0], to[1], false))
+                            .await;
+                    }
+                }
+            }
             one.until_pinging(Duration::from_secs(30), &what, |c| {
                 c.position()[..2] == to[..]
             })
@@ -26004,8 +26026,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let to = [to[0], to[1], to[2]];
             one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
                 .await;
-            one.until_pinging(Duration::from_secs(10), &what, |c| c.position() == to)
-                .await;
+            // The plane as the player update last sent it: a teleport to
+            // another plane of the same scene sends no rebuild.
+            one.until_pinging(Duration::from_secs(10), &what, |c| {
+                let at = c.position();
+                [at[0], at[1], c.players.plane] == to
+            })
+            .await;
             if let Some(id) = step.get("npc").map(int) {
                 let find = move |c: &Client| {
                     c.npcs
