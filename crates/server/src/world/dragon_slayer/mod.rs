@@ -1198,16 +1198,16 @@ pub fn maze_npc_death<H: Host + ?Sized>(
         Class::MazeZombie => ([2933, 9641, 0], BLUE_KEY, Some(3)),
         _ => return Ok(()),
     };
-    if within_render(h.entity_location(killer)?, centre) {
-        if let Who::Player(p) = killer {
-            if let Some(b) = roll {
-                if h.random(0, Some(b))? != 2 {
-                    return Ok(());
-                }
-            }
-            let at = h.npc_location(n)?;
-            h.ground_create_at(Some(p), key, 1, at)?;
+    if within_render(h.entity_location(killer)?, centre)
+        && let Who::Player(p) = killer
+    {
+        if let Some(b) = roll
+            && h.random(0, Some(b))? != 2
+        {
+            return Ok(());
         }
+        let at = h.npc_location(n)?;
+        h.ground_create_at(Some(p), key, 1, at)?;
     }
     Ok(())
 }
@@ -1242,15 +1242,14 @@ pub fn wormbrain_death<H: Host + ?Sized>(
     killer: &Who<H::P, H::N>,
 ) -> Result<()> {
     h.super_finalize_death(n, Some(killer))?;
-    if let Who::Player(p) = killer {
-        if h.quest_stage(p)? == 20
-            && !has(h, p, WORMBRAIN_PIECE)?
-            && !h.contains_item(p, Container::Bank, WORMBRAIN_PIECE, 1)?
-        {
-            let at = h.npc_location(n)?;
-            h.ground_create_at(Some(p), WORMBRAIN_PIECE, 1, at)?;
-            h.message(p, "Wormbrain drops a map piece on the floor.")?;
-        }
+    if let Who::Player(p) = killer
+        && h.quest_stage(p)? == 20
+        && !has(h, p, WORMBRAIN_PIECE)?
+        && !h.contains_item(p, Container::Bank, WORMBRAIN_PIECE, 1)?
+    {
+        let at = h.npc_location(n)?;
+        h.ground_create_at(Some(p), WORMBRAIN_PIECE, 1, at)?;
+        h.message(p, "Wormbrain drops a map piece on the floor.")?;
     }
     Ok(())
 }
@@ -1263,16 +1262,16 @@ pub fn wormbrain_attackable<H: Host + ?Sized>(
     style: Option<Style>,
     message: bool,
 ) -> Result<bool> {
-    if let Who::Player(p) = entity {
-        if h.quest_stage(p)? != 20 {
-            if message {
-                h.message(
-                    p,
-                    "The goblin is already in prison. You have no reason to attack him.",
-                )?;
-            }
-            return Ok(false);
+    if let Who::Player(p) = entity
+        && h.quest_stage(p)? != 20
+    {
+        if message {
+            h.message(
+                p,
+                "The goblin is already in prison. You have no reason to attack him.",
+            )?;
         }
+        return Ok(false);
     }
     h.super_attackable(n, entity, style, message)
 }
