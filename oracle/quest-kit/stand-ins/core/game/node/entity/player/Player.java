@@ -9,11 +9,11 @@
 // of the lost package). getAttribute(key), Entity's one-argument form, records as getAttribute(key, fail) does.
 // getImpactHandler is the content kit's ImpactHandler (PriestInPerilOptionPlugin).
 package core.game.node.entity.player;
-import oracle.Rec;import java.util.*;
+import oracle.Rec;import core.game.node.item.Item;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
 public class Player extends core.game.node.entity.Entity {
  public final int oid;private PacketDispatch dispatch;private InterfaceManager manager;private DialogueInterpreter interpreter;
- private String username;private boolean male=true;private final Map<String,Object> attributes=new TreeMap<>();
+ private String username;private boolean male=true;private final Map<String,Object> attributeMap=new TreeMap<>();
  public Location rawLocation=new Location(3222,3218,0);
  private final core.game.container.Container inventory,bank,bankSecondary,equipment;private core.game.node.entity.player.link.quest.QuestRepository quests;private static boolean registered;
  private final core.game.node.entity.skill.Skills skills;private final SavedData savedData;private final IronmanManager ironman;
@@ -31,7 +31,7 @@ public class Player extends core.game.node.entity.Entity {
    core.game.component.Component.all.subList(made,core.game.component.Component.all.size()).clear();}}
  public void raw(PacketDispatch d,InterfaceManager m,DialogueInterpreter i){dispatch=d;manager=m;interpreter=i;}
  public void rawMale(boolean b){male=b;}
- public Map<String,Object> rawAttributes(){return attributes;}
+ public Map<String,Object> rawAttributes(){return attributeMap;}
  public int oid(){return oid;}
  public int getId(){Rec.emit("playerId",oid);return 0;}
  public PacketDispatch getPacketDispatch(){Rec.emit("dispatch",oid);return dispatch;}
@@ -66,7 +66,7 @@ public class Player extends core.game.node.entity.Entity {
   }
   return quests;}
  public String getName(){return username;}
- public void removeAttribute(String key){Rec.emit("removeAttribute",oid,key);attributes.remove(key);}
+ public void removeAttribute(String key){Rec.emit("removeAttribute",oid,key);attributeMap.remove(key);}
  public core.game.container.Container getBank(){return Boolean.TRUE.equals(oracle.Oracle.worldValue("useSecondaryBank"))?bankSecondary:bank;}
  public core.game.container.Container getBankPrimary(){return bank;}
  public core.game.container.Container getBankSecondary(){return bankSecondary;}
@@ -85,7 +85,7 @@ public class Player extends core.game.node.entity.Entity {
  public void sendMessage(String s){Rec.emit("message",oid,Rec.units(s));}
  public void debug(String s){Rec.emit("debug",oid,Rec.units(s));}
  /** GameAttributes.setAttribute: a "/save:" key is stored without the prefix (and marked saved). */
- public void setAttribute(String key,Object value){Rec.emit("setAttribute",oid,key,oracle.Describe.value(value));attributes.put(key.startsWith("/save:")?key.substring(6):key,value);}
+ public void setAttribute(String key,Object value){Rec.emit("setAttribute",oid,key,oracle.Describe.value(value));attributeMap.put(key.startsWith("/save:")?key.substring(6):key,value);}
  // The Entity calls content makes on a player, as the content kit's Player records them.
  public boolean sendChat(String s){Rec.emit("sendChat",oid,s);return true;}
  public boolean animate(core.game.world.update.flag.context.Animation a){Rec.emit("animate",oid,a==null?null:a.rec());return true;}
@@ -93,8 +93,8 @@ public class Player extends core.game.node.entity.Entity {
  public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",oid,a==null?null:a.rec(),g==null?null:g.rec());return true;}
  public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(oid);}
  /** Entity.getAttribute(key): recorded as getAttribute(key, fail) is; null when nothing is stored. */
- @SuppressWarnings("unchecked") public <T> T getAttribute(String key){Rec.emit("getAttribute",oid,key);return (T)attributes.get(key);}
- @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("getAttribute",oid,key);Object v=attributes.get(key);return v==null?fail:(T)v;}
+ @SuppressWarnings("unchecked") public <T> T getAttribute(String key){Rec.emit("getAttribute",oid,key);return (T)attributeMap.get(key);}
+ @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("getAttribute",oid,key);Object v=attributeMap.get(key);return v==null?fail:(T)v;}
  @Override public void dispatch(Event e){Rec.emit("event",oid,oracle.Describe.event(e));super.dispatch(e);}
  @Override public void hook(Class<?> event,EventHook hook){Rec.emit("hook",oid,event.getSimpleName());super.hook(event,hook);}
  @Override public void unhook(EventHook hook){Rec.emit("unhook",oid);super.unhook(hook);}
@@ -102,17 +102,17 @@ public class Player extends core.game.node.entity.Entity {
   * own names ("gameAttribute", "gameSetAttribute", "gameRemoveAttribute"; Entity's removeAttribute also dispatches an
   * event). A "/save:" key is stored and read without its prefix, as GameAttributes does. */
  public final class GameAttributes {
-  @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("gameAttribute",oid,key);Object v=attributes.get(key.replace("/save:",""));return v==null?fail:(T)v;}
-  public void setAttribute(String key,Object value){Rec.emit("gameSetAttribute",oid,key,oracle.Describe.value(value));attributes.put(key.startsWith("/save:")?key.substring(6):key,value);}
-  public void removeAttribute(String key){Rec.emit("gameRemoveAttribute",oid,key);attributes.remove(key);}
+  @SuppressWarnings("unchecked") public <T> T getAttribute(String key,T fail){Rec.emit("gameAttribute",oid,key);Object v=attributeMap.get(key.replace("/save:",""));return v==null?fail:(T)v;}
+  public void setAttribute(String key,Object value){Rec.emit("gameSetAttribute",oid,key,oracle.Describe.value(value));attributeMap.put(key.startsWith("/save:")?key.substring(6):key,value);}
+  public void removeAttribute(String key){Rec.emit("gameRemoveAttribute",oid,key);attributeMap.remove(key);}
  }
- private final GameAttributes gameAttributes=new GameAttributes();
- public GameAttributes getGameAttributes(){return gameAttributes;}
- /** Entity.incrementAttribute(key, amount): the original body over the GameAttributes object
-  * (attributes.setAttribute(key, attributes.getAttribute(key, 0) + amount)). */
- public void incrementAttribute(String key,int amount){gameAttributes.setAttribute(key,(Integer)gameAttributes.getAttribute(key,0)+amount);}
- /** Player.hasItem(item): the original body (the inventory, the bank, the equipment, each containsItem). */
- public boolean hasItem(core.game.node.item.Item item){return getInventory().containsItem(item)||getBank().containsItem(item)||getEquipment().containsItem(item);}
+ /** Entity's `attributes` field: the GameAttributes object (the original methods below read it by that name). */
+ private final GameAttributes attributes=new GameAttributes();
+ public GameAttributes getGameAttributes(){return attributes;}
+ /* Entity.incrementAttribute(key, amount) over the GameAttributes object, and Player.hasItem(item) (the inventory,
+  * the bank, the equipment, each containsItem), inserted from the pinned source. */
+ /* ORIGINAL_METHOD core/game/node/entity/Entity.java :: public void incrementAttribute(String key, int amount) { */
+ /* ORIGINAL_METHOD core/game/node/entity/player/Player.java :: public boolean hasItem(Item item) { */
  /** A registered quest of the case known by its constructor values (see getQuestRepository). */
  public static final class Registered extends core.game.node.entity.player.link.quest.Quest {
   public Registered(content.data.Quests quest,int index,int button,int points,int[] configs){super(quest,index,button,points,configs);}

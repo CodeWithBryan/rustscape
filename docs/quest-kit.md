@@ -276,9 +276,12 @@ stage 14 across the missing part.
 
 `ChieftanBrundt` (`chieftan-brundt`, 1,339 cases) over the overlay, with
 `FremennikTrials` in the quests corpus (docs/fremennik-trials.md; partial: the
-trials are not ported). The overlay Player gained `incrementAttribute` (its
-GameAttributes read and write, recorded "gameAttribute" and "gameSetAttribute")
-and `hasItem` (the inventory, the bank, then the equipment), and uses Death
+trials are not ported). The overlay Player gained Entity's `incrementAttribute`
+and Player's `hasItem` (the inventory, the bank, then the equipment), both
+inserted as original text (`ORIGINAL_METHOD`); its GameAttributes object is the
+field `attributes`, as Entity's is, so the original body reads it (recorded
+"gameAttribute" and "gameSetAttribute"), and the attribute map is
+`attributeMap`. It uses Death
 Plateau's overlay ContentAPI `sendItemDialogue`. The kit gained a stand-in for
 Kotlin's JDK 8 platform implementations, so `kotlin.random.Random.Default`'s
 `nextInt(from, until)` is recorded "kotlinRandomRange" and answered from the
