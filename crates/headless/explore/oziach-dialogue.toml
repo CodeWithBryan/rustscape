@@ -1,0 +1,56 @@
+# Oziach (OziachDialogue, docs/dragon-slayer.md) in his hut west of
+# Edgeville. The dialogue reads Dragon Slayer's stage (quest index 18): the
+# fair day (0), the quest given (10: setStage 15), not yet (15), the question
+# (20, 30), Elvarg's head taken and the quest finished (40), and after the
+# quest the shop, the topics and the draconic visage (100). His Trade option
+# is Shops' trade listener (the shop for anyone), not this dialogue.
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "not started"
+reach = ["I'm surprised if you're anyone's friend", "Aye, may the gods walk by yer side. Now leave me"]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "stage 10"
+quests = [[18, 10]]
+reach = ["Slay the dragon of Crandor!", "Yes, I can understand that. Yer a coward."]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "stage 15"
+quests = [[18, 15]]
+reach = ["Be off with ye then."]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "stage 40, no head"
+quests = [[18, 40]]
+reach = ["Nope, not yet."]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "complete"
+quests = [[18, 100]]
+reach = ["Can I buy a rune platebody now, please?", "It's the Guildmaster in the Champions' Guild who hands"]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "complete, the visage"
+quests = [[18, 100]]
+inventory = [[0, 11286, 1], [1, 995, 1250000], [2, 1540, 1]]
+reach = ["found a draconic visage", "Oziach skillfully forges"]
+gains = [[11283, 1]]
+
+[[target]]
+npc = 747
+at = [3068, 3516, 0]
+label = "stage 40, the head"
+quests = [[18, 40]]
+inventory = [[0, 11279, 1]]
+reach = ["Yer a true hero, and I'd be happy to sell ye rune"]

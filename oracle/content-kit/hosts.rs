@@ -935,6 +935,7 @@ mod quest_kit {
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
                 misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
+                varrock::dragon_slayer::DragonSlayer,
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
             dialogue_dsl::{self as dsl, CloseEvent},
@@ -950,6 +951,7 @@ mod quest_kit {
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
+    const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
@@ -993,6 +995,9 @@ mod quest_kit {
         m: &'a mut Model,
         registry: Arc<Registry>,
         repository: Repository,
+        /// The case's first use: the overlay registers the quest classes
+        /// (their `newInstance`) only then.
+        fresh: bool,
     }
 
     impl<'a> QuestModel<'a> {
@@ -1006,7 +1011,9 @@ mod quest_kit {
                     stages: IntHashMap::default(),
                     points: 0,
                 },
+                fresh: false,
             };
+            this.fresh = !this.m.kit.contains_key("questRepository");
             let mut registry = Registry::default();
             let classes = this.m.source["questClasses"].as_array().cloned();
             for name in classes.unwrap_or_default() {
@@ -1015,10 +1022,28 @@ mod quest_kit {
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
                     Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
                     Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
+                    Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
+                // A class whose registration failed at the case's first use
+                // stays unregistered (the overlay registers once a case).
+                let failed = this.m.kit.get("questUnregistered").cloned();
+                if failed
+                    .iter()
+                    .flat_map(|f| f.as_array())
+                    .flatten()
+                    .any(|f| *f == name)
+                {
+                    continue;
+                }
+                let before = registry.len();
                 quests::scan_register(&mut this, &mut registry, quest)?;
+                if this.fresh && registry.len() == before {
+                    let mut failed = failed.unwrap_or_else(|| json!([]));
+                    failed.as_array_mut().expect("a list").push(name.clone());
+                    this.m.kit.insert("questUnregistered".into(), failed);
+                }
             }
             let definitions = this.m.source["questDefinitions"].as_array().cloned();
             for d in definitions.unwrap_or_default() {
@@ -1051,6 +1076,10 @@ mod quest_kit {
                         for (index, stage) in stages {
                             r.stages.put(index.parse().expect("an index"), int(stage));
                         }
+                    }
+                    // The case's quest points (`incrementPoints`).
+                    if let Some(points) = this.m.source.get("questPoints") {
+                        r.points += int(points);
                     }
                     r
                 }
@@ -1103,8 +1132,14 @@ mod quest_kit {
             let simple = origin.rsplit('.').next().unwrap_or(origin);
             self.emit("log", vec![json!(simple), json!(level), units(message)])
         }
+        /// The overlay's catch around a quest's registration:
+        /// `String.valueOf(e)`, the recording failure's class name.
         fn print_stack_trace(&mut self, error: &Error) -> Result<()> {
-            self.emit("printStackTrace", vec![json!(format!("{error:?}"))])
+            let text = match error {
+                Error::Binding(e) if e.contains("recording failure") => "oracle.Rec$Failure".into(),
+                other => format!("{other:?}"),
+            };
+            self.emit("printStackTrace", vec![json!(text)])
         }
         fn not_ported(&mut self, class: &str, member: &str) -> Result<()> {
             panic!("the quest kit registers no NotPorted quest ({class}.{member})")
@@ -1267,11 +1302,6 @@ mod quest_kit {
             self.emit("groundCreatePlayer", args)?;
             Ok(false)
         }
-        /// The kit's ClassScanner stand-in records `definePlugin` with the
-        /// plugin's class name.
-        fn define_plugin(&mut self, class: &str) -> Result<()> {
-            self.emit("definePlugin", vec![json!(class)])
-        }
         fn item_zoom_amount(
             &mut self,
             _: Player,
@@ -1357,6 +1387,40 @@ mod quest_kit {
                 "queueScript",
                 vec![json!(0), json!(delay), json!(name), json!(persist)],
             )
+        }
+        /// `player.getBank().containsItem(item)` of a static item (DragonSlayer's
+        /// journal), as `inventory_contains` is.
+        fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let bank = super::Container::Bank;
+            content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The kit's QuestData: recorded "dsAttribute", answered from the
+        /// case's `dsAttributes`.
+        fn dragon_slayer_attribute(&mut self, _: Player, name: &str) -> Result<bool> {
+            self.emit("dsAttribute", vec![json!(0), json!(name)])?;
+            let held = self.m.source["dsAttributes"].as_array().cloned();
+            Ok(held
+                .unwrap_or_default()
+                .iter()
+                .any(|a| a.as_str() == Some(name)))
+        }
+        /// The overlay Player's `hook(event, hook)`: recorded with the event's
+        /// simple name.
+        fn hook(&mut self, _: Player, hook: rs09_server::world::quests::Hook) -> Result<()> {
+            self.emit("hook", vec![json!(0), json!(hook.event())])
+        }
+        /// The overlay Player's `unhook(hook)`.
+        fn unhook(&mut self, _: Player, _: rs09_server::world::quests::Hook) -> Result<()> {
+            self.emit("unhook", vec![json!(0)])
+        }
+        /// The kit's ClassScanner `definePlugin`: recorded, at the case's
+        /// registration only (the overlay registers once a case).
+        fn define_plugin(&mut self, class: &str) -> Result<()> {
+            if !self.fresh {
+                return Ok(());
+            }
+            self.emit("definePlugin", vec![json!(class)])
         }
     }
 }
@@ -2008,6 +2072,14 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
     fn exchange_item_sets_open_for(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("ExchangeItemSets.openFor", vec![json!(0)])
+    }
+}
+
+impl content::varrock::wormbrain_dialogue::Host for Model {
+    /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
+    /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
+    fn discord_send_to_open_rsc(&mut self, _: &NodeHandle, message: &str) -> Result<()> {
+        self.emit("discordOpenRSC", vec![json!("Player0"), json!(message)])
     }
 }
 

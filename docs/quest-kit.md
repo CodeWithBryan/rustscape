@@ -151,7 +151,7 @@ ports.
 
 Three dialogues (Duke Horacio, Sedridor, Aubury), each its own port with its
 own corpus (`rune-mysteries`, `sedridor-dialogue`, `aubury-dialogue-plugin`;
-901, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
+1,131, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
 corpus. None of the three classes is scanned: each module names the scanned
 class that defines it (`DEFINED_BY`, docs/content-porting.md). The scenario
 `live_quests/rune_mysteries.toml` plays the quest end to end with `goto`
@@ -208,6 +208,21 @@ starts from a stage-40 save and plays Joe's beers, the rope on Lady Keli (the
 runner's `useon` step: an item used on the current NPC), the prison door, the
 prince's escape, the reward and the free toll.
 
+## 10. Dragon Slayer
+
+`GuildmasterDialogue` (`guildmaster-dialogue`, 646 cases) over the overlay, with
+`DragonSlayer` in the quests corpus (docs/dragon-slayer.md). The overlay gained
+ClassScanner's `definePlugins` (the original body), SavedData's QuestData,
+PacketDispatch's `sendSceneryAnimation`, `core.api.Event`, Node's `getId` and
+`getName`, the case's quest points (`questPoints`), and initialises the case's quest classes when the
+Player is made, leaving the components their static fields make out of the
+case (the JVM makes them once a run, in whichever case first touches the
+class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
+(`wormbrain-dialogue`, 269) and the Dwarven Mine chest (`dschest-dialogue`,
+138) use the same build. The recording host records `definePlugin`
+at a case's first use only, keeps a quest whose registration failed
+unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -221,10 +236,12 @@ prince's escape, the reward and the free toll.
   Peril's `door-peril-dialogue`, `drezel-dialogue`, `drezel-monument-dialogue`
   and `priest-in-peril-use-listener`, docs/priest-in-peril.md; Prince
   Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
-  docs/prince-ali-rescue.md), the kit
+  docs/prince-ali-rescue.md; Dragon
+  Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
+  `dschest-dialogue`, docs/dragon-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

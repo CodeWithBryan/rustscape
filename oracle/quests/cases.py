@@ -27,6 +27,8 @@ def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
 def prince(when='before'):
     return dict(kind='prince', quest='PRINCE_ALI_RESCUE', when=when)
+def dragon(when='before'):
+    return dict(kind='dragon', quest='DRAGON_SLAYER', when=when)
 
 
 def rune(when='before'):
@@ -34,8 +36,12 @@ def rune(when='before'):
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None):
+           room=None, location=None, bank=None, ds=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if bank:
+        out['bank'] = {str(k): v for k, v in bank.items()}
+    if ds:
+        out['dsAttributes'] = list(ds)
     if location:
         out['location'] = list(location)
     if dynamic:
@@ -69,12 +75,13 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
-                 'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create']
+                 'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'ds_attribute',
+                 'hook', 'unhook']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
               'for_button', 'for_index', 'has_completed_all', 'is_complete', 'has_started', 'stage_of', 'repo_get_stage', 'get_quest',
-              'run_queued', 'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
+              'run_queued', 'login', 'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
               'api_get_quest', 'api_start', 'api_finish', 'api_has_req', 'api_has_quest_req', 'api_require', 'show_requirements',
               'command']
 
@@ -406,7 +413,45 @@ def prince_cases():
                                    op('to_string', quest='PRINCE_ALI_RESCUE')]), 0
 
 
+def dragon_cases():
+    # DragonSlayer (the unchanged class): the journal (its blocks read getStage again; the argument only reaches the base
+    # body) at every stage with each branch's inputs: the 32 quest points of stage 0; at 20 each map piece and the shield
+    # in the inventory, the bank or neither, the ship bought and repaired or not; at 40 the "demon-slayer:memorize"
+    # attribute and Elvarg's head. The finish (the reward lines, the head's model, the Strength and Defence experience,
+    # the two hooks removed) and its reward screen's close; setStage at 20 (the two hooks added) and at another stage;
+    # login at 20 and another stage; the scan (newInstance defining its eighteen plugins); the start and the config.
+    D = 18
+    MAZE, WORM, MAGIC, SHIELD, HEAD = 1535, 1536, 1537, 1540, 11279
+    j = lambda stage: op('draw_journal', quest='DRAGON_SLAYER', stage=stage)
+    yield case([dragon(), DORIC], [j(0)], [player(stages=[(D, 0)], points=31)]), 0
+    yield case([dragon(), DORIC], [j(0)], [player(stages=[(D, 0)], points=32)]), None
+    for stage in [5, 10, 15, 30, 35, 99, 100, 150]:
+        yield case([dragon(), DORIC], [j(stage)], [player(stages=[(D, stage)], points=40)]), 0 if stage in (10, 15, 30, 100) else None
+    yield case([dragon(), DORIC], [j(20)], [player(stages=[(D, 20)])]), 0
+    yield case([dragon(), DORIC], [j(7)], [player(stages=[(D, 20)], inventory={MAZE: 1, WORM: 1, MAGIC: 1, SHIELD: 1}, ds=['ship'])]), 0
+    yield case([dragon(), DORIC], [j(20)], [player(stages=[(D, 20)], bank={MAZE: 1, WORM: 1, MAGIC: 1, SHIELD: 1}, ds=['ship', 'repaired'])]), 0
+    yield case([dragon(), DORIC], [j(20)], [player(stages=[(D, 20)], inventory={MAGIC: 1}, bank={WORM: 2}, ds=['repaired'])]), None
+    for attrs, inventory in [(None, None), (None, {HEAD: 1}), ({'demon-slayer:memorize': True}, None),
+                             ({'demon-slayer:memorize': True}, {HEAD: 3})]:
+        yield case([dragon(), DORIC], [j(40)], [player(stages=[(D, 40)], attributes=attrs, inventory=inventory)]), 0
+    finish = [op('finish', quest='DRAGON_SLAYER'), op('close_reward'), j(100)]
+    yield case([dragon(), DORIC], finish, [player(stages=[(D, 40)], points=33)]), 0
+    yield case([dragon(), DORIC], finish[:2], [player(stages=[(D, 40)])]), 1
+    yield case([dragon(), DORIC], [op('finish', quest='DRAGON_SLAYER'), op('finish', quest='DRAGON_SLAYER')], [player(stages=[(D, 40)])]), None
+    yield case([dragon(), DORIC], [op('start', quest='DRAGON_SLAYER'), j(10), op('set_stage', quest='DRAGON_SLAYER', stage=15),
+                                   op('set_stage', quest='DRAGON_SLAYER', stage=20), op('set_stage', quest='DRAGON_SLAYER', stage=20),
+                                   op('get_config', quest='DRAGON_SLAYER', stage=20), op('to_string', quest='DRAGON_SLAYER')],
+               [player(points=32)]), 3
+    yield case([dragon(), DORIC], [op('set_stage', quest='DRAGON_SLAYER', stage=20)], [player(stages=[(D, 30)])]), 0
+    for stage in [0, 20, 30]:
+        yield case([dragon(), DORIC], [op('login', quest='DRAGON_SLAYER')], [player(stages=[(D, stage)])]), 0 if stage == 20 else None
+    yield case([dragon('scan'), DORIC], [op('get_quest', quest='DRAGON_SLAYER')]), None
+    yield case([dragon('none'), DORIC], [op('scan', quest='DRAGON_SLAYER'), op('get_quest', quest='DRAGON_SLAYER')]), 0
+    for stage in [0, 1, 9, 10, 11, 100]:
+        yield case([dragon(), DORIC], [op('get_config', quest='DRAGON_SLAYER', stage=stage)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases]:
         yield from group()

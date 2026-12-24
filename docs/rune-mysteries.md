@@ -62,8 +62,9 @@ All three `PORT`s are live: Talk-to on the Duke, Sedridor or Aubury opens them.
   refuses; the package is not given back (stage 807 is reached only from that pulse).
 - `Skillcape.purchase` (Aubury's stage 5) is world::skillcapes' through the shared tutors host (docs/skillcapes.md).
   `Skillcape.isMaster` is answered live by its one line (`getStaticLevel(skill) == 99`, the canonical skills).
-- `DukeHoracioDSDialogue` and `DukeHoracioTLTDialogue` (Dragon Slayer's and The Lost Tribe's dialogue): the files
-  are built and offered as the original does, and refuse when they would talk.
+- `DukeHoracioTLTDialogue` (The Lost Tribe's dialogue): the file is built and offered as the original does, and
+  refuses when it would talk. Dragon Slayer's `DukeHoracioDSDialogue` (the anti-dragon shield) is ported and
+  talked through in this corpus (docs/dragon-slayer.md).
 
 ## The corpora
 
@@ -72,10 +73,12 @@ classes and the original Quests, Quest, QuestRepository, Requirement.kt and Rune
 dialogue content kit with the quest kit overlay (oracle/quest-kit/stand-ins), replayed by
 `suite::content_dialogues::<area>::<module>`:
 
-- `rune-mysteries` (`suite::content_dialogues::lumbridge::duke_horacio_dialogue`): 901 cases, 26 designed and 875
-  injected failures; 4,710 actions, 119,066 recorded calls. The greeting, the money answer, the Rune Mysteries file
+- `rune-mysteries` (`suite::content_dialogues::lumbridge::duke_horacio_dialogue`): 1,131 cases, 37 designed and 1,094
+  injected failures; 6,241 actions, 170,768 recorded calls. The greeting, the money answer, the Rune Mysteries file
   at every stage band (the talisman added, dropped, or dropped with no location), a second Talk-to after the start,
-  and Dragon Slayer's and The Lost Tribe's files offered, loaded and chosen (never talked in).
+  Dragon Slayer's and The Lost Tribe's files offered, loaded and chosen, and Dragon Slayer's file talked through
+  (the story and the shield at 20 and 50, given or dropped; the warning with the shield held or worn; abandoned at
+  10 and with the shield banked; the shield again after the quest). The Lost Tribe's is never talked in.
 - `sedridor-dialogue` (`suite::content_dialogues::wiztower::sedridor_dialogue`): 894 cases, 31 designed and 863
   injected failures; 11,174 actions, 422,222 recorded calls. Every stage band, the talisman missing, the package and
   the talisman dropped on a full inventory, the lost package up to its submitted pulse (recorded `submitPulse`,
@@ -108,7 +111,7 @@ is checked by the `runecrafting` scenario through Aubury, docs/runecrafting.md).
   `suite::content_dialogues::wiztower::sedridor_dialogue`, `suite::content_dialogues::wiztower::aubury_dialogue_plugin`),
   `cargo xtask rune-mysteries-oracle --check`, `cargo xtask sedridor-dialogue-oracle --check`, `cargo xtask
   aubury-dialogue-plugin-oracle --check`, the quest framework's checks (docs/quests.md: `suite::quests::`, `cargo
-  xtask quests-oracle --check`) and the live_world `rune_mysteries` scenario. Preserve the 901, 894 and 752 cases.
+  xtask quests-oracle --check`) and the live_world `rune_mysteries` scenario. Preserve the 1,131, 894 and 752 cases.
 - Keep each stage's call order: the Duke's `sendDialogue`, `stage++`, `start`, then the talisman; Sedridor's
   `remove(NOTES)`, the talisman, `finish`, `syncronizeTab`, then `end()`; `setStage(30)` before the line before the
   package (stage 74); `end()` before the teleport before the diary task (stage 405); `close()`, the graphic, the lock,

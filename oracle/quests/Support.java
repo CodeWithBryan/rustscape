@@ -6,6 +6,7 @@ import content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant;
 import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
+import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import core.api.ContentAPIKt;
@@ -71,6 +72,15 @@ public class Support {
         Object v = i == null ? null : i.get(String.valueOf(id));
         return v == null ? 0 : n(v);
     }
+    public static int banked(int id) {
+        Map i = (Map) acting().get("bank");
+        Object v = i == null ? null : i.get(String.valueOf(id));
+        return v == null ? 0 : n(v);
+    }
+    public static boolean dsAttribute(String key) {
+        List a = (List) acting().get("dsAttributes");
+        return a != null && a.contains(key);
+    }
     public static int level(int skill) {
         Map l = (Map) acting().get("levels");
         Object v = l == null ? null : l.get(String.valueOf(skill));
@@ -133,6 +143,7 @@ public class Support {
         if ("rune".equals(kind)) return new RuneMysteries();
         if ("wolf".equals(kind)) return new WolfWhistle();
         if ("druidic".equals(kind)) return new DruidicRitual();
+        if ("dragon".equals(kind)) return new DragonSlayer();
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
         List configs = (List) q.get("configs");
@@ -244,6 +255,7 @@ public class Support {
             case "to_string": return quest(op).toString();
             case "close_reward": return opened.getCloseEvent().close(player, opened);
             case "run_queued": return queued.invoke(n(op.get("stage")));
+            case "login": ((core.api.LoginListener) quest(op)).login(player); return null;
             case "scan": ScanKt.scanQuest(quest(op)); return null;
             // QuestRepository
             case "sync_tab": repo.syncronizeTab(player); return null;

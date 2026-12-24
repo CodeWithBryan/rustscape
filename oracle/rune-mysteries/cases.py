@@ -4,8 +4,9 @@ oracle/rune-mysteries/generate.py.
 `cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, inventory, bankItems, ...) plus the quest
 kit's `questClasses` (RuneMysteries, registered through ClassScanner's QUEST branch), `questDefinitions` (Dragon
 Slayer and The Lost Tribe by their constructor values) and `questStages`. Actions: `register` (the Duke's
-dialogue), `openId` (Talk-to), `handle` (Continue; an option is its button). Dragon Slayer's and The Lost Tribe's
-files are those quests' content: a case offers and loads them but never talks inside them.
+dialogue), `openId` (Talk-to), `handle` (Continue; an option is its button). Dragon Slayer's file (the anti-dragon
+shield, docs/dragon-slayer.md) is talked through; The Lost Tribe's is that quest's content: a case offers and loads
+it but never talks inside it.
 """
 
 CLASS = 'content.region.misthalin.lumbridge.dialogue.DukeHoracioDialogue'
@@ -81,3 +82,21 @@ def cases():
     yield case('both: the choice', start, 1, ds=5, tlt=10)
     yield case('both: dragon slayer chosen', start + [O(1)], 2, ds=5, tlt=10)
     yield case('both: lost tribe chosen', start + [O(2)], 2, ds=5, tlt=10)
+    # Dragon Slayer's file talked through: the story and the shield (20 to 99 without it), the warning (20 with it),
+    # the shield again after the quest, the file abandoned otherwise.
+    story = start + [H(1)] * 13
+    yield case('dragon slayer 20: the story', start + [H(1)] * 12, None, ds=20)
+    yield case('dragon slayer 20: the shield', story, len(story) - 1, ds=20, room=1)
+    yield case('dragon slayer 20: the shield dropped', story, len(story) - 1, ds=20, room=0)
+    yield case('dragon slayer 20: the shield: the end', story + [H(1)], None, ds=20, room=1)
+    yield case('dragon slayer 50: the shield', story + [H(1)], None, ds=50, room=1)
+    yield case('dragon slayer 20: shield held: the warning', start + [H(1), H(1), H(1)], 2, ds=20,
+               inventory={str(SHIELD): 1})
+    yield case('dragon slayer 20: shield worn: the warning', start + [H(1), H(1)], None, ds=20,
+               equipment={str(SHIELD): 1})
+    yield case('dragon slayer 50: shield banked: abandoned', start + [H(1), H(1)], 1, ds=50,
+               bankItems={str(SHIELD): 1})
+    yield case('dragon slayer 10: abandoned', start + [H(1), H(1)], 1, ds=10)
+    again = start + [H(1)] * 5
+    yield case('dragon slayer done: the shield again', again, len(again) - 1, ds=100, room=1)
+    yield case('dragon slayer done: the shield again: the end', again + [H(1)], None, ds=100, room=1)

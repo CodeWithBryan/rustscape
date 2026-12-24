@@ -582,6 +582,46 @@ pub trait Host {
         persist: bool,
         script: Queued,
     ) -> Result<()>;
+    /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
+    fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getSavedData().getQuestData().getDragonSlayerAttribute(name)`.
+    fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool>;
+    /// `player.hook(event, hook)`: one of DragonSlayer's event hooks.
+    fn hook(&mut self, player: Player, hook: Hook) -> Result<()>;
+    /// `player.unhook(hook)`.
+    fn unhook(&mut self, player: Player, hook: Hook) -> Result<()>;
+}
+
+/// DragonSlayer's two event hooks (its `SpellCastHook` and `PickedUpHook`
+/// properties: each posts a Discord alert when the Wormbrain map piece is
+/// telegrabbed or picked up, then unhooks itself).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hook {
+    /// `Event.SpellCast` with `SpellCastHook`.
+    SpellCast,
+    /// `Event.PickedUp` with `PickedUpHook`.
+    PickedUp,
+}
+
+impl Hook {
+    /// The event class's simple name.
+    pub fn event(self) -> &'static str {
+        match self {
+            Hook::SpellCast => "SpellCastEvent",
+            Hook::PickedUp => "PickUpEvent",
+        }
+    }
+    /// The hook object's class name (a Kotlin anonymous object).
+    pub fn class(self) -> &'static str {
+        match self {
+            Hook::SpellCast => {
+                "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer$SpellCastHook$1"
+            }
+            Hook::PickedUp => {
+                "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer$PickedUpHook$1"
+            }
+        }
+    }
 }
 
 /// A script a quest class queues with `queueScript`, run by the host when
