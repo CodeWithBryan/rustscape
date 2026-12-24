@@ -7,6 +7,7 @@
 pub mod alrena_dialogue;
 pub mod bravek_dialogue;
 pub mod clerk_dialogue;
+pub mod edmond_dialogue;
 pub mod jethick_dialogue;
 pub mod kidnapped_elena_dialogue;
 pub mod martha_rehnison_dialogue;

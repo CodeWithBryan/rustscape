@@ -560,6 +560,21 @@ pub trait Host {
     /// `GroundItemManager.create(new Item(id, amount), player)`: the item
     /// dropped for the player where they stand.
     fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)`: `inventory.add(item)`,
+    /// or `GroundItemManager.create(item, player)` when it fails. A host
+    /// that records ContentAPI calls as one call overrides it.
+    fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
+        if !self.inventory_add_item(player, id, amount)? {
+            self.ground_create(player, id, amount)?;
+        }
+        Ok(())
+    }
+    /// ContentAPI `removeAttribute(entity, key)`:
+    /// `entity.removeAttribute(key.replace("/save:", ""))`. A host that
+    /// records ContentAPI calls as one call overrides it.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        self.remove_attribute(player, &key.replace("/save:", ""))
+    }
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).

@@ -1319,6 +1319,18 @@ mod quest_kit {
             ))
         }
         /// The overlay Container's `add(item)` of a new Item.
+        /// The kit's ContentAPI `addItemOrDrop` (one call,
+        /// "ContentAPI.addItemOrDrop").
+        fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            let node = self.node();
+            content::Services::api_add_item_or_drop(self.m, &node, id, amount).map_err(lift)
+        }
+        /// The kit's ContentAPI `removeAttribute` (one call,
+        /// "ContentAPI.removeAttribute", the key as given).
+        fn api_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            let node = self.node();
+            content::Services::api_remove_attribute(self.m, &node, key).map_err(lift)
+        }
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
             let node = self.node();
@@ -2085,6 +2097,15 @@ impl content::ardougne::bravek_dialogue::Host for Model {
     fn find_local_npc(&mut self, _: &NodeHandle, id: i32) -> Result<Option<usize>> {
         self.emit("ContentAPI.findLocalNPC", vec![json!(0), json!(id)])?;
         Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+}
+
+impl content::ardougne::edmond_dialogue::Host for Model {
+    /// The kit's UndergroundCutscene (stand-ins/content/region/kandarin/
+    /// ardougne/quest/plaguecity/UndergroundCutscene.kt): `start()` recorded
+    /// as "UndergroundCutscene.start", never run.
+    fn underground_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("UndergroundCutscene.start", vec![json!(0)])
     }
 }
 

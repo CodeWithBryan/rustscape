@@ -207,11 +207,9 @@ impl Quest for PlagueCity {
             quest::draw_reward(h, player, text, ln)?;
         }
         h.reward_xp(player, MINING, 2425.0)?;
-        if !h.inventory_add_item(player, MAGIC_SCROLL, 1)? {
-            h.ground_create(player, MAGIC_SCROLL, 1)?;
-        }
+        h.api_add_item_or_drop(player, MAGIC_SCROLL, 1)?;
         for key in [DIG_ATTRIBUTE, BUCKET_ATTRIBUTE] {
-            h.remove_attribute(player, &key.replace("/save:", ""))?;
+            h.api_remove_attribute(player, key)?;
         }
         Ok(())
     }

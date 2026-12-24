@@ -38,7 +38,7 @@ SCOPE = (
     "ClassScanner's QUEST branch): "
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). The cases walk the quest offer at stage 0 through both option menus (and unlisted buttons), the dwellberries at 1, the gas mask carried, worn or missing at 2, the soil at 3 (dug, 0 to 4 buckets, the attributes of the wrong type), 4 to 98, the finish at 99 (with room and without), and at 100 the spare scroll (taught, held, given, with no room), for Edmond and the tunnel Edmond, Continues past the end and failure sweeps. UndergroundCutscene is the kit stand-in (start() recorded, never run). The overlay Player and the kit ContentAPI getAttribute read a /save: key as given (the original GameAttributes strips the prefix), so the cases store the attributes under the prefixed keys. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 
