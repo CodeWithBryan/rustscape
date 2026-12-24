@@ -111,7 +111,7 @@ prefixed keys (the live world's attribute store strips it, as the original does)
 cure starts the quest with Edmond (1), takes the berries to Alrena for the gas mask (2) and is sent digging by
 Edmond (3); the scenario then sets stage 14 (the tunnel, grill and city are not ported), cures Bravek upstairs in
 West Ardougne (15) and gets the warrant (16), frees Elena in the plague house's cellar (99) and is rewarded by Edmond:
-the reward screen, the quest point, 2,425 Mining experience, the scroll, "QUEST COMPLETE!" in the journal.
+the reward screen, the quest point, the Mining experience (capped at 175: traceone has not finished the tutorial), the scroll, "QUEST COMPLETE!" in the journal.
 
 ## Rules for changes
 

@@ -333,8 +333,10 @@ stage = 100
 [[step]]
 points = 1
 
+# The 2,425 Mining XP shows as 175: traceone's save has not finished the tutorial, and Skills caps
+# experience at 175 then, as the original does (docs/cooks-assistant.md).
 [[step]]
-xp = [14, 2425]
+xp = [14, 175]
 
 [[step]]
 close = true
