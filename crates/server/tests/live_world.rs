@@ -3842,16 +3842,18 @@ const LUNAR_DIPLOMACY_LEVELS: [(usize, i32); 9] = [
 
 /// A save on the lunar book (`"spellbook": "430"`) that meets
 /// `hasRequirement(LUNAR_DIPLOMACY)`: Lunar Diplomacy is not a registered
-/// quest, so the requirement is its nested tree (Lost City, Rune Mysteries
-/// and Jungle Potion complete, the skills) and the quest points its
-/// unregistered quests and the registered ones add up to (20): Merlin's
-/// Crystal, Goblin Diplomacy and The Grand Tree make the total 21.
+/// quest, so the requirement is its nested tree (The Fremennik Trials, Lost
+/// City, Rune Mysteries and Jungle Potion complete, the skills) and the
+/// quest points its unregistered quests and the registered ones add up to
+/// (20): Merlin's Crystal, Goblin Diplomacy and The Grand Tree make the total
+/// 24. The Fremennik Trials (index 64) is a registered quest, as in the
+/// original's class scan, so its stage is read.
 fn lunar_book(save: &mut Value) {
     save["spellbook"] = Value::String("430".into());
     let stages = save["quests"]["questStages"]
         .as_array_mut()
         .expect("the save's quest stages");
-    for quest in ["83", "27", "81", "87", "20", "71"] {
+    for quest in ["83", "27", "81", "87", "20", "71", "64"] {
         match stages.iter_mut().find(|s| s["questId"] == quest) {
             Some(stage) => stage["questStage"] = Value::String("100".into()),
             None => stages.push(serde_json::json!({"questId": quest, "questStage": "100"})),
