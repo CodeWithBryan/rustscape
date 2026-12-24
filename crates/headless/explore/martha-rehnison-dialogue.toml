@@ -1,0 +1,23 @@
+# Martha Rehnison (MarthaRehnisonDialogue, docs/plague-city.md) in the Rehnisons'
+# house in West Ardougne. Plague City is quest index 98: what happened to
+# Elena (9), "Not yet..." (10..98) and the thanks (99..100).
+[[target]]
+npc = 722
+at = [2532, 3332, 0]
+label = "stage 9"
+quests = [[98, 9]]
+reach = ["However she never managed to leave."]
+
+[[target]]
+npc = 722
+at = [2532, 3332, 0]
+label = "stage 10"
+quests = [[98, 10]]
+reach = ["I wish you luck, she did a lot for us."]
+
+[[target]]
+npc = 722
+at = [2532, 3332, 0]
+label = "stage 100"
+quests = [[98, 100]]
+reach = ["Yes, she is safe at home now."]

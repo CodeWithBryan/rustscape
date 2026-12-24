@@ -1,0 +1,31 @@
+# Alrena (AlrenaDialogue, docs/plague-city.md) in Edmond's house. Plague City
+# is quest index 98: her troubles (0), the gas mask from the dwellberries (1),
+# Edmond's idea (2), the tunnel (3), the mask warnings (4, 5).
+[[target]]
+npc = 710
+at = [2574, 3333, 0]
+label = "not started"
+reach = ["I've just got some troubles on my"]
+
+[[target]]
+npc = 710
+at = [2574, 3333, 0]
+label = "stage 1 with dwellberries"
+quests = [[98, 1]]
+inventory = [[0, 2126, 1]]
+reach = ["You give the dwellberries to Alrena."]
+gains = [[2126, -1], [1506, 1]]
+
+[[target]]
+npc = 710
+at = [2574, 3333, 0]
+label = "stage 1 without dwellberries"
+quests = [[98, 1]]
+reach = ["McGrubor's Wood"]
+
+[[target]]
+npc = 710
+at = [2574, 3333, 0]
+label = "stage 4"
+quests = [[98, 4]]
+reach = ["Make sure you wear your mask"]
