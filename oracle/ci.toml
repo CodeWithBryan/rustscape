@@ -1559,6 +1559,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Dragon Slayer content: DragonSlayerPlugin, CrandorMapPlugin, DSMagicDoorPlugin, DSListeners and the NPC classes (dragon-slayer)"
+xtask = ["dragon-slayer-oracle", "--check"]
+inputs = [
+  "oracle/dragon-slayer/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/dragon-slayer/**",
+]
+
+[[check]]
 name = "Reproduce original ThievingGuidePlugin (rogues-den)"
 xtask = ["rogues-den-oracle", "--check"]
 inputs = [

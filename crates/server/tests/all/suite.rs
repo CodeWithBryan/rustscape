@@ -196,6 +196,9 @@ pub mod door_claims;
 #[path = "../doors.rs"]
 pub mod doors;
 
+#[path = "../dragon_slayer.rs"]
+pub mod dragon_slayer;
+
 #[path = "../dragonfire.rs"]
 pub mod dragonfire;
 
