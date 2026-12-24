@@ -223,7 +223,7 @@ class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
 at a case's first use only, keeps a quest whose registration failed
 unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 
-## 11. Plague City (partial)
+## 11. Plague City
 
 Eleven dialogues over the overlay (Edmond, Alrena, Bravek, the clerk, Jethick,
 the kidnapped Elena, the three Rehnisons and two mourners: 5,613 cases in
@@ -231,9 +231,10 @@ eleven corpora) with `PlagueCity` in the quests corpus: docs/plague-city.md.
 Bravek's `findLocalNPC` and Edmond's `UndergroundCutscene` are their modules'
 own Hosts; `quests::Host` gained ContentAPI `addItemOrDrop` and
 `removeAttribute` (default bodies; the kit's quest host records the ContentAPI
-call). The listeners, the grill cutscene and the plague house's mourners are
-not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
-stage 14 across the missing part.
+call). The listeners, the grill cutscene, the plague house's mourners, Sarah's
+box and the mourner HQ doors are a corpus of their own (`plague-city`, 292
+cases, not over the overlay) and `world/live/plague_city.rs`;
+`live_quests/plague_city.toml` plays every stage with real actions.
 
 ## Rules for changes
 
