@@ -1386,6 +1386,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original DragonSlayerCutscene and DSNedDialogue: the voyage to Crandor (dragon-slayer-cutscene)"
+xtask = ["dragon-slayer-cutscene-oracle", "--check"]
+inputs = [
+  "oracle/dragon-slayer-cutscene/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/dragon-slayer-cutscene/**",
+]
+
+[[check]]
 name = "Reproduce original BogrogPlugin and BogrogPouchSwapper: Bogrog's pouch swap (bogrog)"
 xtask = ["bogrog-oracle", "--check"]
 inputs = [

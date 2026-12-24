@@ -14,6 +14,8 @@
 //! replayed by `tests/dragon_slayer.rs` over this module with the oracle's
 //! declared state. Every outside call is a [`Host`] method.
 
+pub mod cutscene;
+
 pub const PLUGIN_CLASS: &str =
     "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayerPlugin";
 
