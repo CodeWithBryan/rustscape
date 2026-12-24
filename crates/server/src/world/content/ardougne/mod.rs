@@ -5,6 +5,8 @@
 //! world/content/mod.rs.
 
 pub mod clerk_dialogue;
+pub mod jethick_dialogue;
+pub mod kidnapped_elena_dialogue;
 pub mod martha_rehnison_dialogue;
 pub mod milli_rehnison_dialogue;
 pub mod mourner_ardougne_wall_dialogue;

@@ -223,8 +223,11 @@ pub fn member_attribute_true<H: content::Host>(
     Ok(matches!(host.attribute(p, key)?, Some(Attr::Bool(true))))
 }
 
-fn interpreter<H: content::Host>(this: &Plugin<H>) -> Result<d::Interpreter<H>> {
-    this.interpreter().ok_or(d::Error::Null)
+/// `player.dialogueInterpreter` of the plugin's player (ContentAPI's
+/// `player` argument).
+fn interpreter<H: content::Host>(host: &mut H, this: &Plugin<H>) -> Result<d::Interpreter<H>> {
+    let p = player_of(this)?;
+    d::Host::interpreter(host, &p)?.ok_or(d::Error::Null)
 }
 
 fn split(message: &str) -> Result<d::Lines> {
@@ -242,14 +245,14 @@ pub fn item_dialogue<H: content::Host>(
     message: &str,
 ) -> Result<()> {
     let item = crate::world::dialogue_dsl::Host::new_item_amount(host, id, 1)?;
-    interpreter(this)?.send_item_message(host, &item, &split(message)?)?;
+    interpreter(host, this)?.send_item_message(host, &item, &split(message)?)?;
     Ok(())
 }
 
 /// ContentAPI `sendDialogue(player, message)`:
 /// `dialogueInterpreter.sendDialogue(*splitLines(message))`.
 pub fn dialogue<H: content::Host>(host: &mut H, this: &Plugin<H>, message: &str) -> Result<()> {
-    interpreter(this)?.send_dialogue(host, Some(&split(message)?))?;
+    interpreter(host, this)?.send_dialogue(host, Some(&split(message)?))?;
     Ok(())
 }
 
@@ -260,7 +263,7 @@ pub fn dialogue_lines<H: content::Host>(
     this: &Plugin<H>,
     lines: &[&str],
 ) -> Result<()> {
-    interpreter(this)?.send_dialogue(host, Some(&content::java_plugin::lines(lines)))?;
+    interpreter(host, this)?.send_dialogue(host, Some(&content::java_plugin::lines(lines)))?;
     Ok(())
 }
 
@@ -280,4 +283,19 @@ pub fn new_instance<H: content::Host>(
             Ok(None)
         }
     }
+}
+
+/// ContentAPI `setVarbit(player, id, value)` (`save` false).
+pub fn set_varbit<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    id: i32,
+    value: i32,
+) -> Result<()> {
+    host.set_varbit(p, id, value, false)
+}
+
+/// ContentAPI `freeSlots(player)`.
+pub fn free_slots<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<i32> {
+    host.api_free_slots(p)
 }
