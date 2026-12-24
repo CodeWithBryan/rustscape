@@ -932,10 +932,10 @@ mod quest_kit {
         world::{
             content::{
                 self,
+                ardougne::plague_city::PlagueCity,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
                 misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
-                ardougne::plague_city::PlagueCity,
                 varrock::dragon_slayer::DragonSlayer,
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
