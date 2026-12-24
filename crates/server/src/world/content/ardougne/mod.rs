@@ -4,4 +4,6 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 
+pub mod clerk_dialogue;
+pub mod pc;
 pub mod plague_city;

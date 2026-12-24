@@ -935,6 +935,7 @@ mod quest_kit {
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
                 misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
+                ardougne::plague_city::PlagueCity,
                 varrock::dragon_slayer::DragonSlayer,
             },
             dialogue::{self as d, Error as DError, NodeHandle, Text},
@@ -953,6 +954,7 @@ mod quest_kit {
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
+    const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1024,6 +1026,7 @@ mod quest_kit {
                     Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
+                    Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
