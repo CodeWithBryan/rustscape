@@ -151,7 +151,7 @@
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/penda-dialogue/cases.py": "108396534725c14a0fcf6d744bbbc1fa1a980342484d5fd980bbbe77f5fdd33c",
-    "oracle/penda-dialogue/generate.py": "df292164ae90086ec91a65a9e51129dd051d3011dd17e8d18462050f021fb655",
+    "oracle/penda-dialogue/generate.py": "31e07e4b1273e11de227af63646099a0056b6ae7dba8b2eb50b836e8337b9c25",
     "oracle/quest-kit/stand-ins/core/ServerConstants.kt": "dce0d39a816c344f249ce695436b67343e360a2d7fd37363f33a58854038c007",
     "oracle/quest-kit/stand-ins/core/api/ContentAPI.kt": "e55beb517067fafb10554638b6db19039ec2d32214251fe87aad92bcdcf969fd",
     "oracle/quest-kit/stand-ins/core/api/ContentAPIContent.kt": "33c72f7eb1c42025003165048fb2d25ca5830e04cec9276a0055435f61269c63",

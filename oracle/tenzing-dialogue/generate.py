@@ -22,11 +22,15 @@ def load(name, path):
 kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
 cases = load('tenzing_dialogue_cases', HERE / 'cases.py')
 
-DP = 'content/region/asgarnia/burthorpe/quest/deathplateau/'
-BD = 'content/region/asgarnia/burthorpe/dialogue/'
-SOURCES = ['content/region/asgarnia/trollheim/dialogue/TenzingDialogue.kt', DP + 'TenzingDialogueFile.kt', DP + 'DeathPlateau.kt',
-           'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
-           'core/game/node/entity/player/link/quest/QuestRepository.java', 'core/game/requirement/Requirement.kt']
+SOURCES = [
+    'content/region/asgarnia/trollheim/dialogue/TenzingDialogue.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/TenzingDialogueFile.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
+    'content/data/Quests.kt',
+    'core/game/node/entity/player/link/quest/Quest.java',
+    'core/game/node/entity/player/link/quest/QuestRepository.java',
+    'core/game/requirement/Requirement.kt',
+]
 SCOPE = (
     'content/region/asgarnia/trollheim/dialogue/TenzingDialogue.kt and burthorpe/quest/deathplateau/TenzingDialogueFile.kt '
     '(with DeathPlateau.kt, Quest.java and QuestRepository.java) compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '

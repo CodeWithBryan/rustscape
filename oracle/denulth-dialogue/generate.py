@@ -22,11 +22,16 @@ def load(name, path):
 kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
 cases = load('denulth_dialogue_cases', HERE / 'cases.py')
 
-DP = 'content/region/asgarnia/burthorpe/quest/deathplateau/'
-BD = 'content/region/asgarnia/burthorpe/dialogue/'
-SOURCES = [BD + 'DenulthDialogue.kt', DP + 'DenulthDialogueFile.kt', 'content/region/asgarnia/burthorpe/quest/trollstronghold/DenulthDialogueFile.kt', DP + 'DeathPlateau.kt',
-           'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
-           'core/game/node/entity/player/link/quest/QuestRepository.java', 'core/game/requirement/Requirement.kt']
+SOURCES = [
+    'content/region/asgarnia/burthorpe/dialogue/DenulthDialogue.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DenulthDialogueFile.kt',
+    'content/region/asgarnia/burthorpe/quest/trollstronghold/DenulthDialogueFile.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
+    'content/data/Quests.kt',
+    'core/game/node/entity/player/link/quest/Quest.java',
+    'core/game/node/entity/player/link/quest/QuestRepository.java',
+    'core/game/requirement/Requirement.kt',
+]
 SCOPE = (
     'content/region/asgarnia/burthorpe/dialogue/DenulthDialogue.kt and burthorpe/quest/deathplateau/DenulthDialogueFile.kt (with Troll Stronghold\'s DenulthDialogueFile, compiled and not reached) '
     '(with DeathPlateau.kt, Quest.java and QuestRepository.java) compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '

@@ -22,11 +22,16 @@ def load(name, path):
 kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
 cases = load('eohric_dialogue_cases', HERE / 'cases.py')
 
-DP = 'content/region/asgarnia/burthorpe/quest/deathplateau/'
-BD = 'content/region/asgarnia/burthorpe/dialogue/'
-SOURCES = [BD + 'EohricDialogue.kt', DP + 'EohricDialogueFile.kt', DP + 'HaroldDialogueFile.kt', DP + 'DeathPlateau.kt',
-           'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
-           'core/game/node/entity/player/link/quest/QuestRepository.java', 'core/game/requirement/Requirement.kt']
+SOURCES = [
+    'content/region/asgarnia/burthorpe/dialogue/EohricDialogue.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/EohricDialogueFile.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/HaroldDialogueFile.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
+    'content/data/Quests.kt',
+    'core/game/node/entity/player/link/quest/Quest.java',
+    'core/game/node/entity/player/link/quest/QuestRepository.java',
+    'core/game/requirement/Requirement.kt',
+]
 SCOPE = (
     'content/region/asgarnia/burthorpe/dialogue/EohricDialogue.kt and quest/deathplateau/EohricDialogueFile.kt '
     '(with HaroldDialogueFile.kt for resetNpc, DeathPlateau.kt, Quest.java and QuestRepository.java) compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '

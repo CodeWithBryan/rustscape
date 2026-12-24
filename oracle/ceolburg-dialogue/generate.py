@@ -22,11 +22,15 @@ def load(name, path):
 kit = load('content_kit_dialogue', ROOT / 'oracle/content-kit/dialogue.py')
 cases = load('ceolburg_dialogue_cases', HERE / 'cases.py')
 
-DP = 'content/region/asgarnia/burthorpe/quest/deathplateau/'
-BD = 'content/region/asgarnia/burthorpe/dialogue/'
-SOURCES = [BD + n + 'Dialogue.kt' for n in ['Ceolburg']] + [
-           'core/api/ApiExtensions.kt', DP + 'DeathPlateau.kt', 'content/data/Quests.kt', 'core/game/node/entity/player/link/quest/Quest.java',
-           'core/game/node/entity/player/link/quest/QuestRepository.java', 'core/game/requirement/Requirement.kt']
+SOURCES = [
+    'content/region/asgarnia/burthorpe/dialogue/CeolburgDialogue.kt',
+    'core/api/ApiExtensions.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
+    'content/data/Quests.kt',
+    'core/game/node/entity/player/link/quest/Quest.java',
+    'core/game/node/entity/player/link/quest/QuestRepository.java',
+    'core/game/requirement/Requirement.kt',
+]
 SCOPE = (
     'CeolburgDialogue.kt '
     '(content/region/asgarnia/burthorpe/dialogue, with core/api/ApiExtensions.kt, DeathPlateau.kt, Quest.java and QuestRepository.java) '

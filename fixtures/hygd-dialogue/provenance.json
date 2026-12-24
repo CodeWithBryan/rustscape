@@ -149,7 +149,7 @@
     "oracle/dialogue-dsl/cases.py": "3fe648c1f6993d94ee8285f00ea63ca1291c7965703e686d3f12978abf53a76a",
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
     "oracle/hygd-dialogue/cases.py": "cbf11384fdffd3843340f0dd8dcc42bf8e0439ce423dfafacb271a34201f3423",
-    "oracle/hygd-dialogue/generate.py": "ee7fcc4d851e3abb1c3e9e32f15ac4c22b4625e0a9bde6019855934d9e21c1c7",
+    "oracle/hygd-dialogue/generate.py": "e89065c1a6eef66d39c472189f257825b51972e480202886d557726a0d031aa4",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/quest-kit/stand-ins/core/ServerConstants.kt": "dce0d39a816c344f249ce695436b67343e360a2d7fd37363f33a58854038c007",

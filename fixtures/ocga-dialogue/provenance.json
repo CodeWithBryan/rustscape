@@ -151,7 +151,7 @@
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/ocga-dialogue/cases.py": "873331f2f26b26a484eb6ada163442d999c3a0f43887fe44be48748056c69f00",
-    "oracle/ocga-dialogue/generate.py": "4e756125785cb630a218bd0d0b3fed03c450a574102d61fe6f9808c9e4f9cf8a",
+    "oracle/ocga-dialogue/generate.py": "5bb58bfdbb7f4dcb90d497a2a7df66996da41b4f84e75c393c9fb19cf22743de",
     "oracle/quest-kit/stand-ins/core/ServerConstants.kt": "dce0d39a816c344f249ce695436b67343e360a2d7fd37363f33a58854038c007",
     "oracle/quest-kit/stand-ins/core/api/ContentAPI.kt": "e55beb517067fafb10554638b6db19039ec2d32214251fe87aad92bcdcf969fd",
     "oracle/quest-kit/stand-ins/core/api/ContentAPIContent.kt": "33c72f7eb1c42025003165048fb2d25ca5830e04cec9276a0055435f61269c63",

@@ -117,7 +117,7 @@
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
     "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
     "oracle/breoca-dialogue/cases.py": "0dc6f0ad6e069ab5da33174fb3eb61d7b97ae9054ddf3b65667d6c4315f3de7f",
-    "oracle/breoca-dialogue/generate.py": "344c3a0c11c848bc76ca80f658e55483f24934e2c39236eea6554cb8639d3823",
+    "oracle/breoca-dialogue/generate.py": "d577a1f9002433c7c15d86834909271b58172c8d926898abfe04959f9054d420",
     "oracle/content-kit/dialogue.py": "8bf9bb5251fcc15f5f0cab46a7873817bd76a3ba30568e47eae93150bee1a7c3",
     "oracle/content-kit/helpers/draw.java": "7a1fb26fbdb0e37158eb2765425709097605f1cc0a334757766fbaa91f54db62",
     "oracle/content-kit/helpers/ground.java": "a9845184fcbcacdd996006386a8ae265db30fe884181550a063bb1fe0b691f8d",

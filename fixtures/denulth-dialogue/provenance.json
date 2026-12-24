@@ -164,7 +164,7 @@
     "oracle/content-kit/stand-ins/core/game/node/item/Item.java": "9c80c8a8496b93472212e27f6199413de007a68829a660d0a15326c0120fb025",
     "oracle/content-kit/stand-ins/core/tools/RandomFunction.java": "ef7a3c8bba0e3c1ec17d893c82d16f10d9619bdbf57d4c5da0dae1a9d4102c5c",
     "oracle/denulth-dialogue/cases.py": "6548ffe54394c965b44eb9f7d67c509b42d91c9f31fd346be8307928a9d5b1f7",
-    "oracle/denulth-dialogue/generate.py": "7af722a52686ee1bbe5fd15a6a139290c0dffeeea76ba16cf83a7b32a71fceb1",
+    "oracle/denulth-dialogue/generate.py": "3075211199eed6ddaa3cd75af7132a3177df4c7a7c6bf6fe869906d4c882bf67",
     "oracle/dialogue-dsl/Adapters.kt": "824c25a62d5d0da1bc21b6eca444c6ec14f96b590fb7d1dd222bd3cec4e4b916",
     "oracle/dialogue-dsl/Harness.java": "b429cafe0e1a5cda9f30411544b3ecb59072902f58748e0e4ff8297ec18fea0a",
     "oracle/dialogue-dsl/Script.kt": "ed31cb7b8f730b485555c7b34d17c5c112fdfdcc555a5da52ddab3821c598056",

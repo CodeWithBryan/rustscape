@@ -174,7 +174,7 @@
     "oracle/quest-kit/stand-ins/core/game/world/map/Location.java": "6b2091126932cf59646c12360ed3c8376de8ca2a433da30b4c11ac6922bc8b6d",
     "oracle/quest-kit/stand-ins/core/plugin/ClassScanner.java": "c4288d08659d57d7ca32cf088464542ab1542c503d4c188813d44458cf842ff8",
     "oracle/saba-dialogue/cases.py": "13c9845131d6264dde22a9fa91dc2088a24c5a2e86c473b032b0e14e83e5dd8e",
-    "oracle/saba-dialogue/generate.py": "bcca06532a278b2205b5510760f7a5e5444aaf20ddf929223492196d0a4c73a7",
+    "oracle/saba-dialogue/generate.py": "d482923f010810f956849c0adcf6c027fde584bc35e7efeecd8cdecca7640fd1",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/npc/BankerNPC.kt": "997e873d2b6a8fc227569dc8e8972e4339fe90de00cd41aaf6bccd802d6698ef",
     "reference/server/Server/src/main/content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt": "b2bbb58de7748cbbb4f815455e13f5e111b31f719365b48b3c999e350370d316",
