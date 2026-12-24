@@ -100,15 +100,16 @@ Harold's cases stop before every refused step. The overlay gained the original C
 `stand-ins/content/region/asgarnia/burthorpe/dialogue/KotlinRandom.kt` (`IntArray.random()` for that package). The
 earlier quest-kit corpora changed provenance only.
 
-## The live scenario
+## The live scenarios
 
 `crates/server/tests/live_quests/death_plateau.toml` plays Denulth (stage 5), Eohric (10), Harold (11), Eohric (12)
-and the ale given to Harold (its drinking refused: the Continue closes the chatbox), then `set = 20` past the
-unported dice game, IOU, stone mechanism and Saba (whose spawn is out of the way), Tenzing (21), Dunstan (22),
-Denulth (23), Dunstan (24, the spiked boots), Tenzing (25, the map) and Denulth's finish: the reward screen, stage
-100 and 1 quest point. The character starts with the ale, an iron bar, the combination (the IOU reading is not
-ported), ten loaves of bread and ten trout, and ends holding the certificate (Dunstan never takes it) and the steel
-claws. The expected lines are cut from the corpora at 30 characters.
+and the ale given to Harold (its drinking refused: the Continue closes the chatbox; the character ends with an
+empty inventory). The dice game, the IOU, the stone mechanism, Saba and the secret way are not ported, so
+`death_plateau_boots.toml` starts from a stage-20 save (the runner's `stages`) with an iron bar, the combination
+(the IOU reading is not ported), ten loaves of bread and ten trout, and plays Tenzing (21), Dunstan (22), Denulth
+(23), Dunstan (24, the spiked boots), Tenzing (25, the map) and Denulth's finish: the reward screen, stage 100 and 1
+quest point. It ends holding the certificate (Dunstan never takes it) and the steel claws. The expected lines are
+cut from the corpora at 30 characters.
 
 ## Rules for changes
 
@@ -117,7 +118,7 @@ claws. The expected lines are cut from the corpora at 30 characters.
   `tenzing-dialogue`, `dunstan-dialogue` and the six villagers' (`breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`,
   `ocga-dialogue`, `penda-dialogue`), `suite::quests::` and `cargo xtask
   quests-oracle --check`, the explorer (`RS09_EXPLORE=eohric-dialogue,tenzing-dialogue,denulth-dialogue,
-  dunstan-dialogue`) and the live_world `death_plateau` scenario. Preserve the case counts above.
+  dunstan-dialogue`) and the live_world `death_plateau` and `death_plateau_boots` scenarios. Preserve the case counts above.
 - Keep the original's quirks: Harold's plugin falls through after opening the file; Tenzing's purchase checks do
   not return; Hild builds a CeolburgDialogue; Dunstan never takes the certificate; Denulth's Godric line sets Troll
   Stronghold's stage after the line is shown.

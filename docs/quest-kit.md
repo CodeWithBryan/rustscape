@@ -256,8 +256,9 @@ the original ContentAPI dialogue helpers (`sendItemDialogue`,
 counterpart: Harold's steps that need it refuse by name) and
 `NPC.isWalks`/`setWalks`; `quests::Host` gained `api_add_item_or_drop`. The
 dice game, DeathPlateauInteractionListener and SecretWayLocation are not
-ported. `live_quests/death_plateau.toml` plays the ported stages and `set`s
-past the rest.
+ported. `live_quests/death_plateau.toml` plays the ported stages up to the
+ale; `live_quests/death_plateau_boots.toml` starts from a stage-20 save and
+plays Tenzing, Dunstan and Denulth to the finish.
 
 ## Rules for changes
 
@@ -280,7 +281,7 @@ past the rest.
   Plateau's, docs/death-plateau.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,druidic_ritual,lost_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,lost_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
