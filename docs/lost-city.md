@@ -71,7 +71,7 @@ The dialogue and listener kits' services, plus:
   compile-only `getTeleportLocation`) and `Skills.getPrayerPoints`/`decrementPrayerPoints`; the content kit's
   stand-ins gained `SkillingTool.getHatchet` and a recording `ShamusTreeListener` for ShamusDialogue's
   `disappearShamus`. Every corpus compiled over the overlay was regenerated (counts unchanged).
-- The live_world quest scenario runner gained the `equipment` key (tests/live_quests/README.md).
+- The live_world quest scenario runner gained the `equipment` and `skills` keys and the `attack` step (tests/live_quests/README.md).
 
 ## Differences from the original
 
@@ -107,10 +107,10 @@ The dialogue and listener kits' services, plus:
 
 ## The live scenario
 
-`RS09_LIVE_SCENARIOS=lost_city` (tests/live_quests/lost_city.toml): a character with a bronze axe and a worn
-Dramen staff hears the warrior's story (stage 10), chops Shamus's tree and sees him, hears him out until he
-vanishes (20), goes to Entrana's dungeon and chops the Dramen tree (the Tree Spirit appears), is set to 21 (the
-fight is the `lost-city` corpus's), and opens the shed door from outside: the shimmer, Zanaris and the finish (100,
+`RS09_LIVE_SCENARIOS=lost_city` (tests/live_quests/lost_city.toml): a character with a bronze axe, a worn
+Dramen staff and 99 Attack, Strength, Defence and Hitpoints hears the warrior's story (stage 10), chops Shamus's tree and sees him, hears him out until he
+vanishes (20), goes to Entrana's dungeon and chops the Dramen tree (the Tree Spirit appears), kills the spirit
+in the live combat (its death moves 20 to 21), and opens the shed door from outside: the shimmer, Zanaris and the finish (100,
 3 quest points). The knife on a branch is not in the scenario (an item-on-item use; the corpus has it).
 
 ## Rules for changes

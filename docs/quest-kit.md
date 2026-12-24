@@ -241,8 +241,9 @@ unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 and `CaveMonk` (`cave-monk`, 529) over the overlay, `LostCityListeners` and
 `TreeSpiritNPC` in their own `lost-city` oracle (53), and `LostCity` in the
 quests corpus: docs/lost-city.md. `live_quests/lost_city.toml` plays from the
-warrior to Zanaris (the Tree Spirit fight is `set`); it added the runner's
-`equipment` key.
+warrior to Zanaris and kills the Tree Spirit in live combat; it added the
+runner's `equipment` and `skills` keys and its `attack` step (an NPC attacked
+until it dies).
 
 ## Rules for changes
 

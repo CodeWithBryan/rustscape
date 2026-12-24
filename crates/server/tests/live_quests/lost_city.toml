@@ -3,8 +3,8 @@
 # Chopping Shamus's tree (ShamusTreeListener; the bronze axe carried) shows Shamus and his shout;
 # Shamus (ShamusDialogue) tells of the shed and the Dramen staff and vanishes (stage 20). On
 # Entrana the Dramen tree's "chop down" (DramenTreeHook, hooked at login) brings out the Tree
-# Spirit. Killing it is a fight (TreeSpiritNPC's death moves 20 to 21, checked by the lost-city
-# corpus), so the scenario sets stage 21. With a Dramen staff worn (carving one is the knife on
+# Spirit; the character (Attack, Strength, Defence and Hitpoints 99) kills it, and TreeSpiritNPC's
+# death moves 20 to 21. With a Dramen staff worn (carving one is the knife on
 # the branch, an item-on-item use these steps do not make: the lost-city corpus), the shed door
 # (LostCityListeners) from outside starts the pulse to Zanaris, which teleports the player there
 # and finishes the quest.
@@ -14,6 +14,7 @@ at = [3147, 3204, 0]
 character = "lostcity"
 inventory = [[0, 1351, 1]]
 equipment = [[3, 772, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
 
 [[step]]
 journal = ["the Swamp just south of Lumbridge."]
@@ -210,7 +211,7 @@ scenery = [1292, 2860, 9734, 1]
 sees = 655
 
 [[step]]
-set = 21
+attack = 655
 
 [[step]]
 stage = 21
