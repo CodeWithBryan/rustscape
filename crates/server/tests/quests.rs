@@ -422,6 +422,11 @@ impl Host for World {
         self.emit(json!(["game_attribute", key, default]))?;
         Ok(self.acting()["attributes"].get(key).map_or(default, int))
     }
+    /// The quests oracle inserts ContentAPI `removeAttribute` as original
+    /// text: the Entity's `removeAttribute` without the "/save:" prefix.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        self.remove_attribute(player, &key.replace("/save:", ""))
+    }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }

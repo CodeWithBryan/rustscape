@@ -61,12 +61,13 @@ The dialogue kit's shared services (docs/content-porting.md), plus:
 - `bravek_dialogue::Host::find_local_npc` (ContentAPI `findLocalNPC(entity, id)`); live, the region index around the
   entity (MapDistance RENDERING, 15), the first NPC of the id; the kit stand-in `ContentAPIFindLocalNPC.kt` (a file
   of its own) treats every NPC of the case as local.
-- `quests::Host::api_remove_attribute` (ContentAPI `removeAttribute`), with a default body over `remove_attribute`
-  (the "/save:" prefix stripped); the kit's quest host overrides it to record the ContentAPI call. ContentAPI
+- `quests::Host::api_remove_attribute` (ContentAPI `removeAttribute`), a required service: the live and quests-oracle
+  hosts remove the key without its "/save:" prefix; the kit's quest host records the ContentAPI call. ContentAPI
   `addItemOrDrop` is Death Plateau's `quests::Host::api_add_item_or_drop` (the quests oracle records it as one
   call; live, an amount of 1 is `inventory.add`).
-- Kit stand-ins: `ContentAPIDialogues.kt` (the original `sendItemDialogue`, `sendDialogue`, `sendDialogueLines`,
-  `sendPlayerDialogue`, `inEquipmentOrInventory`, `removeAttributes`, inserted from the pinned source) and the
+- Kit stand-ins: `ContentAPIDialogues.kt` (the original `sendDialogueLines`, `inEquipmentOrInventory` and
+  `removeAttributes`, inserted from the pinned source; `sendItemDialogue`, `sendDialogue` and `sendPlayerDialogue`
+  are the quest overlay's) and the
   `PlagueCityListeners` companion's two attribute keys (original lines).
 
 ## Refused by name in the live world

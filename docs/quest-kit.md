@@ -266,7 +266,7 @@ Eleven dialogues over the overlay (Edmond, Alrena, Bravek, the clerk, Jethick,
 the kidnapped Elena, the three Rehnisons and two mourners: 5,613 cases in
 eleven corpora) with `PlagueCity` in the quests corpus: docs/plague-city.md.
 Bravek's `findLocalNPC` and Edmond's `UndergroundCutscene` are their modules'
-own Hosts; `quests::Host` gained ContentAPI `removeAttribute` (a default body; the
+own Hosts; `quests::Host` gained ContentAPI `removeAttribute` (a required service; the
 kit's quest host records the ContentAPI call) and shares Death Plateau's
 `api_add_item_or_drop`. The listeners, the grill cutscene and the plague house's mourners are
 not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
