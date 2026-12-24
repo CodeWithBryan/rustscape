@@ -564,12 +564,9 @@ pub trait Host {
     /// `GroundItemManager.create(new Item(id, amount), player)`: the item
     /// dropped for the player where they stand.
     fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
-    /// ContentAPI `removeAttribute(entity, key)`:
-    /// `entity.removeAttribute(key.replace("/save:", ""))`. A host that
-    /// records ContentAPI calls as one call overrides it.
-    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
-        self.remove_attribute(player, &key.replace("/save:", ""))
-    }
+    /// ContentAPI `removeAttribute(entity, key)` (PlagueCity's finish):
+    /// `entity.removeAttribute(key.replace("/save:", ""))`.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).
