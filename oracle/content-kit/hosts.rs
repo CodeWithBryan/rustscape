@@ -951,6 +951,7 @@ mod quest_kit {
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
+    const DEATH_PLATEAU: &str = rs09_server::world::content::burthorpe::death_plateau::CLASS;
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
 
@@ -1022,6 +1023,9 @@ mod quest_kit {
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
                     Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
                     Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
+                    Some(DEATH_PLATEAU) => Arc::new(
+                        rs09_server::world::content::burthorpe::death_plateau::DeathPlateau::default(),
+                    ),
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
@@ -1338,6 +1342,11 @@ mod quest_kit {
         fn reward_xp(&mut self, _: Player, skill: i32, amount: f64) -> Result<()> {
             let node = self.node();
             content::Services::api_reward_xp(self.m, &node, skill, amount).map_err(lift)
+        }
+        /// The kit's `addItemOrDrop` stand-in ("ContentAPI.addItemOrDrop").
+        fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            let node = self.node();
+            content::Services::api_add_item_or_drop(self.m, &node, id, amount).map_err(lift)
         }
         fn close_chatbox(&mut self, _: Player) -> Result<()> {
             let node = self.node();

@@ -539,6 +539,9 @@ pub trait Host {
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()>;
     /// `player.getInterfaceManager().closeChatbox()`.
     fn close_chatbox(&mut self, player: Player) -> Result<()>;
+    /// ContentAPI `addItemOrDrop(player, id, amount)` (DeathPlateau's
+    /// claws): the item added, or dropped for the player where they stand.
+    fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// `ClassScanner.definePlugin(plugin)` of a quest class's `newInstance`
     /// (`definePlugins(...)` calls it for each in turn), by the plugin's
     /// class name.

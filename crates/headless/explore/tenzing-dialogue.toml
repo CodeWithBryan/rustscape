@@ -1,0 +1,24 @@
+# Tenzing (TenzingDialogue, docs/death-plateau.md) in his hut west of
+# Burthorpe: the Sherpa talk outside Death Plateau stages 20 to 29 (quest
+# index 44), his boots (20), the boots lost (21) and the map lost (25).
+[[target]]
+npc = 1071
+at = [2821, 3554, 0]
+label = "not started"
+reach = ["We are expert guides that take adventurers such as"]
+
+[[target]]
+npc = 1071
+at = [2821, 3554, 0]
+label = "stage 20"
+quests = [[44, 20]]
+reach = ["Tenzing has given you his Climbing boots."]
+gains = [[3105, 1]]
+
+[[target]]
+npc = 1071
+at = [2821, 3554, 0]
+label = "stage 25, the map lost"
+quests = [[44, 25]]
+reach = ["Tenzing has given you a map of the secret way!"]
+gains = [[3104, 1]]

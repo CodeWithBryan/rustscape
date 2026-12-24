@@ -23,6 +23,8 @@ def druidic(when='before'):
     return dict(kind='druidic', quest='DRUIDIC_RITUAL', when=when)
 
 
+def deathplateau(when='before'):
+    return dict(kind='deathplateau', quest='DEATH_PLATEAU', when=when)
 def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
 def prince(when='before'):
@@ -82,7 +84,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
-                 'ds_attribute',
+                 'ds_attribute', 'add_item_or_drop',
                  'hook', 'unhook']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
@@ -365,6 +367,35 @@ def druidic_cases():
                                     op('get_config', quest='DRUIDIC_RITUAL', stage=20), op('to_string', quest='DRUIDIC_RITUAL')]), 0
 
 
+def deathplateau_cases():
+    # DeathPlateau (the unchanged class): the journal (getStage and the repository's getStage read it; the argument
+    # only reaches the base body) at every stage band, with a different argument, and at 21 with each of Tenzing's
+    # item attributes (ContentAPI getAttribute: the entity's getAttribute); the finish with its reward lines, the claws
+    # (addItemOrDrop) and the Attack experience; the start and the config.
+    D = 44
+    bands = [(0, 0, 0), (1, 1, None), (5, 0, 0), (9, 9, None), (10, 10, 0), (11, 11, None), (12, 12, None),
+             (13, 13, 0), (14, 14, None), (15, 15, 0), (16, 16, 0), (17, 17, None), (18, 18, None), (19, 19, 0),
+             (20, 20, 0), (21, 21, 0), (22, 22, 0), (23, 23, None), (24, 24, 0), (25, 25, None), (26, 26, 0),
+             (27, 27, None), (29, 29, None), (30, 30, 0), (40, 40, None), (41, 41, 0), (99, 99, None), (100, 100, 0),
+             (100, 3, None), (101, 101, None), (150, 150, None), (-1, -1, None)]
+    for stage, argument, sweep in bands:
+        yield case([deathplateau(), DORIC], [op('draw_journal', quest='DEATH_PLATEAU', stage=argument)],
+                   [player(stages=[(D, stage)])]), sweep
+    for attributes in [{'deathplateau:bread': True}, {'deathplateau:trout': True},
+                       {'deathplateau:boots': True, 'deathplateau:bread': True, 'deathplateau:trout': True}]:
+        yield case([deathplateau(), DORIC], [op('draw_journal', quest='DEATH_PLATEAU', stage=21)],
+                   [player(stages=[(D, 21)], attributes=attributes)]), None
+    yield case([deathplateau(), DORIC], [op('finish', quest='DEATH_PLATEAU'), op('close_reward'),
+                                         op('draw_journal', quest='DEATH_PLATEAU', stage=100)],
+               [player(stages=[(D, 26)], points=2)]), 0
+    yield case([deathplateau(), DORIC], [op('finish', quest='DEATH_PLATEAU'), op('finish', quest='DEATH_PLATEAU')],
+               [player(stages=[(D, 24)])]), None
+    yield case([deathplateau(), DORIC], [op('start', quest='DEATH_PLATEAU'), op('draw_journal', quest='DEATH_PLATEAU', stage=1),
+                                         op('set_stage', quest='DEATH_PLATEAU', stage=5),
+                                         op('get_config', quest='DEATH_PLATEAU', stage=5), op('get_config', quest='DEATH_PLATEAU', stage=100),
+                                         op('to_string', quest='DEATH_PLATEAU')]), 0
+
+
 def priest_cases():
     # PriestInPeril (the unchanged class): the journal draws from the stage argument (switch (stage)), so each case
     # sets the saved stage and the argument alike, plus arguments with no case and one that differs from the stage;
@@ -492,5 +523,5 @@ def lost_cases():
 
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases]:
         yield from group()

@@ -26,6 +26,7 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
@@ -45,13 +46,14 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 8] = [
+pub const PORTED: [(&str, MakeQuest); 9] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
+    (death_plateau::CLASS, || Arc::new(DeathPlateau::default())),
     (lost_city::CLASS, || Arc::new(LostCity::default())),
     (
         priest_in_peril::CLASS,
@@ -560,6 +562,19 @@ impl quests::Host for QuestHost<'_> {
     fn reward_xp(&mut self, player: Player, skill: i32, amount: f64) -> Result<()> {
         // ContentAPI rewardXP: `player.skills.addExperience(skill, amount)`.
         self.add_experience(player, skill, amount)
+    }
+    /// ContentAPI `addItemOrDrop`: with an amount of 1 (the only one a
+    /// ported quest class passes) `player.inventory.add(item)`, else the
+    /// ground drop, which the quest host refuses by name (as
+    /// `inventory_add`). Larger amounts read the item definition's
+    /// stackability, which this host does not hold: refused by name.
+    fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
+        if amount != 1 {
+            return Err(Error::Binding(format!(
+                "not ported in the live world: addItemOrDrop({id} x{amount}) from a quest class"
+            )));
+        }
+        self.inventory_add(player, id, amount).map(|_| ())
     }
     fn close_chatbox(&mut self, player: Player) -> Result<()> {
         self.flush()?;

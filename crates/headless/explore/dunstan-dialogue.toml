@@ -1,0 +1,24 @@
+# Dunstan (DunstanDialogue, docs/death-plateau.md), the Burthorpe smith: the
+# anvil before Death Plateau (quest index 44), his son (21, stage 22 after)
+# and the spiked boots (24).
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "not started"
+reach = ["A fellow smith is welcome to use my anvil!"]
+
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "stage 21"
+quests = [[44, 21]]
+reach = ["Excellent! You'll need to bring an Iron bar for the"]
+
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "stage 24, boots and bar"
+quests = [[44, 24]]
+inventory = [[0, 3105, 1], [1, 2351, 1]]
+reach = ["Dunstan has given you the spiked boots."]
+gains = [[3105, -1], [2351, -1], [3107, 1]]

@@ -6,6 +6,7 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
+use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
@@ -24,7 +25,18 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const CORPUS: &str = include_str!("../../../fixtures/quests/oracle.jsonl");
+/// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
+/// each under GitHub's file size limit); their concatenation is the corpus.
+const CORPUS: [&str; 4] = [
+    include_str!("../../../fixtures/quests/oracle-1.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-2.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-3.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-4.jsonl"),
+];
+
+fn corpus_lines() -> impl Iterator<Item = &'static str> {
+    CORPUS.iter().flat_map(|part| part.lines())
+}
 const PROVENANCE: &str = include_str!("../../../fixtures/quests/provenance.json");
 
 fn int(v: &Json) -> i32 {
@@ -352,6 +364,9 @@ impl Host for World {
         self.emit(json!(["inventory_add", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
+    fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+        self.emit(json!(["add_item_or_drop", id, amount]))
+    }
     fn open_info_bars(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["open_info_bars"]))
     }
@@ -466,6 +481,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "druidic" {
         return Arc::new(DruidicRitual::default());
+    }
+    if spec["kind"] == "deathplateau" {
+        return Arc::new(DeathPlateau::default());
     }
     if spec["kind"] == "priest" {
         return Arc::new(PriestInPeril::default());
@@ -726,10 +744,10 @@ fn provenance_matches_the_corpus() {
     let provenance: Json = serde_json::from_str(PROVENANCE).unwrap();
     assert_eq!(
         provenance["fixtureSha256"],
-        format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
+        format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
-    assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 21467);
+    assert_eq!(provenance["caseCount"], corpus_lines().count());
+    assert_eq!(provenance["caseCount"], 26401);
 }
 
 #[test]
@@ -763,7 +781,7 @@ fn native_quests_replay_the_original_corpus() {
     let provenance: Json = serde_json::from_str(PROVENANCE).unwrap();
     let mut mismatches = Vec::new();
     let mut steps = 0usize;
-    for (number, line) in CORPUS.lines().enumerate() {
+    for (number, line) in corpus_lines().enumerate() {
         let row: Json = serde_json::from_str(line).unwrap();
         let input = &row["input"];
         let mut w = world(input);

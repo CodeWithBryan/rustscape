@@ -1,0 +1,296 @@
+# Death Plateau (docs/death-plateau.md) in the live world, as far as the port goes, part one: a
+# fresh character asks Denulth in Burthorpe for a quest (stage 5), hears from Eohric upstairs in
+# the castle that Harold was on guard (10), is turned away by Harold at the Toad and Chicken (11),
+# is told by Eohric to buy him a drink (12) and gives Harold an Asgarnian Ale. Harold drinking it
+# (runTask) is refused by name; it, the dice game and the IOU, the stone mechanism, Saba and the
+# secret way are not ported, so the quest goes on in death_plateau_boots.toml from a stage-20
+# save. The expected lines are the oracle corpora's (fixtures/<topic>-dialogue), cut at the first
+# 30 characters so the live line wrap matches.
+quest = "DEATH_PLATEAU"
+npc = 1060
+at = [2898, 3529, 0]
+character = "deathplateau"
+inventory = [[0, 1905, 1]]
+items = 0
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello citizen, how can I help "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Do you have any quests for me?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Do you have any quests for me?"
+expect = "Do you have any quests for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't know if you can help u"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The trolls have taken up camp "
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Perhaps there is a way you can"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If there is another way, I do "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Do you know of such a path?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No, but perhaps I could try an"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "No, but perhaps I could try and find one?"
+expect = "No, but perhaps I could try an"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Citizen you would be well rewa"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "If you go up to Death Plateau,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll be careful."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "One other thing."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "All of our equipment is kept i"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The stupid guard that was on d"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No problem, what does the comb"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The equipment room is unlocked"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "A stone what...?!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well citizen, the Prince is fo"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll get on it right away!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 5
+
+[[step]]
+goto = [2900, 3566, 1]
+npc = 1080
+
+[[step]]
+press = "talk"
+expect = "Hi!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi, can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm looking for the guard that"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm looking for the guard that was on the last night."
+expect = "I'm looking for the guard that"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There was only one guard on la"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do you know where he is stayin"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Harold is staying at the Toad "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2905, 3541, 1]
+npc = 1078
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You're the guard that was on d"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yeah."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Denulth said that you lost the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I don't want to talk about it!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 11
+
+[[step]]
+goto = [2900, 3566, 1]
+npc = 1080
+
+[[step]]
+press = "talk"
+expect = "Hi!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi, can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I found Harold but he won't ta"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmm. Harold has got in trouble"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thanks, I'll try that!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 12
+
+[[step]]
+goto = [2905, 3541, 1]
+npc = 1078
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I buy you a drink?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Now you're talking! An Asgarni"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You give Harold an Asgarnian A"
+chatbox = 241
+
+# Harold drinking the ale is refused by name (runTask): the Continue closes the chatbox.
+[[step]]
+press = "end"

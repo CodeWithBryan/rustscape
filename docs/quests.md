@@ -36,8 +36,10 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue and DragonSlayer over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 21,467 cases: 270 designed and 21,197 injected failures
-(every recorded call of a marked operation fails once in turn). RuneMysteries'
+(fixtures/quests) has 26,401 cases: 308 designed and 26,093 injected failures
+(every recorded call of a marked operation fails once in turn), written as four
+consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
+100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
 start it. WolfWhistle's (docs/wolf-whistle.md) draw its journal at every stage
@@ -86,7 +88,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -188,7 +190,9 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 21,467 cases (270 designed, 21,197 injected failures).
+  Preserve the 26,401 cases (308 designed, 26,093 injected failures). Keep every
+  shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
+  `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

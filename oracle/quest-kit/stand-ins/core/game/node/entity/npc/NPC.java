@@ -29,6 +29,10 @@ public class NPC extends core.game.node.entity.Entity {
  public boolean graphics(core.game.world.update.flag.context.Graphics g){Rec.emit("graphics",who(),g==null?null:g.rec());return true;}
  public boolean visualize(core.game.world.update.flag.context.Animation a,core.game.world.update.flag.context.Graphics g){Rec.emit("visualize",who(),a==null?null:a.rec(),g==null?null:g.rec());return true;}
  public core.game.node.entity.impl.Animator getAnimator(){return new core.game.node.entity.impl.Animator(who());}
+ // isWalks/setWalks of a scenario NPC (HaroldDialogueFile holds Harold still while he drinks and rolls): recorded
+ // "isWalks"/"setWalks", the flag kept (true at first, as a spawned NPC's definition gives Harold). A static NPC's
+ // (oid -1, below) are recorded "npcWalks"/"npcSetWalks" with its flags kept per case.
+ public boolean walks=true;
  public static NPC create(int id,core.game.world.map.Location location){
   Rec.emit("npcCreate",id,location==null?null:java.util.Arrays.asList(location.x,location.y,location.z));
   NPC n=new NPC(oracle.Oracle.npcs.size(),id);oracle.Oracle.npcs.add(n);return n;}
@@ -45,8 +49,12 @@ public class NPC extends core.game.node.entity.Entity {
  static java.util.List<NPC> era;static java.util.Map<NPC,boolean[]> statics;
  boolean[] flags(){if(era!=oracle.Oracle.npcs){era=oracle.Oracle.npcs;statics=new java.util.IdentityHashMap<>();}return statics.computeIfAbsent(this,k->new boolean[2]);}
  public void init(){Rec.emit("npcInit",oid,rawId);}
- public void setWalks(boolean walks){Rec.emit("npcSetWalks",oid,rawId,walks);flags()[0]=walks;}
- public boolean isWalks(){Rec.emit("npcWalks",oid,rawId);return flags()[0];}
+ public void setWalks(boolean w){
+  if(oid!=-1){Rec.emit("setWalks",oid,w);walks=w;return;}
+  Rec.emit("npcSetWalks",oid,rawId,w);flags()[0]=w;}
+ public boolean isWalks(){
+  if(oid!=-1){Rec.emit("isWalks",oid);return walks;}
+  Rec.emit("npcWalks",oid,rawId);return flags()[0];}
  public void setInvisible(boolean invisible){Rec.emit("npcSetInvisible",oid,rawId,invisible);flags()[1]=invisible;}
  public boolean isInvisible(){Rec.emit("npcInvisible",oid,rawId);return flags()[1];}
  public core.game.node.entity.impl.Properties getProperties(){Rec.emit("npcProperties",oid,rawId);return new core.game.node.entity.impl.Properties(oid,rawSpawn);}

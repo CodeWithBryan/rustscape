@@ -409,6 +409,10 @@ fun stopExecuting(entity: Entity): Boolean {
     return true
 }
 
+// addItemOrDrop (DeathPlateau's claws) is recorded with the id and the amount.
+fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
+    oracle.Support.emit("add_item_or_drop", id, amount)
+}
 // LostCity imports it and never calls it.
 fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }
 
