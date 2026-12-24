@@ -1,0 +1,15 @@
+# Elena (KidnappedElenaDialogue, docs/plague-city.md) in the plague house's
+# cellar. Plague City is quest index 98: from 16 she is freed (stage 99).
+[[target]]
+npc = 715
+at = [2541, 9673, 0]
+label = "stage 16"
+quests = [[98, 16]]
+reach = ["Hi, you're free to go!", "Well you can leave via the manhole"]
+
+[[target]]
+npc = 715
+at = [2541, 9673, 0]
+label = "stage 99"
+quests = [[98, 99]]
+reach = ["Go and see my father"]

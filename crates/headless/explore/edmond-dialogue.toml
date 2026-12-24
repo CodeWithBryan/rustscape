@@ -1,0 +1,47 @@
+# Edmond (EdmondDialogue, docs/plague-city.md) in his East Ardougne garden.
+# Plague City is quest index 98. The dialogue reads the stage: the offer (0,
+# stage 1 after), the dwellberries (1), the dig (3, with elena:dig and
+# elena:bucket), the hints (4, 5, 7, 8, 9..98), the grill cutscene at 6
+# (refused by name live: a known dead end, docs/live-world.md), the finish
+# (99) and the spare scroll (100).
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "not started"
+reach = ["Can I help find her?", "Ok, I'll go and get some."]
+
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "stage 1"
+quests = [[98, 1]]
+reach = ["Have you got the dwellberries yet?"]
+
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "stage 5"
+quests = [[98, 5]]
+reach = ["If you get some rope you could tie"]
+
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "stage 6 (cutscene refused)"
+quests = [[98, 6]]
+reach = ["Alright, let's get to it..."]
+
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "stage 8"
+quests = [[98, 8]]
+reach = ["There should be a picture of Elena"]
+
+[[target]]
+npc = 3213
+at = [2568, 3335, 0]
+label = "stage 100"
+quests = [[98, 100]]
+reach = ["Do you have any more of those scrolls?"]
+gains = [[1505, 1]]

@@ -93,8 +93,6 @@ The dialogue kit's shared services (docs/content-porting.md), plus:
   `SaveVersionHooks`' varbit migration (Edmond in the tunnel at 6 to 98, Elena free at 99 to 100). Biohazard's
   requirement on Plague City (world::quests::table), the quest tab's name (`QuestTabUtils`) and the teleport spell
   and tablet's checks of the attribute were ported before.
-- No explorer file: the explorer talks to NPCs in view, and every ported NPC here is behind content this port does
-  not have (the scenario sets the stages instead).
 
 ## The corpora
 
@@ -122,6 +120,11 @@ the reward screen, the quest point, the Mining experience (capped at 175: traceo
   `martha-rehnison-dialogue`, `milli-rehnison-dialogue`, `ted-rehnison-dialogue`, `mourner-ardougne-wall-dialogue`,
   `mourner-edmond-house-dialogue` and `quests` with `--check`, and the live_world `plague_city` scenario. Preserve the
   1,153, 969, 957, 547, 523, 146, 198, 176, 202, 236 and 506 cases.
+- Run the dialogue explorer on the eleven targets (`crates/headless/explore/<topic>.toml`, docs/dialogue-explorer.md):
+  `RS09_EXPLORE=edmond-dialogue,alrena-dialogue,bravek-dialogue,clerk-dialogue,jethick-dialogue,kidnapped-elena-dialogue,martha-rehnison-dialogue,milli-rehnison-dialogue,ted-rehnison-dialogue,mourner-ardougne-wall-dialogue,mourner-edmond-house-dialogue
+  cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. Each target logs in beside its NPC with the
+  quest stage (and the item) its branch reads, so it does not need the unported listeners. 36 targets, 74 paths:
+  every path ends cleanly except Edmond at stage 6, which ends `refused-closed` (the cutscene's named refusal).
 - `.also { stage = if (...) }` after a line sets the stage only once the condition is read (Bravek's and Edmond's
   `open` and stage 100): a failing read leaves the stage as it was.
 - Edmond's `open` reads the quest stage before `args[0] as NPC`, and `inEquipmentOrInventory` before the stage
