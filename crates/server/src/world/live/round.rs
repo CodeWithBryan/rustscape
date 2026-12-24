@@ -123,6 +123,7 @@ pub struct Round {
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// The activity and cutscene framework (super::activities).
     pub activities: super::activities::ActivityWorld,
+    pub ds_cutscene: super::ds_cutscene::DsCutsceneWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).

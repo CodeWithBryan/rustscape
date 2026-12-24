@@ -47,6 +47,7 @@ pub mod content;
 pub mod content_zones;
 pub mod destination;
 pub mod dragons;
+pub mod ds_cutscene;
 pub mod eating;
 pub mod ectophial;
 pub mod equipment;

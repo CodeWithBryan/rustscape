@@ -1916,6 +1916,11 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.activity_pulse_stop(pulse) {
             return result.map_err(fail);
         }
+        // DragonSlayerCutscene's pulses (super::ds_cutscene).
+        self.round
+            .ds_cutscene
+            .pulses
+            .retain(|(h, _)| !h.same(pulse));
         pulses::stop_base(pulse);
         Ok(())
     }
@@ -1951,6 +1956,11 @@ impl driver::Host<P> for Live {
             // The activity framework's and the cutscenes' pulses
             // (super::activities).
             if let Some(result) = self.activity_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // DragonSlayerCutscene's and DSNedDialogue's pulses
+            // (super::ds_cutscene).
+            if let Some(result) = self.ds_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // Combat pulses, impact pulses and death tasks (super::combat).

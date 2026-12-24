@@ -359,8 +359,10 @@ impl dynamic_region::Host for Live {
 impl region_activity::Host for Live {
     fn submit_pulse(&mut self, pulse: &pulses::Handle) -> zones::Result<()> {
         // An activity plugin's StartPulse or EndPulse (the framework submits
-        // through this service): the world pulser (super::activities).
-        if self.is_activity_pulse(pulse) {
+        // through this service), or a content cutscene's own start pulse
+        // (DragonSlayerCutscene's getStartPulse, super::ds_cutscene): the
+        // world pulser (super::activities).
+        if self.is_activity_pulse(pulse) || self.is_ds_cutscene_pulse(pulse) {
             return self
                 .driver
                 .pulser()

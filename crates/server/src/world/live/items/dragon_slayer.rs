@@ -118,7 +118,7 @@ pub fn scenery_of(object: &doors::Handle) -> Scenery {
 }
 
 impl Ds<'_> {
-    fn new(live: &mut Live) -> Ds<'_> {
+    pub(crate) fn new(live: &mut Live) -> Ds<'_> {
         Ds { live }
     }
     fn item(&self, id: i32, amount: i32) -> crate::inventory::item::Handle {
@@ -897,6 +897,9 @@ impl Live {
                     }
                     ds::define(&mut Ds::new(self), class).map_err(|e| err(class, e))?;
                 }
+                // definePlugins' DragonSlayerCutscene: ActivityManager.register,
+                // whose register() defines DSNedDialogue (super::super::ds_cutscene).
+                self.register_dragon_slayer_cutscene()?;
             } else if name == ELVARG_CLASS {
                 ds::define(&mut Ds::new(self), Class::Elvarg).map_err(|e| err(Class::Elvarg, e))?;
             }
