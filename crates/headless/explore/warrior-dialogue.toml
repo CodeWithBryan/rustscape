@@ -1,0 +1,30 @@
+# The warrior of the adventurers camped in the Lumbridge Swamp
+# (WarriorDialogue, docs/lost-city.md). The dialogue reads Lost City's stage
+# (quest index 83): the conversation that lets slip the leprechaun and starts
+# the quest (0), and the lines at 10, 20 and 100.
+[[target]]
+npc = 650
+at = [3148, 3205, 0]
+label = "stage 0"
+reach = ["Help? What help? I didn't help!"]
+
+[[target]]
+npc = 650
+at = [3148, 3205, 0]
+label = "stage 10"
+quests = [[83, 10]]
+reach = ["What? How did you know that?"]
+
+[[target]]
+npc = 650
+at = [3148, 3205, 0]
+label = "stage 20"
+quests = [[83, 20]]
+reach = ["I haven't found it yet either."]
+
+[[target]]
+npc = 650
+at = [3148, 3205, 0]
+label = "stage 100"
+quests = [[83, 100]]
+reach = ["You know.... I think I'll keep that to myself."]

@@ -24375,32 +24375,44 @@ async fn door_scenario(address: std::net::SocketAddr, saves: &std::path::Path) {
     one.writer.close(1000, "logout").await.unwrap();
     tokio::time::sleep(Duration::from_secs(2)).await;
 
-    // Content that claims a door before DoorManagingPlugin is not ported
-    // (`world::door_claims`, from the booted original). The Al Kharid toll
-    // gate's Open is TollGateOptionPlugin's handler on the gate's
-    // definition: InteractPlugin walks `tollone` (three tiles west) to the
-    // gate as the original does for that handler, then the handler step is
-    // refused by name: the gate does not change and no message comes ("the
-    // door handler would open it; a handler answering false would say
-    // "Nothing interesting happens.").
+    // The Al Kharid toll gate's Open is TollGateOptionPlugin's handler on
+    // the gate's definition (docs/prince-ali-rescue.md): InteractPlugin
+    // walks `tollone` (three tiles west) to the gate as the original does
+    // for that handler, then the handler opens BorderGuardDialogue with
+    // `Repository.findNPC(925)` and the gate: "Can I come through this
+    // gate?". The gate does not change and no game message comes.
     let start = [3265, 3227, 0];
     write_save(&players, "traceone", "tollone", start, &[]);
     let mut one = enter(address, "tollone").await;
     let (from, messages_from) = (one.loc_changes.len(), one.messages.len());
+    let texts_from = one.texts.len();
     one.send(scenery_option1(35549, 3268, 3227)).await;
-    one.pump(Duration::from_secs(5)).await;
+    one.until_pinging(
+        Duration::from_secs(10),
+        "the border guard's dialogue",
+        |c| {
+            c.texts[texts_from..]
+                .iter()
+                .any(|(_, _, t)| t.contains("Can I come through this gate?"))
+        },
+    )
+    .await;
     assert!(
         one.loc_changes[from..].is_empty(),
         "the toll gate did not open: {:?}",
         &one.loc_changes[from..]
     );
+    // The only message is the interpreter's debug line for a staff
+    // account ("Dialogue opening - <class>, key=925").
     assert!(
-        one.messages[messages_from..].is_empty(),
-        "no message for a refused click: {:?}",
+        one.messages[messages_from..]
+            .iter()
+            .all(|(_, m)| m.starts_with("Dialogue opening - ")),
+        "no message for the gate's Open: {:?}",
         &one.messages[messages_from..]
     );
     eprintln!(
-        "tollone: the toll gate's Open is refused (TollGateOptionPlugin not ported); tollone at {:?}",
+        "tollone: the toll gate's Open asks the border guard (BorderGuardDialogue); tollone at {:?}",
         one.position()
     );
     one.writer.close(1000, "logout").await.unwrap();
@@ -25321,9 +25333,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 13] = [
+const QUEST_STEP_KINDS: [&str; 15] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery",
+    "walk", "scenery", "useon", "attack",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25351,6 +25363,8 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "at",
             "character",
             "inventory",
+            "equipment",
+            "skills",
             "stages",
             "items",
             "holds",
@@ -25480,6 +25494,28 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
             }
+            ["attack"] => {
+                known(step, &["attack"], &what);
+                assert!(
+                    step["attack"].is_integer(),
+                    "{}: {what}: attack is an NPC type (in view)",
+                    path.display()
+                );
+            }
+            ["useon"] => {
+                known(step, &["useon", "expect", "chatbox"], &what);
+                let v = step["useon"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: useon is [item, slot] (used on the step's NPC)",
+                    path.display()
+                );
+                assert!(
+                    step.contains_key("expect") && step.contains_key("chatbox"),
+                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) it waits for",
+                    path.display()
+                );
+            }
             other => panic!(
                 "{}: {what} has the kinds {other:?}: exactly one of {QUEST_STEP_KINDS:?} (or press with reward)",
                 path.display()
@@ -25564,7 +25600,31 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     })
                     .collect()
             });
+    let equipment: Vec<Vec<i32>> = stacks("equipment");
+    let skills: Vec<Vec<i32>> = stacks("skills");
     let edit = move |save: &mut Value| {
+        // [skill, level, experience]: the static and dynamic level (and the
+        // lifepoints of Hitpoints) and the experience of a skill.
+        for s in &skills {
+            let skill = &mut save["skills"][s[0] as usize];
+            skill["static"] = Value::String(s[1].to_string());
+            skill["dynamic"] = Value::String(s[1].to_string());
+            skill["experience"] = Value::String(format!("{}.0", s[2]));
+            if s[0] == 3 {
+                skill["lifepoints"] = Value::String(s[1].to_string());
+            }
+        }
+        if !equipment.is_empty() {
+            save["core_data"]["equipment"] = Value::Array(
+                equipment
+                    .iter()
+                    .map(|e| {
+                        serde_json::json!({"slot": e[0].to_string(), "id": e[1].to_string(),
+                            "amount": e[2].to_string(), "charge": "1000"})
+                    })
+                    .collect(),
+            );
+        }
         if !stages.is_empty() {
             save["quests"]["questStages"] = Value::Array(
                 stages
@@ -25799,6 +25859,42 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
                     .await;
             }
+        } else if let Some(id) = step.get("attack").map(int) {
+            // Attacks the nearest NPC of the type (Attack, option 2) until it
+            // takes a hit, then waits for it to leave view: its death (the
+            // fight's length bounded by three minutes).
+            let index = attack_nearest(&mut one, &[id], &what).await;
+            one.until_pinging(Duration::from_secs(180), &what, |c| {
+                !c.npcs.actors.contains_key(&index)
+            })
+            .await;
+        } else if let Some(useon) = step.get("useon").and_then(|v| v.as_array()) {
+            // An item used on the current NPC (OPNPCU, walked to as the
+            // original walks, resent where the NPC now stands), waiting for
+            // the dialogue it opens.
+            let a: Vec<i32> = useon.iter().map(int).collect();
+            let (item, slot) = (a[0], a[1]);
+            let expect = step["expect"].as_str().unwrap().to_owned();
+            let from = one.texts.len();
+            npc_action_until(
+                &mut one,
+                &what,
+                |_| Some(npc),
+                move |index| use_with_npc(item, slot, index),
+                |c| c.texts[from..].iter().any(|(_, _, t)| t.contains(&expect)),
+            )
+            .await;
+            let expect = step["expect"].as_str().unwrap();
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(
+                at >> 16,
+                int(&step["chatbox"]),
+                "{what}: {expect:?}'s chatbox"
+            );
         } else if let Some(walk) = step.get("walk").and_then(|v| v.as_array()) {
             // A click on the ground: the player walks there (the server's
             // path), waited for on the tile.

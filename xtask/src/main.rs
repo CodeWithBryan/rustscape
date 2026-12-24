@@ -271,6 +271,9 @@ fn main() -> Result<()> {
         Some("sorceress-garden-oracle") => {
             profile_oracle::generate(root, &args, "sorceress-garden")?
         }
+        Some("prince-ali-rescue-oracle") => {
+            profile_oracle::generate(root, &args, "prince-ali-rescue")?
+        }
         Some("gnome-restaurant-oracle") => {
             profile_oracle::generate(root, &args, "gnome-restaurant")?
         }
@@ -288,6 +291,7 @@ fn main() -> Result<()> {
         Some("all-fired-up-oracle") => profile_oracle::generate(root, &args, "all-fired-up")?,
         Some("fist-of-guthix-oracle") => profile_oracle::generate(root, &args, "fist-of-guthix")?,
         Some("pyre-site-oracle") => profile_oracle::generate(root, &args, "pyre-site")?,
+        Some("lost-city-oracle") => profile_oracle::generate(root, &args, "lost-city")?,
         Some("jobs-oracle") => profile_oracle::generate(root, &args, "jobs")?,
         Some("mta-oracle") => profile_oracle::generate(root, &args, "mta")?,
         Some("blast-furnace-oracle") => profile_oracle::generate(root, &args, "blast-furnace")?,

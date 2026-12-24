@@ -287,6 +287,12 @@ impl Live {
                 let used = used.read().id();
                 Some(self.garden_juice(player, used).map_err(bind))
             }
+            // WigDyePlugin.handle (super::prince_ali_rescue): the event's
+            // items are not read.
+            super::prince_ali_rescue::WIG_HANDLER => Some(
+                self.par_wig_dye(player)
+                    .map_err(|e| Error::Binding(format!("WigDyePlugin: {e:?}"))),
+            ),
             // KalphiteEntranceHandler's rope (super::dungeon_entrances).
             super::dungeon_entrances::ROPE_HANDLER => Some(
                 self.kalphite_rope_use(player, event)

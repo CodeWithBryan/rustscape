@@ -1547,6 +1547,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Prince Ali Rescue content (prince-ali-rescue)"
+xtask = ["prince-ali-rescue-oracle", "--check"]
+inputs = [
+  "oracle/prince-ali-rescue/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/prince-ali-rescue/**",
+]
+
+[[check]]
 name = "Reproduce original ThievingGuidePlugin (rogues-den)"
 xtask = ["rogues-den-oracle", "--check"]
 inputs = [
@@ -1885,4 +1897,15 @@ inputs = [
   "oracle/login/generate.py",
   "oracle/auth/json.lock.json",
   "fixtures/pest-control/**",
+]
+
+[[check]]
+name = "Reproduce original Lost City: LostCityListeners (the shed door to Zanaris, the Dramen staff) and TreeSpiritNPC (lost-city)"
+xtask = ["lost-city-oracle", "--check"]
+inputs = [
+  "oracle/lost-city/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/lost-city/**",
 ]

@@ -162,6 +162,14 @@ pub fn npc_finalize_death(
             .pyre_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
     }
+    // TreeSpiritNPC.finalizeDeath: super, then stage 21 for a player at
+    // stage 20 (super::lost_city).
+    if live.is_tree_spirit(&n) {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        return live
+            .tree_spirit_death(&n, &k)
+            .map_err(npc_death::Error::Binding);
+    }
     // The Pest Control classes' finalizeDeath
     // (super::items::pest_control_game).
     if let Some(result) = live.pc_npc_finalize_death(&n, &k) {

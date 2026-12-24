@@ -51,6 +51,9 @@ pub enum LiveHook {
     /// (super::items::jobs).
     JobsBoneBuried,
     JobsNpcKilled,
+    /// LostCity's `DramenTreeHook` on `Event.Interacted` (one object for
+    /// every player: the quest class's property).
+    DramenTree,
     /// A test probe (`boot::Options::event_probe`, never set by
     /// `rs09-server`): one per class, telling the player each dispatch it
     /// reaches as a game message, so a test sees where a site dispatches.
@@ -65,6 +68,7 @@ impl ev::Hook for LiveHook {
             (Self::DarkZone(a), Self::DarkZone(b)) => a.same(b),
             (Self::Probe(a), Self::Probe(b)) => a == b,
             (Self::Slayer, Self::Slayer) => true,
+            (Self::DramenTree, Self::DramenTree) => true,
             (Self::JobsBoneBuried, Self::JobsBoneBuried) => false,
             (Self::JobsNpcKilled, Self::JobsNpcKilled) => false,
             _ => false,
@@ -85,6 +89,7 @@ impl LiveHook {
             Self::Slayer => "SlayerManager's NPCKilled hook",
             Self::JobsBoneBuried => "JobManager's BoneBuried hook",
             Self::JobsNpcKilled => "JobManager's NPCKilled hook",
+            Self::DramenTree => "LostCity's DramenTreeHook",
         }
     }
 }
@@ -119,7 +124,10 @@ pub enum LiveEvent {
     LitLightSource {
         light: i32,
     },
+    /// `InteractionEvent(target, option)`: the target's id where the site
+    /// has it (`None` where it does not).
     Interaction {
+        target: Option<i32>,
         option: String,
     },
     ButtonClick {
@@ -248,7 +256,7 @@ impl LiveEvent {
             Self::JobAssignment { job_type, npc } => format!(" {job_type} {npc}"),
             Self::LitFire { log } => format!(" {log}"),
             Self::LitLightSource { light } => format!(" {light}"),
-            Self::Interaction { option } => format!(" {option}"),
+            Self::Interaction { option, .. } => format!(" {option}"),
             Self::ButtonClick { iface, button } => format!(" {iface} {button}"),
             Self::DialogueOptionSelection { stage, option } => format!(" {stage} {option}"),
             Self::UseWith { used, with } => format!(" {used} {with}"),
@@ -476,6 +484,13 @@ impl ev::Host for MapEvents<'_> {
             self.1.entry(*node).or_default().push(frame);
             return Ok(());
         }
+        // DramenTreeHook's first test reads only the event: any other
+        // interaction does nothing, wherever it is dispatched.
+        if let (LiveHook::DramenTree, LiveEvent::Interaction { target, option }) = (hook, event)
+            && !dramen_tree_event(*target, option)
+        {
+            return Ok(());
+        }
         Err(refusal(hook, event, "from a site without the whole world"))
     }
 }
@@ -527,6 +542,13 @@ impl ev::Host for LiveEvents<'_> {
             (LiveHook::JobsNpcKilled, LiveEvent::NpcKill { npc }) => live
                 .jobs_npc_killed(&P(entity.clone()), *npc)
                 .map_err(EventError::Message),
+            (LiveHook::DramenTree, LiveEvent::Interaction { target, option }) => {
+                if !dramen_tree_event(*target, option) {
+                    return Ok(());
+                }
+                live.dramen_tree_hook(&P(entity.clone()), *target, option)
+                    .map_err(|e| EventError::Message(format!("DramenTreeHook.process: {e}")))
+            }
             (LiveHook::DarkZone(_), LiveEvent::UseWith { used, with }) => {
                 dark_zone::process_use_with(live, entity, *used, *with)
                     .map_err(|e| EventError::Message(format!("{e:?}")))
@@ -555,4 +577,12 @@ impl ev::Host for LiveEvents<'_> {
             ))),
         }
     }
+}
+
+/// Whether `DramenTreeHook`'s test (`event.target.id == DRAMEN_TREE_1292 &&
+/// event.option == "chop down"`) can pass: an unknown target with that
+/// option counts as passing, so its body is refused rather than skipped.
+fn dramen_tree_event(target: Option<i32>, option: &str) -> bool {
+    use crate::world::content::lumbridge::lost_city::DRAMEN_TREE;
+    option == "chop down" && target.is_none_or(|t| t == DRAMEN_TREE)
 }

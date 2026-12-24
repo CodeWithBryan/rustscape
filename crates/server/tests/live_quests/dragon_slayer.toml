@@ -1,0 +1,374 @@
+# Dragon Slayer (docs/dragon-slayer.md) in the live world, the parts that are ported: a character
+# with 33 quest points (seven quests complete: the Guildmaster talks only at 32 or more) asks the
+# Guildmaster in the Champions' Guild for a quest (start: stage 10), hears Oziach west of Edgeville
+# set it (15), tells the Guildmaster (20: DragonSlayer's setStage hooks, skipped live: Discord only),
+# asks about the route and is handed Melzar's maze key. Stages 20 to 40 (Melzar's maze, the map
+# pieces, the ship, the voyage to Crandor and Elvarg) are not ported: `set = 40`, with Elvarg's head
+# carried from the start. Oziach takes the head and finishes the quest: the reward screen, the two
+# quest points (35 in all) and the experience, and the journal shows the quest complete. The walks
+# between the NPCs are `goto` (::tele). His shop after the quest is the explorer's (oziach-dialogue).
+quest = "DRAGON_SLAYER"
+npc = 198
+at = [3190, 3360, 0]
+character = "dslayer"
+inventory = [[0, 11279, 1]]
+stages = [["MERLINS_CRYSTAL", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100], ["ROMEO_JULIET", 100], ["DRUIDIC_RITUAL", 100], ["WITCHS_HOUSE", 100], ["SHEEP_HERDER", 100]]
+holds = [[1542, 1]]
+
+[[step]]
+press = "talk"
+expect = "Greetings!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I have a quest?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can I have a quest?"
+expect = "Can I have a quest?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Aha!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes! A mighty and perilous quest fit only for the most"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So, what is this quest?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You'll have to speak to Oziach, the maker of rune"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Oziach lives in a hut, by the cliffs to the west of"
+chatbox = 243
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3068, 3516, 0]
+npc = 747
+
+[[step]]
+press = "talk"
+expect = "Aye, 'tis a fair day my friend."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you sell me a rune platebody?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "So, how does thee know I 'ave some?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The Guildmaster of the Champions' Guild told me."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, I suppose he would, wouldn't he? He's always"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I'm not going to let just anyone wear my rune"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I thought you were going to give me a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "*Sigh*"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "All right, I'll give ye a quest. I'll let ye wear my"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Slay the dragon of Crandor!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "A dragon, that sounds like fun."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "A dragon, that sounds like fun."
+expect = "A dragon, that sounds like fun!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hah, yes, you are a typical reckless adventurer,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "But how can I defeat the dragon?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Go talk to the Guildmaster in the Champions' Guild."
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 15
+
+[[step]]
+goto = [3190, 3360, 0]
+npc = 198
+
+[[step]]
+press = "talk"
+expect = "Greetings!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I talked to Oziach..."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I talked to Oziach..."
+expect = "I talked to Oziach and he gave me a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh? What did he tell you to do?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Defeat the dragon of Crandor."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The dragon of Crandor?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Um, yes..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Goodness, he hasn't given you an easy job, has he?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's so special about this dragon?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thirty years ago, Crandor was a thriving community"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "One of their adventurers went too far, however. He"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "He must have fought valiantly against the dragon"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "but the dragon still won the fight. She emerged and"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Some refugees managed to escape in fishing boats."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Out of all the people of Crandor there were only three"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you're serious about taking on Elvarg, first you'll"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "When you reach Crandor, you'll also need some kind of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, I'll get going."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "talk"
+expect = "Greetings!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "About my quest to kill the dragon..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you're serious about taking on Elvarg, first you'll"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "When you reach Crandor, you'll also need some kind of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How can I find the route to Crandor?"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "How can I find the route to Crandor?"
+expect = "How can I find the route to Crandor?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Only one map exists that shows the route through the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Where is Melzar's map piece?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Where is Melzar's map piece?"
+expect = "Where is Melzar's map piece?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Melzar built a castle on the site of the Crandorian"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The inside of his castle is like a maze, and is"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Adventurers sometimes go in there to prove themselves,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The Guildmaster hands you a key."
+chatbox = 241
+
+[[step]]
+press = "end"
+holds = [[11279, 1], [1542, 1]]
+
+[[step]]
+set = 40
+
+[[step]]
+goto = [3068, 3516, 0]
+npc = 747
+
+[[step]]
+press = "talk"
+expect = "Have ye slayed that dragon yet?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, I have!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have its head here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You actually did it?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I underestimated ye, adventurer. I apologize."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yer a true hero, and I'd be happy to sell ye rune"
+chatbox = 242
+
+[[step]]
+press = "next"
+reward = ["You have completed the Dragon Slayer Quest!", "2 Quests Points", "Ability to wear rune platebody", "18,650 Strength XP", "18,650 Defence XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 35
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

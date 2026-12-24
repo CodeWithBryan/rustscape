@@ -105,6 +105,7 @@ pub mod pick_doors;
 pub mod pickpocket;
 pub mod pitfall;
 pub mod plunder_npc;
+pub mod prince_ali_rescue;
 pub mod puro;
 pub mod pyramid_plunder;
 pub mod pyre_site;
@@ -1887,7 +1888,7 @@ impl listeners::Context for Ctx<'_> {
         );
         Ok(())
     }
-    fn dispatch_on(&mut self, p: &Node, _: &Node, option: Text) -> listeners::Result<()> {
+    fn dispatch_on(&mut self, p: &Node, node: &Node, option: Text) -> listeners::Result<()> {
         // player.dispatch(InteractionEvent(node, option)).
         let p = self
             .player_of(p)
@@ -1897,8 +1898,12 @@ impl listeners::Context for Ctx<'_> {
             return Ok(());
         }
         let option = String::from_utf16_lossy(&option);
+        let target = Some(listeners::Context::id(self, node)?);
         self.0
-            .entity_event(&p.0, super::events::LiveEvent::Interaction { option })
+            .entity_event(
+                &p.0,
+                super::events::LiveEvent::Interaction { target, option },
+            )
             .map_err(|e| listeners::Error::Binding(e.to_string()))
     }
     fn dispatch_use(&mut self, p: &Node, used: i32, with: i32) -> listeners::Result<()> {
@@ -2196,6 +2201,11 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<jobs::JobsOn>() {
             return self.0.jobs_on(*lambda, p, n).map_err(lerr);
         }
+        // LostCityListeners' shed door (super::super::lost_city).
+        if f.value::<super::lost_city::Lambda>().as_deref() == Some(&super::lost_city::Lambda::Door)
+        {
+            return self.0.lost_city_on(p, n).map_err(lerr);
+        }
         // PyreSiteListener's "construct" (super::pyre_site).
         if f.value::<pyre_site::Construct>().is_some() {
             return self.0.pyre_site_on(p, n).map_err(lerr);
@@ -2432,6 +2442,14 @@ impl listeners::Context for Ctx<'_> {
         if let Some(mill) = f.value::<ingredients::MillUse>() {
             let mill = mill.0;
             return self.0.milling_use(mill, p, used).map_err(lerr);
+        }
+        // RopeOnLadyKeli's rope on Lady Keli (super::prince_ali_rescue).
+        if f.value::<prince_ali_rescue::RopeListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self
+                .0
+                .par_rope(&player)
+                .map_err(|e| listeners::Error::Binding(format!("RopeOnLadyKeli: {e:?}")));
         }
         // MysteriousRuinListener's talisman on the ruins (super::runecrafting).
         if f.value::<runecrafting::RuinUse>().is_some() {

@@ -1,5 +1,6 @@
 // The quest kit's SavedData: the content kit's (its GlobalData, an unrecorded getter as in the original) plus the
-// QuestData, likewise an unrecorded getter (the content kit's QuestData stand-in records its members).
+// saved quest data (QuestData, the content kit's stand-in, which records its Dragon Slayer and Priest in Peril
+// members), likewise an unrecorded getter.
 package core.game.node.entity.player.link;
 public class SavedData {
  private final GlobalData global;private final QuestData quest;

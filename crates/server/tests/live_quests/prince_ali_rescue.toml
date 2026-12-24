@@ -1,0 +1,147 @@
+# Prince Ali Rescue (docs/prince-ali-rescue.md) in the live world, the start: a fresh character
+# with 20 coins asks Hassan, in the Al Kharid palace, for work and starts the quest (stage 10). Osman,
+# in the palace, tells it what he needs (OsmanDialogue, world::sorceress_garden: stage 20, the
+# journal names the kidnapping). At the Lumbridge side of the toll gate it talks to the border guard
+# south of the gate (PrinceAliRescuePlugin's Talk-to and its getDestination tile,
+# BorderGuardDialogue: the gate found from that tile), asks where the money goes and turns the toll
+# down, then pays it at the gate (TollGateOptionPlugin's Pay-toll: 10 coins and the walk through the
+# gate). The rescue and the reward are prince_ali_rescue_jail.toml, which starts at stage 40.
+quest = "PRINCE_ALI_RESCUE"
+npc = 923
+at = [3301, 3165, 0]
+character = "princeali"
+inventory = [[0, 995, 20]]
+holds = [[995, 10]]
+
+[[step]]
+press = "talk"
+expect = "Greetings I am Hassan, Chancellor"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can I help you? You must need some help here in the desert."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can I help you? You must need some help here in the desert."
+expect = "Can I help you? You must need some help here in the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I need the services of someone yes."
+chatbox = 243
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["He told me I should speak to Osman the spymaster."]
+
+[[step]]
+goto = [3287, 3181, 0]
+npc = 924
+
+[[step]]
+press = "talk"
+# One line in the original; the chatbox's line wrap (docs/dialogue-line-wrap.md) splits it.
+expect = "The chancellor trusts me. I have come for"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Our prince is captive by the Lady Keli."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What is the second thing you need?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What is the second thing you need?"
+expect = "What is the second thing you need?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We need the key, or we need a copy made."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "...If you can convince Lady Keli to show it to you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Bring the imprint to me, with a bar of bronze."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay, I better go find some things."
+chatbox = 230
+
+[[step]]
+journal = ["has been <col=8A0808>kidnapped"]
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [3267, 3227, 0]
+npc = 925
+
+[[step]]
+press = "talk"
+expect = "Can I come through this gate?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You must pay a toll of 10 gold coins to pass."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay, I'll pay."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Who does my money go to?"
+expect = "Who does my money go to?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The money goes to the city of Al-Kharid."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No thanks, I'll walk around."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "No thanks, I'll walk around."
+expect = "As you wish. Don't go too near the scorpions."
+chatbox = 241
+
+[[step]]
+press = "end"
+holds = [[995, 20]]
+
+[[step]]
+scenery = [35549, 3268, 3227, 4]
+message = "You quickly pay the 10 gold toll and go through the gates."
+reach = [3268, 3227]
+holds = [[995, 10]]

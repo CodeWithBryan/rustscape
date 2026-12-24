@@ -1310,6 +1310,10 @@ impl login::Host<P> for Live {
             // GrandExchangeRecords.login (super::ge).
             return self.ge_login(p).map_err(login::Error::Exception);
         }
+        if class == crate::world::content::lumbridge::lost_city::CLASS {
+            // LostCity.login (super::lost_city).
+            return self.lost_city_login(p).map_err(login::Error::Exception);
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);
@@ -2048,6 +2052,10 @@ impl driver::Host<P> for Live {
             }
             // The Sorceress's Garden's pulses (super::items::sorceress_garden).
             if let Some(result) = self.garden_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // PrinceAliDialogue's pulses (super::items::prince_ali_rescue).
+            if let Some(result) = self.par_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // ThievingGuidePlugin's pulses (super::items::rogues_den).

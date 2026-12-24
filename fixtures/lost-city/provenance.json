@@ -1,0 +1,93 @@
+{
+  "caseCount": 53,
+  "constants": {
+    "sha256": "f4e687cd74099a0eb914ff0e98defe0c5f5703634dd7d6aa25ab4ac186b98459",
+    "version": "1.4.28"
+  },
+  "fixtureSha256": "cf83025c887ff02ccda0c41bbc52c8efa0bf32a294752feafaf25646e19caf6f",
+  "format": 1,
+  "javaVersion": "openjdk version \"11.0.33.1\" 2026-11-17",
+  "jvmFlags": [
+    "-Xmx512m",
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:hashCode=2",
+    "-Dfile.encoding=UTF-8",
+    "-Duser.language=en",
+    "-Duser.country=US",
+    "-Duser.variant="
+  ],
+  "kinds": {
+    "active": 1,
+    "construct": 1,
+    "death": 8,
+    "define": 29,
+    "door": 22,
+    "ids": 2,
+    "move": 1,
+    "pulse": 31,
+    "spirit": 24,
+    "target": 19,
+    "task": 11,
+    "tick": 15,
+    "use": 10
+  },
+  "kotlinCompiler": "1.8.20",
+  "scope": "Unchanged LostCityListeners and TreeSpiritNPC, compiled with Kotlin 1.8.20/JDK 11. The Player (location, activity, isTeleBlocked, Skills.hasLevel by static level), NPC and AbstractNPC (walks, respawn, init, clear, the tick, inCombat, attack and finalizeDeath super calls), Location (getDistance with the original's body), Scenery, Item, Pulse, GameWorld.Pulser, InteractionListener (on and onUseWith) and the ContentAPI members the classes call (handleAutowalkDoor, inEquipment, getQuestStage, setQuestStage, isQuestComplete, finishQuest, sendMessage, sendDialogue, teleport, runTask, removeItem, addItem) are adapters whose answers come from declared case state; they are service inputs, not ports. The driver runs defineListeners, the door and knife handlers, the submitted pulse and task by step, and TreeSpiritNPC's constructor, construct, getIds, target, handleTickActions and finalizeDeath. No walking, door, teleport, combat or item content is established here.",
+  "sourceHashAlgorithm": "sha256, CR removed",
+  "sources": {
+    "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
+    "oracle/bank/constants.lock.json": "0d7d2c08236ee3a39482fc4f116f7d5ad3848cad4b6bb52660fb12e2441bce0f",
+    "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
+    "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
+    "oracle/lost-city/adapters/content/data/Quests.kt": "c0c69059b9aa4c1afe695a1c540ff7c8682781df2c148e664921fda68406c6d1",
+    "oracle/lost-city/adapters/core/api/Container.kt": "db016b0666397df8fbae39c398b3750500e7468c6916defccb01e7defc1025c5",
+    "oracle/lost-city/adapters/core/api/ContentAPI.kt": "c8cd3c6e44a4e4da7cf1473429b6fed8c862278e4a34bb8239fd27ebf5ce1acd",
+    "oracle/lost-city/adapters/core/game/interaction/IntType.java": "3df91338d3fb24b9e3bb5e3b13215a391c1ec43fc3e87f71d546931143e56b10",
+    "oracle/lost-city/adapters/core/game/interaction/InteractionListener.kt": "7ec5dc6a1bbcaf7ce57c9742c4923be17a5e6c0fc4deb397a6a127f2a210a31d",
+    "oracle/lost-city/adapters/core/game/node/Node.java": "608ae4884600fe14e8654707d4d98544d231aa72ba2b0ea17680bb4d9f3e4ace",
+    "oracle/lost-city/adapters/core/game/node/entity/Entity.java": "1eea505ef54d6a75dcac31e7b9b8ebfea5b97cbbc2ef45f94345483c6a344004",
+    "oracle/lost-city/adapters/core/game/node/entity/npc/AbstractNPC.java": "a910ad9f5ae7e29e1ebc410a0926ff60ebe2480dd1e9d95b6702864a47427402",
+    "oracle/lost-city/adapters/core/game/node/entity/npc/NPC.java": "16e4b2ee69c819376f698ad1499ddcfd626f7c555fab5fe3c4573a3211016b0e",
+    "oracle/lost-city/adapters/core/game/node/entity/player/Player.java": "8331f174f1573f2414d8f9af6a76102eb871d63dce14065639338e506336c492",
+    "oracle/lost-city/adapters/core/game/node/entity/player/link/TeleportManager.java": "a706c3f3f099168fc32d0567fe95340b9e17981587fd8e6f4dd7be5e4106bd33",
+    "oracle/lost-city/adapters/core/game/node/entity/skill/Skills.java": "f6abbfc569a9dc184d36cdccb2fe37bf18ba3b197232dfcfaf49d87cc21cb2df",
+    "oracle/lost-city/adapters/core/game/node/item/Item.java": "25b174ccbe5255b431bb8a397da663aa73955f0bc014e3702512735abeb0c8d3",
+    "oracle/lost-city/adapters/core/game/node/scenery/Scenery.java": "84c764191bbc135a5769526834bf3f42b69b6b84dc45c9f1c6024563ea9d3457",
+    "oracle/lost-city/adapters/core/game/system/task/Pulse.java": "8411ea70aa63db99788877f4da136cbdacc1f0859364cb2f19a78d737d0cffe7",
+    "oracle/lost-city/adapters/core/game/world/GameWorld.kt": "0d7d4617f6c7e81dd1703b253c760745479ff3a5be76105f72cb554a86d19961",
+    "oracle/lost-city/adapters/core/game/world/map/Location.java": "55726797a25c42f0e49e69ad5e161ba86fde653e34065716a1ae65c1834f3e7e",
+    "oracle/lost-city/adapters/core/plugin/Initializable.java": "f5360d4dd52048fc48c7961f3d32b94417278f7bccb2020241f0f3f877a952e3",
+    "oracle/lost-city/adapters/oracle/Oracle.java": "f281dd33a4620a304c0a9bc214409ca872bf414407853bdeaafb8013b1c1f17b",
+    "oracle/lost-city/adapters/oracle/W.java": "d2d2a48781ce1f60a4ec9d2adfe8dc4e83d811703d3e5a1c19072ecbf5ec4860",
+    "oracle/lost-city/cases.py": "802975f2bbd37333e77d03761f37f8d5a5509beff1a816329b1d3848f3c089dc",
+    "oracle/lost-city/generate.py": "1e9277b91e44c8fd10f796803ae2cdb3baaf6bc4852f559fed3e6caae1a465e5",
+    "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
+    "reference/server/Server/src/main/content/region/misthalin/lumbridge/quest/lostcity/LostCityListeners.kt": "705cfcdc2256bfb435f3756990ca6d5294f29385cfad92d23ff1333b17e2b067",
+    "reference/server/Server/src/main/content/region/misthalin/lumbridge/quest/lostcity/TreeSpiritNPC.kt": "621222cb05ba6cbf07cb737c593b56da9a08540d6b8286a18d93e8488e959825",
+    "reference/server/Server/src/main/core/api/ContentAPI.kt": "b2cccf972a046d494c10c26d0e6d724b6fb7499d6d5e5c19c78e77f37153fd8c",
+    "reference/server/Server/src/main/core/game/interaction/InteractionListener.kt": "ff2e1d89b88043e0755c1179ddf39586b1e9cd42812a220ad8c1215c1b16718b",
+    "reference/server/Server/src/main/core/game/node/entity/Entity.java": "9daf5cc74de2bed9491e7422b9998371192c7f6649cb3302aee5a603328e0668",
+    "reference/server/Server/src/main/core/game/node/entity/npc/AbstractNPC.java": "eb248996deefa82163d6c53f79972b2c63e1cc3f02c78c12bb853ecc976b7d52",
+    "reference/server/Server/src/main/core/game/node/entity/npc/NPC.java": "94c42d1425150d5a231e9deb77ec247fc0ef6de03188a860f4b4cae48a73d3f5",
+    "reference/server/Server/src/main/core/game/node/entity/player/link/TeleportManager.java": "ec58b0a0b3807355ec77e6c740bad99a157592d0a0fa353f2bc83933c6ab55fb",
+    "reference/server/Server/src/main/core/game/node/entity/skill/Skills.java": "b442b260cc591406dc903d46cd729db27976b9470413bc039d6766bd4fe1f0db",
+    "reference/server/Server/src/main/core/game/system/task/Pulse.java": "f2c9520364843507678e2859478abf48fbabc9538a59569b64f96729a2c2bf52",
+    "reference/server/Server/src/main/core/game/world/GameWorld.kt": "53fff09bf6ed15145006688545c8ba01f0b5eea27cb64ec73e6c296f15ddba5f",
+    "reference/server/Server/src/main/core/game/world/map/Location.kt": "6495834e7e55b54ca638cd83a7ffb8927df04242e2688efce7a89e40f3a6f86c",
+    "upstream.lock.json": "189bfaec68d2b5b63a2dee940e54b162cd6208a5e0f9a915a6d8a93a8de19943"
+  },
+  "upstream": {
+    "client": {
+      "commit": "61b952d2b46132b9a5d696f4e0c4c0df75c7f6d2",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/rt4-client.git"
+    },
+    "format": 1,
+    "revision": 530,
+    "server": {
+      "commit": "9921b98d49308edd0489dd50ee98011d53914a57",
+      "license": "AGPL-3.0-only",
+      "url": "https://gitlab.com/2009scape/2009scape.git"
+    }
+  }
+}

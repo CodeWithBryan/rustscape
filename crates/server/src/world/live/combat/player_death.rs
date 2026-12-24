@@ -396,7 +396,10 @@ impl pd::Host for Live {
         let option = if equip { "equip" } else { "unequip" }.to_string();
         self.entity_event(
             player,
-            crate::world::live::events::LiveEvent::Interaction { option },
+            crate::world::live::events::LiveEvent::Interaction {
+                target: Some(id),
+                option,
+            },
         )
         .map_err(binding)
     }

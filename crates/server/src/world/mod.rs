@@ -148,6 +148,7 @@ pub mod prayer;
 pub mod prayer_altar;
 pub mod prepared_animation;
 pub mod prepared_masks;
+pub mod prince_ali_rescue;
 pub mod projectiles;
 pub mod pyramid_plunder;
 pub mod pyre_site;

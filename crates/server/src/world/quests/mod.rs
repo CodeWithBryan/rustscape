@@ -542,6 +542,27 @@ pub trait Host {
     /// ContentAPI `addItemOrDrop(player, id, amount)` (DeathPlateau's
     /// claws): the item added, or dropped for the player where they stand.
     fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// `ClassScanner.definePlugin(plugin)` of a quest class's `newInstance`
+    /// (`definePlugins(...)` calls it for each in turn), by the plugin's
+    /// class name.
+    fn define_plugin(&mut self, class: &str) -> Result<()>;
+    /// `player.getPacketDispatch().sendItemZoomOnInterface(item, amount,
+    /// zoom, interface, child)` (the five-argument form).
+    fn item_zoom_amount(
+        &mut self,
+        player: Player,
+        item: i32,
+        amount: i32,
+        zoom: i32,
+        interface: i32,
+        child: i32,
+    ) -> Result<()>;
+    /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
+    /// -1)`, nothing dropped.
+    fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `GroundItemManager.create(new Item(id, amount), player)`: the item
+    /// dropped for the player where they stand.
+    fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).
@@ -549,9 +570,6 @@ pub trait Host {
     /// `player.getGameAttributes().removeAttribute(key)`: the attribute and
     /// its saved mark removed, without Entity's AttributeRemoveEvent.
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
-    /// `player.getInventory().add(item)`: `add(item, true, -1)`, false when
-    /// it does not fit (nothing dropped).
-    fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
     /// player)`: the item made, the location read, the item dropped there
     /// for the player.
@@ -567,6 +585,55 @@ pub trait Host {
         persist: bool,
         script: Queued,
     ) -> Result<()>;
+    /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
+    fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
+    fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getSavedData().getQuestData().getDragonSlayerAttribute(name)`.
+    fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool>;
+    /// `player.hook(event, hook)`: one of the quest classes' event hooks.
+    fn hook(&mut self, player: Player, hook: Hook) -> Result<()>;
+    /// `player.unhook(hook)`.
+    fn unhook(&mut self, player: Player, hook: Hook) -> Result<()>;
+}
+
+/// The quest classes' event hooks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hook {
+    /// LostCity's `DramenTreeHook` on `Event.Interacted`: the Tree Spirit
+    /// (world::content::lumbridge::lost_city::dramen_tree_hook).
+    DramenTree,
+    /// DragonSlayer's `SpellCastHook` on `Event.SpellCast` (its two hooks
+    /// each post a Discord alert when the Wormbrain map piece is telegrabbed
+    /// or picked up, then unhook themselves).
+    SpellCast,
+    /// DragonSlayer's `PickedUpHook` on `Event.PickedUp`.
+    PickedUp,
+}
+
+impl Hook {
+    /// The event class's simple name.
+    pub fn event(self) -> &'static str {
+        match self {
+            Hook::DramenTree => "InteractionEvent",
+            Hook::SpellCast => "SpellCastEvent",
+            Hook::PickedUp => "PickUpEvent",
+        }
+    }
+    /// The hook object's class name (a Kotlin anonymous object).
+    pub fn class(self) -> &'static str {
+        match self {
+            Hook::DramenTree => {
+                "content.region.misthalin.lumbridge.quest.lostcity.LostCity$DramenTreeHook$1"
+            }
+            Hook::SpellCast => {
+                "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer$SpellCastHook$1"
+            }
+            Hook::PickedUp => {
+                "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer$PickedUpHook$1"
+            }
+        }
+    }
 }
 
 /// A script a quest class queues with `queueScript`, run by the host when

@@ -11,11 +11,11 @@
 //! The class is not scanned: DragonSlayer's `newInstance` registers it
 //! (`definePlugins(..., DukeHoracioDialogue())`), so [`DEFINED_BY`] names
 //! DragonSlayer and the live world registers it when the scan reaches that
-//! class. Dragon Slayer's and The Lost Tribe's files
-//! (`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`) are those quests'
-//! content: they are built as the original builds them (the Lost Tribe
-//! file's `NPC(2082)` field included) and refuse by name when they would
-//! talk.
+//! class. Dragon Slayer's file (`DukeHoracioDSDialogue`, the anti-dragon
+//! shield) is ported (docs/dragon-slayer.md). The Lost Tribe's
+//! (`DukeHoracioTLTDialogue`) is that quest's content: it is built as the
+//! original builds it (its `NPC(2082)` field included) and refuses by name
+//! when it would talk.
 //!
 //! Checked against fixtures/rune-mysteries (oracle/rune-mysteries), which
 //! compiles the four classes with the original Quest, QuestRepository and
@@ -351,21 +351,187 @@ impl<H: content::Host> FileBody<H> for DukeHoracioRMDialogue<H> {
     }
 }
 
-/// `DukeHoracioDSDialogue(questStage)`: Dragon Slayer's file (the
-/// anti-dragon shield), built as the original builds it. Its dialogue is
-/// Dragon Slayer's content, not ported: it refuses by name when it talks.
+/// `DukeHoracioDSDialogue(questStage)`
+/// (content/region/misthalin/varrock/quest/dragonslayer/DukeHoracioDSDialogue.kt):
+/// Dragon Slayer's file, the anti-dragon shield. From stage 20 to 99 without
+/// the shield the story then the shield handed over (dropped for the player
+/// when the inventory is full); at 20 with it the warning; at 100 without it
+/// the shield again; otherwise the file abandons itself. `hasShield` reads
+/// the inventory, the bank and the equipment, in that order.
 pub struct DukeHoracioDSDialogue {
     pub quest_stage: i32,
+}
+
+impl DukeHoracioDSDialogue {
+    /// `hasShield(player)`.
+    fn has_shield<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<bool> {
+        for c in [Container::Inventory, Container::Bank, Container::Equipment] {
+            if holds_shield(host, p, c)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    /// `if (!player.inventory.add(SHIELD)) GroundItemManager.create(SHIELD, player)`,
+    /// then `interpreter.sendItemMessage(SHIELD, message)` and the end.
+    fn hand_over<H: content::Host>(
+        host: &mut H,
+        this: &File<H>,
+        p: &NodeHandle,
+        message: &str,
+    ) -> Result<()> {
+        let shield = content::lumbridge::tutors::Host::constant_item(host, SHIELD, 1)?;
+        if !content::Services::container_add(host, p, Container::Inventory, &shield)? {
+            content::taverley::pikkupstix_dialogue::Host::ground_create_player(host, p, &shield)?;
+        }
+        let interpreter = this.interpreter().ok_or(Error::Null)?;
+        interpreter.send_item_message(host, &shield, &j::lines(&[message]))?;
+        this.set_stage(host, END_DIALOGUE)
+    }
+}
+
+/// `player(lines...)` of a DialogueFile, then `stage++`.
+fn say_next<H: content::Host>(host: &mut H, this: &File<H>, lines: &[&str]) -> Result<()> {
+    this.player_lines(host, &j::lines(lines))?;
+    next(host, this)
+}
+/// `npc(lines...)` of a DialogueFile, then `stage++`.
+fn npc_next<H: content::Host>(host: &mut H, this: &File<H>, lines: &[&str]) -> Result<()> {
+    npc(host, this, lines)?;
+    next(host, this)
 }
 
 impl<H: content::Host> FileBody<H> for DukeHoracioDSDialogue {
     fn class_name(&self) -> &str {
         "DukeHoracioDSDialogue"
     }
-    fn handle(&self, _: &mut H, _: &File<H>, _: i32, _: i32) -> Result<()> {
-        Err(content::refused(
-            "DukeHoracioDSDialogue (Dragon Slayer's shield dialogue: the quest's content is not ported)",
-        ))
+    fn handle(&self, host: &mut H, this: &File<H>, _: i32, _: i32) -> Result<()> {
+        let quest = self.quest_stage;
+        if (20..=99).contains(&quest)
+            && !Self::has_shield(host, &this.player().ok_or(Error::Null)?)?
+        {
+            match this.stage(host)? {
+                START_DIALOGUE => say_next(
+                    host,
+                    this,
+                    &["I seek a shield that will protect me from dragonbreath."],
+                )?,
+                1 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "A knight going on a dragon quest, hmm? What",
+                        "dragon do you intend to slay?",
+                    ],
+                )?,
+                2 => say_next(host, this, &["Elvarg, the dragon of Crandor island!"])?,
+                3 => npc_next(host, this, &["Elvarg? Are you sure?"])?,
+                4 => say_next(host, this, &["Yes!"])?,
+                5 => npc_next(host, this, &["Well, you're a braver man than I!"])?,
+                6 => say_next(host, this, &["Why is everyone scared of this dragon?"])?,
+                7 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "Back in my father's day, Crandor was an important",
+                        "city-state. Politically, it was important as Falador or",
+                        "Varrock and its ships traded with every port.",
+                    ],
+                )?,
+                8 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "But, one day when I was little, all contact was lost. The",
+                        "trading ships and diplomatic envoys just stopped",
+                        "coming.",
+                    ],
+                )?,
+                9 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "I remember my father being very scared. He posted",
+                        "lookouts on the roof to warn if the dragon was",
+                        "approaching. All the city rulers worried that",
+                        "Elvarg would devastate the whole continent.",
+                    ],
+                )?,
+                10 => say_next(
+                    host,
+                    this,
+                    &["So, are you going to give me the shield or not?"],
+                )?,
+                11 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "If you really think you're up to it then perhaps you",
+                        "are the one who can kill this dragon.",
+                    ],
+                )?,
+                12 => {
+                    let p = this.player().ok_or(Error::Null)?;
+                    Self::hand_over(host, this, &p, "The Duke hands you a heavy orange shield.")?;
+                }
+                _ => {}
+            }
+        } else if quest == 20 {
+            match this.stage(host)? {
+                START_DIALOGUE => {
+                    npc_next(host, this, &["Take care out there. If you kill it..."])?
+                }
+                1 => {
+                    let l = [
+                        "If you kill it, for Saradomin's sake make sure it's really",
+                        "dead!",
+                    ];
+                    npc(host, this, &l)?;
+                    this.set_stage(host, END_DIALOGUE)?;
+                }
+                _ => {}
+            }
+        } else if quest == 100 && !Self::has_shield(host, &this.player().ok_or(Error::Null)?)? {
+            match this.stage(host)? {
+                START_DIALOGUE => say_next(
+                    host,
+                    this,
+                    &["I seek a shield that will protect me from dragonbreath."],
+                )?,
+                1 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "A knight going on a dragon quest, hmm? What",
+                        "dragon do you intend to slay?",
+                    ],
+                )?,
+                2 => say_next(
+                    host,
+                    this,
+                    &[
+                        "Oh, no dragon in particular. I just feel like killing a",
+                        "dragon.",
+                    ],
+                )?,
+                3 => npc_next(
+                    host,
+                    this,
+                    &[
+                        "Of course. Now you've slain Elvarg, you've earned",
+                        "the right to call the shield your own!",
+                    ],
+                )?,
+                4 => {
+                    let p = this.player().ok_or(Error::Null)?;
+                    Self::hand_over(host, this, &p, "The Duke hands you the shield.")?;
+                }
+                _ => {}
+            }
+        } else {
+            this.abandon_file(host)?;
+        }
+        Ok(())
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self

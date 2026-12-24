@@ -7,7 +7,10 @@ import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
 import content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau;
+import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
+import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
+import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -70,6 +73,15 @@ public class Support {
         Map i = (Map) acting().get("inventory");
         Object v = i == null ? null : i.get(String.valueOf(id));
         return v == null ? 0 : n(v);
+    }
+    public static int held(String container, int id) {
+        Map i = (Map) acting().get(container);
+        Object v = i == null ? null : i.get(String.valueOf(id));
+        return v == null ? 0 : n(v);
+    }
+    public static boolean dsAttribute(String key) {
+        List a = (List) acting().get("dsAttributes");
+        return a != null && a.contains(key);
     }
     public static int level(int skill) {
         Map l = (Map) acting().get("levels");
@@ -134,7 +146,10 @@ public class Support {
         if ("wolf".equals(kind)) return new WolfWhistle();
         if ("druidic".equals(kind)) return new DruidicRitual();
         if ("deathplateau".equals(kind)) return new DeathPlateau();
+        if ("dragon".equals(kind)) return new DragonSlayer();
+        if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
+        if ("lost".equals(kind)) return new LostCity();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));
@@ -244,6 +259,7 @@ public class Support {
             case "to_string": return quest(op).toString();
             case "close_reward": return opened.getCloseEvent().close(player, opened);
             case "run_queued": return queued.invoke(n(op.get("stage")));
+            case "login": ((core.api.LoginListener) quest(op)).login(player); return null;
             case "scan": ScanKt.scanQuest(quest(op)); return null;
             // QuestRepository
             case "sync_tab": repo.syncronizeTab(player); return null;

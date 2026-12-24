@@ -367,6 +367,9 @@ pub mod live_npc_timers;
 #[path = "../live_spell_effects.rs"]
 pub mod live_spell_effects;
 
+#[path = "../lost_city.rs"]
+pub mod lost_city;
+
 #[path = "../mage_arena.rs"]
 pub mod mage_arena;
 
@@ -489,6 +492,9 @@ pub mod prayer_altar;
 
 #[path = "../prepared_masks.rs"]
 pub mod prepared_masks;
+
+#[path = "../prince_ali_rescue.rs"]
+pub mod prince_ali_rescue;
 
 #[path = "../projectile.rs"]
 pub mod projectile;
