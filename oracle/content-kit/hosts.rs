@@ -2148,6 +2148,14 @@ impl content::varrock::ds_data::Host for Model {
     }
 }
 
+impl content::varrock::ned_dialogue::Host for Model {
+    /// The kit's NedDiaryDialogue stand-in: its handle recorded as
+    /// "NedDiaryDialogue.handle" (componentID, buttonID).
+    fn ned_diary_handle(&mut self, _: &NodeHandle, component: i32, button: i32) -> Result<()> {
+        self.emit("NedDiaryDialogue.handle", vec![json!(component), json!(button)])
+    }
+}
+
 /// PriestInPerilOptionPlugin's calls, as the quest kit's overlay records
 /// them: the content kit's SceneryDefinition handler puts ("sceneryDef",
 /// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),

@@ -48,9 +48,9 @@ def cases():
     for stage in (0, 20, 40):
         yield case(f'stage {stage}: the ship bought already', talk + C(2), 1, stage=stage, dsAttributes=['ship'])
     yield case('stage 0: the topics', talk + C(1), 1)
-    yield case('stage 0: seaworthy', talk + C(1) + [O(0)] + C(3), None)
-    yield case('stage 0: damaged', talk + C(1) + [O(1)] + C(6), None)
-    yield case('stage 0: never mind', talk + C(1) + [O(2)] + C(2), None)
+    yield case('stage 0: seaworthy', talk + C(1) + [O(1)] + C(3), None)
+    yield case('stage 0: damaged', talk + C(1) + [O(2)] + C(6), None)
+    yield case('stage 0: never mind', talk + C(1) + [O(3)] + C(2), None)
     deal = talk + C(10)
     yield case('stage 20: bought', deal + C(3), len(deal), stage=20, inventory={str(COINS): 2000})
     yield case('stage 20: too few coins', deal + C(3), len(deal), stage=20, inventory={str(COINS): 1999})
