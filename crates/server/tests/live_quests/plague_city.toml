@@ -791,7 +791,7 @@ scenery = [2526, 2539, 9672, 1]
 reach = [2539, 9672]
 
 [[step]]
-walk = [2537, 9672]
+walk = [2537, 9671]
 resend = true
 
 [[step]]
@@ -803,22 +803,11 @@ reach = [2536, 3271]
 scenery = [35991, 2533, 3273, 1]
 reach = [2533, 3273]
 
-# Sarah's box holds nothing before the quest is done; the mourners' HQ turns the player away.
 [[step]]
-goto = [2518, 3280, 0]
+walk = [2533, 3275]
+resend = true
 
-[[step]]
-scenery = [2062, 2516, 3278, 1]
-adds = 2063
-
-[[step]]
-scenery = [2063, 2516, 3278, 1]
-message = "You search the box but find nothing"
-
-[[step]]
-scenery = [2063, 2516, 3278, 2]
-adds = 2062
-
+# The mourners' HQ turns the player away before the quest is done.
 [[step]]
 goto = [2551, 3319, 0]
 

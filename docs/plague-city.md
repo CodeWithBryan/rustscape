@@ -163,7 +163,8 @@ pipe into West Ardougne; shows Jethick the picture and takes his book through Te
 Elena was taken (11); is refused by the plague house's mourners (12); is let in to Bravek by the clerk (13), opens his
 door, takes the scruffy note (14) and reads it, gives him the hangover cure (15) and gets the warrant (16); fools the
 mourners (17); takes the barrel's key, goes down the stairs and unlocks Elena's cell; frees her (99); goes back up,
-out of the house, down the manhole by the gate and up the mud pile to Edmond, who rewards the player: the reward
+out of the house, is turned away at the mourners' HQ door, opens, closes and opens again the manhole by the gate,
+climbs down it and up the mud pile to Edmond, who rewards the player: the reward
 screen, the quest point, the Mining experience (capped at 175: traceone has not finished the tutorial), "QUEST
 COMPLETE!" in the journal; then reads the scroll (the Ardougne teleport learnt).
 
@@ -172,7 +173,9 @@ there show only that the quest is started; each stage is shown by the dialogue o
 `UndergroundCutscene`'s last line is the player's, sent by ContentAPI `sendPlayerDialogue`, which passes
 `entity.getId()` to `sendDialogues` as an NPC id: it opens the NPC chatbox (241), as the original does. The
 cutscene's end keeps the player locked for about ten ticks after that line (the fading end), so the scenario's
-walk to Edmond is resent until it is accepted.
+walk to Edmond is resent until it is accepted; the auto-walk doors lock the player a few ticks too, so the walk after
+Bravek's, Elena's and the plague house's doors is resent the same way. Sarah's box is checked by the corpus only:
+the scenario does not walk to it.
 
 ## Rules for changes
 
