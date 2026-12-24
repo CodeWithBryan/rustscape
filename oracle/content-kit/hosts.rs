@@ -1242,6 +1242,22 @@ mod quest_kit {
             let node = self.node();
             dsl::Host::attribute_bool(self.m, &node, key, default).map_err(lift)
         }
+        fn attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            let node = self.node();
+            match content::Services::attribute(self.m, &node, key).map_err(lift)? {
+                None => Ok(default),
+                Some(super::Attr::Int(n)) => Ok(n),
+                Some(_) => Err(Error::Cast),
+            }
+        }
+        fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
+            let node = self.node();
+            match content::Services::attribute(self.m, &node, key).map_err(lift)? {
+                None => Ok(default.to_string()),
+                Some(super::Attr::Text(t)) => Ok(t),
+                Some(_) => Err(Error::Cast),
+            }
+        }
         fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
             self.emit("removeAttribute", vec![json!(0), json!(key)])?;
             self.m.remove_attr(key);

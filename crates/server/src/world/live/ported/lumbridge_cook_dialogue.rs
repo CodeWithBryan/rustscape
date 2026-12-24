@@ -2,7 +2,7 @@
 //! `world::content::lumbridge::lumbridge_cook_dialogue::Host`
 //! (content/region/misthalin/lumbridge/quest/cooksassistant/LumbridgeCookDialogue.kt).
 //! Every quest call runs through the world's quest framework
-//! (`inner.quest_call`, world/live/quests.rs) over its registry of the 66
+//! (`inner.quest_call`, world/live/quests.rs) over its registry of the 67
 //! original quests: Cook's Assistant is the native `CooksAssistant`, The
 //! Lost Tribe a `NotPorted` object whose stage is the save's. A saved
 //! attribute is the dialogue host's `setAttribute` with the "/save:" key,

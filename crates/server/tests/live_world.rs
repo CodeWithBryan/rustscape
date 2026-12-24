@@ -735,7 +735,7 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
     ("FriendsListInterface.open", 2),
     // FamiliarManager.login is native (super::familiars of the live world):
     // its three varbits are compared with the rest.
-    // syncronizeTab is native over the original's 66 registered quests
+    // syncronizeTab is native over the original's 67 registered quests
     // (world/live/quests.rs); the entries it does not write are those of
     // the content classes' getConfig and updateVarps overrides (named
     // skips): each segment entry is kept when it is, byte for byte, the next
@@ -745,7 +745,7 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// The quest tab's entries the native login writes: the points varp, then
 /// a varp or varbit for each registered quest whose class does not override
 /// getConfig, and the ported overrides' (WolfWhistle's varp 1178).
-const QUEST_TAB_NATIVE: usize = 61;
+const QUEST_TAB_NATIVE: usize = 62;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 

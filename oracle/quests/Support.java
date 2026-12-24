@@ -7,6 +7,7 @@ import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
 import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
+import core.game.content.quest.fremtrials.FremennikTrials;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import core.api.ContentAPIKt;
@@ -144,6 +145,7 @@ public class Support {
         if ("wolf".equals(kind)) return new WolfWhistle();
         if ("druidic".equals(kind)) return new DruidicRitual();
         if ("dragon".equals(kind)) return new DragonSlayer();
+        if ("fremennik".equals(kind)) return new FremennikTrials();
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
         List configs = (List) q.get("configs");

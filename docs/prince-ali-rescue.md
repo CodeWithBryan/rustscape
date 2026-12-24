@@ -47,7 +47,7 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   `cargo test -p rs09-server --test all -- suite::prince_ali_rescue:: suite::quests:: suite::content_dialogues::
   suite::content_registry:: suite::sorceress_garden::`. Preserve the 1,663 `prince-ali-rescue` cases (11,755
 <<<<<<< HEAD
-  operations), the 18,504 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
+  operations), the 21,180 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
 - The live binding runs live_world's `prince_ali_rescue` quest scenario (`RS09_LIVE_SCENARIOS=prince_ali_rescue`)
   and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
 =======
@@ -131,7 +131,7 @@ framework's stage and `set_quest_stage` is the repository's monotonic `setStage`
   369, 725 and 291 cases. Each dialogue is compiled unchanged over the dialogue content kit with the quest kit
   overlay; every stage band, topic and item state is covered.
 - `quests` (docs/quests.md): `PrinceAliRescue`'s journal at every stage band with every inventory line, and its
-  finish (18,504 cases with the other ported quests).
+  finish (21,180 cases with the other ported quests).
 - What the corpora do not establish: the option dispatch, the walk to the gate and the autowalk through it, the
   dialogue interpreter, the pulse runner, the NPC renderer and the quest repository in a world. The scenario covers
   part of that.

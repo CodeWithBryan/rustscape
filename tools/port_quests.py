@@ -47,11 +47,20 @@ def quests_enum():
 
 
 def class_source(name):
+    """The source declaring class `name`: the file at its package's path, or else a file of the class's simple name
+    whose `package` line names its package (FremennikTrials.kt declares `core.game.content.quest.fremtrials` from
+    content/region/fremennik/rellekka/quest/thefremenniktrials/, and the class scan registers it under that name)."""
     base = name.split('$')[0].replace('.', '/')
     for ext in ('.kt', '.java'):
         path = SERVER / (base + ext)
         if path.exists():
             return path
+    package, _, simple = name.split('$')[0].rpartition('.')
+    for ext in ('.kt', '.java'):
+        for path in sorted(SERVER.rglob(simple + ext)):
+            declared = re.search(r'^\s*package\s+([\w.]+)', read(path), re.M)
+            if declared and declared.group(1) == package:
+                return path
     return None
 
 

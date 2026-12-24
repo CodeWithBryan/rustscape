@@ -19,10 +19,11 @@ journals and reward screens); their dialogues are content ports
 | ContentAPI `getQuestPoints`, `getQuestStage`, `setQuestStage`, `isQuestInProgress`, `isQuestStarted`, `isQuestComplete`, `getQuest`, `startQuest`, `finishQuest`, both `hasRequirement`s, `requireQuest` | `quests::api` |
 | `core/game/system/command/sets/QuestCommandSet.kt` (`allquest`, `quest`, `setqueststage`, `quests`) | `quests::commands` |
 | ClassScanner's QUEST branch (`newInstance(null)`, then `QuestRepository.register`, inside `catch (e: Throwable)`) | `quests::scan_register` |
-| The 66 quest classes the original registers (their constructor values and the members each overrides) | `quests::table::ORIGINAL` (generated) and `quests::NotPorted` |
+| The 67 quest classes the original registers (their constructor values and the members each overrides) | `quests::table::ORIGINAL` (generated) and `quests::NotPorted` |
 | `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
 | `content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java` | `world::content::lumbridge::rune_mysteries` |
 | `content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt` | `world::content::varrock::dragon_slayer` (docs/dragon-slayer.md) |
+| `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already
 `world::global_handlers::tabs::quest_journal`. Its quest services now answer
@@ -33,10 +34,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue and DragonSlayer over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer and FremennikTrials over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 18,504 cases: 234 designed and 18,270 injected failures
+(fixtures/quests) has 21,180 cases: 254 designed and 20,926 injected failures
 (every recorded call of a marked operation fails once in turn). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
@@ -58,7 +59,11 @@ inputs (the 32 quest points, each map piece and the shield in the inventory,
 the bank or neither, the ship bought and repaired, the "demon-slayer:memorize"
 attribute, Elvarg's head), finish it, set stage 20 (its two event hooks
 added), run its login listener and scan it (newInstance defining its
-eighteen plugins, empty stand-ins). `cargo test -p rs09-server --test all
+eighteen plugins, empty stand-ins). FremennikTrials' (docs/fremennik-trials.md)
+draw its journal before it starts (the three skill levels met or not), while
+it runs (each councillor's vote attribute and the vote count, "1 vote") and
+after (the Fremennik name), and finish it (the helm's model, the ten skills'
+experience, the tab). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -68,10 +73,12 @@ provenance's `tables`).
 
 Not covered by the corpus:
 
-- The 66 rows of `table::ORIGINAL` come from `tools/port_quests.py`. It reads the
+- The 67 rows of `table::ORIGINAL` come from `tools/port_quests.py`. It reads the
   class scan's order (startup/scan_order.txt) and each class's constructor call
-  and overrides from the pinned sources. The oracle checks the one ConstLib value
-  they use (`Vars.VARP_QUEST_CHOMPY`) against the jar. No corpus compiles the 66
+  and overrides from the pinned sources (a class whose package is not its
+  folder's, as FremennikTrials', is found by its `package` line; before that
+  the table missed it and the live world registered 66). The oracle checks the one ConstLib value
+  they use (`Vars.VARP_QUEST_CHOMPY`) against the jar. No corpus compiles the 67
   classes; the live world's login compares its quest tab varps with the
   world-trace login (below).
 - `Quest.finish`'s `new Random()` is unseeded in the original. The oracle
@@ -84,13 +91,13 @@ Not covered by the corpus:
 
 ## In the live world
 
-The world registers the original's 66 quest classes at boot. Each is a
+The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, The Fremennik Trials). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
-save holds a stage for each of the 66, as the original's does.
+save holds a stage for each of the 67, as the original's does.
 
 What a `NotPorted` object does with a member its class overrides
 (`Host::not_ported`):
@@ -102,13 +109,13 @@ What a `NotPorted` object does with a member its class overrides
   skip is counted under its class's name (`Foo.getConfig (...)`,
   `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
   (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the
-  login-tick comparison keeps 61 quest tab entries.
+  login-tick comparison keeps 62 quest tab entries.
 - Everything else (`drawJournal`, `finish`, `start`, `reset`, `hasRequirements`,
   `setStage`, `questCloseEvent`) is refused by name and logged. Clicking such a
   quest in the quest tab refuses the click.
 
-At login the native quest tab writes 60 entries: the points varp and one varp or
-varbit for each of the 59 classes that do not override `getConfig`. The live_world
+At login the native quest tab writes 61 entries: the points varp and one varp or
+varbit for each of the 60 classes that do not override `getConfig`. The live_world
 login-tick comparison keeps each `syncronizeTab` entry of the world-trace login
 that is, byte for byte, the next native entry, and pins both counts
 (`QUEST_TAB_NATIVE`, `QUEST_TAB_SKIPPED`). In `reinitVarps` one varp (The Golem's
@@ -188,7 +195,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 18,504 cases (234 designed, 18,270 injected failures).
+  Preserve the 21,180 cases (254 designed, 20,926 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);
