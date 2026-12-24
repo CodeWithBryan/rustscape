@@ -1909,3 +1909,14 @@ inputs = [
   "oracle/bank/constants.lock.json",
   "fixtures/plague-city/**",
 ]
+
+[[check]]
+name = "Reproduce original Lost City: LostCityListeners (the shed door to Zanaris, the Dramen staff) and TreeSpiritNPC (lost-city)"
+xtask = ["lost-city-oracle", "--check"]
+inputs = [
+  "oracle/lost-city/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/lost-city/**",
+]

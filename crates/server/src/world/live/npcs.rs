@@ -509,6 +509,15 @@ impl Live {
                 return Ok(());
             }
         }
+        // TreeSpiritNPC.handleTickActions' own part (super::lost_city): the
+        // kernel's tick below is its super call. A cleared spirit moves no
+        // further.
+        if reaches_entity_tick && let Some(result) = self.tree_spirit_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // PyramidPlunderNPC.handleTickActions (super::items::plunder_npc)
         // in place of NPC's, as the ferocious spirit's.
         if reaches_entity_tick && let Some(result) = self.plunder_npc_tick(p) {

@@ -10,7 +10,7 @@ the scroll read (the live scenario below). What is left out is listed under "Not
 
 | Original (`content/region/kandarin/ardougne/quest/plaguecity/`) | Module (`crates/server/src/world/content/ardougne/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 19,247 in all |
+| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 27,143 in all |
 | `dialogue/EdmondDialogue` (3213, 3214) | `edmond_dialogue.rs`, live `world/live/ported/edmond_dialogue.rs` | `edmond-dialogue` | 1,153 (125 designed) |
 | `dialogue/AlrenaDialogue` (710) | `alrena_dialogue.rs` | `alrena-dialogue` | 969 (137) |
 | `dialogue/BravekDialogue` (711) | `bravek_dialogue.rs`, live `world/live/ported/bravek_dialogue.rs` | `bravek-dialogue` | 957 (63) |
@@ -86,11 +86,13 @@ The dialogue kit's shared services (docs/content-porting.md), plus:
 - `bravek_dialogue::Host::find_local_npc` (ContentAPI `findLocalNPC(entity, id)`); live, the region index around the
   entity (MapDistance RENDERING, 15), the first NPC of the id; the kit stand-in `ContentAPIFindLocalNPC.kt` (a file
   of its own) treats every NPC of the case as local.
-- `quests::Host` gained `api_add_item_or_drop` and `api_remove_attribute` (ContentAPI `addItemOrDrop`,
-  `removeAttribute`), with default bodies over `inventory_add_item`/`ground_create` and `remove_attribute`; the
-  kit's quest host overrides both to record the ContentAPI call, as the overlay does.
-- Kit stand-ins: `ContentAPIDialogues.kt` (the original `sendItemDialogue`, `sendDialogue`, `sendDialogueLines`,
-  `sendPlayerDialogue`, `inEquipmentOrInventory`, `removeAttributes`, inserted from the pinned source) and the
+- `quests::Host::api_remove_attribute` (ContentAPI `removeAttribute`), a required service: the live and quests-oracle
+  hosts remove the key without its "/save:" prefix; the kit's quest host records the ContentAPI call. ContentAPI
+  `addItemOrDrop` is Death Plateau's `quests::Host::api_add_item_or_drop` (the quests oracle records it as one
+  call; live, an amount of 1 is `inventory.add`).
+- Kit stand-ins: `ContentAPIDialogues.kt` (the original `sendDialogueLines`, `inEquipmentOrInventory` and
+  `removeAttributes`, inserted from the pinned source; `sendItemDialogue`, `sendDialogue` and `sendPlayerDialogue`
+  are the quest overlay's) and the
   `PlagueCityListeners` companion's two attribute keys (original lines).
 
 ## The live binding
@@ -126,7 +128,6 @@ Kotlin `Cutscene` utility, now bound live (docs/activities.md); Edmond's dialogu
   cutscene calls `loadRegion`, not it.
 - The wardrobe (2525) is registered and checked by the corpus, but no 2525 was found near Alrena in the cache (a
   2524 "Open" wardrobe stands at 2574, 3335): the live scenario does not search it.
-- No explorer file: the explorer talks to NPCs in view, and the scenario plays every stage.
 
 ## The corpora
 
@@ -192,6 +193,11 @@ walk to Edmond is resent until it is accepted.
   file opened without an NPC.
 - Varbits: the tunnels 1783, Elena's rescue 1784, the mud pile 1785 and the grill (`SEWER`) 1787, as ConstLib's
   `Vars` names them (not 1786).
+- Run the dialogue explorer on the eleven targets (`crates/headless/explore/<topic>.toml`, docs/dialogue-explorer.md):
+  `RS09_EXPLORE=edmond-dialogue,alrena-dialogue,bravek-dialogue,clerk-dialogue,jethick-dialogue,kidnapped-elena-dialogue,martha-rehnison-dialogue,milli-rehnison-dialogue,ted-rehnison-dialogue,mourner-ardougne-wall-dialogue,mourner-edmond-house-dialogue
+  cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. Each target logs in beside its NPC with the
+  quest stage (and the item) its branch reads, so it does not need the unported listeners. 36 targets, 74 paths:
+  every path ends cleanly (Edmond at stage 6 starts the grill cutscene).
 - `.also { stage = if (...) }` after a line sets the stage only once the condition is read (Bravek's and Edmond's
   `open` and stage 100): a failing read leaves the stage as it was.
 - Edmond's `open` reads the quest stage before `args[0] as NPC`, and `inEquipmentOrInventory` before the stage

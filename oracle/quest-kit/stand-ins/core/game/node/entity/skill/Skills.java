@@ -1,4 +1,4 @@
-// The quest kit's Skills: the content kit's, plus addExperience recorded as "addExperience" (common-verbs' name), and
+// The quest kit's Skills: the content kit's, plus getPrayerPoints and decrementPrayerPoints (CaveMonk), addExperience recorded as "addExperience" (common-verbs' name), and
 // a level the case does not give is an error (IllegalStateException), not 1: a quest port's case states every level
 // its path reads.
 // Recording stand-in for the Skills a content port reads: the skill constants as the pinned source declares them
@@ -15,5 +15,9 @@ public class Skills {
  public int getLevel(int skill){Rec.emit("skillLevel",oid,skill);return level("skills",skill);}
  public static int level(String map,int skill){Object v=oracle.Oracle.mapValue(map,String.valueOf(skill));if(v==null)throw new IllegalStateException("the case has no "+map+"["+skill+"]");return Rec.n(v);}
  public void addExperience(int skill,double amount){Rec.emit("addExperience",oid,skill,amount);}
+ /** getPrayerPoints(): recorded "prayerPoints", answered from the case's "prayerPoints" (required). */
+ public double getPrayerPoints(){Rec.emit("prayerPoints",oid);Object v=oracle.Oracle.worldValue("prayerPoints");if(v==null)throw new IllegalStateException("the case has no prayerPoints");return ((Number)v).doubleValue();}
+ /** decrementPrayerPoints(amount): recorded "decrementPrayerPoints" with the amount. */
+ public void decrementPrayerPoints(double amount){Rec.emit("decrementPrayerPoints",oid,amount);}
  public int getMasteredSkills(){Rec.emit("masteredSkills",oid);return oracle.Oracle.worldInt("mastered",0);}
 }

@@ -1313,6 +1313,10 @@ impl login::Host<P> for Live {
             // GrandExchangeRecords.login (super::ge).
             return self.ge_login(p).map_err(login::Error::Exception);
         }
+        if class == crate::world::content::lumbridge::lost_city::CLASS {
+            // LostCity.login (super::lost_city).
+            return self.lost_city_login(p).map_err(login::Error::Exception);
+        }
         if class == super::slayer::CLASS {
             // SlayerManager.login (super::slayer).
             self.slayer_login(p);

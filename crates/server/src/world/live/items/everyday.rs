@@ -1887,6 +1887,12 @@ impl super::super::host::Live {
                     .map_err(bind),
             );
         }
+        // LostCityListeners' knife on the branch (super::super::lost_city).
+        if f.value::<super::super::lost_city::Lambda>().as_deref()
+            == Some(&super::super::lost_city::Lambda::Knife)
+        {
+            return Some(self.lost_city_use(player).map_err(bind));
+        }
         if f.value::<super::fletching_zogre::ZogreUse>().is_some() {
             return Some(self.zogre_use(player, used, with).map_err(bind));
         }

@@ -1,0 +1,236 @@
+# Lost City (docs/lost-city.md) in the live world. The warrior of the adventurers camped in the
+# Lumbridge Swamp (WarriorDialogue) lets slip the leprechaun and starts the quest (stage 10).
+# Chopping Shamus's tree (ShamusTreeListener; the bronze axe carried) shows Shamus and his shout;
+# Shamus (ShamusDialogue) tells of the shed and the Dramen staff and vanishes (stage 20). On
+# Entrana the Dramen tree's "chop down" (DramenTreeHook, hooked at login) brings out the Tree
+# Spirit; the character (Attack, Strength, Defence and Hitpoints 99) kills it, and TreeSpiritNPC's
+# death moves 20 to 21. With a Dramen staff worn (carving one is the knife on
+# the branch, an item-on-item use these steps do not make: the lost-city corpus), the shed door
+# (LostCityListeners) from outside starts the pulse to Zanaris, which teleports the player there
+# and finishes the quest.
+quest = "LOST_CITY"
+npc = 650
+at = [3147, 3204, 0]
+character = "lostcity"
+inventory = [[0, 1351, 1]]
+equipment = [[3, 772, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+
+[[step]]
+journal = ["the Swamp just south of Lumbridge."]
+
+[[step]]
+press = "talk"
+expect = "Hello there traveller."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What are you camped out here for?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What are you camped out here for?"
+expect = "What are you camped out here for?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We're looking for Zanaris...GAH!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Who's Zanaris?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Who's Zanaris?"
+expect = "Who's Zanaris?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ahahahaha! Zanaris isn't a person!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If it's hidden how are you planning to find it?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "If it's hidden how are you planning to find it?"
+expect = "If it's hidden how are you planning to find it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, we don't want to tell anyone else"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Looks like you don't know either."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Looks like you don't know either."
+expect = "Well, it looks to ME like YOU don't know EITHER,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Of course we know! We just haven't found"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "GAH! I didn't mean to tell you that!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So a leprechaun knows where Zanaris is eh?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ye.. uh, no. No, not at all."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks for the help!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Help? What help? I didn't help!"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["leprechaun"]
+
+[[step]]
+scenery = [2409, 3138, 3212, 1]
+sees = 654
+
+[[step]]
+goto = [3139, 3211, 0]
+npc = 654
+
+[[step]]
+press = "talk"
+expect = "Ay yer big elephant! Yer've caught me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I want to find Zanaris."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Zanaris is it now? Well well well..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...but... I thought... Zanaris was a city?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Aye that it is!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "...How does it fit in a shed then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah yer stupid elephant! The city isn't IN the shed!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So I just walk into the shed and end up in Zanaris"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh, was I fergetting to say?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So where would I get a staff?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Dramenwood staffs are crafted from branches of the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "or some such. There would be probably be a good place"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The monks are running a ship from Port Sarim to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The leprechaun magically disappears."
+chatbox = 210
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [2862, 9738, 0]
+
+[[step]]
+scenery = [1292, 2860, 9734, 1]
+sees = 655
+
+[[step]]
+attack = 655
+
+[[step]]
+stage = 21
+
+[[step]]
+journal = ["I should enter"]
+
+[[step]]
+goto = [3200, 3169, 0]
+
+[[step]]
+scenery = [2406, 3202, 3169, 1]
+message = "The world starts to shimmer..."
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 3
+
+[[step]]
+close = true

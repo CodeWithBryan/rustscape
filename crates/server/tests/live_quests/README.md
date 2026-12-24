@@ -14,6 +14,9 @@ npc = 278                    # the NPC the dialogue steps talk to (in view of `a
 at = [3208, 3213, 0]         # where the character logs in
 character = "cookquest"      # optional, at most 12 characters; default: the file name
 inventory = [[0, 1927, 1]]   # optional: [slot, id, amount] stacks in the save
+equipment = [[3, 772, 1]]    # optional: [slot, id, amount] worn stacks in the save
+skills = [[0, 99, 13034431]] # optional: [skill, level, experience] in the save (the static
+                             # and dynamic level; Hitpoints' lifepoints too)
 stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
 items = 0                    # optional: the inventory's stack count after the steps
 holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
@@ -56,6 +59,9 @@ chatbox = 64                 # waited for up to a minute, in its `chatbox`
 walk = [2884, 9814]          # a click on the ground: waits on that tile; with
 resend = true                # `resend`, clicked again every 3 s (a minute at most)
                              # while the player is not there (a cutscene's lock)
+attack = 655                 # Attack on the nearest NPC of the type in view, until it is
+                             # hit; waits (three minutes at most) for it to leave view:
+                             # its death
 scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walked to:
                              # waits for each of `message` (a game message containing
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),

@@ -23,6 +23,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 RUN = ROOT / 'runs/quests-oracle'
 SERVER = ROOT / 'reference/server/Server/src/main'
 FIXTURES = ROOT / 'fixtures/quests'
+# The corpus is written in SHARDS files of consecutive rows (oracle-1.jsonl ...), each under GitHub's 100 MB file
+# limit; their concatenation, in order, is the corpus (fixtureSha256 hashes it). tests/quests.rs includes each.
+SHARDS = 4
 
 
 def load(name, path):
@@ -49,9 +52,11 @@ UNCHANGED = [
     'content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java',
     'content/region/asgarnia/taverley/quest/WolfWhistle.java',
     'content/region/asgarnia/taverley/quest/DruidicRitual.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
     'content/region/desert/alkharid/quest/princealirescue/PrinceAliRescue.java',
     'content/region/misthalin/quest/priestinperil/PriestInPeril.java',
     'content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt',
+    'content/region/misthalin/lumbridge/quest/lostcity/LostCity.kt',
     'content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt',
 ]
 API = [
@@ -69,7 +74,7 @@ API = [
     'fun requireQuest(player: Player, quest: Quests, message: String) : Boolean',
     'fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean',
     'fun rewardXP(player: Player, skill: Int, amount: Double) {',
-    'fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {',
+    'fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {',
     'fun removeAttribute(entity: Entity, attribute: String) {',
     'fun removeAttributes(entity: Entity, vararg attributes: String) {',
 ]
@@ -77,13 +82,13 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer and PlagueCity on JDK 11 with Kotlin 1.8.20 and the '
-    'published ConstLib 1.4.28. Original text inserted into adapters at generation time: the ContentAPI functions getQuestPoints, '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau and PlagueCity on JDK 11 with Kotlin 1.8.20 and the '
+    'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel and Player.hasItem; the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
-    'hasRequirement overloads, requireQuest, inInventory, rewardXP, addItemOrDrop, removeAttribute and removeAttributes; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
+    'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute and removeAttributes; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
     'Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
-    'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation/hook/unhook, the bank contains and SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), stopExecuting and openDialogue, attributes (the Entity\'s and the GameAttributes object\'s), the inventory (contains, containsItem as original text, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, Repository.getPlayerByName and '
+    'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook\'s class; DragonSlayer\'s hooks and LostCity\'s DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank\'s contains (DragonSlayer, Player.hasItem) and the equipment\'s (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity\'s and the GameAttributes object\'s), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, Repository.getPlayerByName and '
     'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is '
     'redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random '
     'event (1, 2, ... per case); the source is unchanged. The 66 registered quest classes\' '
@@ -108,7 +113,12 @@ def markers():
     api = read('core/api/ContentAPI.kt')
     scanner = read('core/plugin/ClassScanner.kt')
     script = read('core/game/interaction/Script.kt')
+    container = read('core/game/container/Container.java')
+    player = read('core/game/node/entity/player/Player.java')
     return {
+        'ORIGINAL_CONTAINS_ITEM': c.method(container, 'public boolean containsItem(Item item)').replace('(Item item)', '(core.game.node.item.Item item)'),
+        'ORIGINAL_HAS_LEVEL': c.method(skills, 'public boolean hasLevel(int skillId, int i)'),
+        'ORIGINAL_HAS_ITEM': c.method(player, 'public boolean hasItem(Item item)').replace('(Item item)', '(core.game.node.item.Item item)'),
         'ORIGINAL_LOG': log,
         'ORIGINAL_SKILL_CONSTANTS': lines(skills, 'public static final int ATTACK = 0,'),
         'ORIGINAL_SKILL_NAME': lines(skills, 'public static final String[] SKILL_NAME = {'),
@@ -276,7 +286,11 @@ def generate(check):
                 mistakes.setdefault(error, (number, op))
     if mistakes:
         raise RuntimeError(f'unexpected outcomes (corpus or stand-in mistakes): {mistakes}')
-    data = ''.join(json.dumps(row, sort_keys=True, separators=(',', ':')) + '\n' for row in rows).encode()
+    lines = [json.dumps(row, sort_keys=True, separators=(',', ':')) + '\n' for row in rows]
+    data = ''.join(lines).encode()
+    size = -(-len(lines) // SHARDS)
+    shards = [''.join(lines[k * size:(k + 1) * size]).encode() for k in range(SHARDS)]
+    names = [f'oracle-{k + 1}.jsonl' for k in range(SHARDS)]
     c.read(pathlib.Path(__file__))
     c.read(ROOT / 'oracle/login/generate.py')
     operations, events, errors = {}, {}, {}
@@ -303,12 +317,15 @@ def generate(check):
     summary = (f'{len(rows)} original quest framework cases ({len(planned)} designed, {len(failing)} failure cases; '
                f'{coverage["actions"]} actions, {coverage["recordedCalls"]} recorded calls)')
     if check:
-        if (FIXTURES / 'oracle.jsonl').read_bytes() != data or json.loads((FIXTURES / 'provenance.json').read_text(encoding='utf-8')) != provenance:
+        if [(FIXTURES / name).read_bytes() for name in names] != shards or json.loads((FIXTURES / 'provenance.json').read_text(encoding='utf-8')) != provenance:
             raise RuntimeError('quest fixtures/provenance differ; inspect before regeneration')
         print(f'{summary} reproduced.')
     else:
         FIXTURES.mkdir(parents=True, exist_ok=True)
-        (FIXTURES / 'oracle.jsonl').write_bytes(data)
+        for stale in FIXTURES.glob('oracle*.jsonl'):
+            stale.unlink()
+        for name, shard in zip(names, shards):
+            (FIXTURES / name).write_bytes(shard)
         (FIXTURES / 'provenance.json').write_text(json.dumps(provenance, sort_keys=True, indent=2) + '\n', encoding='utf-8', newline='\n')
         print(f'Generated {summary}.')
 

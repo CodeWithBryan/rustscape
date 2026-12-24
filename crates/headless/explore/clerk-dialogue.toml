@@ -1,0 +1,22 @@
+# The clerk (ClerkDialogue, docs/plague-city.md) in West Ardougne's civic
+# office. Plague City is quest index 98: the welcome before 13 (the plague
+# house topics from 12), "Bravek will see you now" from 13.
+[[target]]
+npc = 713
+at = [2527, 3319, 0]
+label = "not started"
+reach = ["The city warder Bravek is in there."]
+
+[[target]]
+npc = 713
+at = [2527, 3319, 0]
+label = "stage 12"
+quests = [[98, 12]]
+reach = ["I need permission to enter a plague house."]
+
+[[target]]
+npc = 713
+at = [2527, 3319, 0]
+label = "stage 13"
+quests = [[98, 13]]
+reach = ["Bravek will see you now"]

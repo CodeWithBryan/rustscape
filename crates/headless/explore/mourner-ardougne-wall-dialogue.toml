@@ -1,0 +1,7 @@
+# The mourner by the Ardougne wall (MournerArdougneWallDialogue,
+# docs/plague-city.md): the plague's origin and symptoms. It reads no quest
+# state.
+[[target]]
+npc = 719
+at = [2560, 3289, 0]
+reach = ["This is no place for sight-seeing.", "Sounds nasty."]

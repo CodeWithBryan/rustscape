@@ -367,6 +367,9 @@ pub mod live_npc_timers;
 #[path = "../live_spell_effects.rs"]
 pub mod live_spell_effects;
 
+#[path = "../lost_city.rs"]
+pub mod lost_city;
+
 #[path = "../mage_arena.rs"]
 pub mod mage_arena;
 

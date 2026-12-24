@@ -1888,7 +1888,7 @@ impl listeners::Context for Ctx<'_> {
         );
         Ok(())
     }
-    fn dispatch_on(&mut self, p: &Node, _: &Node, option: Text) -> listeners::Result<()> {
+    fn dispatch_on(&mut self, p: &Node, node: &Node, option: Text) -> listeners::Result<()> {
         // player.dispatch(InteractionEvent(node, option)).
         let p = self
             .player_of(p)
@@ -1898,8 +1898,12 @@ impl listeners::Context for Ctx<'_> {
             return Ok(());
         }
         let option = String::from_utf16_lossy(&option);
+        let target = Some(listeners::Context::id(self, node)?);
         self.0
-            .entity_event(&p.0, super::events::LiveEvent::Interaction { option })
+            .entity_event(
+                &p.0,
+                super::events::LiveEvent::Interaction { target, option },
+            )
             .map_err(|e| listeners::Error::Binding(e.to_string()))
     }
     fn dispatch_use(&mut self, p: &Node, used: i32, with: i32) -> listeners::Result<()> {
@@ -2200,6 +2204,11 @@ impl listeners::Context for Ctx<'_> {
         // WorkForInteractionListener's and TaskListReadListener's (super::jobs).
         if let Some(lambda) = f.value::<jobs::JobsOn>() {
             return self.0.jobs_on(*lambda, p, n).map_err(lerr);
+        }
+        // LostCityListeners' shed door (super::super::lost_city).
+        if f.value::<super::lost_city::Lambda>().as_deref() == Some(&super::lost_city::Lambda::Door)
+        {
+            return self.0.lost_city_on(p, n).map_err(lerr);
         }
         // PyreSiteListener's "construct" (super::pyre_site).
         if f.value::<pyre_site::Construct>().is_some() {
