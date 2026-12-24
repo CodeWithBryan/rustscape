@@ -60,7 +60,7 @@ pub fn transform(l: Loc, dx: i32, dy: i32, dz: i32) -> Loc {
 }
 /// `Location.create(x, y, z)`.
 fn create(x: i32, y: i32, z: i32) -> Loc {
-    [x, y, (z % 4 + 4) % 4]
+    [x, y, z.rem_euclid(4)]
 }
 
 /// `CameraContext.CameraType`.
