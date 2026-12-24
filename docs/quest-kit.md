@@ -223,6 +223,18 @@ class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
 at a case's first use only, keeps a quest whose registration failed
 unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 
+## 11. Plague City (partial)
+
+Eleven dialogues over the overlay (Edmond, Alrena, Bravek, the clerk, Jethick,
+the kidnapped Elena, the three Rehnisons and two mourners: 5,613 cases in
+eleven corpora) with `PlagueCity` in the quests corpus: docs/plague-city.md.
+Bravek's `findLocalNPC` and Edmond's `UndergroundCutscene` are their modules'
+own Hosts; `quests::Host` gained ContentAPI `addItemOrDrop` and
+`removeAttribute` (default bodies; the kit's quest host records the ContentAPI
+call). The listeners, the grill cutscene and the plague house's mourners are
+not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
+stage 14 across the missing part.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -238,10 +250,11 @@ unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
   Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
   docs/prince-ali-rescue.md; Dragon
   Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
-  `dschest-dialogue`, docs/dragon-slayer.md), the kit
+  `dschest-dialogue`, docs/dragon-slayer.md; Plague City's eleven,
+  docs/plague-city.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,priest_in_peril,plague_city,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

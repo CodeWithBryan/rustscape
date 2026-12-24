@@ -1,0 +1,343 @@
+# Plague City (docs/plague-city.md) in the live world, through its ported dialogues: Edmond, in his
+# house in East Ardougne, starts the quest (stage 1) and sends the player to Alrena with the
+# dwellberries the character carries; Alrena makes the gas mask (2); Edmond sends the player
+# digging (3). The soil, the tunnel, the grill and its cutscene, the manhole and West Ardougne's
+# doors (PlagueCityListeners, UndergroundCutscene, MournerKidnapDialogue) are not ported, so the
+# scenario sets stage 14 and goes to Bravek, upstairs in West Ardougne: the hangover cure clears
+# his head (15) and, refused by the mourners, he writes the warrant (16). Elena, in the plague
+# house's cellar, is set free (99), and Edmond finishes the quest: the reward screen, the quest
+# point, 2,425 Mining experience and the teleport scroll.
+quest = "PLAGUE_CITY"
+npc = 3213
+at = [2568, 3335, 0]
+character = "plaguecity"
+inventory = [[0, 2126, 1], [1, 1504, 1]]
+holds = [[1503, 1], [1505, 1], [1506, 1]]
+
+[[step]]
+press = "talk"
+expect = "Hello old man."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sorry, I can't stop to talk..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Why, what's wrong?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've got to find my daughter."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What's happened to her?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What's happened to her?"
+expect = "What's happened to her?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Elena's a missionary and a healer."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "to help. She said she'd be gone"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Tell me more about the plague."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can I help find her?"
+expect = "Can I help find her?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really, would you?"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "special gas mask for Elena"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Where can I find these dwellberries?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The only place I know of is McGrubor's Wood"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, I'll go and get some."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The foresters keep a close eye on it"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+journal = ["Edmond"]
+
+[[step]]
+press = "talk"
+expect = "Hello old man."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Have you got the dwellberries yet?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes I've got some here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Take them to my wife Alrena, she's inside."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+npc = 710
+goto = [2574, 3333, 0]
+
+[[step]]
+press = "talk"
+expect = "Hello, Edmond has asked me to help find your"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes he told me."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes I've got some here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the dwellberries to Alrena."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Alrena crushes the berries into a smooth paste."
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "There we go, all done."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Alrena gives you the mask."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'll make a spare mask."
+chatbox = 242
+
+[[step]]
+press = "end"
+holds = [[1504, 1], [1506, 1]]
+
+[[step]]
+stage = 2
+
+[[step]]
+npc = 3213
+goto = [2568, 3335, 0]
+
+[[step]]
+press = "talk"
+expect = "Hi Edmond, I've got the gas mask now."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good stuff, now for the digging."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The problem is the soil is rock hard."
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+set = 14
+
+[[step]]
+goto = [2535, 3314, 1]
+npc = 711
+
+[[step]]
+press = "talk"
+expect = "Uurgh! My head still hurts too much"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Try this."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give Bravek the hangover cure."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ooh that's much better!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I need to rescue a kidnap victim called Elena."
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well the mourners deal with that sort of thing..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok, I'll go speak to them."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "They won't listen to me!"
+expect = "They won't listen to me!"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Hmmm, well I guess they're not taking the issue"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Bravek hands you a warrant."
+chatbox = 241
+
+[[step]]
+press = "end"
+holds = [[1506, 1], [1503, 1]]
+
+[[step]]
+stage = 16
+
+[[step]]
+goto = [2541, 9671, 0]
+npc = 715
+
+[[step]]
+press = "talk"
+expect = "Hi, you're free to go!"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Thank you, being kidnapped was so inconvenient."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well you can leave via the manhole near the gate."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Go and see my father"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 99
+
+[[step]]
+goto = [2568, 3335, 0]
+npc = 3213
+
+[[step]]
+press = "talk"
+expect = "Hello Edmond."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you, thank you! Elena beat you back by minutes."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now I said I'd give you a reward."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Here take this magic scroll"
+chatbox = 242
+
+[[step]]
+press = "next"
+reward = ["You have completed the Plague City Quest!", "1 Quest Point", "2,425 Mining XP", "An Ardougne Teleport Scroll"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+xp = [14, 2425]
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
