@@ -23,6 +23,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
 | `content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java` | `world::content::lumbridge::rune_mysteries` |
 | `content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt` | `world::content::varrock::dragon_slayer` (docs/dragon-slayer.md) |
+| `content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt` | `world::content::ardougne::plague_city` (docs/plague-city.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already
 `world::global_handlers::tabs::quest_journal`. Its quest services now answer
@@ -33,10 +34,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue and DragonSlayer over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer and PlagueCity over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 18,504 cases: 234 designed and 18,270 injected failures
+(fixtures/quests) has 19,247 cases: 262 designed and 18,985 injected failures
 (every recorded call of a marked operation fails once in turn). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
@@ -58,7 +59,9 @@ inputs (the 32 quest points, each map piece and the shield in the inventory,
 the bank or neither, the ship bought and repaired, the "demon-slayer:memorize"
 attribute, Elvarg's head), finish it, set stage 20 (its two event hooks
 added), run its login listener and scan it (newInstance defining its
-eighteen plugins, empty stand-ins). `cargo test -p rs09-server --test all
+eighteen plugins, empty stand-ins). PlagueCity's (docs/plague-city.md) draw its
+journal at every stage band and finish it (the gas mask's model, the Mining
+experience, the scroll added or dropped, the two saved attributes removed). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -86,7 +89,7 @@ Not covered by the corpus:
 
 The world registers the original's 66 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Plague City). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -188,7 +191,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 18,504 cases (234 designed, 18,270 injected failures).
+  Preserve the 19,247 cases (262 designed, 18,985 injected failures).
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

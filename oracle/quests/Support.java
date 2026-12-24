@@ -8,6 +8,7 @@ import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
 import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
+import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
@@ -146,6 +147,7 @@ public class Support {
         if ("dragon".equals(kind)) return new DragonSlayer();
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
+        if ("plague".equals(kind)) return new PlagueCity();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

@@ -31,6 +31,10 @@ def dragon(when='before'):
     return dict(kind='dragon', quest='DRAGON_SLAYER', when=when)
 
 
+def plague(when='before'):
+    return dict(kind='plague', quest='PLAGUE_CITY', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -451,7 +455,27 @@ def dragon_cases():
         yield case([dragon(), DORIC], [op('get_config', quest='DRAGON_SLAYER', stage=stage)]), None
 
 
+def plague_cases():
+    # PlagueCity (the unchanged class): the journal at every stage band (its blocks read the argument, struck once the
+    # next band is reached; the last line drawn without advancing the counter), the finish (the gas mask's model, the
+    # reward lines, the Mining experience, the scroll added or dropped, the two saved attributes removed) and its
+    # reward screen's close, the start and the config.
+    P = 98
+    j = lambda stage: op('draw_journal', quest='PLAGUE_CITY', stage=stage)
+    for stage in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 98, 99, 100, 101, -1]:
+        yield case([plague(), DORIC], [j(stage)], [player(stages=[(P, stage)])]), 0 if stage in (0, 100) else None
+    yield case([plague(), DORIC], [j(16)], [player(stages=[(P, 4)])]), None
+    for room, sweep in [(True, 0), (False, 0)]:
+        yield case([plague(), DORIC], [op('finish', quest='PLAGUE_CITY'), op('close_reward'), j(100)],
+                   [player(stages=[(P, 99)], points=3, room=room, attributes={'elena:dig': True, 'elena:bucket': 2})]), sweep
+    yield case([plague(), DORIC], [op('finish', quest='PLAGUE_CITY'), op('finish', quest='PLAGUE_CITY')],
+               [player(stages=[(P, 99)])]), None
+    yield case([plague(), DORIC], [op('start', quest='PLAGUE_CITY'), j(1), op('set_stage', quest='PLAGUE_CITY', stage=7),
+                                   op('get_config', quest='PLAGUE_CITY', stage=7), op('get_config', quest='PLAGUE_CITY', stage=100),
+                                   op('to_string', quest='PLAGUE_CITY')]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, plague_cases]:
         yield from group()

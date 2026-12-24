@@ -11,6 +11,7 @@ use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
+use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
@@ -468,6 +469,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "dragon" {
         return Arc::new(DragonSlayer::default());
     }
+    if spec["kind"] == "plague" {
+        return Arc::new(PlagueCity::default());
+    }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
         definition: Definition {
@@ -714,7 +718,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 18504);
+    assert_eq!(provenance["caseCount"], 19247);
 }
 
 #[test]

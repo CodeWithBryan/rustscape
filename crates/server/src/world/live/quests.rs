@@ -26,6 +26,7 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
@@ -44,7 +45,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 7] = [
+pub const PORTED: [(&str, MakeQuest); 8] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -59,6 +60,7 @@ pub const PORTED: [(&str, MakeQuest); 7] = [
         Arc::new(PrinceAliRescue::default())
     }),
     (dragon_slayer::CLASS, || Arc::new(DragonSlayer::default())),
+    (plague_city::CLASS, || Arc::new(PlagueCity::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

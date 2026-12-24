@@ -146,6 +146,9 @@ public class Item {
     public Item(int id, int amount) { this.id = id; this.amount = amount; }
     public int getId() { return id; }
     public int getAmount() { return amount; }
+    // addItemOrDrop reads the definition only for an amount other than 1, which no case reaches.
+    public Definition getDefinition() { throw new IllegalStateException("ItemDefinition is not modelled"); }
+    public static class Definition { public boolean isStackable() { return false; } }
 }
 '''
 
@@ -335,6 +338,8 @@ import core.game.node.entity.player.Player
 import core.game.node.entity.player.link.quest.Quest
 import core.game.node.entity.player.link.quest.QuestRepository
 import core.game.requirement.*
+import core.game.node.item.GroundItemManager
+import core.game.node.item.Item
 import core.tools.Log
 import kotlin.math.max
 import kotlin.math.min
