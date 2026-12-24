@@ -782,6 +782,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_all_fired_up()?;
     live.install_fist_of_guthix()?;
     live.install_pyre_site()?;
+    live.install_lost_city_listeners()?;
     live.install_jobs()?;
     live.install_mta()?;
     live.define_milling_listener()?;

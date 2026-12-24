@@ -23,6 +23,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/misthalin/lumbridge/quest/cooksassistant/CooksAssistant.kt` | `world::content::lumbridge::cooks_assistant` |
 | `content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java` | `world::content::lumbridge::rune_mysteries` |
 | `content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt` | `world::content::varrock::dragon_slayer` (docs/dragon-slayer.md) |
+| `content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt` | `world::content::ardougne::plague_city` (docs/plague-city.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already
@@ -34,11 +35,13 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer and FremennikTrials over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity and FremennikTrials over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 21,180 cases: 254 designed and 20,926 injected failures
-(every recorded call of a marked operation fails once in turn). RuneMysteries'
+(fixtures/quests) has 29,819 cases: 356 designed and 29,463 injected failures
+(every recorded call of a marked operation fails once in turn), written as four
+consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
+100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
 start it. WolfWhistle's (docs/wolf-whistle.md) draw its journal at every stage
@@ -59,7 +62,9 @@ inputs (the 32 quest points, each map piece and the shield in the inventory,
 the bank or neither, the ship bought and repaired, the "demon-slayer:memorize"
 attribute, Elvarg's head), finish it, set stage 20 (its two event hooks
 added), run its login listener and scan it (newInstance defining its
-eighteen plugins, empty stand-ins). FremennikTrials' (docs/fremennik-trials.md)
+eighteen plugins, empty stand-ins). PlagueCity's (docs/plague-city.md) draw its
+journal at every stage band and finish it (the gas mask's model, the Mining
+experience, the scroll added or dropped, the two saved attributes removed). FremennikTrials' (docs/fremennik-trials.md)
 draw its journal before it starts (the three skill levels met or not), while
 it runs (each councillor's vote attribute and the vote count, "1 vote") and
 after (the Fremennik name), and finish it (the helm's model, the ten skills'
@@ -93,7 +98,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, The Fremennik Trials). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -195,7 +200,9 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 21,180 cases (254 designed, 20,926 injected failures).
+  Preserve the 29,819 cases (356 designed, 29,463 injected failures). Keep every
+  shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
+  `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);

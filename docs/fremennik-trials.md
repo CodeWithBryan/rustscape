@@ -130,7 +130,7 @@ a save that holds `fremtrials:votes`.
 ## Rules for changes
 
 - Run `suite::quests::`, `cargo xtask quests-oracle --check` (JDK 11) and `python tools/port_quests.py --check`.
-  Preserve the quests corpus's 21,180 cases.
+  Preserve the quests corpus's 29,819 cases.
 - Keep the journal's quirks: whether it started is the repository's stage, the block is the argument's (an argument
   of 100 on a started quest draws the completion text); the last requirement line is drawn without advancing the
   counter; "Chieftan", "offerred" and "Agility,Crafting" as the original spells them.

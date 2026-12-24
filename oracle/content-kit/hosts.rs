@@ -946,6 +946,7 @@ mod quest_kit {
         world::{
             content::{
                 self,
+                ardougne::plague_city::PlagueCity,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
                 misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
@@ -965,8 +966,10 @@ mod quest_kit {
     const RUNE_MYSTERIES: &str = rs09_server::world::content::lumbridge::rune_mysteries::CLASS;
     const WOLF_WHISTLE: &str = rs09_server::world::content::taverley::wolf_whistle::CLASS;
     const DRUIDIC_RITUAL: &str = rs09_server::world::content::taverley::druidic_ritual::CLASS;
+    const DEATH_PLATEAU: &str = rs09_server::world::content::burthorpe::death_plateau::CLASS;
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
+    const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1036,8 +1039,12 @@ mod quest_kit {
                     Some(RUNE_MYSTERIES) => Arc::new(RuneMysteries::default()),
                     Some(WOLF_WHISTLE) => Arc::new(WolfWhistle::default()),
                     Some(DRUIDIC_RITUAL) => Arc::new(DruidicRitual::default()),
+                    Some(DEATH_PLATEAU) => Arc::new(
+                        rs09_server::world::content::burthorpe::death_plateau::DeathPlateau::default(),
+                    ),
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
+                    Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1345,6 +1352,18 @@ mod quest_kit {
                 "the quest overlay has no five-argument sendItemZoomOnInterface".into(),
             ))
         }
+        /// The kit's ContentAPI `addItemOrDrop` (one call,
+        /// "ContentAPI.addItemOrDrop").
+        fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            let node = self.node();
+            content::Services::api_add_item_or_drop(self.m, &node, id, amount).map_err(lift)
+        }
+        /// The kit's ContentAPI `removeAttribute` (one call,
+        /// "ContentAPI.removeAttribute", the key as given).
+        fn api_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            let node = self.node();
+            content::Services::api_remove_attribute(self.m, &node, key).map_err(lift)
+        }
         /// The overlay Container's `add(item)` of a new Item.
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
@@ -1418,12 +1437,19 @@ mod quest_kit {
                 vec![json!(0), json!(delay), json!(name), json!(persist)],
             )
         }
-        /// `player.getBank().containsItem(item)` of a static item (DragonSlayer's
-        /// journal), as `inventory_contains` is.
+        /// The kit Player's `getBank().contains(id, amount)` (DragonSlayer's
+        /// journal, LostCity's through `hasItem`).
         fn bank_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let node = self.node();
             let bank = super::Container::Bank;
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The kit Player's `getEquipment().contains(id, amount)`.
+        fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let equipment = super::Container::Equipment;
+            content::Services::container_contains(self.m, &node, equipment, id, amount)
+                .map_err(lift)
         }
         /// The kit's QuestData: recorded "dsAttribute", answered from the
         /// case's `dsAttributes`.
@@ -2105,6 +2131,25 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
 }
 
+impl content::ardougne::bravek_dialogue::Host for Model {
+    /// The kit's findLocalNPC (stand-ins/core/api/ContentAPIFindLocalNPC.kt):
+    /// "ContentAPI.findLocalNPC" recorded, then the first NPC of the id
+    /// (every NPC of the case is local), or null.
+    fn find_local_npc(&mut self, _: &NodeHandle, id: i32) -> Result<Option<usize>> {
+        self.emit("ContentAPI.findLocalNPC", vec![json!(0), json!(id)])?;
+        Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+}
+
+impl content::ardougne::edmond_dialogue::Host for Model {
+    /// The kit's UndergroundCutscene (stand-ins/content/region/kandarin/
+    /// ardougne/quest/plaguecity/UndergroundCutscene.kt): `start()` recorded
+    /// as "UndergroundCutscene.start", never run.
+    fn underground_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("UndergroundCutscene.start", vec![json!(0)])
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
@@ -2218,6 +2263,71 @@ impl content::rellekka::chieftan_brundt::Host for Model {
             .filter(|draws| !draws.is_empty())
             .map(|draws| draws.remove(0));
         Ok(from + next.and_then(|v| v.as_i64()).map_or(0, |v| v as i32))
+    }
+}
+
+impl content::lumbridge::shamus_dialogue::Host for Model {
+    fn disappear_shamus(&mut self) -> Result<()> {
+        self.emit("disappearShamus", vec![])
+    }
+}
+
+/// ShamusTreeListener's static Shamus (the quest kit's NPC static-NPC members, oid -1): its flags per case in the
+/// kit state (as made: visible, not walking), each call recorded with the oid and the id; getHatchet answered from
+/// the case's "hatchet".
+impl content::lumbridge::shamus_tree_listener::Host for Model {
+    fn shamus_init(&mut self) -> Result<()> {
+        self.emit("npcInit", vec![json!(-1), json!(654)])
+    }
+    fn shamus_set_walks(&mut self, walks: bool) -> Result<()> {
+        self.emit("npcSetWalks", vec![json!(-1), json!(654), json!(walks)])?;
+        self.kit.insert("shamus:walks".into(), json!(walks));
+        Ok(())
+    }
+    fn shamus_invisible(&mut self) -> Result<bool> {
+        self.emit("npcInvisible", vec![json!(-1), json!(654)])?;
+        Ok(self.kit.get("shamus:invisible") == Some(&J::Bool(true)))
+    }
+    fn shamus_set_invisible(&mut self, invisible: bool) -> Result<()> {
+        self.emit(
+            "npcSetInvisible",
+            vec![json!(-1), json!(654), json!(invisible)],
+        )?;
+        self.kit.insert("shamus:invisible".into(), json!(invisible));
+        Ok(())
+    }
+    fn shamus_teleport_to_spawn(&mut self) -> Result<()> {
+        self.emit("npcProperties", vec![json!(-1), json!(654)])?;
+        self.emit("npcProperties", vec![json!(-1), json!(654)])?;
+        self.emit("spawnLocation", vec![json!(-1)])?;
+        let [x, y, z] = content::lumbridge::shamus_tree_listener::SHAMUS_SPAWN;
+        self.emit("teleportLocation", vec![json!(-1), json!([x, y, z])])
+    }
+    fn shamus_dialogue_player_none(&mut self) -> Result<bool> {
+        unreachable!("the kit never runs a submitted pulse")
+    }
+    fn shamus_hatchet(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("getHatchet", vec![json!(0)])?;
+        Ok(self.source.get("hatchet") == Some(&J::Bool(true)))
+    }
+    fn shamus_submit_pulse(&mut self, delay: i32) -> Result<()> {
+        self.emit("submitPulse", vec![json!(delay)])
+    }
+}
+
+/// CaveMonk's prayer points and teleport (the quest kit's Skills and Properties stand-ins; the player's oid is 0).
+impl content::entrana::cave_monk::Host for Model {
+    fn prayer_points(&mut self, _: &NodeHandle) -> Result<f64> {
+        self.emit("prayerPoints", vec![json!(0)])?;
+        Ok(self.source["prayerPoints"]
+            .as_f64()
+            .expect("the case has no prayerPoints"))
+    }
+    fn decrement_prayer_points(&mut self, _: &NodeHandle, amount: f64) -> Result<()> {
+        self.emit("decrementPrayerPoints", vec![json!(0), json!(amount)])
+    }
+    fn set_teleport_location(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
+        self.emit("teleportLocation", vec![json!(0), json!(at)])
     }
 }
 

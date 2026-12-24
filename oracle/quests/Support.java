@@ -6,10 +6,13 @@ import content.region.misthalin.lumbridge.quest.cooksassistant.CooksAssistant;
 import content.region.misthalin.lumbridge.quest.runemysteries.RuneMysteries;
 import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
+import content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau;
 import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
 import core.game.content.quest.fremtrials.FremennikTrials;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
+import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
+import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -73,8 +76,8 @@ public class Support {
         Object v = i == null ? null : i.get(String.valueOf(id));
         return v == null ? 0 : n(v);
     }
-    public static int banked(int id) {
-        Map i = (Map) acting().get("bank");
+    public static int held(String container, int id) {
+        Map i = (Map) acting().get(container);
         Object v = i == null ? null : i.get(String.valueOf(id));
         return v == null ? 0 : n(v);
     }
@@ -144,10 +147,13 @@ public class Support {
         if ("rune".equals(kind)) return new RuneMysteries();
         if ("wolf".equals(kind)) return new WolfWhistle();
         if ("druidic".equals(kind)) return new DruidicRitual();
+        if ("deathplateau".equals(kind)) return new DeathPlateau();
         if ("dragon".equals(kind)) return new DragonSlayer();
         if ("fremennik".equals(kind)) return new FremennikTrials();
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
+        if ("lost".equals(kind)) return new LostCity();
+        if ("plague".equals(kind)) return new PlagueCity();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

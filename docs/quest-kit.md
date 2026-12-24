@@ -117,6 +117,17 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `SceneryRef`). These changed the provenance (only) of the earlier quest
   corpora.
 
+- for Lost City (Shamus, his tree and the cave monk): static-NPC members on
+  the overlay `NPC` (`NPC(id, Location)`, unrecorded, and `init`,
+  `setWalks`, `isWalks`, `setInvisible`, `isInvisible`, `getProperties`,
+  `getDialoguePlayer`, recorded with the NPC's id; the flags per case from
+  the case's statics), an overlay `Properties` (`getSpawnLocation`, a
+  compile-only `getTeleportLocation`) and `Skills.getPrayerPoints` and
+  `decrementPrayerPoints`. The content kit gained the stand-ins
+  `SkillingTool.getHatchet` (the case's `hatchet`) and a recording
+  `ShamusTreeListener` (`disappearShamus`) for ShamusDialogue. These changed
+  the provenance (only) of the earlier quest corpora.
+
 No new kit op was needed for the earlier ports: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
 `quest_kit`) runs the native quest framework over the recording host with the
@@ -223,14 +234,52 @@ class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
 at a case's first use only, keeps a quest whose registration failed
 unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 
-## 11. The Fremennik Trials
+## 11. Lost City
+
+`WarriorDialogue` (`warrior-dialogue`, 513 cases), `ShamusDialogue`
+(`shamus-dialogue`, 244), `ShamusTreeListener` (`shamus-tree-listener`, 104)
+and `CaveMonk` (`cave-monk`, 529) over the overlay, `LostCityListeners` and
+`TreeSpiritNPC` in their own `lost-city` oracle (53), and `LostCity` in the
+quests corpus: docs/lost-city.md. `live_quests/lost_city.toml` plays from the
+warrior to Zanaris and kills the Tree Spirit in live combat; it added the
+runner's `equipment` and `skills` keys and its `attack` step (an NPC attacked
+until it dies).
+
+## 12. Death Plateau (partial)
+
+`DeathPlateau` in the quests corpus, and the dialogues of Denulth, Eohric,
+Harold (part), Saba, Tenzing, Dunstan and the Burthorpe villagers, each over
+the overlay with its own corpus: docs/death-plateau.md. The overlay gained
+the original ContentAPI dialogue helpers (`sendItemDialogue`,
+`sendDoubleItemDialogue`, `sendDialogue`, `sendPlayerDialogue`,
+`setInterfaceText`, `location`), a recording `runTask` (no native
+counterpart: Harold's steps that need it refuse by name) and
+`NPC.isWalks`/`setWalks`; `quests::Host` gained `api_add_item_or_drop`. The
+dice game, DeathPlateauInteractionListener and SecretWayLocation are not
+ported. `live_quests/death_plateau.toml` plays the ported stages up to the
+ale; `live_quests/death_plateau_boots.toml` starts from a stage-20 save and
+plays Tenzing, Dunstan and Denulth to the finish.
+
+## 13. Plague City (partial)
+
+Eleven dialogues over the overlay (Edmond, Alrena, Bravek, the clerk, Jethick,
+the kidnapped Elena, the three Rehnisons and two mourners: 5,613 cases in
+eleven corpora) with `PlagueCity` in the quests corpus: docs/plague-city.md.
+Bravek's `findLocalNPC` and Edmond's `UndergroundCutscene` are their modules'
+own Hosts; `quests::Host` gained ContentAPI `removeAttribute` (a default body; the
+kit's quest host records the ContentAPI call) and shares Death Plateau's
+`api_add_item_or_drop`. The listeners, the grill cutscene and the plague house's mourners are
+not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
+stage 14 across the missing part.
+
+## 14. The Fremennik Trials (partial)
 
 `ChieftanBrundt` (`chieftan-brundt`, 1,339 cases) over the overlay, with
 `FremennikTrials` in the quests corpus (docs/fremennik-trials.md; partial: the
 trials are not ported). The overlay Player gained `incrementAttribute` (its
 GameAttributes read and write, recorded "gameAttribute" and "gameSetAttribute")
-and `hasItem` (the inventory, the bank, then the equipment), and the overlay
-ContentAPI `sendItemDialogue` (the original body). The kit gained a stand-in for
+and `hasItem` (the inventory, the bank, then the equipment), and uses Death
+Plateau's overlay ContentAPI `sendItemDialogue`. The kit gained a stand-in for
 Kotlin's JDK 8 platform implementations, so `kotlin.random.Random.Default`'s
 `nextInt(from, until)` is recorded "kotlinRandomRange" and answered from the
 case's `kdraws` (from plus the draw). The recording host records and stores a
@@ -261,13 +310,17 @@ use the same build; the overlay Container gained `containsAtLeastOneItem(int[])`
   Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
   docs/prince-ali-rescue.md; Dragon
   Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
-  `dschest-dialogue`, docs/dragon-slayer.md; The Fremennik Trials'
+  `dschest-dialogue`, docs/dragon-slayer.md; Lost City's
+  `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
+  `cave-monk`, docs/lost-city.md; Death
+  Plateau's, docs/death-plateau.md; Plague City's eleven,
+  docs/plague-city.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,fremennik_trials,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,fremennik_trials,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

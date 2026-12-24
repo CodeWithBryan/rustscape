@@ -1,0 +1,22 @@
+# Eohric (EohricDialogue, docs/death-plateau.md) upstairs in Burthorpe Castle.
+# The dialogue reads Death Plateau's stage (quest index 44): the castle talk
+# before stage 5, Harold named (5 to 9, stage 10 after), the drink hint (11).
+[[target]]
+npc = 1080
+at = [2900, 3566, 1]
+label = "not started"
+reach = ["But rest assured that he is working tirelessly to"]
+
+[[target]]
+npc = 1080
+at = [2900, 3566, 1]
+label = "stage 5"
+quests = [[44, 5]]
+reach = ["Harold is staying at the Toad and Chicken."]
+
+[[target]]
+npc = 1080
+at = [2900, 3566, 1]
+label = "stage 11"
+quests = [[44, 11]]
+reach = ["Thanks, I'll try that!"]

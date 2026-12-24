@@ -1130,19 +1130,31 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
     }
     fn dispatch(
         &mut self,
-        _: &mut State,
+        state: &mut State,
         player: Option<Node>,
-        _: Option<Node>,
+        node: Option<Node>,
         option: &str,
     ) -> legacy::Result<()> {
         // player.dispatch(InteractionEvent(node, option.getName().toLowerCase())).
         let player = player.ok_or(legacy::Error::Null)?;
+        // The target's Node.getId(): a player's -1, an NPC's id, a ground
+        // item's id; None for another node.
+        let target = node.and_then(|n| {
+            if self.players.contains_key(&n) {
+                Some(-1)
+            } else if let Some(row) = self.npcs.rows.get(&n) {
+                Some(row.id)
+            } else {
+                state.ground(n).ok().map(|g| g.read().item.read().id())
+            }
+        });
         super::events::dispatch_hooks(
             self.entity_hooks,
             self.frames,
             player,
             crate::world::entity_events::EventClass::Interaction,
             || super::events::LiveEvent::Interaction {
+                target,
                 option: option.to_string(),
             },
         )

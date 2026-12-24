@@ -2155,7 +2155,13 @@ impl equipment::Context for EquipmentContext<'_> {
             let option = if equip { "equip" } else { "unequip" }.to_string();
             let node = self.p.node();
             self.inner
-                .entity_event(node, super::events::LiveEvent::Interaction { option })
+                .entity_event(
+                    node,
+                    super::events::LiveEvent::Interaction {
+                        target: Some(id),
+                        option,
+                    },
+                )
                 .map_err(binding)?;
             return self.skillcape_listener(id, equip).expect("a skillcape id");
         }
@@ -2172,7 +2178,13 @@ impl equipment::Context for EquipmentContext<'_> {
         let option = if equip { "equip" } else { "unequip" }.to_string();
         let node = self.p.node();
         self.inner
-            .entity_event(node, super::events::LiveEvent::Interaction { option })
+            .entity_event(
+                node,
+                super::events::LiveEvent::Interaction {
+                    target: Some(id),
+                    option,
+                },
+            )
             .map_err(binding)?;
         Ok(true)
     }
