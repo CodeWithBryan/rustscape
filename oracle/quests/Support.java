@@ -8,6 +8,7 @@ import content.region.asgarnia.taverley.quest.WolfWhistle;
 import content.region.asgarnia.taverley.quest.DruidicRitual;
 import content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau;
 import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
+import core.game.content.quest.fremtrials.FremennikTrials;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
@@ -148,6 +149,7 @@ public class Support {
         if ("druidic".equals(kind)) return new DruidicRitual();
         if ("deathplateau".equals(kind)) return new DeathPlateau();
         if ("dragon".equals(kind)) return new DragonSlayer();
+        if ("fremennik".equals(kind)) return new FremennikTrials();
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
         if ("lost".equals(kind)) return new LostCity();

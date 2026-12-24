@@ -217,7 +217,9 @@ impl content::Services for Model {
         stored(self, key)
     }
     fn put_attribute(&mut self, _: &NodeHandle, key: &str, value: Attr) -> Result<()> {
-        let value = attr_json(&value);
+        // The Player stand-in records and stores a String as Describe.value
+        // describes it, ["s", text].
+        let value = attr_stored(&value);
         self.emit("setAttribute", vec![json!(0), json!(key), value.clone()])?;
         // The quest kit's overlay Player (a case with questStages) stores a
         // "/save:" key without its prefix, as GameAttributes does.
@@ -689,6 +691,14 @@ fn attr_json(value: &Attr) -> J {
         Attr::Text(t) => json!(t),
     }
 }
+/// An attribute as the Player stand-in records and stores it: a String as
+/// the harness's Describe.value describes it, `["s", text]`.
+fn attr_stored(value: &Attr) -> J {
+    match value {
+        Attr::Text(t) => json!(["s", t]),
+        other => attr_json(other),
+    }
+}
 /// A stored attribute as content reads it (a script is `Cast`).
 fn stored(model: &Model, key: &str) -> Result<Option<Attr>> {
     match model.stored_attribute(key) {
@@ -700,6 +710,10 @@ fn stored(model: &Model, key: &str) -> Result<Option<Attr>> {
             v => Attr::Long(v),
         })),
         Some(Some(J::String(t))) => Ok(Some(Attr::Text(t))),
+        Some(Some(J::Array(a))) if a.len() == 2 && a[0] == json!("s") => match &a[1] {
+            J::String(t) => Ok(Some(Attr::Text(t.clone()))),
+            _ => Err(d::Error::Cast),
+        },
         Some(Some(_)) => Err(d::Error::Cast),
     }
 }
@@ -1248,6 +1262,22 @@ mod quest_kit {
         fn attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
             let node = self.node();
             dsl::Host::attribute_bool(self.m, &node, key, default).map_err(lift)
+        }
+        fn attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            let node = self.node();
+            match content::Services::attribute(self.m, &node, key).map_err(lift)? {
+                None => Ok(default),
+                Some(super::Attr::Int(n)) => Ok(n),
+                Some(_) => Err(Error::Cast),
+            }
+        }
+        fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
+            let node = self.node();
+            match content::Services::attribute(self.m, &node, key).map_err(lift)? {
+                None => Ok(default.to_string()),
+                Some(super::Attr::Text(t)) => Ok(t),
+                Some(_) => Err(Error::Cast),
+            }
         }
         fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
             self.emit("removeAttribute", vec![json!(0), json!(key)])?;
@@ -2217,6 +2247,22 @@ impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
             Some(Some(J::Bool(b))) => Ok(b),
             Some(_) => Err(rs09_server::world::dialogue::Error::Cast),
         }
+    }
+}
+
+/// ChieftanBrundt's name draws, as the kit's Kotlin platform stand-in
+/// (oracle/content-kit/stand-ins/kotlin/internal/jdk8) records and answers
+/// them: `from` plus the case's next "kdraws" (0 when they run out).
+impl content::rellekka::chieftan_brundt::Host for Model {
+    fn ft_kotlin_random(&mut self, from: i32, until: i32) -> Result<i32> {
+        self.emit("kotlinRandomRange", vec![json!(from), json!(until)])?;
+        let next = self
+            .source
+            .get_mut("kdraws")
+            .and_then(J::as_array_mut)
+            .filter(|draws| !draws.is_empty())
+            .map(|draws| draws.remove(0));
+        Ok(from + next.and_then(|v| v.as_i64()).map_or(0, |v| v as i32))
     }
 }
 

@@ -12,6 +12,7 @@ use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
+use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -298,6 +299,20 @@ impl Host for World {
             .and_then(Json::as_bool)
             .unwrap_or(default))
     }
+    fn attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+        self.emit(json!(["attribute", key, default]))?;
+        match self.acting()["attributes"].get(key) {
+            None => Ok(default),
+            Some(v) => v.as_i64().map(|n| n as i32).ok_or(Error::Cast),
+        }
+    }
+    fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
+        self.emit(json!(["attribute", key, default]))?;
+        match self.acting()["attributes"].get(key) {
+            None => Ok(default.to_string()),
+            Some(v) => v.as_str().map(str::to_string).ok_or(Error::Cast),
+        }
+    }
     fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["remove_attribute", key]))
     }
@@ -502,6 +517,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "dragon" {
         return Arc::new(DragonSlayer::default());
+    }
+    if spec["kind"] == "fremennik" {
+        return Arc::new(FremennikTrials::default());
     }
     if spec["kind"] == "plague" {
         return Arc::new(PlagueCity::default());
@@ -756,7 +774,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 27143);
+    assert_eq!(provenance["caseCount"], 29819);
 }
 
 #[test]

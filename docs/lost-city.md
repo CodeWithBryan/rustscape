@@ -103,7 +103,7 @@ The dialogue and listener kits' services, plus:
   registrations, the door from inside and outside at every stage band, with and without the staff, teleblocked,
   the door's pulse, the knife at and below Crafting 31 and its task, the spirit's ticks and its deaths.
 - `quests` (docs/quests.md): LostCity's journal at every stage band, its `setStage`, its login listener, the hook
-  and its finish (27,143 cases in all).
+  and its finish (29,819 cases in all).
 
 ## The live scenario
 

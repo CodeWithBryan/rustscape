@@ -56,12 +56,15 @@ public class Component {
 '''
 
 ADAPTERS['core/game/node/entity/Entity.java'] = '''package core.game.node.entity;
-// Attribute reads and removals are recorded and answered from the case.
+// Attribute reads and removals are recorded and answered from the case (a whole number of the case is an Integer, as
+// the original stores one).
 public class Entity {
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key, T fail) {
         oracle.Support.emit("attribute", key, fail);
-        return (T) oracle.Support.attribute(key, fail);
+        Object v = oracle.Support.attribute(key, fail);
+        if (v instanceof Long) v = ((Long) v).intValue();
+        return (T) v;
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
     // Entity.hook/unhook (DragonSlayer's event hooks and LostCity's DramenTreeHook): recorded with the event class and the hook's class.

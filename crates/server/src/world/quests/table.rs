@@ -159,7 +159,7 @@ pub const QUESTS: [(&str, &str); 150] = [
 
 /// The Quest classes the original registers (ClassScanner's QUEST branch), in the
 /// class scan's order: their constructor values and the Quest members they override.
-pub const ORIGINAL: [Original; 66] = [
+pub const ORIGINAL: [Original; 67] = [
     Original {
         class: "content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau",
         quest: "DEATH_PLATEAU",
@@ -772,6 +772,15 @@ pub const ORIGINAL: [Original; 66] = [
         points: 1,
         configs: &[402, 0, 1, 6],
         overrides: &["start", "drawJournal", "finish"],
+    },
+    Original {
+        class: "core.game.content.quest.fremtrials.FremennikTrials",
+        quest: "THE_FREMENNIK_TRIALS",
+        index: 64,
+        button: 63,
+        points: 3,
+        configs: &[347, 0, 1, 10],
+        overrides: &["drawJournal", "finish"],
     },
 ];
 
