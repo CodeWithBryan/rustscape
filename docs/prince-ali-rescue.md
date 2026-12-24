@@ -46,15 +46,9 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   corpora `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue` (`cargo xtask <corpus>-oracle --check`), and
   `cargo test -p rs09-server --test all -- suite::prince_ali_rescue:: suite::quests:: suite::content_dialogues::
   suite::content_registry:: suite::sorceress_garden::`. Preserve the 1,663 `prince-ali-rescue` cases (11,755
-<<<<<<< HEAD
-  operations), the 19,247 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
-- The live binding runs live_world's `prince_ali_rescue` quest scenario (`RS09_LIVE_SCENARIOS=prince_ali_rescue`)
-  and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
-=======
-  operations), the 14,430 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
+  operations), the 27,143 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
 - The live binding runs live_world's `prince_ali_rescue` and `prince_ali_rescue_jail` quest scenarios
   (`RS09_LIVE_SCENARIOS=prince_ali_rescue,prince_ali_rescue_jail`) and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
->>>>>>> quests/prince-ali
 - Keep the original's quirks:
   - TollGateOptionPlugin's Pay-toll does not read the removal's answer.
   - BorderGuardDialogue compares the player's location again for every tile it names. A gate found from the tile
@@ -131,7 +125,7 @@ framework's stage and `set_quest_stage` is the repository's monotonic `setStage`
   369, 725 and 291 cases. Each dialogue is compiled unchanged over the dialogue content kit with the quest kit
   overlay; every stage band, topic and item state is covered.
 - `quests` (docs/quests.md): `PrinceAliRescue`'s journal at every stage band with every inventory line, and its
-  finish (19,247 cases with the other ported quests).
+  finish (27,143 cases with the other ported quests).
 - What the corpora do not establish: the option dispatch, the walk to the gate and the autowalk through it, the
   dialogue interpreter, the pulse runner, the NPC renderer and the quest repository in a world. The scenario covers
   part of that.

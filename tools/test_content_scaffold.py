@@ -43,6 +43,11 @@ def host_calls(relative):
     return s.split_shared(s.outside_calls(text, {n for n, _ in found}, []))
 
 
+# Pinned sources of top-level functions only (no class to declare) that a port compiles unchanged: the Burthorpe
+# villagers' `toIntArray` (core/api/ApiExtensions.kt).
+TOP_LEVEL = {'core/api/ApiExtensions.kt'}
+
+
 class Classes(unittest.TestCase):
     def test_indented_kotlin_with_a_qualified_superclass(self):
         # Every line of MillieMillerDialogue.kt starts with a space; its superclass is core.game.dialogue.DialoguePlugin.
@@ -80,7 +85,10 @@ class Classes(unittest.TestCase):
         for topic, sources in ports.items():
             with self.subTest(topic):
                 found = [c for relative in sources for c in s.classes(read(relative))]
-                self.assertTrue(all(s.classes(read(relative)) for relative in sources), sources)
+                self.assertTrue(all(s.classes(read(relative)) for relative in sources if relative not in TOP_LEVEL),
+                                sources)
+                for relative in set(sources) & TOP_LEVEL:
+                    self.assertFalse(s.classes(read(relative)), f'{relative} declares a class: drop it from TOP_LEVEL')
                 # A dialogue a plugin defines from its newInstance (the port's DEFINED_BY) is a nested class there.
                 nested = any(re.search(r'\bclass\s+\w+\s+(?:extends|:)\s+(?:%s)\b' % '|'.join(dialogue), read(relative))
                              for relative in sources)

@@ -10,7 +10,7 @@ world: stages 3 to 6 and 11 to 12 and 16 to 17 need content that is not ported.
 
 | Original (`content/region/kandarin/ardougne/quest/plaguecity/`) | Module (`crates/server/src/world/content/ardougne/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 19,247 in all |
+| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 27,143 in all |
 | `dialogue/EdmondDialogue` (3213, 3214) | `edmond_dialogue.rs`, live `world/live/ported/edmond_dialogue.rs` | `edmond-dialogue` | 1,153 (125 designed) |
 | `dialogue/AlrenaDialogue` (710) | `alrena_dialogue.rs` | `alrena-dialogue` | 969 (137) |
 | `dialogue/BravekDialogue` (711) | `bravek_dialogue.rs`, live `world/live/ported/bravek_dialogue.rs` | `bravek-dialogue` | 957 (63) |
@@ -61,9 +61,10 @@ The dialogue kit's shared services (docs/content-porting.md), plus:
 - `bravek_dialogue::Host::find_local_npc` (ContentAPI `findLocalNPC(entity, id)`); live, the region index around the
   entity (MapDistance RENDERING, 15), the first NPC of the id; the kit stand-in `ContentAPIFindLocalNPC.kt` (a file
   of its own) treats every NPC of the case as local.
-- `quests::Host` gained `api_add_item_or_drop` and `api_remove_attribute` (ContentAPI `addItemOrDrop`,
-  `removeAttribute`), with default bodies over `inventory_add_item`/`ground_create` and `remove_attribute`; the
-  kit's quest host overrides both to record the ContentAPI call, as the overlay does.
+- `quests::Host::api_remove_attribute` (ContentAPI `removeAttribute`), with a default body over `remove_attribute`
+  (the "/save:" prefix stripped); the kit's quest host overrides it to record the ContentAPI call. ContentAPI
+  `addItemOrDrop` is Death Plateau's `quests::Host::api_add_item_or_drop` (the quests oracle records it as one
+  call; live, an amount of 1 is `inventory.add`).
 - Kit stand-ins: `ContentAPIDialogues.kt` (the original `sendItemDialogue`, `sendDialogue`, `sendDialogueLines`,
   `sendPlayerDialogue`, `inEquipmentOrInventory`, `removeAttributes`, inserted from the pinned source) and the
   `PlagueCityListeners` companion's two attribute keys (original lines).

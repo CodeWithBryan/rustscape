@@ -1,0 +1,23 @@
+# Denulth (DenulthDialogue, docs/death-plateau.md) in Burthorpe: Death
+# Plateau (quest index 44) offered (stage 5 after), the reminder (5 to 21)
+# and the certificate (22, stage 23 after).
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "not started"
+reach = ["I'll get on it right away!"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "stage 10"
+quests = [[44, 10]]
+reach = ["Good work citizen!"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "stage 22"
+quests = [[44, 22]]
+reach = ["Denulth has given you a certificate."]
+gains = [[3114, 1]]

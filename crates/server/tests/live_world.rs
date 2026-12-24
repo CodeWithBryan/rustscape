@@ -25333,9 +25333,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 14] = [
+const QUEST_STEP_KINDS: [&str; 15] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon",
+    "walk", "scenery", "useon", "attack",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25363,6 +25363,8 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "at",
             "character",
             "inventory",
+            "equipment",
+            "skills",
             "stages",
             "items",
             "holds",
@@ -25492,6 +25494,14 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
             }
+            ["attack"] => {
+                known(step, &["attack"], &what);
+                assert!(
+                    step["attack"].is_integer(),
+                    "{}: {what}: attack is an NPC type (in view)",
+                    path.display()
+                );
+            }
             ["useon"] => {
                 known(step, &["useon", "expect", "chatbox"], &what);
                 let v = step["useon"].as_array();
@@ -25590,7 +25600,31 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     })
                     .collect()
             });
+    let equipment: Vec<Vec<i32>> = stacks("equipment");
+    let skills: Vec<Vec<i32>> = stacks("skills");
     let edit = move |save: &mut Value| {
+        // [skill, level, experience]: the static and dynamic level (and the
+        // lifepoints of Hitpoints) and the experience of a skill.
+        for s in &skills {
+            let skill = &mut save["skills"][s[0] as usize];
+            skill["static"] = Value::String(s[1].to_string());
+            skill["dynamic"] = Value::String(s[1].to_string());
+            skill["experience"] = Value::String(format!("{}.0", s[2]));
+            if s[0] == 3 {
+                skill["lifepoints"] = Value::String(s[1].to_string());
+            }
+        }
+        if !equipment.is_empty() {
+            save["core_data"]["equipment"] = Value::Array(
+                equipment
+                    .iter()
+                    .map(|e| {
+                        serde_json::json!({"slot": e[0].to_string(), "id": e[1].to_string(),
+                            "amount": e[2].to_string(), "charge": "1000"})
+                    })
+                    .collect(),
+            );
+        }
         if !stages.is_empty() {
             save["quests"]["questStages"] = Value::Array(
                 stages
@@ -25825,6 +25859,15 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
                     .await;
             }
+        } else if let Some(id) = step.get("attack").map(int) {
+            // Attacks the nearest NPC of the type (Attack, option 2) until it
+            // takes a hit, then waits for it to leave view: its death (the
+            // fight's length bounded by three minutes).
+            let index = attack_nearest(&mut one, &[id], &what).await;
+            one.until_pinging(Duration::from_secs(180), &what, |c| {
+                !c.npcs.actors.contains_key(&index)
+            })
+            .await;
         } else if let Some(useon) = step.get("useon").and_then(|v| v.as_array()) {
             // An item used on the current NPC (OPNPCU, walked to as the
             // original walks, resent where the NPC now stands), waiting for
