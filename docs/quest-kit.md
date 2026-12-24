@@ -239,7 +239,12 @@ model describes a case's String attribute the same way (no earlier corpus sets
 one). The quest's definition is registered base-only (a `Quest` with the
 original's constructor arguments): FremennikTrials' package is not its path,
 which the kit's provenance cannot map. `live_quests/fremennik_trials.toml`
-starts the quest with Brundt and reads the journal.
+starts the quest with Brundt and reads the journal. The trade chain's sailor,
+fisherman, Yrsa and Skulgrimen (`sailor-dialogue`, `fisherman-dialogue`,
+`yrsa-dialogue`, `skulgrimen-dialogue`) Sigmund (`sigmund-dialogue`), Askeladden
+(`askeladden-dialogue`) and the Rellekka citizens' gate (`talk-to-chief-dialogue`)
+use the same build; the overlay Container gained `containsAtLeastOneItem(int[])` and
+`isFull` as original text.
 
 ## Rules for changes
 
@@ -257,7 +262,9 @@ starts the quest with Brundt and reads the journal.
   docs/prince-ali-rescue.md; Dragon
   Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
   `dschest-dialogue`, docs/dragon-slayer.md; The Fremennik Trials'
-  `chieftan-brundt`, docs/fremennik-trials.md), the kit
+  `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
+  `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
+  `talk-to-chief-dialogue`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
   (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,fremennik_trials,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world

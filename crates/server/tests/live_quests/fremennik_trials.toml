@@ -3,7 +3,8 @@
 # takes up the trials (Quest.start: stage 10, the tab config 1), and the journal lists the
 # councillors with no votes yet. The trials themselves (the twelve councillors' tasks, which set
 # "fremtrials:votes") are not ported yet, so the scenario stops at the start; the explorer
-# (crates/headless/explore/chieftan-brundt.toml) walks the vote counts and the finish.
+# (crates/headless/explore/chieftan-brundt.toml) walks the vote counts and the finish. The offer's
+# last line, two lines in the original, is three live: its first line is longer than the live wrap.
 quest = "THE_FREMENNIK_TRIALS"
 npc = 1294
 at = [2658, 3671, 0]
@@ -105,7 +106,7 @@ chatbox = 243
 [[step]]
 press = "next"
 expect = "If you can gain the support"
-chatbox = 242
+chatbox = 243
 
 [[step]]
 stage = 10

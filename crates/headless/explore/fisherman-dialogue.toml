@@ -1,0 +1,35 @@
+# The Rellekka fisherman on the pier (FishermanDialogue, docs/fremennik-trials.md), a link of Sigmund's
+# trade chain in The Fremennik Trials. The dialogue reads the map of fishing spots (3704), the unusual
+# fish (3703), "sigmundreturning", "sigmund-steps" (8, 7) and The Fremennik Trials' completion (quest
+# index 64), in that order.
+[[target]]
+npc = 1302
+label = "not complete"
+reach = ["Hello there.", "Don't talk to me outerlander."]
+
+[[target]]
+npc = 1302
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Ralkar" }
+reach = ["Welcome back, "]
+
+[[target]]
+npc = 1302
+label = "sigmund-steps 7"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 7 }
+reach = ["Ah, so even outerlanders have heard of my amazing", "I'll see what I can do."]
+
+[[target]]
+npc = 1302
+label = "sigmund-steps 8"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 8 }
+reach = ["You should pay attention when I speak!"]
+
+[[target]]
+npc = 1302
+label = "the map"
+inventory = [[0, 3704, 1]]
+gains = [[3704, -1], [3703, 1]]
