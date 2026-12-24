@@ -158,7 +158,7 @@
     "oracle/quests/Support.java": "ef748209ec0cf6447a27e4686820d4ad50257acd8ac1822a7e27834eb53a5f60",
     "oracle/quests/adapters.py": "bfe78a1d51bae42455e466ca65e0b81b47db5fb4d8002ce09cadfa240393677d",
     "oracle/quests/cases.py": "17ca5f0a5e816794c81ec6d9676894e5efc33baff05a97565246b518fab012ac",
-    "oracle/quests/generate.py": "d273f81bed047cfc747e465c86d5386dd9f0272b357c7c047905387d9a69b4dd",
+    "oracle/quests/generate.py": "a10ae70dd0a445048f5e1472a66b261f28e98583fda56d7ff2604577f5f5dc0d",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/iface/tabs/QuestTabUtils.kt": "5ec90efca84e0243a93c8b1e0e3728e47937577b080c8bf02aa167bbc5c9cf23",
     "reference/server/Server/src/main/content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt": "b2bbb58de7748cbbb4f815455e13f5e111b31f719365b48b3c999e350370d316",

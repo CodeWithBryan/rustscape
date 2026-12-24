@@ -37,7 +37,9 @@ DruidicRitual, PriestInPeril, PrinceAliRescue and DragonSlayer over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
 (fixtures/quests) has 26,401 cases: 308 designed and 26,093 injected failures
-(every recorded call of a marked operation fails once in turn). RuneMysteries'
+(every recorded call of a marked operation fails once in turn), written as four
+consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
+100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
 start it. WolfWhistle's (docs/wolf-whistle.md) draw its journal at every stage
@@ -188,7 +190,9 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 26,401 cases (308 designed, 26,093 injected failures).
+  Preserve the 26,401 cases (308 designed, 26,093 injected failures). Keep every
+  shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
+  `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:
   - `isQuestComplete`'s `== 100` against `isComplete`'s `>= 100`;
   - `hasStarted`'s null check on the argument (an unregistered quest fails);
