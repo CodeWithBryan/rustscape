@@ -38,7 +38,7 @@ SCOPE = (
     "ClassScanner's QUEST branch): "
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). The cases walk every topic menu before stage 14 (the recipe with and without space, a failing add), the hangover cure at 14 (held, banked, missing, with no local Bravek and with two), the warrant from 15 (with and without room), the cured branch (the warrant held, stages 99 and 100), opening with an NPC id, null or a string, Continues past the end and failure sweeps. findLocalNPC is the kit stand-in ContentAPIFindLocalNPC.kt: every NPC of the case is local (no regions). '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

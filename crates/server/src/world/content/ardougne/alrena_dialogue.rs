@@ -320,27 +320,23 @@ impl<H: content::Host> PluginBody<H> for AlrenaDialogue {
                 4 => playerl(host, this, F::Sad, "Sorry but not right now.", end)?,
                 _ => {}
             },
-            99 => {
-                if this.stage() == 1 {
-                    npcl(
-                        host,
-                        this,
-                        F::Neutral,
-                        "Thank you, thank you! Elena beat you back by minutes.",
-                        end,
-                    )?;
-                }
+            99 if this.stage() == 1 => {
+                npcl(
+                    host,
+                    this,
+                    F::Neutral,
+                    "Thank you, thank you! Elena beat you back by minutes.",
+                    end,
+                )?;
             }
-            100 => {
-                if this.stage() == 1 {
-                    npcl(
-                        host,
-                        this,
-                        F::Friendly,
-                        "Thank you for rescuing my daughter! Elena has told me of your bravery in entering a house that could have been plague infected. I can't thank you enough!",
-                        end,
-                    )?;
-                }
+            100 if this.stage() == 1 => {
+                npcl(
+                    host,
+                    this,
+                    F::Friendly,
+                    "Thank you for rescuing my daughter! Elena has told me of your bravery in entering a house that could have been plague infected. I can't thank you enough!",
+                    end,
+                )?;
             }
             _ => {}
         }

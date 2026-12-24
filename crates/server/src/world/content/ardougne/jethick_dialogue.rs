@@ -68,16 +68,14 @@ impl<H: content::Host> PluginBody<H> for JethickDialogue {
         let p = player_of(this)?;
         let end = Some(END_DIALOGUE);
         match pc::stage(host, &p)? {
-            0..=1 => {
-                if this.stage() == 1 {
-                    npcl(
-                        host,
-                        this,
-                        F::Friendly,
-                        "Well King Tyras has wandered off into the west kingdom. He doesn't care about the mess he's left here. The city warder Bravek is in charge at the moment... He's not much better.",
-                        end,
-                    )?;
-                }
+            0..=1 if this.stage() == 1 => {
+                npcl(
+                    host,
+                    this,
+                    F::Friendly,
+                    "Well King Tyras has wandered off into the west kingdom. He doesn't care about the mess he's left here. The city warder Bravek is in charge at the moment... He's not much better.",
+                    end,
+                )?;
             }
             7..=9 => match this.stage() {
                 1 => {

@@ -2078,6 +2078,16 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
 }
 
+impl content::ardougne::bravek_dialogue::Host for Model {
+    /// The kit's findLocalNPC (stand-ins/core/api/ContentAPIFindLocalNPC.kt):
+    /// "ContentAPI.findLocalNPC" recorded, then the first NPC of the id
+    /// (every NPC of the case is local), or null.
+    fn find_local_npc(&mut self, _: &NodeHandle, id: i32) -> Result<Option<usize>> {
+        self.emit("ContentAPI.findLocalNPC", vec![json!(0), json!(id)])?;
+        Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
