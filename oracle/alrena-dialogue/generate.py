@@ -38,7 +38,7 @@ SCOPE = (
     "ClassScanner's QUEST branch): "
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). The cases walk the dialogue at every quest stage band it reads (0 to 15, 16-98, 99, 100 and past it): the dwellberries and the mask (with no room for it), the bucket attribute at 1, 2, and a Boolean, the gas mask worn or not, the pestle and mortar (with no room), a Continue past the end and failure sweeps. The overlay Player reads a /save: key as given (the original GameAttributes strips the prefix), so the cases store the bucket attribute under the prefixed key. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

@@ -4,6 +4,7 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 
+pub mod alrena_dialogue;
 pub mod clerk_dialogue;
 pub mod jethick_dialogue;
 pub mod kidnapped_elena_dialogue;
