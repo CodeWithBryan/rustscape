@@ -1975,6 +1975,10 @@ impl listeners::Context for Ctx<'_> {
         self.0.run_listener_movement(pulse)
     }
     fn invoke_on(&mut self, f: Function, p: &Node, n: &Node) -> listeners::Result<bool> {
+        // PlagueCityListeners', SarahsBox's and MournerHQDoors' (super::plague_city).
+        if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
+            return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
+        }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedOn>() {
             return self.0.ported_on(&ported, p, n);
@@ -2394,6 +2398,10 @@ impl listeners::Context for Ctx<'_> {
         used: &Node,
         with: &Node,
     ) -> listeners::Result<bool> {
+        // PlagueCityListeners' use-with lambdas (super::plague_city).
+        if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
+            return self.0.plague_city_use(lambda.0, p, with).map_err(lerr);
+        }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);

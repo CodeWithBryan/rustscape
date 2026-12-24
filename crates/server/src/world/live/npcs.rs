@@ -422,6 +422,12 @@ impl Live {
         {
             self.wall_beast_tick(p).map_err(npc::Error::Binding)?;
         }
+        // A kidnap mourner's own script queue (Entity.tick's preMovement:
+        // MournerKidnapDialogueFile's script, super::plague_city).
+        if reaches_entity_tick && self.plague_city_npc_queued(p) {
+            self.npc_script_phase(&p.0)
+                .map_err(|e| npc::Error::Binding(format!("the kidnap mourners' script: {e:?}")))?;
+        }
         // RockSlug.tick (its behaviour, super::slayer) needs the whole world
         // too; it answers true, so the kernel's behaviour query (the
         // start-up's default) goes on as the original does.

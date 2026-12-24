@@ -83,6 +83,7 @@ pub mod not_ported;
 pub mod npc_contact;
 pub mod npc_life;
 pub mod npcs;
+pub mod plague_city;
 pub mod portal_chamber;
 pub mod ported;
 pub mod quests;

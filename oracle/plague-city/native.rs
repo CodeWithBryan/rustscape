@@ -97,11 +97,7 @@ fn options_json(options: &[&str]) -> Value {
     json!(options)
 }
 
-impl pcl::World for World<'_> {
-    type E = E;
-    fn player(&self) -> E {
-        E::Player
-    }
+impl pcl::Listen for World<'_> {
     fn listen(&mut self, _: &'static str, r: Registration) -> Result<()> {
         match r {
             Registration::On {
@@ -160,6 +156,13 @@ impl pcl::World for World<'_> {
             }
         }
         Ok(())
+    }
+}
+
+impl pcl::World for World<'_> {
+    type E = E;
+    fn player(&self) -> E {
+        E::Player
     }
     fn location(&mut self, e: &E) -> Result<Loc> {
         self.emit(json!(["location", Self::name(e)]));

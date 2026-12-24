@@ -38,6 +38,9 @@ pub const SARAHS_BOX_CLASS: &str =
     "content.region.kandarin.ardougne.westardougne.handlers.SarahsBox";
 pub const MOURNER_HQ_CLASS: &str =
     "content.region.kandarin.ardougne.westardougne.handlers.MournerHQDoors";
+/// UndergroundCutscene's class.
+pub const CUTSCENE_CLASS: &str =
+    "content.region.kandarin.ardougne.quest.plaguecity.UndergroundCutscene";
 pub const KIDNAP_DIALOGUE_CLASS: &str =
     "content.region.kandarin.ardougne.quest.plaguecity.dialogue.mourners.MournerKidnapDialogue";
 pub const QUEST: &str = "PLAGUE_CITY";
@@ -321,12 +324,16 @@ pub mod expr {
     pub const ANNOYED: &str = "ANNOYED";
 }
 
+/// The registries a class's `defineListeners` writes to.
+pub trait Listen {
+    fn listen(&mut self, class: &'static str, r: Registration) -> Result<()>;
+}
+
 /// The world the bodies run over. `E` is an entity (the player or an NPC).
-pub trait World {
+pub trait World: Listen {
     type E: Clone + PartialEq;
     /// The acting player.
     fn player(&self) -> Self::E;
-    fn listen(&mut self, class: &'static str, r: Registration) -> Result<()>;
     /// `entity.location` (recorded).
     fn location(&mut self, e: &Self::E) -> Result<Loc>;
     /// `npc.id` (not recorded).
@@ -457,7 +464,7 @@ pub const EAST_DOOR: Loc = [2540, 3273, 0];
 pub const WEST_DOOR: Loc = [2533, 3273, 0];
 
 /// PlagueCityListeners' `defineListeners` then `defineDestinationOverrides`.
-pub fn define_listeners<W: World + ?Sized>(w: &mut W) -> Result<()> {
+pub fn define_listeners<W: Listen + ?Sized>(w: &mut W) -> Result<()> {
     use Lambda::*;
     use Registration::*;
     use Type::*;
@@ -554,7 +561,7 @@ pub fn define_listeners<W: World + ?Sized>(w: &mut W) -> Result<()> {
 }
 
 /// SarahsBox's `defineListeners`.
-pub fn define_sarahs_box<W: World + ?Sized>(w: &mut W) -> Result<()> {
+pub fn define_sarahs_box<W: Listen + ?Sized>(w: &mut W) -> Result<()> {
     use Registration::On;
     let c = SARAHS_BOX_CLASS;
     w.listen(
@@ -587,7 +594,7 @@ pub fn define_sarahs_box<W: World + ?Sized>(w: &mut W) -> Result<()> {
 }
 
 /// MournerHQDoors' `defineListeners`.
-pub fn define_mourner_hq<W: World + ?Sized>(w: &mut W) -> Result<()> {
+pub fn define_mourner_hq<W: Listen + ?Sized>(w: &mut W) -> Result<()> {
     use Registration::On;
     let c = MOURNER_HQ_CLASS;
     w.listen(

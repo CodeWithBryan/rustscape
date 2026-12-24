@@ -717,8 +717,8 @@ impl repository::Host<P> for Live {
     fn player_logout_listeners(&mut self, p: &P) -> repository::Result<()> {
         // The "autowalk" listener of a door (super::items::doors), the
         // "forcewalk" and "agility" listeners (super::items::agility) and
-        // SpellbookSwap's "spellbook:swap" (super::timers); no other content
-        // of this world adds one.
+        // SpellbookSwap's "spellbook:swap" (super::timers), and the ones
+        // listed below.
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
         // HouseZone's "houselogout" listener (super::house).
@@ -741,6 +741,9 @@ impl repository::Host<P> for Live {
         // (super::items::region_access).
         self.carpet_logout_listener(p)
             .map_err(repository::Error::Exception)?;
+        // A Kotlin Cutscene's "cutscene" listener (super::activities).
+        self.cutscene_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("cutscene logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
