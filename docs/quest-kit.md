@@ -223,6 +223,24 @@ class). Oziach (`oziach-dialogue`, 1,160 cases), Wormbrain
 at a case's first use only, keeps a quest whose registration failed
 unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
 
+## 11. The Fremennik Trials
+
+`ChieftanBrundt` (`chieftan-brundt`, 1,339 cases) over the overlay, with
+`FremennikTrials` in the quests corpus (docs/fremennik-trials.md; partial: the
+trials are not ported). The overlay Player gained `incrementAttribute` (its
+GameAttributes read and write, recorded "gameAttribute" and "gameSetAttribute")
+and `hasItem` (the inventory, the bank, then the equipment), and the overlay
+ContentAPI `sendItemDialogue` (the original body). The kit gained a stand-in for
+Kotlin's JDK 8 platform implementations, so `kotlin.random.Random.Default`'s
+`nextInt(from, until)` is recorded "kotlinRandomRange" and answered from the
+case's `kdraws` (from plus the draw). The recording host records and stores a
+String attribute as the harness describes it, `["s", text]`, and the dialogue
+model describes a case's String attribute the same way (no earlier corpus sets
+one). The quest's definition is registered base-only (a `Quest` with the
+original's constructor arguments): FremennikTrials' package is not its path,
+which the kit's provenance cannot map. `live_quests/fremennik_trials.toml`
+starts the quest with Brundt and reads the journal.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -238,10 +256,11 @@ unregistered for the case, and answers `dsAttribute` from `dsAttributes`.
   Ali Rescue's `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue`,
   docs/prince-ali-rescue.md; Dragon
   Slayer's `guildmaster-dialogue`, `oziach-dialogue`, `wormbrain-dialogue` and
-  `dschest-dialogue`, docs/dragon-slayer.md), the kit
+  `dschest-dialogue`, docs/dragon-slayer.md; The Fremennik Trials'
+  `chieftan-brundt`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,dragon_slayer,druidic_ritual,fremennik_trials,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

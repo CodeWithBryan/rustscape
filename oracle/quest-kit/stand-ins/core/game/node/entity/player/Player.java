@@ -108,6 +108,11 @@ public class Player extends core.game.node.entity.Entity {
  }
  private final GameAttributes gameAttributes=new GameAttributes();
  public GameAttributes getGameAttributes(){return gameAttributes;}
+ /** Entity.incrementAttribute(key, amount): the original body over the GameAttributes object
+  * (attributes.setAttribute(key, attributes.getAttribute(key, 0) + amount)). */
+ public void incrementAttribute(String key,int amount){gameAttributes.setAttribute(key,(Integer)gameAttributes.getAttribute(key,0)+amount);}
+ /** Player.hasItem(item): the original body (the inventory, the bank, the equipment, each containsItem). */
+ public boolean hasItem(core.game.node.item.Item item){return getInventory().containsItem(item)||getBank().containsItem(item)||getEquipment().containsItem(item);}
  /** A registered quest of the case known by its constructor values (see getQuestRepository). */
  public static final class Registered extends core.game.node.entity.player.link.quest.Quest {
   public Registered(content.data.Quests quest,int index,int button,int points,int[] configs){super(quest,index,button,points,configs);}

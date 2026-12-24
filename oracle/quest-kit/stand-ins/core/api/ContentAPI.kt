@@ -67,6 +67,8 @@ fun getStatLevel(entity: Entity, skill: Int): Int { Rec.emit("statLevel", skill)
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendNPCDialogue(player: Player, npc: Int, msg: String, */
 
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendItemDialogue(player: Player, item: Any, message: String) { */
+
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun getQuestPoints(player: Player): Int */
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun getQuestStage(player: Player, quest: Quests): Int */

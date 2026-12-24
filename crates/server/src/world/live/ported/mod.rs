@@ -13,6 +13,7 @@ use crate::world::{
 };
 use content_api::Node as ApiNode;
 
+mod chieftan_brundt;
 pub mod content_api;
 mod dark_mage_dialogue;
 mod elnock_inquisitor_dialogue;

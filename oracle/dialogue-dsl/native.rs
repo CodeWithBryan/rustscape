@@ -926,7 +926,15 @@ impl Model {
                 .as_object()
                 .map(|m| {
                     m.iter()
-                        .map(|(k, v)| (k.clone(), Attr::Json(v.clone())))
+                        .map(|(k, v)| {
+                            // The harness stores a case's String as given and
+                            // describes it ["s", text] (Describe.value).
+                            let v = match v {
+                                J::String(_) => json!(["s", v]),
+                                _ => v.clone(),
+                            };
+                            (k.clone(), Attr::Json(v))
+                        })
                         .collect()
                 })
                 .unwrap_or_default(),

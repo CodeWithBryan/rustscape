@@ -208,6 +208,8 @@ pub enum QuestCall {
     ApiSetStage(i32),
     /// ContentAPI `isQuestComplete(player, quest)`: 1 or 0.
     ApiIsComplete,
+    /// ContentAPI `hasRequirement(player, quest)` (the message on): 1 or 0.
+    ApiHasRequirement,
 }
 
 /// The calls Rune Mysteries' dialogues (DukeHoracioDialogue and its
@@ -275,6 +277,9 @@ pub fn quest_call(
         QuestCall::ApiIsComplete => {
             return api::is_quest_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
+        QuestCall::ApiHasRequirement => {
+            return api::has_requirement(h, me, ordinal, true).map(|c| Some(i32::from(c)));
+        }
         _ => {}
     }
     let Some(object) = repository::get_quest(h, ordinal) else {
@@ -300,7 +305,8 @@ pub fn quest_call(
         | QuestCall::RepositoryPoints
         | QuestCall::ApiStage
         | QuestCall::ApiSetStage(_)
-        | QuestCall::ApiIsComplete => unreachable!(),
+        | QuestCall::ApiIsComplete
+        | QuestCall::ApiHasRequirement => unreachable!(),
     }
 }
 
