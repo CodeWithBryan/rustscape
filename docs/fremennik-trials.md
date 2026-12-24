@@ -126,6 +126,11 @@ a save that holds `fremtrials:votes`.
   the flower for the vote, the goods lost, the vote given and the shop; `askeladden-dialogue.toml`: the pet rock, the
   promise with and without the coins, the note, his new name; `talk-to-chief-dialogue.toml`: before and after the
   quest.
+- The explorer over the eight targets (`RS09_EXPLORE=chieftan-brundt,sailor-dialogue,fisherman-dialogue,yrsa-dialogue,skulgrimen-dialogue,sigmund-dialogue,askeladden-dialogue,talk-to-chief-dialogue`):
+  39 targets, 76 paths. Every path ends cleanly except Askeladden's promise, where "No", and "Yes" without the coins,
+  end as a `hang` with the chatbox open. That is the original's own pause: stage 21 sets stage 25 and sends
+  nothing, so the refusal comes on the next click (above), and the explorer does not click again. Brundt's seven
+  votes end on the reward screen (277), which opens in the tick that sends "From this day onward".
 
 ## Rules for changes
 

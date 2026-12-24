@@ -38,10 +38,12 @@ reach = ["I only have 4 votes so far."]
 [[target]]
 npc = 1294
 at = [2658, 3671, 0]
+# Seven votes: the welcome, then stage 560 sends "From this day onward" and finishes the quest in the
+# same tick, so the path ends on the reward screen (interface 277) rather than on that line.
 label = "seven votes"
 quests = [[64, 10]]
 attributes = { "fremtrials:votes" = 7 }
-reach = ["I have seven members of the council", "From this day onward"]
+reach = ["I have seven members of the council", "personally welcome you into the Fremennik!"]
 
 [[target]]
 npc = 1294
