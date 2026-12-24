@@ -31,15 +31,21 @@ def dragon(when='before'):
     return dict(kind='dragon', quest='DRAGON_SLAYER', when=when)
 
 
+def lost(when='before'):
+    return dict(kind='lost', quest='LOST_CITY', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, ds=None):
+           room=None, location=None, bank=None, equipment=None, ds=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
     if bank:
         out['bank'] = {str(k): v for k, v in bank.items()}
+    if equipment:
+        out['equipment'] = {str(k): v for k, v in equipment.items()}
     if ds:
         out['dsAttributes'] = list(ds)
     if location:
@@ -75,7 +81,8 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'custom_config', 'update_varps', 'has_requirements', 'reset', 'close_event', 'new_instance', 'new_random',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
-                 'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'ds_attribute',
+                 'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
+                 'ds_attribute',
                  'hook', 'unhook']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
@@ -83,7 +90,7 @@ NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_
               'for_button', 'for_index', 'has_completed_all', 'is_complete', 'has_started', 'stage_of', 'repo_get_stage', 'get_quest',
               'run_queued', 'login', 'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
               'api_get_quest', 'api_start', 'api_finish', 'api_has_req', 'api_has_quest_req', 'api_require', 'show_requirements',
-              'command']
+              'command', 'login']
 
 
 def op(name, **fields):
@@ -451,7 +458,39 @@ def dragon_cases():
         yield case([dragon(), DORIC], [op('get_config', quest='DRAGON_SLAYER', stage=stage)]), None
 
 
+def lost_cases():
+    # LostCity (the unchanged class): the journal draws from the stage argument (when (stage)); stage 0 reads the
+    # Crafting and Woodcutting levels (hasLevel: the static level; Woodcutting against 35 while the text says 36);
+    # stage 21 asks Player.hasItem for a Dramen staff (the inventory, then the bank, then the equipment). The finish with
+    # the staff's model, its reward lines and the tab synced again; setStage hooking DramenTreeHook at 20 and below and
+    # unhooking it at 21; the login listener hooking it at 20 and below; the start (the repository's setStage: no hook).
+    L = 83
+    C, W = 12, 8
+    for stage, argument, levels, held, sweep in [
+            (0, 0, None, {}, 0), (0, 0, {C: 31, W: 35}, {}, 0), (0, 0, {C: 30, W: 36}, {}, None), (0, 0, {C: 99, W: 34}, {}, None),
+            (10, 10, None, {}, 0), (20, 20, None, {}, 0), (21, 21, None, {}, 0), (21, 21, None, {'inventory': {772: 1}}, 0),
+            (21, 21, None, {'bank': {772: 1}}, 0), (21, 21, None, {'equipment': {772: 1}}, 0),
+            (21, 21, None, {'inventory': {771: 1}}, None), (100, 100, None, {}, 0), (5, 5, None, {}, None), (22, 22, None, {}, None),
+            (99, 99, None, {}, None), (100, 21, None, {}, None), (21, 100, None, {}, None), (150, 150, None, {}, None)]:
+        yield case([lost(), DORIC], [op('draw_journal', quest='LOST_CITY', stage=argument)],
+                   [player(stages=[(L, stage)], levels=levels, **held)]), sweep
+    yield case([lost(), DORIC], [op('finish', quest='LOST_CITY'), op('close_reward'), op('draw_journal', quest='LOST_CITY', stage=100)],
+               [player(stages=[(L, 21)], points=4)]), 0
+    yield case([lost(), DORIC], [op('finish', quest='LOST_CITY'), op('finish', quest='LOST_CITY')], [player(stages=[(L, 21)])]), None
+    for stage, sweep in [(0, 0), (10, None), (20, 0), (21, 0), (22, 0), (100, None)]:
+        yield case([lost(), DORIC], [op('set_stage', quest='LOST_CITY', stage=stage)], [player(stages=[(L, 0)])]), sweep
+    yield case([lost(), DORIC], [op('set_stage', quest='LOST_CITY', stage=21)], [player(stages=[(L, 50)])]), None
+    for stage, sweep in [(0, 0), (10, None), (20, 0), (21, 0), (100, None)]:
+        yield case([lost(), DORIC], [op('login', quest='LOST_CITY')], [player(stages=[(L, stage)])]), sweep
+    yield case([lost(), DORIC], [op('login', quest='LOST_CITY')], [player()]), None
+    yield case([lost(), DORIC], [op('start', quest='LOST_CITY'), op('draw_journal', quest='LOST_CITY', stage=10),
+                                 op('set_stage', quest='LOST_CITY', stage=20), op('set_stage', quest='LOST_CITY', stage=21),
+                                 op('get_config', quest='LOST_CITY', stage=21), op('to_string', quest='LOST_CITY')]), 0
+    yield case([lost(when='scan'), DORIC], [op('get_quest', quest='LOST_CITY'), op('draw_journal', quest='LOST_CITY', stage=20)]), None
+    yield case([lost(), DORIC], [op('has_requirements', quest='LOST_CITY'), op('get_config', quest='LOST_CITY', stage=6)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases]:
         yield from group()

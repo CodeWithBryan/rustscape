@@ -584,22 +584,27 @@ pub trait Host {
     ) -> Result<()>;
     /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
     fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
+    fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getSavedData().getQuestData().getDragonSlayerAttribute(name)`.
     fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool>;
-    /// `player.hook(event, hook)`: one of DragonSlayer's event hooks.
+    /// `player.hook(event, hook)`: one of the quest classes' event hooks.
     fn hook(&mut self, player: Player, hook: Hook) -> Result<()>;
     /// `player.unhook(hook)`.
     fn unhook(&mut self, player: Player, hook: Hook) -> Result<()>;
 }
 
-/// DragonSlayer's two event hooks (its `SpellCastHook` and `PickedUpHook`
-/// properties: each posts a Discord alert when the Wormbrain map piece is
-/// telegrabbed or picked up, then unhooks itself).
+/// The quest classes' event hooks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hook {
-    /// `Event.SpellCast` with `SpellCastHook`.
+    /// LostCity's `DramenTreeHook` on `Event.Interacted`: the Tree Spirit
+    /// (world::content::lumbridge::lost_city::dramen_tree_hook).
+    DramenTree,
+    /// DragonSlayer's `SpellCastHook` on `Event.SpellCast` (its two hooks
+    /// each post a Discord alert when the Wormbrain map piece is telegrabbed
+    /// or picked up, then unhook themselves).
     SpellCast,
-    /// `Event.PickedUp` with `PickedUpHook`.
+    /// DragonSlayer's `PickedUpHook` on `Event.PickedUp`.
     PickedUp,
 }
 
@@ -607,6 +612,7 @@ impl Hook {
     /// The event class's simple name.
     pub fn event(self) -> &'static str {
         match self {
+            Hook::DramenTree => "InteractionEvent",
             Hook::SpellCast => "SpellCastEvent",
             Hook::PickedUp => "PickUpEvent",
         }
@@ -614,6 +620,9 @@ impl Hook {
     /// The hook object's class name (a Kotlin anonymous object).
     pub fn class(self) -> &'static str {
         match self {
+            Hook::DramenTree => {
+                "content.region.misthalin.lumbridge.quest.lostcity.LostCity$DramenTreeHook$1"
+            }
             Hook::SpellCast => {
                 "content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer$SpellCastHook$1"
             }

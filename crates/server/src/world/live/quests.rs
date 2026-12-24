@@ -26,6 +26,7 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
@@ -44,13 +45,14 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 7] = [
+pub const PORTED: [(&str, MakeQuest); 8] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
     (rune_mysteries::CLASS, || Arc::new(RuneMysteries::default())),
     (wolf_whistle::CLASS, || Arc::new(WolfWhistle::default())),
     (druidic_ritual::CLASS, || Arc::new(DruidicRitual::default())),
+    (lost_city::CLASS, || Arc::new(LostCity::default())),
     (
         priest_in_peril::CLASS,
         || Arc::new(PriestInPeril::default()),
@@ -588,6 +590,7 @@ impl quests::Host for QuestHost<'_> {
         Ok(())
     }
     fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // player.getBank(): the active bank.
         let p = self.p(player)?;
         Ok(self
             .inner
@@ -595,6 +598,15 @@ impl quests::Host for QuestHost<'_> {
             .player
             .bank()
             .container()
+            .contains(id, amount))
+    }
+    fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .equipment()
             .contains(id, amount))
     }
     fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool> {
@@ -608,24 +620,46 @@ impl quests::Host for QuestHost<'_> {
             })
             .map_err(binding)
     }
+    /// LostCity's `DramenTreeHook` (super::events::LiveHook::DramenTree).
     /// DragonSlayer's hooks only post a Discord alert
     /// (`Discord.sendToOpenRSC`, which returns at once while
     /// `DISCORD_OPENRSC_HOOK` is empty, the default) and unhook themselves.
     /// The live world has no Discord integration, so a hook would never do
     /// anything: adding and removing one is a named skip, logged.
-    fn hook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
-        self.inner.log_line(format!(
-            "Skipped: player.hook({}, {}) (a Discord alert; no Discord integration)",
-            hook.event(),
-            hook.class()
-        ));
+    fn hook(&mut self, player: Player, hook: quests::Hook) -> Result<()> {
+        match hook {
+            quests::Hook::DramenTree => {
+                let p = self.p(player)?;
+                self.inner.hook_entity(
+                    p.node(),
+                    crate::world::entity_events::EventClass::Interaction,
+                    super::events::LiveHook::DramenTree,
+                )
+            }
+            quests::Hook::SpellCast | quests::Hook::PickedUp => {
+                self.inner.log_line(format!(
+                    "Skipped: player.hook({}, {}) (a Discord alert; no Discord integration)",
+                    hook.event(),
+                    hook.class()
+                ));
+            }
+        }
         Ok(())
     }
-    fn unhook(&mut self, _: Player, hook: quests::Hook) -> Result<()> {
-        self.inner.log_line(format!(
-            "Skipped: player.unhook({}) (a Discord alert; no Discord integration)",
-            hook.class()
-        ));
+    fn unhook(&mut self, player: Player, hook: quests::Hook) -> Result<()> {
+        match hook {
+            quests::Hook::DramenTree => {
+                let p = self.p(player)?;
+                self.inner
+                    .unhook_entity(p.node(), &super::events::LiveHook::DramenTree)
+            }
+            quests::Hook::SpellCast | quests::Hook::PickedUp => {
+                self.inner.log_line(format!(
+                    "Skipped: player.unhook({}) (a Discord alert; no Discord integration)",
+                    hook.class()
+                ));
+            }
+        }
         Ok(())
     }
 }

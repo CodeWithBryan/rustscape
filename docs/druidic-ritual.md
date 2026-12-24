@@ -84,7 +84,7 @@ which caps experience there (the Cook's Assistant scenario shows the same).
   `suite::content_listeners::taverley::cauldron_of_thunder_listener`, `cargo xtask kaqemeex-dialogue-oracle --check`,
   `sanfew-dialogue-oracle --check` and `cauldron-of-thunder-listener-oracle --check`, `suite::quests::` and `cargo
   xtask quests-oracle --check`, the explorer (`RS09_EXPLORE=kaqemeex-dialogue,sanfew-dialogue`) and the live_world
-  `druidic_ritual` scenario. Preserve the 595, 571 and 32 cases and the quests corpus's 18,504.
+  `druidic_ritual` scenario. Preserve the 595, 571 and 32 cases and the quests corpus's 21,467.
 - Keep the call orders: Kaqemeex's `isComplete` before the two `getStage` reads, `end()` before `finish`; finish's
   experience before `closeChatbox`; Sanfew's four `Item`s built before any is removed, then `update`, the stage,
   then `syncronizeTab`; the cauldron's removal before the animation, the item and the message.

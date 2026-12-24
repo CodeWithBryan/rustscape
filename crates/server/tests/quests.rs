@@ -7,6 +7,7 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
+use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
@@ -410,6 +411,13 @@ impl Host for World {
         self.queued = Some(script);
         Ok(())
     }
+    fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["equipment_contains", id, amount]))?;
+        let held = self.acting()["equipment"]
+            .get(id.to_string())
+            .map_or(0, int);
+        Ok(held >= amount)
+    }
 }
 
 /// The queued script's calls, as the oracle's adapters record them.
@@ -461,6 +469,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "priest" {
         return Arc::new(PriestInPeril::default());
+    }
+    if spec["kind"] == "lost" {
+        return Arc::new(LostCity::default());
     }
     if spec["kind"] == "prince" {
         return Arc::new(PrinceAliRescue::default());
@@ -625,7 +636,11 @@ fn run(w: &mut World, op: &Json) -> Result<Json> {
             quests::Queued::DruidicRitualLesson => json!(druidic_ritual::close_script(w)?),
         },
         "scan" => json!(scan(w, object())?),
-        // DragonSlayer is stateless: its login listener is the class's body.
+        // LostCity and DragonSlayer are stateless: each login listener is the
+        // class's body.
+        "login" if op["quest"] == "LOST_CITY" => {
+            json!(lost_city::login(&LostCity::default(), w, me)?)
+        }
         "login" => {
             dragon_slayer::login(&DragonSlayer::default(), w, me)?;
             Json::Null
@@ -714,7 +729,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.as_bytes()))
     );
     assert_eq!(provenance["caseCount"], CORPUS.lines().count());
-    assert_eq!(provenance["caseCount"], 18504);
+    assert_eq!(provenance["caseCount"], 21467);
 }
 
 #[test]
