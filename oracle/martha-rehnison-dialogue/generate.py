@@ -38,7 +38,7 @@ SCOPE = (
     "ClassScanner's QUEST branch): "
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins. Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). TODO: what the cases cover and what they do not. '
+    'talking is DialogueInterpreter.open(id, npc). The cases walk the dialogue at each quest stage it reads (not started, the stages with their own lines, the later stages and complete), each topic to its end, a Continue past the end and failure sweeps. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 

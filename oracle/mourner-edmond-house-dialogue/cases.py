@@ -1,22 +1,68 @@
-"""Cases for mourner-edmond-house-dialogue: what the original does, recorded by oracle/mourner-edmond-house-dialogue/generate.py.
+"""Cases for mourner-edmond-house-dialogue: what the original MournerEdmondHouseDialogue does, recorded by oracle/mourner-edmond-house-dialogue/generate.py.
 
-`cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, attrs, items, male, ...: see
-oracle/dialogue-dsl/Harness.java `world`) plus the kit's (`settings`: null for no settings, `serverName`)
-and its `actions`. Actions: `register` (class: the scanned name), `openId` (key, npc: an index into npcs),
-`openArgs` (key, args: open(id, args...); true/false, ints, strings, null, {"npc": i}, {"item": [id, n]}),
-`handle` (c: interface, b: button, the Continue packet), `close`, `input` (v), `closeEvent` and the other
-dialogue-dsl actions. `sweep` is the index of an action whose recorded calls each fail once in turn, or None.
+`cases()` yields (case, sweep). A case is the dialogue-dsl world (npcs, `male`, `inventory`, `attrs`, ...) plus the
+quest kit's `questClasses` (PlagueCity, registered through ClassScanner's QUEST branch) and `questStages`. Actions:
+`register` (the dialogue), `openId` (Talk-to), `handle` (Continue; an option is its button).
 """
 
 CLASS = 'content.region.kandarin.ardougne.quest.plaguecity.dialogue.mourners.MournerEdmondHouseDialogue'
+QUEST = 'content.region.kandarin.ardougne.quest.plaguecity.PlagueCity'
 NPC = 718
+INDEX = 98            # PlagueCity's index
 
-# Recorded call names the corpus must reach (the generator fails without them).
 NEEDED_EVENTS = []
+
+REGISTER = {'op': 'register', 'class': CLASS}
+TALK = {'op': 'openId', 'key': NPC, 'npc': 0}
+
+
+def H(b):
+    return {'op': 'handle', 'b': b}
+
+
+def O(n):
+    """Option n of an options interface: its button n + 1 (the first line is the title)."""
+    return H(n + 1)
+
+
+def C(n):
+    return [H(1)] * n
+
+
+def case(name, actions, sweep=None, stage=0, registered=True, **world):
+    out = dict(name=name, actions=actions)
+    out.update(world)
+    out.setdefault('npcs', [NPC])
+    out['questClasses'] = [QUEST] if registered else []
+    out['questStages'] = {str(INDEX): stage}
+    return out, sweep
+
+
+START = [REGISTER, TALK]
+
+
+def walk(name, stage, depth, sweep_at=None, **world):
+    """Talk at `stage`, then Continue `depth` times: one case per prefix, the last a Continue past the end. A prefix
+    of length `sweep_at` (Continues) is swept."""
+    for n in range(depth + 1):
+        sweep = len(START) + n - 1 if n == sweep_at else None
+        yield case(f'{name}: {n} continues', START + C(n), sweep, stage=stage, **world)
 
 
 def cases():
-    yield from ()
-    # A first case to adapt: register, talk to the NPC, then Continue on the chatbox.
-    # talk = [dict(op='register', **{'class': CLASS}), dict(op='openId', key=NPC, npc=0)]
-    # yield dict(name='talk', npcs=[NPC], actions=talk + [dict(op='handle', c=241, b=5)]), 1
+    yield case('the quest unregistered', START + C(2), 1, registered=False)
+    yield from walk('stage 0', 0, 6, 2)
+    yield from walk('stage 1', 1, 2, 1)
+    menu = START + C(2)
+    for n in range(7):
+        yield case(f'stage 1: who are you: {n}', menu + [O(1)] + C(n), len(menu) + n if n == 2 else None, stage=1)
+    yield case('stage 1: just being polite', menu + [O(2)] + C(2), len(menu) + 1, stage=1)
+    yield from walk('stage 2', 2, 4, 3)
+    menu = START + C(4)
+    for k in (1, 2, 3):
+        for n in range(7):
+            yield case(f'stage 2: topic {k}: {n}', menu + [O(k)] + C(n), len(menu) + n if n == 2 else None, stage=2)
+    yield from walk('stage 3', 3, 8, 4)
+    yield from walk('stage 4', 4, 7, 3)
+    for stage in (5, 17, 99, 100):
+        yield from walk(f'stage {stage}', stage, 6, 2 if stage == 5 else None)

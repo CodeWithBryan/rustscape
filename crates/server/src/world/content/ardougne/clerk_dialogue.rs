@@ -10,7 +10,9 @@
 use super::pc::{self, BRAVEK, if_topic, npc, npcl, player_of, playerl, show, topic};
 use crate::world::{
     content,
-    dialogue::{self as d, END_DIALOGUE, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
+    dialogue::{
+        self as d, END_DIALOGUE, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result,
+    },
 };
 
 /// `NPCs.CLERK_713`.
@@ -73,7 +75,12 @@ impl<H: content::Host> PluginBody<H> for ClerkDialogue {
             QUESTIONS => {
                 let shown = pc::stage(host, &p)? > 11;
                 let topics = [
-                    if_topic("I need permission to enter a plague house.", PERMISSION, shown, false),
+                    if_topic(
+                        "I need permission to enter a plague house.",
+                        PERMISSION,
+                        shown,
+                        false,
+                    ),
                     topic("Who is through that door?", THROUGH_DOOR, false),
                     topic("I'm just looking thanks.", END_DIALOGUE, false),
                 ];
@@ -120,7 +127,8 @@ impl<H: content::Host> PluginBody<H> for ClerkDialogue {
             }
             s if s == URGENT + 2 => {
                 let who = if host.is_male(&p)? { "man" } else { "lady" };
-                let l = format!(" Mr Bravek, there's a {who} here who really needs to speak to you.");
+                let l =
+                    format!(" Mr Bravek, there's a {who} here who really needs to speak to you.");
                 npcl(host, this, F::Neutral, &l, None)?;
                 // `npc = NPC(NPCs.BRAVEK_711)`.
                 let bravek = crate::world::dialogue_dsl::Host::new_npc(host, BRAVEK)?;
@@ -147,7 +155,11 @@ impl<H: content::Host> PluginBody<H> for ClerkDialogue {
                 let topics = [
                     if_topic("This is urgent though!", URGENT, shown, true),
                     topic("Ok, I'll leave him alone.", END_DIALOGUE, false),
-                    topic("Do you know when he will be available?", WHEN_AVAILABLE, false),
+                    topic(
+                        "Do you know when he will be available?",
+                        WHEN_AVAILABLE,
+                        false,
+                    ),
                 ];
                 show(host, this, &topics)?;
             }

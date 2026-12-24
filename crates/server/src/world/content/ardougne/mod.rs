@@ -5,5 +5,10 @@
 //! world/content/mod.rs.
 
 pub mod clerk_dialogue;
+pub mod martha_rehnison_dialogue;
+pub mod milli_rehnison_dialogue;
+pub mod mourner_ardougne_wall_dialogue;
+pub mod mourner_edmond_house_dialogue;
 pub mod pc;
 pub mod plague_city;
+pub mod ted_rehnison_dialogue;
