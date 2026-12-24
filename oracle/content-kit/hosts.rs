@@ -932,6 +932,7 @@ mod quest_kit {
         world::{
             content::{
                 self,
+                ardougne::plague_city::PlagueCity,
                 lumbridge::{cooks_assistant::CooksAssistant, rune_mysteries::RuneMysteries},
                 misthalin::priest_in_peril::PriestInPeril,
                 taverley::{druidic_ritual::DruidicRitual, wolf_whistle::WolfWhistle},
@@ -954,6 +955,7 @@ mod quest_kit {
     const DEATH_PLATEAU: &str = rs09_server::world::content::burthorpe::death_plateau::CLASS;
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
+    const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1028,6 +1030,7 @@ mod quest_kit {
                     ),
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
+                    Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1319,6 +1322,18 @@ mod quest_kit {
                 "the quest overlay has no five-argument sendItemZoomOnInterface".into(),
             ))
         }
+        /// The kit's ContentAPI `addItemOrDrop` (one call,
+        /// "ContentAPI.addItemOrDrop").
+        fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            let node = self.node();
+            content::Services::api_add_item_or_drop(self.m, &node, id, amount).map_err(lift)
+        }
+        /// The kit's ContentAPI `removeAttribute` (one call,
+        /// "ContentAPI.removeAttribute", the key as given).
+        fn api_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
+            let node = self.node();
+            content::Services::api_remove_attribute(self.m, &node, key).map_err(lift)
+        }
         /// The overlay Container's `add(item)` of a new Item.
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
@@ -1342,11 +1357,6 @@ mod quest_kit {
         fn reward_xp(&mut self, _: Player, skill: i32, amount: f64) -> Result<()> {
             let node = self.node();
             content::Services::api_reward_xp(self.m, &node, skill, amount).map_err(lift)
-        }
-        /// The kit's `addItemOrDrop` stand-in ("ContentAPI.addItemOrDrop").
-        fn api_add_item_or_drop(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
-            let node = self.node();
-            content::Services::api_add_item_or_drop(self.m, &node, id, amount).map_err(lift)
         }
         fn close_chatbox(&mut self, _: Player) -> Result<()> {
             let node = self.node();
@@ -2088,6 +2098,25 @@ impl content::varrock::grand_exchange_clerk::Host for Model {
     }
     fn exchange_item_sets_open_for(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("ExchangeItemSets.openFor", vec![json!(0)])
+    }
+}
+
+impl content::ardougne::bravek_dialogue::Host for Model {
+    /// The kit's findLocalNPC (stand-ins/core/api/ContentAPIFindLocalNPC.kt):
+    /// "ContentAPI.findLocalNPC" recorded, then the first NPC of the id
+    /// (every NPC of the case is local), or null.
+    fn find_local_npc(&mut self, _: &NodeHandle, id: i32) -> Result<Option<usize>> {
+        self.emit("ContentAPI.findLocalNPC", vec![json!(0), json!(id)])?;
+        Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+}
+
+impl content::ardougne::edmond_dialogue::Host for Model {
+    /// The kit's UndergroundCutscene (stand-ins/content/region/kandarin/
+    /// ardougne/quest/plaguecity/UndergroundCutscene.kt): `start()` recorded
+    /// as "UndergroundCutscene.start", never run.
+    fn underground_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("UndergroundCutscene.start", vec![json!(0)])
     }
 }
 

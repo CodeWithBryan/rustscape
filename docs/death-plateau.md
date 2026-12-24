@@ -81,7 +81,7 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 
 | Corpus | Cases | Suite |
 | --- | --- | --- |
-| `quests` (with the other quest classes) | 26,401 | `suite::quests::` |
+| `quests` (with the other quest classes) | 27,143 | `suite::quests::` |
 | `denulth-dialogue` | 1,776 | `suite::content_dialogues::burthorpe::denulth_dialogue` |
 | `eohric-dialogue` | 1,120 | `suite::content_dialogues::burthorpe::eohric_dialogue` |
 | `harold-dialogue` | 3,520 | `suite::content_dialogues::burthorpe::harold_dialogue` |

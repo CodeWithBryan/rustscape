@@ -26,6 +26,7 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
@@ -46,7 +47,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 9] = [
+pub const PORTED: [(&str, MakeQuest); 10] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -63,6 +64,7 @@ pub const PORTED: [(&str, MakeQuest); 9] = [
         Arc::new(PrinceAliRescue::default())
     }),
     (dragon_slayer::CLASS, || Arc::new(DragonSlayer::default())),
+    (plague_city::CLASS, || Arc::new(PlagueCity::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -502,6 +504,11 @@ impl quests::Host for QuestHost<'_> {
             .attributes()
             .integer(key, default)
             .map_err(|_| Error::Cast)
+    }
+    /// ContentAPI `removeAttribute(entity, key)`: the Entity's
+    /// `removeAttribute` of the key without its "/save:" prefix.
+    fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
+        self.remove_attribute(player, &key.replace("/save:", ""))
     }
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         // GameAttributes.removeAttribute: no AttributeRemoveEvent.

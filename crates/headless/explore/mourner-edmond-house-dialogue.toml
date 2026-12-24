@@ -1,0 +1,22 @@
+# The mourner by Edmond's house (MournerEdmondHouseDialogue,
+# docs/plague-city.md). Plague City is quest index 98: the outfit (0), who he
+# is (1), the symptoms and the plague's source (2), and the later stages.
+[[target]]
+npc = 718
+at = [2582, 3330, 0]
+label = "not started"
+reach = ["The plague of course..."]
+
+[[target]]
+npc = 718
+at = [2582, 3330, 0]
+label = "stage 1"
+quests = [[98, 1]]
+reach = ["Very noble of you."]
+
+[[target]]
+npc = 718
+at = [2582, 3330, 0]
+label = "stage 2"
+quests = [[98, 2]]
+reach = ["Have you experienced any plague symptoms?"]

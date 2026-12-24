@@ -557,6 +557,12 @@ fn self_id(host: &mut Model, item: &usize) -> Result<i32> {
 }
 
 impl Model {
+    /// The ids of the NPCs the run knows (the case's, then those it
+    /// created), by oid: the kit's `findLocalNPC` answer.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn npc_ids(&self) -> Vec<i32> {
+        self.npcs.iter().map(|n| n.id).collect()
+    }
     fn item(&self, r: usize) -> &Item {
         match r.checked_sub(CONSTANT) {
             Some(k) => &self.constants[k],
