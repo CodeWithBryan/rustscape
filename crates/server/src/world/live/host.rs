@@ -2054,6 +2054,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.garden_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // handleMagicDoor's and ElvargNPC's pulses (super::items::dragon_slayer).
+            if let Some(result) = self.ds_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // PrinceAliDialogue's pulses (super::items::prince_ali_rescue).
             if let Some(result) = self.par_pulse_body(pulse) {
                 return result.map_err(fail);

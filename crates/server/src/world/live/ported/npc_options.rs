@@ -139,6 +139,17 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // DragonSlayerPlugin's NPC options (super::super::items::dragon_slayer).
+        if class == crate::world::dragon_slayer::PLUGIN_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.ds_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner
+                    .log_line(format!("DragonSlayerPlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // PrinceAliRescuePlugin's "talk-to" on the border guard
         // (super::super::items::prince_ali_rescue).
         if class == crate::world::prince_ali_rescue::PLUGIN_CLASS {

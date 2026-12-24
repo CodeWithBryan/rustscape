@@ -162,6 +162,11 @@ pub fn npc_finalize_death(
             .pyre_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
     }
+    // The Dragon Slayer NPC classes' finalizeDeath (each calls super first,
+    // super::items::dragon_slayer).
+    if let Some(result) = live.ds_npc_finalize_death(&n, &k) {
+        return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
+    }
     // TreeSpiritNPC.finalizeDeath: super, then stage 21 for a player at
     // stage 20 (super::lost_city).
     if live.is_tree_spirit(&n) {

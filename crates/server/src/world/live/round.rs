@@ -169,6 +169,8 @@ pub struct Round {
     pub garden: super::items::sorceress_garden::GardenWorld,
     /// Prince Ali Rescue's content (super::items::prince_ali_rescue).
     pub prince_ali: super::items::prince_ali_rescue::RescueWorld,
+    /// Dragon Slayer's content (super::items::dragon_slayer).
+    pub dragon_slayer: super::items::dragon_slayer::DsWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).
