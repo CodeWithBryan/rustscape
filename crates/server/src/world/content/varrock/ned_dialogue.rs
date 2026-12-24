@@ -141,8 +141,9 @@ impl<H: content::Host> PluginBody<H> for NedDialogue {
                 let ds = quest_value(host, &p, DRAGON_SLAYER, QuestCall::RepositoryStage)?;
                 let par = quest_value(host, &p, PRINCE_ALI_RESCUE, QuestCall::RepositoryStage)?;
                 // NedPARDialogue's properties, made with the file.
-                let wig_wool =
-                    crate::world::dialogue_dsl::Host::new_item_amount(host, WIG_WOOL.0, WIG_WOOL.1)?;
+                let wig_wool = crate::world::dialogue_dsl::Host::new_item_amount(
+                    host, WIG_WOOL.0, WIG_WOOL.1,
+                )?;
                 let wig = crate::world::dialogue_dsl::Host::new_item_amount(host, WIG, 1)?;
                 let topics = [
                     topic(
@@ -201,8 +202,12 @@ impl<H: content::Host> PluginBody<H> for NedDialogue {
             15 => {
                 let p = player_of(this)?;
                 let wool = constant(host, WOOL)?;
-                if !content::Services::container_contains_item(host, &p, Container::Inventory, &wool)?
-                {
+                if !content::Services::container_contains_item(
+                    host,
+                    &p,
+                    Container::Inventory,
+                    &wool,
+                )? {
                     let o = [
                         "Okay, please sell me some rope.",
                         "That's a little more than I want to pay.",
@@ -382,7 +387,10 @@ impl NedDSDialogue {
                 }
             }
             2001 => {
-                let l = ["That old pile of junk? Last I heard, she wasn't", "seaworthy."];
+                let l = [
+                    "That old pile of junk? Last I heard, she wasn't",
+                    "seaworthy.",
+                ];
                 file_npc(host, this, &l)?;
                 file_next(host, this)?;
             }
@@ -401,12 +409,17 @@ impl NedDSDialogue {
                 file_next(host, this)?;
             }
             2004 => {
-                file_npc(host, this, &["Just show me the map and we can get ready to go!"])?;
+                file_npc(
+                    host,
+                    this,
+                    &["Just show me the map and we can get ready to go!"],
+                )?;
                 file_next(host, this)?;
             }
             2005 => {
                 let map = constant(host, (CRANDOR_MAP, 1))?;
-                if content::Services::container_contains_item(host, p, Container::Inventory, &map)? {
+                if content::Services::container_contains_item(host, p, Container::Inventory, &map)?
+                {
                     file_say(host, this, &["Here you go."])?;
                     file_next(host, this)?;
                 } else {
@@ -604,7 +617,10 @@ impl<H: content::Host> FileBody<H> for NedPARDialogue<H> {
                     this.set_stage(host, STAGE_KNIT_WIG)?;
                 }
                 3 => {
-                    let l = ["Could you repair the arrow holes in the", "back of my shirt?"];
+                    let l = [
+                        "Could you repair the arrow holes in the",
+                        "back of my shirt?",
+                    ];
                     file_say(host, this, &l)?;
                     this.set_stage(host, STAGE_REPAIR_HOLES)?;
                 }
@@ -681,7 +697,10 @@ impl<H: content::Host> FileBody<H> for NedPARDialogue<H> {
                 if content::Services::container_remove(host, &p, inv, &self.wig_wool)? {
                     add_or_drop(host, &p, &self.wig)?;
                 }
-                let l = ["Here you go, how's that for a quick effort?", "Not bad I think!"];
+                let l = [
+                    "Here you go, how's that for a quick effort?",
+                    "Not bad I think!",
+                ];
                 file_npc(host, this, &l)?;
                 file_next(host, this)?;
             }
@@ -695,7 +714,11 @@ impl<H: content::Host> FileBody<H> for NedPARDialogue<H> {
                 end(host)?;
             }
             STAGE_REPAIR_HOLES => {
-                file_plain(host, this, &["Ned pulls out a nettle and attacks your shirt."])?;
+                file_plain(
+                    host,
+                    this,
+                    &["Ned pulls out a nettle and attacks your shirt."],
+                )?;
                 file_next(host, this)?;
             }
             31 => {

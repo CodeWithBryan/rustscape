@@ -7,7 +7,10 @@
 //! answers it as the kit's QuestData stand-in does (oracle/content-kit/stand-
 //! ins/core/game/node/entity/player/link/QuestData.java), live it is the
 //! player's saved data (player/saved_data).
-use crate::world::{content, dialogue::{NodeHandle, Result}};
+use crate::world::{
+    content,
+    dialogue::{NodeHandle, Result},
+};
 
 /// The members (recorded `dsAttribute`, `setDsAttribute`, `dsItem`,
 /// `dsPlanks`, `setDsPlanks`).

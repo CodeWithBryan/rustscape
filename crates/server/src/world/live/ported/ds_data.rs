@@ -36,7 +36,9 @@ impl Live {
 
 impl ds_data::Host for Live {
     fn ds_attribute(&mut self, player: &NodeHandle, name: &str) -> Result<bool> {
-        self.ds_quest(player, |q| q.dragon_slayer_attribute(QuestName::Literal(name)))
+        self.ds_quest(player, |q| {
+            q.dragon_slayer_attribute(QuestName::Literal(name))
+        })
     }
     fn set_ds_attribute(&mut self, player: &NodeHandle, name: &str, value: bool) -> Result<()> {
         self.ds_quest(player, |q| {

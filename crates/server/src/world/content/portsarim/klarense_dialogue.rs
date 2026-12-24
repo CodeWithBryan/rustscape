@@ -269,7 +269,12 @@ impl<H: content::Host> PluginBody<H> for KlarenseDialogue {
         java_plugin::npc_arg(this, args)?;
         // `quest = player.getQuestRepository().getQuest(DRAGON_SLAYER)`.
         let p = this.player().ok_or(Error::Null)?;
-        content::lumbridge::rune_mysteries::Host::rune_quest(host, &p, DRAGON_SLAYER, QuestCall::Get)?;
+        content::lumbridge::rune_mysteries::Host::rune_quest(
+            host,
+            &p,
+            DRAGON_SLAYER,
+            QuestCall::Get,
+        )?;
         if args.len() > 1 {
             let l = ["Hey, stay off my ship! That's private property!"];
             npc(host, this, F::Angry, &l)?;

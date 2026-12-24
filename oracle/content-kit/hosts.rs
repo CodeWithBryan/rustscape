@@ -2106,7 +2106,8 @@ fn ds_state(model: &mut Model) -> &mut J {
     if !model.kit.contains_key("dsState") {
         let list = |k: &str| model.source[k].as_array().cloned().unwrap_or_default();
         let planks = model.source["dsPlanks"].as_i64().unwrap_or(0);
-        let state = json!({"attributes": list("dsAttributes"), "items": list("dsItems"), "planks": planks});
+        let state =
+            json!({"attributes": list("dsAttributes"), "items": list("dsItems"), "planks": planks});
         model.kit.insert("dsState".into(), state);
     }
     model.kit.get_mut("dsState").unwrap()
@@ -2152,7 +2153,10 @@ impl content::varrock::ned_dialogue::Host for Model {
     /// The kit's NedDiaryDialogue stand-in: its handle recorded as
     /// "NedDiaryDialogue.handle" (componentID, buttonID).
     fn ned_diary_handle(&mut self, _: &NodeHandle, component: i32, button: i32) -> Result<()> {
-        self.emit("NedDiaryDialogue.handle", vec![json!(component), json!(button)])
+        self.emit(
+            "NedDiaryDialogue.handle",
+            vec![json!(component), json!(button)],
+        )
     }
 }
 
