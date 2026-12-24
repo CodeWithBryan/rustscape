@@ -25768,7 +25768,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     .iter()
                     .filter(|(_, at, _)| ![187, 274, 667].contains(&(at >> 16)))
                     .collect();
-                assert!(said.is_empty(), "{what}: nothing is said after the end: {said:?}");
+                assert!(
+                    said.is_empty(),
+                    "{what}: nothing is said after the end: {said:?}"
+                );
                 continue;
             }
             let press = match press {
