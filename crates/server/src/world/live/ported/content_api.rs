@@ -14,7 +14,10 @@
 //! `/save:`); `InterfaceManager.open/close` (the world's interface context);
 //! `Skills.addExperience`, `getStaticLevel`, `getLevel` of a player;
 //! `Shop.openFor` of a `Shops.shopsByNpc` shop; `IronmanManager.isIronman` and
-//! `getMode` of a player (its IronmanManager). The field reads ContentAPI
+//! `getMode` of a player (its IronmanManager); `BankContainer.canAdd`,
+//! `Container.update`, `InteractionListeners.run` of an equip or unequip
+//! (the equipment handler's binding), `SlayerEquipmentFlags.isSlayerEq` and
+//! `updateFlags` (dumpContainer's). The field reads ContentAPI
 //! makes of those nodes are answered from the same state.
 //!
 //! Every other member is a named refusal (`content::refused`, "ContentAPI
@@ -542,6 +545,53 @@ impl LiveApi<'_> {
                     )
                     .map_err(bind)?,
                 )
+            }
+            M::ContainerCanAdd => {
+                // BankContainer.canAdd (the item's "bankable"); only the bank
+                // declares it.
+                let Node::Container(
+                    _,
+                    api::Holder::Bank | api::Holder::BankPrimary | api::Holder::BankSecondary,
+                ) = node(a, 0)?
+                else {
+                    return Err(Error::Cast);
+                };
+                let it = item(a, 1)?;
+                Reply::Bool(crate::inventory::bank::can_add(Some(&it)).map_err(bind)?)
+            }
+            M::ContainerUpdate => {
+                self.container(node(a, 0)?, |c, defs, ctx| c.update(None, defs, ctx))?;
+                Reply::Unit
+            }
+            M::ListenersRun => {
+                // InteractionListeners.run(id, player, node, isEquip): the
+                // equipment handler's own binding (items.rs).
+                use crate::world::packet_handlers::equip::Context as _;
+                let id = int(a, 0)?;
+                let p = self.player(node(a, 1)?)?;
+                let it = item(a, 2)?;
+                let Some(Arg::Bool(equip)) = a.get(3) else {
+                    return Err(Error::Cast);
+                };
+                let equip = *equip;
+                let mut ctx = super::super::items::Ctx(self.live);
+                Reply::Bool(
+                    ctx.equip_listeners(
+                        id,
+                        &super::super::items::Node::Player(p.0.clone()),
+                        &super::super::items::Node::Item(it),
+                        equip,
+                    )
+                    .map_err(bind)?,
+                )
+            }
+            M::IsSlayerEq => Reply::Bool(crate::world::slayer::combat::is_slayer_equipment(int(
+                a, 0,
+            )?)),
+            M::SlayerUpdateFlags => {
+                let p = self.player(node(a, 0)?)?;
+                self.live.slayer_update_flags(&p).map_err(bind)?;
+                Reply::Unit
             }
             M::IronmanIs => {
                 let p = self.player(node(a, 0)?)?;
