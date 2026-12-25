@@ -147,7 +147,8 @@ fun <T> getAttribute(entity: core.game.node.entity.Entity, attribute: String, de
 }
 
 fun <T> setAttribute(entity: core.game.node.entity.Entity, attribute: String, value: T) {
-    oracle.Rec.emit("ContentAPI.setAttribute", who(entity), attribute, value)
+    // A Kotlin function value (Harold's dice game close callback) is recorded as the harness describes it: "fn".
+    oracle.Rec.emit("ContentAPI.setAttribute", who(entity), attribute, if (value is Function<*>) "fn" else value)
     (entity as Player).rawAttributes()[attribute] = value as Any
 }
 

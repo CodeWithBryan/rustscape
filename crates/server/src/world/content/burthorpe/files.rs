@@ -132,7 +132,13 @@ pub fn send_player_dialogue<H: content::Host>(
     let lines = split(message)?;
     let entity = d::Entity::Player(p.clone());
     let neutral = F::Neutral.animation_id();
-    interpreter_of(host, p)?.send_dialogues_for_hidden(host, Some(&entity), neutral, false, &lines)?;
+    interpreter_of(host, p)?.send_dialogues_for_hidden(
+        host,
+        Some(&entity),
+        neutral,
+        false,
+        &lines,
+    )?;
     Ok(())
 }
 /// ContentAPI `inInventory(player, id, amount)`.

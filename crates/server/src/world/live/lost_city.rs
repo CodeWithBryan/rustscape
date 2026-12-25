@@ -563,8 +563,12 @@ impl Live {
             let o = door.read();
             (o.id, o.location.coordinates())
         };
-        crate::world::content::listener::ListenerHost::handle_autowalk_door(self, player, Some(door))
-            .map_err(|e| format!("{e:?}"))?;
+        crate::world::content::listener::ListenerHost::handle_autowalk_door(
+            self,
+            player,
+            Some(door),
+        )
+        .map_err(|e| format!("{e:?}"))?;
         let result = lcl::door(&mut City { live: self }, &p, id, at);
         self.inner.drain(&p);
         result.map_err(|e| format!("LostCityListeners: {e:?}"))

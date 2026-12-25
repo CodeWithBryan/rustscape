@@ -22,7 +22,9 @@
 //!
 //! Checked against fixtures/death-plateau-interaction-listener
 //! (docs/death-plateau.md), with SecretWayLocation (super::secret_way_location).
-use super::files::{self as f, player_of, send_dialogue, send_item_dialogue, set_stage_of, stage_of};
+use super::files::{
+    self as f, player_of, send_dialogue, send_item_dialogue, set_stage_of, stage_of,
+};
 use crate::world::{
     content::{
         self, ApiContainer, ItemArg,
@@ -134,7 +136,11 @@ fn define_listeners<H: ListenerHost>(host: &mut H) -> Result<()> {
 }
 
 /// `openDialogue(player, file)`.
-fn open_file<H: ListenerHost>(host: &mut H, player: &NodeHandle, body: impl FileBody<H>) -> Result<()> {
+fn open_file<H: ListenerHost>(
+    host: &mut H,
+    player: &NodeHandle,
+    body: impl FileBody<H>,
+) -> Result<()> {
     api::open_dialogue(host, player, &Dialogue::File(File::new(body)), &[])
 }
 
@@ -152,7 +158,11 @@ fn harold_door<H: ListenerHost>(host: &mut H, player: &NodeHandle, node: &Node<H
 }
 
 /// Tenzing's doors: `when (node.location)`.
-fn tenzing_door<H: ListenerHost>(host: &mut H, player: &NodeHandle, node: &Node<H>) -> Result<bool> {
+fn tenzing_door<H: ListenerHost>(
+    host: &mut H,
+    player: &NodeHandle,
+    node: &Node<H>,
+) -> Result<bool> {
     let door = node.as_scenery()?.clone();
     match host.scenery_location(&door)? {
         [2823, 3555, 0] => open_file(host, player, DoorFile(2))?,
@@ -171,7 +181,11 @@ fn read_iou<H: ListenerHost>(host: &mut H, player: &NodeHandle, _: &Node<H>) -> 
 }
 
 /// The combination read: interface 222 and the scroll's text on child 5.
-fn read_combination<H: ListenerHost>(host: &mut H, player: &NodeHandle, _: &Node<H>) -> Result<bool> {
+fn read_combination<H: ListenerHost>(
+    host: &mut H,
+    player: &NodeHandle,
+    _: &Node<H>,
+) -> Result<bool> {
     content::Services::api_open_interface(host, player, 222)?;
     // setInterfaceText: player.packetDispatch.sendString(text, 222, 5).
     let dispatch = d::Host::dispatch(host, player)?;
@@ -188,7 +202,12 @@ fn stone_ball<H: ListenerHost>(
 ) -> Result<bool> {
     let ball = used.as_item()?.clone();
     let mechanism = with.as_scenery()?.clone();
-    if content::Services::api_remove_item(host, player, ItemArg::Item(&ball), ApiContainer::Inventory)? {
+    if content::Services::api_remove_item(
+        host,
+        player,
+        ItemArg::Item(&ball),
+        ApiContainer::Inventory,
+    )? {
         // produceGroundItem(player, stoneBall.id, 1, stoneMechanism.location).
         let id = d::Host::item_id(host, &ball)?;
         let at = host.scenery_location(&mechanism)?;

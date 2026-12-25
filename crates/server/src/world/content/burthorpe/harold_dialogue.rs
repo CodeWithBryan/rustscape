@@ -9,17 +9,16 @@
 //! The plugin opens the file without returning (as the original does), so
 //! its own talk runs after the file's first line.
 //!
-//! Partly ported. Each step that needs a delayed task, the wager's input
-//! dialogue or the dice game refuses by name before it does anything:
-//! the ale drunk (`runTask` after the ale: the plugin's stage 5, the
-//! file's stage 12 line 5 and the later stages' line 32), the Blurberry
-//! Special drunk (stage 13 line 24), the wager (stage 13 line 31, stage 14
-//! line 23) and so the dice game, the winnings and the IOU it leads to
-//! (DiceGameInterfaceListener, interface 99). docs/death-plateau.md lists
-//! them.
+//! The drinks run their delayed tasks through [`Host::harold_run_task`]
+//! (ContentAPI `runTask(npc, delay)`; the body is a [`Task`], run by
+//! [`run_task`]); the wager is an input dialogue; the dice game is
+//! interface 99 (DiceGameInterfaceListener,
+//! super::dice_game_interface_listener), whose "close" button calls the
+//! [`Resume`] stored under "deathplateau:dicegameclose" ([`resume`]).
 //!
-//! Checked against fixtures/harold-dialogue (oracle/harold-dialogue), whose
-//! cases stop before a refused step.
+//! Checked against fixtures/harold-dialogue (oracle/harold-dialogue): the
+//! cases run each kept task and the stored callback as the pulse and the
+//! dice game's button would.
 use super::files::{
     self as f, HAROLD_MONEY, JUMP_STAGE, Line, Line::N, Line::P, give, held, next, player_of, say,
     send_item_dialogue, set_stage_of, stage_of, topic,
@@ -58,11 +57,148 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(HaroldDialogue)
 }
 
-/// A named refusal (docs/death-plateau.md "Not ported").
-fn refuse<T>(what: &str) -> Result<T> {
-    Err(content::refused(&format!(
-        "HaroldDialogue/HaroldDialogueFile: the {what}"
-    )))
+/// `Animations.HUMAN_EATTING_829`.
+pub const EATING: i32 = 829;
+/// `Items.COINS_995`.
+pub const COINS: i32 = 995;
+/// The dice game's interface (`Components.DEATH_DICE_99`).
+pub const DICE: i32 = 99;
+/// The stake (`player.setAttribute("deathplateau:wager", ...)`).
+pub const WAGER: &str = "deathplateau:wager";
+/// The dice game's close callback, a Kotlin `() -> Unit`.
+pub const DICE_CLOSE: &str = "deathplateau:dicegameclose";
+/// DiceGameInterfaceListener's `ATTRIBUTE_WIN_STATE`.
+pub const WIN_STATE: &str = "deathplateau:winstate";
+
+/// What Harold's talk needs beyond the shared services.
+pub trait Host: content::Services {
+    /// ContentAPI `runTask(npc, delay)` (one repetition): the NPC's pulse
+    /// manager runs `task` ([`run_task`]) after `delay` ticks.
+    fn harold_run_task(&mut self, npc: &Self::Npc, delay: i32, task: Task<Self>) -> Result<()>
+    where
+        Self: Sized;
+    /// `npc.isWalks = walks`.
+    fn harold_set_walks(&mut self, npc: &Self::Npc, walks: bool) -> Result<()>;
+    /// ContentAPI `sendGraphics(Graphics(id, height), npc.location)`.
+    fn harold_graphics_at(&mut self, npc: &Self::Npc, id: i32, height: i32) -> Result<()>;
+    /// ContentAPI `setAttribute(player, "deathplateau:dicegameclose",
+    /// callback)`: the function object stored (a later call replaces it).
+    fn harold_set_dice_close(&mut self, player: &NodeHandle, callback: Resume<Self>) -> Result<()>
+    where
+        Self: Sized;
+    /// `player.name` (unrecorded: the username).
+    fn harold_player_name(&mut self, player: &NodeHandle) -> Result<String>;
+}
+
+/// The body of a task Harold's talk keeps (`runTask(npc!!, delay) { ... }`):
+/// the dialogue it was made in and what it does.
+pub enum Task<H: d::Host> {
+    /// The plugin's stage 5: `npc(FRIENDLY, "*burp*")`, then END_DIALOGUE.
+    Burp(Plugin<H>),
+    /// After an ale: `npcl(FRIENDLY, "Arrh. That hit the spot!")`, then
+    /// END_DIALOGUE.
+    HitTheSpot(File<H>),
+    /// The Blurberry Special's first: `npc.sendChat("Wow!")`, then the next
+    /// task in 4.
+    Wow(File<H>),
+    /// Its second: graphics 80 (height 96) where Harold stands, then the next
+    /// in 6.
+    Glow(File<H>),
+    /// Its third: `npc(DRUNK, "Now THAT hit the spot!")`, then the next in 6.
+    NowThat(File<H>),
+    /// Its last: Harold walks again, `end()`, END_DIALOGUE.
+    Sober(File<H>),
+}
+impl<H: d::Host> Clone for Task<H> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Burp(p) => Self::Burp(p.clone()),
+            Self::HitTheSpot(f) => Self::HitTheSpot(f.clone()),
+            Self::Wow(f) => Self::Wow(f.clone()),
+            Self::Glow(f) => Self::Glow(f.clone()),
+            Self::NowThat(f) => Self::NowThat(f.clone()),
+            Self::Sober(f) => Self::Sober(f.clone()),
+        }
+    }
+}
+
+/// The dice game's close callback (`advanceStage`), made by the file that
+/// opened the game: sober (stage 13: walks again, the next stage) or drunk
+/// (stage 14: a stage 1 to 4 on).
+pub struct Resume<H: d::Host> {
+    pub file: File<H>,
+    pub drunk: bool,
+}
+impl<H: d::Host> Clone for Resume<H> {
+    fn clone(&self) -> Self {
+        Self {
+            file: self.file.clone(),
+            drunk: self.drunk,
+        }
+    }
+}
+
+fn npc_of<H: content::Host>(this: &File<H>) -> Result<H::Npc> {
+    this.npc().ok_or(d::Error::Null)
+}
+
+/// A kept task's body, as the pulse runs it.
+pub fn run_task<H: content::Host>(host: &mut H, task: Task<H>) -> Result<()> {
+    match task {
+        Task::Burp(this) => {
+            let l = content::java_plugin::lines(&["*burp*"]);
+            this.npc_expr(host, Some(F::Friendly), &l)?;
+            this.set_stage(END_DIALOGUE);
+        }
+        Task::HitTheSpot(this) => {
+            f::npcl(host, &this, F::Friendly, "Arrh. That hit the spot!")?;
+            f::goto(host, &this, END_DIALOGUE)?;
+        }
+        Task::Wow(this) => {
+            let npc = npc_of(&this)?;
+            content::Services::send_chat(host, content::Actor::Npc(&npc), "Wow!")?;
+            let npc = npc_of(&this)?;
+            host.harold_run_task(&npc, 4, Task::Glow(this))?;
+        }
+        Task::Glow(this) => {
+            let npc = npc_of(&this)?;
+            host.harold_graphics_at(&npc, 80, 96)?;
+            let npc = npc_of(&this)?;
+            host.harold_run_task(&npc, 6, Task::NowThat(this))?;
+        }
+        Task::NowThat(this) => {
+            f::npc(host, &this, F::Drunk, &["Now THAT hit the spot!"])?;
+            let npc = npc_of(&this)?;
+            host.harold_run_task(&npc, 6, Task::Sober(this))?;
+        }
+        Task::Sober(this) => {
+            let npc = npc_of(&this)?;
+            host.harold_set_walks(&npc, true)?;
+            this.end(host)?;
+            f::goto(host, &this, END_DIALOGUE)?;
+        }
+    }
+    Ok(())
+}
+
+/// The dice game's close callback invoked (`advanceStage()`).
+pub fn resume<H: content::Host>(host: &mut H, callback: Resume<H>) -> Result<()> {
+    let this = callback.file;
+    let p = player_of(&this)?;
+    let jump = if callback.drunk {
+        // stage + (1..4).random(): Random.Default.nextInt(1, 5).
+        let stage = this.stage(host)?;
+        stage + content::rellekka::chieftan_brundt::Host::ft_kotlin_random(host, 1, 5)?
+    } else {
+        let npc = npc_of(&this)?;
+        host.harold_set_walks(&npc, true)?;
+        this.stage(host)? + 1
+    };
+    content::Services::api_set_attribute(host, &p, JUMP_STAGE, Attr::Int(jump))?;
+    let npc = npc_of(&this)?;
+    let file = File::new(HaroldDialogueFile);
+    api::open_dialogue(host, &p, &Dialogue::File(file), &[Arg::Npc(npc)])?;
+    Ok(())
 }
 const GIVE_ALE: &str = "You give Harold an Asgarnian Ale.";
 const ALE_PLEASE: Line = N(F::Happy, "Now you're talking! An Asgarnian Ale, please!");
@@ -131,7 +267,13 @@ impl<H: content::Host> PluginBody<H> for HaroldDialogue {
                     this.set_stage(END_DIALOGUE);
                 }
             }
-            5 => return refuse("ale drunk (runTask)"),
+            5 => {
+                this.end(host)?;
+                let npc = this.npc().ok_or(d::Error::Null)?;
+                let anim = content::Anim::new(EATING);
+                content::Services::api_animate(host, content::Actor::Npc(&npc), anim, true)?;
+                host.harold_run_task(&npc, 3, Task::Burp(this.clone()))?;
+            }
             _ => {}
         }
         Ok(true)
@@ -266,7 +408,7 @@ impl HaroldDialogueFile {
                     f::goto(host, this, END_DIALOGUE)?;
                 }
             }
-            (12, 5) => return refuse("ale drunk (runTask)"),
+            (12, 5) => ale_drunk(host, this, Some(p))?,
             _ => {}
         }
         Ok(())
@@ -330,14 +472,101 @@ impl HaroldDialogueFile {
                     f::goto(host, this, END_DIALOGUE)?;
                 }
             }
-            (13, 24) => return refuse("Blurberry Special drunk (runTask)"),
+            (13, 24) => {
+                this.end(host)?;
+                set_stage_of(host, p, 14)?;
+                let npc = npc_of(this)?;
+                host.harold_set_walks(&npc, false)?;
+                let anim = content::Anim::new(EATING);
+                content::Services::api_animate(host, content::Actor::Npc(&npc), anim, false)?;
+                host.harold_run_task(&npc, 4, Task::Wow(this.clone()))?;
+            }
             (13, 30) => {
                 let m = "Good. Good. I have some dice. How much do you want to offer?";
                 say(host, this, N(F::Friendly, m))?;
                 next(host, this)?;
             }
-            (13, 31..) | (14, 23..) => {
-                return refuse("wager and dice game (sendInputDialogue, interface 99)");
+            (13, 31) | (14, 23) => wager(host, this, p, quest == 14)?,
+            (13, 32) => {
+                let m = "Don't forget that once I start my roll you can't back out of the bet! If you do you lose your stake!";
+                say(host, this, N(F::Friendly, m))?;
+                next(host, this)?;
+            }
+            (13, 33) | (14, 24) => dice(host, this, p, quest == 14)?,
+            (13, 34) => {
+                let wager = int_attribute(host, p, WAGER, 0)?;
+                let harold = int_attribute(host, p, HAROLD_MONEY, 0)?;
+                if bool_attribute(host, p, WIN_STATE, false)? {
+                    if wager > harold {
+                        let m = "Oh dear, I seem to have run out of money!";
+                        say(host, this, N(F::Friendly, m))?;
+                        next(host, this)?;
+                    } else {
+                        winnings(host, this, p, wager, harold)?;
+                    }
+                } else {
+                    let money = Attr::Int(harold.wrapping_add(wager));
+                    content::Services::api_set_attribute(host, p, HAROLD_MONEY, money)?;
+                    send_item_dialogue(host, p, COINS, "You give Harold his winnings.")?;
+                    f::goto(host, this, END_DIALOGUE)?;
+                }
+            }
+            (13, 35) => {
+                say(host, this, N(F::Friendly, "Here's what I have."))?;
+                next(host, this)?;
+            }
+            (13, 36) | (14, 33) => some_winnings(host, this, p)?,
+            (13, 37) => {
+                say(
+                    host,
+                    this,
+                    N(F::Friendly, "I'll write you out an IOU for the rest."),
+                )?;
+                next(host, this)?;
+            }
+            (13, 38) | (14, 35) => {
+                give(host, p, IOU, 1)?;
+                set_stage_of(host, p, 15)?;
+                content::Services::api_send_message(host, p, IOU_GIVEN)?;
+                send_item_dialogue(host, p, IOU, IOU_GIVEN)?;
+                f::goto(host, this, END_DIALOGUE)?;
+            }
+            (14, 25..=28) => {
+                let m = [
+                    "Shixteen! How am I shupposhed to beat that!",
+                    "I didn't know you could ushe four dishe. Oh well.",
+                    "*hic*",
+                    "I sheemed to have rolled a one.",
+                ][(stage - 25) as usize];
+                plain(host, this, false, F::Drunk, m)?;
+                f::goto(host, this, 30)?;
+            }
+            (14, 30) => {
+                let m = "Harold is so drunk he can hardly see, let alone count!";
+                f::send_dialogue(host, p, m)?;
+                next(host, this)?;
+                let npc = npc_of(this)?;
+                host.harold_set_walks(&npc, true)?;
+                content::Services::api_send_message(host, p, m)?;
+            }
+            (14, 31) => {
+                let wager = int_attribute(host, p, WAGER, 0)?;
+                let harold = int_attribute(host, p, HAROLD_MONEY, 0)?;
+                // Always a win.
+                if wager > harold {
+                    say(host, this, N(F::Drunk, " Um...not enough money."))?;
+                    next(host, this)?;
+                } else {
+                    winnings(host, this, p, wager, harold)?;
+                }
+            }
+            (14, 32) => {
+                say(host, this, N(F::Drunk, "Heresh shome of it."))?;
+                next(host, this)?;
+            }
+            (14, 34) => {
+                say(host, this, N(F::Drunk, "I owe you the resht!"))?;
+                next(host, this)?;
             }
             (14, 10) => {
                 plain(host, this, false, F::Drunk, "Hmm...!")?;
@@ -442,12 +671,137 @@ impl HaroldDialogueFile {
                     f::goto(host, this, END_DIALOGUE)?;
                 }
             }
-            32 => return refuse("ale drunk (runTask)"),
+            32 => ale_drunk(host, this, None)?,
             _ => {}
         }
         Ok(())
     }
 }
+/// After an ale (stage 12's line 5, the later stages' 32): `end()`, stage
+/// 13 at stage 12, Harold eats and "Arrh. That hit the spot!" 5 ticks on.
+fn ale_drunk<H: content::Host>(
+    host: &mut H,
+    this: &File<H>,
+    first: Option<&NodeHandle>,
+) -> Result<()> {
+    this.end(host)?;
+    if let Some(p) = first {
+        set_stage_of(host, p, 13)?;
+    }
+    let npc = npc_of(this)?;
+    let anim = content::Anim::new(EATING);
+    content::Services::api_animate(host, content::Actor::Npc(&npc), anim, false)?;
+    host.harold_run_task(&npc, 5, Task::HitTheSpot(this.clone()))
+}
+
+/// The wager asked (stage 13's line 31, drunk at stage 14's 23): the input
+/// dialogue, whose callback checks the stake and takes it.
+fn wager<H: content::Host>(
+    host: &mut H,
+    this: &File<H>,
+    p: &NodeHandle,
+    drunk: bool,
+) -> Result<()> {
+    let file = this.clone();
+    let player = p.clone();
+    let callback = crate::world::dialogue_dsl::RunScript::new(move |host: &mut H, value| {
+        let crate::world::dialogue_dsl::Response::Int(wager) = value else {
+            return Err(d::Error::Cast);
+        };
+        let (this, p) = (&file, &player);
+        if wager <= 0 {
+            content::Services::api_send_message(host, p, "You have to offer some money.")?;
+            f::goto(host, this, END_DIALOGUE)?;
+        } else if wager > 1000 {
+            let line = if drunk {
+                N(F::Drunk, "Eashy tiger! Max bet ish 1000 coinsh.")
+            } else {
+                N(
+                    F::Friendly,
+                    "Woah! Do you think I'm made of money? Max bet is 1000 gold.",
+                )
+            };
+            say(host, this, line)?;
+            f::goto(host, this, END_DIALOGUE)?;
+        } else if !held(host, p, COINS, 1)?
+            || content::Services::api_amount_in_inventory(host, p, COINS)? < wager
+        {
+            content::Services::api_send_message(host, p, "You do not have that much money!")?;
+            f::goto(host, this, END_DIALOGUE)?;
+        } else if f::take(host, p, COINS, Some(wager))? {
+            d::Host::set_attribute(host, p, WAGER, d::Attribute::Int(wager))?;
+            if drunk {
+                plain(host, this, false, F::Drunk, "Right...er...here goes...")?;
+            } else {
+                plain(host, this, false, F::Friendly, "OK. I'll roll first!")?;
+            }
+            next(host, this)?;
+        }
+        Ok(())
+    });
+    let prompt = d::text("Enter amount:");
+    api::send_input_dialogue(host, p, true, prompt, callback)
+}
+
+/// The dice game opened (stage 13's line 33, stage 14's 24): `end()`,
+/// Harold stands, the callback stored, interface 99 with the player's name.
+fn dice<H: content::Host>(host: &mut H, this: &File<H>, p: &NodeHandle, drunk: bool) -> Result<()> {
+    this.end(host)?;
+    let npc = npc_of(this)?;
+    host.harold_set_walks(&npc, false)?;
+    let callback = Resume {
+        file: this.clone(),
+        drunk,
+    };
+    host.harold_set_dice_close(p, callback)?;
+    content::Services::api_open_interface(host, p, DICE)?;
+    // setInterfaceText(player, player.name, 99, 6).
+    let name = host.harold_player_name(p)?;
+    let dispatch = d::Host::dispatch(host, p)?;
+    d::Host::send_string(host, dispatch, Some(d::text(&name)), DICE, 6)?;
+    Ok(())
+}
+
+/// The winnings paid in full: double the stake, Harold's money less it.
+fn winnings<H: content::Host>(
+    host: &mut H,
+    this: &File<H>,
+    p: &NodeHandle,
+    wager: i32,
+    harold: i32,
+) -> Result<()> {
+    give(host, p, COINS, wager.wrapping_mul(2))?;
+    let m = "Harold has given you your winnings!";
+    content::Services::api_send_message(host, p, m)?;
+    let money = Attr::Int(harold.wrapping_sub(wager));
+    content::Services::api_set_attribute(host, p, HAROLD_MONEY, money)?;
+    send_item_dialogue(host, p, COINS, m)?;
+    f::goto(host, this, END_DIALOGUE)
+}
+
+/// What Harold has left, paid (stage 13's line 36, stage 14's 33).
+fn some_winnings<H: content::Host>(host: &mut H, this: &File<H>, p: &NodeHandle) -> Result<()> {
+    let m = "Harold has given you some of your winnings!";
+    send_item_dialogue(host, p, COINS, m)?;
+    content::Services::api_send_message(host, p, m)?;
+    let harold = int_attribute(host, p, HAROLD_MONEY, 200)?;
+    content::Services::api_set_attribute(host, p, HAROLD_MONEY, Attr::Int(0))?;
+    give(host, p, COINS, harold)?;
+    next(host, this)
+}
+
+fn bool_attribute<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    key: &str,
+    default: bool,
+) -> Result<bool> {
+    match content::Services::api_get_attribute(host, p, key, Some(Attr::Bool(default)))? {
+        Some(Attr::Bool(v)) => Ok(v),
+        _ => Err(d::Error::Cast),
+    }
+}
+
 /// ContentAPI `removeItem(player, id)`.
 fn remove_id<H: content::Host>(host: &mut H, p: &NodeHandle, id: i32) -> Result<bool> {
     content::Services::api_remove_item(
