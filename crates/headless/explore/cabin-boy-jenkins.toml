@@ -1,0 +1,18 @@
+# Jenkins (CabinBoyJenkins, docs/dragon-slayer.md), the Lady Lumbridge's cabin
+# boy on her deck in Port Sarim. The dialogue reads Dragon Slayer's stage
+# (quest index 18): at 20 he points the player to Ned in Draynor; at 30 and 40
+# Ned (918) calls "Splice the mainsail!" and Jenkins answers; at any other
+# stage nothing is sent.
+[[target]]
+npc = 6085
+at = [3046, 3208, 1]
+label = "stage 20"
+quests = [[18, 20]]
+reach = ["Can you sail this ship to Crandor?", "who lives in Draynor Village"]
+
+[[target]]
+npc = 6085
+at = [3046, 3208, 1]
+label = "stage 30"
+quests = [[18, 30]]
+reach = ["Splice the mainsail!"]

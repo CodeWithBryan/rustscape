@@ -69,6 +69,7 @@ pub mod desert_zone;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
+pub mod dragon_slayer;
 pub mod dungeon_entrances;
 pub mod everyday;
 pub mod falconry;
@@ -1339,6 +1340,16 @@ impl item_option::Context for Ctx<'_> {
                 .gnome_option(class, &p, item, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if super::items::dragon_slayer::is_ds_plugin(&h) {
+            // DragonSlayerPlugin's "study" of the map pieces and the map
+            // (super::dragon_slayer).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .ds_item_option(&p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if h.read().value::<super::barcrawl::CardOption>().is_some() {
             // BarbarianOutpostCourse.handle(player, card, "read")
             // (super::barcrawl): the course's handle with the item.
@@ -2138,6 +2149,11 @@ impl listeners::Context for Ctx<'_> {
                 (item.id(), item.amount())
             };
             return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
+        }
+        // DSListeners' cell door (super::dragon_slayer).
+        if f.value::<dragon_slayer::DsListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.ds_listener_on(&player).map_err(lerr);
         }
         // PitfallListeners' `on` handlers (super::pitfall).
         if let Some(handler) = f.value::<pitfall::PitfallListener>() {

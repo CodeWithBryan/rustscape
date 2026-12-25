@@ -1919,6 +1919,11 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.activity_pulse_stop(pulse) {
             return result.map_err(fail);
         }
+        // DragonSlayerCutscene's pulses (super::ds_cutscene).
+        self.round
+            .ds_cutscene
+            .pulses
+            .retain(|(h, _)| !h.same(pulse));
         pulses::stop_base(pulse);
         Ok(())
     }
@@ -1954,6 +1959,11 @@ impl driver::Host<P> for Live {
             // The activity framework's and the cutscenes' pulses
             // (super::activities).
             if let Some(result) = self.activity_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // DragonSlayerCutscene's and DSNedDialogue's pulses
+            // (super::ds_cutscene).
+            if let Some(result) = self.ds_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // Combat pulses, impact pulses and death tasks (super::combat).
@@ -2055,6 +2065,10 @@ impl driver::Host<P> for Live {
             }
             // The Sorceress's Garden's pulses (super::items::sorceress_garden).
             if let Some(result) = self.garden_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // handleMagicDoor's and ElvargNPC's pulses (super::items::dragon_slayer).
+            if let Some(result) = self.ds_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // PrinceAliDialogue's pulses (super::items::prince_ali_rescue).

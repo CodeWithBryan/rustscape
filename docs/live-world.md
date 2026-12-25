@@ -1149,7 +1149,13 @@ stage 806, after the close, the graphic and the 3-tick lock: the package is
 not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
 (`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`: those quests' content),
 `ported/rune_mysteries.rs` and `content/lumbridge/duke_horacio_dialogue.rs`,
-docs/rune-mysteries.md; content's
+docs/rune-mysteries.md; Ned's (743) "I'd like to ask about my Achievement
+Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
+are not ported: Ned's dialogue closes there), and Dragon Slayer's
+`MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and
+`handleTickActions` (his chatter), with neither combat swing handler bound
+(Melzar and Elvarg fight as plain NPCs), `world/live/items/dragon_slayer.rs`,
+docs/dragon-slayer.md; content's
 `AchievementDiary.updateTask` (`content::Services::diary_update_task`,
 `ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
 caller of the pinned source reaches; `diary_is_complete` is answered from the

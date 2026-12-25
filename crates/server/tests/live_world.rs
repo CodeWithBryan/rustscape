@@ -25335,9 +25335,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 16] = [
+const QUEST_STEP_KINDS: [&str; 17] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon", "wait", "attack",
+    "walk", "scenery", "useon", "wait", "attack", "combine",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25487,10 +25487,10 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    ["message", "reach", "sees", "adds", "expect"]
+                    ["message", "reach", "sees", "adds", "holds", "expect"]
                         .iter()
                         .any(|k| step.contains_key(*k)),
-                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds` or an `expect`",
+                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds`, `holds` or an `expect`",
                     path.display()
                 );
             }
@@ -25534,6 +25534,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 assert!(
                     step["attack"].is_integer(),
                     "{}: {what}: attack is an NPC type (in view)",
+                    path.display()
+                );
+            }
+            ["combine"] => {
+                known(step, &["combine", "expect", "chatbox", "holds"], &what);
+                let v = step["combine"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 4 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: combine is [item, slot, item, slot]",
+                    path.display()
+                );
+                assert!(
+                    step.contains_key("expect") && step.contains_key("chatbox"),
+                    "{}: {what}: a `combine` step names the text (`expect`, `chatbox`) it waits for",
                     path.display()
                 );
             }
@@ -25776,6 +25790,26 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 );
                 continue;
             }
+            if press == "wait" {
+                // A dialogue a pulse opens: nothing is sent, the line waited for.
+                let expect = step["expect"].as_str().unwrap();
+                let from = one.texts.len();
+                one.until_pinging(Duration::from_secs(30), &what, |c| {
+                    c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+                })
+                .await;
+                let at = one.texts[from..]
+                    .iter()
+                    .find(|(_, _, t)| t.contains(expect))
+                    .map(|(_, p, _)| *p)
+                    .unwrap();
+                assert_eq!(
+                    at >> 16,
+                    int(&step["chatbox"]),
+                    "{what}: {expect:?}'s chatbox"
+                );
+                continue;
+            }
             let press = match press {
                 "talk" => Press::Talk,
                 "next" => Press::Next,
@@ -25783,7 +25817,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     let option = step["option"].as_str().unwrap().to_owned();
                     Press::Pick(Box::leak(option.into_boxed_str()))
                 }
-                other => panic!("{what}: press {other:?} (talk, next, pick or end)"),
+                other => panic!("{what}: press {other:?} (talk, next, pick, wait or end)"),
             };
             let from = one.texts.len();
             let expect = step["expect"].as_str().unwrap();
@@ -25909,6 +25943,48 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
                 step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
             }
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
+        } else if let Some(act) = step.get("combine").and_then(|v| v.as_array()) {
+            // An item [id, slot] used on another [id, slot] (item on item),
+            // waiting for a text containing `expect` (on the chatbox
+            // `chatbox`) and, with `holds`, exactly those inventory stacks.
+            let a: Vec<i32> = act.iter().map(int).collect();
+            let from = one.texts.len();
+            one.send(use_item_on_item(a[0], a[1], a[2], a[3])).await;
+            let expect = step["expect"].as_str().unwrap();
+            one.until_pinging(Duration::from_secs(20), &what, |c| {
+                c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+            })
+            .await;
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(
+                at >> 16,
+                int(&step["chatbox"]),
+                "{what}: {expect:?}'s chatbox"
+            );
             if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
                 let mut expected: Vec<(i32, i32)> = holds
                     .iter()

@@ -31,6 +31,8 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # (talk, next, pick with `option`; `expect`,
                              # `chatbox` and optional `lines`), or "end": the
                              # Continue that closes the chatbox, nothing said;
+                             # or "wait": sends nothing, waits for `expect` (a
+                             # dialogue a pulse opens, as a cutscene's);
                              # optional `holds`: the exact stacks after the step
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
@@ -51,6 +53,8 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # `holds` (as for press): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
                              # second, Wear or Wield; 3: its third); waits as use does
+combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
+                             # the dialogue it opens (`expect`, `chatbox`); optional `holds`
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
 chatbox = 210
@@ -67,7 +71,8 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),
                              # `sees` (an NPC type in view) and `adds` (a scenery id added
                              # in a chunk update) and a dialogue it opens (`expect`
-                             # with `chatbox`); at least one; optional `holds`
+                             # with `chatbox`); at least one (or `holds` alone);
+                             # optional `holds`
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

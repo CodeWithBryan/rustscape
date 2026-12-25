@@ -1,0 +1,35 @@
+# Dragon Slayer's magic door in the Dwarven Mine (DSMagicDoorPlugin, docs/dragon-slayer.md) in the
+# live world: at stage 20 a character two tiles west of the door uses the four items on it. Each
+# use walks to the plugin's getDestination (3049, 9840: the use-with movement pulse's destination
+# override) before the handler runs: the item goes into the opening and its saved flag is set
+# (DragonSlayer's attributes). The fourth opens the door, and its pulse walks the player through.
+quest = "DRAGON_SLAYER"
+npc = 118
+at = [3047, 9840, 0]
+character = "dsdoor"
+inventory = [[0, 301, 1], [1, 1791, 1], [2, 950, 1], [3, 1907, 1]]
+stages = [["DRAGON_SLAYER", 20]]
+items = 0
+configs = [[20, 176, 1]]
+
+[[step]]
+use = [301, 0, 25115, 3050, 9839]
+message = "You put lobster pot into the opening"
+holds = [[1791, 1], [950, 1], [1907, 1]]
+
+[[step]]
+use = [1791, 1, 25115, 3050, 9839]
+message = "You put unfired bowl into the opening"
+holds = [[950, 1], [1907, 1]]
+
+[[step]]
+use = [950, 2, 25115, 3050, 9839]
+message = "You put silk into the opening"
+holds = [[1907, 1]]
+
+[[step]]
+use = [1907, 3, 25115, 3050, 9839]
+message = "The door opens..."
+
+[[step]]
+stage = 20

@@ -57,6 +57,7 @@ pub mod door_claims;
 pub mod door_option;
 pub mod door_runtime;
 pub mod doors;
+pub mod dragon_slayer;
 pub mod dragonfire;
 pub mod driver;
 pub mod drop_tables;
