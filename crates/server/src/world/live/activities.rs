@@ -303,7 +303,21 @@ impl Live {
         &mut self,
         pulse: &pulses::Handle,
     ) -> Option<std::result::Result<(), String>> {
+        // The player of a Cutscene end pulse: its PlayerCamera is released
+        // after the stop once that player has left the world.
+        let ending = self
+            .round
+            .activities
+            .pulses
+            .body(pulse)
+            .and_then(|b| match &*b.read() {
+                act::Body::End2 { cutscene, .. } => Some(cutscene.player().node),
+                _ => None,
+            });
         if let Some(result) = act::stop_pulse(self, pulse) {
+            if let Some(node) = ending {
+                self.release_departed_cutscene(node);
+            }
             return Some(result.map_err(|e| format!("activity pulse stop: {e:?}")));
         }
         let at = self
@@ -1469,6 +1483,9 @@ impl Live {
     /// player's cutscene put one.
     pub fn cutscene_logout_listener(&mut self, p: &P) -> std::result::Result<(), String> {
         let Some(c) = self.round.activities.cutscene_logout.remove(&p.node()) else {
+            // No cutscene is running: the camera of an earlier one (its
+            // Cutscene object, which the JVM collects) goes with the player.
+            self.round.activities.cameras.remove(&p.node());
             return Ok(());
         };
         if let Some(slot) = self.inner.players.get(&p.node()) {
@@ -1476,6 +1493,19 @@ impl Live {
             self.round.activities.cutscene_gone.insert(p.node(), name);
         }
         cutscene::logout_listener(self, &c, &p.0).map_err(|e| format!("{e:?}"))
+    }
+
+    /// Drops what the world keeps for a Cutscene of a player who has left
+    /// (its PlayerCamera and the username its end pulse reads) once that
+    /// end pulse has stopped: the JVM collects the Cutscene and its camera
+    /// then, and a held camera's node lease would keep the departed
+    /// player's actor alive.
+    fn release_departed_cutscene(&mut self, node: Node) {
+        if self.inner.players.contains_key(&node) {
+            return;
+        }
+        self.round.activities.cameras.remove(&node);
+        self.round.activities.cutscene_gone.remove(&node);
     }
 
     /// CUTSCENE_DEATH_HOOK's `process(entity, SelfDeathEvent)`.

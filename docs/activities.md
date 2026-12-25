@@ -121,6 +121,11 @@ quests' cutscenes, ...) are not ported; they are [`plugin::Content`] and
   minimap packet no-ops for a player no longer in the world (they send
   nothing and nothing saves them); the dialogue explorer's
   `edmond-dialogue` stage 6 target, which logs out mid-cutscene, checks it.
+  The JVM collects a Cutscene and its PlayerCamera once nothing holds
+  them; live, the camera (`ActivityWorld::cameras`, by player) and the
+  kept username are dropped when that end pulse stops for a player who
+  has left, and a logout with no cutscene running drops the camera of an
+  earlier one, so a held node lease never keeps a departed player's actor.
 - Pulses are native `pulses::Pulse` handles. `Pulses` maps each activity
   pulse object to its body (`Body`: StartPulse, EndPulse, the timed update,
   the ending pulses); a host's `pulses::Context::pulse` and `stop` call
