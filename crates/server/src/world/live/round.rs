@@ -135,6 +135,8 @@ pub struct Round {
     /// WallBeastNTrigger's restore pulses and the holes' creation
     /// (super::wall_beast).
     pub wall_beast: super::wall_beast::WallBeastWorld,
+    /// Plague City's listeners (super::plague_city).
+    pub plague_city: super::plague_city::PlagueCityWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).

@@ -36,10 +36,12 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `plugin::end_base` first, as `super.end()`), and so is
   `Content::start_pulse` (`getStartPulse()`: `None` is the framework's
   StartPulse; DragonSlayerCutscene's returns its own). The framework is
-  installed in `--world` for FluffyCutscene and DragonSlayerCutscene
-  (world/live/activities.rs, world/live/ds_cutscene.rs): changes to it also
-  run the `fluffy-cutscene` and `dragon-slayer-cutscene` suites and oracles
-  and the live_world `wolfwhistleplay` and `dragon_slayer` scenarios.
+  installed in `--world` for FluffyCutscene, DragonSlayerCutscene
+  (world/live/activities.rs, world/live/ds_cutscene.rs) and, through the
+  Kotlin Cutscene utility, Plague City's UndergroundCutscene: changes to it
+  also run the `fluffy-cutscene` and `dragon-slayer-cutscene` suites and
+  oracles, the live_world `wolfwhistleplay` and `dragon_slayer` scenarios
+  and docs/plague-city.md's checks (the `plague_city` scenario).
 
 ## Overview
 
@@ -112,7 +114,13 @@ quests' cutscenes, ...) are not ported; they are [`plugin::Content`] and
   ("There's some bad nasty code in  end actions!") and printing it. The
   death hook ends the player's cutscene (with the fade) or unhooks itself;
   the logout listener moves the player to the exit location and ends the
-  player's current cutscene.
+  player's current cutscene. That end pulse runs on after the player left
+  the world, as the JVM's runs on a Player object whose session is closed:
+  the live binding keeps the player's username for its log lines and
+  `clearNPCs`, and makes the tab restore, the AntiMacro unpause and the
+  minimap packet no-ops for a player no longer in the world (they send
+  nothing and nothing saves them); the dialogue explorer's
+  `edmond-dialogue` stage 6 target, which logs out mid-cutscene, checks it.
 - Pulses are native `pulses::Pulse` handles. `Pulses` maps each activity
   pulse object to its body (`Body`: StartPulse, EndPulse, the timed update,
   the ending pulses); a host's `pulses::Context::pulse` and `stop` call
@@ -208,10 +216,18 @@ NPC map's growth threshold, the death hook's unhook); all fourteen fail it
   `activities::run_pulse`/`stop_pulse` with `Pulses::sweep` after each run.
   `ActivityManager.start` is reached through `Live::activity_start` (the
   falconry binding's entry, which hands "fluffy cutscene" on).
-- Refused by name in the live world (no content reaches them): the Kotlin
-  `Cutscene` utility's services (`Cutscene.move`, `addNPC`, `getObject`,
-  PlayerCamera, the ContentAPI dialogue functions, `DialogueInterpreter.addAction`,
-  AntiMacro, the SelfDeath hook, the logout listener), `LOG_CUTSCENE`,
+- The Kotlin `Cutscene` utility's services are bound live for Plague
+  City's `UndergroundCutscene` (docs/plague-city.md): `LOG_CUTSCENE` from
+  the server configuration, RegionManager.getObject on the live scene and
+  the scenery's name, the cutscene NPCs' location field and their
+  `Cutscene.move` (the smart path), the SelfDeath hook
+  (`LiveHook::CutsceneDeath`), the "cutscene" logout listener (run before
+  the other logout listeners), `DialogueInterpreter.addAction`
+  (`CutsceneAction`), the ContentAPI dialogue functions over the player's
+  interpreter (the live ContentAPI binding has no dialogue members),
+  AntiMacro's pause and unpause, PlayerCamera (camera frames, one camera
+  per player) and `addNPC` (a transient NPC, no respawn, initialised).
+- Refused by name in the live world (no content reaches them):
   `DynamicRegion.create(ZoneBorders)` and an NPC's `setSpawnLocation`; an
   NPC's safe-zone and safe-respawn writes are skipped by name (only a
   player's death reads them). No other content activity is registered:

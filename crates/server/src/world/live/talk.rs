@@ -2013,6 +2013,15 @@ impl Live {
             let [x, y, z] = self.shop_destination(&P(npc.clone())).map_err(lerr)?;
             return Ok(Some(Location::new(x, y, z)));
         }
+        // PlagueCityListeners' setDest (super::plague_city).
+        if let Some(lambda) = function.value::<super::plague_city::PcLambda>() {
+            let INode::Scenery(object) = target else {
+                return Err(listeners::Error::Type);
+            };
+            return Live::plague_city_destination(lambda.0, object)
+                .map(Some)
+                .map_err(listeners::Error::Binding);
+        }
         // BlastFurnaceListeners' setDest (super::items::blast_furnace).
         if let Some(dest) = function.value::<super::items::blast_furnace::BlastDest>() {
             let [x, y, z] = dest.0;

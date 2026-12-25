@@ -11,11 +11,16 @@
 //! activity pulses go to the world pulser and dispatch by identity
 //! ([`Live::activity_pulse_body`], [`Live::activity_pulse_stop`]).
 //!
-//! The Kotlin `Cutscene` utility's own services (PlayerCamera, the
-//! ContentAPI dialogue functions, dialogue actions, logout listeners, the
-//! SelfDeath hook, AntiMacro, `new NPC`, the movement pulse, scenery
-//! lookups) are refused by name: no Kotlin cutscene content is ported, so
-//! none is reached. Only `CutscenePlugin` content runs.
+//! The Kotlin `Cutscene` utility's own services are bound too: the
+//! PlayerCamera ([`ActivityWorld::cameras`], CameraViewPacket), the
+//! ContentAPI dialogue functions (the ported ContentAPI), dialogue actions
+//! (the interpreter's action list), the "cutscene" logout listener
+//! ([`ActivityWorld::cutscene_logout`], run from the player's logout
+//! listeners), the SelfDeath hook (`LiveHook::CutsceneDeath`), AntiMacro's
+//! pause, `new NPC` (a transient NPC), the movement pulse (a content
+//! motion) and the scenery lookups. Plague City's UndergroundCutscene is
+//! the first content on it (super::plague_city). `Cutscene.create
+//! InstanceArea` (DynamicRegion.create(ZoneBorders)) stays refused.
 use super::{P, host::Live};
 use crate::player::attributes::AttributeValue;
 use crate::pulses;
@@ -47,6 +52,21 @@ pub struct ActivityWorld {
     /// Attributes the framework sets on NPCs (the "activity" attribute of
     /// a familiar entering the zone).
     pub npc_attributes: HashMap<(Node, String), AttributeValue>,
+    /// `ServerConstants.LOG_CUTSCENE` (set at boot).
+    pub log_cutscene: bool,
+    /// Each Kotlin cutscene's `PlayerCamera`, by its player (the camera of
+    /// the player's latest cutscene: `Cutscene(player)` makes a new one).
+    pub cameras: HashMap<Node, crate::world::api_utils::PlayerCamera<NodeHandle>>,
+    /// `player.logoutListeners["cutscene"]`: the cutscene whose listener
+    /// it is, by player.
+    pub cutscene_logout: HashMap<Node, cutscene::Cutscene<Live>>,
+    /// The usernames of players whose "cutscene" logout listener ran: the
+    /// end pulse it submits runs on after the player left the world, and
+    /// its `clearNPCs` and log lines read the Player object's username.
+    pub cutscene_gone: HashMap<Node, String>,
+    /// NPCs `new NPC(id)` made for a cutscene's `addNPC` and not yet
+    /// initialised: `setLocation` sets their location field.
+    pub cutscene_npcs: std::collections::HashSet<Node>,
 }
 
 /// A CutscenePlugin object: the zone (what `configure` and the zone
@@ -81,9 +101,21 @@ impl std::fmt::Display for DialogueRef {
 fn bind(e: impl std::fmt::Debug) -> Error {
     Error::Binding(format!("{e:?}"))
 }
+/// `splitLines(message, 54)` as interpreter lines.
+fn split_message(message: &str) -> Result<d::Lines> {
+    super::talk::content_split_lines(message).map_err(bind)
+}
+/// The `FacialExpression` constant named `name`.
+fn facial(name: &str) -> Result<d::FacialExpression> {
+    d::FacialExpression::ALL
+        .iter()
+        .copied()
+        .find(|e| e.name() == name)
+        .ok_or_else(|| Error::Binding(format!("FacialExpression.{name}")))
+}
 fn refuse<T>(what: &str) -> Result<T> {
     Err(Error::Binding(format!(
-        "{}{what} (the Kotlin Cutscene utility: no Kotlin cutscene content is ported)",
+        "{}{what} (the Kotlin Cutscene utility: not bound live)",
         crate::world::content::REFUSED
     )))
 }
@@ -817,7 +849,7 @@ impl act::Host for Live {
         Ok(self.inner.constants.home_location.clone())
     }
     fn log_cutscene(&mut self) -> Result<bool> {
-        refuse("ServerConstants.LOG_CUTSCENE")
+        Ok(self.round.activities.log_cutscene)
     }
     fn log(&mut self, origin: &str, level: Level, message: &str) -> Result<()> {
         self.inner
@@ -849,17 +881,31 @@ impl act::Host for Live {
     fn create_instance_area(&mut self, _: &zones::Borders) -> Result<Vec<region::Handle>> {
         refuse("DynamicRegion.create(ZoneBorders)")
     }
-    fn scenery(&mut self, _: &Location) -> Result<Option<Scenery>> {
-        refuse("Cutscene.getObject")
+    fn scenery(&mut self, l: &Location) -> Result<Option<Scenery>> {
+        // RegionManager.getObject(location): any id and type at the tile.
+        let walk = &mut self.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(l.clone(), -1, -1)
+            .map_err(bind)
     }
-    fn scenery_name(&mut self, _: &Scenery) -> Result<Option<String>> {
-        refuse("Cutscene.getObject's name")
+    fn scenery_name(&mut self, object: &Scenery) -> Result<Option<String>> {
+        let id = object.read().id;
+        let definition = self.walk.scene.definitions.for_id(id);
+        Ok(definition.read().name.clone())
     }
     fn username(&mut self, entity: &NodeHandle) -> Result<String> {
         self.inner
             .players
             .get(&entity.node)
             .map(|slot| slot.name.clone())
+            .or_else(|| {
+                self.round
+                    .activities
+                    .cutscene_gone
+                    .get(&entity.node)
+                    .cloned()
+            })
             .ok_or_else(|| Error::Binding("an NPC's username".into()))
     }
     fn set_location(&mut self, entity: &NodeHandle, l: &Location) -> Result<()> {
@@ -869,6 +915,11 @@ impl act::Host for Live {
         // entity may already be gone (Entity.clear runs first at logout).
         let [x, y, z] = l.coordinates();
         let location = crate::world::doors::Location::new(x, y, z);
+        if self.round.activities.cutscene_npcs.contains(&entity.node) {
+            // addNPC's `npc.location = ...` before `init()`.
+            self.npc_set_location_field(entity.node, Some(location));
+            return Ok(());
+        }
         if let Some(slot) = self.inner.players.get_mut(&entity.node) {
             if let Ok(actor) = self.inner.state.actor(entity.node) {
                 actor.queue.state.write().entity.location = Some(location.clone());
@@ -1032,14 +1083,33 @@ impl act::Host for Live {
             .map_err(bind)?;
         Ok(())
     }
-    fn run_movement(&mut self, _: &NodeHandle, _: &Location) -> Result<()> {
-        refuse("Cutscene.move")
+    fn run_movement(&mut self, entity: &NodeHandle, destination: &Location) -> Result<()> {
+        // entity.pulseManager.run(object : MovementPulse(entity,
+        // destination, Pathfinder.SMART) { pulse() = true }).
+        let node = entity.node;
+        let target = crate::world::player_walk::ContentTarget::Location(destination.clone());
+        self.with_walk(|world| {
+            world.content_motion(
+                node,
+                target,
+                Some(crate::world::movement::SMART),
+                "core.game.activity.Cutscene$move$1",
+            )
+        })
+        .map_err(bind)
     }
-    fn hook_self_death(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("the SelfDeath hook")
+    fn hook_self_death(&mut self, entity: &NodeHandle) -> Result<()> {
+        self.inner.hook_entity(
+            entity.node,
+            crate::world::entity_events::EventClass::SelfDeath,
+            super::events::LiveHook::CutsceneDeath,
+        );
+        Ok(())
     }
-    fn unhook_self_death(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("the SelfDeath hook")
+    fn unhook_self_death(&mut self, entity: &NodeHandle) -> Result<()> {
+        self.inner
+            .unhook_entity(entity.node, &super::events::LiveHook::CutsceneDeath);
+        Ok(())
     }
     fn remove_tabs(&mut self, player: &NodeHandle, tabs: &[i32]) -> Result<()> {
         self.act_ui(player, |inner, m| {
@@ -1047,6 +1117,14 @@ impl act::Host for Live {
         })
     }
     fn restore_tabs(&mut self, player: &NodeHandle) -> Result<()> {
+        // A Cutscene's end pulse runs on after its player logged out (the
+        // "cutscene" logout listener calls end()): the JVM restores the
+        // tabs of a Player object whose session is closed, which sends
+        // nothing and is never saved, so a player gone from the world is
+        // a no-op here.
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
         self.act_ui(player, crate::world::interfaces::restore_tabs)
     }
     fn open_default_tabs(&mut self, player: &NodeHandle) -> Result<()> {
@@ -1067,6 +1145,10 @@ impl act::Host for Live {
         self.act_ui(player, crate::world::interfaces::close_overlay)
     }
     fn minimap_state(&mut self, player: &NodeHandle, state: i32) -> Result<()> {
+        // A closed session's packet goes nowhere (as restore_tabs).
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
         let frame = crate::world::dynamic_scene::minimap_state(state);
         self.inner.queue_native(&P(player.clone()), frame);
         Ok(())
@@ -1076,107 +1158,328 @@ impl act::Host for Live {
     }
     fn put_logout_listener(
         &mut self,
-        _: &NodeHandle,
-        _: &str,
-        _: cutscene::Cutscene<Self>,
+        player: &NodeHandle,
+        key: &str,
+        cutscene: cutscene::Cutscene<Self>,
     ) -> Result<()> {
-        refuse("the cutscene logout listener")
+        if key != cutscene::ATTRIBUTE_CUTSCENE {
+            return refuse("a logout listener under a key other than \"cutscene\"");
+        }
+        self.round
+            .activities
+            .cutscene_logout
+            .insert(player.node, cutscene);
+        Ok(())
     }
-    fn remove_logout_listener(&mut self, _: &NodeHandle, _: &str) -> Result<()> {
-        refuse("the cutscene logout listener")
+    fn remove_logout_listener(&mut self, player: &NodeHandle, key: &str) -> Result<()> {
+        if key == cutscene::ATTRIBUTE_CUTSCENE {
+            self.round.activities.cutscene_logout.remove(&player.node);
+        }
+        Ok(())
     }
-    fn add_dialogue_action(&mut self, _: &NodeHandle, _: cutscene::Continue<Self>) -> Result<()> {
-        refuse("DialogueInterpreter.addAction")
+    fn add_dialogue_action(
+        &mut self,
+        player: &NodeHandle,
+        action: cutscene::Continue<Self>,
+    ) -> Result<()> {
+        // player.dialogueInterpreter.addAction { _, _ -> onContinue() }.
+        let action: d::Action<Live> = Arc::new(CutsceneAction(action));
+        self.interpreter_of(&P(player.clone()))
+            .add_action(Some(action));
+        Ok(())
     }
+    // The dialogue members go to the player's interpreter directly, as the
+    // ContentAPI functions do (`dialogueInterpreter.sendDialogues(...)`):
+    // the live ContentAPI binding has no dialogue members.
     fn send_npc_dialogue(
         &mut self,
-        _: &NodeHandle,
-        _: i32,
-        _: &str,
-        _: act::Expression,
-        _: bool,
+        player: &NodeHandle,
+        npc: i32,
+        message: &str,
+        expression: act::Expression,
+        hide: bool,
     ) -> Result<()> {
-        refuse("ContentAPI.sendNPCDialogue")
+        let lines = split_message(message)?;
+        self.cutscene_npc_lines(player, npc, expression, hide, lines)
     }
     fn send_npc_dialogue_lines(
         &mut self,
-        _: &NodeHandle,
-        _: i32,
-        _: act::Expression,
-        _: bool,
-        _: &[String],
+        player: &NodeHandle,
+        npc: i32,
+        expression: act::Expression,
+        hide: bool,
+        lines: &[String],
     ) -> Result<()> {
-        refuse("ContentAPI.sendNPCDialogueLines")
+        let lines = d::Lines::new(lines.iter().map(|l| Some(d::text(l))).collect());
+        self.cutscene_npc_lines(player, npc, expression, hide, lines)
     }
-    fn close_dialogue(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("ContentAPI.closeDialogue")
+    fn close_dialogue(&mut self, player: &NodeHandle) -> Result<()> {
+        let p = P(player.clone());
+        let interpreter = self.interpreter_of(&p);
+        let closed = interpreter.close(self).map(|_| ());
+        self.drain_all();
+        closed.map_err(bind)
     }
-    fn send_dialogue(&mut self, _: &NodeHandle, _: &str) -> Result<()> {
-        refuse("ContentAPI.sendDialogue")
+    fn send_dialogue(&mut self, player: &NodeHandle, message: &str) -> Result<()> {
+        self.content_send_dialogue(&P(player.clone()), message)
+            .map_err(bind)
     }
-    fn send_dialogue_lines(&mut self, _: &NodeHandle, _: &[String]) -> Result<()> {
-        refuse("ContentAPI.sendDialogueLines")
+    fn send_dialogue_lines(&mut self, player: &NodeHandle, lines: &[String]) -> Result<()> {
+        let p = P(player.clone());
+        let lines = d::Lines::new(lines.iter().map(|l| Some(d::text(l))).collect());
+        let interpreter = self.interpreter_of(&p);
+        let sent = interpreter.send_dialogue(self, Some(&lines)).map(|_| ());
+        self.drain_all();
+        sent.map_err(bind)
     }
     fn send_player_dialogue(
         &mut self,
-        _: &NodeHandle,
-        _: &str,
-        _: act::Expression,
-        _: bool,
+        player: &NodeHandle,
+        message: &str,
+        expression: act::Expression,
+        hide: bool,
     ) -> Result<()> {
-        refuse("ContentAPI.sendPlayerDialogue")
+        let p = P(player.clone());
+        let lines = split_message(message)?;
+        let anim = d::FacialExpression::or_unset(Some(facial(expression)?));
+        let interpreter = self.interpreter_of(&p);
+        let entity = d::Entity::Player(player.clone());
+        let sent = interpreter
+            .send_dialogues_for_hidden(self, Some(&entity), anim, hide, &lines)
+            .map(|_| ());
+        self.drain_all();
+        sent.map_err(bind)
     }
-    fn anti_macro_pause(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("AntiMacro.pause")
+    fn anti_macro_pause(&mut self, player: &NodeHandle) -> Result<()> {
+        self.with_timers(&P(player.clone()), |natives, manager| {
+            crate::timers::content::antimacro::pause(natives, manager)
+        })
+        .map_err(bind)
     }
-    fn anti_macro_unpause(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("AntiMacro.unpause")
+    fn anti_macro_unpause(&mut self, player: &NodeHandle) -> Result<()> {
+        // A logged-out player's timers went with the save (the end pulse's
+        // stop() after the logout listener, as restore_tabs).
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
+        self.with_timers(&P(player.clone()), |natives, manager| {
+            crate::timers::content::antimacro::unpause(natives, manager)
+        })
+        .map_err(bind)
     }
-    fn camera_new(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("PlayerCamera")
+    fn camera_new(&mut self, player: &NodeHandle) -> Result<()> {
+        self.round.activities.cameras.insert(
+            player.node,
+            crate::world::api_utils::PlayerCamera::new(Some(player.clone())),
+        );
+        Ok(())
     }
-    fn camera_rotate_to(&mut self, _: &NodeHandle, _: i32, _: i32, _: i32, _: i32) -> Result<()> {
-        refuse("PlayerCamera.rotateTo")
+    fn camera_rotate_to(
+        &mut self,
+        player: &NodeHandle,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+    ) -> Result<()> {
+        self.with_camera(player, |c, h| c.rotate_to(h, x, y, height, speed))
     }
-    fn camera_rotate_by(&mut self, _: &NodeHandle, _: i32, _: i32, _: i32, _: i32) -> Result<()> {
-        refuse("PlayerCamera.rotateBy")
+    fn camera_rotate_by(
+        &mut self,
+        player: &NodeHandle,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+    ) -> Result<()> {
+        self.with_camera(player, |c, h| c.rotate_by(h, x, y, height, speed))
     }
-    fn camera_pan_to(&mut self, _: &NodeHandle, _: i32, _: i32, _: i32, _: i32) -> Result<()> {
-        refuse("PlayerCamera.panTo")
+    fn camera_pan_to(
+        &mut self,
+        player: &NodeHandle,
+        x: i32,
+        y: i32,
+        height: i32,
+        speed: i32,
+    ) -> Result<()> {
+        self.with_camera(player, |c, h| c.pan_to(h, x, y, height, speed))
     }
     fn camera_shake(
         &mut self,
-        _: &NodeHandle,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: i32,
-        _: i32,
+        player: &NodeHandle,
+        kind: i32,
+        jitter: i32,
+        amplitude: i32,
+        frequency: i32,
+        speed: i32,
     ) -> Result<()> {
-        refuse("PlayerCamera.shake")
+        self.with_camera(player, |c, h| {
+            c.shake(h, kind, jitter, amplitude, frequency, speed)
+        })
     }
-    fn camera_reset(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("PlayerCamera.reset")
+    fn camera_reset(&mut self, player: &NodeHandle) -> Result<()> {
+        self.with_camera(player, |c, h| c.reset(h))
     }
-    fn npc_new(&mut self, _: i32) -> Result<NodeHandle> {
-        refuse("Cutscene.addNPC")
+    fn npc_new(&mut self, id: i32) -> Result<NodeHandle> {
+        // `NPC(id)`: no location until addNPC sets it.
+        let npc = self.npc_new_transient(id, None, None).map_err(bind)?;
+        self.round.activities.cutscene_npcs.insert(npc.node);
+        Ok(npc)
     }
-    fn npc_set_respawn(&mut self, _: &NodeHandle, _: bool) -> Result<()> {
-        refuse("Cutscene.addNPC")
+    fn npc_set_respawn(&mut self, npc: &NodeHandle, respawn: bool) -> Result<()> {
+        // isRespawn = false: the start-up's no-respawn attribute.
+        if respawn {
+            self.inner.remove_attribute(npc.node, "npc:no-respawn");
+        } else {
+            self.inner
+                .set_attribute(npc.node, "npc:no-respawn", super::combat::Attr::Bool(true));
+        }
+        Ok(())
     }
-    fn npc_set_aggressive(&mut self, _: &NodeHandle, _: bool) -> Result<()> {
-        refuse("Cutscene.addNPC")
+    fn npc_set_aggressive(&mut self, npc: &NodeHandle, aggressive: bool) -> Result<()> {
+        let row = self.inner.npcs.rows.get(&npc.node).ok_or(Error::Null)?;
+        row.brain.fields.write().aggressive = aggressive;
+        Ok(())
     }
-    fn npc_set_walks(&mut self, _: &NodeHandle, _: bool) -> Result<()> {
-        refuse("Cutscene.addNPC")
+    fn npc_set_walks(&mut self, npc: &NodeHandle, walks: bool) -> Result<()> {
+        let row = self.inner.npcs.rows.get(&npc.node).ok_or(Error::Null)?;
+        row.brain.fields.write().walks = walks;
+        Ok(())
     }
-    fn npc_init(&mut self, _: &NodeHandle) -> Result<()> {
-        refuse("Cutscene.addNPC")
+    fn npc_init(&mut self, npc: &NodeHandle) -> Result<()> {
+        self.round.activities.cutscene_npcs.remove(&npc.node);
+        Live::npc_init(self, npc.node).map_err(bind)
     }
     fn activities(&mut self) -> &mut act::manager::Manager<Self> {
         &mut self.round.activities.manager
     }
     fn activity_pulses(&mut self) -> &mut act::Pulses<Self> {
         &mut self.round.activities.pulses
+    }
+}
+
+/// A Kotlin cutscene's dialogue action (`addAction { _, _ -> onContinue() }`).
+struct CutsceneAction(cutscene::Continue<Live>);
+impl d::DialogueAction<Live> for CutsceneAction {
+    fn handle(&self, live: &mut Live, player: &NodeHandle, _: i32) -> d::Result<()> {
+        let result = cutscene::run_continue(live, &self.0);
+        live.inner.drain(&P(player.clone()));
+        result.map_err(|e| d::Error::Binding(format!("Cutscene dialogue action: {e:?}")))
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+impl crate::world::api_utils::CameraHost for Live {
+    type Player = NodeHandle;
+    fn send_camera(
+        &mut self,
+        player: &NodeHandle,
+        c: &crate::world::api_utils::CameraContext,
+    ) -> crate::world::api_utils::Result<()> {
+        // PacketRepository.send(CameraViewPacket, ctx).
+        use crate::world::api_utils::{CameraType as T, Error as E};
+        use crate::world::command_packets::{self as packets, CameraType};
+        let p = P(player.clone());
+        if !self.inner.players.contains_key(&p.node()) {
+            return Ok(());
+        }
+        let kind = match c.kind {
+            T::Position => CameraType::Position,
+            T::Rotation => CameraType::Rotation,
+            T::Set => CameraType::Set,
+            T::Shake => CameraType::Shake,
+            T::Reset => CameraType::Reset,
+        };
+        let counter = self.inner.canonical(&p).player.manager().packet_count(1);
+        let last_scene = self
+            .inner
+            .state
+            .actor(p.node())
+            .map_err(|e| E::Binding(format!("{e:?}")))?
+            .queue
+            .state
+            .read()
+            .entity
+            .last_scene
+            .as_ref()
+            .map(Location::coordinates);
+        let frame = packets::camera(
+            packets::Camera {
+                kind,
+                x: c.x,
+                y: c.y,
+                height: c.height,
+                speed: c.speed,
+                zoom_speed: c.zoom_speed,
+            },
+            counter,
+            last_scene,
+        )
+        .map_err(|e| E::Binding(format!("{e:?}")))?;
+        self.inner.queue_native(&p, frame);
+        Ok(())
+    }
+}
+
+impl Live {
+    /// `sendDialogues(npc, expression, hide, *lines)` for a Kotlin
+    /// cutscene's player.
+    fn cutscene_npc_lines(
+        &mut self,
+        player: &NodeHandle,
+        npc: i32,
+        expression: act::Expression,
+        hide: bool,
+        lines: d::Lines,
+    ) -> Result<()> {
+        let p = P(player.clone());
+        let anim = d::FacialExpression::or_unset(Some(facial(expression)?));
+        let interpreter = self.interpreter_of(&p);
+        let sent = interpreter
+            .send_dialogues(self, npc, anim, hide, &lines)
+            .map(|_| ());
+        self.drain_all();
+        sent.map_err(bind)
+    }
+
+    /// The cutscene camera (`camera.*`) of `player`'s latest cutscene.
+    fn with_camera(
+        &mut self,
+        player: &NodeHandle,
+        f: impl FnOnce(
+            &mut crate::world::api_utils::PlayerCamera<NodeHandle>,
+            &mut Live,
+        ) -> crate::world::api_utils::Result<()>,
+    ) -> Result<()> {
+        let mut camera = self
+            .round
+            .activities
+            .cameras
+            .get(&player.node)
+            .cloned()
+            .ok_or(Error::Null)?;
+        let result = f(&mut camera, self);
+        self.round.activities.cameras.insert(player.node, camera);
+        result.map_err(bind)
+    }
+
+    /// The "cutscene" logout listener (`Player.logoutListeners`), if the
+    /// player's cutscene put one.
+    pub fn cutscene_logout_listener(&mut self, p: &P) -> std::result::Result<(), String> {
+        let Some(c) = self.round.activities.cutscene_logout.remove(&p.node()) else {
+            return Ok(());
+        };
+        if let Some(slot) = self.inner.players.get(&p.node()) {
+            let name = slot.name.clone();
+            self.round.activities.cutscene_gone.insert(p.node(), name);
+        }
+        cutscene::logout_listener(self, &c, &p.0).map_err(|e| format!("{e:?}"))
+    }
+
+    /// CUTSCENE_DEATH_HOOK's `process(entity, SelfDeathEvent)`.
+    pub fn cutscene_death_hook(&mut self, entity: &NodeHandle) -> std::result::Result<(), String> {
+        cutscene::death_hook(self, entity).map_err(|e| format!("Cutscene death hook: {e:?}"))
     }
 }
