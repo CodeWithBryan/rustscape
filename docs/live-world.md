@@ -169,6 +169,14 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   PIN, AssistSession and the global handlers' openDialogue remain refused
   (the global handlers' dialogue senders and ClimbDialogue run through the
   interpreter: world/live/global_ui.rs, live_world's climb scenario).
+- In live_world, store a regular player's account (rights 0) with
+  `regular_player`, never by hand: it gives the name its own loopback
+  source address (127.0.0.2 on). Login's daily account limit per address
+  (`checkAccountLimit`, kept as the original has it) counts every regular
+  name an address logged in with that day, logged out or not, and the
+  world data allows 127.0.0.1 five; one world serves a whole full run, so
+  regular players all from 127.0.0.1 are refused (code 9) once a sixth
+  logs in. Do not raise the limit or the exception for the tests.
 
 ## Overview
 
