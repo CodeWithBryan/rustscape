@@ -969,7 +969,7 @@ impl tl::World for Ft<'_> {
         let object = self.object(door)?;
         let p = self.p.clone();
         let walked =
-            content::listener::ListenerHost::handle_autowalk_door(self.live, &p.0, &object);
+            content::listener::ListenerHost::handle_autowalk_door(self.live, &p.0, Some(&object));
         self.live.inner.drain(&p);
         walked.map_err(derr)
     }

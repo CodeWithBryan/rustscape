@@ -25337,7 +25337,8 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 /// (press with reward is the Continue that finishes).
 const QUEST_STEP_KINDS: [&str; 22] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon", "wait", "attack", "combine", "take", "input", "button", "pause", "seek",
+    "walk", "scenery", "useon", "wait", "attack", "combine", "take", "input", "button", "pause",
+    "seek",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
