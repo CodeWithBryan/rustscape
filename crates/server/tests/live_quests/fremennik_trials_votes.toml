@@ -329,6 +329,7 @@ scenery = [4148, 2667, 3683, 1]
 
 [[step]]
 walk = [2660, 3684]
+resend = true
 
 [[step]]
 holds = [[590, 1], [3690, 1]]
