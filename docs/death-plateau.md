@@ -85,6 +85,11 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 - Harold's tasks (`runTask(npc, delay)`) wait in `HaroldWorld` and run on their tick (`Live::harold_tasks`, each
   tick after Lost City's pulses). A new task on the same NPC replaces one still waiting, as the NPC pulse manager's
   `run` replaces its standard pulse; nothing else on Harold's pulse manager is modelled.
+- When the player a task talks to leaves (at logout, `Live::harold_forget`, or found gone when it is due), the task is
+  dropped. If it is part of the Blurberry Special's chain (Wow, Glow, NowThat, Sober), Harold walks again, as the
+  chain's last task would have made him: the original's NPC pulse outlives the player. The chain's chat, graphics and
+  lines are not sent. The dice game's stopped walking is left as it is, because the original restores it only from the
+  close button's callback, and logout's `close()` does not run that callback.
 - The dice game's roll pulses (`submitWorldPulse`) run each tick from the tick after they are submitted until done.
 - The dice game's button listener runs with the live world as its host (`live/buttons.rs`). Its open and close
   listeners are reached from the interface manager (`live/inner.rs`), which has no live host, so each is noted and
