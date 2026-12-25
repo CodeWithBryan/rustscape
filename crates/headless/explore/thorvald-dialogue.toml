@@ -1,0 +1,48 @@
+# Thorvald the Warrior in Rellekka (ThorvaldDialogue, docs/fremennik-trials.md), a councillor of The
+# Fremennik Trials (quest index 64): his trial is the fight with Koschei below his house
+# ("fremtrials:warrior-accepted"; the fight sets "fremtrials:thorvald-vote"); his link of Sigmund's
+# trade chain is the warrior's contract (3710) for the champion's token (3706).
+[[target]]
+npc = 1289
+label = "not started"
+reach = ["Leave me be, outerlander."]
+
+[[target]]
+npc = 1289
+label = "the trial"
+quests = [[64, 10]]
+reach = ["No thanks, I'm pretty sure that I can find someone else", "If you need to place your equipment into your bank"]
+
+[[target]]
+npc = 1289
+label = "accepted"
+quests = [[64, 10]]
+attributes = { "fremtrials:warrior-accepted" = true }
+reach = ["I will not offer my vote to anybody", "our town, while our warriors are out on a raiding party"]
+
+[[target]]
+npc = 1289
+label = "the vote given"
+quests = [[64, 10]]
+attributes = { "fremtrials:thorvald-vote" = true }
+reach = ["Absolutely! I watched the entire battle"]
+
+[[target]]
+npc = 1289
+label = "sigmund-steps 10"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 10 }
+reach = ["Okay, I'll see what I can do."]
+
+[[target]]
+npc = 1289
+label = "the token"
+quests = [[64, 10]]
+inventory = [[0, 3706, 1]]
+gains = [[3706, -1], [3710, 1]]
+
+[[target]]
+npc = 1289
+label = "complete"
+quests = [[64, 100]]
+reach = ["And greetings to you too."]
