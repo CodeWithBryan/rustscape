@@ -23,4 +23,4 @@ reach = ["Well come back when you do!", "No, thanks."]
 npc = 820
 label = "murder mystery"
 quests = [[93, 1]]
-reach = ["Uh... no, it's ok. Really.", "Uh...no, it's ok.", "And its unique fragrance makes it the number one choice"]
+reach = ["Uh... no, it's ok. Really.", "Uh...no, it's ok.", "And its unique fragrance makes it the number one"]

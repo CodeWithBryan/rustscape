@@ -11,14 +11,14 @@ reach = ["Leave me be, outerlander."]
 npc = 1289
 label = "the trial"
 quests = [[64, 10]]
-reach = ["No thanks, I'm pretty sure that I can find someone else", "If you need to place your equipment into your bank"]
+reach = ["No thanks, I'm pretty sure that I can find someone", "If you need to place your equipment into your bank"]
 
 [[target]]
 npc = 1289
 label = "accepted"
 quests = [[64, 10]]
 attributes = { "fremtrials:warrior-accepted" = true }
-reach = ["I will not offer my vote to anybody", "our town, while our warriors are out on a raiding party"]
+reach = ["I will not offer my vote to anybody", "our town, while our warriors are out on a raiding"]
 
 [[target]]
 npc = 1289

@@ -6,7 +6,7 @@
 [[target]]
 npc = 1283
 label = "not started"
-reach = ["I am sorry outerlander, I will not offer you hospitality"]
+reach = ["I am sorry outerlander, I will not offer you"]
 
 [[target]]
 npc = 1283
