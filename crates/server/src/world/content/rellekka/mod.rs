@@ -10,6 +10,7 @@ pub mod fremennik_trials;
 pub mod lalli_dialogue;
 pub mod manni_dialogue;
 pub mod olaf_the_bard;
+pub mod peer_the_seer_dialogue;
 pub mod poison_salesman;
 pub mod sailor_dialogue;
 pub mod seers_house;
