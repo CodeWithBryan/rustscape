@@ -1,4 +1,10 @@
 [[check]]
 name = "Reproduce original The Fremennik Trials: TFTInteractionListeners, SeersHouseListeners, SeerLockInterfaceListener, HunterTalismanListener, Draugen, KoscheiNPC and KoscheiSession, LonghallStageZone, CouncilWorkerFTDialogue and Manni's DrinkingPulse (fremennik-trials)"
 xtask = ["fremennik-trials-oracle", "--check"]
-always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
+inputs = [
+  "oracle/fremennik-trials/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/fremennik-trials/**",
+]
