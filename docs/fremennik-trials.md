@@ -184,7 +184,14 @@ what is not.
   `fremtrials:votesplayer` (the original's typo), so losing the fight gives Thorvald's vote without counting it;
   `getRandomLocation` shuffles unseeded; SeersHouseListeners' constructor fails (no listener installed) when
   either trapdoor is missing, reading the west first; the west door's "talk to the owner" falls through to its
-  other branches; `use:3723:4170` is registered twice and the later lambda answers; the talisman's "Dunno."
+  other branches; SeersHouseListeners registers `use:3723:4170` twice (the four-fifths bucket on the balance
+  chest, then the buckets on it), so InteractionListeners' duplicate check throws `IllegalStateException` part way
+  through its `defineListeners` and ClassScanner logs "Error loading content" and goes on: the doors, ladders,
+  trapdoors, searches, the mural, the tap and drain, the four-fifths bucket on the chest, the frozen key on the
+  mural and the first four buckets (3727 to 3724) on the chest stay registered, and everything after (the other
+  buckets and the jugs on the chest, the frozen table, bucket and jug mixing, the vase and its lid, the range and
+  the east door) never is, so Peer's house cannot be left by its east door and his vote cannot be earned, in the
+  original as live (the recording world and the live install keep the registry's checks); the talisman's "Dunno."
   direction is unreachable; `DrinkingPulse` fails on a null `lowAlcohol`; the sealed full vase's Remove-lid gives
   an empty vase; the Draugen's tick checks the player is active after attacking.
   Live differences, named: `walkingQueue.queue.clear()` (KoscheiType.transform) is the walking queue's `reset()`;
@@ -199,10 +206,11 @@ The journal's attribute reads go through `quests::Host::attribute_bool`, `attrib
 
 Everything in the quest's folder is ported. Outside it, the Rellekka gates (LonghallBouncer, the shop NPCs' own
 dialogues, `CouncilWorker`'s Talk-to dialogue for NPC 1287 outside the trials, and the rest listed in the PR body)
-are not. Every trial can be played live; the live scenario (below) plays five of the seven to their votes with
-real actions. Peer's house (its puzzle and riddle lock) and Sigmund's thirteen-link trade chain are not walked in a
-scenario (each chain link is walked by its explorer target, the house's handlers only by the corpus), so Brundt's
-finish with seven earned votes is not checked live end to end.
+are not. Six of the seven trials can be played live; the live scenario (below) plays five of them to their votes
+with real actions. Peer's cannot be finished, in the original as live: SeersHouseListeners throws part way through
+registering (the quirk above), so the house's east door and the later puzzle steps are never registered.
+Sigmund's thirteen-link trade chain is not walked in a scenario (each link is walked by its explorer target), so
+Brundt's finish with seven earned votes is not reachable by real actions and is not checked live.
 
 ## The corpora
 
@@ -295,7 +303,9 @@ finish with seven earned votes is not checked live end to end.
   the base constructor) and the riddle drawn from `ft_kotlin_random(0, 3)`.
 - Run `suite::fremennik_trials_listeners::` and `cargo xtask fremennik-trials-oracle --check` (JDK 11); preserve its
   504 cases and 3,219 operations. The bodies are over `trials_listeners::World`: a live change goes in
-  world/live/fremennik_trials.rs and keeps the quirks and named differences listed above. Keep SeersHouseListeners'
+  world/live/fremennik_trials.rs and keeps the quirks and named differences listed above. Keep the registry's
+  duplicate checks in the recording world (`W.registered`, native.rs `add_on`/`add_use`) and the live install's
+  ClassScanner catch (a class that throws is logged and the scan goes on; what it registered first stays). Keep SeersHouseListeners'
   trapdoor reads in the original's order (the west's `!!` fails before the east is read).
 - After a change to the listeners' live binding, run live_world `fremennik_trials_votes` (and `fremennik_trials`,
   `fremennik_trials_councillors`); the explorer targets above for a dialogue change (`peer-the-seer-dialogue`

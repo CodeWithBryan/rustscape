@@ -24,6 +24,9 @@ public final class W {
     public static final List<core.game.node.entity.npc.NPC> npcs = new ArrayList<>();
     /** The registered handlers by key ("on:<id>:<option>", "use:<used>:<with>"). */
     public static final Map<String, Object> handlers = new HashMap<>();
+    /** InteractionListeners' own keys ("<id>:<type>:<option>", "<used>:<with>:<type>") with the handler's label:
+     * its duplicate checks, which throw as the original's do (ClassScanner then logs the class and goes on). */
+    public static final Map<String, String> registered = new HashMap<>();
     /** The interface listener's handlers ("open", "close", "button"). */
     public static final Map<String, Object> iface = new HashMap<>();
     /** The submitted pulses, in order. */
@@ -60,6 +63,7 @@ public final class W {
         draws = 0;
         npcs.clear();
         handlers.clear();
+        registered.clear();
         iface.clear();
         pulses.clear();
         scripts.clear();

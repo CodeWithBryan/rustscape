@@ -1352,14 +1352,16 @@ impl Live {
             if !interfaces.contains(&class) {
                 continue;
             }
-            let err = |e: tl::Error| format!("{class}: {e:?}");
-            match class {
-                tl::HUNTER_CLASS => tl::define_hunter(&mut Registrar(self)).map_err(err)?,
-                tl::SEER_LOCK_CLASS => {
-                    sh::define_seer_lock(&mut Registrar(self)).map_err(err)?;
+            // ClassScanner runs each class's defineListeners in a try/catch
+            // that logs "Error loading content" and goes on: what the class
+            // registered before the throw stays (SeersHouseListeners throws
+            // at its second 3723-on-4170 use-with, docs/fremennik-trials.md).
+            let defined: tl::Result<()> = match class {
+                tl::HUNTER_CLASS => tl::define_hunter(&mut Registrar(self)),
+                tl::SEER_LOCK_CLASS => sh::define_seer_lock(&mut Registrar(self)).map(|()| {
                     self.round.fremennik_trials.lock_installed = true;
-                }
-                tl::SEERS_CLASS => {
+                }),
+                tl::SEERS_CLASS => (|| {
                     let mut scenery = |at: tl::Loc| -> tl::Result<Option<tl::Scen>> {
                         let walk = &mut self.walk;
                         let found = walk
@@ -1373,14 +1375,19 @@ impl Live {
                             [r.id, x, y, z]
                         }))
                     };
-                    let west = scenery(sh::WEST_TRAPDOOR_AT).map_err(err)?;
+                    let west = scenery(sh::WEST_TRAPDOOR_AT)?;
                     if west.is_none() {
-                        return Err(err(tl::Error::Null));
+                        return Err(tl::Error::Null);
                     }
-                    let east = scenery(sh::EAST_TRAPDOOR_AT).map_err(err)?;
-                    sh::define_seers_with(&mut Registrar(self), west, east).map_err(err)?;
-                }
-                _ => tl::define_tft(&mut Registrar(self)).map_err(err)?,
+                    let east = scenery(sh::EAST_TRAPDOOR_AT)?;
+                    sh::define_seers_with(&mut Registrar(self), west, east)
+                })(),
+                _ => tl::define_tft(&mut Registrar(self)),
+            };
+            if let Err(e) = defined {
+                let simple = class.rsplit('.').next().unwrap_or(class);
+                self.inner
+                    .log_line(format!("Error loading content: {simple}, {e:?}"));
             }
         }
         if initializable.contains(&tl::STAGE_ZONE_CLASS) {

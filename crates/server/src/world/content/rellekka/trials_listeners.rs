@@ -37,6 +37,9 @@ pub enum Error {
     InvalidItem,
     /// NoSuchElementException("Collection is empty.").
     NoSuchElement,
+    /// An IllegalStateException with its message (InteractionListeners'
+    /// duplicate checks, in the recording world).
+    IllegalState(String),
     Binding(String),
 }
 pub type Result<T> = std::result::Result<T, Error>;

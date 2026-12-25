@@ -36,6 +36,9 @@ struct World<'a> {
     equipment: Vec<(i32, i32)>,
     npcs: Vec<Npc>,
     handlers: HashMap<String, Lambda>,
+    /// InteractionListeners' own keys with the handler's label (its
+    /// duplicate checks: the adapter's `W.registered`).
+    registered: HashMap<String, String>,
     iface: HashMap<String, IfaceLambda>,
     pulses: Vec<Pulse<E>>,
     scripts: Vec<Concert>,
@@ -121,6 +124,7 @@ impl<'a> World<'a> {
             equipment: stacks(&p["equipment"]),
             npcs,
             handlers: HashMap::new(),
+            registered: HashMap::new(),
             iface: HashMap::new(),
             pulses: Vec::new(),
             scripts: Vec::new(),
@@ -191,6 +195,35 @@ impl<'a> World<'a> {
     }
 }
 
+impl World<'_> {
+    fn add_on(&mut self, id: i32, ty: tl::Type, opt: &str, lambda: Lambda) -> Result<()> {
+        let key = format!("{id}:{}:{}", ty.name(), opt.to_lowercase());
+        if let Some(existing) = self.registered.get(&key) {
+            return Err(Error::IllegalState(format!(
+                "{opt} for {id} with type {} already defined! Existing use: [class {existing}]",
+                ty.name()
+            )));
+        }
+        self.registered.insert(key, lambda.label());
+        self.handlers
+            .insert(format!("on:{id}:{}", opt.to_lowercase()), lambda);
+        Ok(())
+    }
+    fn add_use(&mut self, used: i32, with: i32, ty: tl::Type, lambda: Lambda) -> Result<()> {
+        let key = format!("{used}:{with}:{}", ty.name());
+        let alt = format!("{with}:{used}:{}", ty.name());
+        if let Some(existing) = self.registered.get(&key).or(self.registered.get(&alt)) {
+            return Err(Error::IllegalState(format!(
+                "Usewith using {used} with {with} for type {} already in use: [class {existing}",
+                ty.name()
+            )));
+        }
+        self.registered.insert(key, lambda.label());
+        self.handlers.insert(format!("use:{used}:{with}"), lambda);
+        Ok(())
+    }
+}
+
 impl tl::Listen for World<'_> {
     fn listen(&mut self, _: &'static str, r: Registration) -> Result<()> {
         match r {
@@ -201,10 +234,9 @@ impl tl::Listen for World<'_> {
                 lambda,
             } => {
                 self.emit(json!(["on", ids, ty.name(), options, lambda.label()]));
-                for id in &ids {
+                for &id in &ids {
                     for o in options {
-                        self.handlers
-                            .insert(format!("on:{id}:{}", o.to_lowercase()), lambda);
+                        self.add_on(id, ty, o, lambda)?;
                     }
                 }
             }
@@ -215,9 +247,9 @@ impl tl::Listen for World<'_> {
                 lambda,
             } => {
                 self.emit(json!(["onUseWith", ty.name(), used, with, lambda.label()]));
-                for u in &used {
-                    for w in &with {
-                        self.handlers.insert(format!("use:{u}:{w}"), lambda);
+                for &u in &used {
+                    for &w in &with {
+                        self.add_use(u, w, ty, lambda)?;
                     }
                 }
             }
@@ -768,6 +800,7 @@ fn failure(e: Error) -> Value {
         Error::InvalidItem =>
             "java.lang.IllegalStateException: Invalid value passed for item".into(),
         Error::NoSuchElement => "java.util.NoSuchElementException: Collection is empty.".into(),
+        Error::IllegalState(m) => format!("java.lang.IllegalStateException: {m}"),
         Error::Binding(s) => panic!("binding error in a replay: {s}"),
     })
 }
