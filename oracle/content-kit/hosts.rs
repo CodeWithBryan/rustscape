@@ -2375,6 +2375,7 @@ pub fn call_attribute(model: &mut Model, key: &str) -> Result<J> {
 
 /// The `pulse` action: one `pulse()` of the case's `i`-th pulse the
 /// Pulser was given ("none" when there is none).
+#[allow(dead_code)] // only the listener replay (listener.rs's "pulse") calls it
 pub fn run_kept_pulse(model: &mut Model, i: usize) -> Result<J> {
     let Some(pulse) = kept(model, |k| k.pulses.get(i).cloned()) else {
         return Ok(json!("none"));

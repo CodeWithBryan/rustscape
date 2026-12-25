@@ -25748,11 +25748,12 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
     let steps = spec["step"].as_array().unwrap();
     // The texts at the start of the previous step: a `wait` also finds a
     // line said while the step before it (a walk, a goto) was still waiting.
-    let (mut previous_texts, mut wait_from) = (one.texts.len(), one.texts.len());
+    let mut previous_texts = one.texts.len();
     for (i, step) in steps.iter().enumerate() {
         let step = step.as_table().unwrap();
         let what = format!("{name} step {i}");
-        (wait_from, previous_texts) = (previous_texts, one.texts.len());
+        let wait_from = previous_texts;
+        previous_texts = one.texts.len();
         if let Some(lines) = step.get("journal").and_then(|v| v.as_array()) {
             let from = one.texts.len();
             one.send(button(274, row.button)).await;
