@@ -60,6 +60,10 @@ pub struct ActivityWorld {
     /// `player.logoutListeners["cutscene"]`: the cutscene whose listener
     /// it is, by player.
     pub cutscene_logout: HashMap<Node, cutscene::Cutscene<Live>>,
+    /// The usernames of players whose "cutscene" logout listener ran: the
+    /// end pulse it submits runs on after the player left the world, and
+    /// its `clearNPCs` and log lines read the Player object's username.
+    pub cutscene_gone: HashMap<Node, String>,
     /// NPCs `new NPC(id)` made for a cutscene's `addNPC` and not yet
     /// initialised: `setLocation` sets their location field.
     pub cutscene_npcs: std::collections::HashSet<Node>,
@@ -895,6 +899,13 @@ impl act::Host for Live {
             .players
             .get(&entity.node)
             .map(|slot| slot.name.clone())
+            .or_else(|| {
+                self.round
+                    .activities
+                    .cutscene_gone
+                    .get(&entity.node)
+                    .cloned()
+            })
             .ok_or_else(|| Error::Binding("an NPC's username".into()))
     }
     fn set_location(&mut self, entity: &NodeHandle, l: &Location) -> Result<()> {
@@ -1106,6 +1117,14 @@ impl act::Host for Live {
         })
     }
     fn restore_tabs(&mut self, player: &NodeHandle) -> Result<()> {
+        // A Cutscene's end pulse runs on after its player logged out (the
+        // "cutscene" logout listener calls end()): the JVM restores the
+        // tabs of a Player object whose session is closed, which sends
+        // nothing and is never saved, so a player gone from the world is
+        // a no-op here.
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
         self.act_ui(player, crate::world::interfaces::restore_tabs)
     }
     fn open_default_tabs(&mut self, player: &NodeHandle) -> Result<()> {
@@ -1126,6 +1145,10 @@ impl act::Host for Live {
         self.act_ui(player, crate::world::interfaces::close_overlay)
     }
     fn minimap_state(&mut self, player: &NodeHandle, state: i32) -> Result<()> {
+        // A closed session's packet goes nowhere (as restore_tabs).
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
         let frame = crate::world::dynamic_scene::minimap_state(state);
         self.inner.queue_native(&P(player.clone()), frame);
         Ok(())
@@ -1234,6 +1257,11 @@ impl act::Host for Live {
         .map_err(bind)
     }
     fn anti_macro_unpause(&mut self, player: &NodeHandle) -> Result<()> {
+        // A logged-out player's timers went with the save (the end pulse's
+        // stop() after the logout listener, as restore_tabs).
+        if !self.inner.players.contains_key(&player.node) {
+            return Ok(());
+        }
         self.with_timers(&P(player.clone()), |natives, manager| {
             crate::timers::content::antimacro::unpause(natives, manager)
         })
@@ -1443,6 +1471,10 @@ impl Live {
         let Some(c) = self.round.activities.cutscene_logout.remove(&p.node()) else {
             return Ok(());
         };
+        if let Some(slot) = self.inner.players.get(&p.node()) {
+            let name = slot.name.clone();
+            self.round.activities.cutscene_gone.insert(p.node(), name);
+        }
         cutscene::logout_listener(self, &c, &p.0).map_err(|e| format!("{e:?}"))
     }
 

@@ -111,7 +111,13 @@ quests' cutscenes, ...) are not ported; they are [`plugin::Content`] and
   ("There's some bad nasty code in  end actions!") and printing it. The
   death hook ends the player's cutscene (with the fade) or unhooks itself;
   the logout listener moves the player to the exit location and ends the
-  player's current cutscene.
+  player's current cutscene. That end pulse runs on after the player left
+  the world, as the JVM's runs on a Player object whose session is closed:
+  the live binding keeps the player's username for its log lines and
+  `clearNPCs`, and makes the tab restore, the AntiMacro unpause and the
+  minimap packet no-ops for a player no longer in the world (they send
+  nothing and nothing saves them); the dialogue explorer's
+  `edmond-dialogue` stage 6 target, which logs out mid-cutscene, checks it.
 - Pulses are native `pulses::Pulse` handles. `Pulses` maps each activity
   pulse object to its body (`Body`: StartPulse, EndPulse, the timed update,
   the ending pulses); a host's `pulses::Context::pulse` and `stop` call
