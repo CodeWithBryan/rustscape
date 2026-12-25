@@ -16,4 +16,5 @@ pub mod mourner_ardougne_wall_dialogue;
 pub mod mourner_edmond_house_dialogue;
 pub mod pc;
 pub mod plague_city;
+pub mod plague_city_listeners;
 pub mod ted_rehnison_dialogue;

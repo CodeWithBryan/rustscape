@@ -124,6 +124,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Plague City: Ted Rehnison (`TedRehnisonDialogue`) | `world/content/ardougne/ted_rehnison_dialogue.rs` | [plague-city.md](plague-city.md) | `ted-rehnison-dialogue` | 202 | `suite::content_dialogues::ardougne::ted_rehnison_dialogue` |
 | Plague City: the mourner by the Ardougne wall (`MournerArdougneWallDialogue`) | `world/content/ardougne/mourner_ardougne_wall_dialogue.rs` | [plague-city.md](plague-city.md) | `mourner-ardougne-wall-dialogue` | 236 | `suite::content_dialogues::ardougne::mourner_ardougne_wall_dialogue` |
 | Plague City: the mourner at Edmond's house (`MournerEdmondHouseDialogue`) | `world/content/ardougne/mourner_edmond_house_dialogue.rs` | [plague-city.md](plague-city.md) | `mourner-edmond-house-dialogue` | 506 | `suite::content_dialogues::ardougne::mourner_edmond_house_dialogue` |
+| Plague City: the listeners, the kidnap mourners, the grill cutscene, Sarah's box and the mourner HQ doors (`PlagueCityListeners`, `MournerKidnapDialogue`, `UndergroundCutscene`, `SarahsBox`, `MournerHQDoors`) | `world/content/ardougne/plague_city_listeners.rs`, `world/live/plague_city.rs` | [plague-city.md](plague-city.md) | `plague-city` | 292 | `suite::plague_city_listeners` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).
