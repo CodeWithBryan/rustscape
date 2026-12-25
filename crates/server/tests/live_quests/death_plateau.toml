@@ -1,17 +1,26 @@
-# Death Plateau (docs/death-plateau.md) in the live world, as far as the port goes, part one: a
-# fresh character asks Denulth in Burthorpe for a quest (stage 5), hears from Eohric upstairs in
-# the castle that Harold was on guard (10), is turned away by Harold at the Toad and Chicken (11),
-# is told by Eohric to buy him a drink (12) and gives Harold an Asgarnian Ale. Harold drinking it
-# (runTask) is refused by name; it, the dice game and the IOU, the stone mechanism, Saba and the
-# secret way are not ported, so the quest goes on in death_plateau_boots.toml from a stage-20
-# save. The expected lines are the oracle corpora's (fixtures/<topic>-dialogue), cut at the first
-# 30 characters so the live line wrap matches.
+# Death Plateau (docs/death-plateau.md) in the live world, walked end to end with real actions: a
+# fresh character asks Denulth in Burthorpe for a quest (stage 5), hears from Eohric that Harold was
+# on guard (10), is turned away by Harold (11), is told by Eohric to buy him a drink (12), gives
+# Harold an Asgarnian Ale (13: his task's line), a Blurberry Special (14: his drunk tasks), and
+# bets 250 coins at dice (interface 99) for the IOU (15), reads it (16: the combination), lays the
+# five stone balls on the stone mechanism (19), asks Saba (20), is let in by Tenzing (his door),
+# gets his climbing boots (21), Dunstan's condition (22), Denulth's certificate (23), the spiked
+# boots (24), the map (25), walks the secret way (26) and gets the reward from Denulth: the steel
+# claws, 1 quest point and 3,000 Attack experience. The character starts with the ale, the
+# Blurberry Special, 300 coins, an iron bar, ten loaves of bread and ten trout (no shop or cooking
+# is part of the scenario) and ends with 250 coins (Harold paid out his 200), the certificate
+# (Dunstan never takes it) and the claws. The dice and Harold's line after them are drawn: the
+# steps accept each outcome. The expected lines are the oracle corpora's, cut at the first 30
+# characters so the live line wrap matches.
 quest = "DEATH_PLATEAU"
 npc = 1060
 at = [2898, 3529, 0]
 character = "deathplateau"
-inventory = [[0, 1905, 1]]
-items = 0
+inventory = [[0, 1905, 1], [1, 2064, 1], [2, 995, 300], [3, 2351, 1], [4, 2309, 1], [5, 2309, 1],
+    [6, 2309, 1], [7, 2309, 1], [8, 2309, 1], [9, 2309, 1], [10, 2309, 1], [11, 2309, 1],
+    [12, 2309, 1], [13, 2309, 1], [14, 333, 1], [15, 333, 1], [16, 333, 1], [17, 333, 1],
+    [18, 333, 1], [19, 333, 1], [20, 333, 1], [21, 333, 1], [22, 333, 1], [23, 333, 1]]
+holds = [[995, 250], [3114, 1], [3097, 1]]
 
 [[step]]
 press = "talk"
@@ -291,6 +300,810 @@ press = "next"
 expect = "You give Harold an Asgarnian A"
 chatbox = 241
 
-# Harold drinking the ale is refused by name (runTask): the Continue closes the chatbox.
+# Harold drinks the ale: the Continue closes the chatbox (stage 13), and 5 ticks on his line.
 [[step]]
 press = "end"
+
+[[step]]
+wait = "Arrh. That hit the spot!"
+chatbox = 241
+
+[[step]]
+stage = 13
+
+[[step]]
+press = "end"
+
+# A Blurberry Special: Harold drinks it (stage 14), "Wow!", the glow, his drunk line, then he walks again
+# and the chatbox closes.
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Where were you when you last h"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can I buy you a drink?"
+expect = "Can I buy you a drink?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sounds good! I normally drink "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I really fancy one of those Bl"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You give Harold a Blurberry Sp"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 14
+
+[[step]]
+wait = "Now THAT hit the spot!"
+chatbox = 241
+
+[[step]]
+closes = true
+
+# The wager: 250 coins, more than the 200 Harold holds. The dice game (99) rolls; the roll button (10) shows
+# the outcome (drawn), the close button (12) closes it and resumes the talk on one of four drunk lines (drawn);
+# drunk, he always pays: what he has, then the IOU (stage 15).
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "'Ello matey!'"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Where were you when you last h"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Would you like to gamble?"
+expect = "Would you like to gamble?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Shure!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Place your betsh pleashe!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "*giggle*!"
+chatbox = 241
+
+[[step]]
+press = "prompt"
+
+[[step]]
+input = 250
+expect = "Right...er...here goes..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Harold rolls..."
+chatbox = 99
+
+[[step]]
+button = [99, 10]
+expect = ["You win!", "You lose!"]
+chatbox = 99
+
+[[step]]
+button = [99, 12]
+expect = ["Shixteen! How am I shupposhed ", "I didn't know you could ushe f", "*hic*", "I sheemed to have rolled a one"]
+
+[[step]]
+press = "next"
+expect = "Harold is so drunk he can hard"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = " Um...not enough money."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Heresh shome of it."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Harold has given you some of y"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I owe you the resht!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Harold has given you an IOU sc"
+chatbox = 241
+
+[[step]]
+stage = 15
+
+[[step]]
+press = "end"
+
+# The IOU read (slot 0): the combination on its back (stage 16), then the scroll (222).
+[[step]]
+click = [3103, 0]
+expect = "The IOU says that Harold owes "
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wait just a minute!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The IOU is written on the back"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You have found the combination"
+chatbox = 241
+
+[[step]]
+stage = 16
+
+[[step]]
+press = "next"
+expect = "Red is North of Blue. Yellow i"
+chatbox = 222
+
+[[step]]
+close = true
+
+# The stone balls from the equipment room's floor (taken into slots 1 and 24 to 27), each on its plate:
+# the order the combination gives unlocks the equipment room door (stage 19).
+[[step]]
+goto = [2892, 3563, 0]
+
+[[step]]
+take = [3109, 2893, 3565]
+
+[[step]]
+take = [3110, 2893, 3564]
+
+[[step]]
+take = [3111, 2893, 3561]
+
+[[step]]
+take = [3112, 2893, 3563]
+
+[[step]]
+take = [3113, 2893, 3562]
+
+[[step]]
+use = [3109, 1, 3677, 2894, 3563]
+holds = [[3102, 1], [995, 250], [2351, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [3110, 1], [3111, 1], [3112, 1], [3113, 1]]
+
+[[step]]
+use = [3110, 24, 3676, 2894, 3562]
+holds = [[3102, 1], [995, 250], [2351, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [3111, 1], [3112, 1], [3113, 1]]
+
+[[step]]
+use = [3111, 25, 3676, 2895, 3562]
+holds = [[3102, 1], [995, 250], [2351, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [3112, 1], [3113, 1]]
+
+[[step]]
+use = [3112, 26, 3677, 2895, 3563]
+holds = [[3102, 1], [995, 250], [2351, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [2309, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [333, 1], [3113, 1]]
+
+[[step]]
+use = [3113, 27, 3676, 2895, 3564]
+message = "The equipment room door has unlocked."
+
+[[step]]
+stage = 19
+
+# Saba in his cave: the Sherpa named (stage 20).
+[[step]]
+goto = [2270, 4757, 0]
+npc = 1070
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What?!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm looking for the guard that"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Do you know of another way up Death Plateau?"
+expect = "Do you know of another way up "
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why would I want to go up ther"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It used to be just humans tram"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I just want to be left in peac"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah... I might be able to help "
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How?!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm trying to help the...er..."
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Hmph."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let me see..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've only been up Death Platea"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Before the trolls came there u"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Where does this Sherpa live?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't know but it can't be f"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+# Tenzing's door (3745): the knock, "No milk today!", let in.
+[[step]]
+goto = [2824, 3555, 0]
+npc = 1071
+
+[[step]]
+scenery = [3745, 2823, 3555, 1]
+expect = "You knock on the door."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "No milk today! Thank you!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm not the milkman, I need yo"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh...OK. You'd better come in "
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello. How can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm helping the Imperial Guard"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Ah...Saba is still alive and k"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeh, he seemed very bitter."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's Saba alright!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I do know of a secret way up t"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'd be happy to show you it if"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Name it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't get into town much and"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Anything else?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes. My climbing boots need to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "OK, I'll get those for you."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "OK, I'll get those for you."
+expect = "OK, I'll get those for you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you traveller!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Tenzing has given you his Clim"
+chatbox = 241
+
+[[step]]
+stage = 21
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2919, 3577, 0]
+npc = 1082
+
+[[step]]
+press = "talk"
+expect = "Hi!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi! How can I help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Tenzing has asked me to bring "
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "He does, does he? Well I won't"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "This is really important!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How so?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, I need the Sherpa to sho"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "Hmm. That's different!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Tell you what, I'll make them "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "*sigh* What's the condition?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My son has just turned 16 and "
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "That won't be a problem as I'm"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Excellent! You'll need to brin"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 22
+
+[[step]]
+goto = [2898, 3529, 0]
+npc = 1060
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello citizen, have you found "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes there is another way up De"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We are saved!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There's one thing..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "And what is that citizen?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There is a Sherpa who will onl"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "Hmm...this is very irregular."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Will you not do this?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have heard of Dunstan's son,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Denulth has given you a certif"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This certificate proves that w"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thank you Denulth, I shall be "
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 23
+
+[[step]]
+goto = [2919, 3577, 0]
+npc = 1082
+
+[[step]]
+press = "talk"
+expect = "Hi!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Have you managed to get my son"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You give Dunstan the certifica"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Thank you!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now to keep my end of the barg"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You give Dunstan an Iron bar a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Dunstan has given you the spik"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thank you!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No problem."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 24
+
+[[step]]
+goto = [2821, 3554, 0]
+npc = 1071
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Have you brought me the items "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You give Tenzing the Spiked bo"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You give Tenzing the loaves of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thank you very much traveller."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You said you would show me the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes, of course! I drew up a ma"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Tenzing has given you a map of"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "I don't think the Trolls have "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "OK thanks but I think I'd bett"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You are wise for one so young."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 25
+
+# The secret way: the path on Tenzing's map walked to its end (SecretWayLocation, stage 26).
+[[step]]
+goto = [2866, 3608, 0]
+
+[[step]]
+walk = [2866, 3609]
+
+[[step]]
+wait = "I think this is far enough, I "
+chatbox = 243
+
+[[step]]
+stage = 26
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2898, 3529, 0]
+npc = 1060
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello citizen, have you found "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes! There is a path that runs"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "You give Denulth the map of th"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Excellent, this looks perfect."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Have you managed to open the e"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes! The door is open and here"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give Denulth the combinati"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well done citizen! We will rew"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I shall present you with some "
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You are now an honourary membe"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "3,000 Attack XP", "Some Steel Claws", "Ability to make Claws"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
