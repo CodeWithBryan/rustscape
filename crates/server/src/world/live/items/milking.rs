@@ -293,6 +293,20 @@ impl Live {
                 self.par_wig_dye(player)
                     .map_err(|e| Error::Binding(format!("WigDyePlugin: {e:?}"))),
             ),
+            // CrandorMapPlugin.handle and DSMagicDoorPlugin.handle
+            // (super::dragon_slayer): the used item's id.
+            h @ (super::dragon_slayer::MAP_HANDLER | super::dragon_slayer::DOOR_HANDLER) => {
+                let Node::Item(used) = &event.used else {
+                    return Some(Err(Error::Binding(
+                        "a Dragon Slayer handler used with a non-item".into(),
+                    )));
+                };
+                let used = used.read().id();
+                Some(
+                    self.ds_use(h, player, used)
+                        .map_err(|e| Error::Binding(format!("{e:?}"))),
+                )
+            }
             // KalphiteEntranceHandler's rope (super::dungeon_entrances).
             super::dungeon_entrances::ROPE_HANDLER => Some(
                 self.kalphite_rope_use(player, event)

@@ -31,9 +31,11 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # (talk, next, pick with `option`; `expect`,
                              # `chatbox` and optional `lines`), or "end": the
                              # Continue that closes the chatbox, nothing said;
+                             # or "wait": sends nothing, waits for `expect` (a
+                             # dialogue a pulse opens, as a cutscene's);
+                             # or "prompt": the Continue that opens an input
+                             # prompt (a client script, nothing said);
                              # optional `holds`: the exact stacks after the step
-                             # "prompt": the Continue that opens an input prompt
-                             # (a client script, nothing said)
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
 stage = 10                   # the quest's tab config at this stage (its varp)
@@ -53,6 +55,8 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # `holds` (as for press): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
                              # second, Wear or Wield; 3: its third); waits as use does
+combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
+                             # the dialogue it opens (`expect`, `chatbox`); optional `holds`
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
 chatbox = 210
@@ -69,7 +73,8 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),
                              # `sees` (an NPC type in view) and `adds` (a scenery id added
                              # in a chunk update) and a dialogue it opens (`expect`
-                             # with `chatbox`); at least one; optional `holds`
+                             # with `chatbox`); at least one (or `holds` alone);
+                             # optional `holds`
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
                              # the id in the inventory
 input = 250                  # an input prompt's number: waits for the dialogue

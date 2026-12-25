@@ -123,6 +123,7 @@ pub struct Round {
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// The activity and cutscene framework (super::activities).
     pub activities: super::activities::ActivityWorld,
+    pub ds_cutscene: super::ds_cutscene::DsCutsceneWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
@@ -171,6 +172,8 @@ pub struct Round {
     pub garden: super::items::sorceress_garden::GardenWorld,
     /// Prince Ali Rescue's content (super::items::prince_ali_rescue).
     pub prince_ali: super::items::prince_ali_rescue::RescueWorld,
+    /// Dragon Slayer's content (super::items::dragon_slayer).
+    pub dragon_slayer: super::items::dragon_slayer::DsWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).

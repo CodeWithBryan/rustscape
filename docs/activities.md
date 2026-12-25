@@ -33,12 +33,15 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   pulses dispatch by identity through activities::Pulses. Content
   activities and cutscenes are Content/Script implementations;
   `Content::end` is overridable (FluffyCutscene's `end()` calls
-  `plugin::end_base` first, as `super.end()`). The framework is installed in
-  `--world` for FluffyCutscene and, through the Kotlin Cutscene utility,
-  Plague City's UndergroundCutscene (world/live/activities.rs): changes to
-  it also run the `fluffy-cutscene` suite and oracle, the live_world
-  `wolfwhistleplay` scenario and docs/plague-city.md's checks (the
-  `plague_city` scenario).
+  `plugin::end_base` first, as `super.end()`), and so is
+  `Content::start_pulse` (`getStartPulse()`: `None` is the framework's
+  StartPulse; DragonSlayerCutscene's returns its own). The framework is
+  installed in `--world` for FluffyCutscene, DragonSlayerCutscene
+  (world/live/activities.rs, world/live/ds_cutscene.rs) and, through the
+  Kotlin Cutscene utility, Plague City's UndergroundCutscene: changes to it
+  also run the `fluffy-cutscene` and `dragon-slayer-cutscene` suites and
+  oracles, the live_world `wolfwhistleplay` and `dragon_slayer` scenarios
+  and docs/plague-city.md's checks (the `plague_city` scenario).
 
 ## Overview
 
@@ -205,9 +208,12 @@ NPC map's growth threshold, the death hook's unhook); all fourteen fail it
 
 ## Not ported or not joined
 
-- The framework is installed in `rs09-server --world` for one content
-  activity, `FluffyCutscene` (Wolf Whistle, docs/wolf-whistle.md), registered
-  by the training room's `newInstance` (`Live::register_fluffy`). The live
+- The framework is installed in `rs09-server --world` for two content
+  activities: `FluffyCutscene` (Wolf Whistle, docs/wolf-whistle.md), registered
+  by the training room's `newInstance` (`Live::register_fluffy`), and
+  `DragonSlayerCutscene` (the voyage to Crandor, docs/dragon-slayer.md),
+  registered by DragonSlayer's `definePlugins` (`Live::register_dragon_slayer_cutscene`,
+  world/live/ds_cutscene.rs, which also runs its pulses and DSNedDialogue). The live
   host (`world/live/activities.rs`) implements `activities::Host`:
   `create_instance` is `dynamic_region::create` on the live scene (the
   template's NPCs read before the build and copied with

@@ -844,6 +844,11 @@ impl cp::Host for Live {
         if let Some(answer) = self.pc_squire_attackable(victim, attacker) {
             return answer.map_err(Error::Binding);
         }
+        // WormbrainNPC.isAttackable and ElvargNPC.isAttackable
+        // (super::super::items::dragon_slayer).
+        if let Some(answer) = self.ds_npc_attackable(victim, attacker, style, message) {
+            return answer.map_err(|e| Error::Binding(format!("{e:?}")));
+        }
         // AnimatedArmour.isAttackable (super::super::items::warriors_guild).
         if self.wg_is_armour(victim) {
             return self
