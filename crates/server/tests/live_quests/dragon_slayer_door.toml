@@ -30,3 +30,6 @@ holds = [[1907, 1]]
 [[step]]
 use = [1907, 3, 25115, 3050, 9839]
 message = "The door opens..."
+
+[[step]]
+stage = 20
