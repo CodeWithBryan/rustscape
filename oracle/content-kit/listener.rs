@@ -41,6 +41,8 @@ struct Registered {
     /// The listener instances made so far (`define`): a lambda that
     /// captures `this` is a new function object for each.
     instances: usize,
+    /// The InterfaceListener classes defined in the case (`iface` define).
+    interfaces: Vec<String>,
 }
 
 thread_local! {
@@ -289,9 +291,9 @@ impl ListenerHost for Model {
             .ok_or(rs09_server::world::dialogue::Error::Null)?;
         interpreter.open(self, key, args)
     }
-    fn handle_autowalk_door(&mut self, _: &NodeHandle, door: &usize) -> Result<bool> {
+    fn handle_autowalk_door(&mut self, _: &NodeHandle, door: Option<&usize>) -> Result<bool> {
         // The listener stand-in ContentAPIDoors.kt: recorded with the
-        // player's and the scenery's oids, answering true.
+        // player's and the scenery's oids (null for none), answering true.
         self.emit("handleAutowalkDoor", vec![json!(0), json!(door)])?;
         Ok(true)
     }
@@ -302,6 +304,77 @@ impl ListenerHost for Model {
         let component = self.new_component(id);
         self.emit("openInterface", vec![json!(0), json!(component)])
     }
+    fn player_location(&mut self, player: &NodeHandle) -> Result<Option<[i32; 3]>> {
+        // The kit Player's getLocation (recorded "location").
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?;
+        Ok(at.map(|(x, y, z)| [x, y, z]))
+    }
+    fn get_scenery(&mut self, [x, y, z]: [i32; 3]) -> Result<Option<usize>> {
+        // The listener stand-in ContentAPIScenery.kt: recorded with the
+        // coordinates, answering the case world's scenery node there.
+        self.emit("getScenery", vec![json!(x), json!(y), json!(z)])?;
+        let count = self.source["scenery"].as_array().map_or(0, Vec::len);
+        Ok((0..count).find(|&i| scenery_entry(self, i)[1..] == [x, y, z]))
+    }
+    fn ground_create(
+        &mut self,
+        owner: Option<&NodeHandle>,
+        item: &usize,
+        [x, y, z]: [i32; 3],
+    ) -> Result<()> {
+        // The quest kit's GroundItemManager.create: "groundCreate" with the
+        // item's id and amount, the location and the owner's oid.
+        let id = self.item_id(item)?;
+        let amount = self.item_amount(item)?;
+        let who = owner.map_or(J::Null, |_| json!(0));
+        self.emit(
+            "groundCreate",
+            vec![json!(id), json!(amount), json!([x, y, z]), who],
+        )
+    }
+    fn ground_item_exists(
+        &mut self,
+        id: i32,
+        at: [i32; 3],
+        player: Option<&NodeHandle>,
+    ) -> Result<bool> {
+        let found = rs09_server::world::content::lumbridge::tutors::Host::ground_item(
+            self,
+            id,
+            &(at[0], at[1], at[2]),
+            player,
+        )?;
+        Ok(found.is_some())
+    }
+    fn run_item_listener(
+        &mut self,
+        id: i32,
+        option: &str,
+        player: &NodeHandle,
+        item: &usize,
+    ) -> Result<bool> {
+        // The listener stand-in InteractionListeners.run: recorded
+        // "listen.run" (id, ITEM, option), then the lambda `interact`'s
+        // lookup finds, invoked with the item node; false when none.
+        let kind = content::listener::ITEM;
+        self.emit("listen.run", vec![json!(id), json!(kind), json!(option)])?;
+        let Some(handler) = find_on(kind, id, option) else {
+            return Ok(false);
+        };
+        (handler.run)(self, player, &Node::Item(*item))?;
+        Ok(true)
+    }
+}
+
+/// `get(id, type, option) ?: get(option, type)` over the case's handlers.
+fn find_on(kind: i32, id: i32, option: &str) -> Option<On<Model>> {
+    let option = lower(option);
+    REGISTERED.with(|r| {
+        let r = r.borrow();
+        r.on.get(&format!("{id}:{kind}:{option}"))
+            .or_else(|| r.on.get(&format!("{kind}:{option}")))
+            .copied()
+    })
 }
 
 /// The case world's "scenery" entry `i`: [id, x, y, z].
@@ -342,14 +415,7 @@ fn define(model: &mut Model, a: &J) -> Result<J> {
 /// The handler `get(id, type, option) ?: get(option, type)` finds, invoked.
 fn interact(model: &mut Model, a: &J) -> Result<J> {
     let (kind, id) = (int(a, "type"), int(a, "id"));
-    let option = lower(a["option"].as_str().unwrap());
-    let found = REGISTERED.with(|r| {
-        let r = r.borrow();
-        r.on.get(&format!("{id}:{kind}:{option}"))
-            .or_else(|| r.on.get(&format!("{kind}:{option}")))
-            .copied()
-    });
-    let Some(handler) = found else {
+    let Some(handler) = find_on(kind, id, a["option"].as_str().unwrap()) else {
         return Ok(json!("none"));
     };
     let (player, target) = (model.node.clone(), node(model, &a["node"]));
@@ -419,6 +485,73 @@ fn dest(model: &mut Model, a: &J) -> Result<J> {
     Ok(json!((handler.run)(model, &player, &target)?))
 }
 
+/// `mapArea` (class, call): a new instance of the MapArea class, then
+/// `defineAreaBorders()` (answering each border's corners), `areaEnter(node)`
+/// or `areaLeave(node, logout)`.
+fn map_area(model: &mut Model, a: &J) -> Result<J> {
+    let class = a["class"].as_str().unwrap();
+    let area = content::listener::map_area::<Model>(class)
+        .unwrap_or_else(|| panic!("no native port of the MapArea {class}"));
+    let call = a["call"].as_str().unwrap();
+    if call == "borders" {
+        return Ok(json!((area.borders)()));
+    }
+    let player = match node(model, &a["node"]) {
+        Node::Player(p) => Some(p),
+        Node::Npc(_) => None,
+        _ => panic!("mapArea of a node that is not an entity"),
+    };
+    match call {
+        "enter" => (area.enter)(model, player.as_ref())?,
+        "leave" => (area.leave)(model, player.as_ref(), a["logout"] == J::Bool(true))?,
+        other => panic!("mapArea call {other}"),
+    }
+    Ok(J::Null)
+}
+
+/// `iface`: an InterfaceListener's `defineInterfaceListeners()`, or
+/// InterfaceListeners' runOpen, runClose or run on a new Component (its id
+/// read once by the lookup, again by run's second lookup) for the listener
+/// defined in the case.
+fn iface(model: &mut Model, a: &J) -> Result<J> {
+    let call = a["call"].as_str().unwrap();
+    if call == "define" {
+        let class = a["class"].as_str().unwrap().to_owned();
+        content::listener::interface_listener::<Model>(&class)
+            .unwrap_or_else(|| panic!("no native port of the InterfaceListener {class}"));
+        REGISTERED.with(|r| r.borrow_mut().interfaces.push(class));
+        return Ok(J::Null);
+    }
+    let id = int(a, "component");
+    let listener = REGISTERED
+        .with(|r| r.borrow().interfaces.clone())
+        .into_iter()
+        .filter_map(|c| content::listener::interface_listener::<Model>(&c))
+        .find(|l| l.component == id)
+        .unwrap_or_else(|| panic!("no InterfaceListener of {id} defined in the case"));
+    let component = model.new_component(id);
+    let player = model.node.clone();
+    let id_read =
+        |model: &mut Model| rs09_server::world::dialogue::Host::component_id(model, &component);
+    Ok(json!(match call {
+        "open" => {
+            id_read(model)?;
+            (listener.open)(model, &player)?
+        }
+        "close" => {
+            id_read(model)?;
+            (listener.close)(model, &player)?
+        }
+        "button" => {
+            // get(component.id, buttonID) misses (`on(99)` has no button), then get(component.id).
+            id_read(model)?;
+            id_read(model)?;
+            (listener.button)(model, &player, int(a, "button"))?
+        }
+        other => panic!("iface call {other}"),
+    }))
+}
+
 /// `at`: the player's location (`player.rawLocation`, the kit Player's
 /// field) set to [x, y, z], or null; `dsl::Host::location` answers it.
 fn at(model: &mut Model, a: &J) -> Result<J> {
@@ -460,6 +593,12 @@ pub fn evaluate(row: &J) -> J {
         "equip" => Some(equip(model, action)),
         "dest" => Some(dest(model, action)),
         "at" => Some(at(model, action)),
+        "mapArea" => Some(map_area(model, action)),
+        "iface" => Some(iface(model, action)),
+        "pulse" => Some(super::hosts::run_kept_pulse(
+            model,
+            action["i"].as_u64().unwrap() as usize,
+        )),
         _ => None,
     })
 }

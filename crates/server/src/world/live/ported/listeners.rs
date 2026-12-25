@@ -30,6 +30,7 @@ use crate::world::{
     dialogue::{self as d, NodeHandle},
     interaction_listeners::{self as listeners, Function, FunctionKind},
     live::items::Node as LiveNode,
+    zones,
 };
 
 /// A ported `on` (or equip) handler in the world's registry.
@@ -207,8 +208,10 @@ impl ListenerHost for Live {
     fn handle_autowalk_door(
         &mut self,
         player: &NodeHandle,
-        door: &Self::Scenery,
+        door: Option<&Self::Scenery>,
     ) -> d::Result<bool> {
+        // A null door: DoorActionHandler.getEndLocation's NullPointerException.
+        let door = door.ok_or(d::Error::Null)?;
         // ContentAPI handleAutowalkDoor: DoorActionHandler.getEndLocation,
         // then handleAutowalkDoorWithLocation (as the thieving doors'
         // binding, super::super::items::pick_doors).
@@ -227,6 +230,58 @@ impl ListenerHost for Live {
             crate::world::interfaces::open_id(ui, m, id).map(|_| ())
         })
         .map_err(|e| d::Error::Binding(format!("InterfaceManager.open: {e:?}")))
+    }
+    fn player_location(&mut self, player: &NodeHandle) -> d::Result<Option<[i32; 3]>> {
+        let at = self
+            .inner
+            .state
+            .node_location(player.node)
+            .map_err(|e| d::Error::Binding(format!("player.location: {e:?}")))?;
+        Ok(at.map(|l| l.coordinates()))
+    }
+    fn get_scenery(&mut self, [x, y, z]: [i32; 3]) -> d::Result<Option<Self::Scenery>> {
+        // RegionManager.getObject(x, y, z).
+        let walk = &mut self.walk;
+        walk.scene
+            .context(&mut walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(|e| d::Error::Binding(format!("RegionManager.getObject: {e:?}")))
+    }
+    fn ground_create(
+        &mut self,
+        owner: Option<&NodeHandle>,
+        item: &Self::Item,
+        [x, y, z]: [i32; 3],
+    ) -> d::Result<()> {
+        let location = crate::world::doors::Location::new(x, y, z);
+        Live::ground_create(self, item.clone(), Some(location), owner.cloned())
+            .map(|_| ())
+            .map_err(|e| d::Error::Binding(format!("GroundItemManager.create: {e:?}")))
+    }
+    fn ground_item_exists(
+        &mut self,
+        id: i32,
+        [x, y, z]: [i32; 3],
+        player: Option<&NodeHandle>,
+    ) -> d::Result<bool> {
+        let player = player.cloned();
+        let location = crate::world::doors::Location::new(x, y, z);
+        super::super::ground_items::World::with(self, |w| {
+            crate::world::ground_manager::get(w, id, Some(location), player)
+        })
+        .map(|g| g.is_some())
+        .map_err(|e| d::Error::Binding(format!("GroundItemManager.get: {e:?}")))
+    }
+    fn run_item_listener(
+        &mut self,
+        id: i32,
+        option: &str,
+        player: &NodeHandle,
+        item: &Self::Item,
+    ) -> d::Result<bool> {
+        let option: Vec<u16> = option.encode_utf16().collect();
+        self.item_listener_run(player.clone(), id, &option, item.clone())
+            .map_err(|e| d::Error::Binding(format!("InteractionListeners.run: {e:?}")))
     }
 }
 
@@ -247,6 +302,21 @@ impl Live {
                         "Error loading content: TutorialMagicTutorDialogue, {e:?}"
                     ));
                 }
+                continue;
+            }
+            if let Some(area) = content::listener::map_area::<Live>(name) {
+                // ClassScanner's MapArea branch: the zone
+                // `<simple name>MapArea` (overlappable, no restrictions) over
+                // `defineAreaBorders()`, its uid the name's hash.
+                let simple = name.rsplit('.').next().unwrap_or(name);
+                let zone_name = format!("{simple}MapArea");
+                let borders = (area.borders)();
+                let zone = zones::Zone::new(Some(&zone_name), true, &[], PortedArea(area));
+                for [a, b, c, d] in borders {
+                    zone.register(self, &zones::Borders::new(a, b, c, d))
+                        .map_err(|e| format!("{simple}: {e:?}"))?;
+                }
+                zone.set_uid(zones::string_hash(&zone_name));
                 continue;
             }
             if !content::live_listeners().any(|class| class == name) {
@@ -331,6 +401,46 @@ impl Live {
     ) -> listeners::Result<[i32; 3]> {
         let target = self.listener_node(node)?;
         (dest.0.run)(self, player, &target).map_err(listener_error)
+    }
+}
+
+/// A ported MapArea's zone (`content::listener::map_area`): `areaEnter`
+/// then MapZone's enter, `areaLeave` then MapZone's leave.
+struct PortedArea(content::listener::MapArea<Live>);
+impl zones::Behavior<Live> for PortedArea {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn enter(
+        &self,
+        zone: &zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+    ) -> zones::Result<bool> {
+        let player = host.inner.players.contains_key(&entity.node);
+        let p = player.then(|| entity.clone());
+        let result = (self.0.enter)(host, p.as_ref());
+        if let Some(p) = p {
+            host.inner.drain(&P(p));
+        }
+        result.map_err(|e| zones::Error::Binding(format!("{}.areaEnter: {e:?}", self.0.class)))?;
+        zones::base_enter(zone, host, entity)
+    }
+    fn leave(
+        &self,
+        _: &zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+        logout: bool,
+    ) -> zones::Result<bool> {
+        let player = host.inner.players.contains_key(&entity.node);
+        let p = player.then(|| entity.clone());
+        let result = (self.0.leave)(host, p.as_ref(), logout);
+        if let Some(p) = p {
+            host.inner.drain(&P(p));
+        }
+        result.map_err(|e| zones::Error::Binding(format!("{}.areaLeave: {e:?}", self.0.class)))?;
+        Ok(true)
     }
 }
 

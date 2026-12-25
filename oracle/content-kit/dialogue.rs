@@ -4,7 +4,9 @@
 //! (`DialogueInterpreter.open(id, npc)`), `openArgs`
 //! (`DialogueInterpreter.open(id, args...)`), `registerOption`, `option`,
 //! `sceneryOption`,
-//! `defineComponent` and `component` (oracle/content-kit/ops) on top of the corpus's own.
+//! `defineComponent`, `component`, `runTask` (a task runTask kept) and
+//! `attrCall` (a function object stored as an attribute) (oracle/content-kit/ops)
+//! on top of the corpus's own.
 //! A content test includes both files as sibling modules:
 //!
 //! ```ignore
@@ -50,6 +52,14 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "sceneryOption" => Some(scenery_option(model, action)),
         "defineComponent" => Some(define_component(model, action)),
         "component" => Some(component(model, action)),
+        "runTask" => Some(super::hosts::run_kept_task(
+            model,
+            action["i"].as_u64().unwrap() as usize,
+        )),
+        "attrCall" => Some(super::hosts::call_attribute(
+            model,
+            action["key"].as_str().unwrap(),
+        )),
         _ => None,
     }
 }

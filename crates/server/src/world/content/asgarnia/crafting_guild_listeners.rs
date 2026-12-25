@@ -89,7 +89,7 @@ fn door<H: ListenerHost>(host: &mut H, player: &NodeHandle, node: &Node<H>) -> R
     };
     if !at_entrance {
         let door = node.as_scenery()?.clone();
-        host.handle_autowalk_door(player, &door)?;
+        host.handle_autowalk_door(player, Some(&door))?;
         return Ok(true);
     }
     // hasLevelStat: `player.skills.getStaticLevel(skill) >= level`.
@@ -111,7 +111,7 @@ fn door<H: ListenerHost>(host: &mut H, player: &NodeHandle, node: &Node<H>) -> R
     }
     door_dialogue(host, player, 0)?;
     let door = node.as_scenery()?.clone();
-    host.handle_autowalk_door(player, &door)?;
+    host.handle_autowalk_door(player, Some(&door))?;
     Ok(true)
 }
 

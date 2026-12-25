@@ -261,10 +261,11 @@ pub trait ListenerHost: Host + BankHost {
     ) -> d::Result<()>;
     /// ContentAPI `handleAutowalkDoor(player, door)`: DoorActionHandler's
     /// end location, then the walk through the door; its answer.
+    /// `door` None: a null door (ContentAPI `getScenery` found none).
     fn handle_autowalk_door(
         &mut self,
         player: &NodeHandle,
-        door: &Self::Scenery,
+        door: Option<&Self::Scenery>,
     ) -> d::Result<bool>;
     /// `player.getDialogueInterpreter().open(key, args...)` from a listener:
     /// the interpreter read, then the open (its answer: whether a plugin
@@ -281,6 +282,85 @@ pub trait ListenerHost: Host + BankHost {
     /// the new Component, then the open (Kotlin evaluates the receiver
     /// before the argument).
     fn open_interface(&mut self, player: &NodeHandle, id: i32) -> d::Result<()>;
+    /// `player.getLocation()` as [x, y, z] (None: no location).
+    fn player_location(&mut self, player: &NodeHandle) -> d::Result<Option<[i32; 3]>>;
+    /// ContentAPI `getScenery(x, y, z)`: `RegionManager.getObject(x, y, z)`.
+    fn get_scenery(&mut self, at: [i32; 3]) -> d::Result<Option<Self::Scenery>>;
+    /// `GroundItemManager.create(item, location, owner)` (ContentAPI
+    /// `produceGroundItem` after its `Item(id, amount)`); its answer is not
+    /// read.
+    fn ground_create(
+        &mut self,
+        owner: Option<&NodeHandle>,
+        item: &Self::Item,
+        at: [i32; 3],
+    ) -> d::Result<()>;
+    /// `GroundItemManager.get(id, location, player) != null`.
+    fn ground_item_exists(
+        &mut self,
+        id: i32,
+        at: [i32; 3],
+        player: Option<&NodeHandle>,
+    ) -> d::Result<bool>;
+    /// `InteractionListeners.run(id, ITEM, option, player, item)` called by
+    /// content (the lookup, then the lambda at once: an item listener does
+    /// not walk); its answer.
+    fn run_item_listener(
+        &mut self,
+        id: i32,
+        option: &str,
+        player: &NodeHandle,
+        item: &Self::Item,
+    ) -> d::Result<bool>;
+}
+
+/// A ported MapArea class (`core.api.MapArea`): ClassScanner's MapArea
+/// branch reads `defineAreaBorders()` once and makes the zone; the zone's
+/// enter and leave call `areaEnter` and `areaLeave`. The listener kit's
+/// `mapArea` action runs each (oracle/content-kit/listener-ops/mapArea.java).
+pub struct MapArea<H: ListenerHost> {
+    pub class: &'static str,
+    /// `defineAreaBorders()`: each `ZoneBorders(x1, y1, x2, y2)` as
+    /// [south-west x, south-west y, north-east x, north-east y].
+    pub borders: fn() -> Vec<[i32; 4]>,
+    /// `areaEnter(entity)`: `Some(player)` for a player, None for an NPC.
+    pub enter: fn(&mut H, Option<&NodeHandle>) -> d::Result<()>,
+    /// `areaLeave(entity, logout)`.
+    pub leave: fn(&mut H, Option<&NodeHandle>, bool) -> d::Result<()>,
+}
+
+/// MapArea's default `areaLeave`: nothing.
+pub fn no_leave<H: ListenerHost>(_: &mut H, _: Option<&NodeHandle>, _: bool) -> d::Result<()> {
+    Ok(())
+}
+
+/// The ported MapArea classes, by class name.
+pub fn map_area<H: ListenerHost>(class: &str) -> Option<MapArea<H>> {
+    let ported = [super::burthorpe::secret_way_location::map_area::<H>()];
+    ported.into_iter().find(|m| m.class == class)
+}
+
+/// A ported InterfaceListener (`defineInterfaceListeners()`: one
+/// component's `onOpen`, `on(component)` for every button and `onClose`).
+pub struct InterfaceListener<H> {
+    pub class: &'static str,
+    pub component: i32,
+    pub open: fn(&mut H, &NodeHandle) -> d::Result<bool>,
+    pub button: fn(&mut H, &NodeHandle, i32) -> d::Result<bool>,
+    pub close: fn(&mut H, &NodeHandle) -> d::Result<bool>,
+}
+
+/// The ported InterfaceListener classes, by class name.
+pub fn interface_listener<H: Host>(class: &str) -> Option<InterfaceListener<H>> {
+    use super::burthorpe::dice_game_interface_listener as dice;
+    let ported = [InterfaceListener {
+        class: dice::CLASS,
+        component: super::burthorpe::harold_dialogue::DICE,
+        open: dice::on_open::<H>,
+        button: dice::on_button::<H>,
+        close: dice::on_close::<H>,
+    }];
+    ported.into_iter().find(|l| l.class == class)
 }
 
 fn texts(options: &[&str]) -> Vec<String> {

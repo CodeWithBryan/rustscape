@@ -98,6 +98,20 @@ object InteractionListeners {
         for (id in ids) for (opt in options) Listen.dest("$type:$id:${Listen.lower(opt)}", method)
     }
 
+    // InteractionListeners.run(id, type, option, player, node) called by content (IOUNoteDialogueFile reads the
+    // combination): recorded "listen.run" with the id, the type's ordinal and the option, then the handler the harness's
+    // lookup finds (Listen.find, as `interact`) invoked with the player and the node, as the original's ITEM branch does
+    // (no movement); false when none is registered. The original's weak scripts, interaction lock, "interact:option"
+    // attribute and InteractionEvent are not modelled; another type fails the case loudly.
+    @JvmStatic
+    fun run(id: Int, type: IntType, option: String, player: Player, node: Node): Boolean {
+        Rec.emit("listen.run", id, type.ordinal, Rec.units(option))
+        if (type != IntType.ITEM) throw AssertionError("the listener kit runs only ITEM listeners from content")
+        val method = Listen.find(type.ordinal, id, option) ?: return false
+        method.invoke(player, node)
+        return true
+    }
+
     fun addMetadata(ids: IntArray, type: IntType, options: Array<out String>, metadata: InteractionListener.InteractionMetadata) {
         throw AssertionError("the listener kit has no interaction metadata yet (defineInteraction)")
     }
