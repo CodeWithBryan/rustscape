@@ -107,7 +107,19 @@ impl<'a> Pc<'a> {
     fn is_npc(&self, e: &P) -> bool {
         self.live.inner.npcs.rows.contains_key(&e.node())
     }
+    /// Whether `e` is a player who has left the world: the kidnap
+    /// mourners' script runs on the mourner's queue and keeps the warrant
+    /// holder's handle after a logout. The JVM goes on acting on that
+    /// closed session's Player object, which sends nothing and is never
+    /// saved, so the player's side of the script does nothing here (the
+    /// mourners' own chat and faces still run).
+    fn gone(&self, e: &P) -> bool {
+        !self.is_npc(e) && !self.live.inner.players.contains_key(&e.node())
+    }
     fn quest(&mut self, call: QuestCall) -> pcl::Result<i32> {
+        if self.gone(&self.p) {
+            return Err(lerr("the quest of a player who has left the world"));
+        }
         quest_value(self.live, &self.p.0, pcl::QUEST, call).map_err(derr)
     }
     fn sent<T>(&mut self, r: d::Result<T>) -> pcl::Result<()> {
@@ -164,6 +176,9 @@ impl<'a> Pc<'a> {
         [id, x, y, z]
     }
     fn face_location_of(&mut self, e: &P, at: Location) -> pcl::Result<()> {
+        if self.gone(e) {
+            return Ok(());
+        }
         if self.is_npc(e) {
             self.live
                 .npc_face_location(e.node(), Some(at))
@@ -181,6 +196,9 @@ impl<'a> Pc<'a> {
         }
     }
     fn face_entity_of(&mut self, e: &P, target: Option<&P>) -> pcl::Result<()> {
+        if self.gone(e) {
+            return Ok(());
+        }
         if self.is_npc(e) {
             let target = target.map(|t| self.live.face_target(t));
             self.live
@@ -297,6 +315,9 @@ impl pcl::World for Pc<'_> {
     }
     fn send_dialogue(&mut self, text: &str) -> pcl::Result<()> {
         let p = self.p.clone();
+        if self.gone(&p) {
+            return Ok(());
+        }
         let sent = self.live.content_send_dialogue(&p, text);
         self.sent(sent)
     }
@@ -384,6 +405,11 @@ impl pcl::World for Pc<'_> {
     fn handle_autowalk_door(&mut self, e: &P, door: Option<pcl::Scen>) -> pcl::Result<bool> {
         // handleAutowalkDoor(entity, door as Scenery): a null door fails.
         let door = door.ok_or(pcl::Error::Null)?;
+        // A player who has left the world is not walked through (see
+        // Pc::gone): the door is left closed.
+        if self.gone(e) {
+            return Ok(false);
+        }
         let object = self.object(door)?;
         content::listener::ListenerHost::handle_autowalk_door(self.live, &e.0, &object)
             .map_err(derr)
@@ -520,6 +546,9 @@ impl pcl::World for Pc<'_> {
     fn force_walk(&mut self, e: &P, to: pcl::Loc, ty: &str) -> pcl::Result<()> {
         // forceWalk(entity, dest, type): Pathfinder.find(entity, dest, true,
         // SMART or DUMB).walk(entity).
+        if self.gone(e) {
+            return Ok(());
+        }
         let node = e.node();
         let finder = if ty.eq_ignore_ascii_case("smart") {
             crate::world::movement::SMART
@@ -720,6 +749,9 @@ impl pcl::World for Pc<'_> {
         self.sent(sent)
     }
     fn file_end(&mut self) -> pcl::Result<()> {
+        if self.gone(&self.p) {
+            return Ok(());
+        }
         let file = self.file()?;
         let ended = file.end(self.live);
         self.sent(ended)

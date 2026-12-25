@@ -105,7 +105,11 @@ attribute, quest, varbit, animation, chat, graphics, impact, face, `forceWalk` (
 (the agility force-move body) calls over the live world; the dialogue sends over the player's interpreter; the
 dialogue files as native `FileBody` files (`PcFile`) and the scenery replacements, additions and auto-walk doors
 through world/doors. The queued scripts are `Queued::PlagueCity` scripts: the player's, and the kidnap mourners'
-on the mourner (run from the NPC tick, world/live/npcs.rs). `UndergroundCutscene` is a `cutscene::Script` on the
+on the mourner (run from the NPC tick, world/live/npcs.rs). The mourners' script keeps the warrant holder's handle:
+if that player logs out before it ends, the JVM goes on acting on the closed session's Player object (which sends
+nothing and is never saved); live, the player's side (faces, the forced walk, the dialogue and the file's end, the
+stage-6 auto-walk door, which is left closed) does nothing for a player no longer in the world, a quest read is a
+returned error, and the mourners' own chat and faces run as before (`Pc::gone`). `UndergroundCutscene` is a `cutscene::Script` on the
 Kotlin `Cutscene` utility, now bound live (docs/activities.md); Edmond's dialogue starts it
 (`edmond_dialogue::Host::underground_cutscene_start`).
 
