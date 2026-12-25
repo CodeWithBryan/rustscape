@@ -125,7 +125,10 @@ quests' cutscenes, ...) are not ported; they are [`plugin::Content`] and
   them; live, the camera (`ActivityWorld::cameras`, by player) and the
   kept username are dropped when that end pulse stops for a player who
   has left, and a logout with no cutscene running drops the camera of an
-  earlier one, so a held node lease never keeps a departed player's actor.
+  earlier one, and the logout listener removes the player's "cutscene"
+  attribute (which holds the Cutscene) once it has ended it, while the
+  player's actor is still reachable, so a held node lease never keeps a
+  departed player's actor.
 - Pulses are native `pulses::Pulse` handles. `Pulses` maps each activity
   pulse object to its body (`Body`: StartPulse, EndPulse, the timed update,
   the ending pulses); a host's `pulses::Context::pulse` and `stop` call
