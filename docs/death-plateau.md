@@ -154,7 +154,8 @@ The expected lines are cut from the corpora at 30 characters.
   `tenzing-dialogue`, `dunstan-dialogue` and the six villagers' (`breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`,
   `ocga-dialogue`, `penda-dialogue`), `suite::quests::` and `cargo xtask
   quests-oracle --check`, the explorer (`RS09_EXPLORE=eohric-dialogue,tenzing-dialogue,denulth-dialogue,
-  dunstan-dialogue,harold-dialogue,death-plateau-interaction-listener`) and the live_world `death_plateau` scenario.
+  dunstan-dialogue,harold-dialogue`; Harold's target stops at stage 12: from stage 13 his menu offers the
+  gamble, whose wager is an input prompt the explorer cannot answer) and the live_world `death_plateau` scenario.
   Preserve the case counts above.
 - Keep the original's quirks: Harold's plugin falls through after opening the file; Tenzing's purchase checks do
   not return; Hild builds a CeolburgDialogue; Dunstan never takes the certificate; Denulth's Godric line sets Troll

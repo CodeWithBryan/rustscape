@@ -1,7 +1,8 @@
 # Harold (HaroldDialogueFile, docs/death-plateau.md) upstairs in the
-# Burthorpe inn: Death Plateau (quest index 44) stage 13 with an ale and a
-# Blurberry Special (the drinks and their tasks), stage 14 with coins (the
-# wager and the dice game's prompt) and stage 15 (the IOU's reminder).
+# Burthorpe inn: Death Plateau (quest index 44) stage 12 with an ale (the
+# drink and its task). From stage 13 on his menu offers the gamble, whose
+# wager is an input prompt the explorer cannot answer (a hang): those stages
+# are walked by live_quests/death_plateau.toml instead.
 [[target]]
 npc = 1078
 at = [2905, 3541, 1]
@@ -10,20 +11,3 @@ quests = [[44, 12]]
 inventory = [[0, 1905, 1]]
 reach = ["You give Harold an Asgarnian A"]
 gains = [[1905, -1]]
-
-[[target]]
-npc = 1078
-at = [2905, 3541, 1]
-label = "stage 13 blurberry"
-quests = [[44, 13]]
-inventory = [[0, 2064, 1]]
-reach = ["You give Harold a Blurberry Sp"]
-gains = [[2064, -1]]
-
-[[target]]
-npc = 1078
-at = [2905, 3541, 1]
-label = "stage 14 coins"
-quests = [[44, 14]]
-inventory = [[0, 995, 300]]
-reach = ["Place your betsh pleashe!"]
