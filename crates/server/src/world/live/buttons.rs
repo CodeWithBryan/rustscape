@@ -118,6 +118,13 @@ impl interface_listeners::Context for Buttons<'_> {
                 .workbench_button(&P(player.clone()), button)
                 .map_err(ui);
         }
+        // DiceGameInterfaceListener's on(99) (super::ported::harold_dialogue).
+        if let Some(result) = self
+            .live
+            .dice_button(&callback, &P(player.clone()), button.button)
+        {
+            return result.map_err(ui);
+        }
         // NPCContactInterface's on(429) (super::npc_contact).
         if let Some(result) = self
             .live

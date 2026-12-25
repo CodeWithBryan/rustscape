@@ -30,6 +30,7 @@ mod everyday;
 mod gardener_dialogue_plugin;
 mod grand_exchange_clerk;
 mod harlan_dialogue;
+pub mod harold_dialogue;
 pub mod listeners;
 mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;

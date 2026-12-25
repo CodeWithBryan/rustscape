@@ -460,6 +460,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         skip_tutorial_login: options.skip_tutorial_login,
         combat: Default::default(),
         interface_listeners: Default::default(),
+        dice_listeners: Vec::new(),
         interface_container: Default::default(),
         ge: super::ge::GeState {
             cheater: constant_bool(&configuration, "I_AM_A_CHEATER")?,
@@ -719,6 +720,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_house_doors()?;
     live.install_study()?;
     live.install_npc_contact()?;
+    live.install_dice_game()?;
     live.install_spellbook_swap()?;
     live.install_portal_chamber()?;
     live.install_stairs()?;

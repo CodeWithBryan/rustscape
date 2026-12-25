@@ -33,6 +33,8 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # Continue that closes the chatbox, nothing said;
                              # or "wait": sends nothing, waits for `expect` (a
                              # dialogue a pulse opens, as a cutscene's);
+                             # or "prompt": the Continue that opens an input
+                             # prompt (a client script, nothing said);
                              # optional `holds`: the exact stacks after the step
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
@@ -79,6 +81,15 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # in a chunk update) and a dialogue it opens (`expect`
                              # with `chatbox`); at least one (or `holds` alone);
                              # optional `holds`
+take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
+                             # the id in the inventory
+input = 250                  # an input prompt's number: waits for the dialogue
+expect = "Right...er..."     # (`expect`, `chatbox`) its callback opens
+chatbox = 241
+button = [99, 10]            # an interface button: waits for a text containing
+expect = ["You win!", "You lose!"]  # `expect` (or one of a list), on the interface
+chatbox = 99                 # `chatbox` if given
+pause = 7                    # lets the world run that many ticks (a task due later)
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

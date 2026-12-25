@@ -205,6 +205,9 @@ pub struct Inner {
     /// The live InterfaceListeners registry (the world's `listeners`, shared),
     /// for `InterfaceListeners.runOpen` of the installed bank listener.
     pub interface_listeners: crate::world::interface_listeners::Registry,
+    /// DiceGameInterfaceListener's onOpen (true) and onClose noted for
+    /// super::ported::harold_dialogue's `dice_drain`.
+    pub dice_listeners: Vec<(P, bool)>,
     /// The players' slayer managers (super::slayer).
     pub slayer: super::slayer::SlayerWorld,
     /// The players' barcrawl managers and pulses (super::barcrawl).
@@ -690,6 +693,16 @@ impl interfaces::Context for Inner {
         // skipped.
         let id = component.read().id;
         if let Some(callback) = self.interface_listeners.get_open(id)? {
+            // DiceGameInterfaceListener's onOpen(99): noted, run by the live
+            // world (super::ported::harold_dialogue).
+            if callback
+                .value::<super::ported::harold_dialogue::DiceListener>()
+                .is_some()
+            {
+                let p = self.current()?;
+                self.dice_listeners.push((p, true));
+                return Ok(());
+            }
             if let Some(result) = self.bank_open_listener(&callback, component) {
                 return result.map(|_| ());
             }
@@ -838,6 +851,16 @@ impl interfaces::Context for Inner {
         // refused here (see listener_open).
         let id = component.read().id;
         if let Some(callback) = self.interface_listeners.get_close(id)? {
+            // DiceGameInterfaceListener's onClose(99): noted as its onOpen
+            // is; true.
+            if callback
+                .value::<super::ported::harold_dialogue::DiceListener>()
+                .is_some()
+            {
+                let p = self.current()?;
+                self.dice_listeners.push((p, false));
+                return Ok(true);
+            }
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result;
             }

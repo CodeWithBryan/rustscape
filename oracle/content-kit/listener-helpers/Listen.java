@@ -16,6 +16,10 @@
   public static void use(String key,Object f){state();use.put(key,f);}
   public static void dest(String key,Object f){state();dest.put(key,f);}
   static kotlin.jvm.functions.Function2 on(int type,int id,String option){state();Object f=on.get(id+":"+type+":"+lower(option));if(f==null)f=on.get(type+":"+lower(option));return (kotlin.jvm.functions.Function2)f;}
+  /** The case world's scenery node at a location, or null (the recording getScenery's answer). */
+  public static core.game.node.scenery.Scenery sceneryAt(int x,int y,int z){state();for(core.game.node.scenery.Scenery s:scenery)if(s.x==x&&s.y==y&&s.z==z)return s;return null;}
+  /** `on`'s lookup, for the recording InteractionListeners' run. */
+  public static kotlin.jvm.functions.Function2 find(int type,int id,String option){return on(type,id,option);}
   static kotlin.jvm.functions.Function3 use(int used,int with,int type){state();Object f=use.get(used+":"+with+":"+type);if(f==null)f=use.get(with+":"+type);return (kotlin.jvm.functions.Function3)f;}
   static kotlin.jvm.functions.Function2 equip(int id,boolean equip){state();return (kotlin.jvm.functions.Function2)on.get((equip?"equip:":"unequip:")+id);}
   static kotlin.jvm.functions.Function2 dest(int type,int id,String option){state();Object f=dest.get(type+":"+id+":"+lower(option));if(f==null)f=dest.get(type+":"+id);if(f==null)f=dest.get(type+":"+lower(option));return (kotlin.jvm.functions.Function2)f;}

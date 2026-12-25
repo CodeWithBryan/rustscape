@@ -225,6 +225,7 @@ impl super::host::Live {
     pub fn round_logout(&mut self, node: usize) {
         self.magic_logout(node);
         self.familiar_forget(node);
+        self.harold_forget(node);
         let talk = &mut self.round.talk;
         if let Some(interpreter) = talk.interpreters.remove(&node) {
             // The interpreter and its open dialogue refer to each other (a

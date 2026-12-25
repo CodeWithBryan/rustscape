@@ -1,0 +1,13 @@
+# Harold (HaroldDialogueFile, docs/death-plateau.md) upstairs in the
+# Burthorpe inn: Death Plateau (quest index 44) stage 12 with an ale (the
+# drink and its task). From stage 13 on his menu offers the gamble, whose
+# wager is an input prompt the explorer cannot answer (a hang): those stages
+# are walked by live_quests/death_plateau.toml instead.
+[[target]]
+npc = 1078
+at = [2905, 3541, 1]
+label = "stage 12 ale"
+quests = [[44, 12]]
+inventory = [[0, 1905, 1]]
+reach = ["You give Harold an Asgarnian A"]
+gains = [[1905, -1]]
