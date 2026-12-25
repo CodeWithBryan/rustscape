@@ -226,9 +226,17 @@ impl Live {
         self.content.harold.dice_close.get(&player.node).cloned()
     }
 
-    /// A player's stored callback dropped (logout: attributes are not
-    /// saved).
+    /// A player left the world: its stored callback (an attribute, which
+    /// is not saved) and its roll pulses go, so a later player given the
+    /// same node finds none of them.
     pub fn harold_forget(&mut self, player: Node) {
         self.content.harold.dice_close.remove(&player);
+        self.content
+            .harold
+            .dice_pulses
+            .retain(|(p, _, _)| p.node() != player);
+        self.inner
+            .dice_listeners
+            .retain(|(p, _)| p.node() != player);
     }
 }
