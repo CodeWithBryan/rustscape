@@ -25337,7 +25337,7 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 /// (press with reward is the Continue that finishes).
 const QUEST_STEP_KINDS: [&str; 20] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon", "attack", "take", "input", "button", "wait", "closes",
+    "walk", "scenery", "useon", "attack", "take", "input", "button", "wait", "pause",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25558,7 +25558,14 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
             }
-            ["closes"] => known(step, &["closes"], &what),
+            ["pause"] => {
+                known(step, &["pause"], &what);
+                assert!(
+                    step["pause"].as_integer().is_some_and(|t| (1..=50).contains(&t)),
+                    "{}: {what}: pause is a number of ticks (1 to 50)",
+                    path.display()
+                );
+            }
             ["attack"] => {
                 known(step, &["attack"], &what);
                 assert!(
@@ -25737,9 +25744,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
     };
     let (mut final_stage, mut final_points) = (None, 0);
     let steps = spec["step"].as_array().unwrap();
+    // The texts at the start of the previous step: a `wait` also finds a
+    // line said while the step before it (a walk, a goto) was still waiting.
+    let (mut previous_texts, mut wait_from) = (one.texts.len(), one.texts.len());
     for (i, step) in steps.iter().enumerate() {
         let step = step.as_table().unwrap();
         let what = format!("{name} step {i}");
+        (wait_from, previous_texts) = (previous_texts, one.texts.len());
         if let Some(lines) = step.get("journal").and_then(|v| v.as_array()) {
             let from = one.texts.len();
             one.send(button(274, row.button)).await;
@@ -25788,11 +25799,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     one.frames[frames..].iter().any(|f| f.opcode == 149),
                     "{what}: the end closes the chatbox (149)"
                 );
-                assert_eq!(
-                    one.texts.len(),
-                    texts,
-                    "{what}: nothing is said after the end"
-                );
+                // The music tab's track name (187) is not said: an end that
+                // walks through a door into another track's area sends it.
+                let said: Vec<_> = one.texts[texts..]
+                    .iter()
+                    .filter(|(_, p, _)| p >> 16 != 187)
+                    .collect();
+                assert!(said.is_empty(), "{what}: nothing is said after the end: {said:?}");
                 continue;
             }
             let press = match press {
@@ -26018,7 +26031,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             }
         } else if let Some(expect) = step.get("wait").and_then(|v| v.as_str()) {
             // A dialogue that opens unprompted (a task's line), waited for.
-            let from = one.texts.len();
+            let from = wait_from;
             one.until_pinging(Duration::from_secs(20), &what, |c| {
                 c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
             })
@@ -26033,13 +26046,12 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 int(&step["chatbox"]),
                 "{what}: {expect:?}'s chatbox"
             );
-        } else if step.contains_key("closes") {
-            // The chatbox closed unprompted (149: a task's end()).
-            let frames = one.frames.len();
-            one.until_pinging(Duration::from_secs(20), &what, |c| {
-                c.frames[frames..].iter().any(|f| f.opcode == 149)
-            })
-            .await;
+        } else if let Some(ticks) = step.get("pause").map(int) {
+            // Lets the world run `ticks` ticks (600 ms each) and one more:
+            // a task due later that would otherwise land in the next step.
+            let until = Instant::now() + Duration::from_millis(600 * (ticks as u64 + 1));
+            one.until_pinging(Duration::from_secs(40), &what, |_| Instant::now() >= until)
+                .await;
         } else if let Some(id) = step.get("attack").map(int) {
             // Attacks the nearest NPC of the type (Attack, option 2) until it
             // takes a hit, then waits for it to leave view: its death (the
@@ -26168,8 +26180,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let to = [to[0], to[1], to[2]];
             one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
                 .await;
-            one.until_pinging(Duration::from_secs(10), &what, |c| c.position() == to)
-                .await;
+            // The plane from the player update: a teleport inside the scene
+            // (another plane of the same region) sends no rebuild.
+            one.until_pinging(Duration::from_secs(10), &what, |c| {
+                let at = c.position();
+                at[..2] == to[..2] && c.players.plane == to[2]
+            })
+            .await;
             if let Some(id) = step.get("npc").map(int) {
                 let find = move |c: &Client| {
                     c.npcs

@@ -74,8 +74,8 @@ button = [99, 10]            # an interface button: waits for a text containing
 expect = ["You win!", "You lose!"]  # `expect` (or one of a list), on the interface
 chatbox = 99                 # `chatbox` if given
 wait = "Arrh. That hit"      # a dialogue that opens unprompted (a task's line):
-chatbox = 241                # waits for it on `chatbox`
-closes = true                # waits for the chatbox to close unprompted (149)
+chatbox = 241                # waits for it on `chatbox` (said since the step before began)
+pause = 7                    # lets the world run that many ticks (a task due later)
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

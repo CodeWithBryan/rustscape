@@ -136,14 +136,14 @@ earlier quest-kit corpora changed provenance only.
 
 `crates/server/tests/live_quests/death_plateau.toml` walks the quest from a fresh character with real actions (no
 `set` and no saved stage): Denulth (5), Eohric (10), Harold (11), Eohric (12), the ale (13: Harold's line 5 ticks
-on), the Blurberry Special (14: his drunk line, then the chatbox closes), the wager of 250 coins and the dice game
+on), the Blurberry Special (14: his drunk line, left open by the task's `end()` as in the original: the file had already ended, so the step's Continue closes it), the wager of 250 coins and the dice game
 (the roll and close buttons; the outcome and Harold's line after it are drawn, and the steps accept each), Harold's
 200 coins and the IOU (15), the IOU read (16) and the scroll, the five stone balls taken from the floor and laid on
 their plates (19), Saba (20), Tenzing's door, Tenzing (21), Dunstan (22), Denulth (23), Dunstan (24), Tenzing (25),
 the secret way (26) and Denulth's finish: the reward screen, stage 100 and 1 quest point. The character starts with
 the ale, the Blurberry Special, 300 coins, an iron bar, ten loaves of bread and ten trout, and ends with 250 coins,
 the certificate (Dunstan never takes it) and the steel claws. The runner gained `press = "prompt"`, `input`,
-`button`, `wait`, `closes` and `take` steps, and `expect` on `use`, `click` and `scenery` (live_quests/README.md).
+`button`, `wait` and `take` steps, and `expect` on `use`, `click` and `scenery` (live_quests/README.md).
 The expected lines are cut from the corpora at 30 characters.
 
 ## Rules for changes

@@ -368,7 +368,12 @@ wait = "Now THAT hit the spot!"
 chatbox = 241
 
 [[step]]
-closes = true
+press = "end"
+
+# The task's end() six ticks after his line: talking to him sooner, it would
+# close the new conversation (the interpreter's close() of whatever is open).
+[[step]]
+pause = 7
 
 # The wager: 250 coins, more than the 200 Harold holds. The dice game (99) rolls; the roll button (10) shows
 # the outcome (drawn), the close button (12) closes it and resumes the talk on one of four drunk lines (drawn);
@@ -502,7 +507,7 @@ close = true
 # The stone balls from the equipment room's floor (taken into slots 1 and 24 to 27), each on its plate:
 # the order the combination gives unlocks the equipment room door (stage 19).
 [[step]]
-goto = [2892, 3563, 0]
+goto = [2894, 3561, 0]
 
 [[step]]
 take = [3109, 2893, 3565]
