@@ -201,7 +201,7 @@
     "oracle/content-kit/stand-ins/core/game/node/item/GroundItem.java": "83551fb60fe705660a4c91e47729c43aa94ccb6cf6d809384b2b2158a754fadc",
     "oracle/content-kit/stand-ins/core/game/node/item/GroundItemManager.java": "b7bc1ee51db54191296fea8042083b5c2145ef7f6214169f8994416f161ae200",
     "oracle/content-kit/stand-ins/core/game/node/item/Item.java": "9c80c8a8496b93472212e27f6199413de007a68829a660d0a15326c0120fb025",
-    "oracle/content-kit/stand-ins/core/game/system/task/Pulse.java": "e8d6e78ac72cd7e26cb3f890f2b9afac64a33dd7973ab9b2bd41857391b431cd",
+    "oracle/content-kit/stand-ins/core/game/system/task/Pulse.java": "6bf6ef2e593cc30ddd4441afdac8b2d195c6d312b15df5cf8e1d966584e5f315",
     "oracle/content-kit/stand-ins/core/game/world/map/Location.java": "0128135858043f9342473b093362897df6bb84cfb15bb9c02612f3586536249d",
     "oracle/content-kit/stand-ins/core/tools/RandomFunction.java": "ef7a3c8bba0e3c1ec17d893c82d16f10d9619bdbf57d4c5da0dae1a9d4102c5c",
     "oracle/dialogue-dsl/Adapters.kt": "824c25a62d5d0da1bc21b6eca444c6ec14f96b590fb7d1dd222bd3cec4e4b916",

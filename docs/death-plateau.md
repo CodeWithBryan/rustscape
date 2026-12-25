@@ -125,7 +125,10 @@ overlay gained the original ContentAPI `sendItemDialogue`,
 `sendDoubleItemDialogue`, `sendDialogue`, `sendPlayerDialogue`, `setInterfaceText` and `location`, a recording
 `runTask` and `NPC.isWalks`/`setWalks`, then `sendItemOnInterface`, `setComponentVisibility`,
 `sendAnimationOnInterface` and `submitWorldPulse` (original text), a Pulser that keeps its pulses (KitPulses),
-`NPC.getLocation` (the case's `npcAt`) and `setAttribute` recording a function value as "fn"; the content kit gained
+`NPC.getLocation` (the case's `npcAt`), `setAttribute` recording a function value as "fn" and the original
+`produceGroundItem(owner, id, amount, location)` over its GroundItemManager; the listener kit gained a recording
+`getScenery(x, y, z)` (`listener-stand-ins/core/api/ContentAPIScenery.kt`, answered from the case world's scenery),
+`InteractionListeners.run` for an ITEM listener, MapArea and ZoneBorders; the content kit gained
 `stand-ins/content/region/asgarnia/burthorpe/dialogue/KotlinRandom.kt` (`IntArray.random()` for that package). The
 earlier quest-kit corpora changed provenance only.
 
