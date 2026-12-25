@@ -6,6 +6,7 @@
 pub mod breoca_dialogue;
 pub mod ceolburg_dialogue;
 pub mod death_plateau;
+pub mod death_plateau_interaction_listener;
 pub mod denulth_dialogue;
 pub mod dunstan_dialogue;
 pub mod eohric_dialogue;
@@ -15,4 +16,5 @@ pub mod hild_dialogue;
 pub mod hygd_dialogue;
 pub mod ocga_dialogue;
 pub mod penda_dialogue;
+pub mod secret_way_location;
 pub mod villagers;

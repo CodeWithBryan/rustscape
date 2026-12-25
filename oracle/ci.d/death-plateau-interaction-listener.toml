@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original DeathPlateauInteractionListener content (death-plateau-interaction-listener)"
+xtask = ["death-plateau-interaction-listener-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

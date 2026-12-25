@@ -120,6 +120,21 @@ pub fn send_dialogue<H: content::Host>(host: &mut H, p: &NodeHandle, message: &s
     interpreter_of(host, p)?.send_dialogue(host, Some(&lines))?;
     Ok(())
 }
+/// ContentAPI `sendPlayerDialogue(player, msg)` (NEUTRAL, not hidden):
+/// `dialogueInterpreter.sendDialogues(player, expr, hide, *splitLines(msg))`,
+/// the Entity overload with `hide`, which shows `entity.getId()` as an NPC
+/// chathead (the original's quirk, kept).
+pub fn send_player_dialogue<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    message: &str,
+) -> Result<()> {
+    let lines = split(message)?;
+    let entity = d::Entity::Player(p.clone());
+    let neutral = F::Neutral.animation_id();
+    interpreter_of(host, p)?.send_dialogues_for_hidden(host, Some(&entity), neutral, false, &lines)?;
+    Ok(())
+}
 /// ContentAPI `inInventory(player, id, amount)`.
 pub fn held<H: content::Host>(host: &mut H, p: &NodeHandle, id: i32, amount: i32) -> Result<bool> {
     content::Services::api_in_inventory(host, p, id, amount)

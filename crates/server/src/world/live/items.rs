@@ -2783,6 +2783,28 @@ impl Live {
             .map(|_| ())
             .map_err(err)
     }
+    /// `InteractionListeners.run(id, ITEM, option, player, item)` called by
+    /// content (IOUNoteDialogueFile reading the combination): an item
+    /// listener runs at once; whether one was found.
+    pub fn item_listener_run(
+        &mut self,
+        player: NodeHandle,
+        id: i32,
+        option: &[u16],
+        item: ItemHandle,
+    ) -> Result<bool> {
+        let registry = self.item_actions.listeners.clone();
+        registry
+            .run(
+                &mut Ctx(self),
+                id,
+                Kind::Item,
+                option,
+                Node::Player(player),
+                Node::Item(item),
+            )
+            .map_err(err)
+    }
     /// `InteractionListeners.run(id, SCENERY, option, player, node)` of an
     /// `on` listener, deferred from a scenery option packet
     /// (super::scenery): the walk to the object and, at the arrival, the
