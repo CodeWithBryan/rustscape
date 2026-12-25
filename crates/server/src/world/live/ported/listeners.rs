@@ -30,6 +30,7 @@ use crate::world::{
     dialogue::{self as d, NodeHandle},
     interaction_listeners::{self as listeners, Function, FunctionKind},
     live::items::Node as LiveNode,
+    zones,
 };
 
 /// A ported `on` (or equip) handler in the world's registry.
@@ -303,6 +304,21 @@ impl Live {
                 }
                 continue;
             }
+            if let Some(area) = content::listener::map_area::<Live>(name) {
+                // ClassScanner's MapArea branch: the zone
+                // `<simple name>MapArea` (overlappable, no restrictions) over
+                // `defineAreaBorders()`, its uid the name's hash.
+                let simple = name.rsplit('.').next().unwrap_or(name);
+                let zone_name = format!("{simple}MapArea");
+                let borders = (area.borders)();
+                let zone = zones::Zone::new(Some(&zone_name), true, &[], PortedArea(area));
+                for [a, b, c, d] in borders {
+                    zone.register(self, &zones::Borders::new(a, b, c, d))
+                        .map_err(|e| format!("{simple}: {e:?}"))?;
+                }
+                zone.set_uid(zones::string_hash(&zone_name));
+                continue;
+            }
             if !content::live_listeners().any(|class| class == name) {
                 continue;
             }
@@ -385,6 +401,46 @@ impl Live {
     ) -> listeners::Result<[i32; 3]> {
         let target = self.listener_node(node)?;
         (dest.0.run)(self, player, &target).map_err(listener_error)
+    }
+}
+
+/// A ported MapArea's zone (`content::listener::map_area`): `areaEnter`
+/// then MapZone's enter, `areaLeave` then MapZone's leave.
+struct PortedArea(content::listener::MapArea<Live>);
+impl zones::Behavior<Live> for PortedArea {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn enter(
+        &self,
+        zone: &zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+    ) -> zones::Result<bool> {
+        let player = host.inner.players.contains_key(&entity.node);
+        let p = player.then(|| entity.clone());
+        let result = (self.0.enter)(host, p.as_ref());
+        if let Some(p) = p {
+            host.inner.drain(&P(p));
+        }
+        result.map_err(|e| zones::Error::Binding(format!("{}.areaEnter: {e:?}", self.0.class)))?;
+        zones::base_enter(zone, host, entity)
+    }
+    fn leave(
+        &self,
+        _: &zones::Zone<Live>,
+        host: &mut Live,
+        entity: &crate::world::player_walk::NodeHandle,
+        logout: bool,
+    ) -> zones::Result<bool> {
+        let player = host.inner.players.contains_key(&entity.node);
+        let p = player.then(|| entity.clone());
+        let result = (self.0.leave)(host, p.as_ref(), logout);
+        if let Some(p) = p {
+            host.inner.drain(&P(p));
+        }
+        result.map_err(|e| zones::Error::Binding(format!("{}.areaLeave: {e:?}", self.0.class)))?;
+        Ok(true)
     }
 }
 
