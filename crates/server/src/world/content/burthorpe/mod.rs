@@ -8,6 +8,7 @@ pub mod ceolburg_dialogue;
 pub mod death_plateau;
 pub mod death_plateau_interaction_listener;
 pub mod denulth_dialogue;
+pub mod dice_game_interface_listener;
 pub mod dunstan_dialogue;
 pub mod eohric_dialogue;
 pub mod files;

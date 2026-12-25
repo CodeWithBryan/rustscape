@@ -340,6 +340,29 @@ pub fn map_area<H: ListenerHost>(class: &str) -> Option<MapArea<H>> {
     ported.into_iter().find(|m| m.class == class)
 }
 
+/// A ported InterfaceListener (`defineInterfaceListeners()`: one
+/// component's `onOpen`, `on(component)` for every button and `onClose`).
+pub struct InterfaceListener<H> {
+    pub class: &'static str,
+    pub component: i32,
+    pub open: fn(&mut H, &NodeHandle) -> d::Result<bool>,
+    pub button: fn(&mut H, &NodeHandle, i32) -> d::Result<bool>,
+    pub close: fn(&mut H, &NodeHandle) -> d::Result<bool>,
+}
+
+/// The ported InterfaceListener classes, by class name.
+pub fn interface_listener<H: Host>(class: &str) -> Option<InterfaceListener<H>> {
+    use super::burthorpe::dice_game_interface_listener as dice;
+    let ported = [InterfaceListener {
+        class: dice::CLASS,
+        component: super::burthorpe::harold_dialogue::DICE,
+        open: dice::on_open::<H>,
+        button: dice::on_button::<H>,
+        close: dice::on_close::<H>,
+    }];
+    ported.into_iter().find(|l| l.class == class)
+}
+
 fn texts(options: &[&str]) -> Vec<String> {
     options.iter().map(|o| (*o).to_owned()).collect()
 }

@@ -2342,7 +2342,9 @@ type KeptFn = std::sync::Arc<dyn Fn(&mut Model) -> Result<()>>;
 struct Kept {
     tasks: Vec<KeptFn>,
     attributes: std::collections::BTreeMap<String, KeptFn>,
+    pulses: Vec<KeptPulse>,
 }
+type KeptPulse = std::sync::Arc<dyn Fn(&mut Model) -> Result<bool>>;
 thread_local! {
     static KEPT: std::cell::RefCell<Kept> = std::cell::RefCell::new(Kept::default());
 }
@@ -2369,6 +2371,49 @@ pub fn call_attribute(model: &mut Model, key: &str) -> Result<J> {
     };
     f(model)?;
     Ok(J::Null)
+}
+
+/// The `pulse` action: one `pulse()` of the case's `i`-th pulse the
+/// Pulser was given ("none" when there is none).
+pub fn run_kept_pulse(model: &mut Model, i: usize) -> Result<J> {
+    let Some(pulse) = kept(model, |k| k.pulses.get(i).cloned()) else {
+        return Ok(json!("none"));
+    };
+    Ok(json!(pulse(model)?))
+}
+
+/// The dice game's pulses and callback lookup (the quest kit's Pulser and
+/// ContentAPIContent stand-ins).
+impl content::burthorpe::dice_game_interface_listener::Host for Model {
+    fn dice_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::burthorpe::dice_game_interface_listener::RollPulse,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let state = std::sync::Mutex::new(pulse);
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = *state.lock().unwrap();
+            let done = content::burthorpe::dice_game_interface_listener::pulse(m, &player, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn dice_close_callback(
+        &mut self,
+        _: &NodeHandle,
+    ) -> Result<Option<content::burthorpe::harold_dialogue::Resume<Self>>> {
+        let key = content::burthorpe::harold_dialogue::DICE_CLOSE;
+        self.emit(
+            "ContentAPI.getAttribute",
+            vec![json!(0), json!(key), J::Null],
+        )?;
+        // Only HaroldDialogueFile stores one; the dice game's corpus has none.
+        Ok(None)
+    }
 }
 
 /// Harold's tasks and dice callback (the quest kit's runTask, NPC and
@@ -2415,6 +2460,9 @@ impl content::burthorpe::harold_dialogue::Host for Model {
         });
         kept(self, |k| k.attributes.insert(key.into(), f));
         Ok(())
+    }
+    fn harold_open_dice(&mut self, p: &NodeHandle) -> Result<()> {
+        content::Services::api_open_interface(self, p, content::burthorpe::harold_dialogue::DICE)
     }
     fn harold_player_name(&mut self, _: &NodeHandle) -> Result<String> {
         Ok("Player0".into())

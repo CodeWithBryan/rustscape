@@ -53,6 +53,9 @@ SOURCES = [
     'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateauDoorDialogueFile.kt',
     'content/region/asgarnia/burthorpe/quest/deathplateau/IOUNoteDialogueFile.kt',
     'content/region/asgarnia/burthorpe/quest/deathplateau/SecretWayLocation.kt',
+    'content/region/asgarnia/burthorpe/quest/deathplateau/DiceGameInterfaceListener.kt',
+    'core/game/interaction/InterfaceListener.kt',
+    'core/game/interaction/InterfaceListeners.kt',
     'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
@@ -60,21 +63,26 @@ SOURCES = [
     'core/game/requirement/Requirement.kt',
 ]
 SCOPE = (
-    'DeathPlateauInteractionListener, DeathPlateauDoorDialogueFile, IOUNoteDialogueFile, SecretWayLocation, DeathPlateau, '
+    'DeathPlateauInteractionListener, DeathPlateauDoorDialogueFile, IOUNoteDialogueFile, SecretWayLocation, '
+    'DiceGameInterfaceListener, InterfaceListener.kt, InterfaceListeners.kt, DeathPlateau, '
     'Quests, Quest, QuestRepository and Requirement.kt compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 '
     'over the listener kit with the quest kit overlay (oracle/quest-kit/stand-ins, DeathPlateau registered through '
     "ClassScanner's QUEST branch) and this port's Node (the original's casts). The listener kit's InteractionListeners.run "
     '(recorded "listen.run", the ITEM lambda invoked), getScenery (answered from the case scenery), produceGroundItem '
     '(original text over the recording GroundItemManager.create), GroundItemManager.get (answered from the case ground '
     "items: a ball produced in the case is not added to them), and the mapArea action (MapArea's defineAreaBorders, "
-    'areaEnter and areaLeave over a ZoneBorders stand-in). The cases cover the registration (twice, and each handler before '
+    'areaEnter and areaLeave over a ZoneBorders stand-in), the iface action (defineInterfaceListeners, then '
+    "InterfaceListeners' runOpen, runClose and run on a new Component) and the kit's pulse action (one pulse() of a pulse "
+    "the quest kit's Pulser kept from submitWorldPulse). The cases cover the registration (twice, and each handler before "
     "it), Harold's door from its three knocking tiles and five others (the knock, Harold's line, the walk through the door "
     'getScenery finds or a null door), Tenzing\'s first door and the chicken pen at ten stages and another of his doors, the '
     'IOU read at six stages (the combination found and read at 15 and 16, the IOU kept, twice, the quest unregistered), '
     'the combination read, each ball on each mechanism, the order check at stages 15, 16, 17 and 19 with each ball '
     'missing, two swapped and the green one off its plate, the large door at six stages, and SecretWayLocation\'s borders '
-    'and a player entering at five stages (stage 25: the line and stage 26), twice, an NPC and a leave, with failure '
-    'sweeps. Not walking through doors, ground item visibility, the interface itself, packet bytes or a live session.'
+    'and a player entering at five stages (stage 25: the line and stage 26), twice, an NPC and a leave, and the dice game '
+    "opened with seventeen stakes and six rolls (Kotlin's (1..5).random() from the case's draws, ties re-rolled), each "
+    "roll pulse ticked through and past its end, the player's roll, the close button without a callback, another button, "
+    'the close listener and the rolls before opening, with failure sweeps. Not walking through doors, ground item visibility, the interface itself, packet bytes or a live session.'
 )
 
 if __name__ == '__main__':

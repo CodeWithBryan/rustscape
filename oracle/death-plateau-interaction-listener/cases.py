@@ -6,7 +6,8 @@ flag that answers removeItem, `ground` items [id, x, y, z, uidMatches, dropper])
 (DeathPlateau, registered through ClassScanner's QUEST branch) and `questStages`, the listener kit's `scenery`
 ([id, x, y, z] per scenery node) and its `actions`: `define` (class), `at` (the player's location), `interact` (type,
 id, option, node), `use` (type, usedId, withId, used, with), the dialogue kit's `handle` (a Continue in the file the
-handler opened) and `mapArea` (class, call: `borders`, or `enter`/`leave` with a node). A node is ["npc", i],
+handler opened), `mapArea` (class, call: `borders`, or `enter`/`leave` with a node), `iface` (call: `define` with a
+class, `open`, `close` or `button` on a component) and the kit's `pulse` (the i-th pulse submitted, pulsed once). A node is ["npc", i],
 ["scenery", i], ["item", i] or ["player"]. `sweep` is the index of an action whose recorded calls each fail once in
 turn, or None.
 """
@@ -26,10 +27,27 @@ ORDER = [(3109, [2894, 3563, 0]), (3110, [2894, 3562, 0]), (3111, [2895, 3562, 0
          (3113, [2895, 3564, 0])]
 
 # Recorded call names the corpus must reach (the generator fails without them).
-NEEDED_EVENTS = ['listen.add', 'listen.addUses', 'handleAutowalkDoor', 'getScenery', 'listen.run', 'groundCreate',
+NEEDED_EVENTS = ['submitPulse', 'hidden', 'itemOn', 'anim', 'kotlinRandomRange', 'listen.add', 'listen.addUses', 'handleAutowalkDoor', 'getScenery', 'listen.run', 'groundCreate',
                  'groundItem', 'apiMessage', 'removeItem', 'setVarp']
 
 DEFINE = {'op': 'define', 'class': CLASS}
+DICE_CLASS = 'content.region.asgarnia.burthorpe.quest.deathplateau.DiceGameInterfaceListener'
+DICE = 99
+# InterfaceListeners is a Kotlin object: a registration outlives its case in the JVM, so every dice case defines first.
+DICE_DEFINE = {'op': 'iface', 'call': 'define', 'class': DICE_CLASS}
+
+
+def iface(call, button=None, opcode=155, slot=-1, item=-1):
+    """InterfaceListeners.runOpen, runClose or run (button) on a new Component(99)."""
+    out = {'op': 'iface', 'call': call, 'component': DICE}
+    if call == 'button':
+        out.update(button=button, opcode=opcode, slot=slot, item=item)
+    return out
+
+
+def pulse(i, times=1):
+    """The i-th pulse the Pulser was given, pulsed `times` times (a tick each)."""
+    return [{'op': 'pulse', 'i': i}] * times
 
 
 def H(b=1):
@@ -193,3 +211,41 @@ def cases():
     yield case('the secret way at 25: twice', [area('enter', ['player']), area('enter', ['player'])], None, stage=25)
     yield case('the secret way: an NPC', [area('enter', ['npc', 0])], None, stage=25)
     yield case('the secret way: left', [area('leave', ['player'], True)], None, stage=25)
+
+    # DiceGameInterfaceListener (interface 99): opened with each stake (the coin stack it shows) and each roll
+    # (Kotlin's (1..5).random() from the case's draws: Harold's two, then the player's two, again on a tie up to five
+    # more times), Harold's roll pulse to its end and past it, the player's roll (button 10) with a win, a loss or no
+    # win state, the close button (12: no callback stored; HaroldDialogueFile's corpus invokes its callback), another
+    # button, the close listener, and the buttons before any roll.
+    win, lose = [0, 0, 4, 4], [4, 4, 0, 0]
+    yield case('the dice game: registration', [DICE_DEFINE], 0)
+    for wager in [None, 1, 2, 3, 4, 5, 6, 24, 25, 99, 100, 249, 250, 999, 1000, 9999, 10000]:
+        attrs = {} if wager is None else {'deathplateau:wager': wager}
+        yield case(f'the dice game opened, stake {wager}', [DICE_DEFINE, iface('open')], 1, attrs=attrs, kdraws=win)
+    for name, draws in [('a win', win), ('a loss', lose), ('a tie, then a win', [0, 0, 0, 0] + win),
+                        ('ties throughout', [1, 2, 2, 1] * 6), ('ties, then a loss', [0, 1, 1, 0] * 5 + lose),
+                        ('the highest', [4, 3, 4, 4])]:
+        opened = [DICE_DEFINE, iface('open')]
+        yield case(f'the dice game: {name}', opened, 1, attrs={'deathplateau:wager': 100}, kdraws=draws)
+        yield case(f'the dice game: {name}, Harold rolls', opened + pulse(0, 8), 2 + 1, attrs={'deathplateau:wager': 100},
+                   kdraws=draws)
+        yield case(f'the dice game: {name}, Harold\'s fourth tick', opened + pulse(0, 5), 2 + 4,
+                   attrs={'deathplateau:wager': 100}, kdraws=draws)
+        rolled = opened + pulse(0, 8) + [iface('button', 10)]
+        yield case(f'the dice game: {name}, your roll', rolled, 10, attrs={'deathplateau:wager': 100}, kdraws=draws)
+        yield case(f'the dice game: {name}, your roll ends', rolled + pulse(1, 8), 11 + 7,
+                   attrs={'deathplateau:wager': 100}, kdraws=draws)
+        yield case(f'the dice game: {name}, closed', rolled + pulse(1, 8) + [iface('button', 12), iface('close')], 19,
+                   attrs={'deathplateau:wager': 100}, kdraws=draws)
+    yield case('the dice game: a pulse past its end', [DICE_DEFINE, iface('open')] + pulse(0, 10), 10,
+               attrs={'deathplateau:wager': 5}, kdraws=lose)
+    yield case('the dice game: rolled before opening', [DICE_DEFINE, iface('button', 10)] + pulse(0, 8), 1)
+    yield case('the dice game: rolled with the dice set', [DICE_DEFINE, iface('button', 10)] + pulse(0, 8), 1 + 7,
+               attrs={'deathplateau:player1': 3, 'deathplateau:player2': 5, 'deathplateau:winstate': True})
+    yield case('the dice game: rolled without a win state', [DICE_DEFINE, iface('button', 10)] + pulse(0, 8), 1 + 7,
+               attrs={'deathplateau:player1': 3, 'deathplateau:player2': 5})
+    yield case('the dice game: Harold\'s dice unset', [DICE_DEFINE, iface('button', 10)] + pulse(0, 8), None,
+               attrs={'deathplateau:harold1': 3, 'deathplateau:player1': 2})
+    yield case('the dice game: closed at once', [DICE_DEFINE, iface('button', 12)], 1)
+    yield case('the dice game: another button', [DICE_DEFINE, iface('button', 5), iface('button', 11, 196, 3, 995)], 1)
+    yield case('the dice game: the close listener', [DICE_DEFINE, iface('close')], 1)

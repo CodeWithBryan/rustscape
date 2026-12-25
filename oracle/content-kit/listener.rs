@@ -41,6 +41,8 @@ struct Registered {
     /// The listener instances made so far (`define`): a lambda that
     /// captures `this` is a new function object for each.
     instances: usize,
+    /// The InterfaceListener classes defined in the case (`iface` define).
+    interfaces: Vec<String>,
 }
 
 thread_local! {
@@ -355,10 +357,7 @@ impl ListenerHost for Model {
         // "listen.run" (id, ITEM, option), then the lambda `interact`'s
         // lookup finds, invoked with the item node; false when none.
         let kind = content::listener::ITEM;
-        self.emit(
-            "listen.run",
-            vec![json!(id), json!(kind), json!(option)],
-        )?;
+        self.emit("listen.run", vec![json!(id), json!(kind), json!(option)])?;
         let Some(handler) = find_on(kind, id, option) else {
             return Ok(false);
         };
@@ -510,6 +509,49 @@ fn map_area(model: &mut Model, a: &J) -> Result<J> {
     Ok(J::Null)
 }
 
+/// `iface`: an InterfaceListener's `defineInterfaceListeners()`, or
+/// InterfaceListeners' runOpen, runClose or run on a new Component (its id
+/// read once by the lookup, again by run's second lookup) for the listener
+/// defined in the case.
+fn iface(model: &mut Model, a: &J) -> Result<J> {
+    let call = a["call"].as_str().unwrap();
+    if call == "define" {
+        let class = a["class"].as_str().unwrap().to_owned();
+        content::listener::interface_listener::<Model>(&class)
+            .unwrap_or_else(|| panic!("no native port of the InterfaceListener {class}"));
+        REGISTERED.with(|r| r.borrow_mut().interfaces.push(class));
+        return Ok(J::Null);
+    }
+    let id = int(a, "component");
+    let listener = REGISTERED
+        .with(|r| r.borrow().interfaces.clone())
+        .into_iter()
+        .filter_map(|c| content::listener::interface_listener::<Model>(&c))
+        .find(|l| l.component == id)
+        .unwrap_or_else(|| panic!("no InterfaceListener of {id} defined in the case"));
+    let component = model.new_component(id);
+    let player = model.node.clone();
+    let id_read =
+        |model: &mut Model| rs09_server::world::dialogue::Host::component_id(model, &component);
+    Ok(json!(match call {
+        "open" => {
+            id_read(model)?;
+            (listener.open)(model, &player)?
+        }
+        "close" => {
+            id_read(model)?;
+            (listener.close)(model, &player)?
+        }
+        "button" => {
+            // get(component.id, buttonID) misses (`on(99)` has no button), then get(component.id).
+            id_read(model)?;
+            id_read(model)?;
+            (listener.button)(model, &player, int(a, "button"))?
+        }
+        other => panic!("iface call {other}"),
+    }))
+}
+
 /// `at`: the player's location (`player.rawLocation`, the kit Player's
 /// field) set to [x, y, z], or null; `dsl::Host::location` answers it.
 fn at(model: &mut Model, a: &J) -> Result<J> {
@@ -552,6 +594,11 @@ pub fn evaluate(row: &J) -> J {
         "dest" => Some(dest(model, action)),
         "at" => Some(at(model, action)),
         "mapArea" => Some(map_area(model, action)),
+        "iface" => Some(iface(model, action)),
+        "pulse" => Some(super::hosts::run_kept_pulse(
+            model,
+            action["i"].as_u64().unwrap() as usize,
+        )),
         _ => None,
     })
 }

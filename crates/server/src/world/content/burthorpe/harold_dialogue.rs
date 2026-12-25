@@ -86,6 +86,9 @@ pub trait Host: content::Services {
     fn harold_set_dice_close(&mut self, player: &NodeHandle, callback: Resume<Self>) -> Result<()>
     where
         Self: Sized;
+    /// ContentAPI `openInterface(player, 99)` (its onOpen,
+    /// DiceGameInterfaceListener's, runs within).
+    fn harold_open_dice(&mut self, player: &NodeHandle) -> Result<()>;
     /// `player.name` (unrecorded: the username).
     fn harold_player_name(&mut self, player: &NodeHandle) -> Result<String>;
 }
@@ -754,7 +757,7 @@ fn dice<H: content::Host>(host: &mut H, this: &File<H>, p: &NodeHandle, drunk: b
         drunk,
     };
     host.harold_set_dice_close(p, callback)?;
-    content::Services::api_open_interface(host, p, DICE)?;
+    host.harold_open_dice(p)?;
     // setInterfaceText(player, player.name, 99, 6).
     let name = host.harold_player_name(p)?;
     let dispatch = d::Host::dispatch(host, p)?;
