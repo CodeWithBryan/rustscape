@@ -708,6 +708,12 @@ reach = [2847, 9635, 0]
 [[step]]
 attack = 742
 
+# ElvargNPC.finalizeDeath locks the killer until the head is cut (its pulse's fourth run): a
+# step east, resent until the lock is gone.
+[[step]]
+walk = [2848, 9635]
+resend = true
+
 [[step]]
 scenery = [25161, 2846, 9635, 1]
 reach = [2845, 9635, 0]
