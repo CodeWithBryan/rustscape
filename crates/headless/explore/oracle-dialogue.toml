@@ -1,0 +1,16 @@
+# The Oracle (OracleDialogue, docs/dragon-slayer.md) on Ice Mountain. The
+# dialogue reads Dragon Slayer's stage (quest index 18): at 20 the riddle of
+# the four items the Dwarven Mine's magic door takes; otherwise her saying
+# about books.
+[[target]]
+npc = 746
+at = [3011, 3502, 0]
+label = "not started"
+reach = ["Don't judge a book by its cover"]
+
+[[target]]
+npc = 746
+at = [3011, 3502, 0]
+label = "stage 20"
+quests = [[18, 20]]
+reach = ["The map's behind a door below,", "Last, a bowl that's not seen heat."]

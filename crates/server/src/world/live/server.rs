@@ -762,6 +762,7 @@ fn tick(live: &mut Live) {
     live.queue_quest_scripts();
     live.barcrawl_pulses();
     live.lost_city_pulses();
+    live.harold_tasks();
     live.familiar_dialogue_pulses();
     let driver = live.driver.clone();
     if let Err(error) = driver.tick(live, false) {

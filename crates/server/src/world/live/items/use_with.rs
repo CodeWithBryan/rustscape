@@ -160,7 +160,19 @@ impl use_with::Context for Ctx<'_> {
         handler: Option<&UseHandler>,
         body: Body<Node>,
     ) -> Result<UsePulse> {
+        // DSMagicDoorPlugin's getDestination: the tile before the magic door
+        // (super::dragon_slayer), the pulse's override as setDest's is.
+        let override_method = match handler {
+            Some(h) if h.read().handler == super::dragon_slayer::DOOR_HANDLER => {
+                let Node::Player(p) = player else {
+                    return Err(Error::Cast);
+                };
+                Some(self.0.magic_door_destination_token(p.node))
+            }
+            _ => None,
+        };
         if let Some(handler) = handler
+            && override_method.is_none()
             && ![
                 super::milking::BUCKET_HANDLER,
                 super::smelting::SMELT_HANDLER,
@@ -238,7 +250,7 @@ impl use_with::Context for Ctx<'_> {
                 p.clone(),
                 destination,
                 flag,
-                None,
+                override_method,
                 super::super::round::Pending::UseWith(body),
             )
             .map(UsePulse::Movement)

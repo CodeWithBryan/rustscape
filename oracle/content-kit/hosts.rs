@@ -2171,6 +2171,67 @@ impl content::varrock::wormbrain_dialogue::Host for Model {
     }
 }
 
+/// The kit's QuestData (Dragon Slayer's members): the attributes, items and
+/// plank count start from the case's `dsAttributes`, `dsItems` and
+/// `dsPlanks` and change with each write for the rest of the case.
+fn ds_state(model: &mut Model) -> &mut J {
+    if !model.kit.contains_key("dsState") {
+        let list = |k: &str| model.source[k].as_array().cloned().unwrap_or_default();
+        let planks = model.source["dsPlanks"].as_i64().unwrap_or(0);
+        let state =
+            json!({"attributes": list("dsAttributes"), "items": list("dsItems"), "planks": planks});
+        model.kit.insert("dsState".into(), state);
+    }
+    model.kit.get_mut("dsState").unwrap()
+}
+
+impl content::varrock::ds_data::Host for Model {
+    fn ds_attribute(&mut self, _: &NodeHandle, name: &str) -> Result<bool> {
+        self.emit("dsAttribute", vec![json!(0), json!(name)])?;
+        let held = ds_state(self)["attributes"].as_array().unwrap();
+        Ok(held.iter().any(|a| a.as_str() == Some(name)))
+    }
+    fn set_ds_attribute(&mut self, _: &NodeHandle, name: &str, value: bool) -> Result<()> {
+        self.emit("setDsAttribute", vec![json!(0), json!(name), json!(value)])?;
+        let held = ds_state(self)["attributes"].as_array_mut().unwrap();
+        held.retain(|a| a.as_str() != Some(name));
+        if value {
+            held.push(json!(name));
+        }
+        Ok(())
+    }
+    fn ds_item(&mut self, _: &NodeHandle, name: &str) -> Result<bool> {
+        self.emit("dsItem", vec![json!(0), json!(name)])?;
+        if !["lobster", "bowl", "silk", "wizard"].contains(&name) {
+            return Err(rs09_server::world::dialogue::Error::Binding(format!(
+                "no Dragon Slayer item {name}"
+            )));
+        }
+        let held = ds_state(self)["items"].as_array().unwrap();
+        Ok(held.iter().any(|a| a.as_str() == Some(name)))
+    }
+    fn ds_planks(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("dsPlanks", vec![json!(0)])?;
+        Ok(ds_state(self)["planks"].as_i64().unwrap() as i32)
+    }
+    fn set_ds_planks(&mut self, _: &NodeHandle, value: i32) -> Result<()> {
+        self.emit("setDsPlanks", vec![json!(0), json!(value)])?;
+        ds_state(self)["planks"] = json!(value);
+        Ok(())
+    }
+}
+
+impl content::varrock::ned_dialogue::Host for Model {
+    /// The kit's NedDiaryDialogue stand-in: its handle recorded as
+    /// "NedDiaryDialogue.handle" (componentID, buttonID).
+    fn ned_diary_handle(&mut self, _: &NodeHandle, component: i32, button: i32) -> Result<()> {
+        self.emit(
+            "NedDiaryDialogue.handle",
+            vec![json!(component), json!(button)],
+        )
+    }
+}
+
 /// PriestInPerilOptionPlugin's calls, as the quest kit's overlay records
 /// them: the content kit's SceneryDefinition handler puts ("sceneryDef",
 /// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),
@@ -2341,6 +2402,145 @@ impl content::entrana::cave_monk::Host for Model {
     }
     fn set_teleport_location(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
         self.emit("teleportLocation", vec![json!(0), json!(at)])
+    }
+}
+
+/// The kit's kept function objects for the current case: the tasks
+/// `runTask` kept, in order (the quest kit's KitTasks; the `runTask`
+/// action runs one by index, oracle/content-kit/ops/runTask.java), and the
+/// function objects stored as attributes (the `attrCall` action,
+/// ops/attrCall.java). A thread's store belongs to the case whose kit map
+/// has the "kept" mark; another case clears it.
+type KeptFn = std::sync::Arc<dyn Fn(&mut Model) -> Result<()>>;
+#[derive(Default)]
+struct Kept {
+    tasks: Vec<KeptFn>,
+    attributes: std::collections::BTreeMap<String, KeptFn>,
+    pulses: Vec<KeptPulse>,
+}
+type KeptPulse = std::sync::Arc<dyn Fn(&mut Model) -> Result<bool>>;
+thread_local! {
+    static KEPT: std::cell::RefCell<Kept> = std::cell::RefCell::new(Kept::default());
+}
+fn kept<T>(model: &mut Model, f: impl FnOnce(&mut Kept) -> T) -> T {
+    if model.kit.insert("kept".into(), J::Bool(true)).is_none() {
+        KEPT.with(|k| *k.borrow_mut() = Kept::default());
+    }
+    KEPT.with(|k| f(&mut k.borrow_mut()))
+}
+/// The `runTask` action: the case's `i`-th kept task run ("none" when
+/// there is none).
+pub fn run_kept_task(model: &mut Model, i: usize) -> Result<J> {
+    let Some(task) = kept(model, |k| k.tasks.get(i).cloned()) else {
+        return Ok(json!("none"));
+    };
+    task(model)?;
+    Ok(J::Null)
+}
+/// The `attrCall` action: the function object stored under `key`
+/// invoked ("none" when the attribute holds none).
+pub fn call_attribute(model: &mut Model, key: &str) -> Result<J> {
+    let Some(f) = kept(model, |k| k.attributes.get(key).cloned()) else {
+        return Ok(json!("none"));
+    };
+    f(model)?;
+    Ok(J::Null)
+}
+
+/// The `pulse` action: one `pulse()` of the case's `i`-th pulse the
+/// Pulser was given ("none" when there is none).
+#[allow(dead_code)] // only the listener replay (listener.rs's "pulse") calls it
+pub fn run_kept_pulse(model: &mut Model, i: usize) -> Result<J> {
+    let Some(pulse) = kept(model, |k| k.pulses.get(i).cloned()) else {
+        return Ok(json!("none"));
+    };
+    Ok(json!(pulse(model)?))
+}
+
+/// The dice game's pulses and callback lookup (the quest kit's Pulser and
+/// ContentAPIContent stand-ins).
+impl content::burthorpe::dice_game_interface_listener::Host for Model {
+    fn dice_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::burthorpe::dice_game_interface_listener::RollPulse,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let state = std::sync::Mutex::new(pulse);
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = *state.lock().unwrap();
+            let done = content::burthorpe::dice_game_interface_listener::pulse(m, &player, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn dice_close_callback(
+        &mut self,
+        _: &NodeHandle,
+    ) -> Result<Option<content::burthorpe::harold_dialogue::Resume<Self>>> {
+        let key = content::burthorpe::harold_dialogue::DICE_CLOSE;
+        self.emit(
+            "ContentAPI.getAttribute",
+            vec![json!(0), json!(key), J::Null],
+        )?;
+        // Only HaroldDialogueFile stores one; the dice game's corpus has none.
+        Ok(None)
+    }
+}
+
+/// Harold's tasks and dice callback (the quest kit's runTask, NPC and
+/// ContentAPIContent stand-ins; HaroldDialogueFile).
+impl content::burthorpe::harold_dialogue::Host for Model {
+    fn harold_run_task(
+        &mut self,
+        npc: &usize,
+        delay: i32,
+        task: content::burthorpe::harold_dialogue::Task<Self>,
+    ) -> Result<()> {
+        self.emit("runTask", vec![json!(["npc", npc]), json!(delay), json!(1)])?;
+        let f: KeptFn = std::sync::Arc::new(move |m: &mut Model| {
+            content::burthorpe::harold_dialogue::run_task(m, task.clone())
+        });
+        kept(self, |k| k.tasks.push(f));
+        Ok(())
+    }
+    fn harold_set_walks(&mut self, npc: &usize, walks: bool) -> Result<()> {
+        self.emit("setWalks", vec![json!(npc), json!(walks)])
+    }
+    fn harold_graphics_at(&mut self, npc: &usize, id: i32, _: i32) -> Result<()> {
+        self.emit("npcLocation", vec![json!(npc)])?;
+        let at = self
+            .source
+            .get("npcAt")
+            .cloned()
+            .unwrap_or(json!([2906, 3537, 0]));
+        self.emit("graphicsSend", vec![json!(id), at])
+    }
+    fn harold_set_dice_close(
+        &mut self,
+        _: &NodeHandle,
+        callback: content::burthorpe::harold_dialogue::Resume<Self>,
+    ) -> Result<()> {
+        let key = content::burthorpe::harold_dialogue::DICE_CLOSE;
+        self.emit(
+            "ContentAPI.setAttribute",
+            vec![json!(0), json!(key), json!("fn")],
+        )?;
+        self.store_attribute(key, Some(json!("fn")));
+        let f: KeptFn = std::sync::Arc::new(move |m: &mut Model| {
+            content::burthorpe::harold_dialogue::resume(m, callback.clone())
+        });
+        kept(self, |k| k.attributes.insert(key.into(), f));
+        Ok(())
+    }
+    fn harold_open_dice(&mut self, p: &NodeHandle) -> Result<()> {
+        content::Services::api_open_interface(self, p, content::burthorpe::harold_dialogue::DICE)
+    }
+    fn harold_player_name(&mut self, _: &NodeHandle) -> Result<String> {
+        Ok("Player0".into())
     }
 }
 

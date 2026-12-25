@@ -69,6 +69,7 @@ pub mod desert_zone;
 pub mod dig;
 pub mod digsite_pickpocket;
 pub mod doors;
+pub mod dragon_slayer;
 pub mod dungeon_entrances;
 pub mod everyday;
 pub mod falconry;
@@ -1339,6 +1340,16 @@ impl item_option::Context for Ctx<'_> {
                 .gnome_option(class, &p, item, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if super::items::dragon_slayer::is_ds_plugin(&h) {
+            // DragonSlayerPlugin's "study" of the map pieces and the map
+            // (super::dragon_slayer).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .ds_item_option(&p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if h.read().value::<super::barcrawl::CardOption>().is_some() {
             // BarbarianOutpostCourse.handle(player, card, "read")
             // (super::barcrawl): the course's handle with the item.
@@ -1979,6 +1990,10 @@ impl listeners::Context for Ctx<'_> {
         self.0.run_listener_movement(pulse)
     }
     fn invoke_on(&mut self, f: Function, p: &Node, n: &Node) -> listeners::Result<bool> {
+        // PlagueCityListeners', SarahsBox's and MournerHQDoors' (super::plague_city).
+        if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
+            return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
+        }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedOn>() {
             return self.0.ported_on(&ported, p, n);
@@ -2134,6 +2149,11 @@ impl listeners::Context for Ctx<'_> {
                 (item.id(), item.amount())
             };
             return self.0.impling_jar_loot(&player, id, amount).map_err(lerr);
+        }
+        // DSListeners' cell door (super::dragon_slayer).
+        if f.value::<dragon_slayer::DsListener>().is_some() {
+            let player = self.player_of(p).map_err(lerr)?;
+            return self.0.ds_listener_on(&player).map_err(lerr);
         }
         // PitfallListeners' `on` handlers (super::pitfall).
         if let Some(handler) = f.value::<pitfall::PitfallListener>() {
@@ -2403,6 +2423,10 @@ impl listeners::Context for Ctx<'_> {
         used: &Node,
         with: &Node,
     ) -> listeners::Result<bool> {
+        // PlagueCityListeners' use-with lambdas (super::plague_city).
+        if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
+            return self.0.plague_city_use(lambda.0, p, with).map_err(lerr);
+        }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {
             return self.0.ported_use(&ported, p, used, with);
@@ -2781,6 +2805,28 @@ impl Live {
                 Node::Ground(item),
             )
             .map(|_| ())
+            .map_err(err)
+    }
+    /// `InteractionListeners.run(id, ITEM, option, player, item)` called by
+    /// content (IOUNoteDialogueFile reading the combination): an item
+    /// listener runs at once; whether one was found.
+    pub fn item_listener_run(
+        &mut self,
+        player: NodeHandle,
+        id: i32,
+        option: &[u16],
+        item: ItemHandle,
+    ) -> Result<bool> {
+        let registry = self.item_actions.listeners.clone();
+        registry
+            .run(
+                &mut Ctx(self),
+                id,
+                Kind::Item,
+                option,
+                Node::Player(player),
+                Node::Item(item),
+            )
             .map_err(err)
     }
     /// `InteractionListeners.run(id, SCENERY, option, player, node)` of an

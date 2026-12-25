@@ -120,6 +120,8 @@ pub enum SceneryPlugin {
     /// TollGateOptionPlugin and PrinceAliRescuePlugin
     /// (super::items::prince_ali_rescue).
     PrinceAli(crate::world::prince_ali_rescue::Class),
+    /// DragonSlayerPlugin (super::items::dragon_slayer).
+    DragonSlayer,
     /// DoorManagingPlugin (super::items::doors).
     Door,
     /// PickableDoorHandler (super::items::pick_doors).
@@ -213,6 +215,7 @@ impl SceneryPlugin {
             Self::AncientCavern => crate::world::ancient_cavern::HANDLER_CLASS,
             Self::Garden(plugin) => plugin.class(),
             Self::PrinceAli(class) => class.class(),
+            Self::DragonSlayer => crate::world::dragon_slayer::PLUGIN_CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
             Self::GuildDoor(guild) => guild.class(),
@@ -303,6 +306,8 @@ impl SceneryPlugin {
             | Self::HouseBenches => true,
             // HunterPlugin.isWalk(): false.
             Self::Hunter => false,
+            // DragonSlayerPlugin.isWalk(): false.
+            Self::DragonSlayer => false,
             // RunecraftingPlugin.isWalk(): false.
             Self::Runecrafting => false,
             // MageArenaPlugin.isWalk(): false.
@@ -363,6 +368,8 @@ impl SceneryPlugin {
             | Self::HouseBenches => false,
             // HunterPlugin.isWalk(player, node): a scenery is not an Item.
             Self::Hunter => true,
+            // DragonSlayerPlugin.isWalk(player, node): not an Item.
+            Self::DragonSlayer => true,
             // RunecraftingPlugin.isWalk(player, node): not an item.
             Self::Runecrafting => true,
             // MageArenaPlugin.isWalk(player, node): not an Item.
@@ -389,6 +396,7 @@ impl SceneryPlugin {
             | Self::AncientCavern
             | Self::Garden(_)
             | Self::PrinceAli(_)
+            | Self::DragonSlayer
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -487,6 +495,12 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::items::prince_ali_rescue::ParPlugin>() {
             return Ok(SceneryPlugin::PrinceAli(plugin.0));
+        }
+        if handler
+            .value::<super::items::dragon_slayer::DsPlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::DragonSlayer);
         }
         if handler
             .value::<super::items::rogues_den::DenPlugin>()

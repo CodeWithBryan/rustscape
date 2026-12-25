@@ -460,6 +460,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         skip_tutorial_login: options.skip_tutorial_login,
         combat: Default::default(),
         interface_listeners: Default::default(),
+        dice_listeners: Vec::new(),
         interface_container: Default::default(),
         ge: super::ge::GeState {
             cheater: constant_bool(&configuration, "I_AM_A_CHEATER")?,
@@ -636,6 +637,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // The install round after the dragons (super::round): dialogue, the
     // NPC talk listeners, input prompts, the bank, shops, trade, follow.
     live.round.second_bank = constant_bool(&configuration, "SECOND_BANK")?;
+    live.round.activities.log_cutscene = constant_bool(&configuration, "LOG_CUTSCENE")?;
     live.install_round()?;
     // The content use-with listeners (super::items::everyday).
     live.install_content_use()?;
@@ -717,6 +719,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_house_doors()?;
     live.install_study()?;
     live.install_npc_contact()?;
+    live.install_dice_game()?;
     live.install_spellbook_swap()?;
     live.install_portal_chamber()?;
     live.install_stairs()?;
@@ -753,6 +756,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
     live.install_prince_ali_rescue()?;
+    live.install_dragon_slayer()?;
+    live.install_plague_city()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).
     live.install_bogrog()?;
     live.install_gnome_restaurant()?;

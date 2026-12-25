@@ -1329,6 +1329,32 @@ impl player_walk::Services for WalkHost<'_> {
                 // TollGateOptionPlugin has no getDestination override;
                 // PrinceAliRescuePlugin's answers null for a scenery.
                 super::scenery::SceneryPlugin::PrinceAli(_) => return Ok(None),
+                // DragonSlayerPlugin.getDestination(node, n) of a scenery
+                // (super::items::dragon_slayer): the magic door's side by the
+                // mover's x, the Dwarven Mine chest's tile, null otherwise.
+                super::scenery::SceneryPlugin::DragonSlayer => {
+                    let id = object.read().id;
+                    return Ok(match id {
+                        crate::world::dragon_slayer::MAGIC_DOOR => {
+                            let Some(mover) = mover else {
+                                return Err(player_walk::Error::Null);
+                            };
+                            let [x, _, _] = state
+                                .node_location(mover)?
+                                .ok_or(player_walk::Error::Null)?
+                                .coordinates();
+                            Some(if x <= 3049 {
+                                Location::new(3049, 9840, 0)
+                            } else {
+                                Location::new(3051, 9840, 0)
+                            })
+                        }
+                        crate::world::dragon_slayer::DWARF_CHEST => {
+                            Some(Location::new(3056, 9841, 0))
+                        }
+                        _ => None,
+                    });
+                }
                 // PickableDoorHandler.getDestination: DoorActionHandler's
                 // side of a scenery whose definition has "pick-lock",
                 // null for any other.
@@ -1479,6 +1505,18 @@ impl player_walk::Services for WalkHost<'_> {
                 .iter()
                 .find(|(guard, _)| *guard == at)
                 .map(|(_, [x, y, z])| Location::new(*x, *y, *z)));
+        }
+        // DragonSlayerPlugin.getDestination of an NPC (Wormbrain's
+        // (3012, 3188), null for any other; super::items::dragon_slayer).
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && let Some(row) = self.npcs.rows.get(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::content_npc_handler_class(&handler)
+                == Some(crate::world::dragon_slayer::PLUGIN_CLASS)
+        {
+            return Ok((row.id == crate::world::dragon_slayer::WORMBRAIN)
+                .then(|| Location::new(3012, 3188, 0)));
         }
         // GrandExchangePlugin.getDestination and GENPCPlugin.getDestination
         // of an NPC (super::ge): the tile beside the NPC by its direction.

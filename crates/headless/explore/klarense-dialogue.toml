@@ -1,0 +1,18 @@
+# Klarense (KlarenseDialogue, docs/dragon-slayer.md) on Port Sarim's docks.
+# The dialogue reads Dragon Slayer's stage (quest index 18) and the saved
+# quest data's "ship" attribute: the Lady Lumbridge's topics before the quest,
+# the ship sold for 2,000 coins at stage 20, and the ship disowned at 100.
+[[target]]
+npc = 744
+at = [3047, 3203, 0]
+label = "not started"
+reach = ["Why is she damaged?", "she'll be good as new!"]
+
+[[target]]
+npc = 744
+at = [3047, 3203, 0]
+label = "stage 20"
+quests = [[18, 20]]
+inventory = [[0, 995, 2000]]
+reach = ["I'd like to buy her.", "Okey dokey, she's all yours!"]
+gains = [[995, -2000]]

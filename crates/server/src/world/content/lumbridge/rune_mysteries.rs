@@ -180,6 +180,9 @@ impl Quest for RuneMysteries {
 /// (`Stage` .. `IsCompleted`) or on the repository itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuestCall {
+    /// `getQuestRepository().getQuest(quest)` alone (a field kept for later
+    /// reads): `Some(0)`, nothing else called.
+    Get,
     /// `getQuest(quest).getStage(player)`.
     Stage,
     /// `getQuest(quest).setStage(player, stage)`.
@@ -298,6 +301,7 @@ pub fn quest_call(
     match call {
         // getStage, isStarted and isCompleted are not overridden by any
         // registered class (quests::table): the base bodies.
+        QuestCall::Get => Ok(Some(0)),
         QuestCall::Stage => quest::get_stage(h, &definition, me).map(Some),
         QuestCall::IsStarted => quest::is_started(h, &definition, me).map(|b| Some(i32::from(b))),
         QuestCall::IsCompleted => {

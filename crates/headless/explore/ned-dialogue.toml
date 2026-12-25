@@ -1,0 +1,26 @@
+# Ned (NedDialogue with NedDSDialogue and NedPARDialogue, docs/dragon-slayer.md)
+# in Draynor Village. Rope for 15 coins or from four balls of wool (any
+# stage); Prince Ali Rescue's wig (quest index 2, stage 20 or more, three
+# balls of wool). Dragon Slayer's captaincy (quest index 18, stage 20) is walked
+# by live_quests/dragon_slayer, not here: the original's NedDSDialogue leaves the
+# chatbox open with nothing more said after "Ah, you only live once! I'll do it!"
+# (the saved "ned" flag set mid-branch; docs/dragon-slayer.md), which the
+# explorer reports as a hang.
+# The Achievement Diary topic is a named refusal (NedDiaryDialogue: the
+# diaries' rewards are not ported).
+[[target]]
+npc = 743
+at = [3097, 3258, 0]
+label = "rope"
+inventory = [[0, 995, 15]]
+reach = ["Okay, please sell me some rope.", "Ned gives you a coil of rope."]
+gains = [[954, 1], [995, -15]]
+
+[[target]]
+npc = 743
+at = [3097, 3258, 0]
+label = "wool"
+inventory = [[0, 1759, 1], [1, 1759, 1], [2, 1759, 1], [3, 1759, 1]]
+reach = ["You hand over 4 balls of wool."]
+gains = [[954, 1], [1759, -4]]
+

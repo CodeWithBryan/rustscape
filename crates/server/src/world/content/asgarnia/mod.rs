@@ -8,4 +8,5 @@
 pub mod burthorpe_busy_soldier_listener;
 pub mod capeless_master_crafter_dialogue;
 pub mod crafting_guild_listeners;
+pub mod oracle_dialogue;
 pub mod tanner_dialogue;

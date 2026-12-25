@@ -1840,6 +1840,20 @@ impl Live {
                         let [x, y, z] = self.ported_dest(&ported, &player, &target)?;
                         Some(Location::new(x, y, z))
                     }
+                    // DSListeners' setDest reads the player's tile
+                    // (super::items::dragon_slayer).
+                    None if function
+                        .value::<super::items::dragon_slayer::DsListener>()
+                        .is_some() =>
+                    {
+                        let INode::Npc(npc) = &target else {
+                            return Err(listeners::Error::Type);
+                        };
+                        let [x, y, z] = self
+                            .ds_listener_dest(&P(player.clone()), &P(npc.clone()))
+                            .map_err(|e| listeners::Error::Binding(format!("{e:?}")))?;
+                        Some(Location::new(x, y, z))
+                    }
                     // PitfallListeners' setDest reads the player's side
                     // of the pit (super::items::pitfall).
                     None if function
@@ -1998,6 +2012,15 @@ impl Live {
             };
             let [x, y, z] = self.shop_destination(&P(npc.clone())).map_err(lerr)?;
             return Ok(Some(Location::new(x, y, z)));
+        }
+        // PlagueCityListeners' setDest (super::plague_city).
+        if let Some(lambda) = function.value::<super::plague_city::PcLambda>() {
+            let INode::Scenery(object) = target else {
+                return Err(listeners::Error::Type);
+            };
+            return Live::plague_city_destination(lambda.0, object)
+                .map(Some)
+                .map_err(listeners::Error::Binding);
         }
         // BlastFurnaceListeners' setDest (super::items::blast_furnace).
         if let Some(dest) = function.value::<super::items::blast_furnace::BlastDest>() {

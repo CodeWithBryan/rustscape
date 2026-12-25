@@ -51,6 +51,8 @@ pub enum LiveHook {
     /// (super::items::jobs).
     JobsBoneBuried,
     JobsNpcKilled,
+    /// The Kotlin Cutscene's `CUTSCENE_DEATH_HOOK` (super::activities).
+    CutsceneDeath,
     /// LostCity's `DramenTreeHook` on `Event.Interacted` (one object for
     /// every player: the quest class's property).
     DramenTree,
@@ -68,6 +70,7 @@ impl ev::Hook for LiveHook {
             (Self::DarkZone(a), Self::DarkZone(b)) => a.same(b),
             (Self::Probe(a), Self::Probe(b)) => a == b,
             (Self::Slayer, Self::Slayer) => true,
+            (Self::CutsceneDeath, Self::CutsceneDeath) => true,
             (Self::DramenTree, Self::DramenTree) => true,
             (Self::JobsBoneBuried, Self::JobsBoneBuried) => false,
             (Self::JobsNpcKilled, Self::JobsNpcKilled) => false,
@@ -89,6 +92,7 @@ impl LiveHook {
             Self::Slayer => "SlayerManager's NPCKilled hook",
             Self::JobsBoneBuried => "JobManager's BoneBuried hook",
             Self::JobsNpcKilled => "JobManager's NPCKilled hook",
+            Self::CutsceneDeath => "Cutscene's death hook",
             Self::DramenTree => "LostCity's DramenTreeHook",
         }
     }
@@ -536,6 +540,9 @@ impl ev::Host for LiveEvents<'_> {
             (LiveHook::Slayer, LiveEvent::NpcKill { npc }) => live
                 .slayer_kill(&P(entity.clone()), *npc)
                 .map_err(|e| EventError::Message(format!("SlayerManager.process: {e:?}"))),
+            (LiveHook::CutsceneDeath, LiveEvent::SelfDeath) => live
+                .cutscene_death_hook(entity)
+                .map_err(EventError::Message),
             (LiveHook::JobsBoneBuried, LiveEvent::BoneBury { bone }) => live
                 .jobs_bone_buried(&P(entity.clone()), *bone)
                 .map_err(EventError::Message),

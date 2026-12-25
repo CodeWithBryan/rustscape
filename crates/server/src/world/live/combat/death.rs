@@ -830,6 +830,10 @@ impl npc_death::Host for Live {
     }
     fn on_death_started(&mut self, npc: &NodeHandle, killer: &NodeHandle) -> Result<()> {
         let (npc, killer) = (self.handle(npc), self.handle(killer));
+        // ElvargNPC.commenceDeath (super::super::items::dragon_slayer).
+        if let Some(result) = self.ds_npc_commence_death(&npc, &killer) {
+            return result.map_err(|e| binding(format!("{e:?}")));
+        }
         // PCSplatterNPC.commenceDeath (super::super::items::pest_control_game).
         if let Some(result) = self.pc_npc_commence_death(&npc) {
             return result.map_err(binding);
