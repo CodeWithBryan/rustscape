@@ -88,6 +88,10 @@ pub fn start_death(live: &mut Live, entity: &P, killer: Option<&P>) -> cs::Resul
     if let Some(result) = live.kolodion_start_death(entity, killer) {
         return result;
     }
+    // KoscheiNPC's (super::super::fremennik_trials).
+    if let Some(result) = live.koschei_start_death(entity, killer) {
+        return result;
+    }
     start_death_base(live, entity, killer)
 }
 

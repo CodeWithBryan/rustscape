@@ -1900,10 +1900,14 @@ pub fn direction([x, y]: [i32; 2], from: Loc) -> String {
 
 // LonghallStageZone.
 
+/// The zone's name and `ZoneBorders(2655, 3682, 2662, 3685)` (plane 0).
+pub const STAGE_ZONE_NAME: &str = "LonghallStageZone";
+pub const STAGE_ZONE_BORDERS: [i32; 5] = [2655, 3682, 2662, 3685, 0];
+
 /// `newInstance(null)`: ZoneBuilder.configure, then `configure()`.
 pub fn zone_new<W: World + ?Sized>(w: &mut W) -> Result<()> {
-    w.zone_configure("LonghallStageZone")?;
-    w.zone_register("LonghallStageZone", true, [2655, 3682, 2662, 3685, 0])
+    w.zone_configure(STAGE_ZONE_NAME)?;
+    w.zone_register(STAGE_ZONE_NAME, true, STAGE_ZONE_BORDERS)
 }
 /// `enter(entity)`.
 pub fn zone_enter<W: World + ?Sized>(w: &mut W, e: Option<&W::E>) -> Result<bool> {

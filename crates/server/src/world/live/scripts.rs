@@ -150,6 +150,8 @@ pub enum Queued {
     /// (super::plague_city): the kidnap mourners' runs on the mourner's own
     /// queue.
     PlagueCity(Box<super::plague_city::QueuedScript>),
+    /// The Fremennik Trials' lyre concert (super::fremennik_trials).
+    FremennikTrials(Box<super::fremennik_trials::QueuedConcert>),
 }
 impl NativeObject for Queued {}
 
@@ -557,6 +559,9 @@ impl Live {
                 Some(Queued::PyreSite(id)) => self.pyre_site_queued(&p, *id, stage),
                 Some(Queued::WallBeast(script)) => self.wall_beast_queued(script, stage),
                 Some(Queued::PlagueCity(script)) => self.plague_city_queued(script, stage),
+                Some(Queued::FremennikTrials(script)) => {
+                    self.fremennik_trials_queued(script, stage)
+                }
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

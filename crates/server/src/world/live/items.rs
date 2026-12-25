@@ -1994,6 +1994,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
             return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
         }
+        // The Fremennik Trials' listeners (super::fremennik_trials).
+        if let Some(lambda) = f.value::<super::fremennik_trials::FtLambda>() {
+            return self.0.fremennik_trials_on(lambda.0, p, n).map_err(lerr);
+        }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedOn>() {
             return self.0.ported_on(&ported, p, n);
@@ -2426,6 +2430,13 @@ impl listeners::Context for Ctx<'_> {
         // PlagueCityListeners' use-with lambdas (super::plague_city).
         if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
             return self.0.plague_city_use(lambda.0, p, with).map_err(lerr);
+        }
+        // The Fremennik Trials' use-with lambdas (super::fremennik_trials).
+        if let Some(lambda) = f.value::<super::fremennik_trials::FtLambda>() {
+            return self
+                .0
+                .fremennik_trials_use(lambda.0, p, used, with)
+                .map_err(lerr);
         }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedUse>() {

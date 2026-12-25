@@ -2,22 +2,21 @@
 //! (content/region/fremennik/rellekka/quest/thefremenniktrials/ManniDialogue.kt).
 use super::super::{P, host::Live};
 use crate::world::{
-    content::{self, rellekka::manni_dialogue},
+    content::rellekka::manni_dialogue,
     dialogue::{NodeHandle, Result},
 };
 
 impl manni_dialogue::Host for Live {
-    /// `GameWorld.submit(DrinkingPulse(player, curNPC, lowAlcohol))`: refused by name. The drinking contest's
-    /// pulse (the locks, the faces, the two drinks, the drunk lines and, with the mixed keg, the vote) is not
-    /// ported (docs/fremennik-trials.md).
+    /// `GameWorld.submit(DrinkingPulse(player, curNPC, lowAlcohol))`: the
+    /// drinking contest's pulse, run with The Fremennik Trials' world pulses
+    /// (super::super::fremennik_trials, docs/fremennik-trials.md).
     fn manni_submit_drinking_pulse(
         &mut self,
-        _: &NodeHandle,
-        _: Option<&P>,
-        _: bool,
+        player: &NodeHandle,
+        npc: Option<&P>,
+        low: bool,
     ) -> Result<()> {
-        Err(content::refused(
-            "ManniDialogue.DrinkingPulse (The Fremennik Trials' drinking contest is not ported)",
-        ))
+        self.fremennik_trials_drinking(&P(player.clone()), npc, low);
+        Ok(())
     }
 }

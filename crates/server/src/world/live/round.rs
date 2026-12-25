@@ -137,6 +137,9 @@ pub struct Round {
     pub wall_beast: super::wall_beast::WallBeastWorld,
     /// Plague City's listeners (super::plague_city).
     pub plague_city: super::plague_city::PlagueCityWorld,
+    /// The Fremennik Trials' listeners, NPCs and pulses
+    /// (super::fremennik_trials).
+    pub fremennik_trials: super::fremennik_trials::FremennikTrialsWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).

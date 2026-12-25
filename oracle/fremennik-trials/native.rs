@@ -855,7 +855,10 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
             };
             json!(match l {
                 IfaceLambda::Open => sh::lock_open(w)?,
-                IfaceLambda::Close => sh::lock_close(w)?,
+                IfaceLambda::Close => {
+                    let p = tl::World::player(w);
+                    sh::lock_close(&mut |k| tl::World::remove_attribute(w, &p, k))?
+                }
                 IfaceLambda::Button => sh::lock_button(w, i(op, "button"))?,
             })
         }

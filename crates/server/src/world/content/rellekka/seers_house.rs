@@ -9,8 +9,9 @@
 //! fixtures/fremennik-trials (docs/fremennik-trials.md).
 
 use super::trials_listeners::{
-    Arg, Attr, Cont, Error, File, FileKind, Lambda, Node, Registration, Result, SEER_LOCK_CLASS,
-    SEERS_CLASS, Type, World, add_item, attr_bool, attr_int, count_vote, in_inventory, remove_item,
+    Arg, Attr, Cont, Error, File, FileKind, Lambda, Listen, Node, Registration, Result,
+    SEER_LOCK_CLASS, SEERS_CLASS, Scen, Type, World, add_item, attr_bool, attr_int, count_vote,
+    in_inventory, remove_item,
 };
 
 pub const WEST_DOOR: i32 = 4165;
@@ -107,8 +108,21 @@ pub trait ListenIface {
 /// SeersHouseListeners' construction (its two trapdoors read) and
 /// `defineListeners`.
 pub fn define_seers<W: World + ?Sized>(w: &mut W) -> Result<()> {
-    let west = w.get_scenery(WEST_TRAPDOOR_AT)?.ok_or(Error::Null)?[0];
-    let east = w.get_scenery(EAST_TRAPDOOR_AT)?.ok_or(Error::Null)?[0];
+    let west = w.get_scenery(WEST_TRAPDOOR_AT)?.ok_or(Error::Null)?;
+    let east = w.get_scenery(EAST_TRAPDOOR_AT)?;
+    define_seers_with(w, Some(west), east)
+}
+
+/// [`define_seers`] once its trapdoors are read (`getScenery` of each, in
+/// order: a missing one fails as the constructor's `!!`, before the next is
+/// read).
+pub fn define_seers_with<W: Listen + ?Sized>(
+    w: &mut W,
+    west: Option<Scen>,
+    east: Option<Scen>,
+) -> Result<()> {
+    let west = west.ok_or(Error::Null)?[0];
+    let east = east.ok_or(Error::Null)?[0];
     for (k, r) in registrations(west, east).into_iter().enumerate() {
         let r = match r {
             R::On(ids, ty, option) => Registration::On {
@@ -907,11 +921,11 @@ pub fn lock_open<W: World + ?Sized>(w: &mut W) -> Result<bool> {
     Ok(true)
 }
 
-/// The lock's `onClose`.
-pub fn lock_close<W: World + ?Sized>(w: &mut W) -> Result<bool> {
-    let p = w.player();
+/// The lock's `onClose`: `remove` is `removeAttribute(player, key)` (the
+/// live world runs it inside the interface manager's close).
+pub fn lock_close(remove: &mut dyn FnMut(&str) -> Result<()>) -> Result<bool> {
     for key in LETTER_KEYS {
-        w.remove_attribute(&p, key)?;
+        remove(key)?;
     }
     Ok(true)
 }

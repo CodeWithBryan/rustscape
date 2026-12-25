@@ -175,6 +175,14 @@ pub fn npc_finalize_death(
             .tree_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
     }
+    // Draugen.finalizeDeath: super, then the player's charged talisman
+    // (super::fremennik_trials).
+    if live.is_draugen(&n) {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        return live
+            .draugen_death(&n, &k)
+            .map_err(npc_death::Error::Binding);
+    }
     // The Pest Control classes' finalizeDeath
     // (super::items::pest_control_game).
     if let Some(result) = live.pc_npc_finalize_death(&n, &k) {
