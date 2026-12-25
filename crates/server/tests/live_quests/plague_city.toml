@@ -1,18 +1,27 @@
-# Plague City (docs/plague-city.md) in the live world, through its ported dialogues: Edmond, in his
-# house in East Ardougne, starts the quest (stage 1) and sends the player to Alrena with the
-# dwellberries the character carries; Alrena makes the gas mask (2); Edmond sends the player
-# digging (3). The soil, the tunnel, the grill and its cutscene, the manhole and West Ardougne's
-# doors (PlagueCityListeners, UndergroundCutscene, MournerKidnapDialogue) are not ported, so the
-# scenario sets stage 14 and goes to Bravek, upstairs in West Ardougne: the hangover cure clears
-# his head (15) and, refused by the mourners, he writes the warrant (16). Elena, in the plague
-# house's cellar, is set free (99), and Edmond finishes the quest: the reward screen, the quest
-# point, 2,425 Mining experience and the teleport scroll.
+# Plague City (docs/plague-city.md) in the live world, played through: Edmond, in his house in
+# East Ardougne, starts the quest (stage 1) and sends the player to Alrena with the dwellberries
+# the character carries; Alrena makes the gas mask (2); Edmond sends the player digging (3). Four
+# buckets of water soften the mud patch and the spade digs through to the sewer (4); the grill
+# will not come off alone (5), the rope is tied to it (6) and Edmond helps pull it off in the
+# grill cutscene (7). With the gas mask on, the pipe leads up into West Ardougne: Jethick sees
+# Elena's picture and lends the Rehnisons' book, which opens Ted's door (9); Milli saw where Elena
+# was taken (11); the mourners at the plague house refuse (12); the clerk lets the player see
+# Bravek (13), who hands over the scruffy note (14), drinks the hangover cure (15) and writes the
+# warrant (16); the mourners are fooled (17). The barrel's key opens Elena's cell under the house:
+# she is set free (99); the manhole and the mud pile lead back to Edmond, who finishes the quest:
+# the reward screen, the quest point, 2,425 Mining experience and the teleport scroll, read.
 quest = "PLAGUE_CITY"
 npc = 3213
 at = [2568, 3335, 0]
 character = "plaguecity"
-inventory = [[0, 2126, 1], [1, 1504, 1]]
-holds = [[1503, 1], [1505, 1], [1506, 1]]
+inventory = [
+    [0, 2126, 1], [1, 1504, 1], [2, 1929, 1], [3, 1929, 1], [4, 1929, 1], [5, 1929, 1],
+    [6, 952, 1], [7, 954, 1], [8, 1510, 1],
+]
+holds = [
+    [1508, 1], [1503, 1], [1925, 1], [1925, 1], [1925, 1], [1925, 1], [952, 1], [1507, 1],
+    [1510, 1],
+]
 
 [[step]]
 press = "talk"
@@ -174,7 +183,10 @@ chatbox = 242
 
 [[step]]
 press = "end"
-holds = [[1504, 1], [1506, 1]]
+holds = [
+    [1506, 1], [1504, 1], [1929, 1], [1929, 1], [1929, 1], [1929, 1], [952, 1], [954, 1],
+    [1510, 1],
+]
 
 [[step]]
 stage = 2
@@ -204,15 +216,429 @@ press = "end"
 [[step]]
 stage = 3
 
+# Martha's door stays locked until the quest is done.
 [[step]]
-set = 14
+scenery = [2054, 2592, 3339, 1]
+message = "This door is locked"
 
 [[step]]
-goto = [2535, 3314, 1]
-npc = 711
+goto = [2567, 3333, 0]
+
+# The mud patch (2532, the mud-pile varbit's patch 11418) softened by four buckets.
+[[step]]
+use = [1929, 2, 2532, 2566, 3332]
+expect = "The soil softens slightly."
+chatbox = 211
+
+[[step]]
+use = [1929, 3, 2532, 2566, 3332]
+expect = "The soil softens slightly."
+chatbox = 211
+
+[[step]]
+use = [1929, 4, 2532, 2566, 3332]
+expect = "The soil softens slightly."
+chatbox = 211
+
+[[step]]
+use = [1929, 5, 2532, 2566, 3332]
+expect = "The soil is now soft enough to dig into."
+chatbox = 211
+holds = [
+    [1506, 1], [1504, 1], [1925, 1], [1925, 1], [1925, 1], [1925, 1], [952, 1], [954, 1],
+    [1510, 1],
+]
+
+[[step]]
+use = [952, 6, 2532, 2566, 3332]
+expect = "You fall through..."
+chatbox = 212
+
+[[step]]
+stage = 4
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [11422, 2514, 9739, 1]
+expect = "The grill is too secure."
+chatbox = 210
+
+[[step]]
+stage = 5
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [954, 7, 11422, 2514, 9739]
+expect = "You tie the end of the rope"
+chatbox = 241
+
+[[step]]
+stage = 6
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2516, 9756, 0]
+npc = 3214
 
 [[step]]
 press = "talk"
+expect = "I've tied a rope to the grill over there"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Alright, let's get to it..."
+chatbox = 241
+
+# The grill cutscene (UndergroundCutscene): Edmond's lines, then the player's.
+[[step]]
+press = "next"
+expect = "Once you're in the city look for a man called Jethick"
+chatbox = 246
+
+# ContentAPI sendPlayerDialogue's `sendDialogues(entity, expr, hide, ...)` passes `entity.getId()`
+# as an NPC id, so the player's reply is sent in the NPC chatbox (241), as the original does.
+[[step]]
+wait = "Alright, thanks I will."
+chatbox = 241
+
+[[step]]
+stage = 7
+
+# The quest tab's config is the same at 6 and 7: the walk, accepted once the cutscene's end
+# unlocks the player at its exit, is the wait.
+[[step]]
+walk = [2516, 9755]
+resend = true
+
+# The gas mask worn, the pipe leads up into West Ardougne.
+[[step]]
+click = [1506, 0, 2]
+holds = [
+    [1504, 1], [1925, 1], [1925, 1], [1925, 1], [1925, 1], [952, 1], [1510, 1],
+]
+
+[[step]]
+scenery = [2542, 2514, 9737, 1]
+expect = "You climb up through the sewer pipe."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2530, 3304, 0]
+npc = 725
+
+[[step]]
+press = "talk"
+expect = "Hello I don't recognise you."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Hi, I'm looking for a woman from East Ardougne."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Hi, I'm looking for a woman from East Ardougne."
+expect = "Hi, I'm looking for a woman from East Ardougne"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "East Ardougnian women are easier to find"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You show Jethick the picture."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "She came over here to help to aid plague victims."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "mind."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't suppose you could run me a little errand"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes, I'll return it for you."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I'll return it for you."
+expect = "Yes, I'll return it for you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Jethick gives you a book."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Ted's door: the book returned (9).
+[[step]]
+scenery = [2537, 2531, 3328, 1]
+expect = "Go away. We don't want any."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm a friend of Jethick's"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh... why didn't you say, come in then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand the book to Ted as you enter."
+chatbox = 241
+
+[[step]]
+stage = 9
+
+[[step]]
+press = "next"
+expect = "Thanks, I've been missing that."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2531, 3330, 1]
+npc = 724
+
+[[step]]
+press = "talk"
+expect = "Hello. Your parents say you saw what happened"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "*sniff* Yes I was near the south east corner"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Which building?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It was the boarded up building with no windows"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 11
+
+# The plague house's door: the mourners refuse (12).
+[[step]]
+goto = [2533, 3275, 0]
+npc = 3216
+
+[[step]]
+scenery = [35991, 2533, 3273, 1]
+expect = "The door won't open."
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "I'd stand away from there."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I fear not a mere plague."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I fear not a mere plague."
+expect = "I fear not a mere plague."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's irrelevant."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How do I get clearance?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well you'd need to apply to the head mourner"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I wouldn't get your hopes up though."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 12
+
+# The clerk lets the player see Bravek (13).
+[[step]]
+goto = [2526, 3317, 0]
+npc = 713
+
+[[step]]
+press = "talk"
+expect = "Hello, welcome to the Civic Office of West Ardougne."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I need permission to enter a plague house."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I need permission to enter a plague house."
+expect = "I need permission to enter a plague house."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Rather you than me!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "This is urgent though!"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "This is urgent though!"
+expect = "This is urgent though! Someone's been kidnapped"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I'll see what I can do I suppose."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Mr Bravek, there's a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I suppose they can come in then."
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 13
+
+# Bravek's door opens now; he hands over the cure's recipe (14), then drinks the cure.
+[[step]]
+goto = [2532, 3315, 1]
+npc = 711
+
+[[step]]
+scenery = [2528, 2533, 3315, 1]
+reach = [2533, 3315]
+
+# The auto-walk door keeps the player a few ticks.
+[[step]]
+walk = [2535, 3314]
+resend = true
+
+[[step]]
+press = "talk"
+expect = "My head hurts! I'll speak to you another day..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This is really important though!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "This is really important though!"
+expect = "This is really important though!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I can't possibly speak to you with my head spinning"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Do you know what's in the cure?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Do you know what's in the cure?"
+expect = "Do you know what's in the cure?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm let me think..."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Bravek hands you a tatty piece of paper."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 14
+
+[[step]]
+click = [1508, 0]
+message = "You guess it really says something slightly different."
+
+[[step]]
+close = true
+
+[[step]]
+useon = [1504, 1]
 expect = "Uurgh! My head still hurts too much"
 chatbox = 242
 
@@ -264,13 +690,72 @@ chatbox = 241
 
 [[step]]
 press = "end"
-holds = [[1506, 1], [1503, 1]]
+holds = [
+    [1508, 1], [1503, 1], [1925, 1], [1925, 1], [1925, 1], [1925, 1], [952, 1], [1510, 1],
+]
 
 [[step]]
 stage = 16
 
+# The mourners fooled with the warrant (17); the barrel's key; the cellar.
 [[step]]
-goto = [2541, 9671, 0]
+goto = [2533, 3275, 0]
+npc = 3216
+
+[[step]]
+scenery = [35991, 2533, 3273, 1]
+expect = "The door won't open."
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "I'd stand away from there."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have a warrant from Bravek to enter here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "This is highly irregular. Please wait..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You wait until the mourner's back is turned"
+chatbox = 211
+
+[[step]]
+stage = 17
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2530, 2534, 3268, 1]
+expect = "You find a small key in the barrel."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2522, 2536, 3268, 1]
+message = "You walk down the stairs..."
+reach = [2537, 9671]
+
+[[step]]
+use = [1507, 7, 2526, 2539, 9672]
+expect = "You unlock the door."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2540, 9672, 0]
 npc = 715
 
 [[step]]
@@ -299,8 +784,74 @@ press = "end"
 [[step]]
 stage = 99
 
+# Back the way Elena says: up the stairs, out of the house, down the manhole by the gate and up
+# the mud pile into Edmond's garden.
 [[step]]
-goto = [2568, 3335, 0]
+scenery = [2526, 2539, 9672, 1]
+reach = [2539, 9672]
+
+[[step]]
+walk = [2537, 9671]
+resend = true
+
+[[step]]
+scenery = [2523, 2536, 9672, 1]
+message = "You walk up the stairs..."
+reach = [2536, 3271]
+
+[[step]]
+scenery = [35991, 2533, 3273, 1]
+reach = [2533, 3273]
+
+[[step]]
+walk = [2533, 3275]
+resend = true
+
+# The mourners' HQ turns the player away before the quest is done.
+[[step]]
+goto = [2551, 3319, 0]
+
+[[step]]
+scenery = [2036, 2551, 3320, 1]
+expect = "Who are you? Go away!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2529, 3305, 0]
+
+[[step]]
+scenery = [2543, 2529, 3303, 1]
+message = "You pull back the manhole cover."
+adds = 2544
+
+[[step]]
+scenery = [2545, 2529, 3302, 1]
+message = "You close the manhole cover."
+adds = 2543
+
+[[step]]
+scenery = [2543, 2529, 3303, 1]
+message = "You pull back the manhole cover."
+adds = 2544
+
+[[step]]
+scenery = [2544, 2529, 3303, 1]
+message = "You climb down through the manhole."
+reach = [2514, 9739]
+
+[[step]]
+scenery = [2533, 2519, 9759, 1]
+expect = "You climb up the mud pile."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2566, 3332, 0]
 npc = 3213
 
 [[step]]
@@ -343,3 +894,17 @@ close = true
 
 [[step]]
 journal = ["QUEST COMPLETE!"]
+
+# The scroll read: the Ardougne teleport learnt.
+[[step]]
+click = [1505, 9]
+expect = "You memorise what is written on the scroll."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You can now cast the Ardougne Teleport spell"
+chatbox = 211
+
+[[step]]
+press = "end"

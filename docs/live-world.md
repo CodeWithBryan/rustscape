@@ -1149,11 +1149,7 @@ stage 806, after the close, the graphic and the 3-tick lock: the package is
 not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
 (`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`: those quests' content),
 `ported/rune_mysteries.rs` and `content/lumbridge/duke_horacio_dialogue.rs`,
-docs/rune-mysteries.md; Edmond's `UndergroundCutscene(player).start()` at
-Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
-live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
-end, until the cutscene and PlagueCityListeners are ported),
-`ported/edmond_dialogue.rs`, docs/plague-city.md; content's
+docs/rune-mysteries.md; content's
 `AchievementDiary.updateTask` (`content::Services::diary_update_task`,
 `ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
 caller of the pinned source reaches; `diary_is_complete` is answered from the

@@ -2266,6 +2266,35 @@ pub enum ForceThen {
     Blast(crate::world::blast_furnace::PulseKind),
 }
 
+impl Live {
+    /// ContentAPI `forceMove(player, start, dest, startArrive, destArrive,
+    /// direction, anim)` without a callback, for content outside the
+    /// courses (super::super::plague_city's pipe).
+    #[allow(clippy::too_many_arguments)]
+    pub fn plain_force_move(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        dest: fm::Location,
+        start_arrive: i32,
+        dest_arrive: i32,
+        dir: Option<fm::Direction>,
+        anim: i32,
+    ) -> std::result::Result<(), String> {
+        let mut agile = Agile::new(self, Some(p.clone()));
+        gr::Host::force_move(
+            &mut agile,
+            start,
+            dest,
+            start_arrive,
+            dest_arrive,
+            dir,
+            anim,
+        )
+        .map_err(|e| format!("{e:?}"))
+    }
+}
+
 impl Agile<'_> {
     fn queue_queued(
         &mut self,

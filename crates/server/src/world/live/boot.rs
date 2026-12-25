@@ -637,6 +637,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // The install round after the dragons (super::round): dialogue, the
     // NPC talk listeners, input prompts, the bank, shops, trade, follow.
     live.round.second_bank = constant_bool(&configuration, "SECOND_BANK")?;
+    live.round.activities.log_cutscene = constant_bool(&configuration, "LOG_CUTSCENE")?;
     live.install_round()?;
     // The content use-with listeners (super::items::everyday).
     live.install_content_use()?;
@@ -755,6 +756,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
     live.install_prince_ali_rescue()?;
+    live.install_plague_city()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).
     live.install_bogrog()?;
     live.install_gnome_restaurant()?;

@@ -448,6 +448,9 @@ pub mod pest_control_reward;
 #[path = "../pickup.rs"]
 pub mod pickup;
 
+#[path = "../plague_city_listeners.rs"]
+pub mod plague_city_listeners;
+
 #[path = "../plain_dialogue.rs"]
 pub mod plain_dialogue;
 
