@@ -25532,7 +25532,8 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["attack"] => {
                 known(step, &["attack", "becomes"], &what);
                 assert!(
-                    step["attack"].is_integer() && step.get("becomes").is_none_or(|v| v.is_integer()),
+                    step["attack"].is_integer()
+                        && step.get("becomes").is_none_or(|v| v.is_integer()),
                     "{}: {what}: attack is an NPC type (in view), becomes another type",
                     path.display()
                 );
@@ -26104,7 +26105,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                         || c.texts[texts..].iter().any(|(_, _, t)| t.contains(expect))
                 })
                 .await;
-                if one.texts[texts..].iter().any(|(_, _, t)| t.contains(expect)) {
+                if one.texts[texts..]
+                    .iter()
+                    .any(|(_, _, t)| t.contains(expect))
+                {
                     step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
                     found = true;
                     break;

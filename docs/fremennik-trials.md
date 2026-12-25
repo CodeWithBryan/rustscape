@@ -157,6 +157,8 @@ what is not.
   `RandomFunction.getRandom` values (six prediction words, then the prediction's index): the prototype's at
   ClassScanner's registration, each instance's after DialoguePlugin's constructor. Stage 8 (`sigmund-steps` 10) has
   no handler and stage 26 moves to 27, which has none: both stay on their first line, as in the original.
+  Live, `hasIronmanRestriction` (Peer's own and `dumpContainer`'s) reads the player's IronmanManager: the live
+  ContentAPI binding answers `IronmanManager.isIronman` and `getMode` (world/live/ported/content_api.rs).
 
 - The trials' listeners, NPCs and pulses (`world/content/rellekka/trials_listeners.rs` and `seers_house.rs`), live
   (`world/live/fremennik_trials.rs`):

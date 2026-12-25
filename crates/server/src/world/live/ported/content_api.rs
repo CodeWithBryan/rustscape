@@ -13,7 +13,8 @@
 //! an NPC; `Entity.get/set/removeAttribute` of a player (GameAttributes, with
 //! `/save:`); `InterfaceManager.open/close` (the world's interface context);
 //! `Skills.addExperience`, `getStaticLevel`, `getLevel` of a player;
-//! `Shop.openFor` of a `Shops.shopsByNpc` shop. The field reads ContentAPI
+//! `Shop.openFor` of a `Shops.shopsByNpc` shop; `IronmanManager.isIronman` and
+//! `getMode` of a player (its IronmanManager). The field reads ContentAPI
 //! makes of those nodes are answered from the same state.
 //!
 //! Every other member is a named refusal (`content::refused`, "ContentAPI
@@ -541,6 +542,15 @@ impl LiveApi<'_> {
                     )
                     .map_err(bind)?,
                 )
+            }
+            M::IronmanIs => {
+                let p = self.player(node(a, 0)?)?;
+                Reply::Bool(self.live.inner.canonical(&p).player.ironman().is_ironman())
+            }
+            M::IronmanMode => {
+                let p = self.player(node(a, 0)?)?;
+                let mode = self.live.inner.canonical(&p).player.ironman().mode();
+                Reply::Enum(mode.map(|m| api::services::IRONMAN_MODES[m as usize].to_owned()))
             }
             other => {
                 return refuse(&format!(
