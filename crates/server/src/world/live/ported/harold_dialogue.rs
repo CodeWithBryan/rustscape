@@ -206,9 +206,10 @@ impl Live {
         let tasks = std::mem::take(&mut self.content.harold.tasks);
         let (due, later): (Vec<_>, Vec<_>) = tasks.into_iter().partition(|(_, at, _)| *at <= now);
         self.content.harold.tasks = later;
-        for (_, _, task) in due {
+        for (npc, _, task) in due {
             let Some(p) = player_of(&task) else { continue };
             if !self.inner.players.contains_key(&p.node) {
+                self.harold_abandon(&npc, &task);
                 continue;
             }
             let result = harold::run_task(self, task);
@@ -217,6 +218,24 @@ impl Live {
                 self.inner
                     .log_line(format!("HaroldDialogueFile's task failed: {e:?}"));
             }
+        }
+    }
+
+    /// A task dropped because its player left: the Blurberry Special's
+    /// chain (Wow, Glow, NowThat, Sober) stopped Harold walking and only its
+    /// last task restores it, so that is done here; the chat, graphics and
+    /// dialogue for the departed player are not.
+    fn harold_abandon(&mut self, npc: &P, task: &Task<Live>) {
+        let chain = matches!(
+            task,
+            Task::Wow(_) | Task::Glow(_) | Task::NowThat(_) | Task::Sober(_)
+        );
+        if !chain || !self.inner.npcs.rows.contains_key(&npc.node()) {
+            return;
+        }
+        if let Err(e) = harold::Host::harold_set_walks(self, npc, true) {
+            self.inner
+                .log_line(format!("HaroldDialogueFile's task failed: {e:?}"));
         }
     }
 
@@ -231,6 +250,14 @@ impl Live {
     /// same node finds none of them.
     pub fn harold_forget(&mut self, player: Node) {
         self.content.harold.dice_close.remove(&player);
+        let tasks = std::mem::take(&mut self.content.harold.tasks);
+        for (npc, at, task) in tasks {
+            if player_of(&task).is_some_and(|p| p.node == player) {
+                self.harold_abandon(&npc, &task);
+            } else {
+                self.content.harold.tasks.push((npc, at, task));
+            }
+        }
         self.content
             .harold
             .dice_pulses
