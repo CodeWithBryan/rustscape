@@ -7,6 +7,7 @@ pub mod askeladden_dialogue;
 pub mod chieftan_brundt;
 pub mod fisherman_dialogue;
 pub mod fremennik_trials;
+pub mod olaf_the_bard;
 pub mod sailor_dialogue;
 pub mod sigli_the_huntsman;
 pub mod sigmund_dialogue;

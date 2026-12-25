@@ -176,3 +176,42 @@ pub fn attr_show<H: content::Host>(
         Some(Attr::Bool(b)) => b.to_string(),
     })
 }
+
+/// One line of the original's script: `npc(...)`, `player(...)`, `npcl(x, ...)` or `playerl(x, ...)`.
+pub enum Say {
+    N(&'static [&'static str]),
+    Nx(F, &'static [&'static str]),
+    P(&'static [&'static str]),
+    Px(F, &'static [&'static str]),
+    Nl(F, &'static str),
+    Pl(F, &'static str),
+}
+
+/// Sends one scripted line.
+pub fn say<H: content::Host>(host: &mut H, this: &Plugin<H>, line: &Say) -> Result<()> {
+    match line {
+        Say::N(l) => npc(host, this, l),
+        Say::Nx(x, l) => npc_x(host, this, *x, l),
+        Say::P(l) => player(host, this, l),
+        Say::Px(x, l) => player_x(host, this, *x, l),
+        Say::Nl(x, l) => npcl(host, this, *x, l),
+        Say::Pl(x, l) => playerl(host, this, *x, l),
+    }
+}
+
+/// A run of scripted stages: `stage -> line.also { stage = next }`. Answers whether `stage` is in the script.
+pub fn script<H: content::Host>(
+    host: &mut H,
+    this: &Plugin<H>,
+    stage: i32,
+    lines: &[(i32, Say, i32)],
+) -> Result<bool> {
+    match lines.iter().find(|(s, _, _)| *s == stage) {
+        Some((_, line, next)) => {
+            say(host, this, line)?;
+            this.set_stage(*next);
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
