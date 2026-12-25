@@ -1,0 +1,43 @@
+# Swensen the Navigator in Rellekka (SwensenTheNavigator, docs/fremennik-trials.md), a councillor of
+# The Fremennik Trials (quest index 64): his trial is the maze below his house
+# ("fremtrials:swensen-accepted"; "fremtrials:maze-complete" for his vote, "fremtrials:swensen-vote",
+# "fremtrials:votes"); his link of Sigmund's trade chain is the sea fishing map (3704) for the weather
+# forecast (3705).
+[[target]]
+npc = 1283
+label = "not started"
+reach = ["I am sorry outerlander, I will not offer you hospitality"]
+
+[[target]]
+npc = 1283
+label = "the trial"
+quests = [[64, 10]]
+reach = ["No, that sounds too hard.", "Oh really? Watch and learn..."]
+
+[[target]]
+npc = 1283
+label = "the maze complete"
+quests = [[64, 10]]
+attributes = { "fremtrials:maze-complete" = true, "fremtrials:swensen-accepted" = true }
+reach = ["Thanks!"]
+
+[[target]]
+npc = 1283
+label = "sigmund-steps 8"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 8 }
+reach = ["I just told you: from the Seer."]
+
+[[target]]
+npc = 1283
+label = "the forecast"
+quests = [[64, 10]]
+inventory = [[0, 3705, 1]]
+gains = [[3705, -1], [3704, 1]]
+
+[[target]]
+npc = 1283
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["I am fine too!"]
