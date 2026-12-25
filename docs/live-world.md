@@ -1155,10 +1155,7 @@ are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and
 `handleTickActions` (his chatter), with neither combat swing handler bound
 (Melzar and Elvarg fight as plain NPCs), `world/live/items/dragon_slayer.rs`,
-docs/dragon-slayer.md; Manni's
-`GameWorld.submit(DrinkingPulse(...))` when The Fremennik Trials' drinking
-contest starts (the pulse is not ported: the dialogue ends, nothing is drunk
-and no vote is given), `ported/manni_dialogue.rs`, docs/fremennik-trials.md; content's
+docs/dragon-slayer.md; content's
 `AchievementDiary.updateTask` (`content::Services::diary_update_task`,
 `ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
 caller of the pinned source reaches; `diary_is_complete` is answered from the

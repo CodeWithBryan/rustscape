@@ -25335,9 +25335,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 17] = [
+const QUEST_STEP_KINDS: [&str; 18] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon", "wait", "attack", "combine",
+    "walk", "scenery", "useon", "wait", "attack", "combine", "seek",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25530,24 +25530,59 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["attack"] => {
-                known(step, &["attack"], &what);
+                known(step, &["attack", "becomes"], &what);
                 assert!(
-                    step["attack"].is_integer(),
-                    "{}: {what}: attack is an NPC type (in view)",
+                    step["attack"].is_integer() && step.get("becomes").is_none_or(|v| v.is_integer()),
+                    "{}: {what}: attack is an NPC type (in view), becomes another type",
                     path.display()
                 );
             }
             ["combine"] => {
-                known(step, &["combine", "expect", "chatbox", "holds"], &what);
+                known(
+                    step,
+                    &["combine", "expect", "chatbox", "message", "holds"],
+                    &what,
+                );
                 let v = step["combine"].as_array();
                 assert!(
                     v.is_some_and(|g| g.len() == 4 && g.iter().all(|v| v.is_integer())),
                     "{}: {what}: combine is [item, slot, item, slot]",
                     path.display()
                 );
+                assert_eq!(
+                    step.contains_key("expect"),
+                    step.contains_key("chatbox"),
+                    "{}: {what}: a combine's `expect` goes with its `chatbox`",
+                    path.display()
+                );
+                assert!(
+                    ["message", "expect", "holds"]
+                        .iter()
+                        .any(|k| step.contains_key(*k)),
+                    "{}: {what}: a `combine` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
+                    path.display()
+                );
+            }
+            ["seek"] => {
+                known(step, &["seek", "spots", "expect", "chatbox"], &what);
+                let v = step["seek"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: seek is [item, slot, option]",
+                    path.display()
+                );
+                let spots = step.get("spots").and_then(|v| v.as_array());
+                assert!(
+                    spots.is_some_and(|s| !s.is_empty()
+                        && s.iter().all(|p| p
+                            .as_array()
+                            .is_some_and(|p| p.len() == 3 && p.iter().all(|v| v.is_integer())))),
+                    "{}: {what}: spots is a list of [x, y, z]",
+                    path.display()
+                );
                 assert!(
                     step.contains_key("expect") && step.contains_key("chatbox"),
-                    "{}: {what}: a `combine` step names the text (`expect`, `chatbox`) it waits for",
+                    "{}: {what}: a `seek` step names the dialogue (`expect`, `chatbox`) that ends it",
                     path.display()
                 );
             }
@@ -25960,7 +25995,9 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     held.sort_unstable();
                     held
                 };
-                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                // Up to 20 seconds, as for a message: a queued script's
+                // change (a concert's lyre swapped at its end).
+                one.until_pinging(Duration::from_secs(20), &what, |c| held(c) == expected)
                     .await;
             }
         } else if let Some(act) = step.get("combine").and_then(|v| v.as_array()) {
@@ -25969,22 +26006,17 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // `chatbox`) and, with `holds`, exactly those inventory stacks.
             let a: Vec<i32> = act.iter().map(int).collect();
             let from = one.texts.len();
+            let said = one.messages.len();
             one.send(use_item_on_item(a[0], a[1], a[2], a[3])).await;
-            let expect = step["expect"].as_str().unwrap();
-            one.until_pinging(Duration::from_secs(20), &what, |c| {
-                c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
-            })
-            .await;
-            let at = one.texts[from..]
-                .iter()
-                .find(|(_, _, t)| t.contains(expect))
-                .map(|(_, p, _)| *p)
-                .unwrap();
-            assert_eq!(
-                at >> 16,
-                int(&step["chatbox"]),
-                "{what}: {expect:?}'s chatbox"
-            );
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.messages[said..].iter().any(|(_, m)| m.contains(message))
+                })
+                .await;
+            }
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                step_dialogue(&mut one, &what, from, expect, int(&step["chatbox"])).await;
+            }
             if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
                 let mut expected: Vec<(i32, i32)> = holds
                     .iter()
@@ -26028,11 +26060,57 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // Attacks the nearest NPC of the type (Attack, option 2) until it
             // takes a hit, then waits for it to leave view: its death (the
             // fight's length bounded by three minutes).
-            let index = attack_nearest(&mut one, &[id], &what).await;
-            one.until_pinging(Duration::from_secs(180), &what, |c| {
-                !c.npcs.actors.contains_key(&index)
+            // With `becomes`, until it turns into that type instead (an NPC
+            // that transforms rather than dies, as KoscheiNPC's forms).
+            // The NPC may come into view a little later (spawned by a pulse).
+            one.until_pinging(Duration::from_secs(30), &what, |c| {
+                c.npcs.actors.values().any(|n| n.type_id == id)
             })
             .await;
+            let index = attack_nearest(&mut one, &[id], &what).await;
+            let becomes = step.get("becomes").map(int);
+            one.until_pinging(Duration::from_secs(180), &what, |c| match becomes {
+                Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),
+                None => !c.npcs.actors.contains_key(&index),
+            })
+            .await;
+        } else if let Some(act) = step.get("seek").and_then(|v| v.as_array()) {
+            // An item's option [item, slot, option] tried at each spot in turn
+            // (`::tele`, then the option), until the dialogue `expect` comes;
+            // elsewhere a game message must answer (the hunter's talisman
+            // pointing on: its spot is drawn at random from five).
+            let a: Vec<i32> = act.iter().map(int).collect();
+            let expect = step["expect"].as_str().unwrap();
+            let mut found = false;
+            for spot in step["spots"].as_array().unwrap() {
+                let to: Vec<i32> = spot.as_array().unwrap().iter().map(int).collect();
+                one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
+                    .await;
+                one.until_pinging(Duration::from_secs(10), &what, |c| {
+                    let at = c.position();
+                    [at[0], at[1], c.players.plane] == [to[0], to[1], to[2]]
+                })
+                .await;
+                let (said, texts) = (one.messages.len(), one.texts.len());
+                let frame = match a[2] {
+                    1 => item_option1(a[0], a[1]),
+                    2 => item_option2(a[0], a[1]),
+                    3 => item_option3(a[0], a[1]),
+                    other => panic!("{what}: seek's option {other} (1 to 3)"),
+                };
+                one.send(frame).await;
+                one.until_pinging(Duration::from_secs(10), &what, |c| {
+                    c.messages.len() > said
+                        || c.texts[texts..].iter().any(|(_, _, t)| t.contains(expect))
+                })
+                .await;
+                if one.texts[texts..].iter().any(|(_, _, t)| t.contains(expect)) {
+                    step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
+                    found = true;
+                    break;
+                }
+            }
+            assert!(found, "{what}: {expect:?} at none of the spots");
         } else if let Some(useon) = step.get("useon").and_then(|v| v.as_array()) {
             // An item used on the current NPC (OPNPCU, walked to as the
             // original walks, resent where the NPC now stands), waiting for

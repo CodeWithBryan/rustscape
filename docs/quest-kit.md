@@ -128,6 +128,14 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `ShamusTreeListener` (`disappearShamus`) for ShamusDialogue. These changed
   the provenance (only) of the earlier quest corpora.
 
+- for The Fremennik Trials' Peer the Seer: an overlay `core/tools/RandomFunction.java` (the content kit's text
+  with `getRandom(maxValue)` inserted as ORIGINAL_METHOD; its `Math.random()` is a nested `Math` that records
+  "Math.random" and answers from the case's `mathDraws`, 0.0 once they are used up), Container's `isEmpty` and
+  `itemCount` (recorded with the kind, answered from the slots the items take) and BankContainer's
+  `openDepositBox` (recorded), and ContentAPI's `dumpContainer` (recorded with the player and the kind; the
+  case's `bank` flag `dumpFails` banks nothing, otherwise the container's slots are counted and emptied). These
+  changed the provenance (only) of the earlier quest corpora.
+
 No new kit op was needed for the earlier ports: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
 `quest_kit`) runs the native quest framework over the recording host with the

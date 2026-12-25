@@ -50,11 +50,12 @@ use = [2132, 0, 2142, 2893, 9831]  # an item [id, slot] used on a scenery [id, x
 message = "You dip the"      # (the player walks to it): waits for a game message
                              # containing `message`, a dialogue it opens (`expect`
                              # with `chatbox`, as for useon) or the stacks it
-                             # `holds` (as for press): at least one
+                             # `holds` (up to 20 s): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
                              # second, Wear or Wield; 3: its third); waits as use does
 combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
-                             # the dialogue it opens (`expect`, `chatbox`); optional `holds`
+                             # a game message containing `message`, the dialogue it opens
+                             # (`expect`, `chatbox`) or the stacks it `holds`: at least one
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
 chatbox = 210
@@ -63,9 +64,14 @@ chatbox = 64                 # waited for up to a minute, in its `chatbox`
 walk = [2884, 9814]          # a click on the ground: waits on that tile; with
 resend = true                # `resend`, clicked again every 3 s (a minute at most)
                              # while the player is not there (a cutscene's lock)
-attack = 655                 # Attack on the nearest NPC of the type in view, until it is
-                             # hit; waits (three minutes at most) for it to leave view:
-                             # its death
+attack = 655                 # Attack on the nearest NPC of the type (waited for in view up
+                             # to 30 s), until it is hit; waits (three minutes at most) for
+                             # it to leave view: its death; with `becomes = <type>`, for it
+                             # to turn into that type instead (an NPC that transforms)
+seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
+spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
+                             # `expect` (with `chatbox`) comes; elsewhere a game message
+                             # answers (a spot drawn at random, as the hunter's talisman's)
 scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walked to:
                              # waits for each of `message` (a game message containing
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),

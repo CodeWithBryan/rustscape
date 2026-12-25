@@ -1,0 +1,997 @@
+# The Fremennik Trials' votes gained in the live world with real actions (docs/fremennik-trials.md):
+# from a stage-10 save in the longhall, five councillors' trials are played to their votes -- Manni's
+# drinking contest (the cherry bomb in the pipe and the mixed kegs, DrinkingPulse), Olaf's concert
+# (the Fossegrimen's SpiritPulse, the longhall's back door, LonghallStageZone and the lyre's queued
+# concert), Swensen's maze (his ladder and the last portal), Sigli's draugen hunt (the hunter's
+# talisman tried at each of its five spots, since the spot is drawn at random; the Draugen's
+# finalizeDeath) and Thorvald's battle (his ladder, KoscheiPulse, KoscheiSession and Koschei's four
+# forms) -- with Peer the Seer's trial accepted on the way, whose banking spell (dumpContainer)
+# empties the pack for the battleground. Peer's own vote (his house's puzzle and riddle lock) and
+# Sigmund's (the thirteen-link trade chain) are not walked here, so Brundt's finish is not reached:
+# the journal shows five votes. The lyre, the raw shark and the kegs come in the save (the lyre's
+# making, the stew and the golden fleece are not walked).
+quest = "THE_FREMENNIK_TRIALS"
+npc = 1286
+at = [2656, 3674, 0]
+character = "fremvotes"
+stages = [["THE_FREMENNIK_TRIALS", 10]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+inventory = [[0, 3711, 1], [1, 3712, 1], [2, 3713, 1], [3, 590, 1], [4, 3689, 1], [5, 383, 1]]
+holds = [[3757, 1]]
+
+# Manni the Reveller: the trial, the cherry bomb in the pipe, the kegs mixed, the contest
+
+[[step]]
+press = "talk"
+expect = "Hello there!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello outerlander. I ove"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That's right! Why, are y"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Do not let my drink-ssus"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Great!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Providing you can pass a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "And what's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why, a drinking contest!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The task is simple enoug"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "A drinking contest? Easy"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "When you are ready to be"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "We start when you have y"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+combine = [590, 3, 3713, 2]
+message = "You light the strange object."
+
+[[step]]
+scenery = [4162, 2663, 3674, 1]
+message = "You stuff the lit object into the pipe."
+
+[[step]]
+combine = [3712, 1, 3711, 0]
+message = "You mix the kegs together."
+
+[[step]]
+press = "talk"
+expect = "Ah, I see you have your"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Yes, let's start this dr"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "As you wish outerlander;"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "wait"
+expect = "Aaaah, lovely stuff."
+chatbox = 65
+
+[[step]]
+press = "wait"
+expect = "Wassha? Guh? You drank"
+chatbox = 243
+
+[[step]]
+press = "wait"
+expect = "I jusht can't (hic)"
+chatbox = 244
+
+# Olaf the Bard: the trial; the raw shark offered at the Fossegrimen altar; the back door; the concert on stage; the vote
+
+[[step]]
+goto = [2671, 3682, 0]
+npc = 1269
+
+[[step]]
+press = "talk"
+expect = "Hello? Yes? You want som"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you a member of the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why, indeed I am, outerl"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I ask because I am"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Ahhh... and you wish to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So how would I do that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why, by playing in our l"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what say you outerlan"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Sure! This certainly sou"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That is great news outer"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So how would I go about"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, first of all you a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How do I make an instrum"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, it is a long and d"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Cut a piece from it, and"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Then what do I need to d"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Next you will need to st"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Anything else?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, when you have craf"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Who or what is Fossegrim"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Fossegrimen is a lake sp"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Make sure you give her a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "So what would be a worth"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A raw shark, manta ray,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, what else do I need"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "When you have crafted yo"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Head past the bouncers a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I will observe both you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Is that clear enough, ou"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No thanks. I think I've"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2627, 3596, 0]
+
+[[step]]
+expect = "I will kindly accept this"
+chatbox = 242
+holds = [[590, 1], [6125, 1]]
+use = [383, 5, 4141, 2626, 3598]
+
+[[step]]
+goto = [2668, 3683, 0]
+
+[[step]]
+expect = "Yeah you're good to go"
+chatbox = 243
+scenery = [4148, 2667, 3683, 1]
+
+[[step]]
+walk = [2660, 3684]
+
+[[step]]
+holds = [[590, 1], [3690, 1]]
+click = [6125, 0, 1]
+
+[[step]]
+goto = [2671, 3682, 0]
+npc = 1269
+
+[[step]]
+press = "talk"
+expect = "So can I rely on your vo"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You have a truly poetic"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Erm... so that's a yes,"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Absolutely! We must coll"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# Swensen the Navigator: the trial; his ladder; the maze's last portal (2504); the vote
+
+[[step]]
+goto = [2646, 3659, 0]
+npc = 1283
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I am trying to become a member"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "You wish to stop being"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...but you must first pass"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What kind of test?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I serve our clan"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Should something happen to me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you are able to demonstrate"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, how would I go about"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, a simple task!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You wish to try my challenge?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "A maze? Is that all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I will warn you outerlander"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh really? Watch and learn..."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [4158, 2644, 3657, 1]
+reach = [2631, 10006, 0]
+
+[[step]]
+goto = [2664, 10018, 0]
+
+[[step]]
+scenery = [2504, 2665, 10018, 1]
+reach = [2666, 10036, 0]
+
+[[step]]
+goto = [2646, 3659, 0]
+npc = 1283
+
+[[step]]
+press = "talk"
+expect = "Outerlander! You have fi"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So does that mean I can"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Of course outerlander! I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# Sigli the Huntsman: the trial (the talisman); the talisman's Locate tried at each of its five spots; the Draugen killed; the vote
+
+[[step]]
+goto = [2661, 3650, 0]
+npc = 1281
+
+[[step]]
+press = "talk"
+expect = "What do you want outerlander?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you a member of the council?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The Fremennik council of elders?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I was wondering if I could persuade"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You? ... well..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How can I prove my hunting skills"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Chickens? You think"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Cows then?"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No. The prey I have in mind"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Not... Giant Rats?!?!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I suspect you are mocking me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What's a Draugen?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What's a Draugen?"
+expect = "What's a Draugen? Some kind"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hmmm.. No, the words"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The Draugen is an evil ghost"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It stalks the coastlines"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...Let me get this straight"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well outerlander, should you accept"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Well, I need every vote"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Not at all outerlander."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Every time he takes"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We do this with a special talisman"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I want you to track the Draugen"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Take care of the talisman"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+expect = "The Draugen is nearby"
+chatbox = 210
+seek = [3696, 1, 1]
+spots = [[2625, 3608, 0], [2602, 3628, 0], [2668, 3714, 0], [2711, 3602, 0], [2664, 3592, 0]]
+
+[[step]]
+attack = 1279
+
+[[step]]
+goto = [2661, 3650, 0]
+npc = 1281
+
+[[step]]
+press = "talk"
+expect = "I saw the entire hunt. L"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# Peer the Seer: the trial accepted (PeerStarted, PeerRiddle) and his spell banks everything carried, so Thorvald's battleground can be entered
+
+[[step]]
+goto = [2634, 3669, 0]
+npc = 1288
+
+[[step]]
+press = "talk"
+expect = "Uuuh... What was that da"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ahem, sorry about that."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Hello. I'm looking for m"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Are you now? Well that i"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I am one of the members"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "How can I prove that to"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I have but a simpl"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "As a Seer to the clan, I"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "An intelligence test? I"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That is the opinion that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "My puzzle tests not what"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what exactly does thi"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, firstly you must e"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I can't take anything in"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That is correct outerlan"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what say you outerlan"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Yes, I accept your chall"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes outerlander?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well... you say I can br"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes outerlander??"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, outerlander???"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Where is the nearest ban"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, I see your problem o"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It is some way South. I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "And what is that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I can store all the weap"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "This will tax what littl"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What say you outerlander"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "The task is done."
+chatbox = 242
+holds = []
+
+[[step]]
+press = "end"
+
+# Thorvald the Warrior: the trial; his ladder (nothing to wear or wield carried); Koschei's four forms beaten; the vote and the Fremennik blade
+
+[[step]]
+goto = [2666, 3691, 0]
+npc = 1289
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello yourself, outerlan"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Erm... are you a member"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The Fremennik council of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What is it to you outerl"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well... I was wondering"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "An outerlander wishes to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, let us say that I"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I will not hold this aga"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So how can I prove that?"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hahahahaha! You certainl"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But spirit does not alwa"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "My test will challenge b"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "So what say you, outerla"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Am I prepared? I'll show"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hahahahaha! I'm beginnin"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then allow me to present"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Battle him to the death,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You may retry my test in"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The fourth time that you"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Is that all? It will be"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No, there is one more im"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you need to place you"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [34286, 2667, 3694, 2]
+message = "Explore this battleground and find your foe"
+reach = [2671, 10099, 2]
+
+[[step]]
+attack = 1290
+becomes = 1291
+
+[[step]]
+attack = 1291
+becomes = 1292
+
+[[step]]
+attack = 1292
+becomes = 1293
+
+[[step]]
+attack = 1293
+
+[[step]]
+scenery = [4188, 2672, 10099, 1]
+reach = [2666, 3694, 0]
+
+[[step]]
+goto = [2666, 3691, 0]
+npc = 1289
+
+[[step]]
+press = "talk"
+expect = "So can I count on your v"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Absolutely! I watched th"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["So far I have gotten 5 votes."]
+
+[[step]]
+stage = 10

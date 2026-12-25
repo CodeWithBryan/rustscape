@@ -1,0 +1,58 @@
+# Peer the Seer outside his house in Rellekka (PeerTheSeerDialogue, docs/fremennik-trials.md), a
+# councillor of The Fremennik Trials (quest index 64): his trial is the Seer's house (PeerStarted,
+# PeerRiddle), with the banking spell that sends the inventory and equipment to the bank; his link of
+# Sigmund's trade chain is the weather forecast (3705) for Thorvald's contract (3710). After the quest,
+# the predictions (the deposit service needs sea boots worn, which the explorer's save cannot hold).
+[[target]]
+npc = 1288
+label = "not started"
+reach = ["Ahem, sorry about that. I have no interest"]
+
+[[target]]
+npc = 1288
+label = "the trial"
+quests = [[64, 10]]
+reach = ["As you wish, outerlander.", "The task is done.", "No thanks. Nobody touches my stuff"]
+
+[[target]]
+npc = 1288
+label = "accepted, carrying items"
+quests = [[64, 10]]
+attributes = { "PeerStarted" = true, "PeerRiddle" = 1 }
+inventory = [[0, 1351, 1]]
+reach = ["The task is done.", "No thanks. Nobody touches my stuff"]
+
+[[target]]
+npc = 1288
+label = "the vote given"
+quests = [[64, 10]]
+attributes = { "fremtrials:peer-vote" = true }
+reach = ["Absolutely, outerlander."]
+
+[[target]]
+npc = 1288
+label = "sigmund-steps 9"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 9 }
+reach = ["That is all."]
+
+[[target]]
+npc = 1288
+label = "the contract"
+quests = [[64, 10]]
+inventory = [[0, 3710, 1]]
+gains = [[3710, -1], [3705, 1]]
+
+[[target]]
+npc = 1288
+label = "the forecast"
+quests = [[64, 10]]
+inventory = [[0, 3705, 1]]
+reach = ["Okay... I... think I understand..."]
+
+[[target]]
+npc = 1288
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["Here is your prediction:", "Well, hello to you too!"]

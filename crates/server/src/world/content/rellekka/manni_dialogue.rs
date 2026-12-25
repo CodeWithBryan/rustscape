@@ -6,7 +6,8 @@
 //! Checked against fixtures/manni-dialogue (oracle/manni-dialogue compiles it unchanged under the quest kit's
 //! overlay; docs/fremennik-trials.md). He never sets the plugin's `npc`, so his first id speaks; `curNPC` (the
 //! first `open` argument as an NPC, else null) goes to the pulse. Submitting the pulse is [`Host`]'s: the oracle
-//! records it ("submitPulse", its delay 1) and never runs it, and the live world refuses it by name.
+//! records it ("submitPulse", its delay 1) and never runs it; the live world runs it with the trials' world pulses
+//! (world/live/fremennik_trials.rs).
 use super::trials::{self as t, Say::*, npc, options, player, player_of, playerl};
 use crate::world::{
     content,
