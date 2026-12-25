@@ -16,6 +16,7 @@ what is not.
 | `SkulgrimenDialogue` (`SkulgrimenDialogue.kt`) | `world/content/rellekka/skulgrimen_dialogue.rs` | `skulgrimen-dialogue` (393 cases) |
 | `SigmundDialogue` (`SigmundDialogue.kt`) | `world/content/rellekka/sigmund_dialogue.rs` | `sigmund-dialogue` (383 cases) |
 | `AskeladdenDialogue` (`AskeladdenDialogue.kt`) | `world/content/rellekka/askeladden_dialogue.rs` | `askeladden-dialogue` (459 cases) |
+| `ManniDialogue` (`ManniDialogue.kt`) | `world/content/rellekka/manni_dialogue.rs`, `world/live/ported/manni_dialogue.rs` | `manni-dialogue` (534 cases) |
 | `SigliTheHuntsman` (`SigliTheHuntsman.kt`) | `world/content/rellekka/sigli_the_huntsman.rs` | `sigli-the-huntsman` (558 cases) |
 | `OlafTheBard` (`OlafTheBard.kt`) | `world/content/rellekka/olaf_the_bard.rs` | `olaf-the-bard` (506 cases) |
 | `SwensenTheNavigator` (`SwensenTheNavigator.kt`) | `world/content/rellekka/swensen_the_navigator.rs` | `swensen-the-navigator` (366 cases) |
@@ -99,6 +100,14 @@ what is not.
 
 - The councillors' dialogues, live, each in the original's `open` order (the trade-chain items first, then
   `sigmundreturning`, then `sigmund-steps` at the councillor's own steps, then the trial):
+  - `ManniDialogue` (1286): the repository's stage first (at 0 or below, the custom's lines); then the
+    cocktail 3707 for the champion's token 3706 (ContentAPI removeItem and addItem), the token, steps 12 and 11,
+    `fremtrials:manni-accepted` (with a keg 3712 or 3711, `containsItem` in that order: the contest offered;
+    accepting it ends the dialogue and submits `DrinkingPulse(player, curNPC, keg-mixed)`, `curNPC` being the
+    first `open` argument as an NPC, else null); the vote given; complete (a beer 1917 after his line); the trial.
+    The pulse itself (the contest's locks, faces, drinks and lines, and with the mixed keg the vote) is not
+    ported: the oracle records its submission ("submitPulse", delay 1) and never runs it, and the live world
+    refuses it by name (`manni_dialogue::Host`), so Manni's vote is not given live.
   - `SigliTheHuntsman` (1281): the bowstring 3702 for the tracking map 3701 (steps 6 and 5); the vote given
     (read only when the quest's stage is above 0); `fremtrials:draugen-killed` (the charged talisman 3697 taken
     with `inventory.remove`, then `draugen-killed` removed and the vote and count saved; without the talisman
@@ -139,7 +148,7 @@ The journal's attribute reads go through `quests::Host::attribute_bool`, `attrib
 
 ## Not ported
 
-Everything else in the folder, for now: the dialogues of Manni (`ManniDialogue` and its `DrinkingPulse`), Peer the
+Everything else in the folder, for now: Manni's `DrinkingPulse` (refused by name live), the dialogues of Peer the
 Seer (`PeerTheSeerDialogue`) and the council worker (`CouncilWorkerFTDialogue`, a DialogueFile), and the trials'
 listeners and NPCs: `TFTInteractionListeners` (the kegs, the cherry bomb and the pipe, the lyre, the Fossegrimen
 offering, the stew, the golden fleece, the longhall's back door, Swensen's ladder and the maze's portals,
@@ -166,8 +175,8 @@ body) are not ported either.
   match its path; the quests corpus checks the class itself. The name draws are the kit's Kotlin platform stand-in
   (oracle/content-kit/stand-ins/kotlin/internal/jdk8), answered from the case's `kdraws`.
 
-- `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`, `thorvald-dialogue`, `thora-dialogue`,
-  `lalli-dialogue` and `poison-salesman` (the same quest form): every `open` branch in its order, each trial's
+- `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`, `thorvald-dialogue`,
+  `thora-dialogue`, `lalli-dialogue` and `poison-salesman` (the same quest form): every `open` branch in its order, each trial's
   choices, each trade-chain exchange with and without the item and room, the votes with mistyped counts, the
   greetings after the quest with and without a name, mistyped attributes (`getAttribute(key, 0) == n` casts its
   read, a name read straight into a string template does not), and failure sweeps. Thorvald's words after the fight
@@ -188,7 +197,9 @@ body) are not ported either.
   the flower for the vote, the goods lost, the vote given and the shop; `askeladden-dialogue.toml`: the pet rock, the
   promise with and without the coins, the note, his new name; `talk-to-chief-dialogue.toml`: before and after the
   quest.
-- `crates/headless/explore/sigli-the-huntsman.toml`, `olaf-the-bard.toml`, `swensen-the-navigator.toml`,
+- `crates/server/tests/live_quests/fremennik_trials_councillors.toml`: from a stage-10 save, Sigli's trial heard and
+  accepted (the talisman added), then Swensen's (the maze accepted).
+- `crates/headless/explore/manni-dialogue.toml`, `sigli-the-huntsman.toml`, `olaf-the-bard.toml`, `swensen-the-navigator.toml`,
   `thorvald-dialogue.toml`, `thora-dialogue.toml`, `lalli-dialogue.toml` and `poison-salesman.toml`: each
   councillor's trial and its choices, the vote from its trial's attribute, the trade-chain step and exchange, and
   the greeting after the quest; Lalli's talk, plan, stew and fleece; the salesman's keg and Murder Mystery topics.
@@ -206,9 +217,9 @@ body) are not ported either.
   of 100 on a started quest draws the completion text); the last requirement line is drawn without advancing the
   counter; "Chieftan", "offerred" and "Agility,Crafting" as the original spells them.
 - Run `suite::content_dialogues::rellekka::` (every port here) and `cargo xtask chieftan-brundt-oracle --check`;
-  preserve its 1,339 cases. Run the councillors' oracles with `--check` (`sigli-the-huntsman`, `olaf-the-bard`,
+  preserve its 1,339 cases. Run the councillors' oracles with `--check` (`manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`,
   `swensen-the-navigator`, `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue`, `poison-salesman`) and
-  preserve their 558, 506, 366, 522, 282, 383 and 244 cases. Their shared senders and attribute reads are
+  preserve their 534, 558, 506, 366, 522, 282, 383 and 244 cases. Their shared senders and attribute reads are
   `world/content/rellekka/trials.rs`: keep `attr_is` casting (`getAttribute(key, 0) == n`) and `attr_show` not
   casting (a read straight into a string template). Keep Brundt's quirks: the silent `open` at two votes, the draws after the line, the names
   that cannot be drawn, "Chieftan" and the original's punctuation.

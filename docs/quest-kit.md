@@ -299,7 +299,12 @@ use the same build; the overlay Container gained `containsAtLeastOneItem(int[])`
 `isFull` as original text. The councillors Sigli, Olaf, Swensen and Thorvald, Thora, Lalli and the poison salesman
 (`sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`, `thorvald-dialogue`, `thora-dialogue`,
 `lalli-dialogue`, `poison-salesman`) use it unchanged; the poison salesman's build also loads a compile-only
-content-kit stand-in for MurderMystery's companion constant (no other build loads it).
+content-kit stand-in for MurderMystery's companion constant (no other build loads it). For ManniDialogue
+(`manni-dialogue`) the overlay gained GameWorld's `submit(pulse)` (recorded "submitPulse" with the delay, as
+Pulser's), an overlay `Pulse.java` and `Animator.java` (the kit's plus the no-argument `Pulse()`, delay 1, and a
+compile-only `animate`) and compile-only `lock()`/`unlock()` on the Player and NPC and `isNeverWalks`/`setNeverWalks`
+on the NPC, for its `DrinkingPulse`, which is recorded and never run. These changed the provenance (only) of every
+corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and Swensen's trials from a stage-10 save.
 
 ## Rules for changes
 
@@ -323,11 +328,11 @@ content-kit stand-in for MurderMystery's companion constant (no other build load
   docs/plague-city.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
-  `talk-to-chief-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
+  `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
   `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,fremennik_trials,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,fremennik_trials,fremennik_trials_councillors,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

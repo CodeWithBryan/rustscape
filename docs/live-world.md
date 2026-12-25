@@ -1153,7 +1153,10 @@ docs/rune-mysteries.md; Edmond's `UndergroundCutscene(player).start()` at
 Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
 live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
 end, until the cutscene and PlagueCityListeners are ported),
-`ported/edmond_dialogue.rs`, docs/plague-city.md; content's
+`ported/edmond_dialogue.rs`, docs/plague-city.md; Manni's
+`GameWorld.submit(DrinkingPulse(...))` when The Fremennik Trials' drinking
+contest starts (the pulse is not ported: the dialogue ends, nothing is drunk
+and no vote is given), `ported/manni_dialogue.rs`, docs/fremennik-trials.md; content's
 `AchievementDiary.updateTask` (`content::Services::diary_update_task`,
 `ported/mod.rs`: only ManDialoguePlugin's cider branch calls it, which no
 caller of the pinned source reaches; `diary_is_complete` is answered from the
