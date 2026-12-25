@@ -307,7 +307,7 @@ chatbox = 64
 press = "end"
 
 [[step]]
-goto = [2627, 3596, 0]
+goto = [2626, 3600, 0]
 
 [[step]]
 expect = "I will kindly accept this"

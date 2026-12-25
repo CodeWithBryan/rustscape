@@ -43,10 +43,11 @@ impl peer_the_seer_dialogue::Host for Live {
     fn peer_open_deposit_box(&mut self, p: &NodeHandle) -> Result<()> {
         self.content_api_call(p, |h, node| api::services::open_deposit_box(h, node))
     }
-    /// ContentAPI `hasIronmanRestriction(player, IronmanMode.ULTIMATE)`.
+    /// ContentAPI `hasIronmanRestriction(player, IronmanMode.ULTIMATE)`, over the player's IronmanManager
+    /// (the bankers' check, `Live::has_ironman_restriction`).
     fn peer_ultimate_ironman(&mut self, p: &NodeHandle) -> Result<bool> {
-        self.content_api_call(p, |h, node| {
-            api::services::has_ironman_restriction(h, node, "ULTIMATE")
-        })
+        let player = self.talk_player(p)?;
+        self.has_ironman_restriction(&player, crate::player::ironman::Mode::Ultimate)
+            .map_err(|e| crate::world::dialogue::Error::Binding(format!("{e:?}")))
     }
 }

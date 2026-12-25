@@ -286,6 +286,11 @@ impl tl::Listen for Registrar<'_> {
         let casing = super::global::RootCasing;
         let registry = self.0.item_actions.listeners.clone();
         let options = |o: &[&str]| -> Vec<Vec<u16>> { o.iter().map(|o| d::text(o)).collect() };
+        // The registry's duplicate checks throw IllegalStateException.
+        let rerr = |e: listeners::Error| match e {
+            listeners::Error::State(m) => tl::Error::IllegalState(String::from_utf16_lossy(&m)),
+            other => lerr(other),
+        };
         match r {
             R::On {
                 ids,
@@ -300,7 +305,7 @@ impl tl::Listen for Registrar<'_> {
                     &options(o),
                     Function::new(FunctionKind::On, lambda.label(), FtLambda(lambda)),
                 )
-                .map_err(lerr),
+                .map_err(rerr),
             R::UseWith {
                 ty,
                 used,
@@ -315,7 +320,7 @@ impl tl::Listen for Registrar<'_> {
                             &with,
                             Function::new(FunctionKind::UseWith, lambda.label(), FtLambda(lambda)),
                         )
-                        .map_err(lerr)?;
+                        .map_err(rerr)?;
                 }
                 Ok(())
             }

@@ -120,7 +120,7 @@ impl Live {
     pub fn activate_enchanted_gem(&mut self, p: &P) -> d::Result<bool> {
         dsl::gem::handle(self, &p.0)
     }
-    fn talk_player(&self, player: &NodeHandle) -> d::Result<P> {
+    pub(super) fn talk_player(&self, player: &NodeHandle) -> d::Result<P> {
         if self.inner.players.contains_key(&player.node) {
             Ok(P(player.clone()))
         } else {
