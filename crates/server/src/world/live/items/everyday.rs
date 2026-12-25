@@ -44,6 +44,9 @@ use std::sync::Mutex;
 pub enum NoCallback {
     /// SlayerPlugin's `DigAction` at a Bryne dig location.
     BryneDig,
+    /// PlagueCityListeners' `onDig` (a SpadeDigListener listener,
+    /// super::super::plague_city).
+    PlagueCityDig,
 }
 
 /// The installed content use-with handlers' state.
@@ -846,8 +849,18 @@ impl gi::Host for Everyday<'_> {
     fn wilderness_level(&mut self, _: &Self::Node) -> Result<i32> {
         refuse("wilderness_level")
     }
-    fn run_spade_listener(&mut self, _: &Self::Node, _: &Self::Callback) -> Result<()> {
-        refuse("run_spade_listener")
+    fn run_spade_listener(&mut self, player: &Self::Node, method: &Self::Callback) -> Result<()> {
+        match method {
+            // PlagueCityListeners' `onDig { player -> dig(player) }`.
+            NoCallback::PlagueCityDig => {
+                let p = self.player(player)?;
+                self.0
+                    .0
+                    .plague_city_dig(&p)
+                    .map_err(|e| Error::Binding(Some(e)))
+            }
+            NoCallback::BryneDig => refuse("run_spade_listener of a dig action"),
+        }
     }
     fn run_dig_action(&mut self, player: &Self::Node, action: &Self::Callback) -> Result<()> {
         match action {
@@ -859,6 +872,7 @@ impl gi::Host for Everyday<'_> {
                     .slayer_bryne_dig(&p)
                     .map_err(|e| Error::Binding(Some(format!("SlayerPlugin's dig: {e:?}"))))
             }
+            NoCallback::PlagueCityDig => refuse("run_dig_action of a spade listener"),
         }
     }
     fn username(&mut self, player: &Self::Node) -> Result<String> {

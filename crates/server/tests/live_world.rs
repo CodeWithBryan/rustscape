@@ -25335,9 +25335,9 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 15] = [
+const QUEST_STEP_KINDS: [&str; 17] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
-    "walk", "scenery", "useon", "attack",
+    "walk", "scenery", "useon", "wait", "attack", "combine",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25453,7 +25453,12 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["walk"] => {
-                known(step, &["walk"], &what);
+                known(step, &["walk", "resend"], &what);
+                assert!(
+                    step.get("resend").is_none_or(|v| v.as_bool() == Some(true)),
+                    "{}: {what}: resend is true or absent",
+                    path.display()
+                );
                 let walk = step["walk"].as_array();
                 assert!(
                     walk.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
@@ -25464,8 +25469,16 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["scenery"] => {
                 known(
                     step,
-                    &["scenery", "message", "reach", "sees", "adds", "holds"],
+                    &[
+                        "scenery", "message", "reach", "sees", "adds", "holds", "expect", "chatbox",
+                    ],
                     &what,
+                );
+                assert_eq!(
+                    step.contains_key("expect"),
+                    step.contains_key("chatbox"),
+                    "{}: {what}: a scenery's `expect` goes with its `chatbox`",
+                    path.display()
                 );
                 let v = step["scenery"].as_array();
                 assert!(
@@ -25474,25 +25487,45 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    ["message", "reach", "sees", "adds"]
+                    ["message", "reach", "sees", "adds", "holds", "expect"]
                         .iter()
                         .any(|k| step.contains_key(*k)),
-                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees` or an `adds`",
+                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds`, `holds` or an `expect`",
                     path.display()
                 );
             }
             [kind @ ("use" | "click")] => {
-                known(step, &[kind, "message", "holds"], &what);
-                let n = if *kind == "use" { 5 } else { 2 };
+                known(
+                    step,
+                    &[kind, "message", "holds", "expect", "chatbox"],
+                    &what,
+                );
+                assert_eq!(
+                    step.contains_key("expect"),
+                    step.contains_key("chatbox"),
+                    "{}: {what}: a `{kind}`'s `expect` goes with its `chatbox`",
+                    path.display()
+                );
+                let n: &[usize] = if *kind == "use" { &[5] } else { &[2, 3] };
                 let v = step[*kind].as_array();
                 assert!(
-                    v.is_some_and(|g| g.len() == n && g.iter().all(|v| v.is_integer())),
-                    "{}: {what}: use is [item, slot, scenery, x, y], click is [item, slot]",
+                    v.is_some_and(|g| n.contains(&g.len()) && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: use is [item, slot, scenery, x, y], click is [item, slot] or [item, slot, option]",
                     path.display()
                 );
                 assert!(
-                    step.contains_key("message"),
-                    "{}: {what}: a `{kind}` step names the `message` it waits for",
+                    ["message", "expect", "holds"]
+                        .iter()
+                        .any(|k| step.contains_key(*k)),
+                    "{}: {what}: a `{kind}` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
+                    path.display()
+                );
+            }
+            ["wait"] => {
+                known(step, &["wait", "chatbox"], &what);
+                assert!(
+                    step["wait"].is_str() && step.contains_key("chatbox"),
+                    "{}: {what}: wait is the text of a dialogue (with its `chatbox`) sent without a press",
                     path.display()
                 );
             }
@@ -25501,6 +25534,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 assert!(
                     step["attack"].is_integer(),
                     "{}: {what}: attack is an NPC type (in view)",
+                    path.display()
+                );
+            }
+            ["combine"] => {
+                known(step, &["combine", "expect", "chatbox", "holds"], &what);
+                let v = step["combine"].as_array();
+                assert!(
+                    v.is_some_and(|g| g.len() == 4 && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: combine is [item, slot, item, slot]",
+                    path.display()
+                );
+                assert!(
+                    step.contains_key("expect") && step.contains_key("chatbox"),
+                    "{}: {what}: a `combine` step names the text (`expect`, `chatbox`) it waits for",
                     path.display()
                 );
             }
@@ -25532,6 +25579,21 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
     (path, spec)
 }
 
+/// Waits for a dialogue text containing `expect` sent since `from`, and
+/// checks the chatbox interface it was sent to.
+async fn step_dialogue(one: &mut Client, what: &str, from: usize, expect: &str, chatbox: i32) {
+    one.until_pinging(Duration::from_secs(30), what, |c| {
+        c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+    })
+    .await;
+    let at = one.texts[from..]
+        .iter()
+        .find(|(_, _, t)| t.contains(expect))
+        .map(|(_, p, _)| *p)
+        .unwrap();
+    assert_eq!(at >> 16, chatbox, "{what}: {expect:?}'s chatbox");
+}
+
 /// Every data-driven quest scenario parses, has only known keys and names a
 /// registered quest: checked without the cache.
 #[test]
@@ -25557,7 +25619,9 @@ fn quest_scenario_files_are_well_formed() {
 /// close opens) and `goto` (`::tele x y z`, the original's command, and with
 /// `npc` the NPC type the next dialogue steps talk to, waited for in view:
 /// a quest whose NPCs are far apart), `use` (an item on a scenery) and
-/// `click` (an item's first option), each waiting for its `message`. Then `items`/`holds` as in a dialogue scenario, the logout's
+/// `click` (an item's first, second or third option), each waiting for its
+/// `message`, the dialogue it opens or the stacks it `holds`, `wait` (a
+/// dialogue sent without a press). Then `items`/`holds` as in a dialogue scenario, the logout's
 /// save (the last `stage` and `points` kept) and a returning login with the
 /// same points and tab config.
 async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
@@ -25713,10 +25777,36 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     one.frames[frames..].iter().any(|f| f.opcode == 149),
                     "{what}: the end closes the chatbox (149)"
                 );
+                // The music list (187), the quest list (274) and the
+                // equipment tab's weight (667) are not said: a track
+                // unlocked, a stage set or an item given resends them.
+                let said: Vec<_> = one.texts[texts..]
+                    .iter()
+                    .filter(|(_, at, _)| ![187, 274, 667].contains(&(at >> 16)))
+                    .collect();
+                assert!(
+                    said.is_empty(),
+                    "{what}: nothing is said after the end: {said:?}"
+                );
+                continue;
+            }
+            if press == "wait" {
+                // A dialogue a pulse opens: nothing is sent, the line waited for.
+                let expect = step["expect"].as_str().unwrap();
+                let from = one.texts.len();
+                one.until_pinging(Duration::from_secs(30), &what, |c| {
+                    c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+                })
+                .await;
+                let at = one.texts[from..]
+                    .iter()
+                    .find(|(_, _, t)| t.contains(expect))
+                    .map(|(_, p, _)| *p)
+                    .unwrap();
                 assert_eq!(
-                    one.texts.len(),
-                    texts,
-                    "{what}: nothing is said after the end"
+                    at >> 16,
+                    int(&step["chatbox"]),
+                    "{what}: {expect:?}'s chatbox"
                 );
                 continue;
             }
@@ -25727,7 +25817,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     let option = step["option"].as_str().unwrap().to_owned();
                     Press::Pick(Box::leak(option.into_boxed_str()))
                 }
-                other => panic!("{what}: press {other:?} (talk, next, pick or end)"),
+                other => panic!("{what}: press {other:?} (talk, next, pick, wait or end)"),
             };
             let from = one.texts.len();
             let expect = step["expect"].as_str().unwrap();
@@ -25773,9 +25863,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             })
             .await;
         } else if let Some(stage) = step.get("stage") {
+            // Up to 20 seconds: a stage set as a cutscene ends (its fades).
             let stage = int(stage);
             let (varp, value) = config(stage);
-            one.until(Duration::from_secs(5), &what, |c| {
+            one.until_pinging(Duration::from_secs(20), &what, |c| {
                 last_varp(c, varp) == Some(value)
             })
             .await;
@@ -25825,22 +25916,33 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             .and_then(|v| v.as_array())
         {
             // An item used on a scenery (USE_WITH on scenery, walked to as the
-            // original walks) or an item's first option, waiting for a game
-            // message containing `message` and, with `holds`, exactly those
-            // inventory stacks.
+            // original walks) or an item's option (the first unless named),
+            // waiting for a game message containing `message`, the dialogue
+            // `expect` and, with `holds`, exactly those inventory stacks.
             let a: Vec<i32> = act.iter().map(int).collect();
             let from = one.messages.len();
+            let texts = one.texts.len();
             if a.len() == 5 {
                 one.send(use_with_scenery(a[0], a[1], a[2], a[3], a[4]))
                     .await;
             } else {
-                one.send(item_option1(a[0], a[1])).await;
+                let frame = match a.get(2).copied().unwrap_or(1) {
+                    1 => item_option1(a[0], a[1]),
+                    2 => item_option2(a[0], a[1]),
+                    3 => item_option3(a[0], a[1]),
+                    other => panic!("{what}: click's option {other} (1 to 3)"),
+                };
+                one.send(frame).await;
             }
-            let message = step["message"].as_str().unwrap();
-            one.until_pinging(Duration::from_secs(20), &what, |c| {
-                c.messages[from..].iter().any(|(_, m)| m.contains(message))
-            })
-            .await;
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.messages[from..].iter().any(|(_, m)| m.contains(message))
+                })
+                .await;
+            }
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
+            }
             if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
                 let mut expected: Vec<(i32, i32)> = holds
                     .iter()
@@ -25861,6 +25963,67 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
                     .await;
             }
+        } else if let Some(act) = step.get("combine").and_then(|v| v.as_array()) {
+            // An item [id, slot] used on another [id, slot] (item on item),
+            // waiting for a text containing `expect` (on the chatbox
+            // `chatbox`) and, with `holds`, exactly those inventory stacks.
+            let a: Vec<i32> = act.iter().map(int).collect();
+            let from = one.texts.len();
+            one.send(use_item_on_item(a[0], a[1], a[2], a[3])).await;
+            let expect = step["expect"].as_str().unwrap();
+            one.until_pinging(Duration::from_secs(20), &what, |c| {
+                c.texts[from..].iter().any(|(_, _, t)| t.contains(expect))
+            })
+            .await;
+            let at = one.texts[from..]
+                .iter()
+                .find(|(_, _, t)| t.contains(expect))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(
+                at >> 16,
+                int(&step["chatbox"]),
+                "{what}: {expect:?}'s chatbox"
+            );
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held
+                };
+                one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
+                    .await;
+            }
+        } else if let Some(text) = step.get("wait").and_then(|v| v.as_str()) {
+            // A dialogue sent without a press (a cutscene's), within a minute
+            // of the step before (or already sent).
+            one.until_pinging(Duration::from_secs(60), &what, |c| {
+                c.texts.iter().any(|(_, _, t)| t.contains(text))
+            })
+            .await;
+            let at = one
+                .texts
+                .iter()
+                .rev()
+                .find(|(_, _, t)| t.contains(text))
+                .map(|(_, p, _)| *p)
+                .unwrap();
+            assert_eq!(
+                at >> 16,
+                int(&step["chatbox"]),
+                "{what}: {text:?}'s chatbox"
+            );
         } else if let Some(id) = step.get("attack").map(int) {
             // Attacks the nearest NPC of the type (Attack, option 2) until it
             // takes a hit, then waits for it to leave view: its death (the
@@ -25899,10 +26062,24 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             );
         } else if let Some(walk) = step.get("walk").and_then(|v| v.as_array()) {
             // A click on the ground: the player walks there (the server's
-            // path), waited for on the tile.
+            // path), waited for on the tile. With `resend`, the click is
+            // made again every three seconds until the player is there (a
+            // player kept locked a while, as a cutscene's end does).
             let to: Vec<i32> = walk.iter().map(int).collect();
             one.send(actions::worldspace_walk(to[0], to[1], false))
                 .await;
+            if step.contains_key("resend") {
+                let end = Instant::now() + Duration::from_secs(60);
+                let mut ping = Instant::now();
+                while one.position()[..2] != to[..] {
+                    assert!(Instant::now() < end, "{what}: never reached {to:?}");
+                    one.pump_pinging(&mut ping, Duration::from_secs(3)).await;
+                    if one.position()[..2] != to[..] {
+                        one.send(actions::worldspace_walk(to[0], to[1], false))
+                            .await;
+                    }
+                }
+            }
             one.until_pinging(Duration::from_secs(30), &what, |c| {
                 c.position()[..2] == to[..]
             })
@@ -25915,8 +26092,12 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // with `holds`, exactly those inventory stacks.
             let a: Vec<i32> = act.iter().map(int).collect();
             let from = one.messages.len();
+            let texts = one.texts.len();
             let locs = one.loc_changes.len();
             one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
+            }
             if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
                 one.until_pinging(Duration::from_secs(30), &what, |c| {
                     c.messages[from..].iter().any(|(_, m)| m.contains(message))
@@ -25969,8 +26150,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let to = [to[0], to[1], to[2]];
             one.send(command(&format!("tele {} {} {}", to[0], to[1], to[2])))
                 .await;
-            one.until_pinging(Duration::from_secs(10), &what, |c| c.position() == to)
-                .await;
+            // The plane as the player update last sent it: a teleport to
+            // another plane of the same scene sends no rebuild.
+            one.until_pinging(Duration::from_secs(10), &what, |c| {
+                let at = c.position();
+                [at[0], at[1], c.players.plane] == to
+            })
+            .await;
             if let Some(id) = step.get("npc").map(int) {
                 let find = move |c: &Client| {
                     c.npcs

@@ -2490,6 +2490,14 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // DragonSlayerPlugin.handle(player, node, option)
+                // (super::items::dragon_slayer).
+                super::scenery::SceneryPlugin::DragonSlayer => match call.target.as_ref() {
+                    Some(object) => self
+                        .ds_scenery(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // PickableDoorHandler.handle(player, node, option).
                 super::scenery::SceneryPlugin::PickDoor => match call.target.as_ref() {
                     Some(door) => self

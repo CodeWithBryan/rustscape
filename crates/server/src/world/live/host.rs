@@ -717,8 +717,8 @@ impl repository::Host<P> for Live {
     fn player_logout_listeners(&mut self, p: &P) -> repository::Result<()> {
         // The "autowalk" listener of a door (super::items::doors), the
         // "forcewalk" and "agility" listeners (super::items::agility) and
-        // SpellbookSwap's "spellbook:swap" (super::timers); no other content
-        // of this world adds one.
+        // SpellbookSwap's "spellbook:swap" (super::timers), and the ones
+        // listed below.
         self.door_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("autowalk logout listener: {e}")))?;
         // HouseZone's "houselogout" listener (super::house).
@@ -741,6 +741,9 @@ impl repository::Host<P> for Live {
         // (super::items::region_access).
         self.carpet_logout_listener(p)
             .map_err(repository::Error::Exception)?;
+        // A Kotlin Cutscene's "cutscene" listener (super::activities).
+        self.cutscene_logout_listener(p)
+            .map_err(|e| repository::Error::Exception(format!("cutscene logout listener: {e}")))?;
         // SpellbookSwap's "spellbook:swap" listener (super::timers).
         self.swap_logout_listener(p).map_err(|e| {
             repository::Error::Exception(format!("spellbook:swap logout listener: {e}"))
@@ -1916,6 +1919,11 @@ impl driver::Host<P> for Live {
         if let Some(result) = self.activity_pulse_stop(pulse) {
             return result.map_err(fail);
         }
+        // DragonSlayerCutscene's pulses (super::ds_cutscene).
+        self.round
+            .ds_cutscene
+            .pulses
+            .retain(|(h, _)| !h.same(pulse));
         pulses::stop_base(pulse);
         Ok(())
     }
@@ -1951,6 +1959,11 @@ impl driver::Host<P> for Live {
             // The activity framework's and the cutscenes' pulses
             // (super::activities).
             if let Some(result) = self.activity_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // DragonSlayerCutscene's and DSNedDialogue's pulses
+            // (super::ds_cutscene).
+            if let Some(result) = self.ds_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // Combat pulses, impact pulses and death tasks (super::combat).
@@ -2052,6 +2065,10 @@ impl driver::Host<P> for Live {
             }
             // The Sorceress's Garden's pulses (super::items::sorceress_garden).
             if let Some(result) = self.garden_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // handleMagicDoor's and ElvargNPC's pulses (super::items::dragon_slayer).
+            if let Some(result) = self.ds_pulse_body(pulse) {
                 return result.map_err(fail);
             }
             // PrinceAliDialogue's pulses (super::items::prince_ali_rescue).

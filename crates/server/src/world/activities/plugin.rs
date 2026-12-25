@@ -98,6 +98,12 @@ pub trait Content<H: Host>: Send + Sync + 'static {
     fn removed_tabs(&self, _host: &mut H, _core: &Arc<Core<H>>) -> Result<Vec<i32>> {
         Ok(TABS.to_vec())
     }
+    /// CutscenePlugin.getStartPulse(): `None` for the plugin's own StartPulse
+    /// (DragonSlayerCutscene overrides it with a pulse of its own, made and
+    /// answered by the content).
+    fn start_pulse(&self, _host: &mut H, _core: &Arc<Core<H>>) -> Result<Option<pulses::Handle>> {
+        Ok(None)
+    }
     /// CutscenePlugin.getStartLocation(): `getBase()`.
     fn start_location(&self, _host: &mut H, core: &Arc<Core<H>>) -> Result<Option<Location>> {
         Ok(core.base())
@@ -595,7 +601,10 @@ pub fn cutscene_start<H: Host>(
     let here = location_of(host, player)?;
     host.set_attribute(player, "real-end", AttributeValue::Location(here))?;
     if core.is_fade()? {
-        let pulse = core.start_pulse()?;
+        let pulse = match core.content.start_pulse(host, core)? {
+            Some(pulse) => pulse,
+            None => core.start_pulse()?,
+        };
         host.submit_pulse(&pulse)?;
     } else {
         let state = core.content.map_state(host, core)?;

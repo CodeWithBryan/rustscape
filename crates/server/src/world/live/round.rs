@@ -123,6 +123,7 @@ pub struct Round {
     pub zogre: super::items::fletching_zogre::ZogreWorld,
     /// The activity and cutscene framework (super::activities).
     pub activities: super::activities::ActivityWorld,
+    pub ds_cutscene: super::ds_cutscene::DsCutsceneWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
@@ -134,6 +135,8 @@ pub struct Round {
     /// WallBeastNTrigger's restore pulses and the holes' creation
     /// (super::wall_beast).
     pub wall_beast: super::wall_beast::WallBeastWorld,
+    /// Plague City's listeners (super::plague_city).
+    pub plague_city: super::plague_city::PlagueCityWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
@@ -169,6 +172,8 @@ pub struct Round {
     pub garden: super::items::sorceress_garden::GardenWorld,
     /// Prince Ali Rescue's content (super::items::prince_ali_rescue).
     pub prince_ali: super::items::prince_ali_rescue::RescueWorld,
+    /// Dragon Slayer's content (super::items::dragon_slayer).
+    pub dragon_slayer: super::items::dragon_slayer::DsWorld,
     pub ingredients: super::items::ingredients::IngredientsWorld,
     /// DoorManagingPlugin, the door pulses and the "autowalk" logout
     /// listeners (super::items::doors).

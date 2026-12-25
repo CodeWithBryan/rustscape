@@ -146,6 +146,10 @@ pub enum Queued {
     /// WallBeastNTrigger's two lambdas (super::wall_beast): the hole's runs
     /// on the NPC's own script queue.
     WallBeast(crate::world::wall_beast::Script<super::P>),
+    /// A PlagueCityListeners or MournerKidnapDialogueFile script
+    /// (super::plague_city): the kidnap mourners' runs on the mourner's own
+    /// queue.
+    PlagueCity(Box<super::plague_city::QueuedScript>),
 }
 impl NativeObject for Queued {}
 
@@ -471,10 +475,11 @@ impl Live {
         function: &Function,
         arguments: Arguments<NodeHandle>,
     ) -> scripts::Result<bool> {
-        // The hole's lambda (super::wall_beast) is the one NPC script.
+        // The hole's lambda (super::wall_beast) and the kidnap mourners'
+        // script (super::plague_city) are the NPC scripts.
         let npc_script = matches!(
             function.value::<Queued>().as_deref(),
-            Some(Queued::WallBeast(_))
+            Some(Queued::WallBeast(_) | Queued::PlagueCity(_))
         );
         if !npc_script && !self.inner.players.contains_key(&owner.node) {
             return Err(refused(
@@ -551,6 +556,7 @@ impl Live {
                 Some(Queued::AllFiredUp(script)) => self.all_fired_up_queued(&p, *script, stage),
                 Some(Queued::PyreSite(id)) => self.pyre_site_queued(&p, *id, stage),
                 Some(Queued::WallBeast(script)) => self.wall_beast_queued(script, stage),
+                Some(Queued::PlagueCity(script)) => self.plague_city_queued(script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

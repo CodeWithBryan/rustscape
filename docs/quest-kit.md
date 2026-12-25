@@ -260,7 +260,7 @@ ported. `live_quests/death_plateau.toml` plays the ported stages up to the
 ale; `live_quests/death_plateau_boots.toml` starts from a stage-20 save and
 plays Tenzing, Dunstan and Denulth to the finish.
 
-## 13. Plague City (partial)
+## 13. Plague City
 
 Eleven dialogues over the overlay (Edmond, Alrena, Bravek, the clerk, Jethick,
 the kidnapped Elena, the three Rehnisons and two mourners: 5,613 cases in
@@ -268,9 +268,10 @@ eleven corpora) with `PlagueCity` in the quests corpus: docs/plague-city.md.
 Bravek's `findLocalNPC` and Edmond's `UndergroundCutscene` are their modules'
 own Hosts; `quests::Host` gained ContentAPI `removeAttribute` (a required service; the
 kit's quest host records the ContentAPI call) and shares Death Plateau's
-`api_add_item_or_drop`. The listeners, the grill cutscene and the plague house's mourners are
-not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
-stage 14 across the missing part.
+`api_add_item_or_drop`. The listeners, the grill cutscene, the plague house's
+mourners, Sarah's box and the mourner HQ doors are a corpus of their own
+(`plague-city`, 292 cases, not over the overlay) and `world/live/plague_city.rs`;
+`live_quests/plague_city.toml` plays every stage with real actions.
 
 ## 14. The Fremennik Trials (partial)
 

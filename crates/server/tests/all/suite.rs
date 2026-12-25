@@ -196,6 +196,12 @@ pub mod door_claims;
 #[path = "../doors.rs"]
 pub mod doors;
 
+#[path = "../dragon_slayer.rs"]
+pub mod dragon_slayer;
+
+#[path = "../dragon_slayer_cutscene.rs"]
+pub mod dragon_slayer_cutscene;
+
 #[path = "../dragonfire.rs"]
 pub mod dragonfire;
 
@@ -447,6 +453,9 @@ pub mod pest_control_reward;
 
 #[path = "../pickup.rs"]
 pub mod pickup;
+
+#[path = "../plague_city_listeners.rs"]
+pub mod plague_city_listeners;
 
 #[path = "../plain_dialogue.rs"]
 pub mod plain_dialogue;

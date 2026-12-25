@@ -31,6 +31,8 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # (talk, next, pick with `option`; `expect`,
                              # `chatbox` and optional `lines`), or "end": the
                              # Continue that closes the chatbox, nothing said;
+                             # or "wait": sends nothing, waits for `expect` (a
+                             # dialogue a pulse opens, as a cutscene's);
                              # optional `holds`: the exact stacks after the step
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
@@ -46,13 +48,21 @@ npc = 300                    # `npc`: the NPC type the next dialogue steps talk 
                              # (waited for in view), for a quest whose NPCs are far apart
 use = [2132, 0, 2142, 2893, 9831]  # an item [id, slot] used on a scenery [id, x, y]
 message = "You dip the"      # (the player walks to it): waits for a game message
-                             # containing `message`; optional `holds` as for press
-click = [199, 4]             # an item [id, slot]'s first option; `message` and
-                             # optional `holds` as for use
+                             # containing `message`, a dialogue it opens (`expect`
+                             # with `chatbox`, as for useon) or the stacks it
+                             # `holds` (as for press): at least one
+click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
+                             # second, Wear or Wield; 3: its third); waits as use does
+combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
+                             # the dialogue it opens (`expect`, `chatbox`); optional `holds`
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
 chatbox = 210
-walk = [2884, 9814]          # a click on the ground: waits on that tile
+wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
+chatbox = 64                 # waited for up to a minute, in its `chatbox`
+walk = [2884, 9814]          # a click on the ground: waits on that tile; with
+resend = true                # `resend`, clicked again every 3 s (a minute at most)
+                             # while the player is not there (a cutscene's lock)
 attack = 655                 # Attack on the nearest NPC of the type in view, until it is
                              # hit; waits (three minutes at most) for it to leave view:
                              # its death
@@ -60,7 +70,9 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # waits for each of `message` (a game message containing
                              # it), `reach` ([x, y] or [x, y, z], the player's tile),
                              # `sees` (an NPC type in view) and `adds` (a scenery id added
-                             # in a chunk update); at least one; optional `holds`
+                             # in a chunk update) and a dialogue it opens (`expect`
+                             # with `chatbox`); at least one (or `holds` alone);
+                             # optional `holds`
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

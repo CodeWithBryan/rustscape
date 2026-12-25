@@ -2171,6 +2171,67 @@ impl content::varrock::wormbrain_dialogue::Host for Model {
     }
 }
 
+/// The kit's QuestData (Dragon Slayer's members): the attributes, items and
+/// plank count start from the case's `dsAttributes`, `dsItems` and
+/// `dsPlanks` and change with each write for the rest of the case.
+fn ds_state(model: &mut Model) -> &mut J {
+    if !model.kit.contains_key("dsState") {
+        let list = |k: &str| model.source[k].as_array().cloned().unwrap_or_default();
+        let planks = model.source["dsPlanks"].as_i64().unwrap_or(0);
+        let state =
+            json!({"attributes": list("dsAttributes"), "items": list("dsItems"), "planks": planks});
+        model.kit.insert("dsState".into(), state);
+    }
+    model.kit.get_mut("dsState").unwrap()
+}
+
+impl content::varrock::ds_data::Host for Model {
+    fn ds_attribute(&mut self, _: &NodeHandle, name: &str) -> Result<bool> {
+        self.emit("dsAttribute", vec![json!(0), json!(name)])?;
+        let held = ds_state(self)["attributes"].as_array().unwrap();
+        Ok(held.iter().any(|a| a.as_str() == Some(name)))
+    }
+    fn set_ds_attribute(&mut self, _: &NodeHandle, name: &str, value: bool) -> Result<()> {
+        self.emit("setDsAttribute", vec![json!(0), json!(name), json!(value)])?;
+        let held = ds_state(self)["attributes"].as_array_mut().unwrap();
+        held.retain(|a| a.as_str() != Some(name));
+        if value {
+            held.push(json!(name));
+        }
+        Ok(())
+    }
+    fn ds_item(&mut self, _: &NodeHandle, name: &str) -> Result<bool> {
+        self.emit("dsItem", vec![json!(0), json!(name)])?;
+        if !["lobster", "bowl", "silk", "wizard"].contains(&name) {
+            return Err(rs09_server::world::dialogue::Error::Binding(format!(
+                "no Dragon Slayer item {name}"
+            )));
+        }
+        let held = ds_state(self)["items"].as_array().unwrap();
+        Ok(held.iter().any(|a| a.as_str() == Some(name)))
+    }
+    fn ds_planks(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("dsPlanks", vec![json!(0)])?;
+        Ok(ds_state(self)["planks"].as_i64().unwrap() as i32)
+    }
+    fn set_ds_planks(&mut self, _: &NodeHandle, value: i32) -> Result<()> {
+        self.emit("setDsPlanks", vec![json!(0), json!(value)])?;
+        ds_state(self)["planks"] = json!(value);
+        Ok(())
+    }
+}
+
+impl content::varrock::ned_dialogue::Host for Model {
+    /// The kit's NedDiaryDialogue stand-in: its handle recorded as
+    /// "NedDiaryDialogue.handle" (componentID, buttonID).
+    fn ned_diary_handle(&mut self, _: &NodeHandle, component: i32, button: i32) -> Result<()> {
+        self.emit(
+            "NedDiaryDialogue.handle",
+            vec![json!(component), json!(button)],
+        )
+    }
+}
+
 /// PriestInPerilOptionPlugin's calls, as the quest kit's overlay records
 /// them: the content kit's SceneryDefinition handler puts ("sceneryDef",
 /// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),
