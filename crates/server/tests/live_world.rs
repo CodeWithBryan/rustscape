@@ -25561,7 +25561,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["pause"] => {
                 known(step, &["pause"], &what);
                 assert!(
-                    step["pause"].as_integer().is_some_and(|t| (1..=50).contains(&t)),
+                    step["pause"]
+                        .as_integer()
+                        .is_some_and(|t| (1..=50).contains(&t)),
                     "{}: {what}: pause is a number of ticks (1 to 50)",
                     path.display()
                 );
@@ -25805,7 +25807,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     .iter()
                     .filter(|(_, p, _)| p >> 16 != 187)
                     .collect();
-                assert!(said.is_empty(), "{what}: nothing is said after the end: {said:?}");
+                assert!(
+                    said.is_empty(),
+                    "{what}: nothing is said after the end: {said:?}"
+                );
                 continue;
             }
             let press = match press {
