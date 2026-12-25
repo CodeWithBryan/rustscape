@@ -1,0 +1,118 @@
+# The Fremennik Trials (docs/fremennik-trials.md) in the live world, as far as it is ported: a
+# fresh character in the Rellekka longhall asks Chieftain Brundt (ChieftanBrundt) for a quest and
+# takes up the trials (Quest.start: stage 10, the tab config 1), and the journal lists the
+# councillors with no votes yet. The trials themselves (the twelve councillors' tasks, which set
+# "fremtrials:votes") are not ported yet, so the scenario stops at the start; the explorer
+# (crates/headless/explore/chieftan-brundt.toml) walks the vote counts and the finish. The offer's
+# last line, two lines in the original, is three live: its first line is longer than the live wrap.
+quest = "THE_FREMENNIK_TRIALS"
+npc = 1294
+at = [2658, 3671, 0]
+character = "fremquest"
+
+[[step]]
+press = "talk"
+expect = "Greetings outerlander!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What is this place?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Do you have any quests?"
+expect = "Do you have any quests?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Quests, you say outerlander?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No, you would not be interested."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I am interested."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I am interested."
+expect = "Actually, I would be very"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You would? These are unusual"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "and your heart sings for glory"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What would that involve exactly?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, there are two ways"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I think I've missed"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well, that I cannot answer"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "There are twelve council"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So, what say you?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I want to become a Fremennik!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I want to become a Fremennik!"
+expect = "I think I would enjoy"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "As I say outerlander"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you can gain the support"
+chatbox = 243
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I've written down the members who I can try to help:", "So far I have gotten 0 votes."]

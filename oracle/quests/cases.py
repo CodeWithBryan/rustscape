@@ -37,6 +37,8 @@ def lost(when='before'):
     return dict(kind='lost', quest='LOST_CITY', when=when)
 def plague(when='before'):
     return dict(kind='plague', quest='PLAGUE_CITY', when=when)
+def fremennik(when='before'):
+    return dict(kind='fremennik', quest='THE_FREMENNIK_TRIALS', when=when)
 
 
 def rune(when='before'):
@@ -543,7 +545,42 @@ def plague_cases():
                                    op('to_string', quest='PLAGUE_CITY')]), 0
 
 
+def fremennik_cases():
+    # FremennikTrials (the unchanged class, declared in core.game.content.quest.fremtrials): the journal before it starts
+    # (questRepository.getStage == 0, whatever the argument) with the three skill levels met, unmet and at the edge; while
+    # it runs (any argument but 100) with no votes, one vote ("1 vote"), some and all seven councillors' vote attributes;
+    # at an argument of 100 once started, with the Fremennik name saved or not. The finish (the helm's model, the five
+    # reward lines, the ten skills' experience, syncronizeTab) and its reward screen's close; the start and the config.
+    F = 64
+    WC, CRAFT, FLETCH = 8, 12, 9
+    j = lambda stage: op('draw_journal', quest='THE_FREMENNIK_TRIALS', stage=stage)
+    votes = ['manni', 'swensen', 'sigli', 'olaf', 'thorvald', 'sigmund', 'peer']
+    for levels, sweep in [(None, 0), ({WC: 40, CRAFT: 40, FLETCH: 25}, 0), ({WC: 39, CRAFT: 40, FLETCH: 24}, None),
+                          ({WC: 99, CRAFT: 1, FLETCH: 99}, None)]:
+        yield case([fremennik(), DORIC], [j(0)], [player(stages=[(F, 0)], levels=levels)]), sweep
+    yield case([fremennik(), DORIC], [j(100)], [player(stages=[(F, 0)])]), None
+    for stage, argument, attributes, sweep in [
+            (1, 1, None, 0), (1, 1, {'fremtrials:votes': 1, 'fremtrials:manni-vote': True}, 0),
+            (1, 7, {'fremtrials:votes': 3, 'fremtrials:olaf-vote': True, 'fremtrials:peer-vote': True,
+                    'fremtrials:sigli-vote': False}, None),
+            (1, 1, dict({f'fremtrials:{v}-vote': True for v in votes}, **{'fremtrials:votes': 7}), 0),
+            (100, 5, {'fremtrials:votes': 2}, None), (1, 1, {'fremtrials:votes': -1}, None),
+            (1, 100, {'fremennikname': 'Thorvald'}, 0), (100, 100, None, 0), (100, 100, {'fremennikname': 'Sigkal'}, 0),
+            (5, 100, {'fremennikname': 'Dokrar', 'fremtrials:votes': 7}, None)]:
+        yield case([fremennik(), DORIC], [j(argument)], [player(stages=[(F, stage)], attributes=attributes)]), sweep
+    finish = [op('finish', quest='THE_FREMENNIK_TRIALS'), op('close_reward'), j(100)]
+    yield case([fremennik(), DORIC], finish, [player(stages=[(F, 1)], points=12, attributes={'fremennikname': 'Ralvald'})]), 0
+    yield case([fremennik(), DORIC], finish[:2], [player(stages=[(F, 1)])]), 1
+    yield case([fremennik(), DORIC], [op('finish', quest='THE_FREMENNIK_TRIALS'), op('finish', quest='THE_FREMENNIK_TRIALS')],
+               [player(stages=[(F, 1)])]), None
+    yield case([fremennik(), DORIC], [op('start', quest='THE_FREMENNIK_TRIALS'), j(1),
+                                      op('get_config', quest='THE_FREMENNIK_TRIALS', stage=1),
+                                      op('get_config', quest='THE_FREMENNIK_TRIALS', stage=100),
+                                      op('to_string', quest='THE_FREMENNIK_TRIALS')]), 0
+    yield case([fremennik('scan'), DORIC], [op('get_quest', quest='THE_FREMENNIK_TRIALS')]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases]:
         yield from group()

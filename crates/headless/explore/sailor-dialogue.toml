@@ -1,0 +1,28 @@
+# The Fremennik sailor (SailorDialogue, docs/fremennik-trials.md), a link of Sigmund's trade chain in
+# The Fremennik Trials. The dialogue reads the love ballad (3699), the flower (3698), "sigmundreturning",
+# "sigmund-steps" and "sigmund-started", in that order; with none of them he says nothing. With
+# "sigmundreturning" his line is shown again on every Continue (the original never moves the stage
+# on), so that state has no target.
+[[target]]
+npc = 1385
+label = "the flower"
+attributes = { "sigmund-started" = true }
+reach = ["I don't suppose you have any idea", "That sounds like a fair deal to me, outerlander."]
+
+[[target]]
+npc = 1385
+label = "sigmund-steps 2"
+attributes = { "sigmund-started" = true, "sigmund-steps" = 2 }
+reach = ["Well, the only musician I know of in these parts"]
+
+[[target]]
+npc = 1385
+label = "the flower held"
+inventory = [[0, 3698, 1]]
+reach = ["It's Thora, the longhall barkeep.", "Being a sailor, I can really relate to that."]
+
+[[target]]
+npc = 1385
+label = "the ballad"
+inventory = [[0, 3699, 1]]
+gains = [[3699, -1], [3698, 1]]

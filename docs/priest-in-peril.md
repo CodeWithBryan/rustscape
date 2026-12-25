@@ -108,7 +108,7 @@ The dialogue and listener kits' services, plus:
   (NSDrezelDialogue's construction refused).
 - `priest-in-peril-use-listener` (`suite::content_listeners::misthalin::priest_in_peril_use_listener`): 167 cases,
   47 designed and 120 injected failures; 328 actions.
-- `quests` (docs/quests.md): PriestInPeril's journal at every stage band and its finish (27,143 cases in all).
+- `quests` (docs/quests.md): PriestInPeril's journal at every stage band and its finish (29,819 cases in all).
 - `all-fired-up` (docs/all-fired-up.md): the KingRoaldPIPDialogue cases (259 in all).
 - `npc-classes` (docs/npc-classes.md): the two classes' registration, construction, tick and death, with the NPC
   killer, the null killer and the missing quest (881 in all).

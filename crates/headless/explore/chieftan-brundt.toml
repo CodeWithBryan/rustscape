@@ -1,0 +1,70 @@
+# Chieftain Brundt (ChieftanBrundt, docs/fremennik-trials.md) in the Rellekka longhall. The dialogue
+# reads The Fremennik Trials' stage (quest index 64), the trial attributes ("fremtrials:votes",
+# "sigmund-steps", "sigmundreturning"), the hunting map (3701) and the financial report (3708):
+# before the quest the topics and the offer (start), during it the vote count, at seven votes the
+# Fremennik name and the finish, after it the histories and the seal of passage (refused without
+# Lunar Diplomacy's requirements). With stage > 0 and votes 2 (or none saved) he says nothing, as
+# in the original.
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "not started"
+reach = ["Greetings outerlander!", "If you can gain the support of seven of the twelve", "Well, that's what I expect", "Don't mock me outerlander"]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "no votes"
+quests = [[64, 10]]
+attributes = { "fremtrials:votes" = 0 }
+reach = ["I don't have any votes yet.", "If you need any help with your"]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "one vote"
+quests = [[64, 10]]
+attributes = { "fremtrials:votes" = 1 }
+reach = ["I only have one vote so far."]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "four votes"
+quests = [[64, 10]]
+attributes = { "fremtrials:votes" = 4 }
+reach = ["I only have 4 votes so far."]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+# Seven votes: the welcome, then stage 560 sends "From this day onward" and finishes the quest in the
+# same tick, so the path ends on the reward screen (interface 277) rather than on that line.
+label = "seven votes"
+quests = [[64, 10]]
+attributes = { "fremtrials:votes" = 7 }
+reach = ["I have seven members of the council", "personally welcome you into the Fremennik!"]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "sales tax (sigmund-steps 4)"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 4 }
+reach = ["Yeah, that sounds very fair."]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "hunting map"
+quests = [[64, 10]]
+inventory = [[0, 3701, 1]]
+gains = [[3701, -1], [3708, 1]]
+
+[[target]]
+npc = 1294
+at = [2658, 3671, 0]
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Thorkal" }
+reach = ["Hello again, ", "Tell me of the lands to the North", "I'm sorry, Thorkal."]

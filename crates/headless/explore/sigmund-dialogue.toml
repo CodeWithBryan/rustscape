@@ -1,0 +1,44 @@
+# Sigmund the Merchant in Rellekka (SigmundDialogue, docs/fremennik-trials.md), a councillor of The
+# Fremennik Trials (quest index 64): before the quest he sends the player to Brundt; during it he
+# offers the trade-chain trial ("sigmund-started", "sigmund-steps"), takes the sailor's flower (3698)
+# for his vote ("fremtrials:sigmund-vote", "fremtrials:votes"), and gives the promissory note (3709)
+# again when the chain's goods are lost; after the quest, his shop.
+[[target]]
+npc = 1282
+label = "not started"
+reach = ["Where would I find him?"]
+
+[[target]]
+npc = 1282
+label = "the trial"
+quests = [[64, 10]]
+reach = ["Are you a member of the council?", "No help at ALL?", "As you wish outlander."]
+
+[[target]]
+npc = 1282
+label = "the flower"
+quests = [[64, 10]]
+inventory = [[0, 3698, 1]]
+attributes = { "sigmund-started" = true, "sigmund-steps" = 13, "sigmundreturning" = true }
+gains = [[3698, -1]]
+
+[[target]]
+npc = 1282
+label = "the goods lost"
+quests = [[64, 10]]
+attributes = { "sigmund-started" = true, "sigmundreturning" = true }
+gains = [[3709, 1]]
+
+[[target]]
+npc = 1282
+label = "the vote given"
+quests = [[64, 10]]
+attributes = { "fremtrials:sigmund-vote" = true }
+reach = ["So I can count on your vote at the council of elders?"]
+
+[[target]]
+npc = 1282
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Jikkal" }
+reach = ["Can I see your wares?", "Well, feel free to stop by anytime"]

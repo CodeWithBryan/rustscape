@@ -3,3 +3,12 @@
 //! Empty until its first port adds a sorted `pub mod <module>;` line here
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
+pub mod askeladden_dialogue;
+pub mod chieftan_brundt;
+pub mod fisherman_dialogue;
+pub mod fremennik_trials;
+pub mod sailor_dialogue;
+pub mod sigmund_dialogue;
+pub mod skulgrimen_dialogue;
+pub mod talk_to_chief_dialogue;
+pub mod yrsa_dialogue;

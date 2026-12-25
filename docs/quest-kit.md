@@ -272,6 +272,32 @@ kit's quest host records the ContentAPI call) and shares Death Plateau's
 not ported, so `live_quests/plague_city.toml` plays the dialogues and `set`s
 stage 14 across the missing part.
 
+## 14. The Fremennik Trials (partial)
+
+`ChieftanBrundt` (`chieftan-brundt`, 1,339 cases) over the overlay, with
+`FremennikTrials` in the quests corpus (docs/fremennik-trials.md; partial: the
+trials are not ported). The overlay Player gained Entity's `incrementAttribute`
+and Player's `hasItem` (the inventory, the bank, then the equipment), both
+inserted as original text (`ORIGINAL_METHOD`); its GameAttributes object is the
+field `attributes`, as Entity's is, so the original body reads it (recorded
+"gameAttribute" and "gameSetAttribute"), and the attribute map is
+`attributeMap`. It uses Death
+Plateau's overlay ContentAPI `sendItemDialogue`. The kit gained a stand-in for
+Kotlin's JDK 8 platform implementations, so `kotlin.random.Random.Default`'s
+`nextInt(from, until)` is recorded "kotlinRandomRange" and answered from the
+case's `kdraws` (from plus the draw). The recording host records and stores a
+String attribute as the harness describes it, `["s", text]`, and the dialogue
+model describes a case's String attribute the same way (no earlier corpus sets
+one). The quest's definition is registered base-only (a `Quest` with the
+original's constructor arguments): FremennikTrials' package is not its path,
+which the kit's provenance cannot map. `live_quests/fremennik_trials.toml`
+starts the quest with Brundt and reads the journal. The trade chain's sailor,
+fisherman, Yrsa and Skulgrimen (`sailor-dialogue`, `fisherman-dialogue`,
+`yrsa-dialogue`, `skulgrimen-dialogue`) Sigmund (`sigmund-dialogue`), Askeladden
+(`askeladden-dialogue`) and the Rellekka citizens' gate (`talk-to-chief-dialogue`)
+use the same build; the overlay Container gained `containsAtLeastOneItem(int[])` and
+`isFull` as original text.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -291,10 +317,13 @@ stage 14 across the missing part.
   `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
-  docs/plague-city.md), the kit
+  docs/plague-city.md; The Fremennik Trials'
+  `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
+  `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
+  `talk-to-chief-dialogue`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,fremennik_trials,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

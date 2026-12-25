@@ -1,0 +1,28 @@
+# Skulgrimen's armour shop in Rellekka (SkulgrimenDialogue, docs/fremennik-trials.md), a link of
+# Sigmund's trade chain in The Fremennik Trials. The dialogue reads the unusual fish (3703), the custom
+# bowstring (3702), "sigmundreturning", "sigmund-steps" (7, 6) and The Fremennik Trials' completion
+# (quest index 64), in that order; after the quest he opens his shop.
+[[target]]
+npc = 1303
+label = "not complete"
+reach = ["Sorry. I can't sell weapons to outerlanders."]
+
+[[target]]
+npc = 1303
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["Hello again, Dalkir."]
+
+[[target]]
+npc = 1303
+label = "sigmund-steps 6"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 6 }
+reach = ["Sounds good to me."]
+
+[[target]]
+npc = 1303
+label = "the fish"
+inventory = [[0, 3703, 1]]
+gains = [[3703, -1], [3702, 1]]

@@ -1,6 +1,6 @@
 //! The quest framework (`world::quests`) installed in the live world.
 //!
-//! The world registers the original's 66 quest classes at boot
+//! The world registers the original's 67 quest classes at boot
 //! ([`registry`]): every class is a `quests::NotPorted` object over its
 //! constructor values except those in [`PORTED`] (Cook's Assistant, Rune
 //! Mysteries). So a stage read, the points, `hasCompletedAll`, the
@@ -34,6 +34,7 @@ use crate::world::content::lumbridge::{
     rune_mysteries::{self, RuneMysteries},
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
+use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -47,7 +48,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 10] = [
+pub const PORTED: [(&str, MakeQuest); 11] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -65,6 +66,9 @@ pub const PORTED: [(&str, MakeQuest); 10] = [
     }),
     (dragon_slayer::CLASS, || Arc::new(DragonSlayer::default())),
     (plague_city::CLASS, || Arc::new(PlagueCity::default())),
+    (fremennik_trials::CLASS, || {
+        Arc::new(FremennikTrials::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -360,6 +364,24 @@ impl quests::Host for QuestHost<'_> {
             .attributes()
             .boolean(key, default)
             .map_err(|_| Error::Cast)
+    }
+    fn attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .integer(key, default)
+            .map_err(|_| Error::Cast)
+    }
+    fn attribute_string(&mut self, player: Player, key: &str, default: &str) -> Result<String> {
+        use crate::player::attributes::AttributeValue;
+        let p = self.p(player)?;
+        match self.inner.canonical(&p).player.attributes().get(key) {
+            None => Ok(default.to_string()),
+            Some(AttributeValue::Text(s)) => Ok(s),
+            Some(_) => Err(Error::Cast),
+        }
     }
     fn remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         let p = self.p(player)?;
