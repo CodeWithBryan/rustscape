@@ -394,6 +394,13 @@ override `newInstance` gets the base class's reflective one, which prints a fail
 `InvocationTargetException` and answers null: natively `Err` from `Plugin::new` becomes
 `stack_trace(Binding(content::INVOCATION_TARGET))` and `Ok(None)`.
 
+Death Plateau (docs/death-plateau.md) added three actions for content that defers work: `runTask` (`i`: run the
+task the quest overlay's `runTask` kept, Harold's drinks), `attrCall` (key: call the Kotlin function a
+`setAttribute` stored, recorded `"fn"`: the dice game's close callback) and `pulse` (`i`: one `pulse()` of a pulse
+`GameWorld.Pulser.submit` or `submitWorldPulse` kept, the dice rolls). Natively the kept tasks, functions and pulses are
+`oracle/content-kit/hosts.rs`'s per-case store (`run_kept_task`, `call_attribute`, `run_kept_pulse`). The content
+kit's `Pulse` stand-in gained the original's no-argument constructor.
+
 ### A port's own stand-ins (overlay)
 
 A port (or a family of ports, such as quests) that needs a stand-in no other port should see passes
@@ -506,6 +513,12 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
     swapped, as `InteractionListeners.run` does);
   - `equip` (id, node, equip) and `dest` (type, id, option, node: the override's [x, y, z]).
   - `at` ([x, y, z] or null): the player's location (`player.rawLocation`).
+  - `iface` (op `open`, `close` or `button`; iface, button, slot, item): an InterfaceListener's registration found
+    through the JVM's `InterfaceListeners` (`runOpen`, `runClose`, `run`), as the interface manager and the button
+    packet reach it; natively `content::listener::interface_listener(class)` lists a port's `InterfaceListener`
+    (`open`, `button`, `close`) and the replay reads the component id as the original does (once for open and close,
+    twice for a button). The registry is a Kotlin object, so a registration made in one case persists into later
+    cases in the JVM: do not write a case that expects it absent (DiceGameInterfaceListener, docs/death-plateau.md).
 
   A listener port may pass `overlay=HERE / 'stand-ins'` to `listener.main`, as a dialogue port does to
   `dialogue.main`: its files replace kit stand-ins of the same path in its build only and are recorded in its
