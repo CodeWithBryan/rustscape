@@ -48,6 +48,12 @@ fn fail(e: impl std::fmt::Debug) -> Error {
 pub const MAP_HANDLER: usize = 90;
 pub const DOOR_HANDLER: usize = 91;
 
+/// DSMagicDoorPlugin's `getDestination` as the function of a movement's
+/// destination override (`Approaches::destinations`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MagicDoorDestination;
+impl crate::world::component_objects::NativeObject for MagicDoorDestination {}
+
 /// DragonSlayerPlugin's handler object on the definitions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DsPlugin;
@@ -666,8 +672,16 @@ impl ds::Host for Ds<'_> {
     }
     fn lock(&mut self, who: &Who<P, P>, ticks: Option<i32>) -> Result<()> {
         let node = Self::who_node(who);
-        // Entity.lock(): lock(Integer.MAX_VALUE).
-        let ticks = ticks.unwrap_or(i32::MAX);
+        // Entity.lock(): the lock without an end (Integer.MAX_VALUE), as
+        // the activity host's: a timed lock of i32::MAX ticks would wrap
+        // the clock past tick zero and unlock at once.
+        let Some(ticks) = ticks else {
+            let state = &mut self.live.inner.state;
+            let locks = state.locks(&node.0).map_err(fail)?;
+            return locks
+                .lock_forever(state, &mut crate::world::action_locks::Clock)
+                .map_err(fail);
+        };
         self.api(&node, |h, n| {
             crate::world::content_api::state::lock(h, n, ticks)
         })
@@ -929,6 +943,30 @@ impl Live {
         let result = ds::plugin(&mut Ds::new(self), p, &Node::Npc(npc.clone()), option);
         self.inner.drain(p);
         result
+    }
+    /// DSMagicDoorPlugin's `getDestination(player, node)` for the
+    /// use-with movement pulse of `player`: a destination override token
+    /// whose tile is the door's (cleared at the arrival, as setDest's).
+    pub fn magic_door_destination_token(
+        &mut self,
+        player: crate::world::player_walk::Node,
+    ) -> usize {
+        let [x, y, z] = ds::magic_door_destination();
+        let function = crate::world::interaction_listeners::Function::new(
+            crate::world::interaction_listeners::FunctionKind::Destination,
+            "DSMagicDoorPlugin",
+            MagicDoorDestination,
+        );
+        let approaches = &mut self.walk.approaches;
+        approaches.next_token = approaches.next_token.wrapping_add(1);
+        let token = approaches.next_token;
+        if let Some(old) = approaches.player_tokens.insert(player, token) {
+            approaches.destinations.remove(&old);
+        }
+        approaches
+            .destinations
+            .insert(token, (function, Some(doors::Location::new(x, y, z))));
+        token
     }
     /// DragonSlayerPlugin's `getDestination(player, node)`.
     pub fn ds_destination(&mut self, p: &P, target: &Node<P>) -> Result<Option<Loc>> {

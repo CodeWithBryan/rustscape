@@ -92,8 +92,10 @@ the anti-dragon shield. Ported in parts; this document says exactly which. The q
   two sides, the Dwarven Mine chest, Wormbrain's cell) and the walk flags. `CrandorMapPlugin`: the three pieces
   used on each other, joined into the map (1538). `DSMagicDoorPlugin` with `DragonSlayer.handleMagicDoor`: the
   four items used on the Dwarven Mine's magic door (25115, each saved flag set and the item removed), and the door
-  opened and walked through once all four are in (its pulse). `DSListeners.kt`: the Wormbrain cell door (40184)
-  and Wormbrain's destination.
+  opened and walked through once all four are in (its pulse). Live, the use-with movement pulse walks to the
+  plugin's `getDestination` (3049, 9840: a destination override token, as setDest's, cleared at the arrival)
+  before the handler runs. `DSListeners.kt`: the Wormbrain cell door (40184) and Wormbrain's destination.
+  `Entity.lock()` without a duration (Elvarg's head-cutting) is the lock without an end, as the activity host's.
 - The NPC classes' members outside combat swings: the maze NPCs' coloured keys (MazeDemonNPC green,
   MazeGhostNPC orange, MazeSkeletonNPC yellow, MazeZombieNPC blue: dropped for a killer within render distance of
   the class's room, the ghost's, skeleton's and zombie's on a roll), ZombieRatNPC's red key, its rat's tail while Witch's Potion is under way and its bones, WormbrainNPC's
@@ -106,7 +108,9 @@ the anti-dragon shield. Ported in parts; this document says exactly which. The q
   copy of region 7500: Ned and Jenkins, the ship's bob pulse, the clouds, the flash, the fires, Elvarg's attack,
   the crash) and the player on Crandor's beach at stage 40. `getStartPulse` is the cutscene's own (the
   framework's `Content::start_pulse` hook, docs/activities.md). Live it is registered by DragonSlayer's
-  `definePlugins` (`Live::register_dragon_slayer_cutscene`), its pulses on the world pulser.
+  `definePlugins` (`Live::register_dragon_slayer_cutscene`), its pulses on the world pulser. Each cutscene
+  object's BobingPulse state is dropped once that pulse has finished (the Kotlin field dies with the cutscene
+  object), so a finished voyage keeps no region, player or NPC handle.
 
 Quest calls go through the quest framework (the Guildmaster's through Rune Mysteries' shared `rune_quest`, with
 `QuestCall::RepositoryPoints` for `getPoints()`). The journal's bank reads are `quests::Host::bank_contains`, its saved

@@ -136,8 +136,25 @@ impl Live {
                 .ds_cutscene
                 .pulses
                 .retain(|(h, _)| !h.same(pulse));
+            self.release_finished_bobs();
         }
         Some(Ok(done))
+    }
+    /// Drops the bob state of every cutscene whose BobingPulse has
+    /// finished: the Kotlin field dies with its cutscene object, and a kept
+    /// core would hold the cutscene's region, player and NPC handles (and
+    /// its own pulses) for the life of the server.
+    fn release_finished_bobs(&mut self) {
+        let world = &mut self.round.ds_cutscene;
+        let running: Vec<Arc<Core<Live>>> = world
+            .pulses
+            .iter()
+            .filter(|(_, p)| p.kind == ds::Kind::Bob)
+            .filter_map(|(_, p)| p.cutscene.as_ref().and_then(|c| c.core().ok()))
+            .collect();
+        world
+            .bobs
+            .retain(|(core, _)| running.iter().any(|r| Arc::ptr_eq(r, core)));
     }
     fn ds_cutscene_handle(
         &mut self,
