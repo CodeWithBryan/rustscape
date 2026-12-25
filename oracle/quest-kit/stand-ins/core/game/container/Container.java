@@ -1,5 +1,6 @@
 // The quest kit's Container: the content kit's (oracle/content-kit/stand-ins, unchanged below) plus
-// containItems(ids...) (the original body: contains(id, 1) of each until one is missing), remove(item, fire)
+// containItems(ids...) (the original body: contains(id, 1) of each until one is missing), containsAtLeastOneItem(ids)
+// (the original text: getAmount(id) of each until one is held), isFull() (the original text: freeSlots() < 1), remove(item, fire)
 // (recorded "removeFire" with the kind, id, amount and the flag, as Mathias's overlay records it), remove(items...)
 // (the original body: remove(item, false) of each, then update(), recorded "update" with the kind), and two more it
 // models: add(item, player) (the recorded add, then, when it fails,
@@ -63,6 +64,8 @@ public class Container {
  public boolean hasSpaceFor(Item item){Rec.emit("hasSpaceFor",kind,item.getId(),item.getAmount());return need(item.getId(),item.getAmount())<=free();}
  public Item get(int slot){Rec.emit("get",kind,slot);if(!"equipment".equals(kind))throw new IllegalStateException("the case gives get(slot) only for the equipment");
   Object worn=oracle.Oracle.mapValue("worn",String.valueOf(slot));if(!(worn instanceof List))return null;List<?> w=(List<?>)worn;return new Item(Rec.n(w.get(0)),Rec.n(w.get(1)));}
+ /* ORIGINAL_METHOD core/game/container/Container.java :: public boolean containsAtLeastOneItem(int[] itemIds) { */
+ /* ORIGINAL_METHOD core/game/container/Container.java :: public boolean isFull() { */
  public boolean containItems(int... itemIds){for(int i=0;i<itemIds.length;i++){if(!contains(itemIds[i],1)){return false;}}return true;}
  public boolean remove(Item item,boolean fire){Rec.emit("removeFire",kind,item.getId(),item.getAmount(),fire);return take(item.getId(),item.getAmount());}
  public boolean remove(Item... items){boolean removedAll=true;for(Item item:items){if(!remove(item,false)){removedAll=false;}}update();return removedAll;}

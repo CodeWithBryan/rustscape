@@ -10,7 +10,7 @@ the scroll read (the live scenario below). What is left out is listed under "Not
 
 | Original (`content/region/kandarin/ardougne/quest/plaguecity/`) | Module (`crates/server/src/world/content/ardougne/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 27,143 in all |
+| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 29,819 in all |
 | `dialogue/EdmondDialogue` (3213, 3214) | `edmond_dialogue.rs`, live `world/live/ported/edmond_dialogue.rs` | `edmond-dialogue` | 1,153 (125 designed) |
 | `dialogue/AlrenaDialogue` (710) | `alrena_dialogue.rs` | `alrena-dialogue` | 969 (137) |
 | `dialogue/BravekDialogue` (711) | `bravek_dialogue.rs`, live `world/live/ported/bravek_dialogue.rs` | `bravek-dialogue` | 957 (63) |
@@ -199,8 +199,9 @@ the scenario does not walk to it.
 - Run the dialogue explorer on the eleven targets (`crates/headless/explore/<topic>.toml`, docs/dialogue-explorer.md):
   `RS09_EXPLORE=edmond-dialogue,alrena-dialogue,bravek-dialogue,clerk-dialogue,jethick-dialogue,kidnapped-elena-dialogue,martha-rehnison-dialogue,milli-rehnison-dialogue,ted-rehnison-dialogue,mourner-ardougne-wall-dialogue,mourner-edmond-house-dialogue
   cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. Each target logs in beside its NPC with the
-  quest stage (and the item) its branch reads, so it does not need the unported listeners. 36 targets, 74 paths:
-  every path ends cleanly (Edmond at stage 6 starts the grill cutscene).
+  quest stage (and the item) its branch reads. 36 targets, 74 paths: every path ends cleanly (Edmond at stage 6
+  starts the grill cutscene, and the explorer's logout mid-cutscene runs the "cutscene" logout listener's end pulse
+  after the player left, with no error: docs/activities.md).
 - `.also { stage = if (...) }` after a line sets the stage only once the condition is read (Bravek's and Edmond's
   `open` and stage 100): a failing read leaves the stage as it was.
 - Edmond's `open` reads the quest stage before `args[0] as NPC`, and `inEquipmentOrInventory` before the stage

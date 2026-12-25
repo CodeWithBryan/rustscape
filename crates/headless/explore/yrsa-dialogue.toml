@@ -1,0 +1,27 @@
+# Yrsa's clothes shop in Rellekka (YrsaDialogue, docs/fremennik-trials.md), a link of Sigmund's trade
+# chain in The Fremennik Trials. The dialogue reads the fiscal statement (3708), the sturdy boots
+# (3700), "sigmundreturning", "sigmund-steps" (4, 3) and The Fremennik Trials' completion (quest index
+# 64), in that order; after the quest she opens her shop.
+[[target]]
+npc = 1301
+label = "not complete"
+reach = ["I'm sorry outerlander, I cannot sell you any clothes."]
+
+[[target]]
+npc = 1301
+label = "complete"
+quests = [[64, 100]]
+reach = ["Welcome to my clothes shop.", "As you wish."]
+
+[[target]]
+npc = 1301
+label = "sigmund-steps 3"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 3 }
+reach = ["Okay, I will see what I can do"]
+
+[[target]]
+npc = 1301
+label = "the statement"
+inventory = [[0, 3708, 1]]
+gains = [[3708, -1], [3700, 1]]

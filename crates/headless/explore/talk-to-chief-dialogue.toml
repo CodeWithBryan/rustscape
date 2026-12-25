@@ -1,0 +1,13 @@
+# Seven Rellekka citizens (TalkToChiefDialogue, docs/fremennik-trials.md): Borrokar (1307) stands for them.
+# Until The Fremennik Trials (quest index 64) is complete they send the player to Brundt; afterwards a
+# greeting.
+[[target]]
+npc = 1307
+label = "not complete"
+reach = ["I cannot speak to you outerlander! Talk to Brundt, the"]
+
+[[target]]
+npc = 1307
+label = "complete"
+quests = [[64, 100]]
+reach = ["Hello.", "Hello to you, too!"]

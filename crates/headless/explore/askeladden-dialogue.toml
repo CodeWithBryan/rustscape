@@ -1,0 +1,49 @@
+# Askeladden outside the Rellekka longhall (AskeladdenDialogue, docs/fremennik-trials.md), in The
+# Fremennik Trials (quest index 64): the promissory note (3709), "sigmund-steps" 13 (the written promise
+# for 5,000 coins), "sigmundreturning", the quest complete (his new name, a new pet rock), the quest
+# started (the pet rock 3695 for Lalli's trial), "fremtrials:lalli-talkedto" before the quest, and
+# otherwise his greeting, in that order.
+[[target]]
+npc = 2439
+label = "not started"
+reach = ["Hey there, buddy. You're an outerlander, huh?", "Nah, nah, nah... He just wears an eyepatch!"]
+
+[[target]]
+npc = 2439
+label = "started"
+quests = [[64, 10]]
+gains = [[3695, 1]]
+
+# The promise's Yes/No (stage 21): "No", and "Yes" without 5,000 coins or with a full inventory, only set
+# stage 25 and send nothing, as the original does (AskeladdenDialogue.kt: `2 -> stage = 25`). The chatbox
+# keeps the options until the player clicks again, so the explorer reports those paths as a hang with the
+# chatbox open: the original's own pause, not a live gap. "I don't think so..." follows the second click.
+[[target]]
+npc = 2439
+label = "the promise, 5,000 coins"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 13 }
+inventory = [[0, 995, 5000]]
+gains = [[995, -5000], [3709, 1]]
+
+[[target]]
+npc = 2439
+label = "the promise, no coins"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 13 }
+reach = ["is a measly 5000 gold. What do you say?"]
+
+[[target]]
+npc = 2439
+label = "the note held"
+quests = [[64, 10]]
+inventory = [[0, 3709, 1]]
+reach = ["Knowing you, I guess I didn't."]
+
+[[target]]
+npc = 2439
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Tonkar" }
+reach = ["My Fremennik name is Tonkar."]
+gains = [[3695, 1]]

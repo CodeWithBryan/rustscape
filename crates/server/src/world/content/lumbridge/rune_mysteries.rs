@@ -208,6 +208,8 @@ pub enum QuestCall {
     ApiSetStage(i32),
     /// ContentAPI `isQuestComplete(player, quest)`: 1 or 0.
     ApiIsComplete,
+    /// ContentAPI `hasRequirement(player, quest)` (the message on): 1 or 0.
+    ApiHasRequirement,
     /// ContentAPI `startQuest(player, quest)`: 1 when started, 0 when the
     /// requirements refuse it.
     ApiStart,
@@ -280,6 +282,9 @@ pub fn quest_call(
         QuestCall::ApiIsComplete => {
             return api::is_quest_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
+        QuestCall::ApiHasRequirement => {
+            return api::has_requirement(h, me, ordinal, true).map(|c| Some(i32::from(c)));
+        }
         QuestCall::ApiStart => {
             return api::start_quest(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
@@ -310,6 +315,7 @@ pub fn quest_call(
         | QuestCall::ApiStage
         | QuestCall::ApiSetStage(_)
         | QuestCall::ApiIsComplete
+        | QuestCall::ApiHasRequirement
         | QuestCall::ApiStart
         | QuestCall::ApiFinish => unreachable!(),
     }
