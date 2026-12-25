@@ -1,0 +1,35 @@
+# Thora the Barkeep in the Rellekka longhall (ThoraDialogue, docs/fremennik-trials.md), a link of
+# Sigmund's trade chain in The Fremennik Trials (quest index 64): her legendary cocktail (3707) for
+# Askeladden's promissory note (3709), which sets "sigmundreturning"; after the quest, her shop.
+[[target]]
+npc = 1300
+label = "not complete"
+reach = ["Not a problem, outerlander."]
+
+[[target]]
+npc = 1300
+label = "sigmund-steps 12"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 12 }
+reach = ["Knowing that little horror"]
+
+[[target]]
+npc = 1300
+label = "the note"
+quests = [[64, 10]]
+inventory = [[0, 3709, 1]]
+gains = [[3709, -1], [3707, 1]]
+
+[[target]]
+npc = 1300
+label = "the cocktail"
+quests = [[64, 10]]
+inventory = [[0, 3707, 1]]
+reach = ["Thanks, I'd like that."]
+
+[[target]]
+npc = 1300
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["Hello again, Dalkir.", "Okay then."]
