@@ -1,5 +1,6 @@
 // The quest kit's GameWorld: the content kit's object (its settings read, recorded by caller as there) plus Pulser,
-// whose submit(pulse) is recorded as "submitPulse" with the pulse's delay. The pulse is never run: what it does
+// whose submit(pulse) is recorded as "submitPulse" with the pulse's delay, and GameWorld.submit(pulse), recorded
+// the same way (the original's submit is Pulser.submit). The pulse is never run: what it does
 // ticks later is not part of the action that submitted it.
 package core.game.world
 import oracle.Rec
@@ -16,4 +17,5 @@ object GameWorld {
             return oracle.Oracle.settings()
         }
     @JvmStatic val Pulser = PulseRunner()
+    @JvmStatic fun submit(pulse: core.game.system.task.Pulse) { Rec.emit("submitPulse", pulse.delay) }
 }
