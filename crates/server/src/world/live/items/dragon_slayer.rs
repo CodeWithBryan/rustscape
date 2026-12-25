@@ -687,8 +687,12 @@ impl ds::Host for Ds<'_> {
         })
     }
     fn unlock(&mut self, who: &Who<P, P>) -> Result<()> {
+        // Entity.unlock(): locks.unlock(), as the activity host's (the
+        // ContentAPI binding does not bind Entity.unlock).
         let node = Self::who_node(who);
-        self.api(&node, |h, n| crate::world::content_api::state::unlock(h, n))
+        let state = &mut self.live.inner.state;
+        state.locks(&node.0).map_err(fail)?.unlock();
+        Ok(())
     }
 
     fn npc_id(&mut self, n: &P) -> Result<i32> {
