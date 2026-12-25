@@ -42,6 +42,11 @@ use tokio::time::timeout;
 static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
     std::sync::OnceLock::new();
 
+/// The full run's world's gate (who is in the world), for
+/// [`logout_save`].
+static GATE: std::sync::OnceLock<Arc<rs09_server::world::live::server::Gate>> =
+    std::sync::OnceLock::new();
+
 /// The source address of each regular player's connections (127.0.0.2 on,
 /// one per name), set by [`regular_player`]; every other name connects
 /// from 127.0.0.1.
@@ -814,6 +819,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     })
     .expect("the live world boots");
     let _ = LOG_TAP.set(running.log_tap());
+    let _ = GATE.set(running.gate.clone());
     eprintln!(
         "booted in {} ms (start-up complete: {}, partial steps {:?}, {} NPCs)",
         booted.elapsed().as_millis(),
@@ -18146,8 +18152,12 @@ fn save_stamp(players: &std::path::Path, name: &str) -> Option<std::time::System
 /// accepts, waited for at most 30 s. The logout's save is built on the
 /// worker and written by the saver thread, and a 50-tick autosave of the
 /// same character can already be on disk, so a fixed sleep can read that
-/// autosave instead. `watcher`, a client still logged in, is pumped
-/// (pinging) while it waits.
+/// autosave instead. An autosave written after `before` can pass `ok` too,
+/// so in the full run's world the character must also be out of the world
+/// ([`GATE`]: its logout save was queued before its slot went) with no
+/// save of it still queued (`player::save::pending`): a save file written
+/// next is not overwritten by the logout's. `watcher`, a client still
+/// logged in, is pumped (pinging) while it waits.
 async fn logout_save(
     players: &std::path::Path,
     name: &str,
@@ -18156,12 +18166,18 @@ async fn logout_save(
     mut watcher: Option<&mut Client>,
     ok: impl Fn(&Value) -> bool,
 ) -> Value {
+    use rs09_server::world::session::World as _;
     let end = Instant::now() + Duration::from_secs(30);
     let mut ping = Instant::now();
+    let path = std::path::absolute(players.join(format!("{name}.json"))).unwrap();
     loop {
+        // Out of the world first: its logout save is queued by then.
+        let gone = GATE.get().is_none_or(|gate| !gate.is_online(name))
+            && rs09_server::player::save::pending::text(&path).is_none();
         let written = save_stamp(players, name);
-        let text = std::fs::read_to_string(players.join(format!("{name}.json"))).ok();
-        if written.is_some()
+        let text = std::fs::read_to_string(&path).ok();
+        if gone
+            && written.is_some()
             && written != before
             && let Some(text) = &text
             && let Ok(save) = serde_json::from_str::<Value>(text)
