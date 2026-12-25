@@ -157,7 +157,10 @@ impl<H: content::Host> PluginBody<H> for SigliTheHuntsman {
                 player(
                     host,
                     this,
-                    &["Cows then? I can kill cows until, er, the cows come", "home."],
+                    &[
+                        "Cows then? I can kill cows until, er, the cows come",
+                        "home.",
+                    ],
                 )?;
                 next(7);
             }

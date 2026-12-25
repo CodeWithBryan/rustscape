@@ -73,7 +73,10 @@ const SCRIPT: &[(i32, t::Say, i32)] = &[
     ),
     (
         6,
-        N(&["So what say you outerlander? Are you up for the", "challenge?"]),
+        N(&[
+            "So what say you outerlander? Are you up for the",
+            "challenge?",
+        ]),
         7,
     ),
     (10, P(&["So how would I go about writing this epic?"]), 11),
@@ -221,7 +224,11 @@ const SCRIPT: &[(i32, t::Say, i32)] = &[
         ),
         53,
     ),
-    (53, Pl(F::Annoyed, "Let me guess; Here comes the 'but'."), 54),
+    (
+        53,
+        Pl(F::Annoyed, "Let me guess; Here comes the 'but'."),
+        54,
+    ),
     (
         54,
         Nl(
@@ -339,10 +346,20 @@ impl<H: content::Host> PluginBody<H> for OlafTheBard {
             playerl(host, this, F::Happy, l)?;
             this.set_stage(65);
         } else if t::holds(host, &p, BALLAD)? {
-            playerl(host, this, F::Asking, "So you think this song is pretty good then?")?;
+            playerl(
+                host,
+                this,
+                F::Asking,
+                "So you think this song is pretty good then?",
+            )?;
             this.set_stage(70);
         } else if t::attr_true(host, &p, "sigmundreturning")? {
-            playerl(host, this, F::Asking, "I've got a trade item; is it for you?")?;
+            playerl(
+                host,
+                this,
+                F::Asking,
+                "I've got a trade item; is it for you?",
+            )?;
             this.set_stage(75);
         } else if t::attr_is(host, &p, "sigmund-steps", 3)? {
             let l = "I don't suppose you have any idea where I could find some custom sturdy boots, do you?";
@@ -414,7 +431,8 @@ impl<H: content::Host> PluginBody<H> for OlafTheBard {
                 t::set_true(host, &p, "/save:fremtrials:olaf-accepted")?;
             }
             42 => {
-                let l = "Absolutely! We must collaborate together on a duet sometime, don't you think?";
+                let l =
+                    "Absolutely! We must collaborate together on a duet sometime, don't you think?";
                 npcl(host, this, F::Happy, l)?;
                 // ContentAPI `setAttribute` and `getAttribute`.
                 let p = player_of(this)?;
@@ -468,7 +486,12 @@ impl<H: content::Host> PluginBody<H> for OlafTheBard {
 fn api_vote<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<()> {
     use crate::world::content::Attr;
     content::Services::api_set_attribute(host, p, "/save:fremtrials:olaf-vote", Attr::Bool(true))?;
-    let votes = match content::Services::api_get_attribute(host, p, "fremtrials:votes", Some(Attr::Int(0)))? {
+    let votes = match content::Services::api_get_attribute(
+        host,
+        p,
+        "fremtrials:votes",
+        Some(Attr::Int(0)),
+    )? {
         Some(Attr::Int(n)) => n,
         _ => return Err(crate::world::dialogue::Error::Cast),
     };

@@ -44,7 +44,8 @@ pub fn player_x<H: content::Host>(host: &mut H, this: &Plugin<H>, x: F, l: &[&st
 }
 /// `options(String... options)`.
 pub fn options<H: content::Host>(host: &mut H, this: &Plugin<H>, l: &[&str]) -> Result<()> {
-    this.options(host, &content::java_plugin::lines(l)).map(drop)
+    this.options(host, &content::java_plugin::lines(l))
+        .map(drop)
 }
 /// `sendDialogue(String... messages)` (the plugin's own).
 pub fn dialogue<H: content::Host>(host: &mut H, this: &Plugin<H>, l: &[&str]) -> Result<()> {

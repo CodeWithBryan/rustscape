@@ -8,7 +8,9 @@
 use super::trials::{self as t, Say::*, npc, npcl, options, player, player_of, playerl};
 use crate::world::{
     content::{self, Attr},
-    dialogue::{self as d, Arg, Error, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
+    dialogue::{
+        self as d, Arg, Error, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result,
+    },
 };
 use std::sync::OnceLock;
 
@@ -154,7 +156,11 @@ const SCRIPT: &[(i32, t::Say, i32)] = &[
         ),
         109,
     ),
-    (109, Pl(F::Thinking, "Perhaps I can trade you something for it?"), 110),
+    (
+        109,
+        Pl(F::Thinking, "Perhaps I can trade you something for it?"),
+        110,
+    ),
     (
         110,
         Nl(
@@ -171,7 +177,11 @@ const SCRIPT: &[(i32, t::Say, i32)] = &[
         ),
         112,
     ),
-    (112, Pl(F::Asking, "Where could I get a weather forecast from then?"), 113),
+    (
+        112,
+        Pl(F::Asking, "Where could I get a weather forecast from then?"),
+        113,
+    ),
     (
         115,
         Pl(
@@ -190,7 +200,11 @@ const SCRIPT: &[(i32, t::Say, i32)] = &[
         121,
     ),
     (121, Pl(F::Happy, "What, like this one I have here?"), 122),
-    (122, Nl(F::Amazed, "W-what...? I don't believe it! How did you...?"), 123),
+    (
+        122,
+        Nl(F::Amazed, "W-what...? I don't believe it! How did you...?"),
+        123,
+    ),
     (
         124,
         Nl(
@@ -278,7 +292,12 @@ impl<H: content::Host> PluginBody<H> for SwensenTheNavigator {
     fn open(&self, host: &mut H, this: &Plugin<H>, _: &[Arg<H>]) -> Result<bool> {
         let p = player_of(this)?;
         if t::holds(host, &p, FORECAST)? {
-            playerl(host, this, F::Happy, "I would like your map of fishing spots.")?;
+            playerl(
+                host,
+                this,
+                F::Happy,
+                "I would like your map of fishing spots.",
+            )?;
             this.set_stage(120);
         } else if t::holds(host, &p, FISHING_MAP)? {
             let l = "If this map of fishing spots is so valuable, why did you give it away to me so easily?";
@@ -297,7 +316,10 @@ impl<H: content::Host> PluginBody<H> for SwensenTheNavigator {
             npc(
                 host,
                 this,
-                &["Outerlander! You have finished my maze!", "I am genuinely impressed!"],
+                &[
+                    "Outerlander! You have finished my maze!",
+                    "I am genuinely impressed!",
+                ],
             )?;
             this.set_stage(100);
         } else if t::attr_true(host, &p, "fremtrials:swensen-vote")? {
@@ -324,7 +346,11 @@ impl<H: content::Host> PluginBody<H> for SwensenTheNavigator {
             }
             11 => match button {
                 1 => {
-                    player(host, this, &["A maze? Is that all? Sure, it sounds simple enough."])?;
+                    player(
+                        host,
+                        this,
+                        &["A maze? Is that all? Sure, it sounds simple enough."],
+                    )?;
                     this.set_stage(12);
                 }
                 2 => {
