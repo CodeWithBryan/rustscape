@@ -8,6 +8,7 @@ pub mod chieftan_brundt;
 pub mod fisherman_dialogue;
 pub mod fremennik_trials;
 pub mod lalli_dialogue;
+pub mod manni_dialogue;
 pub mod olaf_the_bard;
 pub mod poison_salesman;
 pub mod sailor_dialogue;

@@ -18,6 +18,7 @@ pub mod content_api;
 mod dark_mage_dialogue;
 mod edmond_dialogue;
 mod elnock_inquisitor_dialogue;
+mod manni_dialogue;
 pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
 mod asyff_dialogue;
 pub mod blast_furnace_foreman_dialogue;

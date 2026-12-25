@@ -1,0 +1,50 @@
+# Manni the Reveller in the Rellekka longhall (ManniDialogue, docs/fremennik-trials.md), a councillor
+# of The Fremennik Trials (quest index 64): his trial is the drinking contest
+# ("fremtrials:manni-accepted", with a keg 3711 or 3712); starting the contest submits his
+# DrinkingPulse, which the live world refuses by name. His link of Sigmund's trade chain is the
+# champion's token (3706) for the legendary cocktail (3707).
+[[target]]
+npc = 1286
+label = "not started"
+reach = ["He is standing just over there."]
+
+[[target]]
+npc = 1286
+label = "the trial"
+quests = [[64, 10]]
+reach = ["That's a shame.", "We start when you have your keg of beer with you"]
+
+[[target]]
+npc = 1286
+label = "accepted, no keg"
+quests = [[64, 10]]
+attributes = { "fremtrials:manni-accepted" = true }
+reach = ["Come back when you're ready to begin"]
+
+[[target]]
+npc = 1286
+label = "the vote given"
+quests = [[64, 10]]
+attributes = { "fremtrials:manni-vote" = true }
+reach = ["Ye have my vote!"]
+
+[[target]]
+npc = 1286
+label = "sigmund-steps 11"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 11 }
+reach = ["That is all."]
+
+[[target]]
+npc = 1286
+label = "the cocktail"
+quests = [[64, 10]]
+inventory = [[0, 3707, 1]]
+gains = [[3707, -1], [3706, 1]]
+
+[[target]]
+npc = 1286
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+gains = [[1917, 1]]
