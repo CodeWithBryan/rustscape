@@ -1492,7 +1492,21 @@ impl Live {
             let name = slot.name.clone();
             self.round.activities.cutscene_gone.insert(p.node(), name);
         }
-        cutscene::logout_listener(self, &c, &p.0).map_err(|e| format!("{e:?}"))
+        let ended = cutscene::logout_listener(self, &c, &p.0).map_err(|e| format!("{e:?}"));
+        // The "cutscene" attribute holds the Cutscene and so the player's
+        // handle. The JVM's end pulse removes it from the closed session's
+        // Player object after the logout; nothing reads it after the
+        // logout and it is not saved, so it goes here while the player's
+        // canonical actor is still reachable (else that lease would keep
+        // the departed actor alive).
+        if self.inner.players.contains_key(&p.node()) {
+            self.inner
+                .canonical(p)
+                .player
+                .attributes()
+                .remove(cutscene::ATTRIBUTE_CUTSCENE);
+        }
+        ended
     }
 
     /// Drops what the world keeps for a Cutscene of a player who has left
