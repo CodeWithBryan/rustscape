@@ -96,6 +96,8 @@ the anti-dragon shield. Ported in parts; this document says exactly which. The q
   plugin's `getDestination` (3049, 9840: a destination override token, as setDest's, cleared at the arrival)
   before the handler runs. `DSListeners.kt`: the Wormbrain cell door (40184) and Wormbrain's destination.
   `Entity.lock()` without a duration (Elvarg's head-cutting) is the lock without an end, as the activity host's.
+  ElvargNPC.finalizeDeath's head pulse has no node checks: if the killer logs out during it, its world side still
+  runs (the corpse becomes the headless 25203 at 4 and is removed at 12), and its player side does nothing.
 - The NPC classes' members outside combat swings: the maze NPCs' coloured keys (MazeDemonNPC green,
   MazeGhostNPC orange, MazeSkeletonNPC yellow, MazeZombieNPC blue: dropped for a killer within render distance of
   the class's room, the ghost's, skeleton's and zombie's on a roll), ZombieRatNPC's red key, its rat's tail while Witch's Potion is under way and its bones, WormbrainNPC's

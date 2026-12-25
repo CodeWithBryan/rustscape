@@ -1076,8 +1076,32 @@ impl Live {
         let pulses = &mut self.round.dragon_slayer.pulses;
         let at = pulses.iter().position(|(h, _, _)| h.same(pulse))?;
         let (handle, owner, mut task) = pulses.remove(at);
-        // `Pulse.hasInactiveNode()`: the player the pulse acts on left.
         if !self.inner.players.contains_key(&owner.node()) {
+            // ElvargNPC.finalizeDeath's `Pulse(1)` has no node checks: it
+            // runs on after its killer left, acting on a closed session's
+            // Player object (which sends nothing and is never saved), so
+            // only its world side runs here: the head cut from the corpse
+            // and the corpse removed at 12.
+            if let ds::PulseKind::ElvargHead { object, counter } = &mut task.kind {
+                *counter += 1;
+                let (object, now) = (*object, *counter);
+                let mut h = Ds::new(self);
+                let result = match now {
+                    4 => ds::Host::scenery_replace(&mut h, &object, &object.transform(25203))
+                        .map(|_| false),
+                    12 => ds::Host::get_object(&mut h, object.at)
+                        .and_then(|there| ds::Host::scenery_remove(&mut h, there.as_ref()))
+                        .map(|_| true),
+                    _ => Ok(false),
+                };
+                if let Ok(false) = result {
+                    self.round.dragon_slayer.pulses.push((handle, owner, task));
+                    return Some(Ok(false));
+                }
+                pulses::stop_base(&handle);
+                return Some(result);
+            }
+            // `Pulse.hasInactiveNode()`: the player the pulse acts on left.
             pulses::stop_base(&handle);
             return Some(Ok(true));
         }
