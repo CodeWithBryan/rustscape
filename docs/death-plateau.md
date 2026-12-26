@@ -1,9 +1,9 @@
 # Death Plateau (`DeathPlateau`, Burthorpe's quest dialogues and villagers)
 
-A port of the quest-content kit (docs/quest-kit.md), partial: the quest class and the dialogues of Denulth, Eohric,
-Harold, Saba, Tenzing and Dunstan are ported, with the Burthorpe villagers whose talk reads the quest; the dice game,
-the drinks Harold drinks, the interaction listener (doors, the IOU, the stone mechanism, the large door) and the
-secret way are not (below). The quest gates climbing boots (global_items2's equipment requirement), claws smithing
+A port of the quest-content kit (docs/quest-kit.md): the quest class, the dialogues of Denulth, Eohric, Harold (his
+drinks and the wager), Saba, Tenzing and Dunstan, the Burthorpe villagers whose talk reads the quest, the dice game
+(DiceGameInterfaceListener), the interaction listener (the doors, the IOU, the combination, the stone mechanism, the
+large door) and the secret way (SecretWayLocation). The quest plays end to end in the live world. The quest gates climbing boots (global_items2's equipment requirement), claws smithing
 (docs/smithing.md), slayer masters' quest requirements and the Troll Stronghold paths; those checks were already
 ported and read the quest's stage. Each port is checked against a JVM corpus:
 
@@ -12,7 +12,10 @@ ported and read the quest's stage. Each port is checked against a JVM corpus:
 | `DeathPlateau` (`content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt`) | `world/content/burthorpe/death_plateau.rs` | `quests` (docs/quests.md), and run by `denulth-dialogue` |
 | `DenulthDialogue` (1060) and the quest's `DenulthDialogueFile` | `world/content/burthorpe/denulth_dialogue.rs` | `denulth-dialogue` |
 | `EohricDialogue` (1080) and `EohricDialogueFile` | `world/content/burthorpe/eohric_dialogue.rs` | `eohric-dialogue` |
-| `HaroldDialogue` (1078) and `HaroldDialogueFile` (part) | `world/content/burthorpe/harold_dialogue.rs` | `harold-dialogue` |
+| `HaroldDialogue` (1078) and `HaroldDialogueFile` | `world/content/burthorpe/harold_dialogue.rs` (live: `world/live/ported/harold_dialogue.rs`) | `harold-dialogue` |
+| `DeathPlateauInteractionListener` with `DeathPlateauDoorDialogueFile` and `IOUNoteDialogueFile` | `world/content/burthorpe/death_plateau_interaction_listener.rs` | `death-plateau-interaction-listener` |
+| `SecretWayLocation` (a MapArea) | `world/content/burthorpe/secret_way_location.rs` | `death-plateau-interaction-listener` |
+| `DiceGameInterfaceListener` (interface 99) | `world/content/burthorpe/dice_game_interface_listener.rs` (live: `world/live/ported/harold_dialogue.rs`) | `death-plateau-interaction-listener` |
 | `SabaDialogue` (1070, `content/region/asgarnia/trollheim/dialogue/`) and `SabaDialogueFile` | `world/content/trollheim/saba_dialogue.rs` | `saba-dialogue` |
 | `TenzingDialogue` (1071, trollheim) and `TenzingDialogueFile` | `world/content/trollheim/tenzing_dialogue.rs` | `tenzing-dialogue` |
 | `DunstanDialogue` (1082) and the quest's `DunstanDialogueFile` | `world/content/burthorpe/dunstan_dialogue.rs` | `dunstan-dialogue` |
@@ -37,10 +40,29 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
   is registered, so that call fails as the original's `QUESTS[quest]!!` does. Troll Stronghold's completed branch is
   ported as written (not reached).
 - Eohric: the castle talk, Harold named (5 to 9: stage 10 and `resetNpc`), the drink hint (11: stage 12), 12.
-- Harold: the plugin's own talk (the ale given or not; the plugin opens the file without returning, as written, so
-  its talk follows the file's first line), stage 10 (stage 11), 11, 12 (the ale: `setQuestStage(12)`, Harold's money
-  200), 13 and 14 up to the wager (the topics, the Blurberry Special handed over), 15 and 16 to 29 (the IOU or the
-  combination written again, the topics, the ale), the jump stage and the `println`'s attribute read.
+- Harold: the plugin's own talk (the ale given or not, and drunk: `end()`, the eating animation and "*burp*" 3 ticks
+  on; the plugin opens the file without returning, as written, so its talk follows the file's first line), stage 10
+  (stage 11), 11, 12 (the ale: `setQuestStage(12)`, Harold's money 200; drunk: stage 13 and "Arrh. That hit the spot!"
+  5 ticks on), 13 (the topics; the Blurberry Special drunk: stage 14, Harold stands still, "Wow!" 4 ticks on, graphics
+  80 at his location 4 later, "Now THAT hit the spot!" 6 later, walking again and `end()` 6 later; the wager: the input
+  dialogue's checks, the stake taken, the warning, the dice game opened with the stored close callback, then lost,
+  won, or Harold out of money: what he has and the IOU, stage 15), 14 (drunk: the wager, the dice game, one of four
+  lines by `(1..4).random()`, always a win, or what he has and the IOU), 15 and 16 to 29 (the IOU or the combination
+  written again, the topics, the ale), the jump stage and the `println`'s attribute read.
+  `harold_dialogue::Host` has the tasks (`harold_run_task` with a `Task`, run by `run_task`), `isWalks`, the glow at
+  Harold's location, the stored callback (`Resume`, run by `resume`), the dice game's open and `player.name`.
+- DeathPlateauInteractionListener: Harold's door (3747: the knock from the three tiles in front of it, then through),
+  Tenzing's doors (3745: the first one's knock, "No milk today!" before stage 20, let in at 20, through from 21; the
+  chicken pen private before 25), the IOU read (stages 15 and 16: the combination found on its back, stage 16, then
+  the combination read through `InteractionListeners.run`), the combination (interface 222's scroll), a stone ball on
+  a stone mechanism (3676, 3677: laid on the plate as the player's ground item; all five in the combination's order at
+  stage 16: "The equipment room door has unlocked.", stage 19) and the large door (3743: through past stage 16).
+- SecretWayLocation: the one-tile area (2866, 3609) a player enters at stage 25 (the line, stage 26). Live it is a
+  MapArea zone (`live/ported/listeners.rs`).
+- DiceGameInterfaceListener: `onOpen(99)` (the stake's coin stack, `preRoll`'s four dice with re-rolls on a tie, the
+  player's name, the dice animations, Harold's roll pulse), `on(99)` (10: the player's roll pulse; 12:
+  `closeInterface` and the stored callback), `onClose(99)` and `InterfaceUpdatePulse` (seven ticks: each die, the
+  outcome). `dice_game_interface_listener::Host` submits the pulse and finds the callback.
 - Saba: the greeting, the Sherpa named (19: stage 20), 20 and 21 to 26.
 - Tenzing: the Sherpa talk and the boots bought (as written: no check returns, and a successful `removeItem` of the
   coins says "I don't have enough coins right now." before the boots are given), his boots (20: stage 21), the boots
@@ -54,28 +76,33 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 
 ## Refused by name in the live world
 
-- Harold drinking the ale (the plugin's stage 5, the file's stage 12 line 5, the later stages' line 32) and the
-  Blurberry Special (stage 13 line 24): `runTask` closures. The ale is taken first; the Continue after it is refused.
-- Harold's wager (stage 13 line 31, stage 14 line 23: `sendInputDialogue`) and so the dice game, the winnings and
-  the IOU (stage 15).
 - Troll Stronghold's `DenulthDialogueFile` and `DunstanDialogueFile` (that quest at stages 1 to 99; not reachable
   while Troll Stronghold is unported).
 - `addItemOrDrop` from the quest class with an amount other than 1 (live::quests).
 
+## How the live world runs them
+
+- Harold's tasks (`runTask(npc, delay)`) wait in `HaroldWorld` and run on their tick (`Live::harold_tasks`, each
+  tick after Lost City's pulses). A new task on the same NPC replaces one still waiting, as the NPC pulse manager's
+  `run` replaces its standard pulse; nothing else on Harold's pulse manager is modelled.
+- When the player a task talks to leaves (at logout, `Live::harold_forget`, or found gone when it is due), the task is
+  dropped. If it is part of the Blurberry Special's chain (Wow, Glow, NowThat, Sober), Harold walks again, as the
+  chain's last task would have made him: the original's NPC pulse outlives the player. The chain's chat, graphics and
+  lines are not sent. The dice game's stopped walking is left as it is, because the original restores it only from the
+  close button's callback, and logout's `close()` does not run that callback.
+- The dice game's roll pulses (`submitWorldPulse`) run each tick from the tick after they are submitted until done.
+- The dice game's button listener runs with the live world as its host (`live/buttons.rs`). Its open and close
+  listeners are reached from the interface manager (`live/inner.rs`), which has no live host, so each is noted and
+  run by `Live::dice_drain`: right after HaroldDialogueFile opens the game (`harold_open_dice`, before the name is
+  set, as the original's onOpen runs within `openInterface`), right after the close button closes it, and at the
+  start of each tick for any other close.
+- The stored close callback is kept per player beside the attributes (a Kotlin function object is not an attribute
+  value here) and is not saved, as the original's unsaved attribute is not.
+
 ## Not ported
 
-- `DiceGameInterfaceListener` (interface 99, its pulses and the close callback) and Harold's file past the wager
-  (13: 31 to 38, 14: 23 to 35).
-- `DeathPlateauInteractionListener`: Harold's door (3747) and Tenzing's doors (3745) with
-  `DeathPlateauDoorDialogueFile`, reading the IOU (`IOUNoteDialogueFile`: the combination, stage 16) and the
-  combination (interface 222), the stone balls on the stone mechanism (3676, 3677: stage 19) and the large door
-  (3743, locked before stage 17). docs/live-world-doors.md's claims file still lists the three doors as this
-  listener's.
-- `SecretWayLocation` (the map area at 2866, 3609 at stage 25: stage 26). Denulth accepts stages 24 to 26, so the
-  quest finishes without it.
-- `runTask` in the content kit (oracle/quest-kit/stand-ins/core/api/ContentAPI.kt records it and keeps the closure;
-  no native counterpart yet) and `NPC.isWalks`/`setWalks` (recorded, unused natively).
 - Ned's dialogues (Prince Ali Rescue, Dragon Slayer) and Bernald's (its Death Plateau check is commented out).
+- The Blurberry Special and the Asgarnian Ale are not bought or made in the live scenario (it starts with them).
 
 ## The corpora
 
@@ -84,7 +111,8 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 | `quests` (with the other quest classes) | 29,819 | `suite::quests::` |
 | `denulth-dialogue` | 1,776 | `suite::content_dialogues::burthorpe::denulth_dialogue` |
 | `eohric-dialogue` | 1,120 | `suite::content_dialogues::burthorpe::eohric_dialogue` |
-| `harold-dialogue` | 3,520 | `suite::content_dialogues::burthorpe::harold_dialogue` |
+| `harold-dialogue` | 5,835 | `suite::content_dialogues::burthorpe::harold_dialogue` |
+| `death-plateau-interaction-listener` (with SecretWayLocation and DiceGameInterfaceListener) | 2,597 | `suite::content_listeners::burthorpe::death_plateau_interaction_listener` |
 | `saba-dialogue` | 717 | `suite::content_dialogues::trollheim::saba_dialogue` |
 | `tenzing-dialogue` | 2,649 | `suite::content_dialogues::trollheim::tenzing_dialogue` |
 | `dunstan-dialogue` | 1,062 | `suite::content_dialogues::burthorpe::dunstan_dialogue` |
@@ -94,36 +122,52 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 Each dialogue corpus compiles its plugin and file(s) unchanged with DeathPlateau, Quest and QuestRepository over
 the dialogue content kit and the quest kit's overlay (oracle/quest-kit/stand-ins). `removeItem` is answered by the
 case's `bank.remove` flag (true unless a case says otherwise); Denulth's finish draws the jingle from `questRandom`.
-Harold's cases stop before every refused step. The overlay gained the original ContentAPI `sendItemDialogue`,
+Harold's cases run every kept task (the kit's `runTask` action) and the stored callback (`attrCall`). The listener
+corpus is built over the listener kit with the quest overlay and the port's own Node (the original's casts); its
+cases drive the dice game with the listener kit's `iface` action (`defineInterfaceListeners`, then
+InterfaceListeners' runOpen, runClose or run) and the kit's `pulse` action, the dice from the case's `kdraws`. The
+overlay gained the original ContentAPI `sendItemDialogue`,
 `sendDoubleItemDialogue`, `sendDialogue`, `sendPlayerDialogue`, `setInterfaceText` and `location`, a recording
-`runTask` and `NPC.isWalks`/`setWalks`; the content kit gained
+`runTask` and `NPC.isWalks`/`setWalks`, then `sendItemOnInterface`, `setComponentVisibility`,
+`sendAnimationOnInterface` and `submitWorldPulse` (original text), a Pulser that keeps its pulses (KitPulses),
+`NPC.getLocation` (the case's `npcAt`), `setAttribute` recording a function value as "fn" and the original
+`produceGroundItem(owner, id, amount, location)` over its GroundItemManager; the listener kit gained a recording
+`getScenery(x, y, z)` (`listener-stand-ins/core/api/ContentAPIScenery.kt`, answered from the case world's scenery),
+`InteractionListeners.run` for an ITEM listener, MapArea and ZoneBorders; the content kit gained
 `stand-ins/content/region/asgarnia/burthorpe/dialogue/KotlinRandom.kt` (`IntArray.random()` for that package). The
 earlier quest-kit corpora changed provenance only.
 
 ## The live scenarios
 
-`crates/server/tests/live_quests/death_plateau.toml` plays Denulth (stage 5), Eohric (10), Harold (11), Eohric (12)
-and the ale given to Harold (its drinking refused: the Continue closes the chatbox; the character ends with an
-empty inventory). The dice game, the IOU, the stone mechanism, Saba and the secret way are not ported, so
-`death_plateau_boots.toml` starts from a stage-20 save (the runner's `stages`) with an iron bar, the combination
-(the IOU reading is not ported), ten loaves of bread and ten trout, and plays Tenzing (21), Dunstan (22), Denulth
-(23), Dunstan (24, the spiked boots), Tenzing (25, the map) and Denulth's finish: the reward screen, stage 100 and 1
-quest point. It ends holding the certificate (Dunstan never takes it) and the steel claws. The expected lines are
-cut from the corpora at 30 characters.
+`crates/server/tests/live_quests/death_plateau.toml` walks the quest from a fresh character with real actions (no
+`set` and no saved stage): Denulth (5), Eohric (10), Harold (11), Eohric (12), the ale (13: Harold's line 5 ticks
+on), the Blurberry Special (14: his drunk line, left open by the task's `end()` as in the original: the file had already ended, so the step's Continue closes it), the wager of 250 coins and the dice game
+(the roll and close buttons; the outcome and Harold's line after it are drawn, and the steps accept each), Harold's
+200 coins and the IOU (15), the IOU read (16) and the scroll, the five stone balls taken from the floor and laid on
+their plates (19), Saba (20), Tenzing's door, Tenzing (21), Dunstan (22), Denulth (23), Dunstan (24), Tenzing (25),
+the secret way (26) and Denulth's finish: the reward screen, stage 100 and 1 quest point. The character starts with
+the ale, the Blurberry Special, 300 coins, an iron bar, ten loaves of bread and ten trout, and ends with 250 coins,
+the certificate (Dunstan never takes it) and the steel claws. The runner gained `press = "prompt"`, `input`,
+`button`, `wait` and `take` steps, and `expect` on `use`, `click` and `scenery` (live_quests/README.md).
+The expected lines are cut from the corpora at 30 characters.
 
 ## Rules for changes
 
-- Run `suite::content_dialogues::burthorpe::` and `suite::content_dialogues::trollheim::`, `cargo xtask
-  <topic>-oracle --check` for `denulth-dialogue`, `eohric-dialogue`, `harold-dialogue`, `saba-dialogue`,
+- Run `suite::content_dialogues::burthorpe::` and `suite::content_dialogues::trollheim::`, `suite::content_listeners::burthorpe::`, `cargo xtask
+  <topic>-oracle --check` for `denulth-dialogue`, `eohric-dialogue`, `harold-dialogue`,
+  `death-plateau-interaction-listener`, `saba-dialogue`,
   `tenzing-dialogue`, `dunstan-dialogue` and the six villagers' (`breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`,
   `ocga-dialogue`, `penda-dialogue`), `suite::quests::` and `cargo xtask
   quests-oracle --check`, the explorer (`RS09_EXPLORE=eohric-dialogue,tenzing-dialogue,denulth-dialogue,
-  dunstan-dialogue`) and the live_world `death_plateau` and `death_plateau_boots` scenarios. Preserve the case counts above.
+  dunstan-dialogue,harold-dialogue`; Harold's target stops at stage 12: from stage 13 his menu offers the
+  gamble, whose wager is an input prompt the explorer cannot answer) and the live_world `death_plateau` scenario.
+  Preserve the case counts above.
 - Keep the original's quirks: Harold's plugin falls through after opening the file; Tenzing's purchase checks do
   not return; Hild builds a CeolburgDialogue; Dunstan never takes the certificate; Denulth's Godric line sets Troll
   Stronghold's stage after the line is shown.
-- A step that needs `runTask`, an input dialogue or the dice game refuses with `content::refused` before it does
-  anything; port `runTask` natively before un-refusing any of them, and keep Harold's cases stopping before refused
-  steps until then.
-- Never `set` past a ported step in the live scenario; extend the scenario when the dice game, the listener or the
-  secret way is ported.
+- Keep the tasks' order and delays (3, 5, and 4, 4, 6, 6 ticks), the Blurberry chain's `end()` on its last task,
+  stage 14's always-win, the `(1..4).random()` jump read from the file's stage when the callback runs, the dice
+  game's re-rolls (five at most) and `getAttribute<Boolean>`'s null failing the player's last tick.
+- Every dice case defines the listener first: InterfaceListeners is a Kotlin object, so in the JVM a registration
+  outlives its case.
+- Never `set` or start the live scenario from a saved stage.

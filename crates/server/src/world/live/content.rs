@@ -60,6 +60,8 @@ pub struct ContentWorld {
     pub pc_rewards: BTreeMap<Node, crate::world::pest_control::reward::Reward>,
     /// Lost City's static NPCs and pulses ([`super::lost_city`]).
     pub lost_city: super::lost_city::LostCityWorld,
+    /// Harold's tasks and dice callbacks ([`super::ported::harold_dialogue`]).
+    pub harold: super::ported::harold_dialogue::HaroldWorld,
 }
 
 impl ContentWorld {
@@ -80,6 +82,7 @@ impl ContentWorld {
             rock_crab_kept: Default::default(),
             pc_rewards: BTreeMap::new(),
             lost_city: Default::default(),
+            harold: Default::default(),
         }
     }
 }

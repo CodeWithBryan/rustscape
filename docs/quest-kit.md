@@ -245,20 +245,25 @@ warrior to Zanaris and kills the Tree Spirit in live combat; it added the
 runner's `equipment` and `skills` keys and its `attack` step (an NPC attacked
 until it dies).
 
-## 12. Death Plateau (partial)
+## 12. Death Plateau
 
-`DeathPlateau` in the quests corpus, and the dialogues of Denulth, Eohric,
-Harold (part), Saba, Tenzing, Dunstan and the Burthorpe villagers, each over
-the overlay with its own corpus: docs/death-plateau.md. The overlay gained
-the original ContentAPI dialogue helpers (`sendItemDialogue`,
+`DeathPlateau` in the quests corpus, the dialogues of Denulth, Eohric,
+Harold, Saba, Tenzing, Dunstan and the Burthorpe villagers, and
+DeathPlateauInteractionListener with its door and IOU files,
+SecretWayLocation and DiceGameInterfaceListener (one listener-kit corpus),
+each over the overlay with its own corpus: docs/death-plateau.md. The overlay
+gained the original ContentAPI dialogue helpers (`sendItemDialogue`,
 `sendDoubleItemDialogue`, `sendDialogue`, `sendPlayerDialogue`,
-`setInterfaceText`, `location`), a recording `runTask` (no native
-counterpart: Harold's steps that need it refuse by name) and
-`NPC.isWalks`/`setWalks`; `quests::Host` gained `api_add_item_or_drop`. The
-dice game, DeathPlateauInteractionListener and SecretWayLocation are not
-ported. `live_quests/death_plateau.toml` plays the ported stages up to the
-ale; `live_quests/death_plateau_boots.toml` starts from a stage-20 save and
-plays Tenzing, Dunstan and Denulth to the finish.
+`setInterfaceText`, `location`, `sendItemOnInterface`,
+`setComponentVisibility`, `sendAnimationOnInterface`, `submitWorldPulse`), a
+recording `runTask` whose task the kit keeps (the dialogue kit's `runTask`
+op runs it), `GameWorld.Pulser.submit` keeping its pulse (`KitPulses`, run
+by the `pulse` op), `setAttribute` of a Kotlin function recorded as `"fn"`
+(called by the `attrCall` op), `NPC.getLocation` recorded as `npcLocation`
+and `NPC.isWalks`/`setWalks`; `quests::Host` gained `api_add_item_or_drop`.
+`live_quests/death_plateau.toml` walks the whole quest with real actions:
+Harold's drinks, the dice game, the IOU, the stone mechanism, Saba,
+Tenzing's door, the boots, the secret way and Denulth's finish.
 
 ## 13. Plague City
 
@@ -297,7 +302,15 @@ fisherman, Yrsa and Skulgrimen (`sailor-dialogue`, `fisherman-dialogue`,
 `yrsa-dialogue`, `skulgrimen-dialogue`) Sigmund (`sigmund-dialogue`), Askeladden
 (`askeladden-dialogue`) and the Rellekka citizens' gate (`talk-to-chief-dialogue`)
 use the same build; the overlay Container gained `containsAtLeastOneItem(int[])` and
-`isFull` as original text.
+`isFull` as original text. The councillors Sigli, Olaf, Swensen and Thorvald, Thora, Lalli and the poison salesman
+(`sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`, `thorvald-dialogue`, `thora-dialogue`,
+`lalli-dialogue`, `poison-salesman`) use it unchanged; the poison salesman's build also loads a compile-only
+content-kit stand-in for MurderMystery's companion constant (no other build loads it). For ManniDialogue
+(`manni-dialogue`) the overlay gained GameWorld's `submit(pulse)` (recorded "submitPulse" with the delay, as
+Pulser's: it is `Pulser.submit`), an overlay `Animator.java` (the kit's plus a compile-only `animate`; the kit's
+`Pulse` has the no-argument `Pulse()`, delay 1) and compile-only `lock()`/`unlock()` on the Player and NPC and
+`isNeverWalks`/`setNeverWalks` on the NPC, for its `DrinkingPulse`, which is recorded and run by no case. These changed the provenance (only) of every
+corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and Swensen's trials from a stage-10 save.
 
 ## Rules for changes
 
@@ -321,10 +334,11 @@ use the same build; the overlay Container gained `containsAtLeastOneItem(int[])`
   docs/plague-city.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
-  `talk-to-chief-dialogue`, docs/fremennik-trials.md), the kit
+  `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
+  `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,death_plateau_boots,dragon_slayer,druidic_ritual,fremennik_trials,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,druidic_ritual,fremennik_trials,fremennik_trials_councillors,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

@@ -1,0 +1,26 @@
+# The poison salesman in Seers' Village (PoisonSalesman, docs/fremennik-trials.md): his Murder Mystery
+# talk (quest index 93; the poison clue "/save:quest:murdermystery-poisonclue") and, for The Fremennik
+# Trials (quest index 64), the low-alcohol keg (3712) for 250 coins.
+[[target]]
+npc = 820
+label = "neither quest"
+reach = ["I'm afraid I'm all sold out of poison", "Come see me if you ever need low-alcohol beer!"]
+
+[[target]]
+npc = 820
+label = "the keg"
+quests = [[64, 10]]
+inventory = [[0, 995, 250]]
+gains = [[995, -250], [3712, 1]]
+
+[[target]]
+npc = 820
+label = "the keg, too poor"
+quests = [[64, 10]]
+reach = ["Well come back when you do!", "No, thanks."]
+
+[[target]]
+npc = 820
+label = "murder mystery"
+quests = [[93, 1]]
+reach = ["Uh... no, it's ok. Really.", "Uh...no, it's ok.", "And its unique fragrance makes it the number one"]

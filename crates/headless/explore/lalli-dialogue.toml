@@ -1,0 +1,37 @@
+# Lalli the troll south-east of Rellekka (LalliDialogue, docs/fremennik-trials.md), part of Olaf's
+# trial in The Fremennik Trials (quest index 64): Askeladden's tip ("fremtrials:askeladden-talkedto")
+# leads to the stone soup (the stew's "lalliStew*Added" attributes, then "lalliEatStew") and the golden
+# fleece (3693, "hasWool"); after the quest he sells the fleece for 1,000 coins.
+[[target]]
+npc = 1270
+label = "started"
+quests = [[64, 10]]
+reach = ["I see... okay, well, bye!", "Me no believe you tell truth.", "Me think about that."]
+
+[[target]]
+npc = 1270
+label = "the cunning plan"
+quests = [[64, 10]]
+attributes = { "fremtrials:askeladden-talkedto" = true }
+reach = ["You have a cunning plan to trick this troll."]
+
+[[target]]
+npc = 1270
+label = "the stew"
+quests = [[64, 10]]
+attributes = { "lalliStewCabbageAdded" = true, "lalliStewOnionAdded" = true, "lalliStewPotatoAdded" = true, "lalliStewRockAdded" = true }
+reach = ["Let me think about that, me like to think."]
+
+[[target]]
+npc = 1270
+label = "the fleece"
+quests = [[64, 10]]
+attributes = { "lalliEatStew" = true }
+gains = [[3693, 1]]
+
+[[target]]
+npc = 1270
+label = "complete"
+quests = [[64, 100]]
+inventory = [[0, 995, 1000]]
+gains = [[995, -1000], [3693, 1]]

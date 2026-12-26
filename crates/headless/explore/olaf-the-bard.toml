@@ -1,0 +1,42 @@
+# Olaf the Bard in Rellekka (OlafTheBard, docs/fremennik-trials.md), a councillor of The Fremennik
+# Trials (quest index 64): his trial ("fremtrials:olaf-accepted"; "lyreConcertPlayed" for his vote,
+# "fremtrials:olaf-vote" and "fremtrials:votes") and his link of Sigmund's trade chain (the love ballad
+# 3699 for the sturdy boots 3700).
+[[target]]
+npc = 1269
+label = "not started"
+reach = ["I am afraid I cannot speak to outerlanders."]
+
+[[target]]
+npc = 1269
+label = "the trial"
+quests = [[64, 10]]
+reach = ["No, that sounds like too much work.", "No thanks. I think I've got it."]
+
+[[target]]
+npc = 1269
+label = "the concert played"
+quests = [[64, 10]]
+attributes = { "lyreConcertPlayed" = true, "fremtrials:olaf-accepted" = true }
+reach = ["Absolutely! We must collaborate together"]
+
+[[target]]
+npc = 1269
+label = "sigmund-steps 2"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 2 }
+reach = ["If you can find me a pair of sturdy boots"]
+
+[[target]]
+npc = 1269
+label = "the boots"
+quests = [[64, 10]]
+inventory = [[0, 3700, 1]]
+gains = [[3700, -1], [3699, 1]]
+
+[[target]]
+npc = 1269
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["Hello again to you, Dalkir.", "Thanks, Olaf!", "I forget now..."]

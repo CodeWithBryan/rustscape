@@ -49,6 +49,11 @@ public class NPC extends core.game.node.entity.Entity {
  static java.util.List<NPC> era;static java.util.Map<NPC,boolean[]> statics;
  boolean[] flags(){if(era!=oracle.Oracle.npcs){era=oracle.Oracle.npcs;statics=new java.util.IdentityHashMap<>();}return statics.computeIfAbsent(this,k->new boolean[2]);}
  public void init(){Rec.emit("npcInit",oid,rawId);}
+ // Compile-only members of ManniDialogue's DrinkingPulse (never run here: the pulse is recorded, not run).
+ public void lock(){throw new UnsupportedOperationException("Entity.lock()");}
+ public void unlock(){throw new UnsupportedOperationException("Entity.unlock()");}
+ public boolean isNeverWalks(){throw new UnsupportedOperationException("NPC.isNeverWalks");}
+ public void setNeverWalks(boolean neverWalks){throw new UnsupportedOperationException("NPC.setNeverWalks");}
  public void setWalks(boolean w){
   if(oid!=-1){Rec.emit("setWalks",oid,w);walks=w;return;}
   Rec.emit("npcSetWalks",oid,rawId,w);flags()[0]=w;}
@@ -58,5 +63,10 @@ public class NPC extends core.game.node.entity.Entity {
  public void setInvisible(boolean invisible){Rec.emit("npcSetInvisible",oid,rawId,invisible);flags()[1]=invisible;}
  public boolean isInvisible(){Rec.emit("npcInvisible",oid,rawId);return flags()[1];}
  public core.game.node.entity.impl.Properties getProperties(){Rec.emit("npcProperties",oid,rawId);return new core.game.node.entity.impl.Properties(oid,rawSpawn);}
+ // A scenario NPC's location (HaroldDialogueFile's Blurberry graphics at Harold): recorded "npcLocation" with the oid,
+ // answered from the case world's "npcAt" ([x, y, z], Harold's spawn at the Toad and Chicken when absent).
+ public core.game.world.map.Location getLocation(){Rec.emit("npcLocation",oid);Object at=oracle.Oracle.worldValue("npcAt");
+  if(!(at instanceof java.util.List))return new core.game.world.map.Location(2906,3537,0);java.util.List l=(java.util.List)at;
+  return new core.game.world.map.Location(Rec.n(l.get(0)),Rec.n(l.get(1)),Rec.n(l.get(2)));}
  public Player getDialoguePlayer(){Rec.emit("npcDialoguePlayer",oid,rawId);return rawDialoguePlayer;}
 }

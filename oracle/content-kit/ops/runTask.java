@@ -1,0 +1,1 @@
+case"runTask":{Object t=Class.forName("core.api.KitTasks").getMethod("get",int.class).invoke(null,Rec.n(a.get("i")));if(t==null)return "none";((kotlin.jvm.functions.Function0)t).invoke();return null;}

@@ -8,8 +8,12 @@ import core.game.node.Node
 import core.game.node.entity.Entity
 import core.game.node.entity.player.Player
 import core.game.node.entity.player.link.IronmanMode
+import core.game.node.item.GroundItem
+import core.game.node.item.GroundItemManager
 import core.game.node.item.Item
 import core.game.world.map.Location
+import core.game.world.GameWorld.Pulser
+import core.game.system.task.Pulse
 import core.tools.Log
 import content.data.Quests
 import core.game.node.entity.player.link.quest.Quest
@@ -64,6 +68,20 @@ fun toggleBankAccount(player: Player) { Rec.emit("toggleBank", player.oid); orac
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun setInterfaceText(player: Player, string: String, iface: Int, child: Int) { */
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun location(x: Int, y: Int, z: Int): Location { */
+
+// DiceGameInterfaceListener (docs/death-plateau.md): the interface calls, original text over the recording packet
+// dispatch; submitWorldPulse over the quest kit's Pulser (GameWorld.kt), which keeps the pulse for the pulse action.
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendItemOnInterface(player: Player, iface: Int, child: Int, item: Int, amount: Int = 1) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun setComponentVisibility(player: Player, iface: Int, child: Int, hide: Boolean) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun sendAnimationOnInterface(player: Player, anim: Int, iface: Int, child: Int) { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun submitWorldPulse(pulse: Pulse) { */
+
+// DeathPlateauInteractionListener's ground item (a full inventory's): original text over the overlay's
+// GroundItemManager.create.
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun produceGroundItem(owner: Player?, id: Int, amount: Int, location: Location) : GroundItem { */
 
 fun runTask(entity: Entity, delay: Int = 0, repeatTimes: Int = 1, task: () -> Unit) { Rec.emit("runTask", if (entity is Player) entity.oid else listOf("npc", entity.oid()), delay, repeatTimes); KitTasks.keep(task) }
 // The tasks runTask kept for the current case world, in order (ops/runTask.java runs one by its index).

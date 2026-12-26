@@ -411,7 +411,7 @@ impl pcl::World for Pc<'_> {
             return Ok(false);
         }
         let object = self.object(door)?;
-        content::listener::ListenerHost::handle_autowalk_door(self.live, &e.0, &object)
+        content::listener::ListenerHost::handle_autowalk_door(self.live, &e.0, Some(&object))
             .map_err(derr)
     }
     fn replace_scenery(
