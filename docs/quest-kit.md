@@ -353,7 +353,14 @@ corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and S
   Keep the overlay Player's order (quest classes, then definitions, then the
   repository, then the saved stages) and the jingle recorded without its id.
 - A quest scenario advances stages only as a player does; `set` is for starting
-  mid-quest. Never loosen the runner's waits.
+  mid-quest, and `attributes` only for a state no real action reaches (a dead end
+  of the original), named in the scenario's header and the quest's doc. Never
+  loosen the runner's waits.
+- A listener-kit corpus built over the overlay takes the listener kit's
+  stand-ins: a member both define (anyInEquipment) is dropped from the overlay's
+  copy in its generate.py (death-plateau-interaction-listener,
+  priest-in-peril-use-listener, shamus-tree-listener). After an overlay change,
+  check each regeneration's exit, not only its last line.
 - A quest port's dialogue answers every quest call through the quest framework
   (its host's `quests::Host`), never from the save.
 

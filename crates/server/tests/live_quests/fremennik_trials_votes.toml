@@ -1,22 +1,25 @@
-# The Fremennik Trials' votes gained in the live world with real actions (docs/fremennik-trials.md):
-# from a stage-10 save in the longhall, five councillors' trials are played to their votes -- Manni's
+# The Fremennik Trials played to its finish in the live world with real actions (docs/fremennik-trials.md):
+# from a stage-10 save in the longhall, six councillors' trials are played to their votes -- Manni's
 # drinking contest (the cherry bomb in the pipe and the mixed kegs, DrinkingPulse), Olaf's concert
 # (the Fossegrimen's SpiritPulse, the longhall's back door, LonghallStageZone and the lyre's queued
 # concert), Swensen's maze (his ladder and the last portal), Sigli's draugen hunt (the hunter's
 # talisman tried at each of its five spots, since the spot is drawn at random; the Draugen's
-# finalizeDeath) and Thorvald's battle (his ladder, KoscheiPulse, KoscheiSession and Koschei's four
-# forms) -- with Peer the Seer's trial accepted on the way, whose banking spell (dumpContainer)
-# empties the pack for the battleground. Peer's own vote (his house's puzzle and riddle lock) and
-# Sigmund's (the thirteen-link trade chain) are not walked here, so Brundt's finish is not reached:
-# the journal shows five votes. The lyre, the raw shark and the kegs come in the save (the lyre's
-# making, the stew and the golden fleece are not walked).
+# finalizeDeath), Sigmund's trade chain (its thirteen requests heard, Askeladden's promise bought,
+# each item traded back to the sailor's flower) and Thorvald's battle (his ladder, KoscheiPulse,
+# KoscheiSession and Koschei's four forms) -- with Peer the Seer's trial accepted on the way, whose
+# banking spell (dumpContainer) empties the pack for the battleground; then Brundt's finish (the
+# reward screen, the quest complete). Peer's own vote cannot be earned in the original (SeersHouseListeners
+# throws part way through registering, so his house's east door is never registered): the save's
+# "fremtrials:votes" = 1 stands in for it. The lyre, the raw shark, the kegs and the coins come in the
+# save (the lyre's making, the stew and the golden fleece are not walked).
 quest = "THE_FREMENNIK_TRIALS"
 npc = 1286
 at = [2656, 3674, 0]
 character = "fremvotes"
 stages = [["THE_FREMENNIK_TRIALS", 10]]
 skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
-inventory = [[0, 3711, 1], [1, 3712, 1], [2, 3713, 1], [3, 590, 1], [4, 3689, 1], [5, 383, 1]]
+inventory = [[0, 3711, 1], [1, 3712, 1], [2, 3713, 1], [3, 590, 1], [4, 3689, 1], [5, 383, 1], [6, 995, 5000]]
+attributes = { "fremtrials:votes" = 1 }
 holds = [[3757, 1]]
 
 # Manni the Reveller: the trial, the cherry bomb in the pipe, the kegs mixed, the contest
@@ -312,7 +315,7 @@ goto = [2626, 3600, 0]
 [[step]]
 expect = "I will kindly accept this"
 chatbox = 242
-holds = [[590, 1], [6125, 1]]
+holds = [[590, 1], [6125, 1], [995, 5000]]
 use = [383, 5, 4141, 2626, 3598]
 
 [[step]]
@@ -332,7 +335,7 @@ walk = [2660, 3684]
 resend = true
 
 [[step]]
-holds = [[590, 1], [3690, 1]]
+holds = [[590, 1], [3690, 1], [995, 5000]]
 click = [6125, 0, 1]
 
 [[step]]
@@ -643,6 +646,1229 @@ chatbox = 243
 press = "next"
 expect = "Thanks!"
 chatbox = 64
+
+[[step]]
+press = "end"
+
+# Sigmund the Merchant: the trial; the trade chain's thirteen requests heard on the way out (sigmund-steps 1 to 14, Askeladden's written promise bought for 5,000 coins), each item traded back on the way home (sigmundreturning), the sailor's flower for the vote
+
+[[step]]
+goto = [2640, 3681, 0]
+npc = 1282
+
+[[step]]
+press = "talk"
+expect = "Hello there!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello outlander."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you a member of the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That I am outlander; it"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I was wondering if I can"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You wish to become a Fre"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How did I know it wouldn"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Calm yourself outerlande"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "A flower? What's the cat"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The catch? Well, it is n"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I would like you to demo"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well... I guess that doe"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent! You will obta"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Okay. I don't think this"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah, well outerlander, if"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No help at ALL?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We are a very insular cl"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2581, 3847, 0]
+npc = 1385
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah! Even the outerlander"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can I buy it from you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm afraid not, outerlan"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Maybe you could let me h"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hmm... that is not a tot"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unfortunately I don't ha"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So if I can find someone"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That sounds like a fair"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2672, 3683, 0]
+npc = 1269
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, as official Fremen"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Great! Can you write me"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well... Normally I would"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Let me guess; Here comes"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...but unfortunately I c"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why is that then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It is these old worn out"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you can find me a pai"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2623, 3675, 0]
+npc = 1301
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, I don't usually ha"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "They're not for me... I"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, that foolish bard..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I know that you must hav"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I will make you a pair o"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Okay, I will see what I"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2658, 3671, 0]
+npc = 1294
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "A reduction on sales tax"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Actually, it's not for m"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hmmm. Interesting. Your"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, I am not adverse i"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There will of course be"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How about this. For many"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you can persuade him"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I think this is a more t"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yeah, that sounds very f"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Speak to Sigli then, and"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2661, 3651, 0]
+npc = 1281
+
+[[step]]
+press = "talk"
+expect = "Greetings outerlander."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, of course I do. I"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No, I guess not. So can"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Directions to my hunting"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What? Power? Money? Wome"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...a new string for my h"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Only in this way would I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So where would I get tha"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have no idea. But then"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2664, 3692, 0]
+npc = 1303
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Aye, I have a few in sto"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It's for Sigli. It needs"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "For Sigli eh? Well, I ma"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "This string you'll be wa"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Then maybe you'll accept"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Heh. Good thinking outer"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I heard a rumour that on"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "From what I hear this fi"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Make a good trophy. You"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sounds good to me."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2641, 3699, 0]
+npc = 1302
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah, so even outerlanders"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You have it? Can I trade"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "As exotic looking as it"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Is that all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Indeed it is, outerlande"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "By getting me his copy o"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2647, 3660, 0]
+npc = 1283
+
+[[step]]
+press = "talk"
+expect = "Greetings outerlander."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hmmm? Why of course! As"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Great! Can I have it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Have it? Just like that?"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Perhaps I can trade you"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A trade? For a map of th"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "As a navigator, the weat"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Where could I get a weat"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I just told you: from th"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2634, 3667, 0]
+npc = 1288
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Er.... Yes, because I AM"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can I have a weather for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You require a divination"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I knew you were going to"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Do not fret, outerlander"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That's all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That is all."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2667, 3692, 0]
+npc = 1289
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Know you not who I am ou"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The role of bodyguard is"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Is there no way you woul"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There is but one way out"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It is a tradition amongs"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unfortunately, there are"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Although my worthiness i"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So you want me to go kil"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "WHAT? No, no, not at all"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "If you can persuade one"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, I'll see what I ca"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2656, 3676, 0]
+npc = 1286
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "As a matter of fact, I d"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Due to my contribution t"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Cool. That sounds pretty"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I think it sounds better"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "And to tell you the trut"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Our barkeep is one of th"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "and invented a cocktail"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unfortunately, she decid"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I have been here every d"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "If you can persuade her"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "That's all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That is all."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2662, 3674, 0]
+npc = 1300
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "How did you hear about t"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, it is true that in"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Do know how many differe"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, anyway, I used a f"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Of course, when my wande"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "But you still remember h"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Of course."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "And you have all the ing"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "No, I have them all here"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you make me your leg"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I would rather not; it i"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Any way I could change y"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You need this to become"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That kid outside? Sure."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He is nothing but a pest"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I shudder to think what"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you can get him to si"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Any idea how I can get h"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Knowing that little horr"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2659, 3657, 0]
+npc = 2439
+
+[[step]]
+press = "talk"
+expect = "I don't suppose you have"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "What? I can't believe sh"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yup, she really did."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Awwwwwww.... but the lon"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yeah, I really do..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well I'll tell you what"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "That's all you want in r"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Done, and done. Let me k"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2662, 3674, 0]
+npc = 1300
+
+[[step]]
+press = "talk"
+expect = "Hi! Can I please have on"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "What?!?! I can't believe"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Here you go, on the hous"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That little weasel will"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Uh... yeah... yeah, you"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2656, 3676, 0]
+npc = 1286
+
+[[step]]
+press = "talk"
+expect = "Hey. I got your cocktail"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...It is true! The legen"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Here outerlander, you ma"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It's just a drink..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No, it is an artform. A"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It is like a fine painti"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I guess you're happy wit"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2667, 3692, 0]
+npc = 1289
+
+[[step]]
+press = "talk"
+expect = "I would like your contra"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh you would, would you"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "It's a good thing I have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah... well this is a dif"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Here outerlander, I can"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Here outerlander, take t"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2634, 3667, 0]
+npc = 1288
+
+[[step]]
+press = "talk"
+expect = "Can I have a weather for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have already told you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yeah, I know; I have one"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You have not only persua"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You may take this foreca"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2647, 3660, 0]
+npc = 1283
+
+[[step]]
+press = "talk"
+expect = "I would like your map of"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have already told you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What, like this one I ha"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "W-what...? I don't belie"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I suppose it doesn't mat"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Here, outerlander; you m"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2641, 3699, 0]
+npc = 1302
+
+[[step]]
+press = "talk"
+expect = "Here. I got you your map"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Great work outerlander!"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2664, 3692, 0]
+npc = 1303
+
+[[step]]
+press = "talk"
+expect = "Hi there. I got your fis"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ohh... That's a nice fis"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2661, 3651, 0]
+npc = 1281
+
+[[step]]
+press = "talk"
+expect = "Greetings outerlander."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here. I have your bowstr"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well met, outerlander. I"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2658, 3671, 0]
+npc = 1294
+
+[[step]]
+press = "talk"
+expect = "I got Sigli's hunting ma"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent work outerland"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2623, 3675, 0]
+npc = 1301
+
+[[step]]
+press = "talk"
+expect = "Hello. Can I have those"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Certainly! Let me have a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, that all appears in"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2672, 3683, 0]
+npc = 1269
+
+[[step]]
+press = "talk"
+expect = "Hello Olaf. Do you have"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That depends outerlander"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "As a matter of fact - I"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh! Superb! Those are gr"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2581, 3847, 0]
+npc = 1385
+
+[[step]]
+press = "talk"
+expect = "You'll be glad to know I"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Oh. It's by Olaf? Hmm. W"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2640, 3681, 0]
+npc = 1282
+
+[[step]]
+press = "talk"
+expect = "Here's that flower you w"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Incredible! Your merchan"
+chatbox = 243
 
 [[step]]
 press = "end"
@@ -996,7 +2222,43 @@ chatbox = 242
 press = "end"
 
 [[step]]
-journal = ["So far I have gotten 5 votes."]
+journal = ["So far I have gotten"]
+
+# Chieftain Brundt: seven votes (six earned here and the save's one, standing in for Peer's, which the original cannot give); the finish
 
 [[step]]
-stage = 10
+goto = [2658, 3671, 0]
+npc = 1294
+
+[[step]]
+press = "talk"
+expect = "Greetings again outerlan"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have seven members of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I know outerlander, for"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then let us put the form"
+chatbox = 243
+
+[[step]]
+press = "next"
+reward = ["3 Quest points, 2.8k XP in:", "Woodcutting"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 3

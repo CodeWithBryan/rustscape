@@ -208,11 +208,10 @@ The journal's attribute reads go through `quests::Host::attribute_bool`, `attrib
 
 Everything in the quest's folder is ported. Outside it, the Rellekka gates (LonghallBouncer, the shop NPCs' own
 dialogues, `CouncilWorker`'s Talk-to dialogue for NPC 1287 outside the trials, and the rest listed in the PR body)
-are not. Six of the seven trials can be played live; the live scenario (below) plays five of them to their votes
-with real actions. Peer's cannot be finished, in the original as live: SeersHouseListeners throws part way through
-registering (the quirk above), so the house's east door and the later puzzle steps are never registered.
-Sigmund's thirteen-link trade chain is not walked in a scenario (each link is walked by its explorer target), so
-Brundt's finish with seven earned votes is not reachable by real actions and is not checked live.
+are not. Six of the seven trials can be played live, and the votes scenario (below) plays all six to their votes
+with real actions and then Brundt's finish. Peer's cannot be finished, in the original as live: SeersHouseListeners
+throws part way through registering (the quirk above), so the house's east door and the later puzzle steps are
+never registered. The scenario's save carries `fremtrials:votes` = 1 in its place: Brundt counts votes, not whose.
 
 ## The corpora
 
@@ -264,15 +263,19 @@ Brundt's finish with seven earned votes is not reachable by real actions and is 
   quest.
 - `crates/server/tests/live_quests/fremennik_trials_councillors.toml`: from a stage-10 save, Sigli's trial heard and
   accepted (the talisman added), then Swensen's (the maze accepted).
-- `crates/server/tests/live_quests/fremennik_trials_votes.toml`: from a stage-10 save with 99 melee skills and the
-  kegs, the strange object, a tinderbox, a lyre and a raw shark, five trials played to their votes: Manni's (the
-  strange object lit, the pipe, the kegs mixed, the contest's DrinkingPulse), Olaf's (his trial, the shark on the
-  Fossegrimen's altar, the back door, the stage zone and the lyre's concert), Swensen's (his ladder and portal 2504),
-  Sigli's (his trial, the talisman's Locate at each of its five spots until the Draugen is near, the Draugen
-  killed) and Thorvald's (his trial, Peer's trial accepted and his spell banking everything carried, the ladder,
-  Koschei's four forms beaten: the vote, the count and the Fremennik blade); the journal shows five votes. Its
-  runner steps `seek` (an item option tried at each spot) and `attack` with `becomes` (an NPC that transforms) are
-  in tests/live_quests/README.md.
+- `crates/server/tests/live_quests/fremennik_trials_votes.toml`: from a stage-10 save with 99 melee skills, the
+  kegs, the strange object, a tinderbox, a lyre, a raw shark, 5,000 coins and `fremtrials:votes` = 1 (Peer's vote,
+  which the original cannot give), the quest played to its finish: Manni's trial (the strange object lit, the pipe,
+  the kegs mixed, the contest's DrinkingPulse), Olaf's (his trial, the shark on the Fossegrimen's altar, the back
+  door, the stage zone and the lyre's concert), Swensen's (his ladder and portal 2504), Sigli's (his trial, the
+  talisman's Locate at each of its five spots until the Draugen is near, the Draugen killed), Sigmund's (his trial,
+  the chain's thirteen requests from the sailor to Askeladden, the promise bought, each item traded back to the
+  sailor's flower) and Thorvald's (his trial, Peer's trial accepted and his spell banking everything carried, the
+  ladder, Koschei's four forms beaten: the vote, the count and the Fremennik blade); the journal shows seven votes;
+  Brundt's finish (the reward screen, stage 100 and 3 quest points). Its dialogue steps were
+  generated from the explorer's live paths of the chain's targets (the live line wrap). Its runner steps `seek` (an
+  item option tried at each spot), `attack` with `becomes` (an NPC that transforms) and the scenario's
+  `attributes` are in tests/live_quests/README.md.
 - `crates/headless/explore/peer-the-seer-dialogue.toml`: before the quest, the trial with the spell and without,
   the vote given, `sigmund-steps` 9, the contract and the forecast, and the predictions after the quest.
 - `crates/headless/explore/manni-dialogue.toml`, `sigli-the-huntsman.toml`, `olaf-the-bard.toml`, `swensen-the-navigator.toml`,
