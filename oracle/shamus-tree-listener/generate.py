@@ -24,6 +24,22 @@ cases = load('shamus_tree_listener_cases', HERE / 'cases.py')
 # The quest kit's overlay InterfaceManager already has open(Component) (recorded "openComponent"): the listener kit's
 # patch adding one (recorded "openInterface") is not applied to this build.
 kit.PATCHES = [p for p in kit.PATCHES if p[0] != 'core/game/node/entity/player/link/InterfaceManager.java']
+# The quest kit's ContentAPI has anyInEquipment (Peer the Seer's), which the listener kit's ContentAPIDoors.kt also
+# has: this build drops the quest kit's copy, so the member is defined once (the listener kit's).
+_kit_patch = kit.patch
+
+
+def _patch(name, text):
+    text = _kit_patch(name, text)
+    if name == 'core/api/ContentAPI.kt':
+        # the original text the marker inserted: the member up to its closing brace
+        at = text.find('\nfun anyInEquipment(player: Player, vararg ids: Int): Boolean {\n')
+        if at >= 0:
+            text = text[:at + 1] + text[text.index('\n}\n', at) + 3:]
+    return text
+
+
+kit.patch = _patch
 
 SOURCES = [
     'content/region/misthalin/lumbridge/quest/lostcity/ShamusTreeListener.kt',

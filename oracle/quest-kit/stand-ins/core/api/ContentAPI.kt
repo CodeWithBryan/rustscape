@@ -37,6 +37,18 @@ fun log(origin: Class<*>, type: Log, message: String) { Rec.emit("log", origin.s
 fun sendMessage(player: Player, message: String) { Rec.emit("apiMessage", player.oid, Rec.units(message)) }
 fun removeItem(player: Player, item: Item): Boolean { Rec.emit("removeItem", player.oid, item.ref); return oracle.Oracle.flag("remove") }
 fun hasSealOfPassage(player: Player): Boolean { Rec.emit("seal", player.oid); return oracle.Oracle.flag("seal") }
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun anyInEquipment(player: Player, vararg ids: Int): Boolean { */
+
+// dumpContainer(player, container): recorded "dumpContainer" with the player's oid and the container's kind; with the
+// case's "dumpFails" flag nothing is banked (0), otherwise the container's slots are banked (their count answered,
+// the container emptied).
+fun dumpContainer(player: Player, container: core.game.container.Container): Int {
+    Rec.emit("dumpContainer", player.oid, container.kind)
+    if (oracle.Oracle.flag("dumpFails")) return 0
+    val n = container.capacity() - container.free()
+    container.items.clear()
+    return n
+}
 fun hasIronmanRestriction(player: Player, restriction: IronmanMode): Boolean { Rec.emit("ironman", player.oid, restriction.name); return oracle.Oracle.flag("uim") }
 fun hasAwaitingGrandExchangeCollections(player: Player): Boolean { Rec.emit("geAwaiting", player.oid); return oracle.Oracle.flag("ge") }
 fun openBankAccount(player: Player) { Rec.emit("openBank", player.oid) }

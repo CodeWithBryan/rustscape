@@ -1,7 +1,7 @@
 # Manni the Reveller in the Rellekka longhall (ManniDialogue, docs/fremennik-trials.md), a councillor
 # of The Fremennik Trials (quest index 64): his trial is the drinking contest
 # ("fremtrials:manni-accepted", with a keg 3711 or 3712); starting the contest submits his
-# DrinkingPulse, which the live world refuses by name. His link of Sigmund's trade chain is the
+# DrinkingPulse (played to the vote by live_quests/fremennik_trials_votes.toml). His link of Sigmund's trade chain is the
 # champion's token (3706) for the legendary cocktail (3707).
 [[target]]
 npc = 1286

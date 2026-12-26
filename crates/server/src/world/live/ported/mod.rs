@@ -20,6 +20,7 @@ mod ds_data;
 mod edmond_dialogue;
 mod elnock_inquisitor_dialogue;
 mod manni_dialogue;
+mod peer_the_seer_dialogue;
 pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
 mod asyff_dialogue;
 pub mod blast_furnace_foreman_dialogue;

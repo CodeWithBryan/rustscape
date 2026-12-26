@@ -5,7 +5,9 @@
 // (the original body: remove(item, false) of each, then update(), recorded "update" with the kind), and two more it
 // models: add(item, player) (the recorded add, then, when it fails,
 // GroundItemManager.create(item, player), recorded "groundCreatePlayer") and add(items...) (the recorded add of
-// each non-null item in turn, stopping at the first that fails). The content kit's text follows.
+// each non-null item in turn, stopping at the first that fails), isEmpty() and itemCount() (recorded "isEmpty" and
+// "itemCount" with the kind, answered from the slots the items take) and BankContainer's openDepositBox() (recorded
+// "openDepositBox" with the kind; a bank here is this class). The content kit's text follows.
 // Replaces the dialogue-dsl Container stand-in for content ports: the members content reaches on a player's
 // inventory, banks and equipment, each recorded with the container's kind and answered from that container's own
 // items (getAmount(Item) keeps the old "invAmount" record, with the player's oid and the item's ref). Each container
@@ -70,4 +72,7 @@ public class Container {
  public boolean remove(Item item,boolean fire){Rec.emit("removeFire",kind,item.getId(),item.getAmount(),fire);return take(item.getId(),item.getAmount());}
  public boolean remove(Item... items){boolean removedAll=true;for(Item item:items){if(!remove(item,false)){removedAll=false;}}update();return removedAll;}
  public void update(){Rec.emit("update",kind);}
+ public boolean isEmpty(){Rec.emit("isEmpty",kind);return free()==capacity();}
+ public int itemCount(){Rec.emit("itemCount",kind);return capacity()-free();}
+ public void openDepositBox(){Rec.emit("openDepositBox",kind);}
 }

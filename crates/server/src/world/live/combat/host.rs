@@ -946,6 +946,10 @@ impl cp::Host for Live {
             .rows
             .get(&entity.node())
             .and_then(|row| row.class);
+        // KoscheiNPC.sendImpact (super::super::fremennik_trials).
+        if let Some(result) = self.koschei_send_impact(entity) {
+            return result;
+        }
         // RockCrabNPC.sendImpact (super::super::rock_crab): never super's.
         if self.is_rock_crab(entity.node()) {
             return self

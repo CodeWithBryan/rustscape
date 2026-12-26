@@ -128,6 +128,14 @@ dialogue-dsl stand-ins of the same paths and run unchanged. The overlay holds:
   `ShamusTreeListener` (`disappearShamus`) for ShamusDialogue. These changed
   the provenance (only) of the earlier quest corpora.
 
+- for The Fremennik Trials' Peer the Seer: an overlay `core/tools/RandomFunction.java` (the content kit's text
+  with `getRandom(maxValue)` inserted as ORIGINAL_METHOD; its `Math.random()` is a nested `Math` that records
+  "Math.random" and answers from the case's `mathDraws`, 0.0 once they are used up), Container's `isEmpty` and
+  `itemCount` (recorded with the kind, answered from the slots the items take) and BankContainer's
+  `openDepositBox` (recorded), and ContentAPI's `dumpContainer` (recorded with the player and the kind; the
+  case's `bank` flag `dumpFails` banks nothing, otherwise the container's slots are counted and emptied). These
+  changed the provenance (only) of the earlier quest corpora.
+
 No new kit op was needed for the earlier ports: registration happens in the overlay Player.
 Natively, the recording host (oracle/content-kit/hosts.rs, module
 `quest_kit`) runs the native quest framework over the recording host with the
@@ -338,14 +346,21 @@ corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and S
   `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,druidic_ritual,fremennik_trials,fremennik_trials_councillors,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
   Keep the overlay Player's order (quest classes, then definitions, then the
   repository, then the saved stages) and the jingle recorded without its id.
 - A quest scenario advances stages only as a player does; `set` is for starting
-  mid-quest. Never loosen the runner's waits.
+  mid-quest, and `attributes` only for a state no real action reaches (a dead end
+  of the original), named in the scenario's header and the quest's doc. Never
+  loosen the runner's waits.
+- A listener-kit corpus built over the overlay takes the listener kit's
+  stand-ins: a member both define (anyInEquipment) is dropped from the overlay's
+  copy in its generate.py (death-plateau-interaction-listener,
+  priest-in-peril-use-listener, shamus-tree-listener). After an overlay change,
+  check each regeneration's exit, not only its last line.
 - A quest port's dialogue answers every quest call through the quest framework
   (its host's `quests::Host`), never from the save.
 

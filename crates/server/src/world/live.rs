@@ -57,6 +57,7 @@ pub mod farming;
 pub mod faults;
 pub mod fishing_spots;
 pub mod follow;
+pub mod fremennik_trials;
 pub mod furnish;
 pub mod ge;
 pub mod global;

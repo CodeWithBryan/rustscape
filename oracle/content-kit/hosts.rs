@@ -2545,3 +2545,49 @@ impl content::burthorpe::harold_dialogue::Host for Model {
 }
 
 // content-scaffold: recording hosts
+
+/// The quest kit's RandomFunction (its nested Math), Container (isEmpty,
+/// itemCount, BankContainer's openDepositBox) and ContentAPI (dumpContainer,
+/// hasIronmanRestriction) stand-ins.
+impl content::rellekka::peer_the_seer_dialogue::Host for Model {
+    fn peer_math_random(&mut self) -> Result<f64> {
+        self.emit("Math.random", vec![])?;
+        let next = self
+            .source
+            .get_mut("mathDraws")
+            .and_then(J::as_array_mut)
+            .filter(|draws| !draws.is_empty())
+            .map(|draws| draws.remove(0));
+        Ok(next.and_then(|v| v.as_f64()).unwrap_or(0.0))
+    }
+    fn peer_container_is_empty(&mut self, _: &NodeHandle, c: Container) -> Result<bool> {
+        let k = kind(self, c);
+        self.emit("isEmpty", vec![json!(k)])?;
+        Ok(free(self, k)? == capacity(k))
+    }
+    fn peer_item_count(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
+        let k = kind(self, c);
+        self.emit("itemCount", vec![json!(k)])?;
+        Ok((capacity(k) - free(self, k)?) as i32)
+    }
+    fn peer_dump_container(&mut self, _: &NodeHandle, c: Container) -> Result<i32> {
+        let k = kind(self, c);
+        self.emit("dumpContainer", vec![json!(0), json!(k)])?;
+        if self.source["bank"]["dumpFails"] == json!(true) {
+            return Ok(0);
+        }
+        let n = capacity(k) - free(self, k)?;
+        items(self, k);
+        self.kit
+            .insert(format!("everyday:{k}"), J::Object(Default::default()));
+        Ok(n as i32)
+    }
+    fn peer_open_deposit_box(&mut self, _: &NodeHandle) -> Result<()> {
+        let k = kind(self, Container::Bank);
+        self.emit("openDepositBox", vec![json!(k)])
+    }
+    fn peer_ultimate_ironman(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("ironman", vec![json!(0), json!("ULTIMATE")])?;
+        Ok(self.source["bank"]["uim"] == json!(true))
+    }
+}

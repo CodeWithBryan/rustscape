@@ -462,6 +462,9 @@ fn main() -> Result<()> {
         Some("bots-oracle") => profile_oracle::generate(root, &args, "bots")?,
         Some("cooking-recipes-oracle") => profile_oracle::generate(root, &args, "cooking-recipes")?,
         Some("plague-city-oracle") => profile_oracle::generate(root, &args, "plague-city")?,
+        Some("fremennik-trials-oracle") => {
+            profile_oracle::generate(root, &args, "fremennik-trials")?
+        }
         Some("scene-audit") => scene_oracle::audit(root, &args)?,
         Some("content-scaffold") => content_scaffold(root, &args)?,
         // A content port's oracle (tools/content_scaffold.py lays it out):

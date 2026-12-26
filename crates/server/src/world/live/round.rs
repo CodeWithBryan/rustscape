@@ -137,6 +137,9 @@ pub struct Round {
     pub wall_beast: super::wall_beast::WallBeastWorld,
     /// Plague City's listeners (super::plague_city).
     pub plague_city: super::plague_city::PlagueCityWorld,
+    /// The Fremennik Trials' listeners, NPCs and pulses
+    /// (super::fremennik_trials).
+    pub fremennik_trials: super::fremennik_trials::FremennikTrialsWorld,
     /// The weave plugin and WeavePulse (super::items::crafting_weaving).
     pub crafting_weaving: super::items::crafting_weaving::CraftingWeavingWorld,
     /// StudArmourPulse and SnakeSkinPulse (super::items::crafting_armour).
@@ -223,6 +226,9 @@ impl super::host::Live {
         self.magic_logout(node);
         self.familiar_forget(node);
         self.harold_forget(node);
+        // Its KoscheiSession, an extension of the Player, goes with it (the
+        // KoscheiNPC is cleared by its own tick, which finds the player gone).
+        self.round.fremennik_trials.sessions.remove(&node);
         let talk = &mut self.round.talk;
         if let Some(interpreter) = talk.interpreters.remove(&node) {
             // The interpreter and its open dialogue refer to each other (a

@@ -25,6 +25,9 @@ what is not.
 | `LalliDialogue` (`LalliDialogue.kt`) | `world/content/rellekka/lalli_dialogue.rs` | `lalli-dialogue` (383 cases) |
 | `PoisonSalesman` (`PoisonSalesman.kt`; Seers' Village, 820) | `world/content/rellekka/poison_salesman.rs` | `poison-salesman` (244 cases) |
 | `TalkToChiefDialogue` (`content/region/fremennik/rellekka/dialogue/TalkToChiefDialogue.kt`, outside the quest's folder) | `world/content/rellekka/talk_to_chief_dialogue.rs` | `talk-to-chief-dialogue` (186 cases) |
+| `PeerTheSeerDialogue` (`PeerTheSeerDialogue.kt`) | `world/content/rellekka/peer_the_seer_dialogue.rs`, `world/live/ported/peer_the_seer_dialogue.rs` | `peer-the-seer-dialogue` (883 cases) |
+| `TFTInteractionListeners`, `CouncilWorkerFTDialogue`, Manni's `DrinkingPulse`, `HunterTalismanListener` (with `DraugenPulse`), `Draugen`, `KoscheiNPC` (with its pulses), `KoscheiSession`, `LonghallStageZone` | `world/content/rellekka/trials_listeners.rs`, `world/live/fremennik_trials.rs` | `fremennik-trials` (504 cases, 3,219 operations; suite `suite::fremennik_trials_listeners`) |
+| `SeersHouseListeners` (with `BullHeadDialogue`, `UnicornHeadDialogue`, `DoorRiddleDialogue`), `SeerLockInterfaceListener` | `world/content/rellekka/seers_house.rs`, `world/live/fremennik_trials.rs` | `fremennik-trials` |
 
 ## What is ported
 
@@ -105,9 +108,9 @@ what is not.
     `fremtrials:manni-accepted` (with a keg 3712 or 3711, `containsItem` in that order: the contest offered;
     accepting it ends the dialogue and submits `DrinkingPulse(player, curNPC, keg-mixed)`, `curNPC` being the
     first `open` argument as an NPC, else null); the vote given; complete (a beer 1917 after his line); the trial.
-    The pulse itself (the contest's locks, faces, drinks and lines, and with the mixed keg the vote) is not
-    ported: the oracle records its submission ("submitPulse", delay 1) and never runs it, and the live world
-    refuses it by name (`manni_dialogue::Host`), so Manni's vote is not given live.
+    The dialogue's corpus records the pulse's submission ("submitPulse", delay 1); the pulse itself (the
+    contest's locks, faces, drinks and lines, and with the mixed keg the vote) is checked in the
+    `fremennik-trials` corpus and runs live with the trials' world pulses (below).
   - `SigliTheHuntsman` (1281): the bowstring 3702 for the tracking map 3701 (steps 6 and 5); the vote given
     (read only when the quest's stage is above 0); `fremtrials:draugen-killed` (the charged talisman 3697 taken
     with `inventory.remove`, then `draugen-killed` removed and the vote and count saved; without the talisman
@@ -143,23 +146,75 @@ what is not.
     at 0, above 30 and 1 to 30 (the sales pitch and the low-alcohol keg 3712 for 250 coins: `containsItem`, then
     `remove` and `add`). Murder Mystery is not ported; its stage is the repository's (0 when it is not registered).
 
+- `PeerTheSeerDialogue` (1288), live: `open` in the original's order (the contract 3710, the forecast 3705,
+  `sigmundreturning`, `sigmund-steps` 10 then 9, `PeerStarted` with the inventory or the equipment not empty, then
+  both empty, the vote given, complete, the quest started, not started). His trial saves `PeerStarted` and
+  `PeerRiddle` (Kotlin `Random.nextInt(0, 3)`, so the fourth riddle is never drawn); the banking spell is the
+  original's `itemCount` sum, `bank.freeSlots()` and the two `dumpContainer` calls, short-circuited as written;
+  after the quest, sea boots (`anyInEquipment` 14571 to 14573) without the Ultimate Ironman restriction give the
+  deposit service (`bank.openDepositBox()`; live: ContentAPI's `openDepositBox`, which refuses an Ultimate Ironman
+  too, the same answer since the original only gets there without one). The constructor draws seven
+  `RandomFunction.getRandom` values (six prediction words, then the prediction's index): the prototype's at
+  ClassScanner's registration, each instance's after DialoguePlugin's constructor. Stage 8 (`sigmund-steps` 10) has
+  no handler and stage 26 moves to 27, which has none: both stay on their first line, as in the original.
+  Live, `hasIronmanRestriction` (Peer's own and `dumpContainer`'s) reads the player's IronmanManager: the live
+  ContentAPI binding answers `IronmanManager.isIronman` and `getMode` (world/live/ported/content_api.rs).
+
+- The trials' listeners, NPCs and pulses (`world/content/rellekka/trials_listeners.rs` and `seers_house.rs`), live
+  (`world/live/fremennik_trials.rs`):
+  - `TFTInteractionListeners`: beer on the council workman (`CouncilWorkerFTDialogue`), a raw shark, manta ray or
+    sea turtle on the Fossegrimen altar (4141) with the lyre (`SpiritPulse`: the spirit, the lyre enchanted by the
+    fish and the sea boots, `LyreEnchanted`), the low-alcohol keg on the keg (with `fremtrials:cherrybomb`: mixed,
+    the local NPCs' "What was THAT??"), the tinderbox on the strange object, the knife on the branch
+    (`BranchFletchingPulse`, 40 Crafting), the stew's four ingredients, the golden fleece on a spinning wheel, the
+    golden wool on the unstrung lyre (25 Fletching), the longhall's back door, the lyre's Play (on stage: the concert,
+    a queued script that saves `lyreConcertPlayed`; otherwise the teleport's charges and `TelePulse`), the pipe,
+    the maze's portals (2504 saves `fremtrials:maze-complete`; 5138 goes to a 5138 drawn by a shuffle of the
+    region's scenery), Swensen's ladder, Thorvald's ladders (`KoscheiPulse` and `KoscheiSession`) and the shop
+    NPCs' Trade option.
+  - `HunterTalismanListener` (the talisman's Locate: one of five spots drawn and saved as
+    `fremtrials:draugen-loc`, the direction or, within 5 tiles, `DraugenPulse`), `Draugen` (its tick and
+    `finalizeDeath`: the talisman charged, `fremtrials:draugen-killed`).
+  - `KoscheiNPC` (its four forms, `KoscheiSpawnPulse`, `FightEndPulse`, `isAttackable`, `canSelectTarget`,
+    `startDeath`, `sendImpact`) and `KoscheiSession`.
+  - `LonghallStageZone` (`onStage` set and removed), Manni's `DrinkingPulse`.
+  - `SeersHouseListeners`: the doors, ladders and trapdoors, every search, the bucket and jug at the tap, drain,
+    balance chest and frozen table, the vase, its lid and the frozen key, the mural's disks, the heads'
+    `BullHeadDialogue` and `UnicornHeadDialogue`, the west door's `DoorRiddleDialogue`; and
+    `SeerLockInterfaceListener` (interface 298's letters, open and close).
+  Quirks kept: `KoscheiSpawnPulse` and `FightEndPulse` never return true; `FightEndPulse` saves
+  `fremtrials:votesplayer` (the original's typo), so losing the fight gives Thorvald's vote without counting it;
+  `getRandomLocation` shuffles unseeded; SeersHouseListeners' constructor fails (no listener installed) when
+  either trapdoor is missing, reading the west first; the west door's "talk to the owner" falls through to its
+  other branches; SeersHouseListeners registers `use:3723:4170` twice (the four-fifths bucket on the balance
+  chest, then the buckets on it), so InteractionListeners' duplicate check throws `IllegalStateException` part way
+  through its `defineListeners` and ClassScanner logs "Error loading content" and goes on: the doors, ladders,
+  trapdoors, searches, the mural, the tap and drain, the four-fifths bucket on the chest, the frozen key on the
+  mural and the first four buckets (3727 to 3724) on the chest stay registered, and everything after (the other
+  buckets and the jugs on the chest, the frozen table, bucket and jug mixing, the vase and its lid, the range and
+  the east door) never is, so Peer's house cannot be left by its east door and his vote cannot be earned, in the
+  original as live (the recording world and the live install keep the registry's checks); the talisman's "Dunno."
+  direction is unreachable; `DrinkingPulse` fails on a null `lowAlcohol`; the sealed full vase's Remove-lid gives
+  an empty vase; the Draugen's tick checks the player is active after attacking.
+  Live differences, named: `walkingQueue.queue.clear()` (KoscheiType.transform) is the walking queue's `reset()`;
+  a pulse whose player has left the world runs on for its world side only (the JVM runs it over the closed
+  session's Player, which sends nothing and is never saved): SpiritPulse's Fossegrimen is made, steps and is cleared
+  at 10, DrinkingPulse's Manni is locked and never walks, animates and is released at 16 (22 with low alcohol); the
+  NPCs' faces toward the departed player are skipped and the other pulses, which hold no NPC, are dropped
+  (`trials_listeners::pulse_departed`); the player's KoscheiSession (an extension of the Player) goes at its logout and with its KoscheiNPC when that is cleared; `KoscheiSpawnPulse` past its counter 4 and `FightEndPulse` past 7 do nothing in the
+  original and are dropped; `Collections.shuffle`'s unseeded Random is the world's `Math.random` generator.
+
 The journal's attribute reads go through `quests::Host::attribute_bool`, `attribute_int` and `attribute_string`
 (the player's GameAttributes live).
 
 ## Not ported
 
-Everything else in the folder, for now: Manni's `DrinkingPulse` (refused by name live), the dialogues of Peer the
-Seer (`PeerTheSeerDialogue`) and the council worker (`CouncilWorkerFTDialogue`, a DialogueFile), and the trials'
-listeners and NPCs: `TFTInteractionListeners` (the kegs, the cherry bomb and the pipe, the lyre, the Fossegrimen
-offering, the stew, the golden fleece, the longhall's back door, Swensen's ladder and the maze's portals,
-Thorvald's ladders, the shop NPCs' Trade option), `SeersHouseListeners`, `SeerLockInterfaceListener`, `KoscheiNPC`
-and `KoscheiSession`, `Draugen`, `LonghallStageZone` and `HunterTalismanListener`. The dialogues ported here say
-every line live and set every attribute they set in the original, but the trials' own actions (the drinking
-contest, the maze, the draugen hunt, the concert, the seer's puzzle and the fight) are in those listeners, so a live
-player still gains only Sigmund's vote by playing; Sigli's, Swensen's and Olaf's votes are given live from a save
-that holds their trial's attribute (`fremtrials:draugen-killed`, `fremtrials:maze-complete`, `lyreConcertPlayed`).
-Outside the folder the Rellekka gates (LonghallBouncer, the shop NPCs, CouncilWorker and the rest listed in the PR
-body) are not ported either.
+Everything in the quest's folder is ported. Outside it, the Rellekka gates (LonghallBouncer, the shop NPCs' own
+dialogues, `CouncilWorker`'s Talk-to dialogue for NPC 1287 outside the trials, and the rest listed in the PR body)
+are not. Six of the seven trials can be played live, and the votes scenario (below) plays all six to their votes
+with real actions and then Brundt's finish. Peer's cannot be finished, in the original as live: SeersHouseListeners
+throws part way through registering (the quirk above), so the house's east door and the later puzzle steps are
+never registered. The scenario's save carries `fremtrials:votes` = 1 in its place: Brundt counts votes, not whose.
 
 ## The corpora
 
@@ -187,6 +242,18 @@ body) are not ported either.
   `open` branch in its order, each line of the chain, the exchange with and without room, a null NPC argument for
   Yrsa and Skulgrimen, the shops, and failure sweeps.
 
+- `fremennik-trials` (oracle/fremennik-trials: the listeners, NPCs and pulses compiled unchanged over a recording
+  world of adapters, as plague-city's): 504 cases, 3,219 operations: every registration, each handler on its node
+  and the attributes it reads, the pulses and the queued concert run tick by tick, the NPCs' ticks, deaths and
+  impacts, the zone's enter and leave, the lock's buttons and the dialogue files. `suite::fremennik_trials_listeners`
+  replays them through oracle/fremennik-trials/native.rs.
+- `peer-the-seer-dialogue` (the quest form): 57 designed cases (every `open` branch, the trial with each riddle
+  draw, the banking spell done and failed, the trade chain, the predictions with drawn words, the deposit service
+  with each pair of boots and with the Ultimate Ironman restriction) and 826 failure cases. The quest kit's overlay
+  adds `RandomFunction.getRandom` (ORIGINAL_METHOD, its `Math.random` recorded and answered from the case's
+  `mathDraws`), Container's `isEmpty`, `itemCount` and `openDepositBox`, and ContentAPI's `dumpContainer` (the
+  case's `bank` flags `dumpFails` and `uim` answer it and `hasIronmanRestriction`).
+
 ## Live checks
 
 - `crates/server/tests/live_quests/fremennik_trials.toml`: a fresh character takes up the trials with Brundt
@@ -199,6 +266,26 @@ body) are not ported either.
   quest.
 - `crates/server/tests/live_quests/fremennik_trials_councillors.toml`: from a stage-10 save, Sigli's trial heard and
   accepted (the talisman added), then Swensen's (the maze accepted).
+- `crates/server/tests/live_quests/fremennik_trials_votes.toml`: from a stage-10 save with 99 melee skills, the
+  kegs, the strange object, a tinderbox, a lyre, a raw shark, 5,000 coins and `fremtrials:votes` = 1 (Peer's vote,
+  which the original cannot give), the quest played to its finish: Manni's trial (the strange object lit, the pipe,
+  the kegs mixed, the contest's DrinkingPulse), Olaf's (his trial, the shark on the Fossegrimen's altar, the back
+  door, the stage zone and the lyre's concert), Swensen's (his ladder and portal 2504), Sigli's (his trial, the
+  talisman's Locate at each of its five spots until the Draugen is near, the Draugen killed), Sigmund's (his trial,
+  the chain's thirteen requests from the sailor to Askeladden, the promise bought, each item traded back to the
+  sailor's flower) and Thorvald's (his trial, Peer's trial accepted and his spell banking everything carried, the
+  ladder, a step off the landing, Koschei's four forms beaten: the vote, the count and the Fremennik blade); the
+  journal shows seven votes;
+  Brundt's finish (the reward screen, stage 100 and 3 quest points). KoscheiSession makes Koschei a tile east of
+  the player when KoscheiPulse's counter reaches 20; from the landing (2671, 10099) that is the lower ladder's tile,
+  where he cannot be reached ("I can't reach that.", in the original too), so the scenario walks to (2670, 10098)
+  first. The Draugen likewise appears a tile east of the player: at the talisman's first spot (2625, 3608) that is
+  inside the oak at (2626, 3607), so the scenario tries the talisman there from (2624, 3609). Its dialogue steps were
+  generated from the explorer's live paths of the chain's targets (the live line wrap). Its runner steps `seek` (an
+  item option tried at each spot), `attack` with `becomes` (an NPC that transforms) and the scenario's
+  `attributes` are in tests/live_quests/README.md.
+- `crates/headless/explore/peer-the-seer-dialogue.toml`: before the quest, the trial with the spell and without,
+  the vote given, `sigmund-steps` 9, the contract and the forecast, and the predictions after the quest.
 - `crates/headless/explore/manni-dialogue.toml`, `sigli-the-huntsman.toml`, `olaf-the-bard.toml`, `swensen-the-navigator.toml`,
   `thorvald-dialogue.toml`, `thora-dialogue.toml`, `lalli-dialogue.toml` and `poison-salesman.toml`: each
   councillor's trial and its choices, the vote from its trial's attribute, the trade-chain step and exchange, and
@@ -224,3 +311,15 @@ body) are not ported either.
   casting (a read straight into a string template). Keep Brundt's quirks: the silent `open` at two votes, the draws after the line, the names
   that cannot be drawn, "Chieftan" and the original's punctuation.
 - Keep finish's order: the model, the five lines, the ten skills in the original's order, then the tab.
+- Run `suite::content_dialogues::rellekka::peer_the_seer_dialogue` and `cargo xtask peer-the-seer-dialogue-oracle
+  --check`; preserve its 883 cases. Keep the seven constructor draws (the prototype's at `init`, an instance's after
+  the base constructor) and the riddle drawn from `ft_kotlin_random(0, 3)`.
+- Run `suite::fremennik_trials_listeners::` and `cargo xtask fremennik-trials-oracle --check` (JDK 11); preserve its
+  504 cases and 3,219 operations. The bodies are over `trials_listeners::World`: a live change goes in
+  world/live/fremennik_trials.rs and keeps the quirks and named differences listed above. Keep the registry's
+  duplicate checks in the recording world (`W.registered`, native.rs `add_on`/`add_use`) and the live install's
+  ClassScanner catch (a class that throws is logged and the scan goes on; what it registered first stays). Keep SeersHouseListeners'
+  trapdoor reads in the original's order (the west's `!!` fails before the east is read).
+- After a change to the listeners' live binding, run live_world `fremennik_trials_votes` (and `fremennik_trials`,
+  `fremennik_trials_councillors`); the explorer targets above for a dialogue change (`peer-the-seer-dialogue`
+  included).

@@ -223,6 +223,8 @@ pub struct Inner {
     pub rc_guild: super::items::rc_guild::RcWorld,
     /// CanoeListener's onOpen listeners (super::items::agility::canoe).
     pub canoe: super::items::agility::canoe::CanoeWorld,
+    /// SeerLockInterfaceListener's open flag (super::fremennik_trials).
+    pub seer_lock: super::fremennik_trials::SeerLockState,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -707,6 +709,12 @@ impl interfaces::Context for Inner {
             if let Some(result) = self.shop_open_listener(&callback) {
                 return result.map(|_| ());
             }
+            // SeerLockInterfaceListener's onOpen(298)
+            // (super::fremennik_trials): run with the world right after the
+            // riddle door's openInterface returns.
+            if let Some(result) = self.seer_lock_open_listener(&callback) {
+                return result;
+            }
             // StockMarket's onOpen(105)/onOpen(389) (super::ge).
             if let Some(result) = self.ge_open_listener(&callback) {
                 return result.map(|_| ());
@@ -854,6 +862,11 @@ impl interfaces::Context for Inner {
                 return Ok(true);
             }
             if let Some(result) = self.shop_open_listener(&callback) {
+                return result;
+            }
+            // SeerLockInterfaceListener's onClose(298)
+            // (super::fremennik_trials).
+            if let Some(result) = self.seer_lock_close_listener(&callback) {
                 return result;
             }
             // StockMarket's onClose(105)/onClose(389) and ExchangeItemSets'
@@ -1212,7 +1225,7 @@ impl interfaces::Context for Inner {
 }
 
 impl Inner {
-    fn current(&self) -> interfaces::Result<P> {
+    pub(super) fn current(&self) -> interfaces::Result<P> {
         self.current.clone().ok_or(interfaces::Error::Binding(
             "no current player for the interface context".into(),
         ))

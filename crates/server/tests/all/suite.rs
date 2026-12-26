@@ -256,6 +256,9 @@ pub mod fluffy_cutscene;
 #[path = "../force_movement.rs"]
 pub mod force_movement;
 
+#[path = "../fremennik_trials_listeners.rs"]
+pub mod fremennik_trials_listeners;
+
 #[path = "../gathering.rs"]
 pub mod gathering;
 

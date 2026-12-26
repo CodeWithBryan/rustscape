@@ -75,6 +75,9 @@ impl Live {
                     Arc::new(super::super::items::pitfall::PitfallNpcClass)
                 } else if self.is_kolodion(node) {
                     Arc::new(super::super::items::mage_arena::KolodionClass)
+                } else if self.is_koschei(node) {
+                    // KoscheiNPC's (super::super::fremennik_trials).
+                    Arc::new(super::super::fremennik_trials::KoscheiClass)
                 } else {
                     Arc::new(PlainNpc)
                 };
