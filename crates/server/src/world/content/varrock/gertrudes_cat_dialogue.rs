@@ -180,4 +180,3 @@ impl<H: content::Host> PluginBody<H> for GertrudesCatDialogue {
         self
     }
 }
-

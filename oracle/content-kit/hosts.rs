@@ -2614,8 +2614,6 @@ fn follower(model: &Model) -> String {
         .to_string()
 }
 
-
-
 /// GertrudesCatDialogue's pulses: the content kit's PulseManager records
 /// `pulseRun` (the player's oid, the delay) and the quest kit's Pulser
 /// `submitPulse` (the delay); both keep the pulse for the `pulse` action, in

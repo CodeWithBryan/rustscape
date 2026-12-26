@@ -126,7 +126,8 @@ impl gc::Host for World {
 
     fn on_use_with_npc(&mut self, used: i32, with: i32) -> Result<()> {
         self.emit(json!(["onUseWith", "NPC", used, with]));
-        self.keys.insert(format!("2:{used}:{with}"), Class::ItemOnCat);
+        self.keys
+            .insert(format!("2:{used}:{with}"), Class::ItemOnCat);
         Ok(())
     }
     fn npc_handler(&mut self, id: i32, key: &str) -> Result<()> {
@@ -136,7 +137,8 @@ impl gc::Host for World {
     }
     fn scenery_handler(&mut self, id: i32, key: &str) -> Result<()> {
         self.emit(json!(["sceneryHandler", id, key, "LumberYardCratePlugin"]));
-        self.keys.insert(format!("scenery:{id}:{key}"), Class::Crate);
+        self.keys
+            .insert(format!("scenery:{id}:{key}"), Class::Crate);
         Ok(())
     }
     fn abstract_npc(&mut self, class: Class, ids: &[i32]) -> Result<()> {
@@ -156,7 +158,14 @@ impl gc::Host for World {
     }
     fn define_interaction(&mut self, kind: i32, ids: &[i32], option: &str) -> Result<()> {
         assert_eq!(kind, gc::SCENERY_TYPE);
-        self.emit(json!(["defineInteraction", "SCENERY", ids, [option], 1, false]));
+        self.emit(json!([
+            "defineInteraction",
+            "SCENERY",
+            ids,
+            [option],
+            1,
+            false
+        ]));
         for id in ids {
             self.keys
                 .insert(format!("interaction:1:{id}:{option}"), Class::Doogle);
@@ -391,8 +400,13 @@ fn step(w: &mut World, op: &Value) -> Result<Value> {
                 return Ok(json!("none"));
             }
             let n = |k: &str, d: i64| op.get(k).and_then(Value::as_i64).unwrap_or(d) as i32;
-            gc::sardine(w, &p, (n("used", 0), n("usedAmount", 1)), (n("with", 0), n("withAmount", 1)))
-                .map(Value::Bool)
+            gc::sardine(
+                w,
+                &p,
+                (n("used", 0), n("usedAmount", 1)),
+                (n("with", 0), n("withAmount", 1)),
+            )
+            .map(Value::Bool)
         }
         "useWith" => {
             let (node, id, _) = w.node(&op["node"]).unwrap();

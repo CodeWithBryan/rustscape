@@ -37,8 +37,13 @@ pub trait Host: content::Services {
     /// `pet.getItemId()` of the player's pet.
     fn pet_item_id(&mut self, player: &NodeHandle) -> Result<i32>;
     /// `player.getFamiliarManager().summon(item, pet, deleteItem)`.
-    fn summon(&mut self, player: &NodeHandle, item: i32, pet: bool, delete_item: bool)
-    -> Result<()>;
+    fn summon(
+        &mut self,
+        player: &NodeHandle,
+        item: i32,
+        pet: bool,
+        delete_item: bool,
+    ) -> Result<()>;
     /// `npc.face(entity)`.
     fn npc_face(&mut self, npc: &Self::Npc, entity: &NodeHandle) -> Result<()>;
 }
@@ -107,7 +112,12 @@ impl<H: content::Host> PluginBody<H> for GertrudeDialogue {
                 this.set_stage(236);
             }
             50 => {
-                npc(host, this, Some(F::HalfWorried), &["Please bring me my cat back!"])?;
+                npc(
+                    host,
+                    this,
+                    Some(F::HalfWorried),
+                    &["Please bring me my cat back!"],
+                )?;
                 this.set_stage(235);
             }
             40 => {
@@ -137,7 +147,12 @@ impl<H: content::Host> PluginBody<H> for GertrudeDialogue {
                 next(1);
             }
             1 => {
-                npc(host, this, HG, &["I'm sorry. It's just that I've lost her."])?;
+                npc(
+                    host,
+                    this,
+                    HG,
+                    &["I'm sorry. It's just that I've lost her."],
+                )?;
                 next(2);
             }
             2 => {

@@ -13,7 +13,9 @@
 use super::gc::{self, item, message, npc_id, player_of, quest, say, select};
 use crate::world::{
     content::{self, Container, lumbridge::rune_mysteries::QuestCall},
-    dialogue::{self as d, Arg, Error, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result},
+    dialogue::{
+        self as d, Arg, Error, FacialExpression as F, NodeHandle, Plugin, PluginBody, Result,
+    },
 };
 use std::sync::Mutex;
 
@@ -67,7 +69,11 @@ impl Lad {
     /// Shilop's `id == 781 ? 783 : 781`; Wilough's `id == 783 ? 783 : id`,
     /// which is `id`.
     fn later(&self) -> i32 {
-        if self.wilough { self.id() } else { self.brother() }
+        if self.wilough {
+            self.id()
+        } else {
+            self.brother()
+        }
     }
 }
 
@@ -78,7 +84,11 @@ const CHILD_NORMAL: Option<F> = Some(F::ChildNormal);
 
 impl<H: content::Host> PluginBody<H> for Lad {
     fn class_name(&self) -> &str {
-        if self.wilough { "WiloughDialogue" } else { "ShilopDialogue" }
+        if self.wilough {
+            "WiloughDialogue"
+        } else {
+            "ShilopDialogue"
+        }
     }
     fn ids(&self, _: &mut H, _: &Plugin<H>) -> Result<Vec<i32>> {
         Ok(vec![if self.wilough { WILOUGH } else { SHILOP }])
@@ -100,7 +110,12 @@ impl<H: content::Host> PluginBody<H> for Lad {
         let p = player_of(this)?;
         match quest(host, &p, QuestCall::Stage)? {
             10 => {
-                say(host, this, NEUTRAL, &["Hello there, I've been looking for you."])?;
+                say(
+                    host,
+                    this,
+                    NEUTRAL,
+                    &["Hello there, I've been looking for you."],
+                )?;
                 this.set_stage(100);
             }
             20 | 30 | 40 | 50 => {
@@ -131,12 +146,24 @@ impl<H: content::Host> PluginBody<H> for Lad {
                 next(2);
             }
             2 => {
-                npc_id(host, this, id, Some(F::ChildAngry), &["I can beat anyone up!"])?;
+                npc_id(
+                    host,
+                    this,
+                    id,
+                    Some(F::ChildAngry),
+                    &["I can beat anyone up!"],
+                )?;
                 next(3);
             }
             3 => {
                 let other = if self.wilough { SHILOP } else { WILOUGH };
-                npc_id(host, this, other, Some(F::ChildAngry), &["He can you know!"])?;
+                npc_id(
+                    host,
+                    this,
+                    other,
+                    Some(F::ChildAngry),
+                    &["He can you know!"],
+                )?;
                 next(4);
             }
             4 => {
@@ -214,11 +241,23 @@ impl<H: content::Host> PluginBody<H> for Lad {
                 next(109);
             }
             109 => {
-                npc_id(host, this, self.later(), Some(F::ChildSurprised), &["10 coins?!"])?;
+                npc_id(
+                    host,
+                    this,
+                    self.later(),
+                    Some(F::ChildSurprised),
+                    &["10 coins?!"],
+                )?;
                 next(110);
             }
             110 => {
-                npc_id(host, this, self.later(), CHILD_NORMAL, &["I'll handle this."])?;
+                npc_id(
+                    host,
+                    this,
+                    self.later(),
+                    CHILD_NORMAL,
+                    &["I'll handle this."],
+                )?;
                 next(111);
             }
             111 => {
@@ -240,7 +279,11 @@ impl<H: content::Host> PluginBody<H> for Lad {
                 next(114);
             }
             114 => {
-                select(host, this, &["I'm not paying you a penny.", "Okay then, I'll pay."])?;
+                select(
+                    host,
+                    this,
+                    &["I'm not paying you a penny.", "Okay then, I'll pay."],
+                )?;
                 next(115);
             }
             115 => match button {
