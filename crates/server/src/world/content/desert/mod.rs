@@ -7,6 +7,7 @@
 
 pub mod archaeologist_dialogue;
 pub mod azzanadra_dialogue;
+pub mod bandit_dialogue;
 pub mod bartender_dialogue;
 pub mod desert_treasure;
 pub mod dt;
@@ -17,5 +18,6 @@ pub mod father_troll_dialogue;
 pub mod ice_troll_dialogue;
 pub mod malak_dialogue;
 pub mod mother_troll_dialogue;
+pub mod rasolo_dialogue;
 pub mod ruantun_dialogue;
 pub mod troll_child_dialogue;
