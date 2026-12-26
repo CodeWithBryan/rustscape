@@ -2186,6 +2186,9 @@ message = "Explore this battleground and find your foe"
 reach = [2671, 10099, 2]
 
 [[step]]
+walk = [2670, 10098]
+
+[[step]]
 attack = 1290
 becomes = 1291
 
