@@ -7,7 +7,8 @@
 // recorded Entity calls are the content kit's Player's (getBank the active bank, getBankPrimary, getBankSecondary;
 // sendChat, animate, graphics, visualize, getAnimator). lock(ticks) is recorded as "lock" (Sedridor's teleport
 // of the lost package). getAttribute(key), Entity's one-argument form, records as getAttribute(key, fail) does.
-// getImpactHandler is the content kit's ImpactHandler (PriestInPerilOptionPlugin).
+// getImpactHandler is the content kit's ImpactHandler (PriestInPerilOptionPlugin). getFamiliarManager and
+// getPulseManager are the content kit's FamiliarManager and PulseManager (Gertrude's Cat).
 package core.game.node.entity.player;
 import oracle.Rec;import core.game.node.item.Item;import java.util.*;
 import core.game.node.entity.player.link.*;import core.game.dialogue.DialogueInterpreter;import core.game.event.Event;import core.game.event.EventHook;import core.game.world.map.Location;
@@ -72,6 +73,10 @@ public class Player extends core.game.node.entity.Entity {
  public core.game.container.Container getBankSecondary(){return bankSecondary;}
  public core.game.container.Container getEquipment(){return equipment;}
  public core.game.node.entity.skill.Skills getSkills(){return skills;}
+ /** getFamiliarManager() and getPulseManager(): the content kit's FamiliarManager and PulseManager (GertrudeDialogue,
+  * GertrudesCatDialogue), unrecorded getters. */
+ public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager(){return new content.global.skill.summoning.familiar.FamiliarManager(oid);}
+ public core.game.node.entity.impl.PulseManager getPulseManager(){return new core.game.node.entity.impl.PulseManager(oid);}
  public SavedData getSavedData(){return savedData;}
  public IronmanManager getIronmanManager(){return ironman;}
  public core.game.node.entity.impl.Properties getProperties(){return properties;}
