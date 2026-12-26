@@ -17,6 +17,7 @@ pub mod lost_city_listeners;
 pub mod lumbridge_cook_dialogue;
 pub mod lumbridge_guide_dialogue;
 pub mod lumbridge_shop_keeper_dialogue;
+pub mod lumbridge_sigmund_dialogue;
 pub mod lumbridge_swamp_archer;
 pub mod lumbridge_swamp_monk;
 pub mod lumbridge_swamp_wizard;
