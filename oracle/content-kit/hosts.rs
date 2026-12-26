@@ -2175,6 +2175,19 @@ impl content::rellekka::manni_dialogue::Host for Model {
     }
 }
 
+impl content::desert::azzanadra_dialogue::Host for Model {
+    /// The port's SpellBookManager stand-in (oracle/azzanadra-dialogue/
+    /// stand-ins): `player.spellBookManager` recorded "spellBookManager"
+    /// each time, `setSpellBook(ANCIENT)` "setSpellBook" and
+    /// `update(player)` "spellBookUpdate", none run.
+    fn azzanadra_ancient_spellbook(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("spellBookManager", vec![json!(0)])?;
+        self.emit("setSpellBook", vec![json!(0), json!("ANCIENT")])?;
+        self.emit("spellBookManager", vec![json!(0)])?;
+        self.emit("spellBookUpdate", vec![json!(0), json!(0)])
+    }
+}
+
 impl content::desert::archaeologist_dialogue::Host for Model {
     /// The kit's BookInterface (stand-ins/content/global/handlers/iface/
     /// BookInterface.kt): `openBook(player, 49, TranslationBook::display)`

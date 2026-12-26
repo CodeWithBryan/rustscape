@@ -24,6 +24,7 @@ mod peer_the_seer_dialogue;
 pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
 mod archaeologist_dialogue;
 mod asyff_dialogue;
+mod azzanadra_dialogue;
 pub mod blast_furnace_foreman_dialogue;
 mod bravek_dialogue;
 mod estate_agent_dialogue;
