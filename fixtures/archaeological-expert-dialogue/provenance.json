@@ -172,7 +172,7 @@
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/quest-kit/stand-ins/core/ServerConstants.kt": "dce0d39a816c344f249ce695436b67343e360a2d7fd37363f33a58854038c007",
     "oracle/quest-kit/stand-ins/core/api/ContentAPI.kt": "192ba7a1fd83f2e97080caf1fb8e19ac8ae54beb74627a9a84a4bae0c503dbaf",
-    "oracle/quest-kit/stand-ins/core/api/ContentAPIContent.kt": "d3adf43a6abf72f6ad7336ac1dea61864f3f68ab0c09c75be53c6f235ff8e1a2",
+    "oracle/quest-kit/stand-ins/core/api/ContentAPIContent.kt": "61a7e05c03c95403ad97533f5a745ec1feb6f10e73cce05c8bf730d097f05b70",
     "oracle/quest-kit/stand-ins/core/api/ContentAPIShared.kt": "69d42e1446dacac0f3d7cd1b9f68a985714ff04953208cc483202d67383ce462",
     "oracle/quest-kit/stand-ins/core/api/Event.kt": "c55f0ef85519ad19a6a43c8238025fda7509b6abf121ee376e8e0e7747638fde",
     "oracle/quest-kit/stand-ins/core/cache/def/impl/NPCDefinition.java": "27774cd597d6f5ae58f7f36b3d23aee764fd5f24e4008a2098176664c8d9e568",
