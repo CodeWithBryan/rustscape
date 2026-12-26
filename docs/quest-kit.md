@@ -315,9 +315,9 @@ use the same build; the overlay Container gained `containsAtLeastOneItem(int[])`
 `lalli-dialogue`, `poison-salesman`) use it unchanged; the poison salesman's build also loads a compile-only
 content-kit stand-in for MurderMystery's companion constant (no other build loads it). For ManniDialogue
 (`manni-dialogue`) the overlay gained GameWorld's `submit(pulse)` (recorded "submitPulse" with the delay, as
-Pulser's), an overlay `Pulse.java` and `Animator.java` (the kit's plus the no-argument `Pulse()`, delay 1, and a
-compile-only `animate`) and compile-only `lock()`/`unlock()` on the Player and NPC and `isNeverWalks`/`setNeverWalks`
-on the NPC, for its `DrinkingPulse`, which is recorded and never run. These changed the provenance (only) of every
+Pulser's: it is `Pulser.submit`), an overlay `Animator.java` (the kit's plus a compile-only `animate`; the kit's
+`Pulse` has the no-argument `Pulse()`, delay 1) and compile-only `lock()`/`unlock()` on the Player and NPC and
+`isNeverWalks`/`setNeverWalks` on the NPC, for its `DrinkingPulse`, which is recorded and run by no case. These changed the provenance (only) of every
 corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and Swensen's trials from a stage-10 save.
 
 ## Rules for changes
