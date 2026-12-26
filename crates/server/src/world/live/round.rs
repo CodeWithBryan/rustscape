@@ -226,6 +226,9 @@ impl super::host::Live {
         self.magic_logout(node);
         self.familiar_forget(node);
         self.harold_forget(node);
+        // Its KoscheiSession, an extension of the Player, goes with it (the
+        // KoscheiNPC is cleared by its own tick, which finds the player gone).
+        self.round.fremennik_trials.sessions.remove(&node);
         let talk = &mut self.round.talk;
         if let Some(interpreter) = talk.interpreters.remove(&node) {
             // The interpreter and its open dialogue refer to each other (a

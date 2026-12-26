@@ -270,6 +270,9 @@ impl<'a> Ft<'a> {
         w.koschei.remove(&node);
         w.koschei_player.remove(&node);
         w.draugens.remove(&node);
+        // A session (its player's extension) holding this KoscheiNPC: its
+        // player has left (koschei_tick clears it then), so it goes too.
+        w.sessions.retain(|_, koschei| koschei.node() != node);
     }
 }
 
