@@ -854,11 +854,21 @@ impl tl::World for Ft<'_> {
             None => crate::world::dialogue_dsl::Host::new_npc(self.live, id).map_err(lerr),
             // `NPC(id, location)` (or a subclass's): spawned by its init(),
             // reclaimed once cleared.
-            Some(at) => self
-                .live
-                .npc_new_transient(id, Some(location(at)), None)
-                .map(P)
-                .map_err(lerr),
+            Some(at) => {
+                let npc = self
+                    .live
+                    .npc_new_transient(id, Some(location(at)), None)
+                    .map(P)
+                    .map_err(lerr)?;
+                // `Draugen(player)` is the only `NPC(1279, location)` the
+                // classes make: kept with its player for its tick and
+                // finalizeDeath.
+                if id == tl::DRAUGEN {
+                    let p = self.p.clone();
+                    self.world().draugens.insert(npc.node(), p);
+                }
+                Ok(npc)
+            }
         }
     }
     fn koschei(&mut self, e: &P) -> tl::Result<&mut tl::Koschei> {
