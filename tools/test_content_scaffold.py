@@ -44,8 +44,9 @@ def host_calls(relative):
 
 
 # Pinned sources of top-level functions only (no class to declare) that a port compiles unchanged: the Burthorpe
-# villagers' `toIntArray` (core/api/ApiExtensions.kt).
-TOP_LEVEL = {'core/api/ApiExtensions.kt'}
+# villagers' `toIntArray` (core/api/ApiExtensions.kt), or of a Java enum alone, which the class reader does not list
+# (the goblin generals' GrubFoot).
+TOP_LEVEL = {'core/api/ApiExtensions.kt', 'content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GrubFoot.java'}
 
 
 class Classes(unittest.TestCase):
