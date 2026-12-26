@@ -254,20 +254,19 @@ pub fn item_on_cat<H: Host>(h: &mut H, p: &H::P, used: i32, with: &H::N) -> Resu
             }
         }
         RAW_SARDINE => h.api_send_message(p, "The cat doesn't seem interested in that.")?,
-        KITTENS => {
-            if h.remove(p, used, 1)? {
-                h.api_set_quest_stage(p, 60)?;
-                // The object's `kitten` property: made with the pulse.
-                let at = h.location(p)?;
-                let kitten = h.npc_create(PULSE_KITTEN, at)?;
-                let pulse = KittensPulse {
-                    count: 0,
-                    kitten,
-                    fluffs: with.clone(),
-                    player: p.clone(),
-                };
-                h.submit(pulse)?;
-            }
+        // The removal is the guard: a refused removal does nothing.
+        KITTENS if h.remove(p, used, 1)? => {
+            h.api_set_quest_stage(p, 60)?;
+            // The object's `kitten` property: made with the pulse.
+            let at = h.location(p)?;
+            let kitten = h.npc_create(PULSE_KITTEN, at)?;
+            let pulse = KittensPulse {
+                count: 0,
+                kitten,
+                fluffs: with.clone(),
+                player: p.clone(),
+            };
+            h.submit(pulse)?;
         }
         _ => {}
     }
