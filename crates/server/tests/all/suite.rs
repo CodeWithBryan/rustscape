@@ -379,6 +379,9 @@ pub mod live_spell_effects;
 #[path = "../lost_city.rs"]
 pub mod lost_city;
 
+#[path = "../lost_tribe_listeners.rs"]
+pub mod lost_tribe_listeners;
+
 #[path = "../mage_arena.rs"]
 pub mod mage_arena;
 
