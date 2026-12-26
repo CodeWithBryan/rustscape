@@ -1,0 +1,15 @@
+# Fluffs (GertrudesCatDialogue, 2997, docs/gertrudes-cat.md) upstairs in the lumber yard, shown from
+# Gertrude's Cat stage 20 (FluffNPC.isHidden; quest index 67): Talk-with, Pick-up and Stroke.
+[[target]]
+npc = 2997
+at = [3309, 3510, 1]
+label = "Fluffs, stage 20"
+quests = [[67, 20]]
+reach = ["Talk-with", "Pick-up", "Stroke"]
+
+[[target]]
+npc = 2997
+at = [3309, 3510, 1]
+label = "Fluffs, stage 40"
+quests = [[67, 40]]
+reach = ["Talk-with", "Pick-up", "Stroke"]

@@ -1,0 +1,16 @@
+# Wilough (WiloughDialogue, 783, docs/gertrudes-cat.md) in the Varrock market: the price paid with
+# 100 coins (Gertrude's Cat stage 10, quest index 67) and the reminder (20).
+[[target]]
+npc = 783
+at = [3221, 3433, 0]
+label = "Wilough, stage 10, 100 coins"
+quests = [[67, 10]]
+inventory = [[0, 995, 100]]
+reach = ["100 coins should cover it.", "You give the lad 100 coins."]
+
+[[target]]
+npc = 783
+at = [3221, 3433, 0]
+label = "Wilough, stage 20"
+quests = [[67, 20]]
+reach = ["Where did you say you saw Fluffs?"]

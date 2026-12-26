@@ -1,0 +1,14 @@
+# Shilop (ShilopDialogue, 781, docs/gertrudes-cat.md) in the Varrock market: the brag (Gertrude's
+# Cat not started, quest index 67) and the price without the coins (10).
+[[target]]
+npc = 781
+at = [3221, 3432, 0]
+label = "Shilop, not started"
+reach = ["You think you're tough do you?", "He can you know!"]
+
+[[target]]
+npc = 781
+at = [3221, 3432, 0]
+label = "Shilop, stage 10, no coins"
+quests = [[67, 10]]
+reach = ["100 coins should cover it.", "I'm not paying you a penny.", "Sorry, I don't seem to have enough coins."]

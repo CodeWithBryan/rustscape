@@ -53,7 +53,7 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   suite::content_dialogues::varrock:: suite::content_registry::`. Preserve the 198 `gertrudes-cat` cases (487
   operations), the 32,172 `quests` cases, and the 1,198, 327, 310 and 475 cases of the four dialogue corpora.
 - The live binding runs live_world's `gertrudes_cat` quest scenario (`RS09_LIVE_SCENARIOS=gertrudes_cat`) and the
-  explorer's `gertrudes-cat` targets (`RS09_EXPLORE=gertrudes-cat`).
+  explorer's targets (`RS09_EXPLORE=gertrude-dialogue,shilop-dialogue,wilough-dialogue,gertrudes-cat-dialogue`).
 - Keep the original's quirks:
   - Shilop's and Wilough's `setStage(20)` follows the payment whether or not the coins were removed.
   - The crates' Search reads the stage again for each comparison; a search of a kitten (an NPC) sends "You search
@@ -135,7 +135,8 @@ fresh character with 100 coins, a bucket of milk and a raw sardine (`goto` only 
 2. Shilop in the market: the price paid (the item message, the coins gone, stage 20).
 3. The lumber yard's broken fence (31149 at 3295,3498): Squeeze-under from the west onto 3296,3498; the ladder up
    (24354): Fluffs (2997) in view from stage 20.
-4. The milk on Fluffs (the runner's `useon` with `holds`: the bucket back, stage 30).
+4. The milk on Fluffs (the runner's `useon` with `holds`: the bucket back, stage 30). The journal is closed again:
+   an interaction script (the bush's) does not run while an interface is open.
 5. The doogle bush south of Gertrude's house (31155 at 3154,3398): "You pick some doogle leaves."; the leaves on the
    sardine ("You rub the doogle leaves over the sardine.", the doogle sardine held).
 6. The doogle sardine on Fluffs (stage 40).
@@ -148,5 +149,7 @@ fresh character with 100 coins, a bucket of milk and a raw sardine (`goto` only 
 
 ## Dialogue explorer
 
-`crates/headless/explore/gertrudes-cat.toml` gives Gertrude a target at stages 0, 10, 30 and 100, Shilop at 0 and at
-10 without the coins, Wilough at 10 with 100 coins and at 20, and Fluffs at stage 20 (upstairs in the lumber yard).
+`crates/headless/explore/gertrude-dialogue.toml` (Gertrude at stages 0, 10, 30 and 100), `shilop-dialogue.toml` (0,
+and 10 without the coins), `wilough-dialogue.toml` (10 with 100 coins, and 20) and `gertrudes-cat-dialogue.toml`
+(Fluffs upstairs in the lumber yard at stages 20 and 40) give one target per stage band the dialogues read. With
+`RS09_EXPLORE=gertrude-dialogue,shilop-dialogue,wilough-dialogue,gertrudes-cat-dialogue`, every target is ok.
