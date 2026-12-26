@@ -45,6 +45,8 @@ pub struct ContentWorld {
     /// Each nechryael's `deathSpawns` attribute (an `ArrayList<NPC>`),
     /// by node ([`super::nechryael`]).
     pub death_spawns: BTreeMap<Node, Vec<P>>,
+    /// Desert Treasure's bosses and torch timers (super::desert_treasure).
+    pub desert_treasure: super::desert_treasure::DtWorld,
     /// `RockCrabNPC` is the class of its ids (the class scan names it).
     pub rock_crab_installed: bool,
     /// Each rock crab's `aggressor` and `target` fields, by node
@@ -83,6 +85,7 @@ impl ContentWorld {
             pc_rewards: BTreeMap::new(),
             lost_city: Default::default(),
             harold: Default::default(),
+            desert_treasure: Default::default(),
         }
     }
 }

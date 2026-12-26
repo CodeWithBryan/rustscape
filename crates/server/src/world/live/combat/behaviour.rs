@@ -59,6 +59,8 @@ impl Live {
                 .or_else(|| super::super::nechryael::behaviour_for(id))
                 // WallBeastBehavior (super::super::wall_beast).
                 .or_else(|| super::super::wall_beast::behaviour_for(id))
+                // Desert Treasure's bosses and ice blocks (super::super::desert_treasure).
+                .or_else(|| super::super::desert_treasure::behaviour_for(id))
                 .or_else(|| {
                     // ImplingBehavior and ImplingSpawnerBehavior
                     // (super::super::items::implings).

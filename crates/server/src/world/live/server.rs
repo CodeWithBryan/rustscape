@@ -762,6 +762,7 @@ fn tick(live: &mut Live) {
     live.queue_quest_scripts();
     live.barcrawl_pulses();
     live.lost_city_pulses();
+    live.desert_treasure_tick();
     live.fremennik_trials_pulses();
     live.harold_tasks();
     live.familiar_dialogue_pulses();

@@ -487,6 +487,15 @@ impl Live {
                 return Ok(());
             }
         }
+        // The Desert Treasure bosses' behaviour tick (super::desert_treasure):
+        // true, as DeathspawnBehavior's; a boss it cleared moves no further.
+        if reaches_entity_tick && self.content.desert_treasure.bosses.contains_key(&node) {
+            self.desert_treasure_boss_tick(p)
+                .map_err(|e| npc::Error::Binding(format!("Desert Treasure boss tick: {e:?}")))?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // VinesweeperNPC.handleTickActions' own part, right before the
         // kernel's (super::items::vinesweeper).
         if reaches_entity_tick && let Some(result) = self.vinesweeper_npc_tick(node) {
