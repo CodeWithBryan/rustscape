@@ -970,6 +970,7 @@ mod quest_kit {
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
+    const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1045,6 +1046,9 @@ mod quest_kit {
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
+                    Some(LOST_TRIBE) => Arc::new(
+                        rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
+                    ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use

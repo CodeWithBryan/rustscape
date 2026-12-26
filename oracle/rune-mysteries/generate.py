@@ -33,6 +33,7 @@ SOURCES = [
     'content/region/misthalin/varrock/quest/dragonslayer/DukeHoracioDSDialogue.kt',
     'content/region/misthalin/dorgeshuun/quest/thelosttribe/DukeHoracioTLTDialogue.kt',
     'content/region/misthalin/lumbridge/quest/runemysteries/RuneMysteries.java',
+    'content/region/misthalin/dorgeshuun/quest/thelosttribe/LostTribe.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
     'core/game/node/entity/player/link/quest/QuestRepository.java',
@@ -50,8 +51,10 @@ SCOPE = (
     "is ClassScanner's DIALOGUE branch; talking is DialogueInterpreter.open(id, npc). The cases cover the "
     'greeting, the money answer, the Rune Mysteries file at every stage band (not started: the offer accepted, '
     'with the talisman added or dropped, or declined; started; past the talisman; between 1 and 9, where it '
-    "abandons itself; complete), and Dragon Slayer's and The Lost Tribe's files offered, loaded and chosen "
-    "(never talked in: their dialogue is those quests' content), with failure sweeps. Not packet bytes, the "
+    "abandons itself; complete), Dragon Slayer's and The Lost Tribe's files offered, loaded and chosen, "
+    "Dragon Slayer's talked through, and The Lost Tribe's talked through at every stage it reads with the "
+    "original LostTribe registered (the brooch and the silverware held or not, the treaty added or dropped), with "
+    "failure sweeps. Not packet bytes, the "
     "reward screen's close event, real interfaces or definitions, or a live session."
 )
 
