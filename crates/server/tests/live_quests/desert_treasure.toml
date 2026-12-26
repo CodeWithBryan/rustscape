@@ -1230,7 +1230,7 @@ attack = 1913
 
 [[step]]
 wait = "Well, that must have been the 'bad man'"
-chatbox = 65
+chatbox = 66
 
 [[step]]
 press = "end"
