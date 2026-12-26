@@ -2188,6 +2188,17 @@ impl content::desert::azzanadra_dialogue::Host for Model {
     }
 }
 
+impl content::desert::father_troll_dialogue::Host for Model {
+    /// The quest kit's ContentAPI `queueScript` (recorded "queueScript":
+    /// the player, the delay, the strength, persist; the body never run).
+    fn troll_reunion_queue(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "queueScript",
+            vec![json!(0), json!(0), json!("SOFT"), json!(false)],
+        )
+    }
+}
+
 impl content::desert::malak_dialogue::Host for Model {
     /// The port's ImpactHandler stand-in (oracle/malak-dialogue/stand-ins):
     /// `manualHit(player, amount, NORMAL)` recorded "manualHit" (the hit
