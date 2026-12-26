@@ -42,6 +42,42 @@ use tokio::time::timeout;
 static LOG_TAP: std::sync::OnceLock<rs09_server::world::live::log_tap::LogTap> =
     std::sync::OnceLock::new();
 
+/// The full run's world's gate (who is in the world), for
+/// [`logout_save`].
+static GATE: std::sync::OnceLock<Arc<rs09_server::world::live::server::Gate>> =
+    std::sync::OnceLock::new();
+
+/// The source address of each regular player's connections (127.0.0.2 on,
+/// one per name), set by [`regular_player`]; every other name connects
+/// from 127.0.0.1.
+///
+/// Login's daily account limit (`Login.checkAccountLimit`, kept faithfully)
+/// counts the distinct regular names an address logged in with today
+/// (`server.daily_accounts_per_ip` = 3, `account_limit_exceptions.conf`
+/// gives 127.0.0.1 5); administrators bypass it. Logging out does not
+/// release a name. One world serves every scenario of a full run, so its
+/// regular players, all from 127.0.0.1, would run out of names: the sixth
+/// is answered 9 (LoginLimitExceeded). Each regular player comes from its
+/// own address, as players on their own machines do.
+static REGULAR_SOURCES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, std::net::IpAddr>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Stores `name`'s account as a regular player's (rights 0) and gives it
+/// its own source address ([`REGULAR_SOURCES`]).
+fn regular_player(accounts: &Arc<dyn rs09_server::auth::storage::AccountStorage>, name: &str) {
+    let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
+    account.username = name.into();
+    account.rights = 0;
+    accounts
+        .store(account.shared())
+        .unwrap_or_else(|e| panic!("{name}'s regular account: {e:?}"));
+    let mut sources = REGULAR_SOURCES.lock().unwrap();
+    let next = u8::try_from(sources.len() + 2).expect("at most 254 regular players");
+    sources
+        .entry(name.to_owned())
+        .or_insert(std::net::IpAddr::from([127, 0, 0, next]));
+}
+
 #[path = "live_world/all_fired_up.rs"]
 mod all_fired_up;
 #[path = "live_world/ancient_cavern.rs"]
@@ -246,7 +282,8 @@ impl Client {
         reconnect: bool,
         window_mode: u8,
     ) -> (i32, Option<Client>) {
-        let mut peer = LoginPeer::connect(address, false, name.as_bytes())
+        let source = REGULAR_SOURCES.lock().unwrap().get(name).copied();
+        let mut peer = LoginPeer::connect_from(address, source, false, name.as_bytes())
             .await
             .expect("login handshake");
         let reply = peer
@@ -782,6 +819,7 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     })
     .expect("the live world boots");
     let _ = LOG_TAP.set(running.log_tap());
+    let _ = GATE.set(running.gate.clone());
     eprintln!(
         "booted in {} ms (start-up complete: {}, partial steps {:?}, {} NPCs)",
         booted.elapsed().as_millis(),
@@ -960,14 +998,7 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
             .await
             .unwrap();
         let address = server.tcp;
-        {
-            let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
-            account.username = "cmdregular".into();
-            account.rights = 0;
-            accounts
-                .store(account.shared())
-                .expect("cmdregular's account");
-        }
+        regular_player(&accounts, "cmdregular");
         let mut regular = enter(address, "cmdregular").await;
         let from = regular.messages.len();
         regular.send(command("item 995 5")).await;
@@ -2631,14 +2662,7 @@ async fn grave_scenario(
             .push(serde_json::json!({"key": "tutorial:complete", "type": "bool", "value": true}));
     });
     write_save(&players, "traceone", "gravewatch", [3199, 3209, 0], &[]);
-    {
-        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
-        account.username = "graveone".into();
-        account.rights = 0;
-        accounts
-            .store(account.shared())
-            .expect("graveone's account");
-    }
+    regular_player(accounts, "graveone");
     let (code, watch) = Client::login(address, "gravewatch").await;
     assert_eq!(code, 2, "gravewatch's login");
     let mut watch = watch.unwrap();
@@ -18128,8 +18152,12 @@ fn save_stamp(players: &std::path::Path, name: &str) -> Option<std::time::System
 /// accepts, waited for at most 30 s. The logout's save is built on the
 /// worker and written by the saver thread, and a 50-tick autosave of the
 /// same character can already be on disk, so a fixed sleep can read that
-/// autosave instead. `watcher`, a client still logged in, is pumped
-/// (pinging) while it waits.
+/// autosave instead. An autosave written after `before` can pass `ok` too,
+/// so in the full run's world the character must also be out of the world
+/// ([`GATE`]: its logout save was queued before its slot went) with no
+/// save of it still queued (`player::save::pending`): a save file written
+/// next is not overwritten by the logout's. `watcher`, a client still
+/// logged in, is pumped (pinging) while it waits.
 async fn logout_save(
     players: &std::path::Path,
     name: &str,
@@ -18138,12 +18166,18 @@ async fn logout_save(
     mut watcher: Option<&mut Client>,
     ok: impl Fn(&Value) -> bool,
 ) -> Value {
+    use rs09_server::world::session::World as _;
     let end = Instant::now() + Duration::from_secs(30);
     let mut ping = Instant::now();
+    let path = std::path::absolute(players.join(format!("{name}.json"))).unwrap();
     loop {
+        // Out of the world first: its logout save is queued by then.
+        let gone = GATE.get().is_none_or(|gate| !gate.is_online(name))
+            && rs09_server::player::save::pending::text(&path).is_none();
         let written = save_stamp(players, name);
-        let text = std::fs::read_to_string(players.join(format!("{name}.json"))).ok();
-        if written.is_some()
+        let text = std::fs::read_to_string(&path).ok();
+        if gone
+            && written.is_some()
             && written != before
             && let Some(text) = &text
             && let Ok(save) = serde_json::from_str::<Value>(text)
@@ -19079,12 +19113,7 @@ async fn lumbridge_guide_scenario(
         eprintln!("SKIPPED: the Guide's regular players need their accounts in-process");
         return;
     };
-    let regular = |name: &str| {
-        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
-        account.username = name.into();
-        account.rights = 0;
-        accounts.store(account.shared()).expect("a regular account");
-    };
+    let regular = |name: &str| regular_player(accounts, name);
 
     regular("guideone");
     let (mut one, npc) = near_npc(address, saves, "guideone", at, &[], |_| {}, 2244).await;
@@ -19969,12 +19998,7 @@ async fn commands_scenario(
         return;
     };
     write_save(&players, "traceone", "cmdtwo", [3222, 3218, 0], &[]);
-    {
-        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
-        account.username = "cmdtwo".into();
-        account.rights = 0;
-        accounts.store(account.shared()).expect("cmdtwo's account");
-    }
+    regular_player(accounts, "cmdtwo");
     let mut two = enter(address, "cmdtwo").await;
     // ::ban and ::jail are withheld before their bodies: no account write,
     // no message, and the player stays online (the ::item below still runs).
@@ -33154,10 +33178,7 @@ async fn runecrafting_scenario(
         return;
     };
     for name in ["rcnovice", "rcman"] {
-        let mut account = rs09_server::auth::account::UserAccountInfo::create_default(0);
-        account.username = name.into();
-        account.rights = 0;
-        accounts.store(account.shared()).expect("a regular account");
+        regular_player(accounts, name);
     }
     let said =
         |c: &Client, from: usize, line: &str| c.messages[from..].iter().any(|(_, m)| m == line);

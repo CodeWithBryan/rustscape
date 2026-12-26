@@ -5,7 +5,10 @@ use rs09_protocol::{
     login::{self, LoginRequest, RsaKey},
     profile::Profile,
 };
-use std::{io, net::SocketAddr};
+use std::{
+    io,
+    net::{IpAddr, SocketAddr},
+};
 
 pub struct LoginPeer {
     reader: Reader,
@@ -40,7 +43,17 @@ impl LoginPeer {
         websocket: bool,
         username: &[u8],
     ) -> io::Result<Self> {
-        let (reader, writer) = crate::connect(address, websocket, 64 * 1024).await?;
+        Self::connect_from(address, None, websocket, username).await
+    }
+    /// [`LoginPeer::connect`] from the local address `local` when it is set
+    /// ([`crate::connect_from`]).
+    pub async fn connect_from(
+        address: SocketAddr,
+        local: Option<IpAddr>,
+        websocket: bool,
+        username: &[u8],
+    ) -> io::Result<Self> {
+        let (reader, writer) = crate::connect_from(address, local, websocket, 64 * 1024).await?;
         let mut peer = Self {
             reader,
             writer,

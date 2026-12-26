@@ -18,12 +18,15 @@ use futures_util::{
     stream::{SplitSink, SplitStream},
 };
 #[cfg(not(target_arch = "wasm32"))]
-use std::{io, net::SocketAddr};
+use std::{
+    io,
+    net::{IpAddr, SocketAddr},
+};
 #[cfg(not(target_arch = "wasm32"))]
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{
-        TcpStream,
+        TcpSocket, TcpStream,
         tcp::{OwnedReadHalf, OwnedWriteHalf},
     },
 };
@@ -97,7 +100,31 @@ pub async fn connect(
     websocket: bool,
     max_message: usize,
 ) -> io::Result<(Reader, Writer)> {
-    let socket = TcpStream::connect(address).await?;
+    connect_from(address, None, websocket, max_message).await
+}
+
+/// [`connect`] from the local address `local` (any port) when it is set:
+/// a peer on one host can stand for players on different addresses (each
+/// loopback address of 127.0.0.0/8, say).
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn connect_from(
+    address: SocketAddr,
+    local: Option<IpAddr>,
+    websocket: bool,
+    max_message: usize,
+) -> io::Result<(Reader, Writer)> {
+    let socket = match local {
+        None => TcpStream::connect(address).await?,
+        Some(local) => {
+            let socket = if local.is_ipv4() {
+                TcpSocket::new_v4()?
+            } else {
+                TcpSocket::new_v6()?
+            };
+            socket.bind(SocketAddr::new(local, 0))?;
+            socket.connect(address).await?
+        }
+    };
     socket.set_nodelay(true)?;
     if websocket {
         let request = format!("ws://{address}/");
