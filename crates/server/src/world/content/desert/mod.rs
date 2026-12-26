@@ -7,7 +7,6 @@
 
 pub mod archaeologist_dialogue;
 pub mod azzanadra_dialogue;
-pub mod bandit_dialogue;
 pub mod bartender_dialogue;
 pub mod desert_treasure;
 pub mod dt;

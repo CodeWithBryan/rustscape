@@ -156,7 +156,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Desert Treasure: the troll father (`FatherTrollDialogue` and its chat files) | `world/content/desert/father_troll_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `father-troll-dialogue` | 1,318 | `suite::content_dialogues::desert::father_troll_dialogue` |
 | Desert Treasure: the troll mother (`MotherTrollDialogue`) | `world/content/desert/mother_troll_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `mother-troll-dialogue` | 1,313 | `suite::content_dialogues::desert::mother_troll_dialogue` |
 | Desert Treasure: Rasolo (`RasoloDialogue`) | `world/content/desert/rasolo_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `rasolo-dialogue` | 2,304 | `suite::content_dialogues::desert::rasolo_dialogue` |
-| Desert Treasure: the Bandit Camp's bandits (`BanditDialogue`) | `world/content/desert/bandit_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `bandit-dialogue` | 1,223 | `suite::content_dialogues::desert::bandit_dialogue` |
+| Desert Treasure: the Bandit Camp's bandits (`BanditDialogue`) | `world/content/bandits/bandit_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `bandit-dialogue` | 1,223 | `suite::content_dialogues::bandits::bandit_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

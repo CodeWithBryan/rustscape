@@ -8,7 +8,7 @@
 //! compiles the file with the original DesertTreasure, Quest and
 //! QuestRepository under the quest kit overlay; docs/desert-treasure.md has
 //! the scope. The draw is chieftan_brundt's Kotlin random service.
-use super::dt::{self, Chain};
+use crate::world::content::desert::dt::{self, Chain};
 use crate::world::{
     content::{self, rellekka::chieftan_brundt},
     dialogue::{File, NodeHandle, Plugin, PluginBody, Result},

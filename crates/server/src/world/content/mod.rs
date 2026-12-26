@@ -24,6 +24,7 @@ pub mod alkharid;
 pub mod apeatoll;
 pub mod ardougne;
 pub mod asgarnia;
+pub mod bandits;
 pub mod barbvillage;
 pub mod brimhaven;
 pub mod burghderott;

@@ -27,7 +27,7 @@ before, in `world/live/lunar_spells.rs`.
 | `FatherAndMotherTrollDialogue.kt`: `FatherTrollDialogue` and its chat files (1943) | `desert/father_troll_dialogue.rs` | `father-troll-dialogue` | 1,318 |
 | `FatherAndMotherTrollDialogue.kt`: `MotherTrollDialogue` (1945) | `desert/mother_troll_dialogue.rs` | `mother-troll-dialogue` | 1,313 |
 | `RasoloDialogue` (1972) | `desert/rasolo_dialogue.rs` | `rasolo-dialogue` | 2,304 |
-| `desert/bandits/handlers/BanditDialogue` (1926) | `desert/bandit_dialogue.rs` | `bandit-dialogue` | 1,223 |
+| `desert/bandits/handlers/BanditDialogue` (1926) | `bandits/bandit_dialogue.rs` | `bandit-dialogue` | 1,223 |
 
 `dt.rs` holds what the dialogues share: the quest stage and sub-stage calls (`getSubStage`/`setSubStage` over the
 `/save:quest:deserttreasure-*` attributes), `onQuestStages` over the quest service and the builder defaults. Every
@@ -115,7 +115,7 @@ The runner gained, for these: a varbit tab config (DesertTreasure's `[440, 358, 
 ## Rules for changes
 
 - Run `suite::content_dialogues::desert::`, `suite::content_dialogues::digsite::archaeological_expert_dialogue`,
-  `suite::content_dialogues::entrana::high_priest_entrana_dialogue`, `suite::content_listeners::desert::`,
+  `suite::content_dialogues::entrana::high_priest_entrana_dialogue`, `suite::content_listeners::desert::`, `suite::content_dialogues::bandits::bandit_dialogue`,
   `suite::quests::` and the oracles `archaeologist-dialogue`, `archaeological-expert-dialogue`,
   `bartender-dialogue`, `eblis-dialogue`, `eblis-collections-listeners`, `eblis-mirrors-dialogue`,
   `azzanadra-dialogue`, `malak-dialogue`, `ruantun-dialogue`, `high-priest-entrana-dialogue`,
