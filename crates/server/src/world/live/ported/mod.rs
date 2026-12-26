@@ -28,6 +28,7 @@ mod bravek_dialogue;
 mod estate_agent_dialogue;
 mod everyday;
 mod gardener_dialogue_plugin;
+mod goblin_general_dialogue;
 mod grand_exchange_clerk;
 mod harlan_dialogue;
 pub mod harold_dialogue;

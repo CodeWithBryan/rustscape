@@ -2585,6 +2585,27 @@ impl content::varrock::reldo_dialogue::Host for Model {
     }
 }
 
+/// The goblin generals: the kit's Repository.findNPC (the first NPC of the
+/// case's list with the id) and EmoteManager.unlock.
+impl content::goblinvillage::goblin_general_dialogue::Host for Model {
+    fn general_find_npc(&mut self, id: i32) -> Result<Option<usize>> {
+        self.emit("findNpc", vec![json!(id)])?;
+        Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+    fn general_unlock_emote(
+        &mut self,
+        _: &NodeHandle,
+        emote: content::goblinvillage::goblin_general_dialogue::GoblinEmote,
+    ) -> Result<()> {
+        use content::goblinvillage::goblin_general_dialogue::GoblinEmote;
+        let name = match emote {
+            GoblinEmote::Bow => "GOBLIN_BOW",
+            GoblinEmote::Salute => "GOBLIN_SALUTE",
+        };
+        self.emit("emoteUnlock", vec![json!(0), json!(name)])
+    }
+}
+
 // content-scaffold: recording hosts
 
 /// The quest kit's RandomFunction (its nested Math), Container (isEmpty,
