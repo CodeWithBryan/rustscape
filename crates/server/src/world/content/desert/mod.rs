@@ -14,3 +14,4 @@ pub mod eblis_collections_listeners;
 pub mod eblis_dialogue;
 pub mod eblis_mirrors_dialogue;
 pub mod malak_dialogue;
+pub mod ruantun_dialogue;
