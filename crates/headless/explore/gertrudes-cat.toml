@@ -1,0 +1,65 @@
+# Gertrude's Cat's dialogues (docs/gertrudes-cat.md): Gertrude (GertrudeDialogue, 780) west of
+# Varrock, her sons Shilop (ShilopDialogue, 781) and Wilough (WiloughDialogue, 783) in the market,
+# and Fluffs (GertrudesCatDialogue, 2997) upstairs in the lumber yard, shown from stage 20
+# (FluffNPC.isHidden). The dialogues read Gertrude's Cat's stage (quest index 67).
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, not started"
+reach = ["Hello, are you OK?", "Sorry, I'm too busy to play pet rescue.", "Alright then, I'll see what I can do."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, stage 10"
+quests = [[67, 10]]
+reach = ["Have you seen my poor Fluffs?", "Hmmm...strange, he should be at the market."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, stage 30"
+quests = [[67, 30]]
+reach = ["Yes, raw sardines seasoned with doogle leaves."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, complete"
+quests = [[67, 100]]
+reach = ["Hello my dear. How's things?", "Do you have any more kittens?"]
+
+[[target]]
+npc = 781
+at = [3221, 3432, 0]
+label = "Shilop, not started"
+reach = ["You think you're tough do you?", "He can you know!"]
+
+[[target]]
+npc = 781
+at = [3221, 3432, 0]
+label = "Shilop, stage 10, no coins"
+quests = [[67, 10]]
+reach = ["100 coins should cover it.", "I'm not paying you a penny.", "Sorry, I don't seem to have enough coins."]
+
+[[target]]
+npc = 783
+at = [3221, 3433, 0]
+label = "Wilough, stage 10, 100 coins"
+quests = [[67, 10]]
+inventory = [[0, 995, 100]]
+reach = ["100 coins should cover it.", "You give the lad 100 coins."]
+
+[[target]]
+npc = 783
+at = [3221, 3433, 0]
+label = "Wilough, stage 20"
+quests = [[67, 20]]
+reach = ["Where did you say you saw Fluffs?"]
+
+[[target]]
+npc = 2997
+at = [3309, 3510, 1]
+label = "Fluffs, stage 20"
+quests = [[67, 20]]
+reach = ["Talk-with", "Pick-up", "Stroke"]

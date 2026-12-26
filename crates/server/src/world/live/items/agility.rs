@@ -1640,6 +1640,31 @@ impl Live {
             .map_err(bind)
     }
 
+    /// `ForceMovement.run(e, start, destination, animation)` for other
+    /// content (Gertrude's Cat's fence): the movement is a world pulse kept
+    /// and run as a shortcut's plain ForceMovement is.
+    pub fn force_movement_animation(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        animation: i32,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::Animation(Some(fm::create_animation(animation)));
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map(|_| ()).map_err(bind)
+    }
+
     /// `ForceMovement.run(player, start, destination, WALK_ANIMATION,
     /// animation, direction, pathSpeed)` for other content (the pitfall's
     /// jump): the movement is a world pulse kept and run as a shortcut's

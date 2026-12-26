@@ -388,6 +388,11 @@ impl Live {
     /// `NPC.tick()`.
     pub fn npc_tick_of(&mut self, p: &P) -> npc::Result<()> {
         let node = p.node();
+        // LumberKittenNPC.tick's own part, before NPC.tick (its super call)
+        // (super::items::gertrudes_cat).
+        if let Some(result) = self.gc_kitten_tick(p) {
+            result.map_err(|e| npc::Error::Binding(format!("LumberKittenNPC.tick: {e:?}")))?;
+        }
         // NPC.tick reaches Entity.tick (and updateMasks.prepare) unless its
         // region is inactive or it waits for its respawn tick.
         let reaches_entity_tick = {
@@ -672,6 +677,15 @@ impl npc_render::Context for Render<'_> {
         {
             return hidden.map_err(|e| {
                 player_render::Error::Binding(format!("LadyKeliNPC.isHidden: {e:?}"))
+            });
+        }
+        // FluffNPC and LumberKittenNPC override isHidden(player)
+        // (super::items::gertrudes_cat).
+        if let Some(p) = self.live.inner.by_render(viewer)
+            && let Some(hidden) = self.live.gc_hidden(&p, node)
+        {
+            return hidden.map_err(|e| {
+                player_render::Error::Binding(format!("Gertrude's Cat isHidden: {e:?}"))
             });
         }
         // NPC.isHidden(player) = isInvisible(): inactive, respawning, or

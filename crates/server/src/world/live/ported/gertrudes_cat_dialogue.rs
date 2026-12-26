@@ -25,6 +25,9 @@ pub enum CatTask {
 #[derive(Default)]
 pub struct GertrudesCatWorld {
     pub pulses: Vec<(P, i32, CatTask)>,
+    /// The listeners', the crate plugin's and the NPC classes' binding
+    /// (super::super::items::gertrudes_cat).
+    pub world: super::super::items::gertrudes_cat::GcWorld,
 }
 
 impl cat::Host for Live {
@@ -47,6 +50,9 @@ impl Live {
     /// Runs the Fluffs pulses due this tick (a pulse of a player who left
     /// is dropped).
     pub fn gertrudes_cat_pulses(&mut self) {
+        // GCItemOnCat's kittens' pulses first (they do not stop with a
+        // departed player).
+        self.gc_kitten_pulses();
         let now = self.inner.ticks;
         let pulses = std::mem::take(&mut self.content.gertrudes_cat.pulses);
         for (p, at, mut task) in pulses {
