@@ -9,4 +9,5 @@ pub mod archaeologist_dialogue;
 pub mod bartender_dialogue;
 pub mod desert_treasure;
 pub mod dt;
+pub mod eblis_collections_listeners;
 pub mod eblis_dialogue;

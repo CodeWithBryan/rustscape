@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original EblisCollectionsListeners content (eblis-collections-listeners)"
+xtask = ["eblis-collections-listeners-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

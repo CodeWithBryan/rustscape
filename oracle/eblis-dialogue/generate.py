@@ -1,8 +1,9 @@
-"""Run the original EblisDialogue, EblisDialogueFile, EblisCollectionsListeners (content/region/desert/quest/deserttreasure/EblisDialogue.kt) on JDK 11 over the dialogue content kit
-(oracle/content-kit/dialogue.py) and record what it does. Laid out by tools/content_scaffold.py.
+"""Run the original EblisDialogue and EblisDialogueFile (content/region/desert/quest/deserttreasure/EblisDialogue.kt) on JDK 11 over the listener kit
+(oracle/content-kit/listener.py, which builds on the dialogue kit) with the quest kit overlay, and record what it does.
+Laid out by tools/content_scaffold.py.
 
-The source is compiled unchanged on top of the dialogue-dsl build (its unchanged classes, inserted original text and
-recording stand-ins) with the kit's stand-ins. Java/Kotlin are test oracles only; --check never rewrites a fixture.
+The source is compiled unchanged with DesertTreasure and the quest framework sources. Java/Kotlin are test oracles
+only; --check never rewrites a fixture.
 """
 import importlib.util
 import pathlib
