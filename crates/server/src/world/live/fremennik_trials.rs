@@ -1493,6 +1493,15 @@ impl Live {
         self.round.fremennik_trials.pulses = later;
         for (p, mut pulse, _) in due {
             if !self.inner.players.contains_key(&p.node()) {
+                // Its world side only (the NPCs it holds): tl::pulse_departed.
+                match tl::pulse_departed(&mut Ft::new(self, p.clone()), &mut pulse) {
+                    Ok(true) => {}
+                    Ok(false) => self.round.fremennik_trials.pulses.push((p, pulse, now + 1)),
+                    Err(e) => self.inner.log_line(format!(
+                        "The Fremennik Trials' {} failed: {e:?}",
+                        pulse.class()
+                    )),
+                }
                 continue;
             }
             let result = tl::pulse(&mut Ft::new(self, p.clone()), &mut pulse);

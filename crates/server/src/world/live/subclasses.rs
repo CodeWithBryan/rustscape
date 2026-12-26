@@ -175,10 +175,10 @@ pub fn npc_finalize_death(
             .tree_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
     }
-    // Draugen.finalizeDeath: super, then the player's charged talisman
+    // Draugen.finalizeDeath: super (its port calls it, through
+    // base_finalize_death), then the player's charged talisman
     // (super::fremennik_trials).
     if live.is_draugen(&n) {
-        npc_death::npc_finalize_death(live, npc, killer)?;
         return live
             .draugen_death(&n, &k)
             .map_err(npc_death::Error::Binding);

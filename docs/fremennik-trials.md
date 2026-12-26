@@ -197,8 +197,11 @@ what is not.
   direction is unreachable; `DrinkingPulse` fails on a null `lowAlcohol`; the sealed full vase's Remove-lid gives
   an empty vase; the Draugen's tick checks the player is active after attacking.
   Live differences, named: `walkingQueue.queue.clear()` (KoscheiType.transform) is the walking queue's `reset()`;
-  a pulse whose player has left the world is dropped (the JVM runs it over the closed session's Player, which sends
-  nothing and is never saved); `KoscheiSpawnPulse` past its counter 4 and `FightEndPulse` past 7 do nothing in the
+  a pulse whose player has left the world runs on for its world side only (the JVM runs it over the closed
+  session's Player, which sends nothing and is never saved): SpiritPulse's Fossegrimen is made, steps and is cleared
+  at 10, DrinkingPulse's Manni is locked and never walks, animates and is released at 16 (22 with low alcohol); the
+  NPCs' faces toward the departed player are skipped and the other pulses, which hold no NPC, are dropped
+  (`trials_listeners::pulse_departed`); `KoscheiSpawnPulse` past its counter 4 and `FightEndPulse` past 7 do nothing in the
   original and are dropped; `Collections.shuffle`'s unseeded Random is the world's `Math.random` generator.
 
 The journal's attribute reads go through `quests::Host::attribute_bool`, `attribute_int` and `attribute_string`

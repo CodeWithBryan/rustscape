@@ -1192,6 +1192,67 @@ pub fn concert<W: World + ?Sized>(w: &mut W, c: &Concert, stage: i32) -> Result<
     w.delay_script(1)
 }
 
+/// A pulse's `pulse()` once its player has left the world (live): only its
+/// world side runs. The JVM goes on running the pulse over the closed
+/// session's Player, whose own effects (locks, items, dialogues, attributes)
+/// are never sent or saved; the NPCs' are the world's. SpiritPulse's
+/// Fossegrimen is made (0), steps (1) and is cleared (10); DrinkingPulse's NPC
+/// is locked and never walks (0), animates (3) and is unlocked, faces itself
+/// and walks again at its end (16, or 22 with low alcohol). The NPCs' faces
+/// toward the departed player are skipped. The other pulses have no world
+/// side and are dropped. Returns whether the pulse is done.
+pub fn pulse_departed<W: World + ?Sized>(w: &mut W, pulse: &mut Pulse<W::E>) -> Result<bool> {
+    match pulse {
+        Pulse::Spirit { npc, counter, .. } => {
+            let k = *counter;
+            *counter += 1;
+            match k {
+                0 => w.npc_init(npc)?,
+                1 => w.move_step(npc)?,
+                10 => {
+                    w.clear(npc)?;
+                    return Ok(true);
+                }
+                _ => {}
+            }
+            Ok(false)
+        }
+        Pulse::Drinking { npc, low, counter } => {
+            let low = low.ok_or(Error::Null)?;
+            let k = *counter;
+            *counter += 1;
+            let Some(n) = npc.clone() else {
+                return Ok(true);
+            };
+            match k {
+                0 => {
+                    w.lock(&n)?;
+                    w.set_never_walks(&n, true)?;
+                }
+                3 => w.animate(&n, 1330, "HIGH")?,
+                16 if !low => {
+                    drinking_npc_release(w, &n)?;
+                    return Ok(true);
+                }
+                22 if low => {
+                    drinking_npc_release(w, &n)?;
+                    return Ok(true);
+                }
+                _ => {}
+            }
+            Ok(false)
+        }
+        _ => Ok(true),
+    }
+}
+
+/// DrinkingPulse's end, the NPC's part.
+fn drinking_npc_release<W: World + ?Sized>(w: &mut W, n: &W::E) -> Result<()> {
+    w.unlock(n)?;
+    w.face(n, Some(n))?;
+    w.set_never_walks(n, false)
+}
+
 /// A pulse's `pulse()`.
 pub fn pulse<W: World + ?Sized>(w: &mut W, pulse: &mut Pulse<W::E>) -> Result<bool> {
     let p = w.player();
