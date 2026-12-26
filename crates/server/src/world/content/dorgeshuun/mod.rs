@@ -4,4 +4,6 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 
+pub mod kazgar_dialogue;
 pub mod lost_tribe;
+pub mod mistag_dialogue;

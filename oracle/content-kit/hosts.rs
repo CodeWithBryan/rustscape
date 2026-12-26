@@ -2167,6 +2167,23 @@ impl content::ardougne::edmond_dialogue::Host for Model {
     }
 }
 
+impl content::dorgeshuun::mistag_dialogue::Host for Model {
+    /// The kit's GoblinFollower (stand-ins/content/region/misthalin/
+    /// dorgeshuun/quest/thelosttribe/GoblinFollower.kt): each call recorded,
+    /// never run.
+    fn goblin_follower_to_mines(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GoblinFollower.sendToMines", vec![json!(0)])
+    }
+    fn goblin_follower_to_lumbridge(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GoblinFollower.sendToLumbridge", vec![json!(0)])
+    }
+    /// The kit's LostTribeCutscene: `start()` recorded as
+    /// "LostTribeCutscene.start", never run.
+    fn lost_tribe_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("LostTribeCutscene.start", vec![json!(0)])
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).

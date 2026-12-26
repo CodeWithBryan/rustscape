@@ -36,6 +36,7 @@ mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;
 mod magic_tutor_dialogue;
 mod mathias_flaconry_dialogue;
+mod mistag_dialogue;
 mod mta_dialogues;
 mod ned_dialogue;
 mod npc_options;
