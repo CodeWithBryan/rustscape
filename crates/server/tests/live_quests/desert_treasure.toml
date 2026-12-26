@@ -1,0 +1,1553 @@
+# Desert Treasure (docs/desert-treasure.md) in the live world, played through. The Archaeologist at the
+# Bedabin Camp hands over the etchings (stage 1); Terry Balando at the Digsite translates them (2, 3); the
+# Archaeologist takes the translation ("Don't read book": the book is refused by name) and makes the player his
+# partner (4, 5). The bartender sells the beer and hears of the four diamonds (6); Eblis tells their story and
+# takes his ingredients, handed over one by one (7, 8), and shows the mirrors (9).
+# Blood: Malak's deal (blood sub-stage 2), Ruantun's silver pot, the High Priest's blessing, Malak's blood, the
+# spices and garlic, the pot on the tomb: Dessous fought and killed (3), Malak's Diamond of Blood (100).
+# Smoke: the four standing torches lit, the burnt chest's warm key, the gate unlocked: Fareed fought and killed,
+# the Diamond of Smoke. Ice: the cake for the troll child (1, 2), the ice gate and the cave, Kamil met in the ice
+# area and killed (3), the ice ledge in spiked boots, both ice blocks smashed: the parents' chat, the fade back to
+# their son and the Diamond of Ice (100). Shadow: the secure chest's Gilded Cross for Rasolo (3, the ring of
+# visibility), the ring worn, the hidden ladder, Damis met in the shadow dungeon and killed in both forms, the
+# Diamond of Shadow taken where he fell. The four diamonds on the obelisks (10), the pyramid's door and four
+# ladders, Azzanadra's finish (100: the reward screen, the Ancient Magicks), and the ancient altar's swap back.
+# Set by the save, not by a real action: the shadow sub-stage 2 (the secure chest's three 50 % lock rolls at
+# Thieving 99, about one success in eight, cannot be walked deterministically: desert_treasure_lockpick.toml
+# makes the attempt), and the six prerequisite quests complete.
+quest = "DESERT_TREASURE"
+npc = 1918
+at = [3180, 3042, 0]
+character = "deserttreas"
+inventory = [
+    [0, 995, 650], [1, 1514, 12], [2, 2354, 6], [3, 1776, 6], [4, 526, 1], [5, 592, 1], [6, 973, 1],
+    [7, 565, 1], [8, 2355, 1], [9, 2007, 1], [10, 4668, 1], [11, 1897, 1], [12, 590, 1],
+    [13, 385, 1], [14, 385, 1], [15, 385, 1], [16, 385, 1], [17, 385, 1],
+]
+equipment = [[0, 1163, 1], [3, 4151, 1], [4, 1127, 1], [5, 1201, 1], [7, 1079, 1], [10, 3107, 1]]
+skills = [
+    [0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [5, 99, 13034431],
+    [6, 99, 13034431], [11, 99, 13034431], [17, 99, 13034431], [18, 99, 13034431],
+]
+stages = [
+    ["THE_DIG_SITE", 100], ["THE_TOURIST_TRAP", 100], ["TEMPLE_OF_IKOV", 100], ["PRIEST_IN_PERIL", 100],
+    ["WATERFALL_QUEST", 100], ["TROLL_STRONGHOLD", 100],
+]
+attributes = { "quest:deserttreasure-shadowstage" = 2 }
+configs = [
+    [0, 358, 0], [1, 358, 1], [2, 358, 1], [3, 358, 1], [4, 358, 1], [5, 358, 1], [6, 358, 1], [7, 358, 1],
+    [8, 358, 10], [9, 358, 10], [10, 358, 13], [100, 358, 15],
+]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Howdy stranger. What brings you out to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What are you doing here?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Do you have any quests?"
+expect = "Do you have any quests?"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well, it's funny you should say that."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "could go and take it back to the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It's very old, and I don't recognise"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I'll help you."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I'll help you."
+expect = "Sure, I was heading that way anyway."
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "His name's Terry Balando. Give it to"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "a preliminary translation on."
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+goto = [3355, 3334, 0]
+npc = 619
+
+[[step]]
+press = "talk"
+expect = "Hello, are you Terry Balando?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's right, who wants to know...?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah yes, I recognise you! You're the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That's right. I was in the desert down"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "You spoke to the legendary Asgarnia"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what does the inscription say?"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "This... this is fascinating! These"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can you translate it for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I am not familiar with this"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Um... So, can you translate it for me"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, unfortunately this is the only"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It might be slightly obscure on the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "translate into a journal for you. Then"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 2
+
+[[step]]
+press = "talk"
+expect = "There you go, that book contains the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "right track for a find of great"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Wow! You write really quickly don't you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What can I say? It's a skill I picked"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+goto = [3180, 3042, 0]
+npc = 1918
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "So what did Terry Balando say about"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yeah, he did. I have it here in this"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Did you take a read of this? It will do"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Read book"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Don't read book"
+expect = "Yeah, I did. Kind of boring really."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent. Just give me a moment to"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 4
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm. Interesting. It seems to me like"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So what do you say? Fancy being a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Uh... don't you mean archaeologist?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yeeees... An archaeologist..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It's all this hot sun getting to me I"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well anyway, let's just assume there is"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "all over to the Museum of Varrock."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let's also say, purely hypothetically,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "argument thirty percent split..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Fifty percent."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's right!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "A purely for the sake of argument"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do you see where I'm going with this?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You want me to help you find some"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "discovers you're actually just a"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Uh... yes, but the way you said it"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So what do you say? Partners?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Help him"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Help him"
+expect = "Well... I guess nobody is really going"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Aw, go on then. Count me in."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good lad! Well, if we split up we'll be"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll continue searching around here in"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You head due South, see what you can"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 5
+
+[[step]]
+goto = [3159, 2981, 0]
+npc = 1921
+
+[[step]]
+press = "talk"
+expect = "If you're not buying anything, I have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ask about Desert Treasure"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Buy a drink"
+expect = "What's that? You wanna buy a beer?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Buy a beer"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Buy a beer"
+expect = "There you go. Now get out, we don't"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "You've had your drink, now get out of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No, Wait! Look, I'm here on an"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I am only here looking for artefacts..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh really? Our inheritance is only sand"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I heard about treasure..."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I heard about four diamonds..."
+expect = "I heard a rumour about four diamonds or"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The four diamonds of Azzanadra??? How"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You've heard of them then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's just a fairy tale for children."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Now get out of here, your sort isn't"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 6
+
+[[step]]
+goto = [3185, 2984, 0]
+npc = 1923
+
+[[step]]
+press = "talk"
+expect = "Hello. I represent the Museum of"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Ah yes. The only time people care about"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I have nothing to say to you. You and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Please, if I can just have a few"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "(sigh) I suppose I can spare you that."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why is this village so hostile?"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Tell me of the four diamonds of Azzanadra."
+expect = "So tell me... Did you ever hear of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "This is the treasure which you seek???"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Please accept my apologies noble sir! I"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "looking to restore our glories back"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Uh... yeah... So anyway, you have heard"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Heard of them? Of course I have heard"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So... do you have any idea where they"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Uh, valuable as historical artefacts I"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "They were stolen by warriors of the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I suspect they will not willingly part"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Beware too, for these warriors are very"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How do you mean?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Each diamond has an elemental quality..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There is the Diamond of Blood, the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You should expect the warriors to have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do you have any idea how I could track"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "There is an ancient spell I know of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Should you be willing to get these"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "right track in your search."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Is your desire for our freedom strong"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Sure, what do you need?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "For this spell, I will need to make"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "When enchanted, the scrying glass will"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, but what exactly do you need for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, six scrying glasses should be"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "glass, and 6 steel bars."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "In addition, for the actual spell to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Do you understand me, adventurer?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Quick question; what kind of bones do"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Standard bones. Other types of bones"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I will go get those for you."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I will go get those for you."
+expect = "It's a slightly odd collection of"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 7
+
+[[step]]
+useon = [1514, 1]
+message = "You hand over a magic log."
+
+[[step]]
+useon = [2354, 2]
+message = "You hand over a steel bar."
+
+[[step]]
+useon = [1776, 3]
+message = "You hand over some molten glass."
+
+[[step]]
+useon = [526, 4]
+expect = "enough bones"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+useon = [592, 5]
+expect = "enough ash"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+useon = [973, 6]
+expect = "enough charcoal"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+useon = [565, 7]
+expect = "that blood rune"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "Excellent! Those are all the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I will find a suitable spot in the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "mirrors to find the diamonds."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 8
+
+[[step]]
+goto = [3213, 2957, 0]
+npc = 1924
+
+[[step]]
+press = "talk"
+expect = "Ah, so you got here at last."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "As you may noticed, I have made the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "By simply looking into each mirror, you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unfortunately, I cannot narrow the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "the first place."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "So you can't be anymore specific about"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I'm afraid not, other than the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Make sure to come and speak to me when"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 9
+
+[[step]]
+goto = [3497, 3477, 0]
+npc = 1920
+
+[[step]]
+press = "talk"
+expect = "A human, eh? Give me one good reason"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You had better make it a good one too,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I am here to worship Zamorak"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "I am looking for a special Diamond..."
+expect = "I am here looking for a special"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "I'm fairly sure it will have some kind"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Interesting... Well perhaps we can come"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I may have information that may assist"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "agreement?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, what kind of something? No"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ah, you have a healthy sense of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "All I ask is that you ensure that the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "When he is dead, you may take the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what say you? A life for a diamond."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The current owner of this diamond is"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Well... I can't see any drawback. Okay,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "What I know? Hah! After you have been"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'm afraid you will need to be a little"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Why do you want Dessous dead?"
+chatbox = 232
+
+[[step]]
+goto = [3112, 9691, 0]
+npc = 1916
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You sshould not be down here..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you an assistant to Count Draynor?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I usssed to have that honour..."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have a silver bar with me, I was"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Yesss, of courssse..."
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2851, 3349, 0]
+npc = 216
+
+[[step]]
+press = "talk"
+expect = "Many greetings. Welcome to our fair"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hi, I was wondering, can you quickly"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "A somewhat strange request, but I see"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3497, 3477, 0]
+npc = 1920
+
+[[step]]
+press = "talk"
+expect = "I found Ruantun in Draynors sewers."
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Malak cuts you and pours some of your"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Ow!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There you go. As fresh as it gets."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thanks for nothing."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Come and speak to me again when you"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+combine = [4661, 1, 2007, 9]
+message = "You add some spices to the pot."
+
+[[step]]
+combine = [4665, 1, 4668, 10]
+message = "You add some crushed garlic to the pot."
+
+[[step]]
+goto = [3568, 3399, 0]
+
+[[step]]
+use = [4667, 1, 6437, 3568, 3401]
+message = "You pour the blood from the pot onto the tomb."
+
+[[step]]
+attack = 1914
+
+[[step]]
+wait = "Well that's Dessous dead"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "If Malak lied to me about it"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3497, 3477, 0]
+npc = 1920
+
+[[step]]
+press = "talk"
+expect = "Ah, the wandering hero returns! I take"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Quit playing games with me, Malak. I"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Do not take that tone of voice with me,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Here, take your precious little bauble."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I will take that silver pot from you as"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Lord Drakan."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "He will be extremely pleased to meet"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3323, 9397, 0]
+
+[[step]]
+use = [590, 12, 6405, 3323, 9398]
+message = "You light the torch."
+
+[[step]]
+goto = [3321, 9354, 0]
+
+[[step]]
+use = [590, 12, 6407, 3321, 9355]
+message = "You light the torch."
+
+[[step]]
+goto = [3204, 9349, 0]
+
+[[step]]
+use = [590, 12, 6409, 3204, 9350]
+message = "You light the torch."
+
+[[step]]
+goto = [3207, 9394, 0]
+
+[[step]]
+use = [590, 12, 6411, 3207, 9395]
+message = "The path is lit, now claim the key..."
+
+[[step]]
+goto = [3248, 9363, 0]
+
+[[step]]
+scenery = [6420, 3248, 9364, 1]
+message = "You open the chest and take a key."
+
+[[step]]
+goto = [3304, 9375, 0]
+
+[[step]]
+scenery = [6451, 3305, 9375, 1]
+message = "You unlock the gate and enter the room."
+
+[[step]]
+attack = 1977
+
+[[step]]
+goto = [2836, 3741, 0]
+npc = 1932
+
+[[step]]
+useon = [1897, 11]
+expect = "Hey there little troll..."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "(sniff)"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "-sniff-"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why so sad, little troll?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It was the bad man!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Bad man...?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He said it was because they stole his"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "My mommy always told me stealing is"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then he did some wavey hand thing and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "A diamond you say? Listen, I think I"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "-sniff- I don't think they really"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I give you my promise mister that if"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do we have a deal?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Absolutely. Don't worry kid, I'll get"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [5043, 2838, 3739, 1]
+message = "You squeeze through the large icy bars of the gate."
+
+[[step]]
+scenery = [6440, 2868, 3718, 1]
+reach = [2874, 3720, 0]
+
+[[step]]
+goto = [2857, 3758, 0]
+
+[[step]]
+attack = 1913
+
+[[step]]
+wait = "Well, that must have been the 'bad man'"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2837, 3805, 0]
+
+[[step]]
+scenery = [6455, 2837, 3804, 1]
+reach = [2838, 3803, 1]
+
+[[step]]
+scenery = [6461, 2853, 3808, 1]
+reach = [2852, 3810, 2]
+
+[[step]]
+goto = [2827, 3809, 2]
+
+[[step]]
+attack = 1943
+expect = "Oh thank you! It was really cold in"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+attack = 1945
+expect = "Phew! Am I glad to be out of that big"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I thought we were done for! Why"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "He must have been trying to protect his"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You mean that diamond I found the other"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "And how did you know we had that"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Your son told me. That's why I rescued"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ooohhhhh, my poor baby! He must have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, but he certainly inherited his"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "If he'd told this fleshy that he had"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Wait... what? That stupid little troll"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Don't you talk about my baby like that!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now, now dear, all's well that ends"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Let's get out of this terrible place"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Mommy! Daddy! You're free!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That's right son, and it's all thanks"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "It has been nothing but trouble for us,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That's right son, it's your favorite"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "RAW MACKEREL! YUMMY!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here ya go mister! Thanks for getting"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Don't worry about it, just as long as I"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3169, 2968, 0]
+
+[[step]]
+scenery = [6448, 3169, 2967, 1]
+message = "Inside the chest, hidden under some rags, you find a Gilded Cross."
+
+[[step]]
+goto = [2536, 3427, 0]
+npc = 1972
+
+[[step]]
+press = "talk"
+expect = "Have you retrieved my gilded cross for"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes I have!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent, excellent. Here, take this"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "And you will be able to find the"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+click = [4657, 4, 2]
+holds = [[4627, 1], [4670, 1], [4672, 1], [4671, 1], [590, 1], [385, 1], [385, 1], [385, 1], [385, 1], [385, 1]]
+
+[[step]]
+goto = [2547, 3422, 0]
+
+[[step]]
+scenery = [6560, 2547, 3421, 1]
+reach = [2630, 5072, 0]
+
+[[step]]
+goto = [2739, 5090, 0]
+
+[[step]]
+attack = 1974
+becomes = 1975
+
+[[step]]
+attack = 1975
+
+[[step]]
+take = [4673]
+
+[[step]]
+use = [4670, 1, 6482, 3220, 2909]
+message = "The diamond is absorbed into the pillar."
+
+[[step]]
+use = [4672, 2, 6485, 3244, 2909]
+message = "The diamond is absorbed into the pillar."
+
+[[step]]
+use = [4671, 3, 6488, 3244, 2885]
+message = "The diamond is absorbed into the pillar."
+
+[[step]]
+use = [4673, 4, 6491, 3220, 2885]
+message = "The force preventing access to the Pyramid has now vanished."
+
+[[step]]
+stage = 10
+
+[[step]]
+goto = [3233, 2901, 0]
+
+[[step]]
+scenery = [6545, 3233, 2899, 1]
+reach = [3233, 2898, 0]
+
+[[step]]
+scenery = [6497, 3233, 2897, 1]
+reach = [2913, 4954, 3]
+
+[[step]]
+scenery = [6498, 2909, 4964, 1]
+reach = [2846, 4964, 2]
+
+[[step]]
+scenery = [6499, 2846, 4973, 1]
+reach = [2782, 4972, 1]
+
+[[step]]
+scenery = [6500, 2784, 4941, 1]
+reach = [3233, 9293, 0]
+
+[[step]]
+npc = 1970
+goto = [3233, 9312, 0]
+
+[[step]]
+press = "talk"
+expect = "I knew they could not trap me here for"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well done, soldier, tell me, how goes"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Battle?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You do not know of the battle?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "More time must have passed than I had"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Tell me, what news of great Paddewwa?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Uh..."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "My lord... What has become of you? I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "My thanks to you brave warrior for your"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If the shining cities no longer stand,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How long have I been trapped here?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Warrior, for your efforts in freeing"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I bestow upon you the ancient magicks,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "They will replace the knowledge you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I trust that we shall meet again"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Now, I must leave you, for there must"
+chatbox = 244
+
+[[step]]
+press = "next"
+reward = ["3 Quest Points", "20,000 Magic XP", "Ancient Magicks"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 11
+
+[[step]]
+close = true
+
+[[step]]
+scenery = [6552, 3232, 9311, 1]
+message = "You feel a strange drain upon your memory..."

@@ -1,5 +1,5 @@
 # Azzanadra in the pyramid's tomb (AzzanadraDialogue, docs/desert-treasure.md): freed (stage 10: the
-# quest's finish and the ancient spellbook) and after (100).
+# quest's finish and the ancient spellbook); at 100 the dialogue has no stage and opens nothing.
 
 [[target]]
 npc = 1970
@@ -8,10 +8,3 @@ label = "stage 10"
 skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
 quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 10]]
 reach = ["I bestow upon you the ancient magicks"]
-
-[[target]]
-npc = 1970
-at = [3233, 9315, 0]
-label = "stage 100"
-skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
-quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 100]]

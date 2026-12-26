@@ -25,7 +25,7 @@ at = [3180, 3042, 0]
 label = "stage 1"
 skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
 quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 1]]
-reach = ["I kind of didn't go and speak to him yet..."]
+reach = ["Okay, I'll do that then."]
 
 [[target]]
 npc = 1918

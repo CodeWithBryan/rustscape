@@ -1164,8 +1164,10 @@ end, until the cutscene and PlagueCityListeners are ported),
 `ported/edmond_dialogue.rs`, docs/plague-city.md;
 Desert Treasure's mystical mirrors' look-into (`DesertTreasureListeners`'
 `*MirrorLookCutscene`s: the cutscenes are not ported; the listener answers the
-refusal and nothing moves), `world/live/desert_treasure.rs`,
-docs/desert-treasure.md;
+refusal and nothing moves), `world/live/desert_treasure.rs`, and the
+Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
+the dialogue closes, the translation stays held; "Don't read book" goes on),
+`ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

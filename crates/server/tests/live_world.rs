@@ -25551,8 +25551,8 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 known(step, &["take"], &what);
                 let v = step["take"].as_array();
                 assert!(
-                    v.is_some_and(|g| g.len() == 3 && g.iter().all(|v| v.is_integer())),
-                    "{}: {what}: take is [item, x, y]",
+                    v.is_some_and(|g| [1, 3].contains(&g.len()) && g.iter().all(|v| v.is_integer())),
+                    "{}: {what}: take is [item, x, y], or [item] where the client sees it",
                     path.display()
                 );
             }
@@ -25862,21 +25862,37 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             .map(|(_, _, value)| *value)
     };
     // The quest's tab config at a stage: the scenario's `configs` row for a
-    // class that overrides getConfig, else Quest.getConfig's base body.
+    // class that overrides getConfig (or, for a varbit config, a class whose
+    // updateVarps sets the varbit by stage: [stage, varbit, value]), else
+    // Quest.getConfig's base body. A varbit is read from its varp's bits
+    // (the cache's definition).
     let overrides: Vec<Vec<i32>> = stacks("configs");
-    let config = |stage: i32| -> (i32, i32) {
+    let varbit_config = row.configs.len() >= 5;
+    let config = |stage: i32| -> (Option<(i32, i32, i32)>, i32, i32) {
         if !overrides.is_empty() {
             let row = overrides
                 .iter()
                 .find(|c| c[0] == stage)
                 .unwrap_or_else(|| panic!("{name}: no `configs` row for stage {stage}"));
-            return (row[1], row[2]);
+            if varbit_config {
+                let def = cache_varbit(row[1]);
+                return (Some(def), def.0, row[2]);
+            }
+            return (None, row[1], row[2]);
         }
         let c = rs09_server::world::player_tabs::quests::base_config(row.configs, stage)
             .unwrap_or_else(|e| panic!("{name}: the config of stage {stage}: {e:?}"));
-        assert_eq!(c.len(), 2, "{name}: a varbit config is not checked yet");
-        (c[0], c[1])
+        if c.len() == 3 {
+            let def = cache_varbit(c[1]);
+            return (Some(def), def.0, c[2]);
+        }
+        (None, c[0], c[1])
     };
+    let config_shown =
+        move |c: &Client, (varbit, varp, value): (Option<(i32, i32, i32)>, i32, i32)| match varbit {
+            Some(def) => client_varbit(c, def) == Some(value),
+            None => last_varp(c, varp) == Some(value),
+        };
     let (mut final_stage, mut final_points) = (None, 0);
     let steps = spec["step"].as_array().unwrap();
     for (i, step) in steps.iter().enumerate() {
@@ -26018,11 +26034,9 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
         } else if let Some(stage) = step.get("stage") {
             // Up to 20 seconds: a stage set as a cutscene ends (its fades).
             let stage = int(stage);
-            let (varp, value) = config(stage);
-            one.until_pinging(Duration::from_secs(20), &what, |c| {
-                last_varp(c, varp) == Some(value)
-            })
-            .await;
+            let shown = config(stage);
+            one.until_pinging(Duration::from_secs(20), &what, |c| config_shown(c, shown))
+                .await;
             final_stage = Some(stage);
         } else if let Some(points) = step.get("points") {
             let points = int(points);
@@ -26120,7 +26134,30 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             }
         } else if let Some(take_at) = step.get("take").and_then(|v| v.as_array()) {
             // Take on a ground item (walked to), waited for in the inventory.
-            let a: Vec<i32> = take_at.iter().map(int).collect();
+            let mut a: Vec<i32> = take_at.iter().map(int).collect();
+            // `[id]` alone: the item where the client sees it (an NPC's drop
+            // where it died).
+            if a.len() == 1 {
+                let id = a[0];
+                let find = move |c: &Client| {
+                    let base = c.base?;
+                    c.ground.piles().find_map(|(tile, pile)| {
+                        [
+                            Some(&pile.primary),
+                            pile.secondary.as_ref(),
+                            pile.tertiary.as_ref(),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .any(|r| r.get().id == id)
+                        .then_some([base[0] + tile.x, base[1] + tile.y])
+                    })
+                };
+                one.until_pinging(Duration::from_secs(20), &what, |c| find(c).is_some())
+                    .await;
+                let [x, y] = find(&one).unwrap();
+                a = vec![id, x, y];
+            }
             one.send(take(a[0], a[1], a[2])).await;
             one.until_pinging(Duration::from_secs(20), &what, |c| {
                 c.containers
@@ -26515,14 +26552,12 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
     }
     tokio::time::sleep(Duration::from_secs(2)).await;
     let mut again = enter(address, &character).await;
-    let (varp, value) = config(final_stage);
+    let shown = config(final_stage);
     again
         .until(
             Duration::from_secs(5),
             "the quest state after the login",
-            |c| {
-                last_varp(c, POINTS_VARP) == Some(final_points) && last_varp(c, varp) == Some(value)
-            },
+            |c| last_varp(c, POINTS_VARP) == Some(final_points) && config_shown(c, shown),
         )
         .await;
     again.writer.close(1000, "logout").await.unwrap();

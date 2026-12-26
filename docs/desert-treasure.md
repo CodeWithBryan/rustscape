@@ -83,6 +83,8 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
 
 - The mystical mirrors' look-into cutscenes (`*MirrorLookCutscene`): `content::refused`, listed in
   docs/live-world.md's dead ends.
+- The Archaeologist's "Read book" at stage 3 (`BookInterface.openBook(player, FANCY_BOOK_3_49,
+  TranslationBook::display)`): the translation book is not ported; the dead-end rule closes the dialogue.
 
 ## Not ported
 
@@ -92,12 +94,23 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
   500-tick revert, its queued second line and attack speed.
 - The ice blocks' one-tick queued dialogue (the live binding opens it at once).
 - `PyramidArea` (its mummies `MummyNPC`, scarabs `ScarabNPC`, the trapdoor), `ComicalTrippingIceArea`,
-  `ShadowDungeonWarning`, `IceTrollBehavior`, `TranslationBook`'s pages (the book interface opens through the
-  existing `BookInterface`).
+  `ShadowDungeonWarning`, `IceTrollBehavior`, `TranslationBook` (refused above).
 
 ## The live scenario
 
-`crates/server/tests/live_quests/desert_treasure.toml`: see its header for what it walks and what it sets.
+`crates/server/tests/live_quests/desert_treasure.toml` plays the quest from the Archaeologist's first line to the
+ancient altar with real actions: every dialogue (the steps follow the explorer's recorded screens), Eblis's
+hand-ins, the pots, the four torches, the chest and gate, the cake, the ice gate, cave, ledge and upper gate, the
+ice blocks smashed, the secure chest, the ring, the hidden ladder, the four boss fights (Dessous, Fareed, Kamil,
+Damis in both forms) and their deaths' rewards, the obelisks, the pyramid's door and ladders, Azzanadra's finish
+and the altar's swap back. Two states come from the save: the six prerequisite quests complete, and the shadow
+sub-stage 2 that the secure chest's lockpicking leaves (three rolls of `getSkillSuccessChance(52, 128, 99)`, 50.4 %
+each: about one success in eight, not walkable deterministically).
+`desert_treasure_lockpick.toml` walks Rasolo's first meeting (shadow sub-stage 1) and the lockpick's first lock
+attempt on the chest.
+The runner gained, for these: a varbit tab config (DesertTreasure's `[440, 358, 0, 1, 15]`, by `configs` rows of
+`[stage, varbit, value]`), `useon` waiting for a game message, `attack` waiting for the dialogue a hit opens, and
+`take = [id]` (the drop where the client sees it).
 
 ## Rules for changes
 
