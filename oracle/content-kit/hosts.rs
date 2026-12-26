@@ -2188,6 +2188,18 @@ impl content::desert::azzanadra_dialogue::Host for Model {
     }
 }
 
+impl content::desert::malak_dialogue::Host for Model {
+    /// The port's ImpactHandler stand-in (oracle/malak-dialogue/stand-ins):
+    /// `manualHit(player, amount, NORMAL)` recorded "manualHit" (the hit
+    /// player, the source, the hit, the type), never run.
+    fn malak_manual_hit(&mut self, _: &NodeHandle, amount: i32) -> Result<()> {
+        self.emit(
+            "manualHit",
+            vec![json!(0), json!(0), json!(amount), json!("NORMAL")],
+        )
+    }
+}
+
 impl content::desert::archaeologist_dialogue::Host for Model {
     /// The kit's BookInterface (stand-ins/content/global/handlers/iface/
     /// BookInterface.kt): `openBook(player, 49, TranslationBook::display)`
