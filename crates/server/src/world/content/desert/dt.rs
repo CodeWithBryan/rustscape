@@ -61,6 +61,20 @@ pub fn set_sub_stage<H: content::Host>(
     host.api_set_attribute(p, attribute, Attr::Int(value))
 }
 
+/// ContentAPI `getAttribute(player, key, default)` with a Boolean default.
+pub fn attr_bool<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    key: &str,
+    default: bool,
+) -> Result<bool> {
+    match host.api_get_attribute(p, key, Some(Attr::Bool(default)))? {
+        Some(Attr::Bool(v)) => Ok(v),
+        Some(_) => Err(d::Error::Cast),
+        None => Err(d::Error::Null),
+    }
+}
+
 /// `DesertTreasure.completedAllSubstages(player)`: blood, smoke, ice, then
 /// shadow, each at 100 (`&&` stops at the first that is not).
 pub fn completed_all_substages<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<bool> {
