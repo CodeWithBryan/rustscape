@@ -970,6 +970,7 @@ mod quest_kit {
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
+    const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1045,6 +1046,9 @@ mod quest_kit {
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
+                    Some(DESERT_TREASURE) => Arc::new(
+                        rs09_server::world::content::desert::desert_treasure::DesertTreasure::default(),
+                    ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1271,6 +1275,18 @@ mod quest_kit {
                 Some(_) => Err(Error::Cast),
             }
         }
+        /// The kit's ContentAPI `getAttribute` (recorded "ContentAPI.getAttribute").
+        fn api_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            let node = self.node();
+            let fallback = Some(super::Attr::Int(default));
+            match content::Services::api_get_attribute(self.m, &node, key, fallback)
+                .map_err(lift)?
+            {
+                None => Ok(default),
+                Some(super::Attr::Int(n)) => Ok(n),
+                Some(_) => Err(Error::Cast),
+            }
+        }
         fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
             let node = self.node();
             match content::Services::attribute(self.m, &node, key).map_err(lift)? {
@@ -1443,6 +1459,11 @@ mod quest_kit {
             let node = self.node();
             let bank = super::Container::Bank;
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
+        fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            content::Services::api_in_equipment(self.m, &node, id, amount).map_err(lift)
         }
         /// The kit Player's `getEquipment().contains(id, amount)`.
         fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
@@ -2151,6 +2172,16 @@ impl content::rellekka::manni_dialogue::Host for Model {
         _: bool,
     ) -> Result<()> {
         self.emit("submitPulse", vec![json!(1)])
+    }
+}
+
+impl content::desert::archaeologist_dialogue::Host for Model {
+    /// The kit's BookInterface (stand-ins/content/global/handlers/iface/
+    /// BookInterface.kt): `openBook(player, 49, TranslationBook::display)`
+    /// recorded as "BookInterface.openBook" (the player, the component),
+    /// never run.
+    fn open_translation_book(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("BookInterface.openBook", vec![json!(0), json!(49)])
     }
 }
 

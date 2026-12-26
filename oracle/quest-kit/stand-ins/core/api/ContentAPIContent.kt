@@ -1,6 +1,7 @@
 // The quest kit's copy of the content kit's ContentAPIContent.kt (oracle/content-kit/stand-ins/core/api/): its text
 // unchanged but for inInventory and getVarp, which this overlay's ContentAPI.kt defines instead (Java quest content
-// reaches them through ContentAPIKt). Keep it in step with the kit's file.
+// reaches them through ContentAPIKt), and for hasLevelStat (original text, over the overlay Skills' recorded
+// getStaticLevel: Desert Treasure's requirement check). Keep it in step with the kit's file.
 // ContentAPI members the ported content calls beyond the dialogue-dsl adapter (oracle/dialogue-dsl/Adapters.kt's
 // core/api/ContentAPI.kt), inserted from the pinned ContentAPI.kt at generation time: isQuestComplete and
 // sendGraphics. Top-level functions of package core.api, as in the original; their callees are stand-ins.
@@ -12,6 +13,8 @@ import core.game.world.map.Location
 import core.game.world.update.flag.context.Graphics
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun isQuestComplete(player: Player, quest: Quests): Boolean { */
+
+/* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun hasLevelStat(player: Player, skill: Int, level: Int): Boolean { */
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun <G> sendGraphics(gfx: G, location: Location) { */
 

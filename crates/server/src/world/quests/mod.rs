@@ -506,6 +506,10 @@ pub trait Host {
     /// `player.getAttribute(key, default)` with an Integer default (`Cast`
     /// for another stored type).
     fn attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32>;
+    /// ContentAPI `getAttribute(player, key, default)` with an Integer
+    /// default (`entity.getAttribute(key, default)`; `Cast` for another
+    /// stored type): Desert Treasure's sub-stages and counters.
+    fn api_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32>;
     /// `player.getAttribute(key, default)` with a String default (`Cast`
     /// for another stored type).
     fn attribute_string(&mut self, player: Player, key: &str, default: &str) -> Result<String>;
@@ -599,6 +603,10 @@ pub trait Host {
     fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `inEquipment(player, id, amount)` (DesertTreasure's
+    /// `updateVarps`): `amountInEquipment(player, id) >= amount`, the item
+    /// worn in its own equipment slot.
+    fn api_in_equipment(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getSavedData().getQuestData().getDragonSlayerAttribute(name)`.
     fn dragon_slayer_attribute(&mut self, player: Player, name: &str) -> Result<bool>;
     /// `player.hook(event, hook)`: one of the quest classes' event hooks.

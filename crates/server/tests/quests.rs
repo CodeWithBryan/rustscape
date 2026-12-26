@@ -8,6 +8,7 @@ use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
+use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
@@ -306,6 +307,10 @@ impl Host for World {
             Some(v) => v.as_i64().map(|n| n as i32).ok_or(Error::Cast),
         }
     }
+    /// The quests oracle's ContentAPI adapter reads `player.getAttribute`.
+    fn api_attribute_int(&mut self, p: Player, key: &str, default: i32) -> Result<i32> {
+        self.attribute_int(p, key, default)
+    }
     fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
         self.emit(json!(["attribute", key, default]))?;
         match self.acting()["attributes"].get(key) {
@@ -447,6 +452,13 @@ impl Host for World {
         self.queued = Some(script);
         Ok(())
     }
+    fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["in_equipment", id, amount]))?;
+        let held = self.acting()["equipment"]
+            .get(id.to_string())
+            .map_or(0, int);
+        Ok(held >= amount)
+    }
     fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["equipment_contains", id, amount]))?;
         let held = self.acting()["equipment"]
@@ -520,6 +532,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "fremennik" {
         return Arc::new(FremennikTrials::default());
+    }
+    if spec["kind"] == "desert" {
+        return Arc::new(DesertTreasure::default());
     }
     if spec["kind"] == "plague" {
         return Arc::new(PlagueCity::default());
@@ -667,6 +682,7 @@ fn run(w: &mut World, op: &Json) -> Result<Json> {
         )?),
         "draw_reward" => json!(quest::draw_reward(w, me, &text("text"), int(&op["line"]))?),
         "set_stage" => json!(object().set_stage(w, me, int(&op["stage"]))?),
+        "reset" => json!(object().reset(w, me)?),
         "get_config" => json!(object().get_config(w, me, int(&op["stage"]))?.unwrap()),
         "is_started" => json!(quest::is_started(w, object().definition(), me)?),
         "is_completed" => json!(quest::is_completed(w, object().definition(), me)?),
@@ -774,7 +790,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 29819);
+    assert_eq!(provenance["caseCount"], 34592);
 }
 
 #[test]

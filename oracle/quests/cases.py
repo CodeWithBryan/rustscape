@@ -41,6 +41,10 @@ def fremennik(when='before'):
     return dict(kind='fremennik', quest='THE_FREMENNIK_TRIALS', when=when)
 
 
+def desert(when='before'):
+    return dict(kind='desert', quest='DESERT_TREASURE', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -89,14 +93,14 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop',
-                 'hook', 'unhook']
+                 'hook', 'unhook', 'in_equipment']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
               'for_button', 'for_index', 'has_completed_all', 'is_complete', 'has_started', 'stage_of', 'repo_get_stage', 'get_quest',
               'run_queued', 'login', 'points', 'evaluate', 'api_points', 'api_stage', 'api_set_stage', 'api_in_progress', 'api_started', 'api_complete',
               'api_get_quest', 'api_start', 'api_finish', 'api_has_req', 'api_has_quest_req', 'api_require', 'show_requirements',
-              'command', 'login']
+              'command', 'login', 'reset']
 
 
 def op(name, **fields):
@@ -580,7 +584,59 @@ def fremennik_cases():
     yield case([fremennik('scan'), DORIC], [op('get_quest', quest='THE_FREMENNIK_TRIALS')]), None
 
 
+def desert_cases():
+    # DesertTreasure (the unchanged class): the journal before it starts (the four levels met or not, the six quests
+    # registered and complete or not, or unregistered), at every stage (its blocks read the repository's stage, not
+    # the argument) with the diamonds' sub-stages at each of their steps, all four at 100, the finish (the staff's
+    # model, the reward lines, the Magic experience) and its reward screen's close, reset, setStage (the base body,
+    # then updateVarps), updateVarps with the ring worn, the obelisks and the troll kill count, and the config.
+    D = 45
+    DT = 'DESERT_TREASURE'
+    PRE = [quest('THE_DIG_SITE', 47, 46, 2, [131, 0, 1, 9]), quest('THE_TOURIST_TRAP', 123, 122, 2, [197, 0, 1, 30]),
+           quest('TEMPLE_OF_IKOV', 121, 120, 1, [26, 0, 1, 80]), priest(),
+           quest('WATERFALL_QUEST', 65, 64, 1, [65, 0, 1, 10]), quest('TROLL_STRONGHOLD', 128, 127, 1, [317, 0, 1, 50])]
+    DONE = [(47, 100), (123, 100), (121, 100), (99, 100), (65, 100), (128, 100)]
+    LEVELS = {18: 10, 11: 50, 6: 50, 17: 53}
+    j = lambda stage: op('draw_journal', quest=DT, stage=stage)
+    A = lambda name: '/save:quest:deserttreasure-' + name
+    yield case([desert(), DORIC], [j(0)], [player(stages=[(D, 0)])]), 0
+    yield case([desert()] + PRE, [j(0)], [player(stages=[(D, 0)] + DONE, levels=LEVELS)]), 0
+    yield case([desert()] + PRE, [j(0)], [player(stages=[(D, 0), (47, 100), (123, 99), (65, 100)],
+                                                 levels={18: 9, 11: 50, 6: 49, 17: 99})]), None
+    for stage in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99, 100, 101]:
+        yield case([desert(), DORIC], [j(stage)], [player(stages=[(D, stage)])]), 0 if stage in (1, 9, 100) else None
+    yield case([desert(), DORIC], [j(100)], [player(stages=[(D, 5)])]), None
+    subs = [('bloodstage', [1, 2, 3, 100, 4]), ('smokestage', [1, 100, 2]), ('icestage', [1, 2, 3, 100, 4]),
+            ('shadowstage', [1, 2, 3, 100, 5])]
+    for name, values in subs:
+        for v in values:
+            yield case([desert(), DORIC], [j(9)], [player(stages=[(D, 9)], attributes={A(name): v})]), \
+                0 if v in (2, 3) else None
+    every = {A('bloodstage'): 100, A('smokestage'): 100, A('icestage'): 100, A('shadowstage'): 100}
+    for stage in [9, 10, 11, 100]:
+        yield case([desert(), DORIC], [j(stage)], [player(stages=[(D, stage)], attributes=every)]), 0 if stage == 9 else None
+    yield case([desert(), DORIC], [j(9)], [player(stages=[(D, 9)], attributes=dict(every, **{A('shadowstage'): 3}))]), None
+    yield case([desert(), DORIC], [j(8)], [player(stages=[(D, 8)], attributes=every)]), None
+    finish = [op('finish', quest=DT), op('close_reward'), j(100)]
+    yield case([desert(), DORIC], finish, [player(stages=[(D, 10)], points=20)]), 0
+    yield case([desert(), DORIC], [op('finish', quest=DT), op('finish', quest=DT)], [player(stages=[(D, 10)])]), None
+    full = {A('iciclecount'): 4, A('blooddiamondinserted'): 1, A('smokediamondinserted'): 1, A('icediamondinserted'): 0,
+            A('shadowdiamondinserted'): 2, A('icestage'): 6, A('bloodstage'): 3}
+    for stage in [0, 1, 7, 8, 9, 10, 11, 100]:
+        yield case([desert(), DORIC], [op('set_stage', quest=DT, stage=stage)],
+                   [player(stages=[(D, 0)], attributes=full if stage in (9, 100) else None,
+                           equipment={4657: 1} if stage == 9 else None)]), 0 if stage in (1, 9) else None
+    yield case([desert(), DORIC], [op('set_stage', quest=DT, stage=4), op('set_stage', quest=DT, stage=2)],
+               [player(stages=[(D, 0)], attributes={A('icestage'): 5})]), None
+    yield case([desert(), DORIC], [op('start', quest=DT), j(10), op('get_config', quest=DT, stage=0),
+                                   op('get_config', quest=DT, stage=9), op('get_config', quest=DT, stage=100),
+                                   op('to_string', quest=DT)]), 0
+    yield case([desert(), DORIC], [op('sync_tab')], [player(stages=[(D, 9)], attributes=full, equipment={4657: 1})]), 0
+    yield case([desert('scan'), DORIC], [op('get_quest', quest=DT)]), None
+    yield case([desert(), DORIC], [op('reset', quest=DT)], [player(stages=[(D, 9)], attributes=full)]), 0
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, desert_cases]:
         yield from group()

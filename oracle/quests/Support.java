@@ -11,6 +11,7 @@ import content.region.misthalin.varrock.quest.dragonslayer.DragonSlayer;
 import core.game.content.quest.fremtrials.FremennikTrials;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
+import content.region.desert.quest.deserttreasure.DesertTreasure;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import core.api.ContentAPIKt;
@@ -154,6 +155,7 @@ public class Support {
         if ("priest".equals(kind)) return new PriestInPeril();
         if ("lost".equals(kind)) return new LostCity();
         if ("plague".equals(kind)) return new PlagueCity();
+        if ("desert".equals(kind)) return new DesertTreasure();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));
@@ -255,6 +257,7 @@ public class Support {
             case "limit_scrolling": quest(op).limitScrolling(player, n(op.get("line")), Boolean.TRUE.equals(op.get("top"))); return null;
             case "draw_reward": quest(op).drawReward(player, (String) op.get("text"), n(op.get("line"))); return null;
             case "set_stage": quest(op).setStage(player, n(op.get("stage"))); return null;
+            case "reset": quest(op).reset(player); return null;
             case "get_config": return ints(quest(op).getConfig(player, n(op.get("stage"))));
             case "is_started": return quest(op).isStarted(player);
             case "is_completed": return quest(op).isCompleted(player);

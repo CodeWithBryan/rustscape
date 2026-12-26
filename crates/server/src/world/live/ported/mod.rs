@@ -22,6 +22,7 @@ mod elnock_inquisitor_dialogue;
 mod manni_dialogue;
 mod peer_the_seer_dialogue;
 pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
+mod archaeologist_dialogue;
 mod asyff_dialogue;
 pub mod blast_furnace_foreman_dialogue;
 mod bravek_dialogue;
