@@ -628,7 +628,7 @@ press = "end"
 expect = "The Draugen is nearby"
 chatbox = 210
 seek = [3696, 1, 1]
-spots = [[2625, 3608, 0], [2602, 3628, 0], [2668, 3714, 0], [2711, 3602, 0], [2664, 3592, 0]]
+spots = [[2624, 3609, 0], [2602, 3628, 0], [2668, 3714, 0], [2711, 3602, 0], [2664, 3592, 0]]
 
 [[step]]
 attack = 1279
@@ -2225,7 +2225,7 @@ chatbox = 242
 press = "end"
 
 [[step]]
-journal = ["So far I have gotten"]
+journal = ["So far I have gotten 7 votes."]
 
 # Chieftain Brundt: seven votes (six earned here and the save's one, standing in for Peer's, which the original cannot give); the finish
 
@@ -2259,6 +2259,9 @@ reward = ["3 Quest points, 2.8k XP in:", "Woodcutting"]
 
 [[step]]
 close = true
+
+[[step]]
+press = "end"
 
 [[step]]
 stage = 100

@@ -272,11 +272,12 @@ never registered. The scenario's save carries `fremtrials:votes` = 1 in its plac
   the chain's thirteen requests from the sailor to Askeladden, the promise bought, each item traded back to the
   sailor's flower) and Thorvald's (his trial, Peer's trial accepted and his spell banking everything carried, the
   ladder, a step off the landing, Koschei's four forms beaten: the vote, the count and the Fremennik blade); the
-  journal shows its vote count;
+  journal shows seven votes;
   Brundt's finish (the reward screen, stage 100 and 3 quest points). KoscheiSession makes Koschei a tile east of
   the player when KoscheiPulse's counter reaches 20; from the landing (2671, 10099) that is the lower ladder's tile,
   where he cannot be reached ("I can't reach that.", in the original too), so the scenario walks to (2670, 10098)
-  first. Its dialogue steps were
+  first. The Draugen likewise appears a tile east of the player: at the talisman's first spot (2625, 3608) that is
+  inside the oak at (2626, 3607), so the scenario tries the talisman there from (2624, 3609). Its dialogue steps were
   generated from the explorer's live paths of the chain's targets (the live line wrap). Its runner steps `seek` (an
   item option tried at each spot), `attack` with `becomes` (an NPC that transforms) and the scenario's
   `attributes` are in tests/live_quests/README.md.
