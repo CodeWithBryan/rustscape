@@ -25752,22 +25752,22 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
     let skills: Vec<Vec<i32>> = stacks("skills");
     // `attributes`: saved attributes ({ key = true } or { key = 1 }), as an
     // explorer target's.
-    let attributes: Vec<Value> = spec
-        .get("attributes")
-        .and_then(|v| v.as_table())
-        .map_or(Vec::new(), |t| {
-            t.iter()
-                .map(|(key, v)| match v {
-                    toml::Value::Boolean(b) => {
-                        serde_json::json!({"key": key, "type": "bool", "value": b})
-                    }
-                    toml::Value::Integer(n) => {
-                        serde_json::json!({"key": key, "type": "int", "value": n.to_string()})
-                    }
-                    _ => panic!("{name}: attribute {key:?} is a bool or an int"),
-                })
-                .collect()
-        });
+    let attributes: Vec<Value> =
+        spec.get("attributes")
+            .and_then(|v| v.as_table())
+            .map_or(Vec::new(), |t| {
+                t.iter()
+                    .map(|(key, v)| match v {
+                        toml::Value::Boolean(b) => {
+                            serde_json::json!({"key": key, "type": "bool", "value": b})
+                        }
+                        toml::Value::Integer(n) => {
+                            serde_json::json!({"key": key, "type": "int", "value": n.to_string()})
+                        }
+                        _ => panic!("{name}: attribute {key:?} is a bool or an int"),
+                    })
+                    .collect()
+            });
     let edit = move |save: &mut Value| {
         if !attributes.is_empty() {
             let list = save
@@ -25775,7 +25775,9 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 .unwrap()
                 .entry("attributes")
                 .or_insert_with(|| Value::Array(vec![]));
-            list.as_array_mut().unwrap().extend(attributes.iter().cloned());
+            list.as_array_mut()
+                .unwrap()
+                .extend(attributes.iter().cloned());
         }
         // [skill, level, experience]: the static and dynamic level (and the
         // lifepoints of Hitpoints) and the experience of a skill.
