@@ -228,6 +228,8 @@ public class Player extends core.game.node.entity.Entity {
     // The original body.
     /* ORIGINAL_HAS_ITEM */
     public core.game.node.entity.player.link.SavedData getSavedData() { return savedData; }
+    private final content.global.skill.summoning.familiar.FamiliarManager familiarManager = new content.global.skill.summoning.familiar.FamiliarManager();
+    public content.global.skill.summoning.familiar.FamiliarManager getFamiliarManager() { return familiarManager; }
     public void faceLocation(core.game.world.map.Location location) { throw new IllegalStateException("faceLocation is not modelled"); }
     @Override public String getName() { return name; }
     public String getUsername() { return name; }
@@ -412,6 +414,10 @@ fun stopExecuting(entity: Entity): Boolean {
     return true
 }
 
+// addItemOrBank (GertrudesCat's kitten beside a familiar) is recorded with the id and the amount.
+fun addItemOrBank(player: Player, id: Int, amount: Int = 1) {
+    oracle.Support.emit("add_item_or_bank", id, amount)
+}
 // addItemOrDrop (DeathPlateau's claws, PlagueCity's scroll) is recorded with the id and the amount.
 fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     oracle.Support.emit("add_item_or_drop", id, amount)
@@ -645,3 +651,29 @@ ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java']
     '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("DukeHoracioDialogue is not modelled"); }\n'
     '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("DukeHoracioDialogue is not modelled"); }\n'
     '}\n')
+
+
+# GertrudesCat (content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java): its kitten is RandomFunction's
+# random(1555, 1560), the original text over a recorded RANDOM.nextInt; the familiar manager's hasFamiliar is answered
+# from the case and summon is recorded.
+ADAPTERS['core/tools/RandomFunction.java'] = '''package core.tools;
+public class RandomFunction {
+    public static final class Generator {
+        public int nextInt(int bound) { oracle.Support.emit("random_next_int", bound); return oracle.Support.draw(); }
+    }
+    public static final Generator RANDOM = new Generator();
+    // The original bodies.
+    /* ORIGINAL_RANDOM_RANGE */
+    /* ORIGINAL_RANDOM_MAX */
+}
+'''
+
+ADAPTERS['content/global/skill/summoning/familiar/FamiliarManager.java'] = '''package content.global.skill.summoning.familiar;
+// player.getFamiliarManager().
+public class FamiliarManager {
+    public boolean hasFamiliar() { oracle.Support.emit("has_familiar"); return oracle.Support.familiar(); }
+    public void summon(core.game.node.item.Item item, boolean pet, boolean deleteItem) {
+        oracle.Support.emit("summon", item.getId(), pet, deleteItem);
+    }
+}
+'''

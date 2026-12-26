@@ -27,6 +27,10 @@ def deathplateau(when='before'):
     return dict(kind='deathplateau', quest='DEATH_PLATEAU', when=when)
 def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
+def gertrude(when='before'):
+    return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
+
+
 def prince(when='before'):
     return dict(kind='prince', quest='PRINCE_ALI_RESCUE', when=when)
 def dragon(when='before'):
@@ -88,7 +92,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'get_varp', 'skill_level', 'static_level', 'inventory_add', 'open_info_bars', 'close_chatbox',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
-                 'ds_attribute', 'add_item_or_drop',
+                 'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
                  'hook', 'unhook']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
@@ -580,7 +584,38 @@ def fremennik_cases():
     yield case([fremennik('scan'), DORIC], [op('get_quest', quest='THE_FREMENNIK_TRIALS')]), None
 
 
+def gertrude_cases():
+    # GertrudesCat (the unchanged class): the journal draws from the stage argument (switch (stage): 0, 10, 20, 30,
+    # 40 and 50 together, 60, 100, any other nothing past the base body); the finish draws the kitten
+    # (RandomFunction.random(1555, 1560): RANDOM.nextInt(5)), writes the six reward lines, the Cooking experience, the
+    # kitten's model, setStage(100) again (no change), then summons the kitten as a pet, or with a familiar out puts it
+    # in the inventory or bank (addItemOrBank), then adds the cake and the stew, each dropped where the player stands
+    # when the inventory is full.
+    G = 67
+    for stage, argument, sweep in [(0, 0, 0), (10, 10, 0), (20, 20, 0), (30, 30, 0), (40, 40, 0), (50, 50, None), (60, 60, 0),
+                                   (100, 100, 0), (5, 5, None), (55, 55, None), (99, 99, None), (100, 10, None), (20, 60, None)]:
+        yield case([gertrude(), DORIC], [op('draw_journal', quest='GERTRUDES_CAT', stage=argument)],
+                   [player(stages=[(G, stage)])]), sweep
+    for draw, familiar, room, sweep in [(0, False, None, 0), (4, False, None, None), (2, True, None, 0), (3, False, False, 0),
+                                        (1, True, False, None)]:
+        p = player(stages=[(G, 60)], points=3, room=room)
+        p['draw'] = draw
+        if familiar:
+            p['familiar'] = True
+        yield case([gertrude(), DORIC], [op('finish', quest='GERTRUDES_CAT'), op('close_reward'),
+                                         op('draw_journal', quest='GERTRUDES_CAT', stage=100)], [p]), sweep
+    yield case([gertrude(), DORIC], [op('finish', quest='GERTRUDES_CAT'), op('finish', quest='GERTRUDES_CAT')],
+               [player(stages=[(G, 60)])]), None
+    yield case([gertrude(), DORIC], [op('start', quest='GERTRUDES_CAT'), op('draw_journal', quest='GERTRUDES_CAT', stage=10),
+                                     op('set_stage', quest='GERTRUDES_CAT', stage=20), op('set_stage', quest='GERTRUDES_CAT', stage=10),
+                                     op('get_config', quest='GERTRUDES_CAT', stage=20), op('get_config', quest='GERTRUDES_CAT', stage=100),
+                                     op('to_string', quest='GERTRUDES_CAT')]), 0
+    yield case([gertrude(when='scan'), DORIC], [op('get_quest', quest='GERTRUDES_CAT'), op('draw_journal', quest='GERTRUDES_CAT', stage=30)]), None
+    yield case([gertrude(), DORIC], [op('has_requirements', quest='GERTRUDES_CAT'), op('is_started', quest='GERTRUDES_CAT')],
+               [player(stages=[(G, 40)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, gertrude_cases]:
         yield from group()
