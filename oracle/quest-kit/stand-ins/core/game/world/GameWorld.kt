@@ -1,6 +1,7 @@
 // The quest kit's GameWorld: the content kit's object (its settings read, recorded by caller as there) plus Pulser,
-// whose submit(pulse) is recorded as "submitPulse" with the pulse's delay. The pulse is kept for the case's pulse
-// action (oracle/content-kit/ops/pulse.java), which runs one pulse() as the Pulser would; no case runs it otherwise.
+// whose submit(pulse) is recorded as "submitPulse" with the pulse's delay, and GameWorld.submit(pulse), which is
+// Pulser.submit (as the original's). The pulse is kept for the case's pulse action (oracle/content-kit/ops/pulse.java),
+// which runs one pulse() as the Pulser would; no case runs it otherwise.
 package core.game.world
 import oracle.Rec
 object GameWorld {
@@ -16,6 +17,7 @@ object GameWorld {
             return oracle.Oracle.settings()
         }
     @JvmStatic val Pulser = PulseRunner()
+    @JvmStatic fun submit(pulse: core.game.system.task.Pulse) { Pulser.submit(pulse) }
 }
 // The pulses the Pulser was given in the current case world, in order (ops/pulse.java runs one by its index).
 object KitPulses {

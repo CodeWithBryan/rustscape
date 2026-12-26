@@ -82,6 +82,9 @@ public class Player extends core.game.node.entity.Entity {
  public boolean isStaff(){Rec.emit("isStaff",oid);return oracle.Oracle.worldFlag("staff");}
  /** Entity.lock(ticks): recorded as "lock" with the ticks. */
  public void lock(int ticks){Rec.emit("lock",oid,ticks);}
+ /** Entity.lock() and unlock(): compile-only (ManniDialogue's DrinkingPulse, never run here). */
+ public void lock(){throw new UnsupportedOperationException("Entity.lock()");}
+ public void unlock(){throw new UnsupportedOperationException("Entity.unlock()");}
  public void sendMessage(String s){Rec.emit("message",oid,Rec.units(s));}
  public void debug(String s){Rec.emit("debug",oid,Rec.units(s));}
  /** GameAttributes.setAttribute: a "/save:" key is stored without the prefix (and marked saved). */

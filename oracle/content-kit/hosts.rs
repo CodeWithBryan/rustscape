@@ -2141,6 +2141,19 @@ impl content::ardougne::bravek_dialogue::Host for Model {
     }
 }
 
+impl content::rellekka::manni_dialogue::Host for Model {
+    /// The quest kit's GameWorld.submit(pulse) (stand-ins/core/game/world/GameWorld.kt): "submitPulse" with the
+    /// pulse's delay (DrinkingPulse's no-argument Pulse: 1), never run.
+    fn manni_submit_drinking_pulse(
+        &mut self,
+        _: &NodeHandle,
+        _: Option<&usize>,
+        _: bool,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])
+    }
+}
+
 impl content::ardougne::edmond_dialogue::Host for Model {
     /// The kit's UndergroundCutscene (stand-ins/content/region/kandarin/
     /// ardougne/quest/plaguecity/UndergroundCutscene.kt): `start()` recorded

@@ -1,0 +1,228 @@
+# The Fremennik Trials' councillors (docs/fremennik-trials.md) in the live world, as far as they are
+# ported: a character who has taken up the trials (a stage-10 save) hears Sigli the Huntsman's trial
+# and accepts it (the hunter's talisman 3696 is added after his line), then Swensen the Navigator's
+# maze trial and accepts it ("fremtrials:swensen-accepted"). The trials' own actions (the draugen hunt,
+# the maze's ladder and portals) are TFTInteractionListeners and HunterTalismanListener, which are not
+# ported, so no vote is gained here; the explorer targets walk every councillor's vote from a save.
+quest = "THE_FREMENNIK_TRIALS"
+npc = 1281
+at = [2661, 3650, 0]
+character = "fremcouncil"
+stages = [["THE_FREMENNIK_TRIALS", 10]]
+holds = [[3696, 1]]
+
+[[step]]
+press = "talk"
+expect = "What do you want outerlander?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you a member of the council?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The Fremennik council of elders?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I was wondering if I could persuade"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You? ... well..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How can I prove my hunting skills"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Chickens? You think"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Cows then?"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No. The prey I have in mind"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Not... Giant Rats?!?!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I suspect you are mocking me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What's a Draugen?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What's a Draugen?"
+expect = "What's a Draugen? Some kind"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Hmmm.. No, the words"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The Draugen is an evil ghost"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It stalks the coastlines"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...Let me get this straight"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well outerlander, should you accept"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Well, I need every vote"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Not at all outerlander."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Every time he takes"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We do this with a special talisman"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I want you to track the Draugen"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Take care of the talisman"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2646, 3660, 0]
+npc = 1283
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I am trying to become a member"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "You wish to stop being"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "...but you must first pass"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What kind of test?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I serve our clan"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Should something happen to me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you are able to demonstrate"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, how would I go about"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, a simple task!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You wish to try my challenge?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "A maze? Is that all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I will warn you outerlander"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh really? Watch and learn..."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10

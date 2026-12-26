@@ -1149,8 +1149,15 @@ stage 806, after the close, the graphic and the 3-tick lock: the package is
 not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
 (`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`: those quests' content),
 `ported/rune_mysteries.rs` and `content/lumbridge/duke_horacio_dialogue.rs`,
-docs/rune-mysteries.md; Ned's (743) "I'd like to ask about my Achievement
-Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
+docs/rune-mysteries.md; Edmond's `UndergroundCutscene(player).start()` at
+Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
+live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
+end, until the cutscene and PlagueCityListeners are ported),
+`ported/edmond_dialogue.rs`, docs/plague-city.md; Manni's
+`GameWorld.submit(DrinkingPulse(...))` when The Fremennik Trials' drinking
+contest starts (the pulse is not ported: the dialogue ends, nothing is drunk
+and no vote is given), `ported/manni_dialogue.rs`, docs/fremennik-trials.md;
+Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and
 `handleTickActions` (his chatter), with neither combat swing handler bound

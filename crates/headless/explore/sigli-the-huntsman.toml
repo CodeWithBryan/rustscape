@@ -1,0 +1,51 @@
+# Sigli the Huntsman in Rellekka (SigliTheHuntsman, docs/fremennik-trials.md), a councillor of The
+# Fremennik Trials (quest index 64): his trial gives the hunter's talisman (3696) and
+# "fremtrials:sigli-accepted"; the charged talisman (3697) with "fremtrials:draugen-killed" is his vote
+# ("fremtrials:sigli-vote", "fremtrials:votes"); his link of Sigmund's trade chain is the tracking map
+# (3701) for the custom bowstring (3702).
+[[target]]
+npc = 1281
+label = "not started"
+reach = ["I do not speak to outerlanders."]
+
+[[target]]
+npc = 1281
+label = "the trial"
+quests = [[64, 10]]
+reach = ["Are you a member of the council?", "Forget it.", "No, I don't think I will.", "Take care of the talisman"]
+
+[[target]]
+npc = 1281
+label = "the vote"
+quests = [[64, 10]]
+inventory = [[0, 3697, 1]]
+attributes = { "fremtrials:draugen-killed" = true }
+gains = [[3697, -1]]
+
+[[target]]
+npc = 1281
+label = "the vote given"
+quests = [[64, 10]]
+attributes = { "fremtrials:sigli-vote" = true }
+reach = ["You have my vote!"]
+
+[[target]]
+npc = 1281
+label = "sigmund-steps 5"
+quests = [[64, 10]]
+attributes = { "sigmund-steps" = 5 }
+reach = ["So where would I get that?"]
+
+[[target]]
+npc = 1281
+label = "the bowstring"
+quests = [[64, 10]]
+inventory = [[0, 3702, 1]]
+gains = [[3702, -1], [3701, 1]]
+
+[[target]]
+npc = 1281
+label = "complete"
+quests = [[64, 100]]
+attributes = { "fremennikname" = "Dalkir" }
+reach = ["Hello again to you Dalkir."]

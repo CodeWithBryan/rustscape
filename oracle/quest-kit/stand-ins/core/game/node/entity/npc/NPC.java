@@ -49,6 +49,11 @@ public class NPC extends core.game.node.entity.Entity {
  static java.util.List<NPC> era;static java.util.Map<NPC,boolean[]> statics;
  boolean[] flags(){if(era!=oracle.Oracle.npcs){era=oracle.Oracle.npcs;statics=new java.util.IdentityHashMap<>();}return statics.computeIfAbsent(this,k->new boolean[2]);}
  public void init(){Rec.emit("npcInit",oid,rawId);}
+ // Compile-only members of ManniDialogue's DrinkingPulse (never run here: the pulse is recorded, not run).
+ public void lock(){throw new UnsupportedOperationException("Entity.lock()");}
+ public void unlock(){throw new UnsupportedOperationException("Entity.unlock()");}
+ public boolean isNeverWalks(){throw new UnsupportedOperationException("NPC.isNeverWalks");}
+ public void setNeverWalks(boolean neverWalks){throw new UnsupportedOperationException("NPC.setNeverWalks");}
  public void setWalks(boolean w){
   if(oid!=-1){Rec.emit("setWalks",oid,w);walks=w;return;}
   Rec.emit("npcSetWalks",oid,rawId,w);flags()[0]=w;}
