@@ -26288,14 +26288,29 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 c.npcs.actors.values().any(|n| n.type_id == id)
             })
             .await;
-            let from = one.texts.len();
-            let index = attack_nearest(&mut one, &[id], &what).await;
             // With `expect`, the dialogue a hit opens instead (an NPC that
-            // never dies, as Desert Treasure's ice blocks).
+            // never dies, as Desert Treasure's ice blocks, whose every hit
+            // stops both fighters): attacked again, up to twenty times,
+            // until a hit is enough.
             if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                let from = one.texts.len();
+                let shown = |c: &Client| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect));
+                for _ in 0..20 {
+                    attack_nearest(&mut one, &[id], &what).await;
+                    let mut ping = Instant::now();
+                    let end = Instant::now() + Duration::from_secs(6);
+                    while Instant::now() < end && !shown(&one) {
+                        one.pump_pinging(&mut ping, Duration::from_millis(200))
+                            .await;
+                    }
+                    if shown(&one) {
+                        break;
+                    }
+                }
                 step_dialogue(&mut one, &what, from, expect, int(&step["chatbox"])).await;
                 continue;
             }
+            let index = attack_nearest(&mut one, &[id], &what).await;
             let becomes = step.get("becomes").map(int);
             one.until_pinging(Duration::from_secs(180), &what, |c| match becomes {
                 Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),

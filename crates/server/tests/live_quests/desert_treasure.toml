@@ -6,7 +6,8 @@
 # Blood: Malak's deal (blood sub-stage 2), Ruantun's silver pot, the High Priest's blessing, Malak's blood, the
 # spices and garlic, the pot on the tomb: Dessous fought and killed (3), Malak's Diamond of Blood (100).
 # Smoke: the four standing torches lit, the burnt chest's warm key, the gate unlocked: Fareed fought and killed,
-# the Diamond of Smoke. Ice: the cake for the troll child (1, 2), the ice gate and the cave, Kamil met in the ice
+# the Diamond of Smoke. Ice: the cake for the troll child (1, 2), the ice gate, five ice trolls killed (the cave
+# entrance's ice falls away), the cave, Kamil met in the ice
 # area and killed (3), the ice ledge in spiked boots, both ice blocks smashed: the parents' chat, the fade back to
 # their son and the Diamond of Ice (100). Shadow: the secure chest's Gilded Cross for Rasolo (3, the ring of
 # visibility), the ring worn, the hidden ladder, Damis met in the shadow dungeon and killed in both forms, the
@@ -1201,6 +1202,21 @@ press = "end"
 [[step]]
 scenery = [5043, 2838, 3739, 1]
 message = "You squeeze through the large icy bars of the gate."
+
+[[step]]
+attack = 1936
+
+[[step]]
+attack = 1937
+
+[[step]]
+attack = 1938
+
+[[step]]
+attack = 1939
+
+[[step]]
+attack = 1940
 
 [[step]]
 scenery = [6440, 2868, 3718, 1]

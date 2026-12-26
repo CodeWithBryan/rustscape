@@ -77,6 +77,8 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
   Damis's second form 1975 at full lifepoints and its diamond drop; the second form's prayer drain of 5).
 - `FatherTrollBehavior`, `MotherTrollBehavior`: the killing blow refused (the block back at full lifepoints), the
   frozen varbits, both freed: the reunion varbit and the chat; one freed: its line.
+- `IceTrollBehavior` (1936 to 1942): from stage 9 the first five kills set the kill count and the cave entrance's
+  varbit 378 ("A chunk of ice falls away from the cave entrance...").
 - A logout clears the player's bosses and torch timers.
 
 ## Refused by name in the live world
@@ -94,14 +96,14 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
   500-tick revert, its queued second line and attack speed.
 - The ice blocks' one-tick queued dialogue (the live binding opens it at once).
 - `PyramidArea` (its mummies `MummyNPC`, scarabs `ScarabNPC`, the trapdoor), `ComicalTrippingIceArea`,
-  `ShadowDungeonWarning`, `IceTrollBehavior`, `TranslationBook` (refused above).
+  `ShadowDungeonWarning`, `TranslationBook` (refused above).
 
 ## The live scenario
 
 `crates/server/tests/live_quests/desert_treasure.toml` plays the quest from the Archaeologist's first line to the
 ancient altar with real actions: every dialogue (the steps follow the explorer's recorded screens), Eblis's
 hand-ins, the pots, the four torches, the chest and gate, the cake, the ice gate, cave, ledge and upper gate, the
-ice blocks smashed, the secure chest, the ring, the hidden ladder, the four boss fights (Dessous, Fareed, Kamil,
+ice blocks smashed, five ice trolls killed for the cave, the secure chest, the ring, the hidden ladder, the four boss fights (Dessous, Fareed, Kamil,
 Damis in both forms) and their deaths' rewards, the obelisks, the pyramid's door and ladders, Azzanadra's finish
 and the altar's swap back. Two states come from the save: the six prerequisite quests complete, and the shadow
 sub-stage 2 that the secure chest's lockpicking leaves (three rolls of `getSkillSuccessChance(52, 128, 99)`, 50.4 %

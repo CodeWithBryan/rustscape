@@ -1570,8 +1570,48 @@ impl nb::Behaviour<Live> for LiveBoss {
     }
 }
 
+/// `IceTrollBehavior`'s ids (`ICE_TROLL_1936` to `ICE_TROLL_1942`).
+pub const ICE_TROLLS: std::ops::RangeInclusive<i32> = 1936..=1942;
+
+/// IceTrollBehavior.
+pub struct IceTroll;
+impl nb::Behaviour<Live> for IceTroll {
+    fn on_death_finished(&self, h: &mut Live, _: &P, killer: &P) -> cs::Result<()> {
+        h.ice_troll_killed(killer).map_err(cerr)
+    }
+}
+
+impl Live {
+    /// IceTrollBehavior.onDeathFinished: from stage 9 the first five kills
+    /// each set the kill count and the cave entrance's varbit (378) to it.
+    fn ice_troll_killed(&mut self, killer: &P) -> d::Result<()> {
+        if !self.inner.is_player_node(killer.node()) || self.stage_of(killer)? < 9 {
+            return Ok(());
+        }
+        let kills = self.api_attribute_int_of(killer, q::ATTR_TROLL_KILL_COUNT, 0)?;
+        if kills < 5 {
+            self.api_set_attribute(
+                &killer.0,
+                q::ATTR_TROLL_KILL_COUNT,
+                content::Attr::Int(kills + 1),
+            )?;
+            let kills = self.api_attribute_int_of(killer, q::ATTR_TROLL_KILL_COUNT, 0)?;
+            self.set_varbit(&killer.0, q::VARBIT_CAVE_ENTRANCE, kills, false)?;
+            self.msg(
+                killer,
+                "A chunk of ice falls away from the cave entrance...",
+            )?;
+            self.inner.drain(killer);
+        }
+        Ok(())
+    }
+}
+
 /// The behaviour `NPCBehavior.forId` answers for these ids.
 pub fn behaviour_for(id: i32) -> Option<Arc<dyn nb::Behaviour<Live>>> {
+    if ICE_TROLLS.contains(&id) {
+        return Some(Arc::new(IceTroll));
+    }
     matches!(
         id,
         DESSOUS
