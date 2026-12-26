@@ -2565,6 +2565,26 @@ impl content::burthorpe::harold_dialogue::Host for Model {
     }
 }
 
+/// Reldo's AchievementDiary statics (his overlay's AchievementDiary): recorded
+/// with the type and level, answered from the case's flags.
+impl content::varrock::reldo_dialogue::Host for Model {
+    fn reldo_varrock_diary(
+        &mut self,
+        _: &NodeHandle,
+        call: content::varrock::reldo_dialogue::DiaryCall,
+    ) -> Result<bool> {
+        use content::varrock::reldo_dialogue::DiaryCall;
+        let (name, flag) = match call {
+            DiaryCall::CanClaim => ("diaryCanClaim", "diaryCanClaim"),
+            DiaryCall::CanReplace => ("diaryCanReplace", "diaryCanReplace"),
+            DiaryCall::FlagRewarded => ("diaryFlagRewarded", "diaryFlag"),
+            DiaryCall::GrantReplacement => ("diaryGrantReplacement", "diaryGrant"),
+        };
+        self.emit(name, vec![json!(0), json!("VARROCK"), json!(1)])?;
+        Ok(self.source[flag] == json!(true))
+    }
+}
+
 // content-scaffold: recording hosts
 
 /// The quest kit's RandomFunction (its nested Math), Container (isEmpty,

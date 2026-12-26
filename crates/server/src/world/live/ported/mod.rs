@@ -43,6 +43,7 @@ mod npc_options;
 pub mod priest_in_peril_option_plugin;
 mod priest_in_peril_use_listener;
 mod ranged_tutor_dialogue;
+mod reldo_dialogue;
 mod rune_mysteries;
 mod slayer_master_dialogue;
 mod tanners;
