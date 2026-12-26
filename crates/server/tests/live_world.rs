@@ -781,8 +781,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 ];
 /// The quest tab's entries the native login writes: the points varp, then
 /// a varp or varbit for each registered quest whose class does not override
-/// getConfig, and the ported overrides' (WolfWhistle's varp 1178).
-const QUEST_TAB_NATIVE: usize = 62;
+/// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
+/// varp 465).
+const QUEST_TAB_NATIVE: usize = 63;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 

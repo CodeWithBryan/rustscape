@@ -28,6 +28,7 @@ use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
+use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
@@ -48,7 +49,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 11] = [
+pub const PORTED: [(&str, MakeQuest); 12] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -69,6 +70,7 @@ pub const PORTED: [(&str, MakeQuest); 11] = [
     (fremennik_trials::CLASS, || {
         Arc::new(FremennikTrials::default())
     }),
+    (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

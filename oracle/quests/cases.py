@@ -37,6 +37,8 @@ def lost(when='before'):
     return dict(kind='lost', quest='LOST_CITY', when=when)
 def plague(when='before'):
     return dict(kind='plague', quest='PLAGUE_CITY', when=when)
+def tribe(when='before'):
+    return dict(kind='tribe', quest='THE_LOST_TRIBE', when=when)
 def fremennik(when='before'):
     return dict(kind='fremennik', quest='THE_FREMENNIK_TRIALS', when=when)
 
@@ -580,7 +582,39 @@ def fremennik_cases():
     yield case([fremennik('scan'), DORIC], [op('get_quest', quest='THE_FREMENNIK_TRIALS')]), None
 
 
+def tribe_cases():
+    # LostTribe (the unchanged class): the journal before it starts (the two quests complete or not, each skill level met,
+    # unmet and at the edge; Goblin Diplomacy unregistered) and at every stage band (struck once the next band is reached),
+    # the finish (the brooch's model, the reward lines, the Mining experience, the ring added or dropped, varp 465) and its
+    # reward screen's close, and getConfig at every band (the hole attribute read at 30 to 43 only).
+    T, R = 84, 27
+    GD = quest('GOBLIN_DIPLOMACY', 20, 19, 5, [])
+    j = lambda stage: op('draw_journal', quest='THE_LOST_TRIBE', stage=stage)
+    MINE, AGIL, THIEF = 14, 16, 17
+    for quests_, stages, levels, sweep in [
+            ([tribe(), DORIC], [], None, 0),
+            ([tribe(), RUNE, GD], [(R, 6), (20, 6)], {MINE: 17, AGIL: 13, THIEF: 13}, 0),
+            ([tribe(), RUNE, GD], [(R, 5), (20, 100)], {MINE: 16, AGIL: 12, THIEF: 12}, None),
+            ([tribe(), RUNE, GD], [(R, 1)], {MINE: 99, AGIL: 1, THIEF: 99}, None)]:
+        yield case(quests_, [j(0)], [player(stages=stages, dynamic=levels)]), sweep
+    for stage in [1, 9, 10, 19, 20, 29, 30, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 99, 100, 101, -1]:
+        yield case([tribe(), DORIC], [j(stage)], [player(stages=[(T, stage)])]), 0 if stage in (10, 50, 100) else None
+    for room, sweep in [(True, 0), (False, 0)]:
+        yield case([tribe(), DORIC], [op('finish', quest='THE_LOST_TRIBE'), op('close_reward'), j(100)],
+                   [player(stages=[(T, 50)], points=3, room=room)]), sweep
+    yield case([tribe(), DORIC], [op('finish', quest='THE_LOST_TRIBE'), op('finish', quest='THE_LOST_TRIBE')],
+               [player(stages=[(T, 50)])]), None
+    for hole in (None, True, False, 'yes'):
+        attributes = None if hole is None else {'tlt-hole-cleared': hole}
+        ops = [op('get_config', quest='THE_LOST_TRIBE', stage=s) for s in
+               (-1, 0, 1, 29, 30, 43, 44, 45, 46, 49, 50, 99, 100, 150)]
+        yield case([tribe(), DORIC], ops, [player(stages=[(T, 30)], attributes=attributes)]), 4 if hole is True else None
+    yield case([tribe(), DORIC], [op('start', quest='THE_LOST_TRIBE'), j(10), op('set_stage', quest='THE_LOST_TRIBE', stage=40),
+                                  op('sync_tab'), op('to_string', quest='THE_LOST_TRIBE')]), 0
+    yield case([tribe('scan'), DORIC], [op('get_quest', quest='THE_LOST_TRIBE')]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
-                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases]:
+                  rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases]:
         yield from group()
