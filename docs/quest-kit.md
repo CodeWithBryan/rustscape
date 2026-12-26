@@ -320,6 +320,17 @@ Pulser's: it is `Pulser.submit`), an overlay `Animator.java` (the kit's plus a c
 `isNeverWalks`/`setNeverWalks` on the NPC, for its `DrinkingPulse`, which is recorded and run by no case. These changed the provenance (only) of every
 corpus over the overlay; `fremennik_trials_councillors.toml` plays Sigli's and Swensen's trials from a stage-10 save.
 
+Gertrude's Cat (docs/gertrudes-cat.md) ports `GertrudeDialogue` (`gertrude-dialogue`, 1,198 cases),
+`ShilopDialogue` and `WiloughDialogue` (`shilop-dialogue`, 327, and `wilough-dialogue`, 310: one native body) and
+`GertrudesCatDialogue` (`gertrudes-cat-dialogue`, 475) over the overlay, with `GertrudesCat` in the quests corpus.
+The overlay Player gained `getFamiliarManager()` and `getPulseManager()`, answering the content kit's new
+`FamiliarManager` (`hasFamiliar`, `hasPet`, `getFamiliar` and `summon` recorded and answered from the case's
+`familiar` and `petItem`), `Familiar`, `Pet` (`getItemId`) and `PulseManager` (`run(pulse)` recorded "pulseRun" and
+the pulse kept) stand-ins; ContentAPI `freeSlots` moved from the overlay's ContentAPIContent.kt copy to its
+ContentAPI.kt, as `inInventory` and `getVarp` did, since Java content reaches it through ContentAPIKt. The kit gained
+a `pulse` action (one `pulse()` of a kept pulse, as the Pulser would run it), so Fluffs' Pick-up and Stroke pulses
+run tick by tick. These changed the provenance (only) of every corpus over the overlay.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
