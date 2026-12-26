@@ -11,3 +11,4 @@ pub mod desert_treasure;
 pub mod dt;
 pub mod eblis_collections_listeners;
 pub mod eblis_dialogue;
+pub mod eblis_mirrors_dialogue;
