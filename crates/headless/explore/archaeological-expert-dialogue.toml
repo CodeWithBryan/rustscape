@@ -1,0 +1,46 @@
+# Terry Balando at the Digsite's exam centre (ArchaeologicalExpertDialogue's Desert Treasure stages,
+# docs/desert-treasure.md): the etchings (stage 1, 2 after), the translation (2, 3 after), the translation lost and
+# kept (3) and the later stages (4).
+
+[[target]]
+npc = 619
+at = [3355, 3334, 0]
+label = "stage 1, the etchings"
+inventory = [[0, 4654, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 1]]
+gains = [[4654, -1]]
+
+[[target]]
+npc = 619
+at = [3355, 3334, 0]
+label = "stage 2"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 2]]
+gains = [[4655, 1]]
+
+[[target]]
+npc = 619
+at = [3355, 3334, 0]
+label = "stage 3, lost"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 3]]
+reach = ["I lost that translation you gave me..."]
+gains = [[4655, 1]]
+
+[[target]]
+npc = 619
+at = [3355, 3334, 0]
+label = "stage 3, kept"
+inventory = [[0, 4655, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 3]]
+reach = ["Was that translation any use to Asgarnia?"]
+
+[[target]]
+npc = 619
+at = [3355, 3334, 0]
+label = "stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 4]]
+reach = ["Was that translation any use to Asgarnia?"]

@@ -1,0 +1,5 @@
+# An ice troll on Trollheim's ice path (IceTrollDialogue, docs/desert-treasure.md).
+
+[[target]]
+npc = 1935
+at = [2841, 3739, 0]

@@ -1,0 +1,27 @@
+# Ruantun in the Draynor sewers (RuantunDialogue, docs/desert-treasure.md): before the diamonds (stage 8)
+# and after, without and with a silver bar (9: the silver pot).
+
+[[target]]
+npc = 1916
+at = [3112, 9691, 0]
+label = "stage 8"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 8]]
+reach = ["You ssshould not be down here..."]
+
+[[target]]
+npc = 1916
+at = [3112, 9691, 0]
+label = "stage 9"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+reach = ["It was from Malak in Canifis."]
+
+[[target]]
+npc = 1916
+at = [3112, 9691, 0]
+label = "stage 9, a silver bar"
+inventory = [[0, 2355, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+gains = [[2355, -1], [4658, 1]]

@@ -1,0 +1,68 @@
+# The troll child by Trollheim's ice gate (TrollChildDialogue, docs/desert-treasure.md): before the
+# diamonds (stage 8), crying (9, ice sub-stage 0), after the cake (1, 2 after), Kamil not yet dead (2, 3, 4) and the
+# Diamond of Ice (100, without and with it).
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 8"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 8]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 0 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 1"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 1 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 2"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 2 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 3"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 3 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 4 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 100"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 100 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+gains = [[4671, 1]]
+
+[[target]]
+npc = 1932
+at = [2836, 3741, 0]
+label = "stage 9, sub-stage 100, held"
+inventory = [[0, 4671, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 100 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]

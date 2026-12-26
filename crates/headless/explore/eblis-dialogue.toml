@@ -1,0 +1,59 @@
+# Eblis at the Bandit Camp (EblisDialogue, docs/desert-treasure.md): before the camp (stage 4), the
+# story and the ingredients (5, 6; 7 after), the ingredients still wanted and all given (7, 8 after) and the later
+# stages (8, 100).
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 4]]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 5"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 5]]
+reach = ["Yes, I will go get those for you."]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 6"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 6]]
+reach = ["Yes, I will go get those for you."]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 7, nothing given"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 7]]
+reach = ["12 magic logs"]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 7, all given"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-countmagiclogs" = 12, "quest:deserttreasure-countsteelbars" = 6, "quest:deserttreasure-countmoltenglass" = 6, "quest:deserttreasure-countbones" = 1, "quest:deserttreasure-countashes" = 1, "quest:deserttreasure-countcharocal" = 1, "quest:deserttreasure-countbloodrune" = 1 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 7]]
+reach = ["Those are all the ingredients I need"]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 8"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 8]]
+reach = ["I will use these ingredients to create a scrying glass"]
+
+[[target]]
+npc = 1923
+at = [3185, 2984, 0]
+label = "stage 100"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 100]]
+reach = ["Meet me again in the desert East of here."]

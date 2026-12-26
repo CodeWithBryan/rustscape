@@ -1,0 +1,5 @@
+# A bandit of the Bandit Camp (BanditDialogue, docs/desert-treasure.md): its random greeting.
+
+[[target]]
+npc = 1926
+at = [3179, 2968, 0]

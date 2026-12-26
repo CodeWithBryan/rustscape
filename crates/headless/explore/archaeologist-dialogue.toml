@@ -1,0 +1,69 @@
+# The Archaeologist (Asgarnia Smith) at the Bedabin Camp (ArchaeologistDialogue, docs/desert-treasure.md):
+# Desert Treasure's start without and with the requirements (stage 0, 1 after), the etchings not taken (1, 2), the
+# translation without and with it (3, 4 after), the partnership (4, 5 after) and the later stages (5, 6).
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 0, no requirements"
+skills = [[17, 1]]
+quests = [[45, 0]]
+reach = ["He seems to be lost in his own thoughts..."]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 0"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 0]]
+reach = ["His name's Terry Balando."]
+gains = [[4654, 1]]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 1"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 1]]
+reach = ["I kind of didn't go and speak to him yet..."]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 3, no translation"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 3]]
+reach = ["But I don't have it with me."]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 3, the translation"
+inventory = [[0, 4655, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 3]]
+gains = [[4655, -1]]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 4]]
+reach = ["Aw, go on then. Count me in."]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 5"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 5]]
+reach = ["head south to that bandit camp"]
+
+[[target]]
+npc = 1918
+at = [3180, 3042, 0]
+label = "stage 6"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 6]]
+reach = ["Diamonds are always promising!"]

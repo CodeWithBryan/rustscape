@@ -1,0 +1,33 @@
+# Eblis at the mirrors east of the Bandit Camp (EblisMirrorsDialogue, docs/desert-treasure.md): the
+# mirrors (stage 8, 9 after), the search (9) and the ancient staff without and with 80,000 coins (100).
+
+[[target]]
+npc = 1924
+at = [3213, 2957, 0]
+label = "stage 8"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 8]]
+reach = ["Make sure to come and speak to me when you have"]
+
+[[target]]
+npc = 1924
+at = [3213, 2957, 0]
+label = "stage 9"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1924
+at = [3213, 2957, 0]
+label = "stage 100"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 100]]
+
+[[target]]
+npc = 1924
+at = [3213, 2957, 0]
+label = "stage 100, 80,000 coins"
+inventory = [[0, 995, 80000]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 100]]
+gains = [[995, -80000], [4675, 1]]

@@ -1162,6 +1162,10 @@ Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
 live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
 end, until the cutscene and PlagueCityListeners are ported),
 `ported/edmond_dialogue.rs`, docs/plague-city.md;
+Desert Treasure's mystical mirrors' look-into (`DesertTreasureListeners`'
+`*MirrorLookCutscene`s: the cutscenes are not ported; the listener answers the
+refusal and nothing moves), `world/live/desert_treasure.rs`,
+docs/desert-treasure.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

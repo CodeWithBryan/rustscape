@@ -1,0 +1,18 @@
+# The troll father in his ice block (FatherTrollDialogue, docs/desert-treasure.md): frozen (ice
+# sub-stage 3), the father freed alone and both freed (the reunion's chat, sub-stage 4 after).
+
+[[target]]
+npc = 1943
+at = [2825, 3809, 2]
+label = "stage 9, sub-stage 3"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 3 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+
+[[target]]
+npc = 1943
+at = [2825, 3809, 2]
+label = "stage 9, sub-stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-icestage" = 4 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]

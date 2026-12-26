@@ -1,0 +1,21 @@
+# The High Priest of Entrana (HighPriestEntranaDialogue, docs/desert-treasure.md): without a silver
+# pot and with one (blessed).
+
+[[target]]
+npc = 216
+at = [2851, 3349, 0]
+label = "no pot"
+
+[[target]]
+npc = 216
+at = [2851, 3349, 0]
+label = "the silver pot"
+inventory = [[0, 4658, 1]]
+gains = [[4658, -1], [4659, 1]]
+
+[[target]]
+npc = 216
+at = [2851, 3349, 0]
+label = "the pot of blood with spice and garlic"
+inventory = [[0, 4666, 1]]
+gains = [[4666, -1], [4667, 1]]

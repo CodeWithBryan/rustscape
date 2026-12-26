@@ -62,6 +62,7 @@ combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: wa
                              # (`expect`, `chatbox`) or the stacks it `holds`: at least one
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
+                             # or, with `message` instead, a game message containing it
 chatbox = 210
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
@@ -71,7 +72,9 @@ resend = true                # `resend`, clicked again every 3 s (a minute at mo
 attack = 655                 # Attack on the nearest NPC of the type (waited for in view up
                              # to 30 s), until it is hit; waits (three minutes at most) for
                              # it to leave view: its death; with `becomes = <type>`, for it
-                             # to turn into that type instead (an NPC that transforms)
+                             # to turn into that type instead (an NPC that transforms); with
+                             # `expect` and `chatbox`, for the dialogue a hit opens (an NPC
+                             # that never dies)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message

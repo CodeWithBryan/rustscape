@@ -25600,7 +25600,13 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["attack"] => {
-                known(step, &["attack", "becomes"], &what);
+                known(step, &["attack", "becomes", "expect", "chatbox"], &what);
+                assert!(
+                    step.contains_key("expect") == step.contains_key("chatbox")
+                        && !(step.contains_key("expect") && step.contains_key("becomes")),
+                    "{}: {what}: an attack's `expect` goes with its `chatbox`, not with `becomes`",
+                    path.display()
+                );
                 assert!(
                     step["attack"].is_integer()
                         && step.get("becomes").is_none_or(|v| v.is_integer()),
@@ -25658,7 +25664,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["useon"] => {
-                known(step, &["useon", "expect", "chatbox"], &what);
+                known(step, &["useon", "expect", "chatbox", "message"], &what);
                 let v = step["useon"].as_array();
                 assert!(
                     v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
@@ -25666,8 +25672,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    step.contains_key("expect") && step.contains_key("chatbox"),
-                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) it waits for",
+                    (step.contains_key("expect") && step.contains_key("chatbox"))
+                        != step.contains_key("message"),
+                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) or the game `message` it waits for",
                     path.display()
                 );
             }
@@ -26244,7 +26251,14 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 c.npcs.actors.values().any(|n| n.type_id == id)
             })
             .await;
+            let from = one.texts.len();
             let index = attack_nearest(&mut one, &[id], &what).await;
+            // With `expect`, the dialogue a hit opens instead (an NPC that
+            // never dies, as Desert Treasure's ice blocks).
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                step_dialogue(&mut one, &what, from, expect, int(&step["chatbox"])).await;
+                continue;
+            }
             let becomes = step.get("becomes").map(int);
             one.until_pinging(Duration::from_secs(180), &what, |c| match becomes {
                 Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),
@@ -26297,6 +26311,20 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // the dialogue it opens.
             let a: Vec<i32> = useon.iter().map(int).collect();
             let (item, slot) = (a[0], a[1]);
+            // With `message`, the game message it sends instead.
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                let said = one.messages.len();
+                let message = message.to_owned();
+                npc_action_until(
+                    &mut one,
+                    &what,
+                    |_| Some(npc),
+                    move |index| use_with_npc(item, slot, index),
+                    |c| c.messages[said..].iter().any(|(_, m)| m.contains(&message)),
+                )
+                .await;
+                continue;
+            }
             let expect = step["expect"].as_str().unwrap().to_owned();
             let from = one.texts.len();
             npc_action_until(

@@ -1,0 +1,82 @@
+# Malak in Canifis's inn (MalakDialogue, docs/desert-treasure.md): before the diamonds (stage 8), the
+# first meeting and the deal (9, blood sub-stage 0, 1 and 2 after), the pot filled (sub-stage 2 with the blessed pot),
+# Dessous dead (3: the Diamond of Blood) and after (100 with and without it; stage 10).
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 8"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 8]]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+reach = ["Agree to this arrangement?"]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 1"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 1 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+reach = ["Agree to this arrangement?"]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 2"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 2 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+reach = ["I notice Dessous still lives."]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 2, the blessed pot"
+inventory = [[0, 4659, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 2 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+gains = [[4659, -1], [4661, 1]]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 3"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 3 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+gains = [[4670, 1]]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 100"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 100 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+gains = [[4670, 1]]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 9, sub-stage 100, held"
+inventory = [[0, 4670, 1]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-bloodstage" = 100 }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 9]]
+reach = ["Be lucky I have let you live, meat."]
+
+[[target]]
+npc = 1920
+at = [3497, 3477, 0]
+label = "stage 10"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 10]]
+reach = ["Be lucky I have let you live, meat."]
