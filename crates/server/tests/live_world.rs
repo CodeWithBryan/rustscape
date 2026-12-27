@@ -25943,7 +25943,15 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 continue;
             }
             if press == "end" {
-                let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+                // The chatbox's last line: not the music list's, quest list's
+                // or weight's resent text (a track unlocked during a fight,
+                // as the ice path's Frostbite).
+                let last = one
+                    .texts
+                    .iter()
+                    .rev()
+                    .find(|(_, at, _)| ![187, 274, 667].contains(&(at >> 16)))
+                    .map_or(0, |(_, p, _)| *p);
                 let (frames, texts) = (one.frames.len(), one.texts.len());
                 one.send(continue_option(last >> 16, 5)).await;
                 one.pump(Duration::from_secs(2)).await;
