@@ -1000,7 +1000,7 @@ combine = [4665, 1, 4668, 10]
 message = "You add some crushed garlic to the pot."
 
 [[step]]
-goto = [3570, 3402, 0]
+goto = [3570, 3404, 0]
 
 [[step]]
 use = [4667, 1, 6437, 3568, 3401]
