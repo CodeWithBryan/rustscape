@@ -718,7 +718,7 @@ press = "end"
 [[step]]
 useon = [565, 7]
 expect = "that blood rune"
-chatbox = 241
+chatbox = 242
 
 [[step]]
 press = "end"
