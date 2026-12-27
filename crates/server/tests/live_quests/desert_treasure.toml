@@ -1253,8 +1253,24 @@ reach = [2852, 3810, 2]
 [[step]]
 goto = [2827, 3809, 2]
 
+# The ice blocks (FatherTrollBehavior, MotherTrollBehavior): the freeing hit's
+# dialogue is queued on the block, and a one-hit freeing kills the block (its
+# estimated hit is the old lifepoints plus one), whose death clears that
+# script, as in the original; so each block is hit until its varbit says
+# freed, then the freed troll is talked to.
 [[step]]
 attack = 1943
+varbit = [380, 1]
+
+[[step]]
+pause = 2
+
+[[step]]
+goto = [2827, 3809, 2]
+npc = 1943
+
+[[step]]
+press = "talk"
 expect = "Oh thank you! It was really cold in"
 chatbox = 243
 
@@ -1263,6 +1279,17 @@ press = "end"
 
 [[step]]
 attack = 1945
+varbit = [381, 1]
+
+[[step]]
+pause = 2
+
+[[step]]
+goto = [2827, 3809, 2]
+npc = 1945
+
+[[step]]
+press = "talk"
 expect = "Phew! Am I glad to be out of that big"
 chatbox = 242
 

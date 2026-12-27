@@ -25616,11 +25616,30 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["attack"] => {
-                known(step, &["attack", "becomes", "expect", "chatbox"], &what);
+                known(
+                    step,
+                    &["attack", "becomes", "expect", "chatbox", "varbit"],
+                    &what,
+                );
                 assert!(
                     step.contains_key("expect") == step.contains_key("chatbox")
-                        && !(step.contains_key("expect") && step.contains_key("becomes")),
-                    "{}: {what}: an attack's `expect` goes with its `chatbox`, not with `becomes`",
+                        && [
+                            step.contains_key("expect"),
+                            step.contains_key("becomes"),
+                            step.contains_key("varbit"),
+                        ]
+                        .iter()
+                        .filter(|b| **b)
+                        .count()
+                            <= 1,
+                    "{}: {what}: an attack's `expect` goes with its `chatbox`, not with `becomes` or `varbit`",
+                    path.display()
+                );
+                assert!(
+                    step.get("varbit").is_none_or(|v| v
+                        .as_array()
+                        .is_some_and(|a| a.len() == 2 && a.iter().all(|v| v.is_integer()))),
+                    "{}: {what}: an attack's `varbit` is [varbit, value]",
                     path.display()
                 );
                 assert!(
@@ -25680,7 +25699,11 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["useon"] => {
-                known(step, &["useon", "expect", "chatbox", "message", "holds"], &what);
+                known(
+                    step,
+                    &["useon", "expect", "chatbox", "message", "holds"],
+                    &what,
+                );
                 let v = step["useon"].as_array();
                 assert!(
                     v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
@@ -26323,6 +26346,28 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // never dies, as Desert Treasure's ice blocks, whose every hit
             // stops both fighters): attacked again, up to twenty times,
             // until a hit is enough.
+            // With `varbit`, until the player's varbit has the value instead
+            // (an NPC whose dialogue a hit may not bring: Desert Treasure's
+            // ice blocks, whose one-hit freeing kills the block and with its
+            // death the dialogue it queued).
+            if let Some(v) = step.get("varbit").and_then(|v| v.as_array()) {
+                let (varbit, value) = (cache_varbit(int(&v[0])), int(&v[1]));
+                let done = |c: &Client| client_varbit(c, varbit) == Some(value);
+                for _ in 0..20 {
+                    attack_nearest(&mut one, &[id], &what).await;
+                    let mut ping = Instant::now();
+                    let end = Instant::now() + Duration::from_secs(6);
+                    while Instant::now() < end && !done(&one) {
+                        one.pump_pinging(&mut ping, Duration::from_millis(200))
+                            .await;
+                    }
+                    if done(&one) {
+                        break;
+                    }
+                }
+                assert!(done(&one), "{what}: varbit {v:?} never set");
+                continue;
+            }
             if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
                 let from = one.texts.len();
                 let shown = |c: &Client| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect));

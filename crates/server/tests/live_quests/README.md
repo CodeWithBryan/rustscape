@@ -77,7 +77,9 @@ attack = 655                 # Attack on the nearest NPC of the type (waited for
                              # it to leave view: its death; with `becomes = <type>`, for it
                              # to turn into that type instead (an NPC that transforms); with
                              # `expect` and `chatbox`, for the dialogue a hit opens (an NPC
-                             # that never dies)
+                             # that never dies); with `varbit = [id, value]`, attacked again
+                             # until the player's varbit has the value (each attack waits for
+                             # a hit; Desert Treasure's ice blocks)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message
