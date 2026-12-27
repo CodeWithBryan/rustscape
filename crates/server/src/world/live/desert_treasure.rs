@@ -82,6 +82,14 @@ impl Live {
         delay: i32,
         strength: Strength,
     ) -> d::Result<()> {
+        if script.on_npc() {
+            let at = self.inner.ticks;
+            self.content
+                .desert_treasure
+                .npc_scripts
+                .push((p.clone(), at, delay, strength, script));
+            return Ok(());
+        }
         let body = super::scripts::Queued::DesertTreasure(script);
         let function = Function::new(FunctionKind::Void, LABEL, body);
         self.script_call(
@@ -148,6 +156,9 @@ impl Live {
 
     /// [`Script::IceBlockFreed`]'s body.
     fn ice_block_freed(&mut self, attacker: &P, father: bool, chat: bool) -> d::Result<()> {
+        if !self.inner.players.contains_key(&attacker.node()) {
+            return Ok(());
+        }
         if chat {
             let file = File::new(ft::Chat);
             return api::open_dialogue(self, &attacker.0, &Dialogue::File(file), &[]);
@@ -249,6 +260,11 @@ pub struct DtWorld {
     /// The standing torches' timers: (player, the tick it runs at, the
     /// torch's index in [`TORCHES`]).
     pub torches: Vec<(P, i32, usize)>,
+    /// The NPC scripts a behaviour queued during a player's tick (the
+    /// canonical state is the script host's then): (the NPC, the tick it
+    /// was asked for, delay, strength, the script), handed to the NPC's
+    /// queue as the next tick starts with that tick (`ScriptCall::QueueFrom`).
+    pub npc_scripts: Vec<(P, i32, i32, Strength, Script)>,
 }
 
 pub const DESSOUS: i32 = 1914;
@@ -1071,6 +1087,19 @@ impl Live {
     /// The burnt-out torches (StandingTorchTimer.run) due this tick.
     pub fn desert_treasure_tick(&mut self) {
         let now = self.inner.ticks;
+        let pending = std::mem::take(&mut self.content.desert_treasure.npc_scripts);
+        for (npc, at, delay, strength, script) in pending {
+            if !self.inner.node_active(npc.node()) {
+                continue;
+            }
+            let body = super::scripts::Queued::DesertTreasure(script);
+            let function = Function::new(FunctionKind::Void, LABEL, body);
+            let call = super::scripts::ScriptCall::QueueFrom(at, function, delay, strength, false);
+            if let Err(e) = self.script_call(&npc, call) {
+                self.inner
+                    .log_line(format!("Desert Treasure NPC queueScript: {e:?}"));
+            }
+        }
         let due: Vec<(P, usize)> = self
             .content
             .desert_treasure
@@ -1100,6 +1129,9 @@ impl Live {
             .desert_treasure
             .torches
             .retain(|(p, _, _)| p.node() != node);
+        self.content.desert_treasure.npc_scripts.retain(
+            |(_, _, _, _, s)| !matches!(s, Script::IceBlockFreed(a, ..) if a.node() == node),
+        );
         let gone: Vec<P> = self
             .content
             .desert_treasure
