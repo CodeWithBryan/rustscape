@@ -20,6 +20,10 @@ configs = [[9, 358, 10]]
 [[step]]
 stage = 9
 
+# The six prerequisite quests' points (2 + 2 + 1 + 1 + 1 + 1).
+[[step]]
+points = 8
+
 [[step]]
 press = "talk"
 expect = "Greetings friend."

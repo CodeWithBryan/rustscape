@@ -1406,7 +1406,7 @@ the client-side player and NPC update decoders):
   MusicPlayer.play's track name with the " (62)" debug mode adds are now
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
-  counter); `reinitVarps`' 102 native varps are all among the original's
+  counter); `reinitVarps`' 105 native varps are all among the original's
   116 except two a skipped quest override changes (The Golem's 437, and 442, which
   Haunted Mine's skipped updateVarps sets after Desert Treasure's native one); nothing
   else follows. The weapon tab (24 entries), the
