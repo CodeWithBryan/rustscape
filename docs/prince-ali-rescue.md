@@ -46,8 +46,6 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   corpora `hassan-dialogue`, `leela-dialogue` and `joe-guard-dialogue` (`cargo xtask <corpus>-oracle --check`), and
   `cargo test -p rs09-server --test all -- suite::prince_ali_rescue:: suite::quests:: suite::content_dialogues::
   suite::content_registry:: suite::sorceress_garden::`. Preserve the 1,663 `prince-ali-rescue` cases (11,755
-  operations), the 14,430 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
-=======
   operations), the 32,172 `quests` cases, and the 369, 725 and 291 cases of the three dialogue corpora.
 - The live binding runs live_world's `prince_ali_rescue` and `prince_ali_rescue_jail` quest scenarios
   (`RS09_LIVE_SCENARIOS=prince_ali_rescue,prince_ali_rescue_jail`) and the `doors` scenario (`tollone`: the gate's Open asks the border guard).
