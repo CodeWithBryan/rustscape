@@ -25497,7 +25497,8 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 known(
                     step,
                     &[
-                        "scenery", "message", "reach", "sees", "adds", "holds", "expect", "chatbox",
+                        "scenery", "message", "reach", "sees", "adds", "holds", "expect",
+                        "chatbox", "tries", "npc",
                     ],
                     &what,
                 );
@@ -25518,6 +25519,16 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                         .iter()
                         .any(|k| step.contains_key(*k)),
                     "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds`, `holds` or an `expect`",
+                    path.display()
+                );
+                assert!(
+                    !step.contains_key("tries")
+                        || (step.contains_key("expect")
+                            && step
+                                .get("tries")
+                                .and_then(|v| v.as_integer())
+                                .is_some_and(|n| n > 0)),
+                    "{}: {what}: `tries` (a positive count) goes with an `expect`",
                     path.display()
                 );
             }
@@ -25686,7 +25697,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["useon"] => {
-                known(step, &["useon", "expect", "chatbox"], &what);
+                known(step, &["useon", "expect", "chatbox", "holds"], &what);
                 let v = step["useon"].as_array();
                 assert!(
                     v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
@@ -25694,8 +25705,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    step.contains_key("expect") && step.contains_key("chatbox"),
-                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) it waits for",
+                    (step.contains_key("expect") && step.contains_key("chatbox"))
+                        != step.contains_key("holds"),
+                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`) or the stacks (`holds`) it waits for",
                     path.display()
                 );
             }
@@ -26389,6 +26401,34 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // the dialogue it opens.
             let a: Vec<i32> = useon.iter().map(int).collect();
             let (item, slot) = (a[0], a[1]);
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                // No dialogue: the inventory's stacks after the use.
+                let mut expected: Vec<(i32, i32)> = holds
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                let held = move |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held == expected
+                };
+                npc_action_until(
+                    &mut one,
+                    &what,
+                    |_| Some(npc),
+                    move |index| use_with_npc(item, slot, index),
+                    held,
+                )
+                .await;
+                continue;
+            }
             let expect = step["expect"].as_str().unwrap().to_owned();
             let from = one.texts.len();
             npc_action_until(
@@ -26445,6 +26485,35 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let texts = one.texts.len();
             let locs = one.loc_changes.len();
             one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+            if let Some(tries) = step.get("tries").map(int) {
+                // An option whose answer is drawn at random (a crate's
+                // search): made again, after each game message it answers,
+                // until the dialogue `expect` comes, at most `tries` times.
+                let expect = step["expect"].as_str().unwrap();
+                let mut said = from;
+                for attempt in 1..=tries {
+                    one.until_pinging(Duration::from_secs(30), &what, |c| {
+                        c.messages.len() > said
+                            || c.texts[texts..].iter().any(|(_, _, t)| t.contains(expect))
+                    })
+                    .await;
+                    if one.texts[texts..]
+                        .iter()
+                        .any(|(_, _, t)| t.contains(expect))
+                    {
+                        break;
+                    }
+                    assert!(
+                        attempt < tries,
+                        "{what}: {expect:?} not after {tries} tries"
+                    );
+                    // The rest of the tick's messages, then the option again.
+                    one.pump_pinging(&mut Instant::now(), Duration::from_millis(1200))
+                        .await;
+                    said = one.messages.len();
+                    one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+                }
+            }
             if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
                 step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
             }
@@ -26494,6 +26563,20 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 };
                 one.until(Duration::from_secs(5), &what, |c| held(c) == expected)
                     .await;
+            }
+            if let Some(id) = step.get("npc").map(int) {
+                // The NPC type the next dialogue steps talk to (a ladder's
+                // other plane), waited for in view.
+                let find = move |c: &Client| {
+                    c.npcs
+                        .actors
+                        .iter()
+                        .find(|(_, n)| n.type_id == id)
+                        .map(|(i, _)| *i as i32)
+                };
+                one.until_pinging(Duration::from_secs(15), &what, |c| find(c).is_some())
+                    .await;
+                npc = find(&one).unwrap();
             }
         } else if let Some(goto) = step.get("goto").and_then(|v| v.as_array()) {
             let to: Vec<i32> = goto.iter().map(int).collect();

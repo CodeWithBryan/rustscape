@@ -60,6 +60,7 @@ UNCHANGED = [
     'content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt',
     'content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt',
     'content/region/misthalin/dorgeshuun/quest/thelosttribe/LostTribe.kt',
+    'content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -84,13 +85,13 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials and LostTribe on JDK 11 with Kotlin 1.8.20 and the '
-    'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel and Player.hasItem; the ContentAPI functions getQuestPoints, '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe and GertrudesCat on JDK 11 with Kotlin 1.8.20 and the '
+    'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
     'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute and removeAttributes; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
     'Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
-    'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook\'s class; DragonSlayer\'s hooks and LostCity\'s DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank\'s contains (DragonSlayer, Player.hasItem) and the equipment\'s (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity\'s and the GameAttributes object\'s; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, Repository.getPlayerByName and '
+    'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook\'s class; DragonSlayer\'s hooks and LostCity\'s DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank\'s contains (DragonSlayer, Player.hasItem) and the equipment\'s (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity\'s and the GameAttributes object\'s; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, FamiliarManager hasFamiliar (from the case) and summon, ContentAPI addItemOrBank (GertrudesCat), Repository.getPlayerByName and '
     'the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish\'s `new Random()` is '
     'redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random '
     'event (1, 2, ... per case); the source is unchanged. The 67 registered quest classes\' '
@@ -117,6 +118,7 @@ def markers():
     script = read('core/game/interaction/Script.kt')
     container = read('core/game/container/Container.java')
     player = read('core/game/node/entity/player/Player.java')
+    random = read('core/tools/RandomFunction.java')
     return {
         'ORIGINAL_CONTAINS_ITEM': c.method(container, 'public boolean containsItem(Item item)').replace('(Item item)', '(core.game.node.item.Item item)'),
         'ORIGINAL_HAS_LEVEL': c.method(skills, 'public boolean hasLevel(int skillId, int i)'),
@@ -127,6 +129,8 @@ def markers():
         'ORIGINAL_CONTENT_API': '\n\n'.join(c.method(api, s) for s in API),
         'ORIGINAL_SCAN_QUEST': c.method(scanner, 'PluginType.QUEST ->'),
         'ORIGINAL_QUEUE_STRENGTH': c.method(script, 'enum class QueueStrength {'),
+        'ORIGINAL_RANDOM_RANGE': c.method(random, 'public static final int random(int a, int b)'),
+        'ORIGINAL_RANDOM_MAX': c.method(random, 'public static final int random(int maxValue)'),
     }
 
 

@@ -1169,6 +1169,10 @@ original dead end kept as it is: the Lumbridge cellar's tunnel mouth (walls
 6901 and 6906 at 3220 and 3221, 9618) clips walking whatever varbit 532 shows,
 and the hole's "Squeeze-through" (6905) has no handler, so the `lost_tribe`
 scenario teleports past it;
+Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
+inventory, the kitten with a familiar out; `GroundItemManager.create` of the
+cake or the stew: the quest host holds neither the bank's definitions nor the
+ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

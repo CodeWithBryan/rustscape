@@ -1,6 +1,6 @@
 // The quest kit's copy of the content kit's ContentAPIContent.kt (oracle/content-kit/stand-ins/core/api/): its text
-// unchanged but for inInventory and getVarp, which this overlay's ContentAPI.kt defines instead (Java quest content
-// reaches them through ContentAPIKt). Keep it in step with the kit's file.
+// unchanged but for inInventory, getVarp and freeSlots, which this overlay's ContentAPI.kt defines instead (Java quest
+// content reaches them through ContentAPIKt). Keep it in step with the kit's file.
 // ContentAPI members the ported content calls beyond the dialogue-dsl adapter (oracle/dialogue-dsl/Adapters.kt's
 // core/api/ContentAPI.kt), inserted from the pinned ContentAPI.kt at generation time: isQuestComplete and
 // sendGraphics. Top-level functions of package core.api, as in the original; their callees are stand-ins.
@@ -116,11 +116,6 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
 fun amountInEquipment(player: Player, id: Int): Int {
     oracle.Rec.emit("ContentAPI.amountInEquipment", player.oid, id)
     return worn(id)
-}
-
-fun freeSlots(player: Player): Int {
-    oracle.Rec.emit("ContentAPI.freeSlots", player.oid)
-    return player.inventory.free()
 }
 
 fun hasSpaceFor(player: Player, item: core.game.node.item.Item): Boolean {

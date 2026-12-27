@@ -146,6 +146,10 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | The Lost Tribe: the goblin generals (`GDiplomacyCutscene.GoblinGeneralDialogue`, not Goblin Diplomacy's branches) | `world/content/goblinvillage/goblin_general_dialogue.rs` | [lost-tribe.md](lost-tribe.md) | `goblin-general-dialogue` | 434 | `suite::content_dialogues::goblinvillage::goblin_general_dialogue` |
 | The Lost Tribe: Mistag (`MistagDialogue` with `MistagLTDialogue`) | `world/content/dorgeshuun/mistag_dialogue.rs`, `world/live/ported/mistag_dialogue.rs` | [lost-tribe.md](lost-tribe.md) | `mistag-dialogue` | 715 | `suite::content_dialogues::dorgeshuun::mistag_dialogue` |
 | The Lost Tribe: Kazgar (`KazgarDialogue`) with `LostTribe` | `world/content/dorgeshuun/kazgar_dialogue.rs`, `lost_tribe.rs` | [lost-tribe.md](lost-tribe.md) | `kazgar-dialogue` | 211 | `suite::content_dialogues::dorgeshuun::kazgar_dialogue` |
+| Gertrude's Cat: Gertrude (`GertrudeDialogue`) with `GertrudesCat` | `world/content/varrock/gertrude_dialogue.rs`, `gertrudes_cat.rs`, `world/live/ported/gertrude_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrude-dialogue` | 1,198 | `suite::content_dialogues::varrock::gertrude_dialogue` |
+| Gertrude's Cat: Shilop (`ShilopDialogue`) | `world/content/varrock/shilop_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `shilop-dialogue` | 327 | `suite::content_dialogues::varrock::shilop_dialogue` |
+| Gertrude's Cat: Wilough (`WiloughDialogue`) | `world/content/varrock/wilough_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `wilough-dialogue` | 310 | `suite::content_dialogues::varrock::wilough_dialogue` |
+| Gertrude's Cat: Fluffs (`GertrudesCatDialogue`) with its pulses | `world/content/varrock/gertrudes_cat_dialogue.rs`, `world/live/ported/gertrudes_cat_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrudes-cat-dialogue` | 475 | `suite::content_dialogues::varrock::gertrudes_cat_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

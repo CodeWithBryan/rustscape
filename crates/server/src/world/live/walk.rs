@@ -1339,6 +1339,8 @@ impl player_walk::Services for WalkHost<'_> {
                         _ => None,
                     });
                 }
+                // LumberYardCratePlugin has no getDestination override.
+                super::scenery::SceneryPlugin::GertrudesCat => return Ok(None),
                 // DragonSlayerPlugin.getDestination(node, n) of a scenery
                 // (super::items::dragon_slayer): the magic door's side by the
                 // mover's x, the Dwarven Mine chest's tile, null otherwise.

@@ -12,7 +12,7 @@ none of it gates the quest.
 
 | Original | Module (`crates/server/src/world/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `thelosttribe/LostTribe` | `content/dorgeshuun/lost_tribe.rs` | `quests` (docs/quests.md), and run by every corpus below | 31,564 in all |
+| `thelosttribe/LostTribe` | `content/dorgeshuun/lost_tribe.rs` | `quests` (docs/quests.md), and run by every corpus below | 33,917 in all |
 | `lumbridge/dialogue/SigmundDialogue` (2082) | `content/lumbridge/lumbridge_sigmund_dialogue.rs` | `lumbridge-sigmund-dialogue` | 1,310 (43 designed) |
 | `lumbridge/dialogue/DukeHoracioDialogue`'s `DukeHoracioTLTDialogue` file (741) | `content/lumbridge/duke_horacio_dialogue.rs` | `rune-mysteries` (docs/rune-mysteries.md) | 1,698 (118) |
 | `lumbridge/quest/cooksassistant/LumbridgeCookDialogue`'s Lost Tribe branch (278) | `content/lumbridge/lumbridge_cook_dialogue.rs` (ported before) | `lumbridge-cook-dialogue` | unchanged |
@@ -75,7 +75,7 @@ and `Direction`. Every class is registered live (`PORT.live`), and `LostTribe` i
 `world/live/lost_tribe.rs`. `Lt` answers `lost_tribe_listeners::World` for one player. `install_lost_tribe` puts the
 handlers on their item, scenery and NPC definitions when the class scan names the class:
 
-- PickaxeOnRubble is a UseWithHandler (handler 92, in the use-with exclusion list).
+- PickaxeOnRubble is a UseWithHandler (handler 93, in the use-with exclusion list).
 - PickpocketSigmund is an `on` listener.
 - HistoryOfTheGoblinRace is interface 183's ComponentPlugin.
 - CaveZone is a MapZone.

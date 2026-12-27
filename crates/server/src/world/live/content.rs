@@ -62,6 +62,8 @@ pub struct ContentWorld {
     pub lost_city: super::lost_city::LostCityWorld,
     /// Harold's tasks and dice callbacks ([`super::ported::harold_dialogue`]).
     pub harold: super::ported::harold_dialogue::HaroldWorld,
+    /// Gertrude's Cat's pulses ([`super::ported::gertrudes_cat_dialogue`]).
+    pub gertrudes_cat: super::ported::gertrudes_cat_dialogue::GertrudesCatWorld,
 }
 
 impl ContentWorld {
@@ -83,6 +85,7 @@ impl ContentWorld {
             pc_rewards: BTreeMap::new(),
             lost_city: Default::default(),
             harold: Default::default(),
+            gertrudes_cat: Default::default(),
         }
     }
 }

@@ -123,6 +123,8 @@ pub enum SceneryPlugin {
     /// LostTribeOptionHandler, SigmundChestHandler and CaveRockHandler
     /// (super::lost_tribe).
     LostTribe(super::lost_tribe::Class),
+    /// LumberYardCratePlugin (super::items::gertrudes_cat).
+    GertrudesCat,
     /// DragonSlayerPlugin (super::items::dragon_slayer).
     DragonSlayer,
     /// DoorManagingPlugin (super::items::doors).
@@ -219,6 +221,7 @@ impl SceneryPlugin {
             Self::Garden(plugin) => plugin.class(),
             Self::PrinceAli(class) => class.class(),
             Self::LostTribe(class) => class.class(),
+            Self::GertrudesCat => crate::world::gertrudes_cat::CRATE_CLASS,
             Self::DragonSlayer => crate::world::dragon_slayer::PLUGIN_CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
@@ -277,6 +280,7 @@ impl SceneryPlugin {
             | Self::Garden(_)
             | Self::PrinceAli(_)
             | Self::LostTribe(_)
+            | Self::GertrudesCat
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -340,6 +344,7 @@ impl SceneryPlugin {
             | Self::Garden(_)
             | Self::PrinceAli(_)
             | Self::LostTribe(_)
+            | Self::GertrudesCat
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -403,6 +408,7 @@ impl SceneryPlugin {
             | Self::Garden(_)
             | Self::PrinceAli(_)
             | Self::LostTribe(_)
+            | Self::GertrudesCat
             | Self::DragonSlayer
             | Self::Door
             | Self::PickDoor
@@ -505,6 +511,12 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::lost_tribe::TltPlugin>() {
             return Ok(SceneryPlugin::LostTribe(plugin.0));
+        }
+        if handler
+            .value::<super::items::gertrudes_cat::CratePlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::GertrudesCat);
         }
         if handler
             .value::<super::items::dragon_slayer::DsPlugin>()

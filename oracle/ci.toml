@@ -1559,6 +1559,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original Gertrude's Cat content: GCItemOnCat, LumberYardCratePlugin, FluffNPC, LumberKittenNPC, SeasonedSardinePlugin and DoogleLeafInteraction (gertrudes-cat)"
+xtask = ["gertrudes-cat-oracle", "--check"]
+inputs = [
+  "oracle/gertrudes-cat/**",
+  "oracle/login/generate.py",
+  "oracle/login/kotlin.lock.json",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/gertrudes-cat/**",
+]
+
+[[check]]
 name = "Reproduce original Prince Ali Rescue content (prince-ali-rescue)"
 xtask = ["prince-ali-rescue-oracle", "--check"]
 inputs = [

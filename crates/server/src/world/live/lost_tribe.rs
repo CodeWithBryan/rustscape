@@ -49,7 +49,7 @@ use crate::{
 use rs09_protocol::game::updates;
 
 /// The UseWithHandler id of PickaxeOnRubble (items::milking dispatches it).
-pub const RUBBLE_HANDLER: usize = 92;
+pub const RUBBLE_HANDLER: usize = 93;
 
 /// LostTribeCutscene's class.
 pub const CUTSCENE_CLASS: &str =

@@ -83,6 +83,7 @@ pub mod fletching;
 pub mod fletching_ammo;
 pub mod fletching_assembly;
 pub mod fletching_zogre;
+pub mod gertrudes_cat;
 pub mod gnome_restaurant;
 pub mod guild_doors;
 pub mod herblore;
@@ -2490,6 +2491,21 @@ impl listeners::Context for Ctx<'_> {
         if let Some(mill) = f.value::<ingredients::MillUse>() {
             let mill = mill.0;
             return self.0.milling_use(mill, p, used).map_err(lerr);
+        }
+        // GCItemOnCat's items on Fluffs (super::gertrudes_cat).
+        if let Some(on_cat) = f.value::<gertrudes_cat::GcUse>() {
+            let used = on_cat.0;
+            let player = self.player_of(p).map_err(lerr)?;
+            let Node::Npc(cat) = with else {
+                return Err(listeners::Error::Binding(
+                    "GCItemOnCat: the used-with node is not an NPC".into(),
+                ));
+            };
+            let cat = P(cat.clone());
+            return self
+                .0
+                .gc_item_on_cat(&player, used, &cat)
+                .map_err(|e| listeners::Error::Binding(format!("GCItemOnCat: {e:?}")));
         }
         // RopeOnLadyKeli's rope on Lady Keli (super::prince_ali_rescue).
         if f.value::<prince_ali_rescue::RopeListener>().is_some() {

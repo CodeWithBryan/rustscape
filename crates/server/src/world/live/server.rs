@@ -760,11 +760,13 @@ fn tick(live: &mut Live) {
     live.inner.state.ticks = live.inner.ticks;
     live.inserted = 0;
     live.queue_quest_scripts();
+    live.summon_quest_pets();
     live.barcrawl_pulses();
     live.lost_city_pulses();
     live.fremennik_trials_pulses();
     live.lost_tribe_pulses();
     live.harold_tasks();
+    live.gertrudes_cat_pulses();
     live.familiar_dialogue_pulses();
     let driver = live.driver.clone();
     if let Err(error) = driver.tick(live, false) {

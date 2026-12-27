@@ -39,6 +39,7 @@ use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -49,7 +50,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 12] = [
+pub const PORTED: [(&str, MakeQuest); 13] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -71,6 +72,7 @@ pub const PORTED: [(&str, MakeQuest); 12] = [
         Arc::new(FremennikTrials::default())
     }),
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
+    (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -708,6 +710,47 @@ impl quests::Host for QuestHost<'_> {
         }
         Ok(())
     }
+    fn random_function_next_int(&mut self, bound: i32) -> Result<i32> {
+        // RandomFunction.RANDOM, the world's shared generator.
+        self.inner
+            .generators
+            .shared_next_int(bound)
+            .ok_or_else(|| Error::Binding(format!("Random.nextInt({bound})")))
+    }
+    fn has_familiar(&mut self, player: Player) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .familiars
+            .managers
+            .get(&p.node())
+            .is_some_and(|m| m.has_familiar()))
+    }
+    /// The quest host holds the world's Inner only; the familiar manager
+    /// spawns through the whole world, so the summon waits in
+    /// `Inner::quest_summons` for `Live::summon_quest_pets`, which runs it
+    /// as soon as the quest call returns (the dialogue's host) or, at the
+    /// latest, as the next tick starts.
+    fn summon_pet(&mut self, player: Player, id: i32, pet: bool, delete_item: bool) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.quest_summons.push((p, id, pet, delete_item));
+        Ok(())
+    }
+    /// ContentAPI `addItemOrBank`: the inventory's `add(item)`; a full
+    /// inventory (the bank or the ground) is refused by name: the quest
+    /// host holds neither the bank's item definitions nor the ground item
+    /// manager.
+    fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
+        if self.inventory_add_item(player, id, amount)? {
+            return Ok(());
+        }
+        let why = format!(
+            "not ported in the live world: addItemOrBank({id} x{amount}) from a quest class \
+             with a full inventory (the bank or the ground)"
+        );
+        self.inner.log_line(format!("Refused: {why}"));
+        Err(Error::Binding(why))
+    }
 }
 
 impl Inner {
@@ -782,6 +825,22 @@ pub const DRUIDIC_RITUAL_LAMBDA: &str =
     "content.region.asgarnia.taverley.quest.DruidicRitual$questCloseEvent$1";
 
 impl super::host::Live {
+    /// Runs the familiar summons a quest class asked the quest host for
+    /// (`Inner::quest_summons`): `familiarManager.summon(item, pet,
+    /// deleteItem)` for each player still in the world.
+    pub fn summon_quest_pets(&mut self) {
+        let pending = std::mem::take(&mut self.inner.quest_summons);
+        for (p, id, pet, delete_item) in pending {
+            if !self.inner.players.contains_key(&p.node()) {
+                continue;
+            }
+            let item = crate::world::familiars::Item::one(id);
+            if let Err(error) = self.summon_dropped(&p, item, pet, delete_item) {
+                self.inner
+                    .log_line(format!("familiarManager.summon({id}) failed: {error:?}"));
+            }
+        }
+    }
     /// Queues the scripts the quest host was asked to queue
     /// (`Inner::quest_scripts`) on their players' ScriptProcessors as of the
     /// tick each was asked for (`ScriptCall::QueueFrom`), so it runs at the

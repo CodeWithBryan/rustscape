@@ -298,6 +298,24 @@ impl Live {
                 let used = used.read().id();
                 Some(self.tlt_rubble(player, used).map_err(Error::Binding))
             }
+            // SeasonedSardinePlugin.handle (super::gertrudes_cat): the
+            // event's used and base items.
+            super::gertrudes_cat::SARDINE_HANDLER => {
+                let (Node::Item(used), Node::Item(with)) = (&event.used, &event.with) else {
+                    return Some(Err(Error::Binding(
+                        "SeasonedSardinePlugin: an event node that is not an item".into(),
+                    )));
+                };
+                let pair = |i: &crate::inventory::item::Handle| {
+                    let i = i.read();
+                    (i.id(), i.amount())
+                };
+                let (used, with) = (pair(used), pair(with));
+                Some(
+                    self.gc_sardine(player, used, with)
+                        .map_err(|e| Error::Binding(format!("SeasonedSardinePlugin: {e:?}"))),
+                )
+            }
             // WigDyePlugin.handle (super::prince_ali_rescue): the event's
             // items are not read.
             super::prince_ali_rescue::WIG_HANDLER => Some(

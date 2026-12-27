@@ -2501,6 +2501,14 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(e))),
                     None => Err(Error::Null),
                 },
+                // LumberYardCratePlugin.handle(player, node, option)
+                // (super::items::gertrudes_cat).
+                super::scenery::SceneryPlugin::GertrudesCat => match call.target.as_ref() {
+                    Some(object) => self
+                        .gc_scenery(&p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
                 // DragonSlayerPlugin.handle(player, node, option)
                 // (super::items::dragon_slayer).
                 super::scenery::SceneryPlugin::DragonSlayer => match call.target.as_ref() {

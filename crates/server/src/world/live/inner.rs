@@ -239,6 +239,11 @@ pub struct Inner {
         bool,
         crate::world::quests::Queued,
     )>,
+    /// `familiarManager.summon(item, pet, deleteItem)` a quest class asked
+    /// for through the quest host (GertrudesCat's kitten), waiting for the
+    /// familiar binding: the player, the item, pet and deleteItem
+    /// (super::quests, `Live::summon_quest_pets`).
+    pub quest_summons: Vec<(P, i32, bool, bool)>,
     /// The shops' tables, configuration and open-shop attributes
     /// (super::shopping).
     pub shops: super::shopping::ShopState,

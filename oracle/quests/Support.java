@@ -14,6 +14,7 @@ import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
 import content.region.misthalin.dorgeshuun.quest.thelosttribe.LostTribe;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
+import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -101,6 +102,13 @@ public class Support {
         Object v = l == null ? null : l.get(String.valueOf(id));
         return v == null ? 0 : n(v);
     }
+    /** RandomFunction.RANDOM.nextInt's answer: the case's "draw" (default 0). */
+    public static int draw() {
+        Object v = acting().get("draw");
+        return v == null ? 0 : n(v);
+    }
+    /** FamiliarManager.hasFamiliar's answer: the case's "familiar" (default false). */
+    public static boolean familiar() { return Boolean.TRUE.equals(acting().get("familiar")); }
     public static boolean room() {
         Object v = acting().get("room");
         return v == null || Boolean.TRUE.equals(v);
@@ -154,6 +162,7 @@ public class Support {
         if ("prince".equals(kind)) return new PrinceAliRescue();
         if ("priest".equals(kind)) return new PriestInPeril();
         if ("lost".equals(kind)) return new LostCity();
+        if ("gertrude".equals(kind)) return new GertrudesCat();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("tribe".equals(kind)) return new LostTribe();
         List configs = (List) q.get("configs");

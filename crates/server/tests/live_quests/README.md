@@ -61,8 +61,9 @@ combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: wa
                              # a game message containing `message`, the dialogue it opens
                              # (`expect`, `chatbox`) or the stacks it `holds`: at least one
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
-expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`)
-chatbox = 210
+expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`),
+chatbox = 210                # or, with `holds` in their place, for exactly those stacks
+                             # (a use that opens no dialogue)
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
 walk = [2884, 9814]          # a click on the ground: waits on that tile; with
@@ -82,7 +83,12 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # `sees` (an NPC type in view) and `adds` (a scenery id added
                              # in a chunk update) and a dialogue it opens (`expect`
                              # with `chatbox`); at least one (or `holds` alone);
-                             # optional `holds`
+                             # optional `holds`; with `tries = <n>` (and `expect`) the
+                             # option is made again after each game message it answers
+                             # until the dialogue comes, at most n times (a random draw,
+                             # as a crate's search); with `npc = <type>` the NPC the next
+                             # dialogue steps talk to, waited for in view (a ladder's
+                             # other plane)
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
                              # the id in the inventory
 input = 250                  # an input prompt's number: waits for the dialogue

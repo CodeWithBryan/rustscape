@@ -5,7 +5,8 @@
 //! (`DialogueInterpreter.open(id, args...)`), `registerOption`, `option`,
 //! `sceneryOption`,
 //! `defineComponent`, `component`, `runTask` (a task runTask kept) and
-//! `attrCall` (a function object stored as an attribute) (oracle/content-kit/ops)
+//! `attrCall` (a function object stored as an attribute) and `pulse` (one
+//! `pulse()` of a kept pulse) (oracle/content-kit/ops)
 //! on top of the corpus's own.
 //! A content test includes both files as sibling modules:
 //!
@@ -59,6 +60,10 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "attrCall" => Some(super::hosts::call_attribute(
             model,
             action["key"].as_str().unwrap(),
+        )),
+        "pulse" => Some(super::hosts::run_kept_pulse(
+            model,
+            action["i"].as_u64().unwrap() as usize,
         )),
         _ => None,
     }
