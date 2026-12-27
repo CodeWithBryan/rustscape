@@ -277,12 +277,23 @@ impl nb::Host for Live {
                 .any(|name| name.eq_ignore_ascii_case(action))
         }))
     }
-    fn shown_npc(&mut self, npc: &P, _: &P) -> Result<P> {
-        let row = self.npc_row(npc).ok_or(Error::Null)?;
-        if row.definition.read().child_npc_ids.is_some() {
-            return refuse("NPC.getShownNPC for a morphing NPC (child ids)");
+    fn shown_npc(&mut self, npc: &P, player: &P) -> Result<P> {
+        // NPC.getShownNPC(player): the child the player's varbit or varp
+        // shows (Desert Treasure's ice blocks, whose "smash-ice" child
+        // continueAttack checks).
+        self.npc_row(npc).ok_or(Error::Null)?;
+        let shown = self
+            .shown_npc_node(npc.node(), player)
+            .map_err(Error::Binding)?;
+        if shown == npc.node() {
+            return Ok(npc.clone());
         }
-        Ok(npc.clone())
+        let handle = self
+            .inner
+            .state
+            .retain_node(shown)
+            .map_err(|e| Error::Binding(format!("{e:?}")))?;
+        Ok(P(handle))
     }
     fn is_attacking(&mut self, entity: &P) -> Result<bool> {
         cp::pulse::is_attacking(self, entity)
