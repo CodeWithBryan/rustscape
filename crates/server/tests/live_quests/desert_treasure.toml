@@ -1284,9 +1284,12 @@ varbit = [381, 1]
 [[step]]
 pause = 2
 
+# The parents' chat from the father: MotherTrollDialogue is registered on the
+# freed mother's 1950, and Talk-to opens the base NPC's (1945) key, which none
+# registers (FatherTrollDialogue is the base 1943's).
 [[step]]
 goto = [2827, 3809, 2]
-npc = 1945
+npc = 1943
 
 [[step]]
 press = "talk"
