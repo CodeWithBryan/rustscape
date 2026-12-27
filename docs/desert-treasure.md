@@ -149,3 +149,5 @@ interfaces) and a scenery `reach` checked on the player's plane.
 - Run the dialogue explorer on the fifteen target files (`crates/headless/explore/<topic>.toml`):
   `RS09_EXPLORE=archaeologist-dialogue,archaeological-expert-dialogue,bartender-dialogue,eblis-dialogue,eblis-mirrors-dialogue,azzanadra-dialogue,malak-dialogue,ruantun-dialogue,high-priest-entrana-dialogue,troll-child-dialogue,ice-troll-dialogue,father-troll-dialogue,mother-troll-dialogue,rasolo-dialogue,bandit-dialogue
   cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`.
+  Malak's stage 9 question loop needs `RS09_EXPLORE_DEPTH=140` (at the default 80 two paths stop at the depth
+  limit; at 140 all 50 paths close, join or loop: worst ok).
