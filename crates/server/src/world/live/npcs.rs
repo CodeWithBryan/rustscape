@@ -428,6 +428,12 @@ impl Live {
             self.npc_script_phase(&p.0)
                 .map_err(|e| npc::Error::Binding(format!("the kidnap mourners' script: {e:?}")))?;
         }
+        // An ice block's or Damis's own script queue (Entity.tick's
+        // preMovement: the behaviours' queueScript(self), super::desert_treasure).
+        if reaches_entity_tick && self.desert_treasure_npc_queued(p) {
+            self.npc_script_phase(&p.0)
+                .map_err(|e| npc::Error::Binding(format!("Desert Treasure NPC script: {e:?}")))?;
+        }
         // RockSlug.tick (its behaviour, super::slayer) needs the whole world
         // too; it answers true, so the kernel's behaviour query (the
         // start-up's default) goes on as the original does.

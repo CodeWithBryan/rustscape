@@ -25957,7 +25957,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.pump(Duration::from_secs(2)).await;
                 assert!(
                     one.frames[frames..].iter().any(|f| f.opcode == 149),
-                    "{what}: the end closes the chatbox (149)"
+                    "{what}: the end closes the chatbox (149); continued {}, texts since {:?}, opcodes since {:?}",
+                    last >> 16,
+                    &one.texts[texts..],
+                    one.frames[frames..]
+                        .iter()
+                        .map(|f| f.opcode)
+                        .collect::<Vec<_>>()
                 );
                 // The music list (187), the quest list (274) and the
                 // equipment tab's weight (667) are not said: a track

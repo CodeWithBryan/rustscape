@@ -32,8 +32,9 @@ use crate::world::{
 };
 use std::{collections::BTreeMap, sync::Arc};
 
-/// A Desert Treasure script on a player's queue.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A Desert Treasure script on a player's queue, or on an NPC's own
+/// (`IceBlockFreed`, `DamisPower`).
+#[derive(Clone, PartialEq, Eq)]
 pub enum Script {
     /// The troll parents' fade back to their son.
     Reunion,
@@ -43,6 +44,21 @@ pub enum Script {
     Dessous,
     /// DiamondOfShadowListeners.pickAttempt's three locks.
     Lockpick,
+    /// Father/MotherTrollBehavior.beforeDamageReceived's
+    /// `queueScript(self, 1, NORMAL)` on the ice block: the freed troll's
+    /// line, or with both freed the parents' chat, opened for the attacker:
+    /// (the attacker, the father's block, both freed).
+    IceBlockFreed(P, bool, bool),
+    /// DamisBehavior.beforeDamageReceived's `queueScript(self, 2, NORMAL)`
+    /// on the second form: its chat and attack speed 3.
+    DamisPower,
+}
+
+impl Script {
+    /// Whether the script runs on an NPC's own queue.
+    pub fn on_npc(&self) -> bool {
+        matches!(self, Script::IceBlockFreed(..) | Script::DamisPower)
+    }
 }
 
 const LABEL: &str = "content.region.desert.quest.deserttreasure";
@@ -98,7 +114,55 @@ impl Live {
             }
             Script::Dessous => self.rise_dessous(p),
             Script::Lockpick => self.lockpick(p, stage),
+            Script::IceBlockFreed(attacker, father, chat) => {
+                self.ice_block_freed(&attacker, father, chat)
+                    .map_err(serr)?;
+                self.dt_stop(p)
+            }
+            Script::DamisPower => {
+                self.api_send_chat(Actor::Npc(p), "Now I show... you... my true power!", -1)
+                    .map_err(serr)?;
+                if let Some(row) = self.inner.npcs.rows.get_mut(&p.node()) {
+                    row.properties.attack_speed = 3;
+                }
+                self.dt_stop(p)
+            }
         }
+    }
+
+    /// Whether an NPC of the quest has its own queued script to run this
+    /// tick (Entity.tick's preMovement): an ice block or Damis.
+    pub fn desert_treasure_npc_queued(&mut self, npc: &P) -> bool {
+        self.inner
+            .npcs
+            .rows
+            .get(&npc.node())
+            .is_some_and(|row| [FATHER_BLOCK, MOTHER_BLOCK, DAMIS_SECOND].contains(&row.id))
+            && self
+                .inner
+                .state
+                .scripts(&npc.0)
+                .map(|s| !s.queue().is_empty())
+                .unwrap_or(false)
+    }
+
+    /// [`Script::IceBlockFreed`]'s body.
+    fn ice_block_freed(&mut self, attacker: &P, father: bool, chat: bool) -> d::Result<()> {
+        if chat {
+            let file = File::new(ft::Chat);
+            return api::open_dialogue(self, &attacker.0, &Dialogue::File(file), &[]);
+        }
+        let (id, text) = if father {
+            (ft::TROLL_FATHER, ft::FATHER_LINES.freed_alone)
+        } else {
+            (
+                ft::TROLL_MOTHER,
+                "Wow, thanks for breaking me out of that ice! But please, my husband is still trapped in there!",
+            )
+        };
+        self.content_send_npc_dialogue(attacker, id, F::OldCalmTalk2, false, text)?;
+        self.inner.drain(attacker);
+        Ok(())
     }
 
     fn reunion(&mut self, p: &P, stage: i32) -> crate::scripts::Result<bool> {
@@ -1428,6 +1492,8 @@ impl Live {
                 -1,
             )
             .map_err(|e| cs::Error::Binding(format!("{e:?}")))?;
+            self.desert_treasure_queue(npc, Script::DamisPower, 2, Strength::Normal)
+                .map_err(|e| cs::Error::Binding(format!("{e:?}")))?;
         }
         Ok(())
     }
@@ -1459,23 +1525,16 @@ impl Live {
                 (q::VARBIT_FROZEN_MOTHER, q::VARBIT_FROZEN_FATHER)
             };
             self.set_varbit(&attacker.0, mine, 1, false).map_err(e)?;
-            if self.get_varbit(&attacker.0, other).map_err(e)? == 1 {
+            let chat = self.get_varbit(&attacker.0, other).map_err(e)? == 1;
+            if chat {
                 self.set_varbit(&attacker.0, q::VARBIT_CHILD_REUNITE, 4, false)
                     .map_err(e)?;
-                let file = File::new(ft::Chat);
-                api::open_dialogue(self, &attacker.0, &Dialogue::File(file), &[]).map_err(e)?;
-            } else {
-                let (id, text) = if father {
-                    (ft::TROLL_FATHER, ft::FATHER_LINES.freed_alone)
-                } else {
-                    (
-                        ft::TROLL_MOTHER,
-                        "Wow, thanks for breaking me out of that ice! But please, my husband is still trapped in there!",
-                    )
-                };
-                self.content_send_npc_dialogue(attacker, id, F::OldCalmTalk2, false, text)
-                    .map_err(e)?;
             }
+            // queueScript(self, 1, NORMAL): the dialogue a tick later, from
+            // the block's own queue.
+            let script = Script::IceBlockFreed(attacker.clone(), father, chat);
+            self.desert_treasure_queue(npc, script, 1, Strength::Normal)
+                .map_err(e)?;
             self.inner.drain(attacker);
         }
         Ok(())
