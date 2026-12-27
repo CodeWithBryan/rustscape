@@ -1502,6 +1502,12 @@ pause = 5
 scenery = [6497, 3233, 2897, 1]
 reach = [2913, 4954, 3]
 
+# The pyramid's three levels are mazes of doors (6526, 6529) and PyramidArea's
+# traps (its mummies, scarabs and trapdoor are not ported: docs/desert-treasure.md);
+# the scenario teleports next to each level's ladder and climbs it.
+[[step]]
+goto = [2910, 4964, 3]
+
 [[step]]
 pause = 3
 
@@ -1510,11 +1516,17 @@ scenery = [6498, 2909, 4964, 1]
 reach = [2846, 4964, 2]
 
 [[step]]
+goto = [2845, 4973, 2]
+
+[[step]]
 pause = 3
 
 [[step]]
 scenery = [6499, 2846, 4973, 1]
 reach = [2782, 4972, 1]
+
+[[step]]
+goto = [2784, 4940, 1]
 
 [[step]]
 pause = 3
