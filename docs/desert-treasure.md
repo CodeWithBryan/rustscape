@@ -114,11 +114,21 @@ Damis in both forms) and their deaths' rewards, the obelisks, the pyramid's door
 and the altar's swap back. Two states come from the save: the six prerequisite quests complete, and the shadow
 sub-stage 2 that the secure chest's lockpicking leaves (three rolls of `getSkillSuccessChance(52, 128, 99)`, 50.4 %
 each: about one success in eight, not walkable deterministically).
+Between areas the scenario moves with `goto` (the travel itself is not the quest's): to the tomb's north side, the
+ice gate's plane, each obelisk, and next to each pyramid level's ladder, because the pyramid's mazes (doors 6526 and
+6529) and `PyramidArea`'s traps are not ported or walked. The pyramid door's autowalk locks the player for 4 ticks and
+each ladder's climb for a few more, so a `pause` follows each (a click inside a lock is dropped, as in the original).
+The ice blocks follow two of the original's quirks: the freeing hit is `lifepoints + 1` before the lifepoints are reset,
+so a block freed by its first hit dies and its death clears the queued line; the scenario attacks until the frozen
+varbit (380 or 381) reads 1 and then talks. `MotherTrollDialogue` is registered on 1950, while Talk-to opens the
+block's key 1945, so talking to the mother opens nothing; the scenario talks to the father (1943) both times.
 `desert_treasure_lockpick.toml` walks Rasolo's first meeting (shadow sub-stage 1) and the lockpick's first lock
 attempt on the chest.
 The runner gained, for these: a varbit tab config (DesertTreasure's `[440, 358, 0, 1, 15]`, by `configs` rows of
 `[stage, varbit, value]`), `useon` waiting for a game message, `attack` waiting for the dialogue a hit opens, and
-`take = [id]` (the drop where the client sees it).
+`take = [id]` (the drop where the client sees it), `attack` with `varbit = [id, value]` (re-attacks until the
+varbit reads the value), `press = "end"` (continues the chatbox's last text, skipping the music and resent
+interfaces) and a scenery `reach` checked on the player's plane.
 
 ## Rules for changes
 
