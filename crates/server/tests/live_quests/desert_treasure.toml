@@ -1492,21 +1492,32 @@ goto = [3233, 2901, 0]
 scenery = [6545, 3233, 2899, 1]
 reach = [3233, 2899, 0]
 
-# The door leaves the player on its own tile (DoorActionHandler.getEndLocation
-# of a north-facing door from the north). Ladder 6497 answers nothing in this
-# world (not ported: the scenery dispatch does not reach its listener; see
-# docs/desert-treasure.md), so the scenario teleports to the ladder's
-# destination.
+# The door's autowalk locks the player for four ticks (and leaves them on
+# the door's own tile: DoorActionHandler.getEndLocation of a north-facing
+# door from the north); a click while locked is dropped.
 [[step]]
-goto = [2913, 4954, 3]
+pause = 5
+
+[[step]]
+scenery = [6497, 3233, 2897, 1]
+reach = [2913, 4954, 3]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [6498, 2909, 4964, 1]
 reach = [2846, 4964, 2]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [6499, 2846, 4973, 1]
 reach = [2782, 4972, 1]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [6500, 2784, 4941, 1]
