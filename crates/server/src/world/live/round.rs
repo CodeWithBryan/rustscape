@@ -137,6 +137,8 @@ pub struct Round {
     pub wall_beast: super::wall_beast::WallBeastWorld,
     /// Plague City's listeners (super::plague_city).
     pub plague_city: super::plague_city::PlagueCityWorld,
+    /// The Lost Tribe's pulses (super::lost_tribe).
+    pub lost_tribe: super::lost_tribe::LostTribeWorld,
     /// The Fremennik Trials' listeners, NPCs and pulses
     /// (super::fremennik_trials).
     pub fremennik_trials: super::fremennik_trials::FremennikTrialsWorld,

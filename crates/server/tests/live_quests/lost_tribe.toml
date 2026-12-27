@@ -1,0 +1,999 @@
+# The Lost Tribe (docs/lost-tribe.md) in the live world, played through: Sigmund starts the
+# quest (10) for a character with Goblin Diplomacy and Rune Mysteries complete (saved stages:
+# Goblin Diplomacy's class is not ported); the cook saw a goblin-like creature (20); the Duke
+# allows the investigation (30); the pickaxe on the cellar wall digs the tunnel (PickaxeOnRubble's
+# pulse) and the brooch lies beyond it (a lit torch lights DarkZone's tunnels; looked at, LostTribeOptionHandler); the Duke sends it to
+# Reldo (40), who remembers a book (42); the bookcase holds it and reading it ends at the symbol
+# (HistoryOfTheGoblinRace's close event, 43); the goblin generals tell the legend and show the
+# emotes (44); the Duke wants to know more (45). Kazgar leads to the mines (GoblinFollower's
+# pulse); Mistag panics until bowed to (the GOBLIN_BOW emote's greeting, 46) and shows the way
+# out; the Duke hears of the missing silverware (47). Sigmund's pocket holds the key
+# (PickpocketSigmund), his chest the H.A.M. robes (SigmundChestHandler, 48), the hideout's crate
+# the silverware (49); the Duke dismisses Sigmund and writes the treaty (50). Mistag summons
+# Ur-tag and LostTribeCutscene's signing finishes the quest: the reward screen and the quest point.
+# Quest.setStage does not resend the tab config (the original's syncronizeTab runs only on start,
+# finish, setQuestStage and login), so stages 46 to 49 are read from the journal.
+quest = "THE_LOST_TRIBE"
+npc = 2082
+at = [3210, 3222, 1]
+character = "losttribe"
+inventory = [[0, 1265, 1], [27, 594, 1]]
+skills = [[14, 20, 4470], [16, 20, 4470], [17, 20, 4470]]
+stages = [["GOBLIN_DIPLOMACY", 100], ["RUNE_MYSTERIES", 100]]
+configs = [
+    [10, 465, 1], [20, 465, 1], [30, 465, 1], [40, 465, 4], [42, 465, 4], [43, 465, 4],
+    [44, 465, 7], [45, 465, 7], [46, 465, 8], [47, 465, 8], [48, 465, 8], [49, 465, 8],
+    [50, 465, 9], [100, 465, 11],
+]
+
+[[step]]
+press = "talk"
+expect = "Can I help you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Do you have any quests for me?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Do you have any quests for me?"
+expect = "Do you have any quests for me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There was recently some damage to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The Duke insists that it was an"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You should ask other people around"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["Sigmund", "cellar"]
+
+[[step]]
+goto = [3208, 3214, 0]
+npc = 278
+
+[[step]]
+press = "talk"
+expect = "Did you see what happened in the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Last night I was in the kitchen and"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It looked a bit like a goblin, but"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The tunnel was too dark for me to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I believe you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you can convince the Duke"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [3211, 3221, 1]
+npc = 741
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I know what happened in the cellar."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The cook says he saw something in"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes, he mentioned that to me."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Yes your grace, but if there is any"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I think we should at least"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Your grace, I think you should"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hmm, very well. I give you"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+goto = [3216, 9618, 0]
+
+[[step]]
+use = [1265, 0, 6898, 3219, 9618]
+expect = "You dig a narrow tunnel through the"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3223, 9617, 0]
+
+[[step]]
+take = [5008, 3230, 9609]
+
+[[step]]
+click = [5008, 1]
+holds = [[1265, 1], [594, 1], [5008, 1]]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3211, 3221, 1]
+npc = 741
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "On the ground I found this brooch."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've never seen anything like that"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It is unknown to me, your grace."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I've never heard of a goblin wearing"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then it must have been stolen!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But it wasn't stolen from us."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That doesn't matter! You said"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Horrible, thieving goblins have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "First we should wipe out the goblins"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I will not commit troops until I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "please find out what you can about"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+goto = [3209, 3494, 0]
+npc = 2660
+
+[[step]]
+press = "talk"
+expect = "Ask about the brooch."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Ask about the brooch."
+expect = "What can you tell me about this"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've never seen that symbol before."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "In a cave beneath Lumbridge."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Very odd. Have you any idea how it"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "A goblin might have dropped it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've never heard of a goblin"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The other day I filed a book about"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 42
+
+[[step]]
+scenery = [6916, 3207, 3496, 1]
+expect = "'A History of the Goblin Race.' This"
+chatbox = 210
+holds = [[1265, 1], [594, 1], [5008, 1], [5009, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+click = [5009, 2]
+holds = [[1265, 1], [594, 1], [5008, 1], [5009, 1]]
+
+[[step]]
+pause = 2
+
+[[step]]
+close = true
+expect = "Hey... The symbol of the"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 43
+
+[[step]]
+goto = [2958, 3511, 0]
+npc = 4494
+
+[[step]]
+press = "talk"
+expect = "Have you heard of the Dorgeshuun?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Dorgeshuun? That old goblin legend."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "In time of much war there many"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No no, he send them to fight tall"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It was beardy short-people, that how"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Make up your minds!"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "It doesn't really matter."
+expect = "It doesn't really matter. So what"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, they say, 'We not want to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That silly. No goblin ever say that."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What happen then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "They lose battle, that why god"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ha ha! If they lost battle they all"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No no, they losing so they run away"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, either way they refused to"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yeah I suppose so."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Anyway, then Big High War God punish"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ha ha ha! That silly!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Not as silly as green armour! What"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "He put them inside stone!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That not punishment! Caves nice and"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But then he close cave so they not"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well I found a brooch underground"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That not look like goblin brooch."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Goblins not wear jewellery."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well if it is Dorgeshuun tribe they"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No no, you greet them with goblin"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Doing bow make you look like a wimp."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It how tribes greet each other in"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Only if they wimpy tribes! Goblin"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, why not show me both"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That good idea. Watch."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The generals show you the goblin bow"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Thanks."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Bye then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Bye."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Bye."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 44
+
+[[step]]
+goto = [3211, 3221, 1]
+npc = 741
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I spoke to the goblin generals in"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "What more proof do we need?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Hmm, perhaps you are right."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I would still like you to find out"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 45
+
+[[step]]
+goto = [3223, 9617, 0]
+
+[[step]]
+walk = [3231, 9610]
+
+[[step]]
+walk = [3244, 9612]
+
+[[step]]
+walk = [3250, 9621]
+
+[[step]]
+walk = [3251, 9631]
+
+[[step]]
+walk = [3236, 9631]
+
+[[step]]
+walk = [3230, 9640]
+
+[[step]]
+walk = [3237, 9648]
+
+[[step]]
+walk = [3242, 9644]
+
+[[step]]
+walk = [3248, 9639]
+
+[[step]]
+walk = [3254, 9648]
+
+[[step]]
+walk = [3261, 9656]
+
+[[step]]
+walk = [3274, 9654]
+
+[[step]]
+walk = [3273, 9646]
+
+[[step]]
+walk = [3267, 9639]
+
+[[step]]
+walk = [3281, 9638]
+
+[[step]]
+walk = [3289, 9645]
+
+[[step]]
+walk = [3301, 9642]
+
+[[step]]
+walk = [3305, 9631]
+
+[[step]]
+walk = [3296, 9625]
+
+[[step]]
+walk = [3292, 9614]
+
+[[step]]
+walk = [3299, 9606]
+
+[[step]]
+walk = [3309, 9611]
+
+[[step]]
+walk = [3313, 9612]
+
+[[step]]
+goto = [3313, 9612, 0]
+npc = 2084
+
+[[step]]
+press = "talk"
+expect = "Who...who are you? How did you get"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Help! A surface dweller this deep in"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+button = [464, 24]
+expect = "A human knows ancient greeting?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Perhaps you are a friend after all!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Greetings, friend. I am sorry I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Our legends tell of the surface as a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "When I saw a surface-dweller appear"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Did you break in to the castle"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It was an accident. We were"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "We blocked up our tunnel behind us"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We meant no harm! Please tell the"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["and ask him to stop"]
+
+[[step]]
+press = "talk"
+expect = "Hello friend!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "May I mine the rocks here?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can you show me the way out?"
+expect = "Can you show me the way out of the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Certainly!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+pause = 8
+
+[[step]]
+walk = [3232, 9610]
+
+[[step]]
+goto = [3211, 3221, 1]
+npc = 741
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've made contact with the cave"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "And I suppose you believe them,"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, they seemed friendlier than"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Actually, something was taken."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unless it is returned, I am afraid I"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I need to find it if I want to stop the war."]
+
+[[step]]
+goto = [3210, 3221, 1]
+npc = 2082
+
+[[step]]
+npcop = 3
+expect = "You find a small key on Sigmund."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [36844, 3207, 3222, 1]
+adds = 36845
+
+[[step]]
+scenery = [36844, 3207, 3214, 1]
+adds = 36845
+
+[[step]]
+scenery = [6910, 3209, 3217, 1]
+holds = [[1265, 1], [594, 1], [5008, 1], [5009, 1], [4300, 1], [4298, 1], [4302, 1]]
+
+[[step]]
+journal = ["for the missing"]
+
+[[step]]
+goto = [3153, 9646, 0]
+
+[[step]]
+scenery = [6911, 3152, 9645, 1]
+expect = "You find the missing silverware!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I should go inform"]
+
+[[step]]
+goto = [3211, 3221, 1]
+npc = 741
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to my castle."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I found the missing silverware in"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sigmund! Is this your doing?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of...of course not! The goblins must"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Don't lie to me! I knew you were a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "But don't you see it was for the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "That's enough! Get out of my castle"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I see I was ill-advised."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The Duke writes a document and signs"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This peace treaty specifies the"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+[[step]]
+goto = [3229, 9610, 0]
+npc = 2085
+
+[[step]]
+press = "talk"
+expect = "Can you show me to the mine?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can you show me to the mine?"
+expect = "Can you show me the way to the other"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Certainly!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+pause = 8
+
+[[step]]
+walk = [3319, 9616]
+
+[[step]]
+goto = [3319, 9616, 0]
+npc = 2084
+
+[[step]]
+press = "talk"
+expect = "Hello, friend?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have a peace treaty from the Duke"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A peace treaty? Then you will not"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No. As long as you stick to the"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "I will summon Ur-tag, our headman,"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Your grace, I present Ur-tag,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Welcome, Ur-tag. I am sorry that"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I assure you that the warmongering"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I apologize for the damage to your"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No, let it stay. It can be a route"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Lumbridge is in your debt."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It is enchanted to save you in your"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I too thank you. Accept the freedom"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "These are strange times."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Prattle on, goblin."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Soon you will be destroyed!"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "3000 Mining XP", "A Ring of Life", "Freedom of the", "Dorgeshuun mines."]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 7
+
+[[step]]
+close = true

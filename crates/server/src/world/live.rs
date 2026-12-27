@@ -77,6 +77,7 @@ pub mod items;
 pub mod kitchen;
 pub mod log_tap;
 pub mod lost_city;
+pub mod lost_tribe;
 pub mod lunar_spells;
 pub mod magic;
 pub mod magic_plugins;

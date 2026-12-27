@@ -1,0 +1,10 @@
+# Kazgar at the Lumbridge end of the Dorgeshuun tunnels (KazgarDialogue, docs/lost-tribe.md):
+# NPC 2085 shows Kazgar (2086) once varbit 532 reaches 9, from The Lost Tribe's stage 50 (quest
+# index 84); who he is, and the way to the mine (GoblinFollower).
+[[target]]
+npc = 2085
+at = [3230, 9610, 0]
+label = "stage 50"
+quests = [[84, 50]]
+inventory = [[0, 594, 1]]
+reach = ["I'm Kazgar, I guide people through the mines.", "Certainly!"]

@@ -1339,9 +1339,13 @@ impl gh::Host for GHost<'_> {
     }
     fn emote(&mut self, player: &Self::Node, button: i32) -> Result<()> {
         let p = self.player(player)?;
-        self.tabs(&p)
+        let handled = self
+            .tabs(&p)
             .emotes(|tabs, manager| player_tabs::emotes::handle(tabs, manager, button))
-            .map_err(bind)
+            .map_err(bind);
+        // GOBLIN_BOW's Mistag greeting (super::lost_tribe).
+        self.live.lost_tribe_closes();
+        handled
     }
     fn character_design(&mut self, player: &Self::Node, button: i32) -> Result<()> {
         // CharacterDesign.handleButtons (super::tutorial).
@@ -2488,6 +2492,13 @@ impl Live {
                     Some(object) => self
                         .par_scenery(class, &p, object, &call.option)
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
+                    None => Err(Error::Null),
+                },
+                // The Lost Tribe's scenery OptionHandlers (super::lost_tribe).
+                super::scenery::SceneryPlugin::LostTribe(class) => match call.target.as_ref() {
+                    Some(object) => self
+                        .tlt_scenery(class, &p, object, &call.option)
+                        .map_err(|e| Error::Binding(Some(e))),
                     None => Err(Error::Null),
                 },
                 // LumberYardCratePlugin.handle(player, node, option)

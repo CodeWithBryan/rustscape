@@ -970,6 +970,7 @@ mod quest_kit {
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
+    const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1045,6 +1046,9 @@ mod quest_kit {
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
+                    Some(LOST_TRIBE) => Arc::new(
+                        rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
+                    ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -2185,6 +2189,23 @@ impl content::ardougne::edmond_dialogue::Host for Model {
     }
 }
 
+impl content::dorgeshuun::mistag_dialogue::Host for Model {
+    /// The kit's GoblinFollower (stand-ins/content/region/misthalin/
+    /// dorgeshuun/quest/thelosttribe/GoblinFollower.kt): each call recorded,
+    /// never run.
+    fn goblin_follower_to_mines(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GoblinFollower.sendToMines", vec![json!(0)])
+    }
+    fn goblin_follower_to_lumbridge(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("GoblinFollower.sendToLumbridge", vec![json!(0)])
+    }
+    /// The kit's LostTribeCutscene: `start()` recorded as
+    /// "LostTribeCutscene.start", never run.
+    fn lost_tribe_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("LostTribeCutscene.start", vec![json!(0)])
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
@@ -2563,6 +2584,47 @@ impl content::burthorpe::harold_dialogue::Host for Model {
     }
     fn harold_player_name(&mut self, _: &NodeHandle) -> Result<String> {
         Ok("Player0".into())
+    }
+}
+
+/// Reldo's AchievementDiary statics (his overlay's AchievementDiary): recorded
+/// with the type and level, answered from the case's flags.
+impl content::varrock::reldo_dialogue::Host for Model {
+    fn reldo_varrock_diary(
+        &mut self,
+        _: &NodeHandle,
+        call: content::varrock::reldo_dialogue::DiaryCall,
+    ) -> Result<bool> {
+        use content::varrock::reldo_dialogue::DiaryCall;
+        let (name, flag) = match call {
+            DiaryCall::CanClaim => ("diaryCanClaim", "diaryCanClaim"),
+            DiaryCall::CanReplace => ("diaryCanReplace", "diaryCanReplace"),
+            DiaryCall::FlagRewarded => ("diaryFlagRewarded", "diaryFlag"),
+            DiaryCall::GrantReplacement => ("diaryGrantReplacement", "diaryGrant"),
+        };
+        self.emit(name, vec![json!(0), json!("VARROCK"), json!(1)])?;
+        Ok(self.source[flag] == json!(true))
+    }
+}
+
+/// The goblin generals: the kit's Repository.findNPC (the first NPC of the
+/// case's list with the id) and EmoteManager.unlock.
+impl content::goblinvillage::goblin_general_dialogue::Host for Model {
+    fn general_find_npc(&mut self, id: i32) -> Result<Option<usize>> {
+        self.emit("findNpc", vec![json!(id)])?;
+        Ok(self.npc_ids().iter().position(|&n| n == id))
+    }
+    fn general_unlock_emote(
+        &mut self,
+        _: &NodeHandle,
+        emote: content::goblinvillage::goblin_general_dialogue::GoblinEmote,
+    ) -> Result<()> {
+        use content::goblinvillage::goblin_general_dialogue::GoblinEmote;
+        let name = match emote {
+            GoblinEmote::Bow => "GOBLIN_BOW",
+            GoblinEmote::Salute => "GOBLIN_SALUTE",
+        };
+        self.emit("emoteUnlock", vec![json!(0), json!(name)])
     }
 }
 

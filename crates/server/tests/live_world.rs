@@ -781,8 +781,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 ];
 /// The quest tab's entries the native login writes: the points varp, then
 /// a varp or varbit for each registered quest whose class does not override
-/// getConfig, and the ported overrides' (WolfWhistle's varp 1178).
-const QUEST_TAB_NATIVE: usize = 62;
+/// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
+/// varp 465).
+const QUEST_TAB_NATIVE: usize = 63;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -25359,10 +25360,10 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 22] = [
+const QUEST_STEP_KINDS: [&str; 23] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
     "walk", "scenery", "useon", "wait", "attack", "combine", "take", "input", "button", "pause",
-    "seek",
+    "seek", "npcop",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25642,6 +25643,33 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                         .iter()
                         .any(|k| step.contains_key(*k)),
                     "{}: {what}: a `combine` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
+                    path.display()
+                );
+            }
+            ["npcop"] => {
+                known(
+                    step,
+                    &["npcop", "expect", "chatbox", "message", "holds"],
+                    &what,
+                );
+                assert!(
+                    step["npcop"]
+                        .as_integer()
+                        .is_some_and(|o| (1..=5).contains(&o)),
+                    "{}: {what}: npcop is an NPC option (1 to 5)",
+                    path.display()
+                );
+                assert_eq!(
+                    step.contains_key("expect"),
+                    step.contains_key("chatbox"),
+                    "{}: {what}: an npcop's `expect` goes with its `chatbox`",
+                    path.display()
+                );
+                assert!(
+                    ["message", "expect", "holds"]
+                        .iter()
+                        .any(|k| step.contains_key(*k)),
+                    "{}: {what}: an `npcop` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
                     path.display()
                 );
             }
@@ -26303,6 +26331,70 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 }
             }
             assert!(found, "{what}: {expect:?} at none of the spots");
+        } else if let Some(option) = step.get("npcop").map(int) {
+            // An option of the current NPC (NPC_ACTION_1..5, walked to as
+            // the original walks, resent where the NPC now stands), waiting
+            // for each of: a game message containing `message`, the dialogue
+            // `expect` and, with `holds`, exactly those inventory stacks.
+            let from = one.messages.len();
+            let texts = one.texts.len();
+            let message = step
+                .get("message")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned);
+            let expect = step
+                .get("expect")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned);
+            let holds: Option<Vec<(i32, i32)>> =
+                step.get("holds").and_then(|v| v.as_array()).map(|holds| {
+                    let mut expected: Vec<(i32, i32)> = holds
+                        .iter()
+                        .map(|h| {
+                            let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                            (h[0], h[1])
+                        })
+                        .collect();
+                    expected.sort_unstable();
+                    expected
+                });
+            npc_action_until(
+                &mut one,
+                &what,
+                |_| Some(npc),
+                move |index| npc_option(option, index),
+                |c| {
+                    message.as_ref().is_none_or(|m| {
+                        c.messages[from..]
+                            .iter()
+                            .any(|(_, t)| t.contains(m.as_str()))
+                    }) && expect.as_ref().is_none_or(|e| {
+                        c.texts[texts..]
+                            .iter()
+                            .any(|(_, _, t)| t.contains(e.as_str()))
+                    }) && holds.as_ref().is_none_or(|expected| {
+                        let mut held: Vec<(i32, i32)> = c
+                            .containers
+                            .get(&93)
+                            .map_or(Vec::new(), |c| c.values().copied().collect());
+                        held.sort_unstable();
+                        held == *expected
+                    })
+                },
+            )
+            .await;
+            if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
+                let at = one.texts[texts..]
+                    .iter()
+                    .find(|(_, _, t)| t.contains(expect))
+                    .map(|(_, p, _)| *p)
+                    .unwrap();
+                assert_eq!(
+                    at >> 16,
+                    int(&step["chatbox"]),
+                    "{what}: {expect:?}'s chatbox"
+                );
+            }
         } else if let Some(useon) = step.get("useon").and_then(|v| v.as_array()) {
             // An item used on the current NPC (OPNPCU, walked to as the
             // original walks, resent where the NPC now stands), waiting for

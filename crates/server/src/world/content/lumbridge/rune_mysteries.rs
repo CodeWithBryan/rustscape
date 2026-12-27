@@ -200,6 +200,9 @@ pub enum QuestCall {
     /// `questRepository.isComplete(quest)`: 1 or 0 (an unregistered quest
     /// logs and is not complete).
     RepositoryIsComplete,
+    /// `questRepository.hasStarted(quest)`: 1 or 0 (an unregistered quest
+    /// fails on the null quest).
+    RepositoryHasStarted,
     /// `questRepository.syncronizeTab(player)` (`quest` is not read): 0.
     SyncTab,
     /// `questRepository.getPoints()` (`quest` is not read): the points.
@@ -276,6 +279,9 @@ pub fn quest_call(
         QuestCall::RepositoryIsComplete => {
             return repository::is_complete(h, me, ordinal).map(|c| Some(i32::from(c)));
         }
+        QuestCall::RepositoryHasStarted => {
+            return repository::has_started(h, me, ordinal).map(|c| Some(i32::from(c)));
+        }
         QuestCall::SyncTab => return repository::syncronize_tab(h, me).map(|()| Some(0)),
         QuestCall::RepositoryPoints => return Ok(Some(h.repository(me)?.points)),
         QuestCall::ApiStage => return api::get_quest_stage(h, me, ordinal).map(Some),
@@ -314,6 +320,7 @@ pub fn quest_call(
         QuestCall::Finish => object.finish(h, me).map(|()| Some(0)),
         QuestCall::RepositoryStage
         | QuestCall::RepositoryIsComplete
+        | QuestCall::RepositoryHasStarted
         | QuestCall::SyncTab
         | QuestCall::RepositoryPoints
         | QuestCall::ApiStage

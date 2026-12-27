@@ -1,0 +1,30 @@
+# Sigmund in Lumbridge castle (SigmundDialogue, docs/lost-tribe.md), who starts The Lost Tribe
+# (quest index 84) for a player with Goblin Diplomacy (20) and Rune Mysteries (27) complete:
+# the cellar's damage, then stage 10 and the "tlt-witness" attribute. During the quest he asks
+# what it was; otherwise the Duke's task and the goblins across the river.
+[[target]]
+npc = 2082
+at = [3210, 3222, 1]
+label = "requirements missing"
+reach = ["I hear the Duke has a task", "I'm the Duke's advisor."]
+
+[[target]]
+npc = 2082
+at = [3210, 3222, 1]
+label = "requirements met"
+quests = [[20, 100], [27, 100]]
+reach = ["There was recently some damage", "You should ask other people"]
+
+[[target]]
+npc = 2082
+at = [3210, 3222, 1]
+label = "stage 10"
+quests = [[20, 100], [27, 100], [84, 10]]
+reach = ["Have you found out what it was?"]
+
+[[target]]
+npc = 2082
+at = [3210, 3222, 1]
+label = "complete"
+quests = [[20, 100], [27, 100], [84, 100]]
+reach = ["I hear the Duke has a task"]

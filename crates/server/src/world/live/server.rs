@@ -764,6 +764,7 @@ fn tick(live: &mut Live) {
     live.barcrawl_pulses();
     live.lost_city_pulses();
     live.fremennik_trials_pulses();
+    live.lost_tribe_pulses();
     live.harold_tasks();
     live.gertrudes_cat_pulses();
     live.familiar_dialogue_pulses();
@@ -772,6 +773,8 @@ fn tick(live: &mut Live) {
         eprintln!("[live] tick failed: {error:?}");
         live.inner.log_line(format!("tick failed: {error:?}"));
     }
+    // HistoryOfTheGoblinRace's close events of this tick's packets.
+    live.lost_tribe_closes();
     run_tasks(live);
     social_end_of_step(live);
     deliver(live);

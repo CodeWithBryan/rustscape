@@ -1329,6 +1329,16 @@ impl player_walk::Services for WalkHost<'_> {
                 // TollGateOptionPlugin has no getDestination override;
                 // PrinceAliRescuePlugin's answers null for a scenery.
                 super::scenery::SceneryPlugin::PrinceAli(_) => return Ok(None),
+                // CaveRockHandler.getDestination: the tile beside the marker
+                // its direction names; the other two have none.
+                super::scenery::SceneryPlugin::LostTribe(class) => {
+                    return Ok(match class {
+                        super::lost_tribe::Class::Rocks => {
+                            Some(super::host::Live::tlt_rock_destination(&object))
+                        }
+                        _ => None,
+                    });
+                }
                 // LumberYardCratePlugin has no getDestination override.
                 super::scenery::SceneryPlugin::GertrudesCat => return Ok(None),
                 // DragonSlayerPlugin.getDestination(node, n) of a scenery

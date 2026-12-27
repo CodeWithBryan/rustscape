@@ -538,23 +538,448 @@ impl<H: content::Host> FileBody<H> for DukeHoracioDSDialogue {
     }
 }
 
-/// `DukeHoracioTLTDialogue(questStage)`: The Lost Tribe's file, built as
-/// the original builds it (its `Sigmund = NPC(2082)` field). Its dialogue
-/// is The Lost Tribe's content, not ported: it refuses by name when it
-/// talks.
+/// `DukeHoracioTLTDialogue(questStage)`
+/// (content/region/misthalin/dorgeshuun/quest/thelosttribe/DukeHoracioTLTDialogue.kt):
+/// The Lost Tribe's file, with its `Sigmund = NPC(2082)` field (Sigmund
+/// speaks through `sendNormalDialogue`). At 20 the Cook's story and the
+/// permission (30); at 30 with the brooch the librarian (40); at 44 the
+/// generals' news (45); at 46 the missing silverware (47); at 49 with the
+/// silverware Sigmund dismissed and the peace treaty (50, varbit 532 9);
+/// otherwise the file abandons itself.
 pub struct DukeHoracioTLTDialogue<H: content::Host> {
     pub quest_stage: i32,
     pub _sigmund: H::Npc,
+}
+
+/// `Items.BROOCH_5008`, `Items.SILVERWARE_5011`, `Items.PEACE_TREATY_5012`.
+pub const BROOCH: i32 = 5008;
+pub const SILVERWARE: i32 = 5011;
+pub const PEACE_TREATY: i32 = 5012;
+
+impl<H: content::Host> DukeHoracioTLTDialogue<H> {
+    /// `sendNormalDialogue(Sigmund, expression, lines...)`.
+    fn sigmund(&self, host: &mut H, this: &File<H>, x: F, lines: &[&str]) -> Result<()> {
+        let sigmund = d::Entity::Npc(self._sigmund.clone());
+        this.send_normal_dialogue(host, Some(&sigmund), Some(x), &j::lines(lines))
+    }
+    /// `player!!.questRepository.getQuest(THE_LOST_TRIBE).setStage(player, to)`.
+    fn set_stage(host: &mut H, this: &File<H>, to: i32) -> Result<()> {
+        let p = this.player().ok_or(Error::Null)?;
+        quest_value(host, &p, THE_LOST_TRIBE, QuestCall::SetStage(to))?;
+        Ok(())
+    }
+    /// `player!!.inventory.containsItem(Item(id))`.
+    fn holds(host: &mut H, this: &File<H>, id: i32) -> Result<bool> {
+        let p = this.player().ok_or(Error::Null)?;
+        let item = d::Host::new_item(host, id)?;
+        content::Services::container_contains_item(host, &p, Container::Inventory, &item)
+    }
+    /// `player!!.inventory.contains(id, 1)`.
+    fn has(host: &mut H, this: &File<H>, id: i32) -> Result<bool> {
+        let p = this.player().ok_or(Error::Null)?;
+        content::Services::container_contains(host, &p, Container::Inventory, id, 1)
+    }
+    /// `player!!.name` (the username, unrecorded).
+    fn name(host: &mut H, this: &File<H>) -> Result<String> {
+        let p = this.player().ok_or(Error::Null)?;
+        content::burthorpe::harold_dialogue::Host::harold_player_name(host, &p)
+    }
+
+    fn stage_20(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
+        match stage {
+            START_DIALOGUE => say_next(host, this, &["I know what happened in the cellar."])?,
+            1 => npc_next(host, this, &["Oh?"])?,
+            2 => say_next(
+                host,
+                this,
+                &[
+                    "The cook says he saw something in the cellar.",
+                    "Like a goblin with big eyes.",
+                ],
+            )?,
+            3 => npc_next(
+                host,
+                this,
+                &[
+                    "Yes, he mentioned that to me. But I think he was",
+                    "imagining things. Goblins live in natural caves but",
+                    "everyone knows they don't have the wit to make their",
+                    "own tunnels.",
+                ],
+            )?,
+            4 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &[
+                        "Yes your grace, but if there is any possibility that this",
+                        "is a goblin incursion then we should take that possibility",
+                        "very seriously!",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            5 => say_next(host, this, &["I think we should at least investigate."])?,
+            6 => {
+                let p = this.player().ok_or(Error::Null)?;
+                let who = if d::Host::is_male(host, &p)? {
+                    "him"
+                } else {
+                    "her"
+                };
+                let line = format!("Your grace, I think you should listen to {who}.");
+                self.sigmund(host, this, F::Worried, &[&line])?;
+                next(host, this)?;
+            }
+            7 => {
+                npc(
+                    host,
+                    this,
+                    &[
+                        "Hmm, very well. I give you permission to investigate",
+                        "this mystery. If there is a blocked tunnel then perhaps",
+                        "you should try to un-block it.",
+                    ],
+                )?;
+                Self::set_stage(host, this, 30)?;
+                this.set_stage(host, END_DIALOGUE)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn stage_30(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
+        match stage {
+            START_DIALOGUE => say_next(host, this, &["On the ground I found this brooch."])?,
+            1 => npc_next(
+                host,
+                this,
+                &[
+                    "I've never seen anything like that before. It doesn't",
+                    "come from Lumbridge. What do you think, Sigmund?",
+                ],
+            )?,
+            2 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Worried,
+                    &[
+                        "It is unknown to me, your grace. But the fact it is",
+                        "there is enough to prove the Cook's story. It must have",
+                        "been dropped by a goblin as it fled.",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            3 => npc_next(
+                host,
+                this,
+                &[
+                    "I've never heard of a goblin wearing something so well-",
+                    "crafted.",
+                ],
+            )?,
+            4 => {
+                self.sigmund(host, this, F::Angry, &["Then it must have been stolen!"])?;
+                next(host, this)?;
+            }
+            5 => npc_next(
+                host,
+                this,
+                &["But it wasn't stolen from us. Where could it be from?"],
+            )?,
+            6 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &[
+                        "That doesn't matter! You said yourself that goblins",
+                        "couldn't have made that, so they must have stolen it",
+                        "from somewhere.",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            7 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &[
+                        "Horrible, thieving goblins have broken into our cellar!",
+                        "We must retaliate immediately!",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            8 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &[
+                        "First we should wipe out the goblins east of the river,",
+                        "then we can march on the goblin village to the north-",
+                        "west...",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            9 => npc_next(
+                host,
+                this,
+                &[
+                    "I will not commit troops until I have proof that goblins",
+                    "are behind this.",
+                ],
+            )?,
+            10 => {
+                let first = format!(
+                    "{}, please find out what you can about this",
+                    Self::name(host, this)?
+                );
+                npc(
+                    host,
+                    this,
+                    &[
+                        &first,
+                        "brooch. The librarian in Varrock might be able to help",
+                        "identify the symbol.",
+                    ],
+                )?;
+                Self::set_stage(host, this, 40)?;
+                this.set_stage(host, END_DIALOGUE)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn stage_44(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
+        match stage {
+            START_DIALOGUE => say_next(
+                host,
+                this,
+                &[
+                    "I spoke to the goblin generals in the goblin village. They",
+                    "told me about an ancient goblin tribe that went to live",
+                    "underground.",
+                ],
+            )?,
+            1 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &[
+                        "What more proof do we need? Nasty, smelly goblins",
+                        "have been living under our feet all this time! We must",
+                        "crush them at once!",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            2 => npc_next(
+                host,
+                this,
+                &[
+                    "Hmm, perhaps you are right. I will send word to the",
+                    "army to prepare for an underground assault.",
+                ],
+            )?,
+            3 => {
+                let first = format!(
+                    "{}, I would still like you to find out more",
+                    capitalize(&Self::name(host, this)?)
+                );
+                npc(
+                    host,
+                    this,
+                    &[
+                        &first,
+                        "about this tribe. It cannot hurt to know one's enemy.",
+                    ],
+                )?;
+                Self::set_stage(host, this, 45)?;
+                this.set_stage(host, END_DIALOGUE)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn stage_46(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
+        match stage {
+            START_DIALOGUE => say_next(
+                host,
+                this,
+                &[
+                    "I've made contact with the cave goblins. They say they",
+                    "were following a seam and broke into the cellar by",
+                    "mistake.",
+                ],
+            )?,
+            1 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Angry,
+                    &["And I suppose you believe them, goblin lover?"],
+                )?;
+                next(host, this)?;
+            }
+            2 => say_next(
+                host,
+                this,
+                &[
+                    "Well, they seemed friendlier than most goblins, and",
+                    "nothing was taken from the cellar.",
+                ],
+            )?,
+            3 => npc_next(
+                host,
+                this,
+                &[
+                    "Actually, something was taken. Sigmund has informed",
+                    "me that some of the castle silverware is missing from",
+                    "the cellar.",
+                ],
+            )?,
+            4 => {
+                npc(
+                    host,
+                    this,
+                    &[
+                        "Unless it is returned, I am afraid I will have no option",
+                        "but war.",
+                    ],
+                )?;
+                Self::set_stage(host, this, 47)?;
+                this.set_stage(host, END_DIALOGUE)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn stage_49(&self, host: &mut H, this: &File<H>, stage: i32) -> Result<()> {
+        match stage {
+            START_DIALOGUE => say_next(
+                host,
+                this,
+                &["I found the missing silverware in the HAM cave!"],
+            )?,
+            1 => npc_next(host, this, &["Sigmund! Is this your doing?"])?,
+            2 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Worried,
+                    &[
+                        "Of...of course not! The goblins must have, um, dropped",
+                        "the silverware as they ran away.",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            3 => npc_next(
+                host,
+                this,
+                &[
+                    "Don't lie to me! I knew you were a HAM member but",
+                    "I didn't think you would stoop to this. You are",
+                    "dismissed from my service.",
+                ],
+            )?,
+            4 => {
+                self.sigmund(
+                    host,
+                    this,
+                    F::Thinking,
+                    &[
+                        "But don't you see it was for the best? For goblins to be",
+                        "living under our feet like this... ugh. It doesn't matter",
+                        "how civilised they are: all sub-human species must be",
+                        "wiped out!",
+                    ],
+                )?;
+                next(host, this)?;
+            }
+            5 => npc_next(host, this, &["That's enough! Get out of my castle now!"])?,
+            6 => npc_next(
+                host,
+                this,
+                &[
+                    "I see I was ill-advised. Unless there is an act of",
+                    "aggression by the cave goblins there is no need for war.",
+                ],
+            )?,
+            7 => {
+                let interpreter = this.interpreter().ok_or(Error::Null)?;
+                let l = j::lines(&["The Duke writes a document and signs it."]);
+                interpreter.send_item_message_id(host, PEACE_TREATY, &l)?;
+                next(host, this)?;
+            }
+            8 => {
+                npc(
+                    host,
+                    this,
+                    &[
+                        "This peace treaty specifies the border between",
+                        "Lumbridge and the Cave Goblin realm. Please take it to",
+                        "the cave goblins and tell them I would like to meet with",
+                        "their leader to sign it.",
+                    ],
+                )?;
+                let p = this.player().ok_or(Error::Null)?;
+                content::Services::api_add_item_or_drop(host, &p, PEACE_TREATY, 1)?;
+                Self::set_stage(host, this, 50)?;
+                content::Services::set_varbit(host, &p, 532, 9, true)?;
+                this.set_stage(host, END_DIALOGUE)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// Kotlin's `String.capitalize()`: the first character title-cased.
+fn capitalize(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
 }
 
 impl<H: content::Host> FileBody<H> for DukeHoracioTLTDialogue<H> {
     fn class_name(&self) -> &str {
         "DukeHoracioTLTDialogue"
     }
-    fn handle(&self, _: &mut H, _: &File<H>, _: i32, _: i32) -> Result<()> {
-        Err(content::refused(
-            "DukeHoracioTLTDialogue (The Lost Tribe's dialogue: the quest's content is not ported)",
-        ))
+    fn handle(&self, host: &mut H, this: &File<H>, _: i32, _: i32) -> Result<()> {
+        let quest = self.quest_stage;
+        if quest == 20 {
+            let stage = this.stage(host)?;
+            self.stage_20(host, this, stage)
+        } else if quest == 30 && Self::holds(host, this, BROOCH)? {
+            let stage = this.stage(host)?;
+            self.stage_30(host, this, stage)
+        } else if quest == 44 {
+            let stage = this.stage(host)?;
+            self.stage_44(host, this, stage)
+        } else if quest == 46 {
+            let stage = this.stage(host)?;
+            self.stage_46(host, this, stage)
+        } else if quest == 49 && Self::has(host, this, SILVERWARE)? {
+            let stage = this.stage(host)?;
+            self.stage_49(host, this, stage)
+        } else {
+            this.abandon_file(host)
+        }
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
