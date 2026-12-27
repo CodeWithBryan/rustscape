@@ -820,8 +820,19 @@ impl tab_emotes::Host for Tabs<'_> {
         self.inner.queue_native(&self.p, music_frame(id, true));
         Ok(())
     }
-    fn content_play(&mut self, _: tab_emotes::Emote) -> player_tabs::Result<()> {
-        refused("the SALUTE, GOBLIN_BOW and GIVE_THANKS emotes (content)")
+    fn content_play(&mut self, emote: tab_emotes::Emote) -> player_tabs::Result<()> {
+        if emote != tab_emotes::Emote::GoblinBow {
+            return refused("the SALUTE and GIVE_THANKS emotes (content)");
+        }
+        // GOBLIN_BOW's `super.play` (forceEmote of 2127); its own part,
+        // Mistag's greeting, runs right after the button's handling
+        // (super::lost_tribe).
+        tab_emotes::Host::animate(self, 2127, None)?;
+        let duration = self.duration(2127)?;
+        tab_emotes::Host::lock(self, "emote", duration)?;
+        let p = self.p.clone();
+        self.inner.lost_tribe.goblin_bows.push(p);
+        Ok(())
     }
 }
 

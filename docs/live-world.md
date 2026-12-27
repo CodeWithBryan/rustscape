@@ -719,15 +719,12 @@ persists, and `::shutdown`/`::update` were refused.
   docs/quests.md): `syncronizeTab` sends the points varp, the configs of
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
-  `getConfig` and `updateVarps` are named skips, counted per class (six
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
+  `getConfig` and `updateVarps` are named skips, counted per class (five
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
   other overridden member of a class without a port is refused by name.
-- The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe, a
-  `NotPorted` object: `getStage` is the save's stage, and stage 4's
-  `setStage(player, 20)` is the base body (LostTribe does not override
-  `setStage`; a class that does, LostCity, DragonSlayer or DesertTreasure, is
-  refused by name), which stores the stage without a tab update; the next
-  `syncronizeTab` meets LostTribe's `getConfig` override as its named skip.
+- The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
+  which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's
+  `setStage(player, 20)` sends the tab and LostTribe's `getConfig` (varp 465).
 - Quest ports are also walked by the data-driven quest scenarios
   (`crates/server/tests/live_quests/<quest>.toml`, the runner `quest_scenario`
   in tests/live_world.rs, the format in that folder's README.md), run after the
@@ -1154,8 +1151,8 @@ docs/lumbridge-tutors.md);
 Sedridor's
 retrieval pulse for a lost research package (`GameWorld.Pulser.submit` at
 stage 806, after the close, the graphic and the 3-tick lock: the package is
-not given back) and Duke Horacio's Dragon Slayer and Lost Tribe files
-(`DukeHoracioDSDialogue`, `DukeHoracioTLTDialogue`: those quests' content),
+not given back) and Duke Horacio's Dragon Slayer file
+(`DukeHoracioDSDialogue`: that quest's content; the Lost Tribe file is ported, docs/lost-tribe.md),
 `ported/rune_mysteries.rs` and `content/lumbridge/duke_horacio_dialogue.rs`,
 docs/rune-mysteries.md; Edmond's `UndergroundCutscene(player).start()` at
 Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
@@ -1168,6 +1165,16 @@ refusal and nothing moves), `world/live/desert_treasure.rs`, and the
 Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
 the dialogue closes, the translation stays held; "Don't read book" goes on),
 `ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
+The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
+(`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
+`grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),
+the goblin generals' Goblin Diplomacy branches (Goblin Diplomacy is not
+ported, `content/goblinvillage/goblin_general_dialogue.rs`) and the SALUTE and
+GIVE_THANKS emotes' content overrides (`tabs.rs`; GOBLIN_BOW's is ported). An
+original dead end kept as it is: the Lumbridge cellar's tunnel mouth (walls
+6901 and 6906 at 3220 and 3221, 9618) clips walking whatever varbit 532 shows,
+and the hole's "Squeeze-through" (6905) has no handler, so the `lost_tribe`
+scenario teleports past it;
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the

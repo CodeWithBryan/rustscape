@@ -36,10 +36,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, GertrudesCat and DesertTreasure over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat and DesertTreasure over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 36,945 cases: 436 designed and 36,509 injected failures
+(fixtures/quests) has 38,690 cases: 473 designed and 38,217 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -72,7 +72,9 @@ after (the Fremennik name), and finish it (the helm's model, the ten skills'
 experience, the tab). GertrudesCat's (docs/gertrudes-cat.md) draw its journal
 at every stage band and finish it (the reward lines, the Cooking experience,
 the kitten drawn and summoned as a pet or, with a familiar out, added with
-`addItemOrBank`, the cake and the stew added or dropped). `cargo test -p rs09-server --test all
+`addItemOrBank`, the cake and the stew added or dropped). LostTribe's (docs/lost-tribe.md) draw its journal at
+every stage, run `getConfig` at every band (with and without
+`tlt-hole-cleared`) and finish it. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -113,8 +115,8 @@ What a `NotPorted` object does with a member its class overrides
 
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
-  them would refuse every login. Eighteen classes are skipped this way: six
-  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, LostTribe, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  them would refuse every login. Seventeen classes are skipped this way: five
+  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
   skip is counted under its class's name (`Foo.getConfig (...)`,
   `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
   (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the
@@ -204,7 +206,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 36,945 cases (436 designed, 36,509 injected failures). Keep every
+  Preserve the 38,690 cases (473 designed, 38,217 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

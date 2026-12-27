@@ -16,6 +16,9 @@ INDEX = 27            # RuneMysteries' index
 DRAGON_SLAYER = 18
 LOST_TRIBE = 84
 TALISMAN, SHIELD = 1438, 1540
+# The Lost Tribe's class (its file's cases register it, so its setStage and getConfig run unchanged).
+TRIBE = 'content.region.misthalin.dorgeshuun.quest.thelosttribe.LostTribe'
+BROOCH, SILVERWARE, TREATY = 5008, 5011, 5012
 
 NEEDED_EVENTS = ['setVarp', 'add', 'groundCreate', 'containsItem', 'location', 'newNpc']
 
@@ -32,14 +35,14 @@ def O(n):
     return H(n + 1)
 
 
-def case(name, actions, sweep=None, stage=0, ds=0, tlt=0, **world):
+def case(name, actions, sweep=None, stage=0, ds=0, tlt=0, tribe=False, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
-    out.setdefault('unstackable', [TALISMAN, SHIELD])
-    out['questClasses'] = [QUEST]
-    out['questDefinitions'] = [['DRAGON_SLAYER', DRAGON_SLAYER, 17, 2, 176, 0, 1, 10],
-                               ['THE_LOST_TRIBE', LOST_TRIBE, 83, 1, 465, 0, 0, 0]]
+    out.setdefault('unstackable', [TALISMAN, SHIELD] + ([BROOCH, SILVERWARE, TREATY] if tribe else []))
+    out['questClasses'] = [QUEST, TRIBE] if tribe else [QUEST]
+    out['questDefinitions'] = [['DRAGON_SLAYER', DRAGON_SLAYER, 17, 2, 176, 0, 1, 10]] + (
+        [] if tribe else [['THE_LOST_TRIBE', LOST_TRIBE, 83, 1, 465, 0, 0, 0]])
     out['questStages'] = {str(INDEX): stage, str(DRAGON_SLAYER): ds, str(LOST_TRIBE): tlt}
     return out, sweep
 
@@ -100,3 +103,22 @@ def cases():
     again = start + [H(1)] * 5
     yield case('dragon slayer done: the shield again', again, len(again) - 1, ds=100, room=1)
     yield case('dragon slayer done: the shield again: the end', again + [H(1)], None, ds=100, room=1)
+    # The Lost Tribe's file talked through (the class registered): each stage band to its end and a Continue past it,
+    # the items each band reads held or not, the treaty added or dropped, the female form of Sigmund's line.
+    def tribe_walk(name, tlt, depth, sweep_at=None, **world):
+        for n in range(depth + 2):
+            sweep = 1 + n if n == sweep_at else None
+            yield case(f'lost tribe {name}: {n} continues', start + [H(1)] * n, sweep, tlt=tlt, tribe=True, **world)
+    yield from tribe_walk('20', 20, 8, 8)
+    yield from tribe_walk('20, female', 20, 8, 7, male=False)
+    yield from tribe_walk('30 with the brooch', 30, 11, 11, inventory={str(BROOCH): 1})
+    yield from tribe_walk('30 without the brooch', 30, 1, 1)
+    yield from tribe_walk('40', 40, 1, 1, inventory={str(BROOCH): 1})
+    yield from tribe_walk('44', 44, 4, 4)
+    yield from tribe_walk('46', 46, 5, 5)
+    yield from tribe_walk('49 with the silverware', 49, 9, 9, inventory={str(SILVERWARE): 1})
+    yield from tribe_walk('49 with the silverware, full', 49, 9, 9, inventory={str(SILVERWARE): 1}, room=0)
+    yield from tribe_walk('49 without the silverware', 49, 1, 1)
+    yield from tribe_walk('45', 45, 1, None)
+    yield case('lost tribe 20 with dragon slayer: chosen and talked', start + [O(2)] + [H(1)] * 3, 3, ds=5, tlt=20,
+               tribe=True)

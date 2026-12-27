@@ -9,6 +9,7 @@ use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
+use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
@@ -296,10 +297,10 @@ impl Host for World {
     }
     fn attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
         self.emit(json!(["attribute", key, default]))?;
-        Ok(self.acting()["attributes"]
-            .get(key)
-            .and_then(Json::as_bool)
-            .unwrap_or(default))
+        match self.acting()["attributes"].get(key) {
+            None => Ok(default),
+            Some(v) => v.as_bool().ok_or(Error::Cast),
+        }
     }
     fn attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
         self.emit(json!(["attribute", key, default]))?;
@@ -557,6 +558,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "plague" {
         return Arc::new(PlagueCity::default());
     }
+    if spec["kind"] == "tribe" {
+        return Arc::new(LostTribe::default());
+    }
     let constant = spec["quest"].as_str().unwrap().to_string();
     Arc::new(CaseQuest {
         definition: Definition {
@@ -808,7 +812,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 36945);
+    assert_eq!(provenance["caseCount"], 38690);
 }
 
 #[test]

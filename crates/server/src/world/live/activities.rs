@@ -920,7 +920,16 @@ impl act::Host for Live {
                     .get(&entity.node)
                     .cloned()
             })
-            .ok_or_else(|| Error::Binding("an NPC's username".into()))
+            .map_or_else(
+                || {
+                    // An NPC's: Node.getUsername(), StringUtils.formatDisplayName
+                    // of its name (the definition's; a null name throws).
+                    let row = self.inner.npcs.rows.get(&entity.node).ok_or(Error::Null)?;
+                    let name = row.definition.read().name.clone().ok_or(Error::Null)?;
+                    Ok(crate::world::social::names::format_display_name(&name))
+                },
+                Ok,
+            )
     }
     fn set_location(&mut self, entity: &NodeHandle, l: &Location) -> Result<()> {
         // Entity.setLocation: the location field itself, at once (a

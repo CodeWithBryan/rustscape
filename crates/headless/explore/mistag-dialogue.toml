@@ -1,0 +1,29 @@
+# Mistag in the Dorgeshuun mines (MistagDialogue with MistagLTDialogue, docs/lost-tribe.md), The
+# Lost Tribe's quest index 84: he panics until greeted with the goblin bow ("mistag-greeted"),
+# then tells of the cellar at 45 (stage 46), takes the treaty at 50 (LostTribeCutscene), and
+# otherwise offers the rocks and the way out (GoblinFollower).
+[[target]]
+npc = 2084
+at = [3313, 9612, 0]
+label = "not greeted"
+quests = [[84, 45]]
+inventory = [[0, 594, 1]]
+reach = ["Who...who are you? How did you get in here?", "Help! A surface dweller"]
+
+[[target]]
+npc = 2084
+at = [3313, 9612, 0]
+label = "greeted, stage 46"
+quests = [[84, 46]]
+inventory = [[0, 594, 1]]
+attributes = { "mistag-greeted" = true }
+reach = ["Hello friend!", "Certainly, friend!"]
+
+[[target]]
+npc = 2084
+at = [3313, 9612, 0]
+label = "greeted, stage 45"
+quests = [[84, 45]]
+inventory = [[0, 594, 1]]
+attributes = { "mistag-greeted" = true }
+reach = ["Greetings, friend."]

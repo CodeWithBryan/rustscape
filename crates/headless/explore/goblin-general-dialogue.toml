@@ -1,0 +1,16 @@
+# The goblin generals in Goblin Village (GDiplomacyCutscene.GoblinGeneralDialogue,
+# docs/lost-tribe.md): with The Lost Tribe at 43 (quest index 84) the Dorgeshuun legend and the
+# two greetings (stage 44); after Goblin Diplomacy (index 20) their boredom.
+[[target]]
+npc = 4494
+at = [2958, 3511, 0]
+label = "Lost Tribe 43"
+quests = [[20, 100], [27, 100], [84, 43]]
+reach = ["Have you heard of the Dorgeshuun?", "The generals show you the goblin bow and"]
+
+[[target]]
+npc = 4494
+at = [2958, 3511, 0]
+label = "Goblin Diplomacy complete"
+quests = [[20, 100]]
+reach = ["Now you've solved out argument we gotta think of"]

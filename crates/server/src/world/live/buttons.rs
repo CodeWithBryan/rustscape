@@ -459,6 +459,13 @@ impl interface_packets::Context for Buttons<'_> {
                 .fur_clothing_button(&Self::p(p), b.opcode, b.slot)
                 .map_err(ui);
         }
+        // HistoryOfTheGoblinRace on 183 (super::lost_tribe).
+        if plugin.value::<super::lost_tribe::BookPlugin>().is_some() {
+            return self
+                .live
+                .tlt_book_button(&Self::p(p), b.button)
+                .map_err(interfaces::Error::Binding);
+        }
         // ElnockExchangeInterfaceHandler on 540 (super::ported).
         if plugin
             .value::<super::ported::ElnockExchangePlugin>()

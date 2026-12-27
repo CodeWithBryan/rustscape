@@ -463,6 +463,7 @@ fn main() -> Result<()> {
         Some("bots-oracle") => profile_oracle::generate(root, &args, "bots")?,
         Some("cooking-recipes-oracle") => profile_oracle::generate(root, &args, "cooking-recipes")?,
         Some("plague-city-oracle") => profile_oracle::generate(root, &args, "plague-city")?,
+        Some("lost-tribe-oracle") => profile_oracle::generate(root, &args, "lost-tribe")?,
         Some("fremennik-trials-oracle") => {
             profile_oracle::generate(root, &args, "fremennik-trials")?
         }

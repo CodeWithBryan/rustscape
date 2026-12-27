@@ -1947,6 +1947,17 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original The Lost Tribe: TLTListeners (rubble, chest, rocks, follow), Sigmund's pickpocket, the book interface, CaveZone, the goblin-bow emote and LostTribeCutscene (lost-tribe)"
+xtask = ["lost-tribe-oracle", "--check"]
+inputs = [
+  "oracle/lost-tribe/**",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "oracle/bank/constants.lock.json",
+  "fixtures/lost-tribe/**",
+]
+
+[[check]]
 name = "Reproduce original The Fremennik Trials: TFTInteractionListeners, SeersHouseListeners, SeerLockInterfaceListener, HunterTalismanListener, Draugen, KoscheiNPC and KoscheiSession, LonghallStageZone, CouncilWorkerFTDialogue and Manni's DrinkingPulse (fremennik-trials)"
 xtask = ["fremennik-trials-oracle", "--check"]
 inputs = [

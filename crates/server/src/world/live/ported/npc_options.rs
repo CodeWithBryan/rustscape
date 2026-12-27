@@ -150,6 +150,16 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // LostTribeOptionHandler's "follow" (super::super::lost_tribe).
+        if class == crate::world::content::dorgeshuun::lost_tribe_listeners::OPTION_HANDLER_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.tlt_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &e);
+                self.inner.log_line(e);
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // LumberYardCratePlugin's "search" on a lumber kitten
         // (super::super::items::gertrudes_cat).
         if class == crate::world::gertrudes_cat::CRATE_CLASS {

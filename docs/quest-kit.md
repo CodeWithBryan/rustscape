@@ -170,7 +170,7 @@ ports.
 
 Three dialogues (Duke Horacio, Sedridor, Aubury), each its own port with its
 own corpus (`rune-mysteries`, `sedridor-dialogue`, `aubury-dialogue-plugin`;
-1,131, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
+1,698, 894 and 752 cases) over the overlay, and `RuneMysteries` in the quests
 corpus. None of the three classes is scanned: each module names the scanned
 class that defines it (`DEFINED_BY`, docs/content-porting.md). The scenario
 `live_quests/rune_mysteries.toml` plays the quest end to end with `goto`
