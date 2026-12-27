@@ -1573,6 +1573,21 @@ impl Live {
     }
 }
 
+/// Whether an entity's script queue holds a Desert Treasure script that runs
+/// on an NPC's own queue ([`Script::on_npc`]).
+pub fn holds_npc_script(state: &crate::world::player_walk::State, owner: &NodeHandle) -> bool {
+    state.scripts(owner).is_ok_and(|processor| {
+        processor.queue().iter().any(|script| {
+            script.read().execution.as_ref().is_some_and(|f| {
+                matches!(
+                    f.value::<super::scripts::Queued>().as_deref(),
+                    Some(super::scripts::Queued::DesertTreasure(s)) if s.on_npc()
+                )
+            })
+        })
+    })
+}
+
 fn cerr(e: d::Error) -> cs::Error {
     match e {
         d::Error::Null => cs::Error::Null,
