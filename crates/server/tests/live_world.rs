@@ -1839,8 +1839,11 @@ async fn drive(
         .take_while(|h| h.starts_with("3c") || h.starts_with("e2"))
         .collect();
     // A varp a skipped content override set in the original holds the
-    // native base config's value instead: exactly The Golem's 437 (written
-    // as p2add, 01 35), which TheGolemQuest's updateVarps changes.
+    // native base config's value instead: The Golem's 437 (written as
+    // p2add, 01 35), which TheGolemQuest's updateVarps changes, and 442
+    // (01 3a), which DesertTreasure's native updateVarps writes as 0
+    // (varbits 378, 380-382) and HauntedMine's skipped updateVarps then
+    // sets to 0x400000 in the original.
     let mut differ = Vec::new();
     for varp in &native_varps {
         if original_varps.contains(varp) {
@@ -1854,8 +1857,8 @@ async fn drive(
     }
     assert_eq!(
         differ,
-        ["0135"],
-        "reinitVarps: the varps a skipped quest override changes (only The Golem's 437)"
+        ["0135", "013a"],
+        "reinitVarps: the varps a skipped quest override changes (The Golem's 437, Haunted Mine's 442)"
     );
     // After reinitVarps the login tick has nothing the native world writes.
     assert_eq!(

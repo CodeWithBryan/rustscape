@@ -1407,7 +1407,8 @@ the client-side player and NPC update decoders):
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
   counter); `reinitVarps`' 102 native varps are all among the original's
-  116 except one a skipped quest override changes (The Golem's 437); nothing
+  116 except two a skipped quest override changes (The Golem's 437, and 442, which
+  Haunted Mine's skipped updateVarps sets after Desert Treasure's native one); nothing
   else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.
