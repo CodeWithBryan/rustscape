@@ -101,7 +101,10 @@ docs/live-world.md for the services bound and the ones refused.
 
 ## Not ported
 
-The rest of `withnpc`: CatOnArdougneCivilian, GCItemOnCat,
-GertrudeCatUsePlugin, HatEasterEgg, MistagEasterEgg,
-PoisonChaliceOnKingArthur, RopeOnLadyKeli and ZooknockListener (quests,
+The rest of `withnpc`: CatOnArdougneCivilian, HatEasterEgg,
+MistagEasterEgg, PoisonChaliceOnKingArthur and ZooknockListener (quests,
 cats and Easter eggs: each needs content this repository does not have).
+RopeOnLadyKeli is Prince Ali Rescue's (docs/prince-ali-rescue.md) and
+GCItemOnCat Gertrude's Cat's (docs/gertrudes-cat.md); GertrudeCatUsePlugin,
+a UseWithHandler for the same uses on Fluffs, never runs in the original
+(GCItemOnCat's listeners answer first) and is not ported.

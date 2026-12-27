@@ -1162,6 +1162,10 @@ Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
 live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
 end, until the cutscene and PlagueCityListeners are ported),
 `ported/edmond_dialogue.rs`, docs/plague-city.md;
+Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
+inventory, the kitten with a familiar out; `GroundItemManager.create` of the
+cake or the stew: the quest host holds neither the bank's definitions nor the
+ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

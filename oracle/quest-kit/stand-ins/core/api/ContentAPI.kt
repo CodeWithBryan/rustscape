@@ -145,7 +145,7 @@ fun getStatLevel(entity: Entity, skill: Int): Int { Rec.emit("statLevel", skill)
 
 /* ORIGINAL_METHOD core/api/ContentAPI.kt :: fun requireQuest(player: Player, quest: Quests, message: String) : Boolean */
 
-// inInventory and getVarp: the content kit's (oracle/content-kit/stand-ins/core/api/ContentAPIContent.kt), moved
+// inInventory and getVarp (and freeSlots, below): the content kit's (oracle/content-kit/stand-ins/core/api/ContentAPIContent.kt), moved
 // here unchanged because Java quest content (WolfWhistle, PikkupstixDialogue) reaches them through ContentAPIKt; this
 // overlay's copy of ContentAPIContent.kt leaves them out, so each has one definition.
 
@@ -157,4 +157,10 @@ fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean {
 fun getVarp(player: Player, varpIndex: Int): Int {
     oracle.Rec.emit("ContentAPI.getVarp", player.oid, varpIndex)
     return oracle.Oracle.kitVar("varps", varpIndex)
+}
+
+// freeSlots: the content kit's too, moved here for GertrudeDialogue (Java) in the same way.
+fun freeSlots(player: Player): Int {
+    oracle.Rec.emit("ContentAPI.freeSlots", player.oid)
+    return player.inventory.free()
 }

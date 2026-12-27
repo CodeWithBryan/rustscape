@@ -226,6 +226,7 @@ impl super::host::Live {
         self.magic_logout(node);
         self.familiar_forget(node);
         self.harold_forget(node);
+        self.gertrudes_cat_forget(node);
         // Its KoscheiSession, an extension of the Player, goes with it (the
         // KoscheiNPC is cleared by its own tick, which finds the player gone).
         self.round.fremennik_trials.sessions.remove(&node);

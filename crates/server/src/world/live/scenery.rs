@@ -120,6 +120,8 @@ pub enum SceneryPlugin {
     /// TollGateOptionPlugin and PrinceAliRescuePlugin
     /// (super::items::prince_ali_rescue).
     PrinceAli(crate::world::prince_ali_rescue::Class),
+    /// LumberYardCratePlugin (super::items::gertrudes_cat).
+    GertrudesCat,
     /// DragonSlayerPlugin (super::items::dragon_slayer).
     DragonSlayer,
     /// DoorManagingPlugin (super::items::doors).
@@ -215,6 +217,7 @@ impl SceneryPlugin {
             Self::AncientCavern => crate::world::ancient_cavern::HANDLER_CLASS,
             Self::Garden(plugin) => plugin.class(),
             Self::PrinceAli(class) => class.class(),
+            Self::GertrudesCat => crate::world::gertrudes_cat::CRATE_CLASS,
             Self::DragonSlayer => crate::world::dragon_slayer::PLUGIN_CLASS,
             Self::Door => crate::world::door_option::CLASS,
             Self::PickDoor => crate::world::thieving_door::CLASS,
@@ -272,6 +275,7 @@ impl SceneryPlugin {
             | Self::AncientCavern
             | Self::Garden(_)
             | Self::PrinceAli(_)
+            | Self::GertrudesCat
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -334,6 +338,7 @@ impl SceneryPlugin {
             | Self::AncientCavern
             | Self::Garden(_)
             | Self::PrinceAli(_)
+            | Self::GertrudesCat
             | Self::Door
             | Self::PickDoor
             | Self::GuildDoor(_)
@@ -396,6 +401,7 @@ impl SceneryPlugin {
             | Self::AncientCavern
             | Self::Garden(_)
             | Self::PrinceAli(_)
+            | Self::GertrudesCat
             | Self::DragonSlayer
             | Self::Door
             | Self::PickDoor
@@ -495,6 +501,12 @@ impl WalkHost<'_> {
         }
         if let Some(plugin) = handler.value::<super::items::prince_ali_rescue::ParPlugin>() {
             return Ok(SceneryPlugin::PrinceAli(plugin.0));
+        }
+        if handler
+            .value::<super::items::gertrudes_cat::CratePlugin>()
+            .is_some()
+        {
+            return Ok(SceneryPlugin::GertrudesCat);
         }
         if handler
             .value::<super::items::dragon_slayer::DsPlugin>()

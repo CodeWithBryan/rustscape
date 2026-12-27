@@ -150,6 +150,18 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // LumberYardCratePlugin's "search" on a lumber kitten
+        // (super::super::items::gertrudes_cat).
+        if class == crate::world::gertrudes_cat::CRATE_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.gc_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &format!("{e:?}"));
+                self.inner
+                    .log_line(format!("LumberYardCratePlugin failed: {e:?}"));
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // PrinceAliRescuePlugin's "talk-to" on the border guard
         // (super::super::items::prince_ali_rescue).
         if class == crate::world::prince_ali_rescue::PLUGIN_CLASS {

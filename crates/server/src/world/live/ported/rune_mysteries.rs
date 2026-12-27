@@ -54,9 +54,13 @@ impl rm::Host for Live {
         call: QuestCall,
     ) -> Result<Option<i32>> {
         let p = self.rune_player(player)?;
-        self.inner
+        let result = self
+            .inner
             .quest_call(&p, |h, me| rm::quest_call(h, me, quest, call))
-            .map_err(dialogue_error)
+            .map_err(dialogue_error);
+        // A finish that summoned a pet (GertrudesCat's kitten).
+        self.summon_quest_pets();
+        result
     }
     fn ground_create(
         &mut self,
