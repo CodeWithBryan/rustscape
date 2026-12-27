@@ -1242,6 +1242,10 @@ goto = [2837, 3805, 0]
 scenery = [6455, 2837, 3804, 1]
 reach = [2838, 3803, 1]
 
+# The icy path from the ledge winds east and back to the gate.
+[[step]]
+goto = [2854, 3809, 1]
+
 [[step]]
 scenery = [6461, 2853, 3808, 1]
 reach = [2852, 3810, 2]
