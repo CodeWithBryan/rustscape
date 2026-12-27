@@ -296,7 +296,7 @@ impl Live {
                     )));
                 };
                 let used = used.read().id();
-                Some(self.tlt_rubble(player, used).map_err(|e| Error::Binding(e)))
+                Some(self.tlt_rubble(player, used).map_err(Error::Binding))
             }
             // WigDyePlugin.handle (super::prince_ali_rescue): the event's
             // items are not read.

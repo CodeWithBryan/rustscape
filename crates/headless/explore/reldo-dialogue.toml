@@ -12,4 +12,4 @@ at = [3209, 3494, 0]
 label = "the brooch (Lost Tribe 40)"
 quests = [[84, 40]]
 inventory = [[0, 5008, 1]]
-reach = ["What can you tell me about this brooch?", "The other day I filed a book about ancient goblin tribes."]
+reach = ["What can you tell me about this brooch?", "The other day I filed a book"]

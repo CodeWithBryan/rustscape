@@ -168,6 +168,7 @@ varbit's value: 4 after the dig, 7 after the generals, 9 with the treaty).
   Kazgar (2086) from 9. Varp 465 is the quest's `getConfig`.
 - Run the dialogue explorer on the five targets (`crates/headless/explore/<topic>.toml`, docs/dialogue-explorer.md):
   `RS09_EXPLORE=lumbridge-sigmund-dialogue,mistag-dialogue,kazgar-dialogue,reldo-dialogue,goblin-general-dialogue
-  cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`.
+  cargo test -p rs09-headless --test dialogue_explorer -- --nocapture`. 12 targets, 32 paths: every path ends cleanly
+  except Reldo's diary option, which is `refused-closed` (the diary statics refuse by name).
 - The live scenario's chatbox numbers follow the live line wrap. Keep each `expect` short (at most 36 characters, cut
   at a word).

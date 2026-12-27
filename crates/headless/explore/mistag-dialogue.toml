@@ -8,7 +8,7 @@ at = [3313, 9612, 0]
 label = "not greeted"
 quests = [[84, 45]]
 inventory = [[0, 594, 1]]
-reach = ["Who...who are you? How did you get in here?", "Help! A surface dweller this deep in our mines? We will"]
+reach = ["Who...who are you? How did you get in here?", "Help! A surface dweller"]
 
 [[target]]
 npc = 2084
@@ -26,4 +26,4 @@ label = "greeted, stage 45"
 quests = [[84, 45]]
 inventory = [[0, 594, 1]]
 attributes = { "mistag-greeted" = true }
-reach = ["Greetings, friend. I am sorry I panicked when I saw you."]
+reach = ["Greetings, friend."]

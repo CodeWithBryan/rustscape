@@ -6,14 +6,14 @@
 npc = 2082
 at = [3210, 3222, 1]
 label = "requirements missing"
-reach = ["I hear the Duke has a task for an adventurer.", "I'm the Duke's advisor."]
+reach = ["I hear the Duke has a task", "I'm the Duke's advisor."]
 
 [[target]]
 npc = 2082
 at = [3210, 3222, 1]
 label = "requirements met"
 quests = [[20, 100], [27, 100]]
-reach = ["There was recently some damage to the castle cellar.", "You should ask other people around the town if they"]
+reach = ["There was recently some damage", "You should ask other people"]
 
 [[target]]
 npc = 2082
@@ -27,4 +27,4 @@ npc = 2082
 at = [3210, 3222, 1]
 label = "complete"
 quests = [[20, 100], [27, 100], [84, 100]]
-reach = ["I hear the Duke has a task for an adventurer."]
+reach = ["I hear the Duke has a task"]
