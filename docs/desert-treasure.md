@@ -74,9 +74,16 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
   in `DtWorld::bosses` in place of the instance attributes; only their player may attack them ("It's not after
   you..."); the tick clears a boss whose player left or that strayed past its walk radius (Kamil 1.5 times) with its
   farewell message; the deaths' sub-stages and rewards (Dessous's anonymous file, Kamil's line, Fareed's diamond,
-  Damis's second form 1975 at full lifepoints and its diamond drop; the second form's prayer drain of 5).
+  Damis's second form 1975 at full lifepoints and its diamond drop, with its `queueScript(self, 2, NORMAL)`: "Now I
+  show... you... my true power!" and attack speed 3; the second form's prayer drain of 5).
 - `FatherTrollBehavior`, `MotherTrollBehavior`: the killing blow refused (the block back at full lifepoints), the
-  frozen varbits, both freed: the reunion varbit and the chat; one freed: its line.
+  frozen varbits, both freed: the reunion varbit and the chat; one freed: its line, both from the block's
+  `queueScript(self, 1, NORMAL)` a tick later. `NPC.getShownNPC` resolves the block's child for the attacker
+  (continueAttack's "smash-ice" check, live/combat/behaviour.rs).
+- An NPC's `queueScript` asked for in a player's tick (a combat hit: the script host holds the canonical state then)
+  is kept in `DtWorld::npc_scripts` and handed to the NPC's own queue as the next tick starts, with the tick it was
+  asked for (`ScriptCall::QueueFrom`), so it runs at the original's `max(ticks + 1, ticks + delay)`; the NPC's tick
+  runs it (Entity.tick's preMovement, live/npcs.rs).
 - `IceTrollBehavior` (1936 to 1942): from stage 9 the first five kills set the kill count and the cave entrance's
   varbit 378 ("A chunk of ice falls away from the cave entrance...").
 - A logout clears the player's bosses and torch timers.
@@ -93,8 +100,7 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
 - The tomb's split (`replaceScenery` 6438, `animateScenery` 1915), the eight bat projectiles and the jump-out
   projectile of `DiamondOfBloodListeners`; Dessous's ranged form (1915), its prayer transform, teleport-near and hiss.
 - Kamil's freezing special; Fareed's magic neutralizing and the weapon drop of an unprotected melee hit; Damis's
-  500-tick revert, its queued second line and attack speed.
-- The ice blocks' one-tick queued dialogue (the live binding opens it at once).
+  500-tick revert (`transformNpc(self, 1975, 500)` is a permanent transform here).
 - `PyramidArea` (its mummies `MummyNPC`, scarabs `ScarabNPC`, the trapdoor), `ComicalTrippingIceArea`,
   `ShadowDungeonWarning`, `TranslationBook` (refused above).
 
