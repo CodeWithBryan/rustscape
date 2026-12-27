@@ -613,6 +613,17 @@ pub trait Host {
     fn hook(&mut self, player: Player, hook: Hook) -> Result<()>;
     /// `player.unhook(hook)`.
     fn unhook(&mut self, player: Player, hook: Hook) -> Result<()>;
+    /// `RandomFunction.RANDOM.nextInt(bound)` (GertrudesCat's kitten): the
+    /// world's shared generator, one draw.
+    fn random_function_next_int(&mut self, bound: i32) -> Result<i32>;
+    /// `player.getFamiliarManager().hasFamiliar()`.
+    fn has_familiar(&mut self, player: Player) -> Result<bool>;
+    /// `player.getFamiliarManager().summon(new Item(id), pet, deleteItem)`.
+    fn summon_pet(&mut self, player: Player, id: i32, pet: bool, delete_item: bool) -> Result<()>;
+    /// ContentAPI `addItemOrBank(player, id, amount)`: the inventory, else
+    /// the primary bank, else the secondary bank (with a message each), else
+    /// the ground under the player.
+    fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
 }
 
 /// The quest classes' event hooks.

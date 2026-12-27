@@ -1,0 +1,29 @@
+# Gertrude (GertrudeDialogue, 780, docs/gertrudes-cat.md) west of Varrock. The dialogue reads
+# Gertrude's Cat's stage (quest index 67): the story and the offer (0), the reminders (10, 30) and,
+# after the quest, the kittens for sale (100).
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, not started"
+reach = ["Hello, are you OK?", "Sorry, I'm too busy to play pet rescue.", "Alright then, I'll see what I can do."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, stage 10"
+quests = [[67, 10]]
+reach = ["Have you seen my poor Fluffs?", "Hmmm...strange, he should be at the market."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, stage 30"
+quests = [[67, 30]]
+reach = ["Yes, raw sardines seasoned with doogle leaves."]
+
+[[target]]
+npc = 780
+at = [3152, 3411, 0]
+label = "Gertrude, complete"
+quests = [[67, 100]]
+reach = ["Hello my dear. How's things?", "Do you have any more kittens?"]

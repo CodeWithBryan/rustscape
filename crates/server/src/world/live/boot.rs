@@ -496,6 +496,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         canoe: Default::default(),
         seer_lock: Default::default(),
         quest_scripts: Vec::new(),
+        quest_summons: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
@@ -757,6 +758,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_pyramid_plunder()?;
     live.install_sorceress_garden()?;
     live.install_prince_ali_rescue()?;
+    live.install_gertrudes_cat()?;
     live.install_dragon_slayer()?;
     live.install_plague_city()?;
     live.install_fremennik_trials()?;

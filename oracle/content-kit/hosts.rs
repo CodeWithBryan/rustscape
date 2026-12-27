@@ -1491,6 +1491,28 @@ mod quest_kit {
         fn unhook(&mut self, _: Player, _: rs09_server::world::quests::Hook) -> Result<()> {
             self.emit("unhook", vec![json!(0)])
         }
+        /// The kit's RandomFunction: `RANDOM.nextInt` from the case's draws.
+        fn random_function_next_int(&mut self, bound: i32) -> Result<i32> {
+            content::Services::random_next_int(self.m, bound).map_err(lift)
+        }
+        /// The content kit's FamiliarManager `hasFamiliar()`: recorded
+        /// "hasFamiliar", answered from the case's `familiar` flag.
+        fn has_familiar(&mut self, _: Player) -> Result<bool> {
+            self.emit("hasFamiliar", vec![json!(0)])?;
+            Ok(self.m.source["familiar"].as_bool().unwrap_or(false))
+        }
+        /// The content kit's FamiliarManager `summon(item, pet, deleteItem)`:
+        /// recorded "summon" with the item's id.
+        fn summon_pet(&mut self, _: Player, id: i32, pet: bool, delete: bool) -> Result<()> {
+            self.emit(
+                "summon",
+                vec![json!(0), json!(id), json!(pet), json!(delete)],
+            )
+        }
+        /// The quest kit's ContentAPI `addItemOrBank`: recorded.
+        fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+            self.emit("addItemOrBank", vec![json!(0), json!(id), json!(amount)])
+        }
         /// The kit's ClassScanner `definePlugin`: recorded, at the case's
         /// registration only (the overlay registers once a case).
         fn define_plugin(&mut self, class: &str) -> Result<()> {
@@ -2516,7 +2538,7 @@ pub fn call_attribute(model: &mut Model, key: &str) -> Result<J> {
 
 /// The `pulse` action: one `pulse()` of the case's `i`-th pulse the
 /// Pulser was given ("none" when there is none).
-#[allow(dead_code)] // only the listener replay (listener.rs's "pulse") calls it
+#[allow(dead_code)] // the dialogue and listener replays (their "pulse" action) call it
 pub fn run_kept_pulse(model: &mut Model, i: usize) -> Result<J> {
     let Some(pulse) = kept(model, |k| k.pulses.get(i).cloned()) else {
         return Ok(json!("none"));
@@ -2608,6 +2630,83 @@ impl content::burthorpe::harold_dialogue::Host for Model {
     }
     fn harold_player_name(&mut self, _: &NodeHandle) -> Result<String> {
         Ok("Player0".into())
+    }
+}
+
+impl content::varrock::gertrude_dialogue::Host for Model {
+    /// The content kit's FamiliarManager (stand-ins/content/global/skill/
+    /// summoning): each call recorded with the player's oid, answered from
+    /// the case's `familiar` ("none", "familiar", "pet") and `petItem`.
+    fn has_familiar(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("hasFamiliar", vec![json!(0)])?;
+        Ok(follower(self) != "none")
+    }
+    fn has_pet(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("hasPet", vec![json!(0)])?;
+        Ok(follower(self) == "pet")
+    }
+    fn get_familiar(
+        &mut self,
+        _: &NodeHandle,
+    ) -> Result<content::varrock::gertrude_dialogue::Follower> {
+        use content::varrock::gertrude_dialogue::Follower;
+        self.emit("getFamiliar", vec![json!(0)])?;
+        Ok(match follower(self).as_str() {
+            "pet" => Follower::Pet,
+            "familiar" => Follower::Familiar,
+            _ => Follower::None,
+        })
+    }
+    fn pet_item_id(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("petItemId", vec![json!(0)])?;
+        Ok(self.source["petItem"].as_i64().map_or(0, |v| v as i32))
+    }
+    fn summon(&mut self, _: &NodeHandle, item: i32, pet: bool, delete: bool) -> Result<()> {
+        self.emit(
+            "summon",
+            vec![json!(0), json!(item), json!(pet), json!(delete)],
+        )
+    }
+    /// Entity's `face(entity)` (the dialogue-dsl stand-in): "face" with the
+    /// NPC's oid.
+    fn npc_face(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("face", vec![json!(npc)])
+    }
+}
+/// The case's `familiar`: "none" when it gives none.
+fn follower(model: &Model) -> String {
+    model.source["familiar"]
+        .as_str()
+        .unwrap_or("none")
+        .to_string()
+}
+
+/// GertrudesCatDialogue's pulses: the content kit's PulseManager records
+/// `pulseRun` (the player's oid, the delay) and the quest kit's Pulser
+/// `submitPulse` (the delay); both keep the pulse for the `pulse` action, in
+/// the order given.
+impl content::varrock::gertrudes_cat_dialogue::Host for Model {
+    fn cat_pulse_run(
+        &mut self,
+        _: &NodeHandle,
+        pulse: content::varrock::gertrudes_cat_dialogue::CatPulse<Self>,
+    ) -> Result<()> {
+        self.emit("pulseRun", vec![json!(0), json!(1)])?;
+        let state = std::sync::Mutex::new(pulse);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut pulse = state.lock().unwrap();
+            content::varrock::gertrudes_cat_dialogue::pulse(m, &mut pulse)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn cat_submit_end(&mut self, _: &NodeHandle, plugin: d::Plugin<Self>) -> Result<()> {
+        self.emit("submitPulse", vec![json!(7)])?;
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::varrock::gertrudes_cat_dialogue::end_pulse(m, &plugin)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
     }
 }
 

@@ -262,6 +262,9 @@ pub mod fremennik_trials_listeners;
 #[path = "../gathering.rs"]
 pub mod gathering;
 
+#[path = "../gertrudes_cat.rs"]
+pub mod gertrudes_cat;
+
 #[path = "../global_handlers.rs"]
 pub mod global_handlers;
 

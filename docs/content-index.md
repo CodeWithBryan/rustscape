@@ -157,6 +157,10 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Desert Treasure: the troll mother (`MotherTrollDialogue`) | `world/content/desert/mother_troll_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `mother-troll-dialogue` | 1,313 | `suite::content_dialogues::desert::mother_troll_dialogue` |
 | Desert Treasure: Rasolo (`RasoloDialogue`) | `world/content/desert/rasolo_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `rasolo-dialogue` | 2,304 | `suite::content_dialogues::desert::rasolo_dialogue` |
 | Desert Treasure: the Bandit Camp's bandits (`BanditDialogue`) | `world/content/bandits/bandit_dialogue.rs` | [desert-treasure.md](desert-treasure.md) | `bandit-dialogue` | 1,223 | `suite::content_dialogues::bandits::bandit_dialogue` |
+| Gertrude's Cat: Gertrude (`GertrudeDialogue`) with `GertrudesCat` | `world/content/varrock/gertrude_dialogue.rs`, `gertrudes_cat.rs`, `world/live/ported/gertrude_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrude-dialogue` | 1,198 | `suite::content_dialogues::varrock::gertrude_dialogue` |
+| Gertrude's Cat: Shilop (`ShilopDialogue`) | `world/content/varrock/shilop_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `shilop-dialogue` | 327 | `suite::content_dialogues::varrock::shilop_dialogue` |
+| Gertrude's Cat: Wilough (`WiloughDialogue`) | `world/content/varrock/wilough_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `wilough-dialogue` | 310 | `suite::content_dialogues::varrock::wilough_dialogue` |
+| Gertrude's Cat: Fluffs (`GertrudesCatDialogue`) with its pulses | `world/content/varrock/gertrudes_cat_dialogue.rs`, `world/live/ported/gertrudes_cat_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrudes-cat-dialogue` | 475 | `suite::content_dialogues::varrock::gertrudes_cat_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

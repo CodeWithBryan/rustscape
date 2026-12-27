@@ -1,0 +1,384 @@
+# Gertrude's Cat (docs/gertrudes-cat.md) in the live world, every stage with real actions: a fresh
+# character with 100 coins, a bucket of milk and a raw sardine agrees to find Gertrude's cat (stage
+# 10, GertrudeDialogue), pays Shilop in the Varrock market (ShilopDialogue: stage 20), squeezes under
+# the lumber yard's broken fence and climbs the ladder to Fluffs (LumberYardCratePlugin, FluffNPC
+# shown from stage 20), gives her the milk (GCItemOnCat: stage 30), picks doogle leaves south of
+# Gertrude's house (DoogleLeafInteraction) and rubs them on the sardine (SeasonedSardinePlugin),
+# gives Fluffs the doogle sardine (stage 40), searches the crates until a kitten turns up
+# (LumberYardCratePlugin: the draw is random, stage 50), gives Fluffs her kitten (stage 60, the
+# kittens' pulse walks them home) and returns to Gertrude for the reward (stage 100): the kitten
+# follows as a pet, the cake and the stew are in the pack.
+quest = "GERTRUDES_CAT"
+npc = 780
+at = [3152, 3411, 0]
+character = "gertrudecat"
+inventory = [[0, 995, 100], [1, 1927, 1], [2, 327, 1]]
+holds = [[1925, 1], [1897, 1], [2003, 1]]
+
+[[step]]
+journal = ["I can start this quest by speaking to"]
+
+[[step]]
+press = "talk"
+expect = "Hello, are you OK?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Do I look OK? Those kids drive me crazy."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm sorry. It's just that I've lost her."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Lost who?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Fluffs, poor Fluffs. She never hurt anyone."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who's Fluffs?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My beloved feline friends Fluffs."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Sorry, I'm too busy to play pet rescue."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Well, I suppose I could."
+expect = "Well, I suppose I could."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really? Thank you so much! I really have no idea"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I think my sons, Shilop and Wilough, saw the cat last."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Alright then, I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["to speak to Shilop and Wilough"]
+
+[[step]]
+goto = [3221, 3432, 0]
+npc = 781
+
+[[step]]
+press = "talk"
+expect = "Hello there, I've been looking for you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I didn't mean to take it! I just forgot to pay."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What? I'm trying to help your mum find Fluffs."
+chatbox = 64
+
+[[step]]
+press = "next"
+# Two lines in the original; the chatbox's line wrap (docs/dialogue-line-wrap.md) splits them again.
+expect = "I might be able to help. Fluffs followed me to our"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Where is this play area?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If I told you that, it wouldn't be a secret."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What will make you tell me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well...now you ask, I am a bit short on cash."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How much?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "10 coins."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "10 coins?!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'll handle this."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "100 coins should cover it."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "100 coins! Why should I pay you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You shouldn't, but we won't help otherwise. We never"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm not paying you a penny."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Okay then, I'll pay."
+expect = "Okay then, I'll pay."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the lad 100 coins."
+chatbox = 241
+holds = [[1927, 1], [327, 1]]
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "next"
+expect = "There you go, now where did you see Fluffs?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We play at an abandoned lumber mill to the north east."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Anything else?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, you'll have to find the broken fence to get in."
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The broken fence on the lumber yard's west side: squeeze-under from outside.
+[[step]]
+goto = [3294, 3498, 0]
+
+[[step]]
+scenery = [31149, 3295, 3498, 1]
+reach = [3296, 3498]
+
+# The ladder up to Fluffs, shown from stage 20 (FluffNPC.isHidden).
+[[step]]
+scenery = [24354, 3310, 3509, 1]
+sees = 2997
+npc = 2997
+
+[[step]]
+useon = [1927, 1]
+holds = [[1925, 1], [327, 1]]
+
+[[step]]
+stage = 30
+
+[[step]]
+journal = ["I found the lost cat but it won't come back."]
+
+# The journal stays open; an interaction script (the bush's) waits while an interface is.
+[[step]]
+close = true
+
+# The doogle bush south of Gertrude's house.
+[[step]]
+goto = [3154, 3400, 0]
+
+[[step]]
+scenery = [31155, 3154, 3398, 1]
+message = "You pick some doogle leaves."
+holds = [[1925, 1], [1573, 1], [327, 1]]
+
+[[step]]
+combine = [1573, 1, 327, 2]
+expect = "You rub the doogle leaves over the sardine."
+chatbox = 210
+
+[[step]]
+press = "end"
+holds = [[1925, 1], [1552, 1]]
+
+[[step]]
+goto = [3309, 3510, 1]
+npc = 2997
+
+[[step]]
+useon = [1552, 1]
+holds = [[1925, 1]]
+
+[[step]]
+stage = 40
+
+[[step]]
+journal = ["I gave the cat milk and sardines."]
+
+# The crates below: a search hears kittens one time in three, the next finds one.
+[[step]]
+goto = [3304, 3501, 0]
+
+[[step]]
+scenery = [2620, 3304, 3500, 1]
+tries = 40
+# One line in the original; the line wrap splits it.
+expect = "You find a kitten!"
+chatbox = 211
+
+[[step]]
+press = "end"
+holds = [[1925, 1], [13236, 1]]
+
+[[step]]
+stage = 50
+
+[[step]]
+goto = [3309, 3510, 1]
+npc = 2997
+
+[[step]]
+useon = [13236, 1]
+holds = [[1925, 1]]
+
+[[step]]
+stage = 60
+
+[[step]]
+journal = ["She ran off home."]
+
+[[step]]
+goto = [3152, 3411, 0]
+npc = 780
+
+[[step]]
+press = "talk"
+expect = "Hello Gertrude. Fluffs ran off with her kitten."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You're back! Thank you! Thank you! Fluffs just came"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Gertrude gives you a hug."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "If you hadn't found her kitten it would have died out"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That's OK, I like to do my bit."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't know how to thank you. I have no real material"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, if it needs a home."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I would sell it to my cousin in West Ardougne. I hear"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Here you go, look after her and thank you again!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh by the way, the kitten can live in your backpack,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Gertrude gives you a kitten."
+chatbox = 210
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "A kitten!", "1525 Cooking XP", "A chocolate cake", "A bowl of stew"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+# 1525 Cooking experience, capped at 175 for traceone's save (it has not finished the tutorial; as
+# cooks_assistant.toml shows).
+[[step]]
+xp = [7, 175]
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

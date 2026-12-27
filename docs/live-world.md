@@ -1168,6 +1168,10 @@ refusal and nothing moves), `world/live/desert_treasure.rs`, and the
 Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
 the dialogue closes, the translation stays held; "Don't read book" goes on),
 `ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
+Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
+inventory, the kitten with a familiar out; `GroundItemManager.create` of the
+cake or the stew: the quest host holds neither the bank's definitions nor the
+ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

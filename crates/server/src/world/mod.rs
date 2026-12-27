@@ -79,6 +79,7 @@ pub mod fletching_logs;
 pub mod fletching_zogre;
 pub mod force_movement;
 pub mod gathering;
+pub mod gertrudes_cat;
 pub mod global_handlers;
 pub mod global_items;
 pub mod global_items2;

@@ -55,6 +55,8 @@ pub enum Interaction {
     /// MillingListener's hopper controls and flour bins
     /// (super::items::ingredients).
     Milling(crate::world::ingredients::Mill),
+    /// DoogleLeafInteraction's "pick-leaf" (super::items::gertrudes_cat).
+    Doogle,
 }
 impl Interaction {
     pub fn class(self) -> &'static str {
@@ -67,6 +69,9 @@ impl Interaction {
                 "content.global.skill.gather.fishing.FishingListener$defineListeners$1"
             }
             Self::Milling(mill) => mill.class(),
+            Self::Doogle => {
+                "content.global.handlers.scenery.DoogleLeafInteraction$defineListeners$1"
+            }
         }
     }
     /// The handler as the registry's function object.
@@ -507,6 +512,11 @@ impl Live {
                         self.milling_handle(&p, mill, None)
                             .map_err(|e| scripts::Error::Binding(format!("MillingListener: {e:?}")))
                     }
+                    // DoogleLeafInteraction's handleDoogle reads neither the
+                    // node nor the stage.
+                    Some(Interaction::Doogle) => self.gc_doogle(&p).map_err(|e| {
+                        scripts::Error::Binding(format!("DoogleLeafInteraction: {e:?}"))
+                    }),
                     // The global handlers' bank booth, chest and deposit
                     // box bodies (super::banks).
                     None => match Self::bank_interaction(function) {
