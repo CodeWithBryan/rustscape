@@ -26448,9 +26448,13 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 .await;
             }
             if let Some(reach) = step.get("reach").and_then(|v| v.as_array()) {
+                // The plane from the player update: a teleport to another
+                // plane of the same region moves the player without a rebuild
+                // (Desert Treasure's ice ledge), so the base keeps the old one.
                 let to: Vec<i32> = reach.iter().map(int).collect();
                 one.until_pinging(Duration::from_secs(30), &what, |c| {
-                    c.position()[..to.len()] == to[..]
+                    let at = c.position();
+                    at[..2] == to[..2] && to.get(2).is_none_or(|&z| i32::from(c.players.plane) == z)
                 })
                 .await;
             }
