@@ -68,8 +68,10 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
   chest (its anonymous file, `pickAttempt`'s three locks: `getSkillSuccessChance(52, 128, Thieving)` each, a snapped
   pick, 3 damage and poison on a failure; the Gilded Cross).
 - `RasoloTradeListeners`: Rasolo's shop.
-- `IceAreaAttack` and `ShadowDungeonAttack` (MapArea zones): Kamil made at ice sub-stage 2, Damis at shadow sub-stage
-  3 (its chat), the Diamond of Shadow returned after 100.
+- `IceAreaAttack`, `ShadowDungeonAttack` and `ShadowDungeonWarning` (MapArea zones): Kamil made at ice sub-stage 2,
+  Damis at shadow sub-stage 3 (its chat), the Diamond of Shadow returned after 100 (by the attack area past stage 9, by
+  the warning area at 2726 to 2728, 5072 at stage 9); the walls' warning at sub-stage 3 needs the warning attribute
+  already true (the original only reads it).
 - The bosses (`DessousMeleeBehavior`, `FareedBehavior`, `KamilBehavior`, `DamisBehavior`): made per player and kept
   in `DtWorld::bosses` in place of the instance attributes; only their player may attack them ("It's not after
   you..."); the tick clears a boss whose player left or that strayed past its walk radius (Kamil 1.5 times) with its
@@ -102,7 +104,7 @@ High Priest's and the bandits' plain `DialoguePlugin`s. Every class is registere
 - Kamil's freezing special; Fareed's magic neutralizing and the weapon drop of an unprotected melee hit; Damis's
   500-tick revert (`transformNpc(self, 1975, 500)` is a permanent transform here).
 - `PyramidArea` (its mummies `MummyNPC`, scarabs `ScarabNPC`, the trapdoor), `ComicalTrippingIceArea`,
-  `ShadowDungeonWarning`, `TranslationBook` (refused above).
+  `TranslationBook` (refused above).
 
 ## The live scenario
 

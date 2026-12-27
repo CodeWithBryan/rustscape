@@ -589,7 +589,7 @@ impl Live {
         if interfaces.contains(&RASOLO_TRADE_CLASS) {
             on(&[1972], npc, &["trade"], Lambda::RasoloTrade)?;
         }
-        // IceAreaAttack and ShadowDungeonAttack (MapAreas).
+        // IceAreaAttack, ShadowDungeonAttack and ShadowDungeonWarning (MapAreas).
         for (name, area, borders) in [
             (
                 "content.region.desert.quest.deserttreasure.IceAreaAttack",
@@ -600,6 +600,11 @@ impl Live {
                 "content.region.desert.quest.deserttreasure.ShadowDungeonAttack",
                 Area::Shadow,
                 [2731, 5085, 2748, 5097],
+            ),
+            (
+                "content.region.desert.quest.deserttreasure.ShadowDungeonWarning",
+                Area::ShadowWarning,
+                [2726, 5072, 2728, 5072],
             ),
         ] {
             if !interfaces.contains(&name) {
@@ -1353,6 +1358,9 @@ impl Live {
 
     /// The area's spawn (`areaEnter`).
     fn area_enter(&mut self, p: &P, area: Area) -> d::Result<()> {
+        if area == Area::ShadowWarning {
+            return self.shadow_warning_enter(p);
+        }
         if self.stage_of(p)? != 9 {
             if area == Area::Shadow && self.sub(p, q::ATTR_SHADOW_STAGE)? >= 100 {
                 self.shadow_diamond_back(p)?;
@@ -1366,6 +1374,7 @@ impl Live {
                     self.spawn_boss(p, Boss::Kamil, KAMIL, [2857, 3754, 0], None, None)?;
                 }
             }
+            Area::ShadowWarning => {}
             Area::Shadow => {
                 if self.sub(p, q::ATTR_SHADOW_STAGE)? == 3 && self.boss_of(p, Boss::Damis).is_none()
                 {
@@ -1379,6 +1388,34 @@ impl Live {
                     )?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// ShadowDungeonWarning.areaEnter: the walls' warning (only when the
+    /// warning attribute is already true: the original's
+    /// `getAttribute(entity, attributeDamisWarning, true)` reads it and sets
+    /// nothing), and the Diamond of Shadow returned at stage 9 after Damis
+    /// (shadow sub-stage 100), which ShadowDungeonAttack leaves to this area.
+    fn shadow_warning_enter(&mut self, p: &P) -> d::Result<()> {
+        if self.stage_of(p)? != 9 {
+            return Ok(());
+        }
+        let shadow = self.sub(p, q::ATTR_SHADOW_STAGE)?;
+        if shadow == 3
+            && matches!(
+                self.api_get_attribute(&p.0, q::ATTR_DAMIS_WARNING, None)?,
+                Some(content::Attr::Bool(true))
+            )
+        {
+            self.msg(p, "A voice seems to come from the walls around you;")?;
+            self.msg(p, "'You... do not be... long in this... place")?;
+            self.msg(
+                p,
+                "Turn... back now, or... prepare... to meet your... doom'",
+            )?;
+        } else if shadow == 100 {
+            self.shadow_diamond_back(p)?;
         }
         Ok(())
     }
@@ -1595,14 +1632,17 @@ fn cerr(e: d::Error) -> cs::Error {
     }
 }
 
-/// The two attack areas.
+/// The quest's MapAreas: the two attack areas and the shadow dungeon's
+/// warning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Area {
     Ice,
     Shadow,
+    ShadowWarning,
 }
 
-/// IceAreaAttack's or ShadowDungeonAttack's MapArea zone.
+/// IceAreaAttack's, ShadowDungeonAttack's or ShadowDungeonWarning's MapArea
+/// zone.
 pub struct AttackArea(Area);
 impl zones::Behavior<Live> for AttackArea {
     fn as_any(&self) -> &dyn std::any::Any {
