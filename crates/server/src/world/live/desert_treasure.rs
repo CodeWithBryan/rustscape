@@ -1173,10 +1173,10 @@ impl Live {
             .map_err(bind)?);
         self.inner
             .set_attribute(npc.node(), "npc:no-respawn", Attr::Bool(true));
-        if let Some(r) = radius {
-            if let Some(row) = self.inner.npcs.rows.get(&npc.node()) {
-                row.brain.fields.write().radius = r;
-            }
+        if let Some(r) = radius
+            && let Some(row) = self.inner.npcs.rows.get(&npc.node())
+        {
+            row.brain.fields.write().radius = r;
         }
         let walk_radius = self
             .inner
