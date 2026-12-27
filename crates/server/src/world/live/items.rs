@@ -1379,6 +1379,15 @@ impl item_option::Context for Ctx<'_> {
                 .godsword_dismantle(&p, item)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if h.read().value::<super::lost_tribe::TltPlugin>().is_some() {
+            // LostTribeOptionHandler's "look-at" and "read" (super::lost_tribe).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .tlt_item_option(&p, id, option)
+                .map_err(|e| Error::Binding(Some(e)));
+        }
         if Live::is_lantern_extinguish(&h) {
             // BuglanternPlugin's anonymous "extinguish" (super::slayer).
             let p = self.player_of(player)?;
@@ -1997,6 +2006,10 @@ impl listeners::Context for Ctx<'_> {
         // The Fremennik Trials' listeners (super::fremennik_trials).
         if let Some(lambda) = f.value::<super::fremennik_trials::FtLambda>() {
             return self.0.fremennik_trials_on(lambda.0, p, n).map_err(lerr);
+        }
+        // PickpocketSigmund's (super::lost_tribe).
+        if f.value::<super::lost_tribe::PickpocketLambda>().is_some() {
+            return self.0.tlt_pickpocket(p).map_err(lerr);
         }
         // A ported listener's handler (the listener kit, super::ported).
         if let Some(ported) = f.value::<super::ported::listeners::PortedOn>() {

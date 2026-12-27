@@ -239,6 +239,14 @@ impl Live {
         read
     }
 
+    /// ContentAPI `storeBookInHouse(player, itemId)` (LostTribeOptionHandler's
+    /// book, super::lost_tribe).
+    pub fn store_book(&mut self, p: &P, item: i32) -> Result<bool> {
+        let stored = storage::store_book_in_house(&mut Visitor { live: self }, p, item);
+        self.inner.drain(p);
+        stored
+    }
+
     /// StorageOptionPlugin.handle.
     pub fn storage_handle(&mut self, p: &P, object: &Scenery, option: &str) -> Result<bool> {
         let handled = storage::handle(&mut Visitor { live: self }, p, object, option);

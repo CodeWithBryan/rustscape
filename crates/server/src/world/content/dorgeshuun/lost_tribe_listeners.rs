@@ -646,6 +646,12 @@ pub fn zone_move<W: World>(w: &mut W, from: Loc) -> Result<bool> {
 /// The GOBLIN_BOW override of `Emotes.play`: Mistag's greeting when bowed
 /// to within 3 tiles at stage 45, then `super.play` (the bow's animation).
 pub fn goblin_bow<W: World>(w: &mut W) -> Result<()> {
+    mistag_greeting(w)?;
+    force_emote(w, GOBLIN_BOW_ANIM)
+}
+
+/// The GOBLIN_BOW override's own part, before its `super.play`.
+pub fn mistag_greeting<W: World>(w: &mut W) -> Result<()> {
     let at = w.location()?;
     let region = ((at[0] >> 6) << 8) | (at[1] >> 6);
     let greeted = |w: &mut W| match w.get_attribute(GREETED, Attr::Bool(false))? {
@@ -668,7 +674,7 @@ pub fn goblin_bow<W: World>(w: &mut W) -> Result<()> {
             }
         }
     }
-    force_emote(w, GOBLIN_BOW_ANIM)
+    Ok(())
 }
 
 /// `Emotes.forceEmote(player, animation, null)`.

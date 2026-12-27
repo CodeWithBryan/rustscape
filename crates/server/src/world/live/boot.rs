@@ -495,6 +495,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         rc_guild: Default::default(),
         canoe: Default::default(),
         seer_lock: Default::default(),
+        lost_tribe: Default::default(),
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
@@ -760,6 +761,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_dragon_slayer()?;
     live.install_plague_city()?;
     live.install_fremennik_trials()?;
+    live.install_lost_tribe()?;
     // BogrogPlugin and its BogrogDialogue (items::bogrog).
     live.install_bogrog()?;
     live.install_gnome_restaurant()?;

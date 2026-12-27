@@ -287,6 +287,17 @@ impl Live {
                 let used = used.read().id();
                 Some(self.garden_juice(player, used).map_err(bind))
             }
+            // PickaxeOnRubble.handle (super::super::lost_tribe): the used
+            // item's id.
+            super::super::lost_tribe::RUBBLE_HANDLER => {
+                let Node::Item(used) = &event.used else {
+                    return Some(Err(Error::Binding(
+                        "NullPointerException: event.getUsedItem()".into(),
+                    )));
+                };
+                let used = used.read().id();
+                Some(self.tlt_rubble(player, used).map_err(|e| Error::Binding(e)))
+            }
             // WigDyePlugin.handle (super::prince_ali_rescue): the event's
             // items are not read.
             super::prince_ali_rescue::WIG_HANDLER => Some(

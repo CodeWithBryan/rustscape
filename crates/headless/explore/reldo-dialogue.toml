@@ -1,0 +1,15 @@
+# Reldo in Varrock's library (ReldoDialogue, docs/lost-tribe.md): The Lost Tribe's brooch at stage
+# 40 (quest index 84, the brooch 5008 held: stage 42), and the trivia and Shield of Arrav branches.
+[[target]]
+npc = 2660
+at = [3209, 3494, 0]
+label = "plain"
+reach = ["Hello stranger."]
+
+[[target]]
+npc = 2660
+at = [3209, 3494, 0]
+label = "the brooch (Lost Tribe 40)"
+quests = [[84, 40]]
+inventory = [[0, 5008, 1]]
+reach = ["What can you tell me about this brooch?", "The other day I filed a book about ancient goblin tribes."]

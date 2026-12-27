@@ -175,7 +175,7 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
   `suite::content_dialogues::varrock::dschest_dialogue`): 138 cases (8 designed, 130 failure cases). Every page,
   the piece added or dropped.
 - `rune-mysteries` (docs/rune-mysteries.md): Duke Horacio's corpus, which talks through `DukeHoracioDSDialogue`
-  at each of its branches (1,131 cases).
+  at each of its branches (1,698 cases).
 - `oziach-dialogue` (`cargo xtask oziach-dialogue-oracle --check`, replayed by
   `suite::content_dialogues::varrock::oziach_dialogue`): 1,160 cases (42 designed, 1,118 failure cases, 3,546
   actions), the same build as the Guildmaster's with OziachDialogue. The cases: every stage by Talk-to and by the
@@ -209,7 +209,7 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
 
 ## Rules for changes
 
-- Run `suite::quests::` and `cargo xtask quests-oracle --check` (JDK 11). Preserve the quests corpus's 29,819 cases.
+- Run `suite::quests::` and `cargo xtask quests-oracle --check` (JDK 11). Preserve the quests corpus's 31,564 cases.
 - For the Duke's file, run `cargo xtask rune-mysteries-oracle --check` and
   `suite::content_dialogues::lumbridge::duke_horacio_dialogue` (docs/rune-mysteries.md's rules).
 - For Wormbrain and the chest, run `cargo xtask wormbrain-dialogue-oracle --check`,

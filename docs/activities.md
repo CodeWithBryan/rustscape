@@ -38,10 +38,12 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   StartPulse; DragonSlayerCutscene's returns its own). The framework is
   installed in `--world` for FluffyCutscene, DragonSlayerCutscene
   (world/live/activities.rs, world/live/ds_cutscene.rs) and, through the
-  Kotlin Cutscene utility, Plague City's UndergroundCutscene: changes to it
-  also run the `fluffy-cutscene` and `dragon-slayer-cutscene` suites and
-  oracles, the live_world `wolfwhistleplay` and `dragon_slayer` scenarios
-  and docs/plague-city.md's checks (the `plague_city` scenario).
+  Kotlin Cutscene utility, Plague City's UndergroundCutscene and The Lost
+  Tribe's LostTribeCutscene: changes to it also run the `fluffy-cutscene`
+  and `dragon-slayer-cutscene` suites and oracles, the live_world
+  `wolfwhistleplay` and `dragon_slayer` scenarios, docs/plague-city.md's
+  checks (the `plague_city` scenario) and docs/lost-tribe.md's (the
+  `lost_tribe` scenario).
 
 ## Overview
 
@@ -128,7 +130,10 @@ quests' cutscenes, ...) are not ported; they are [`plugin::Content`] and
   earlier one, and the logout listener removes the player's "cutscene"
   attribute (which holds the Cutscene) once it has ended it, while the
   player's actor is still reachable, so a held node lease never keeps a
-  departed player's actor.
+  departed player's actor. An NPC's `username` (the log lines of `teleport`
+  and `move` on a cutscene NPC, as LostTribeCutscene's) is
+  `Node.getUsername()`: StringUtils.formatDisplayName of the NPC
+  definition's name.
 - Pulses are native `pulses::Pulse` handles. `Pulses` maps each activity
   pulse object to its body (`Body`: StartPulse, EndPulse, the timed update,
   the ending pulses); a host's `pulses::Context::pulse` and `stop` call
@@ -225,7 +230,9 @@ NPC map's growth threshold, the death hook's unhook); all fourteen fail it
   `ActivityManager.start` is reached through `Live::activity_start` (the
   falconry binding's entry, which hands "fluffy cutscene" on).
 - The Kotlin `Cutscene` utility's services are bound live for Plague
-  City's `UndergroundCutscene` (docs/plague-city.md): `LOG_CUTSCENE` from
+  City's `UndergroundCutscene` (docs/plague-city.md) and The Lost Tribe's
+  `LostTribeCutscene` (docs/lost-tribe.md, world/live/lost_tribe.rs, which
+  also opens the Dorgeshuun door through the doors library): `LOG_CUTSCENE` from
   the server configuration, RegionManager.getObject on the live scene and
   the scenery's name, the cutscene NPCs' location field and their
   `Cutscene.move` (the smart path), the SelfDeath hook

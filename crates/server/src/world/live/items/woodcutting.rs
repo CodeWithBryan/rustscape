@@ -1234,6 +1234,14 @@ impl Live {
         })
     }
 
+    /// `SkillingTool.getPickaxe(player)` (PickaxeOnRubble, super::super::lost_tribe)
+    /// over the gathering host.
+    pub fn usable_pickaxe(&mut self, p: &P) -> Bound<Option<crate::world::gathering::tools::Tool>> {
+        self.gather_at(p, Target::None, "mining", |g| {
+            crate::world::gathering::tools::get_pickaxe(g, PLAYER)
+        })
+    }
+
     /// [`Self::gather`] for any target.
     pub(super) fn gather_at<T>(
         &mut self,

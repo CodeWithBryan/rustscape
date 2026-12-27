@@ -225,6 +225,8 @@ pub struct Inner {
     pub canoe: super::items::agility::canoe::CanoeWorld,
     /// SeerLockInterfaceListener's open flag (super::fremennik_trials).
     pub seer_lock: super::fremennik_trials::SeerLockState,
+    /// The Lost Tribe's book and emote hand-offs (super::lost_tribe).
+    pub lost_tribe: super::lost_tribe::LostTribeInner,
     /// Scripts a quest class queued (`queueScript`) through the quest host,
     /// waiting for the tick to queue them on the player's ScriptProcessor:
     /// the player, the tick of the call, the delay, strength and persist,
@@ -955,7 +957,7 @@ impl interfaces::Context for Inner {
     fn plugin_open(
         &mut self,
         plugin: interfaces::Plugin,
-        _: &interfaces::Handle,
+        component: &interfaces::Handle,
     ) -> interfaces::Result<()> {
         if plugin.value::<super::items::mta::ShopPlugin>().is_some() {
             // MTAShopPlugin does not override ComponentPlugin.open.
@@ -992,6 +994,12 @@ impl interfaces::Context for Inner {
             // the only opener of 477 in this world.
             return Ok(());
         }
+        if plugin.value::<super::lost_tribe::BookPlugin>().is_some() {
+            // HistoryOfTheGoblinRace.open runs right after the open in its
+            // only opener (super::lost_tribe).
+            self.lost_tribe.book_opened = Some(component.clone());
+            return Ok(());
+        }
         self.not_ported
             .skip("ComponentPlugin.open (content component plugins)");
         Ok(())
@@ -1022,6 +1030,13 @@ impl interfaces::Context for Inner {
             let p = self.current()?;
             let manager = self.canonical(&p).player.manager();
             interfaces::close_single_tab(self, &manager)?;
+            return Ok(true);
+        }
+        // HistoryOfTheGoblinRace's close event (super::lost_tribe): run by
+        // the world once the close returns; true.
+        if let Some(close) = event.value::<super::lost_tribe::BookClose>() {
+            let p = self.current()?;
+            self.lost_tribe.book_closed.push((p, close.0));
             return Ok(true);
         }
         // Quest.finish's reward component (super::quests).

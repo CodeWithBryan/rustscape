@@ -150,6 +150,16 @@ impl Live {
             self.inner.drain(&p);
             return;
         }
+        // LostTribeOptionHandler's "follow" (super::super::lost_tribe).
+        if class == crate::world::content::dorgeshuun::lost_tribe_listeners::OPTION_HANDLER_CLASS {
+            let npc = P(call.npc.clone());
+            if let Err(e) = self.tlt_npc_option(&p, &npc, &call.option) {
+                self.end_refused_dialogue(&p, &e);
+                self.inner.log_line(e);
+            }
+            self.inner.drain(&p);
+            return;
+        }
         // PrinceAliRescuePlugin's "talk-to" on the border guard
         // (super::super::items::prince_ali_rescue).
         if class == crate::world::prince_ali_rescue::PLUGIN_CLASS {

@@ -92,6 +92,9 @@ button = [99, 10]            # an interface button: waits for a text containing
 expect = ["You win!", "You lose!"]  # `expect` (or one of a list), on the interface
 chatbox = 99                 # `chatbox` if given
 pause = 7                    # lets the world run that many ticks (a task due later)
+npcop = 3                    # the current NPC's option (1 to 5; walked to): waits for
+                             # each of `message`, a dialogue (`expect` with `chatbox`)
+                             # and the stacks it `holds`: at least one
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

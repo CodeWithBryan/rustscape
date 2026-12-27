@@ -35,10 +35,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity and FremennikTrials over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials and LostTribe over
 recording adapters. The ContentAPI quest functions, `inInventory` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 29,819 cases: 356 designed and 29,463 injected failures
+(fixtures/quests) has 31,564 cases: 393 designed and 31,171 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -68,7 +68,9 @@ experience, the scroll added or dropped, the two saved attributes removed). Frem
 draw its journal before it starts (the three skill levels met or not), while
 it runs (each councillor's vote attribute and the vote count, "1 vote") and
 after (the Fremennik name), and finish it (the helm's model, the ten skills'
-experience, the tab). `cargo test -p rs09-server --test all
+experience, the tab). LostTribe's (docs/lost-tribe.md) draw its journal at
+every stage, run `getConfig` at every band (with and without
+`tlt-hole-cleared`) and finish it (1,745 cases). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -200,7 +202,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 29,819 cases (356 designed, 29,463 injected failures). Keep every
+  Preserve the 31,564 cases (356 designed, 29,463 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:
