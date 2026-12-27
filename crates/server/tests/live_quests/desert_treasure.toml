@@ -1493,9 +1493,9 @@ scenery = [6545, 3233, 2899, 1]
 reach = [3233, 2899, 0]
 
 # The door leaves the player on its own tile, from which the ladder is not
-# reached in this world; the step inside is a teleport.
+# reached in this world; the step inside, south of the ladder, is a teleport.
 [[step]]
-goto = [3233, 2898, 0]
+goto = [3233, 2896, 0]
 
 [[step]]
 scenery = [6497, 3233, 2897, 1]
