@@ -1455,16 +1455,28 @@ attack = 1975
 take = [4673]
 
 [[step]]
+goto = [3222, 2910, 0]
+
+[[step]]
 use = [4670, 1, 6482, 3220, 2909]
 message = "The diamond is absorbed into the pillar."
+
+[[step]]
+goto = [3243, 2910, 0]
 
 [[step]]
 use = [4672, 2, 6485, 3244, 2909]
 message = "The diamond is absorbed into the pillar."
 
 [[step]]
+goto = [3243, 2885, 0]
+
+[[step]]
 use = [4671, 3, 6488, 3244, 2885]
 message = "The diamond is absorbed into the pillar."
+
+[[step]]
+goto = [3222, 2885, 0]
 
 [[step]]
 use = [4673, 4, 6491, 3220, 2885]
