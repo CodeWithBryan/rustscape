@@ -1,0 +1,7 @@
+# The Exam Centre's researcher (ResearcherDialogue, docs/the-dig-site.md): the quest not complete.
+
+[[target]]
+npc = 4568
+at = [3364, 3333, 0]
+label = "plain"
+reach = ["Well, feel free to talk to me"]

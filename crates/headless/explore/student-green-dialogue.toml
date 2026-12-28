@@ -1,0 +1,61 @@
+# The student in green (StudentGreenDialogue, docs/the-dig-site.md): the animal skull's errand and the three exams'
+# answers.
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "plain"
+reach = ["Oh, hi. I'm studying hard for"]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 3"
+quests = [[47, 3]]
+reach = ["Err... Like an animal skull!"]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 3, the skull"
+inventory = [[0, 671, 1]]
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentgreenexam1talked" = true }
+gains = [[671, -1]]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 3, no skull"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentgreenexam1talked" = true }
+reach = ["No, sorry, not yet."]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 3, answered"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentgreenexam1talked" = true, "quest:thedigsite-studentgreenexam1obtainanswer" = true }
+reach = ["I need more help with the"]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 4"
+quests = [[47, 4]]
+reach = ["Okay, I'll remember that."]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 5"
+quests = [[47, 5]]
+reach = ["Okay, I'll remember that."]
+
+[[target]]
+npc = 615
+at = [3363, 3397, 0]
+label = "stage 6"
+quests = [[47, 6]]
+reach = ["Oh, hi again. News of your"]
