@@ -66,6 +66,9 @@ pub struct ContentWorld {
     pub harold: super::ported::harold_dialogue::HaroldWorld,
     /// Gertrude's Cat's pulses ([`super::ported::gertrudes_cat_dialogue`]).
     pub gertrudes_cat: super::ported::gertrudes_cat_dialogue::GertrudesCatWorld,
+    /// TheDigSiteListeners' six digging, specimen and panning tables, made
+    /// the first time one rolls ([`super::dig_site`]).
+    pub dig_site_tables: Option<Vec<crate::world::drop_tables::WeightBasedTable>>,
 }
 
 impl ContentWorld {
@@ -89,6 +92,7 @@ impl ContentWorld {
             harold: Default::default(),
             desert_treasure: Default::default(),
             gertrudes_cat: Default::default(),
+            dig_site_tables: None,
         }
     }
 }
