@@ -73,8 +73,10 @@ is checked against a JVM corpus:
 - The quest class is in `live::quests::PORTED`; both dialogues are kit DialoguePlugins (`PORT` live) registered by
   the class scan; the plugin's handlers are content scenery option handlers.
 - The player's "count" and the Count's "player" are kept by node in `live::vampire_slayer` (the live attribute store
-  holds no NPC values); a logout drops the player's "count", and the Count's own tick clears it once its player is
-  gone or 16 tiles away. `setRespawn(false)` is the start-up's no-respawn attribute.
+  holds no NPC values). A logout drops the player's "count" and clears its Count if it is still in the world (the
+  tick's clear with its player gone; DesertTreasure's bosses go the same way); a Count that has left the world
+  (killed, cleared by its 16-tile leash or a logout) loses its "player" each tick (`vampire_slayer_reclaim`, before
+  the transient NPCs are reclaimed), so no departed player's state stays reachable through the world-level map. `setRespawn(false)` is the start-up's no-respawn attribute.
 - `isAttackable` and `checkImpact` reach the combat kernel through the NPC's runtime class (`VampireClass`, an
   `npc_behaviour::NpcClass` chosen for an NPC whose row is `Class::VampireSlayer`).
 - The candles' `player.sendChat` is the player's ForceChat mask.

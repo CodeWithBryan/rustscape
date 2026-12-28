@@ -929,6 +929,7 @@ fn collect(live: &mut Live) {
         live.inner.state.collect();
     }
     live.pc_reclaim();
+    live.vampire_slayer_reclaim();
     live.reclaim_transient_npcs();
 }
 
