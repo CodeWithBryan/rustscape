@@ -974,6 +974,7 @@ mod quest_kit {
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
     const HORROR_FROM_THE_DEEP: &str =
         rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
+    const THE_DIG_SITE: &str = rs09_server::world::content::digsite::the_dig_site::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1057,6 +1058,9 @@ mod quest_kit {
                     ),
                     Some(HORROR_FROM_THE_DEEP) => Arc::new(
                         rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep::default(),
+                    ),
+                    Some(THE_DIG_SITE) => Arc::new(
+                        rs09_server::world::content::digsite::the_dig_site::TheDigSite::default(),
                     ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
@@ -1526,6 +1530,7 @@ mod quest_kit {
             let node = self.node();
             content::Services::get_varbit(self.m, &node, id).map_err(lift)
         }
+        /// The kit's ContentAPI `getAttribute` (recorded "ContentAPI.getAttribute").
         fn api_attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
             let node = self.node();
             let fallback = Some(super::Attr::Bool(default));
@@ -1536,6 +1541,43 @@ mod quest_kit {
                 Some(super::Attr::Bool(b)) => Ok(b),
                 Some(_) => Err(Error::Cast),
             }
+        }
+        /// The Dig Site overlay's PacketDispatch `sendModelOnInterface`:
+        /// recorded "model" with the dispatch.
+        fn model_on_interface(
+            &mut self,
+            _: Player,
+            model: i32,
+            interface: i32,
+            child: i32,
+            zoom: i32,
+        ) -> Result<()> {
+            let node = self.node();
+            let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
+            self.emit(
+                "model",
+                vec![
+                    json!(dispatch),
+                    json!(model),
+                    json!(interface),
+                    json!(child),
+                    json!(zoom),
+                ],
+            )
+        }
+        fn angle_on_interface(
+            &mut self,
+            _: Player,
+            interface: i32,
+            child: i32,
+            zoom: i32,
+            pitch: i32,
+            yaw: i32,
+        ) -> Result<()> {
+            let node = self.node();
+            let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
+            d::Host::send_angle_on_interface(self.m, dispatch, interface, child, zoom, pitch, yaw)
+                .map_err(lift)
         }
         /// The kit's ClassScanner `definePlugin`: recorded, at the case's
         /// registration only (the overlay registers once a case).
@@ -1738,6 +1780,45 @@ impl content::taverley::pikkupstix_dialogue::Host for Model {
 /// PriestInPerilUseListener's Drezel: the quest kit overlay's NPC.create
 /// (recorded "npcCreate" with the id and the location; a new NPC of the
 /// scenario's list) and setName (recorded "npcSetName").
+impl content::digsite::archaeological_expert_listener::Host for Model {
+    // The Dig Site overlay's model (oracle/dig-site/stand-ins: Container.getSlot, ContentAPI.replaceSlot): one slot per
+    // held id, in ascending id order.
+    fn expert_inventory_slot(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
+        let id = d::Host::item_id(self, item)?;
+        self.emit("getSlot", vec![json!("inventory"), json!(id)])?;
+        Ok(held_ids(self, "inventory")
+            .iter()
+            .position(|&h| h == id)
+            .map_or(-1, |i| i as i32))
+    }
+    fn expert_replace_slot(&mut self, _: &NodeHandle, slot: i32, item: &usize) -> Result<()> {
+        self.emit(
+            "ContentAPI.replaceSlot",
+            vec![json!(0), json!(slot), json!(item)],
+        )?;
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        let ids = held_ids(self, "inventory");
+        if let Some(&old) = usize::try_from(slot).ok().and_then(|s| ids.get(s)) {
+            take(self, "inventory", old, 1);
+        }
+        add(self, "inventory", id, amount)?;
+        Ok(())
+    }
+}
+/// The ids a container holds, ascending (the Dig Site overlay's slot model).
+fn held_ids(model: &mut Model, kind: &str) -> Vec<i32> {
+    let mut ids: Vec<i32> = items(model, kind)
+        .iter()
+        .filter(|(_, v)| v.as_i64().unwrap_or(0) > 0)
+        .filter_map(|(k, _)| k.parse().ok())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
 impl content::misthalin::priest_in_peril_use_listener::Host for Model {
     fn pip_npc_create(&mut self, id: i32, location: Option<(i32, i32, i32)>) -> Result<usize> {
         let at = location.map(|l| json!([l.0, l.1, l.2])).unwrap_or(J::Null);

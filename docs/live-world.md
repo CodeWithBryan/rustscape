@@ -1183,6 +1183,11 @@ Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
 ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
+The Dig Site's (docs/the-dig-site.md): the curator's Shield of Arrav and
+Golem topics (`CuratorHaigHalenSOADialogue`, `CuratorHaigHalenGolemDialogue`
+are not ported: the dialogue closes), and an original dead end kept as it is:
+the locked chest's "search" (2361, "The chest is locked.") is never reached,
+since the chest's definition offers "Open" only;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and
@@ -1992,8 +1997,9 @@ reach with `dev = false`.
   hands perk is its attribute (docs/skillcapes.md). TheDigSiteListeners'
   "steal-from" on the Dig Site workmen is installed alone
   (`items/digsite_pickpocket.rs` over `world/thieving_digsite.rs`, same
-  doc and corpus; live_world `digsite`): the class's other listeners (the
-  quest) are not. Market stalls are
+  doc and corpus; live_world `digsite`); the class's other listeners (the
+  quest) are `world/live/dig_site.rs` (docs/the-dig-site.md; live_world
+  `the_dig_site`). Market stalls are
   installed (`items/stalls.rs` over `world/thieving_stall.rs`,
   docs/thieving-stalls.md; the library is replayed against the JVM
   corpus `fixtures/thieving-stalls`, the live binding is not):

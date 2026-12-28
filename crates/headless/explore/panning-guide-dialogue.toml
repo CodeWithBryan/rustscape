@@ -1,0 +1,21 @@
+# The panning guide (PanningGuideDialogue, docs/the-dig-site.md): the tea asked for, given, and the lesson after it.
+
+[[target]]
+npc = 620
+at = [3376, 3377, 0]
+label = "no tea"
+reach = ["Absolutely, I'm parched!"]
+
+[[target]]
+npc = 620
+at = [3376, 3377, 0]
+label = "the tea"
+inventory = [[0, 712, 1]]
+gains = [[712, -1]]
+
+[[target]]
+npc = 620
+at = [3376, 3377, 0]
+label = "after the tea"
+attributes = { "quest:thedigsite-panningguidetea" = true }
+reach = ["Ahh, ok thanks."]

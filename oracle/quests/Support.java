@@ -12,6 +12,7 @@ import core.game.content.quest.fremtrials.FremennikTrials;
 import content.region.desert.alkharid.quest.princealirescue.PrinceAliRescue;
 import content.region.kandarin.ardougne.quest.plaguecity.PlagueCity;
 import content.region.desert.quest.deserttreasure.DesertTreasure;
+import content.region.misthalin.digsite.quest.thedigsite.TheDigSite;
 import content.region.misthalin.dorgeshuun.quest.thelosttribe.LostTribe;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
@@ -173,6 +174,7 @@ public class Support {
         if ("horror".equals(kind)) return new HorrorFromTheDeep();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
+        if ("digsite".equals(kind)) return new TheDigSite();
         if ("tribe".equals(kind)) return new LostTribe();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];

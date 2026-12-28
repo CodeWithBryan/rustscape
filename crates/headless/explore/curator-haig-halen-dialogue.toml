@@ -1,0 +1,24 @@
+# The Curator of Varrock Museum (CuratorHaigHalenDialogue, docs/the-dig-site.md): his news and treasures, the Dig
+# Site letter stamped (stage 1) and the stamped letter lost (2).
+
+[[target]]
+npc = 646
+at = [3257, 3447, 0]
+label = "plain"
+reach = ["Look around you! This museum"]
+
+[[target]]
+npc = 646
+at = [3257, 3447, 0]
+label = "stage 1, the letter"
+inventory = [[0, 682, 1]]
+quests = [[47, 1]]
+gains = [[682, -1], [683, 1]]
+
+[[target]]
+npc = 646
+at = [3257, 3447, 0]
+label = "stage 2, lost"
+quests = [[47, 2]]
+reach = ["Yes, I saw you drop it as you"]
+gains = [[683, 1]]

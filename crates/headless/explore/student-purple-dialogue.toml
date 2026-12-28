@@ -1,0 +1,79 @@
+# The student in purple (StudentPurpleDialogue, docs/the-dig-site.md): the teddy's errand, the opal's, and the
+# three exams' answers.
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "plain"
+reach = ["Hi there. I'm studying for the"]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 3"
+quests = [[47, 3]]
+reach = ["Leave it to me, I'll find it."]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 3, the teddy"
+inventory = [[0, 673, 1]]
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentpurpleexam1talked" = true }
+gains = [[673, -1]]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 3, no teddy"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentpurpleexam1talked" = true }
+reach = ["No sorry, not yet."]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 3, answered"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentpurplexam1obtainanswer" = true }
+reach = ["I am stuck on some more exam"]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 4"
+quests = [[47, 4]]
+reach = ["Great, thanks for your advice."]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 5"
+quests = [[47, 5]]
+reach = ["OK, I'll see what I can turn"]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 5, the opal"
+inventory = [[0, 1625, 1]]
+quests = [[47, 5]]
+attributes = { "quest:thedigsite-studentpurpleexam3talked" = true }
+gains = [[1625, -1]]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 5, no opal"
+quests = [[47, 5]]
+attributes = { "quest:thedigsite-studentpurpleexam3talked" = true }
+reach = ["I haven't found one yet."]
+
+[[target]]
+npc = 617
+at = [3348, 3424, 0]
+label = "stage 5, answered"
+quests = [[47, 5]]
+attributes = { "quest:thedigsite-studentpurplexam3obtainanswer" = true }
+reach = ["I am stuck on some more exam"]

@@ -1,0 +1,1657 @@
+# The Dig Site (docs/the-dig-site.md) in the live world, played through. The Examiner's letter (stage 1), stamped
+# by the Curator of Varrock Museum (2); the first exam failed without the students' answers (3); the green
+# student's skull, the purple student's teddy (the bush by the relic searched), the brown student's cup (the
+# panning guide's tea, a tray panned): the first exam passed (4, the trowel and certificate); the students'
+# answers again: the second (5); the third (6). The talisman for the expert (7: the invitation letter, read),
+# the letter shown to a workman (8); ropes on both winches, the bricks searched underground (9); Doug Deeping's
+# chest key, the chest's powder and the barrel's liquid identified by the expert, the compound mixed with the
+# arcenia root taken underground; the compound on the bricks (10), the tinderbox's explosion (11), the stone
+# tablet taken and read and given to the expert: the reward (100). Then the full tray searched, a level 3 dig and
+# the specimen tray, whose finds are random.
+# Set by the save, not by a real action: the animal skull (a workman's pocket, a Thieving roll), the special cup
+# and the uncut opal (panning finds), the ancient talisman (a level 3 dig's, 1 in 23), the ground charcoal (the
+# specimen tray's charcoal ground: the pestle's make-one interface), the tea, the tray, two ropes, the vial, the
+# tinderbox and the specimen jar.
+quest = "THE_DIG_SITE"
+npc = 618
+at = [3362, 3340, 0]
+character = "digsitequest"
+inventory = [[0, 671, 1], [1, 712, 1], [2, 677, 1], [3, 672, 1], [4, 1625, 1], [5, 681, 1], [6, 954, 1], [7, 954, 1], [8, 229, 1], [9, 704, 1], [10, 590, 1], [11, 669, 1]]
+skills = [[15, 10, 1154], [16, 10, 1154], [17, 25, 8740]]
+
+# Stage 0: the Examiner's letter.
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah hello there! I am the resident"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Earth Sciences?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That is right dear, the world of"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "So if they don't pass the exams they"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's right! We have to make sure"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can I take an exam?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can I take an exam?"
+expect = "Can I take an exam?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You can if you get this letter"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why's that then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Because he is a very knowledgeable"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Besides, the museum contributes"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But why are you writing the letter?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He's also a very busy man, so I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh, I see. I'll ask him if he'll"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+# Stage 1: the Curator stamps it (CuratorHaigHalenDialogue; stage 11 then 12: its first page is skipped).
+
+[[step]]
+goto = [3257, 3445, 0]
+npc = 646
+
+[[step]]
+press = "talk"
+expect = "Welcome to Varrock Museum!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What have we here? A letter of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The letter here says you name is"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Run this letter back to the Examiner"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "There you go, good luck student..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, I will. Thanks, see you later."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Have you any interesting news?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Do you know where I could find any treasure?"
+expect = "Do you know where I could find any"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Look around you! This museum is full"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No, I meant treasures for ME."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Any treasures this museum knows"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 2
+
+# Stage 2: the stamped letter back; the first exam failed without the students' answers.
+
+[[step]]
+goto = [3362, 3340, 0]
+npc = 618
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello again."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here is the stamped letter you asked"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good, good. We will begin the"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay, we will start with the first"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Question 1 - Earth Sciences"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The study of gardening, planing and fruiting vegetation."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "The study of planets and the history of worlds."
+expect = "The study of planets and the history"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 1, question 2 -"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Magic users, miners and their escorts."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Professors, students and workmen only."
+expect = "Professors, students and workmen"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 1, question 3 -"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Heat-resistant clothing to be worn at all times."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Rubber chickens to be worn on the head at all times."
+expect = "Rubber chickens to be worn on the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, that covers the level 1 Earth"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let's see how you did..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh dear me! This is appalling, none"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh dear..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why don't you use the resources"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+# Stage 3: the green student's animal skull (the workmen's pockets: in the save).
+
+[[step]]
+goto = [3363, 3395, 0]
+npc = 615
+
+[[step]]
+press = "talk"
+expect = "Hello there. Can you help me with"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well... Maybe I will if you help me"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have lost my recent good find."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What does it look like?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Err... Like an animal skull!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, that's not too helpful, there"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "It was around here for sure. Maybe"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, I'll have a look for you."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "Hello there. How's the study going?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Very well, thanks. Have you found my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh wow! You've found it! Thank you"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+# The purple student's teddy, found in the bush by the relic.
+
+[[step]]
+goto = [3348, 3422, 0]
+npc = 617
+
+[[step]]
+press = "talk"
+expect = "Hello there. Can you help me with"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I can if you help me..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How can I do that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have lost my teddy bear. He was my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Do you know where you dropped him?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I was doing a lot of walking"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Leave it to me, I'll find it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, great! Thanks!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3356, 3374, 0]
+
+[[step]]
+scenery = [2357, 3355, 3372, 1]
+message = "You search the bush... You find nothing of interest."
+
+[[step]]
+scenery = [2358, 3357, 3372, 1]
+expect = "Hey, something has been dropped"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You find... something."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3348, 3422, 0]
+npc = 617
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Guess what I found."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hey! My lucky mascot! Thanks ever so"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The proper health and safety points"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Great, thanks for your advice."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The brown student's special cup (a panning find: in the save); the panning guide's tea and a tray panned.
+
+[[step]]
+goto = [3370, 3414, 0]
+npc = 616
+
+[[step]]
+press = "talk"
+expect = "Hello there. Can you help me with"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I can't do anything unless I find my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Your what?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My special cup. I won it for a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh, right. So if I find it, you'll"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I sure will!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Any ideas where it may be?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "All I remember is that I was working"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yeah, maybe the panning guide saw"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3376, 3375, 0]
+npc = 620
+
+[[step]]
+useon = [712, 1]
+expect = "Ah! Lovely! You can't beat a good"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [677, 2, 2363, 3378, 3374]
+expect = "You lift the full tray from the"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3370, 3414, 0]
+npc = 616
+
+[[step]]
+press = "talk"
+expect = "Hello there. How's the study going?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm getting there. Have you found my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh wow! You've found it! Thank you"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+# The first exam passed: the trowel, the level 1 certificate (440), stage 4.
+
+[[step]]
+goto = [3362, 3340, 0]
+npc = 618
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello again. Are you ready for"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I certainly am. "
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I certainly am. "
+expect = "Yes, I certainly am. "
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, we will start with the first"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Question 1 - Earth Sciences"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The study of the earth, its contents and history."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "The study of the earth, its contents and history."
+expect = "The study of the earth, its contents"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 1, question 2 -"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Professors, students and workmen only."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "All that have passed the appropriate Earth Sciences exam."
+expect = "All that have passed the appropriate"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 1, question 3 -"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Rubber chickens to be worn on the head at all times."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Gloves and boots to be warn at all times; proper tools must be used."
+expect = "Gloves and boots to be warn at all"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Okay, that covers the level 1 Earth"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let's see how you did..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You got all the questions correct."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hey! Excellent!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You have now passed the Earth"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "digsitequest"
+chatbox = 440
+
+[[step]]
+stage = 4
+
+[[step]]
+close = true
+
+# Stage 4: the three students' answers for the second exam.
+
+[[step]]
+goto = [3363, 3395, 0]
+npc = 615
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How's it going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I need more help with the exam."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, okay, this is what I have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Correct rock pick usage: Always"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, I'll remember that."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3348, 3422, 0]
+npc = 617
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How's it going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am stuck on some more exam"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, I'll tell you my latest"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Finds handling: Finds must be"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Great, thanks for your advice."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3370, 3414, 0]
+npc = 616
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How's it going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There are more exam questions I'm"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hey, I'll tell you what I've"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Correct sample transportation:"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thanks for the information."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The second exam: the level 2 certificate (441), stage 5.
+
+[[step]]
+goto = [3362, 3340, 0]
+npc = 618
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello again."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am ready for the next exam."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I am ready for the next exam."
+expect = "I am ready for the next exam."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, this is the next part of the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Question 1 - Sample transportation."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Samples ground and suspended in an acid solution."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Samples taken in rough form; kept only in sealed containers."
+expect = "Samples taken in rough form; kept"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 2, question 2 -"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Finds must be carefully handled."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Finds must be carefully handled."
+expect = "Finds must be carefully handled."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 2, question 3 -"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Rock pick must be used flat and with strong force."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Always handle with care; strike cleanly on its cleaving point."
+expect = "Always handle with care; strike"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Okay, that covers the level 2 Earth"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let me add up your total..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You got all the questions correct,"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Great, I'm getting good at this."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You have now passed the Earth"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "digsitequest"
+chatbox = 441
+
+[[step]]
+stage = 5
+
+[[step]]
+close = true
+
+# Stage 5: the third exam's answers (the purple student's opal: a panning find, in the save).
+
+[[step]]
+goto = [3363, 3395, 0]
+npc = 615
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How's it going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I need more help with the exam."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, okay, this is what I have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Specimen brush use: Brush carefully"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, I'll remember that. Thanks for"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3348, 3422, 0]
+npc = 617
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What, you want more help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Err... Yes please!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well... it's going to cost you..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, well how much?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'll tell you what I would like: a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Err... OK I'll see what I can do,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, I have seen people get them"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "OK, I'll see what I can turn up for"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, hi again. Did you bring me the"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Would an opal look like this by any"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wow, great, you've found one. This"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Great, thanks for your advice."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3370, 3414, 0]
+npc = 616
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How's it going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There are more exam questions I'm"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hey, I'll tell you what I've"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The proper technique for handling"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thanks for the information."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The third exam: the level 3 certificate (444), stage 6.
+
+[[step]]
+goto = [3362, 3340, 0]
+npc = 618
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, hello again."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am ready for the last exam..."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I am ready for the last exam..."
+expect = "I am ready for the last exam..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Attention, this is the final part of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Question 1 - Sample preparation. Can"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Samples cleaned, and carried only in specimen jars."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Samples cleaned, and carried only in specimen jars."
+expect = "Samples cleaned, and carried only in"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 3, question 2 -"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Brush carefully and slowly using short strokes."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Brush carefully and slowly using short strokes."
+expect = "Brush carefully and slowly using"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Okay, next question..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Earth Sciences level 3, question 3 -"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Feed to hungry dogs."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Handle bones very carefully and keep them away from other samples."
+expect = "Handle bones very carefully and keep"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Okay, that concludes the level 3"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let me add up the results..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You got all the questions correct,"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hooray!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Congratulations! You have now passed"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I can dig wherever I want now!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Perhaps you should use your newfound"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "digsitequest"
+chatbox = 444
+
+[[step]]
+stage = 6
+
+[[step]]
+close = true
+
+# Stage 6: the ancient talisman (a level 3 dig's find, 1 in 23: in the save) for the expert: the invitation letter, stage 7.
+
+[[step]]
+goto = [3355, 3335, 0]
+npc = 619
+
+[[step]]
+useon = [681, 5]
+expect = "Unusual... This object doesn't"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hmmm..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I wonder... Let me check my guide..."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "From the markings on it, it seems to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "...Zaros? I haven't heard much about"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "There is some strange writing"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I wonder what it means by that. Some"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Still, I wonder what this is doing"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You obviously have a keen eye. Take"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 7
+
+# Stage 7: the letter read, then shown to a workman: stage 8.
+
+[[step]]
+click = [696, 5, 2]
+expect = "It says, 'I give permission for the"
+chatbox = 66
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3370, 3389, 0]
+npc = 613
+
+[[step]]
+useon = [696, 5]
+expect = "Here, have a look at this..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I give permission... blah de blah..."
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 8
+
+# Stage 8: ropes on both winches; down the north one, the arcenia root taken and the bricks searched: stage 9.
+
+[[step]]
+goto = [3370, 3426, 0]
+
+[[step]]
+use = [954, 6, 2351, 3370, 3428]
+message = "You tie the rope to the bucket."
+
+[[step]]
+use = [954, 7, 2350, 3352, 3417]
+message = "You tie the rope to the bucket."
+
+[[step]]
+scenery = [2350, 3352, 3417, 1]
+message = "You find yourself in a cavern..."
+reach = [3369, 9827, 0]
+
+[[step]]
+take = [708, 3370, 9826]
+
+[[step]]
+scenery = [2362, 3378, 9824, 1]
+expect = "Hmmm, there's a room past these"
+chatbox = 67
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 9
+
+[[step]]
+scenery = [2353, 3369, 9826, 1]
+reach = [3354, 3417, 0]
+
+# Doug Deeping, down the other shaft, hands over the chest key.
+
+[[step]]
+scenery = [2351, 3370, 3428, 1]
+message = "You find yourself in a cavern..."
+reach = [3352, 9818, 0]
+npc = 614
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, well... I have a visitor. What"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have been invited to research here "
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "How could I move a large pile of rocks?"
+expect = "How could I move a large pile of"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There used to be this chap that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "He left in a hurry one day."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Rumour has it he'd been writing a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "In fact, I still have a chest key he"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Doug hands you a key."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2352, 3352, 9816, 1]
+reach = [3370, 3427, 0]
+
+# The chest's powder and the barrel's liquid, identified by the expert.
+
+[[step]]
+goto = [3372, 3380, 0]
+
+[[step]]
+use = [709, 6, 2361, 3374, 3378]
+message = "You use the key in the chest."
+
+[[step]]
+scenery = [2360, 3374, 3378, 1]
+expect = "You find some unusual powder"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2359, 3364, 3378, 1]
+expect = "Mmmm... The lid is shut tight; I'll"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [676, 1, 2359, 3364, 3378]
+expect = "Great! It's opened it."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [229, 8, 2359, 3364, 3378]
+expect = "You fill the vial with the liquid."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm not sure what this stuff is. I"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3355, 3335, 0]
+npc = 619
+
+[[step]]
+useon = [702, 7]
+expect = "Do you know what this is?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Where did you get this?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "From one of the barrels at the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "This is a VERY dangerous liquid"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+useon = [700, 6]
+expect = "Do you know what this powder is?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really, you do find the most unusual"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+# The compound mixed (Herblore 10).
+
+[[step]]
+combine = [701, 6, 703, 7]
+message = "You mix the nitrate powder into the liquid."
+
+[[step]]
+combine = [705, 6, 704, 9]
+message = "You mix the charcoal into the liquid."
+
+[[step]]
+combine = [706, 6, 708, 5]
+expect = "Excellent! This looks just right!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# Down the north shaft: the compound on the bricks (stage 10), the tinderbox (11): the explosion.
+
+[[step]]
+goto = [3354, 3415, 0]
+
+[[step]]
+scenery = [2350, 3352, 3417, 1]
+message = "You find yourself in a cavern..."
+reach = [3369, 9827, 0]
+
+[[step]]
+use = [707, 5, 2362, 3378, 9824]
+expect = "Ok, the mixture is all over the"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+use = [590, 10, 2362, 3378, 9824]
+message = "You strike the tinderbox..."
+
+[[step]]
+wait = "Woah! This is going to blow!"
+chatbox = 64
+
+[[step]]
+wait = "Wow, that was a big explosion!"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 11
+
+# The stone tablet taken and read, back up the shaft and to the expert: the reward.
+
+[[step]]
+scenery = [17369, 3373, 9746, 1]
+message = "You pick the stone tablet up."
+
+[[step]]
+click = [699, 6, 2]
+expect = "It says: Tremble mortal, before the"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2353, 3369, 9762, 1]
+reach = [3354, 3417, 0]
+
+[[step]]
+goto = [3355, 3335, 0]
+npc = 619
+
+[[step]]
+useon = [699, 6]
+expect = "I found this in a hidden cavern"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Incredible!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There is an altar down there. The"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yuck! This is an amazing discovery!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It seems the followers of Saradomin"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks for your help; your sharp"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The expert gives you two gold bars"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["You have completed Digsite Quest!", "2 Quest Points", "15,300 Mining XP", "2,000 Herblore XP", "2 Gold Bars"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 2
+
+[[step]]
+close = true
+
+# After the quest: the full tray searched, a level 3 dig and the specimen tray (random finds, so last).
+
+[[step]]
+click = [679, 0, 2]
+message = "You search the contents of the tray."
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3373, 3439, 0]
+
+[[step]]
+use = [676, 1, 2378, 3373, 3438]
+message = "You dig through the earth."
+
+[[step]]
+pause = 6
+
+[[step]]
+goto = [3367, 3389, 0]
+
+[[step]]
+scenery = [2375, 3367, 3387, 2]
+message = "You sift through the earth in the tray."
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

@@ -627,10 +627,31 @@ pub trait Host {
     /// ContentAPI `getVarbit(player, id)` (HorrorFromTheDeep's journal): the
     /// varbit's bits of its varp, 0 when unset.
     fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32>;
-    /// ContentAPI `getAttribute(player, key, default)` with a Boolean default
-    /// (`entity.getAttribute(key, default)`; `Cast` for another stored
-    /// type): HorrorFromTheDeep's god books' access.
+    /// ContentAPI `getAttribute(player, key, default)` with a Boolean
+    /// default (`entity.getAttribute(key, default)`; `Cast` for another
+    /// stored type): TheDigSite's journal.
     fn api_attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool>;
+    /// `player.getPacketDispatch().sendModelOnInterface(model, interface,
+    /// child, zoom)` (TheDigSite's reward screen).
+    fn model_on_interface(
+        &mut self,
+        player: Player,
+        model: i32,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+    ) -> Result<()>;
+    /// `player.getPacketDispatch().sendAngleOnInterface(interface, child,
+    /// zoom, pitch, yaw)`.
+    fn angle_on_interface(
+        &mut self,
+        player: Player,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()>;
 }
 
 /// The quest classes' event hooks.

@@ -29,6 +29,7 @@ use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
+use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
@@ -52,7 +53,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 15] = [
+pub const PORTED: [(&str, MakeQuest); 16] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -81,6 +82,7 @@ pub const PORTED: [(&str, MakeQuest); 15] = [
     (horror_from_the_deep::CLASS, || {
         Arc::new(HorrorFromTheDeep::default())
     }),
+    (the_dig_site::CLASS, || Arc::new(TheDigSite::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -786,6 +788,43 @@ impl quests::Host for QuestHost<'_> {
         );
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))
+    }
+    fn model_on_interface(
+        &mut self,
+        player: Player,
+        model: i32,
+        interface: i32,
+        child: i32,
+        _zoom: i32,
+    ) -> Result<()> {
+        // packetDispatch.sendModelOnInterface: DisplayModel's MODEL packet
+        // (the zoom is not written).
+        let p = self.p(player)?;
+        let counter = self.inner.canonical(&p).player.manager().packet_count(1);
+        let frame = updates::interface_model(interface.wrapping_shl(16) | child, model, counter);
+        self.inner.queue_native(&p, frame);
+        Ok(())
+    }
+    fn angle_on_interface(
+        &mut self,
+        player: Player,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()> {
+        let p = self.p(player)?;
+        let counter = self.inner.canonical(&p).player.manager().packet_count(1);
+        let frame = updates::interface_angle(
+            interface.wrapping_shl(16) | child,
+            pitch,
+            yaw,
+            zoom,
+            counter,
+        );
+        self.inner.queue_native(&p, frame);
+        Ok(())
     }
 }
 

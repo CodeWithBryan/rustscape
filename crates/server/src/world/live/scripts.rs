@@ -161,6 +161,8 @@ pub enum Queued {
     DesertTreasure(super::desert_treasure::Script),
     /// A Horror from the Deep script (super::horror_from_the_deep).
     HorrorFromTheDeep(super::horror_from_the_deep::Script),
+    /// A Dig Site script (super::dig_site).
+    DigSite(super::dig_site::Script),
 }
 impl NativeObject for Queued {}
 
@@ -585,6 +587,7 @@ impl Live {
                 Some(Queued::HorrorFromTheDeep(script)) => {
                     self.horror_from_the_deep_queued(&p, script.clone(), stage)
                 }
+                Some(Queued::DigSite(script)) => self.dig_site_queued(&p, *script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

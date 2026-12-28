@@ -1,0 +1,54 @@
+# The student in orange (StudentBrownDialogue, docs/the-dig-site.md): the special cup's errand and the three exams'
+# answers.
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "plain"
+reach = ["Interesting... Perhaps I"]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 3"
+quests = [[47, 3]]
+reach = ["Okay, I'll see what I can do."]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 3, the cup"
+inventory = [[0, 672, 1]]
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentbrownexam1talked" = true }
+gains = [[672, -1]]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 3, no cup"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentbrownexam1talked" = true }
+reach = ["No, sorry, not yet."]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 3, answered"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentbrownexam1obtainanswer" = true }
+reach = ["There are more exam questions"]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 4"
+quests = [[47, 4]]
+reach = ["Thanks for the information."]
+
+[[target]]
+npc = 616
+at = [3370, 3416, 0]
+label = "stage 5"
+quests = [[47, 5]]
+reach = ["Thanks for the information."]

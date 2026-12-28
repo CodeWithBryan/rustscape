@@ -6,7 +6,7 @@
 //! owns it.
 //!
 //! Answered: `Item(id, amount, charge)`; the canonical player's containers
-//! (`Container.add/remove/contains/getAmount/toArray/get/freeSlots/hasSpaceFor`,
+//! (`Container.add/remove/replace/contains/getAmount/toArray/get/freeSlots/hasSpaceFor`,
 //! through their listeners); `GroundItemManager.create(item, player)`;
 //! `Player.sendMessages`; `Entity.sendChat` of an NPC (its ForceChat mask);
 //! `Animator.animate`/`forceAnimation` and `Entity.visualize` of a player or
@@ -323,6 +323,20 @@ impl LiveApi<'_> {
                 Reply::Bool(self.container(node(a, 0)?, |c, defs, ctx| {
                     c.remove(Some(&it), None, true, defs, ctx)
                 })?)
+            }
+            M::ContainerReplace => {
+                // replace(item, slot[, fire]): Java's two-argument overload
+                // fires; a null item clears the slot. The slot's old item.
+                let it = match a.get(1) {
+                    None | Some(Arg::Null) => None,
+                    _ => Some(item(a, 1)?),
+                };
+                let slot = int(a, 2)?;
+                let fire = !matches!(a.get(3), Some(Arg::Bool(false)));
+                let old = self.container(node(a, 0)?, |c, defs, ctx| {
+                    c.replace(it.as_ref(), slot, fire, defs, ctx)
+                })?;
+                Reply::Node(old.map(Node::Item))
             }
             M::ContainerContains => {
                 let (id, amount) = (int(a, 1)?, int(a, 2)?);
