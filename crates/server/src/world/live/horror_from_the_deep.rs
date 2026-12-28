@@ -888,8 +888,7 @@ impl Live {
                 if let Some(jossik) = self.hftd_find_npc(JOSSIK_CAVERN).map_err(serr)? {
                     // face(entity, toFace, -1): `entity.face(toFace)` (Entity.face is not
                     // bound in the live ContentAPI binding).
-                    self.face_entity(p, Some(&jossik))
-                        .map_err(serr)?;
+                    self.face_entity(p, Some(&jossik)).map_err(serr)?;
                 }
                 let file = labeller::file(JossikLighthouseDialogueFile);
                 self.hftd_open_file(p, Dialogue::File(file), JOSSIK_CAVERN)
