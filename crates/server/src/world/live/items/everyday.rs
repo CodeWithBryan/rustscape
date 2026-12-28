@@ -47,6 +47,9 @@ pub enum NoCallback {
     /// PlagueCityListeners' `onDig` (a SpadeDigListener listener,
     /// super::super::plague_city).
     PlagueCityDig,
+    /// A ported content class's `DigAction` (`content::dig_action`, by the
+    /// class: PiratesTreasurePlugin's TreasureDigPlugin).
+    ContentDig(&'static str),
 }
 
 /// The installed content use-with handlers' state.
@@ -859,7 +862,9 @@ impl gi::Host for Everyday<'_> {
                     .plague_city_dig(&p)
                     .map_err(|e| Error::Binding(Some(e)))
             }
-            NoCallback::BryneDig => refuse("run_spade_listener of a dig action"),
+            NoCallback::BryneDig | NoCallback::ContentDig(_) => {
+                refuse("run_spade_listener of a dig action")
+            }
         }
     }
     fn run_dig_action(&mut self, player: &Self::Node, action: &Self::Callback) -> Result<()> {
@@ -871,6 +876,13 @@ impl gi::Host for Everyday<'_> {
                     .0
                     .slayer_bryne_dig(&p)
                     .map_err(|e| Error::Binding(Some(format!("SlayerPlugin's dig: {e:?}"))))
+            }
+            NoCallback::ContentDig(class) => {
+                let p = self.player(player)?;
+                self.0
+                    .0
+                    .content_dig(class, &p)
+                    .map_err(|e| Error::Binding(Some(format!("{class}'s dig: {e:?}"))))
             }
             NoCallback::PlagueCityDig => refuse("run_dig_action of a spade listener"),
         }
@@ -2059,4 +2071,18 @@ pub(in crate::world::live) fn fog_update_charges(
     let used = gi::gloves::fog_update(&mut Everyday(Ctx(live)), &node, charges);
     live.inner.drain(p);
     used
+}
+
+impl super::super::host::Live {
+    /// `DigSpadeHandler.register(location, action)` of a ported content
+    /// class's DigAction (`content::dig_action`).
+    pub fn register_content_dig(
+        &mut self,
+        at: [i32; 3],
+        class: &'static str,
+    ) -> std::result::Result<bool, String> {
+        let mut host = Everyday(Ctx(self));
+        crate::world::global_items2::dig::register(&mut host, at, NoCallback::ContentDig(class))
+            .map_err(|e| format!("{class}: {e:?}"))
+    }
 }

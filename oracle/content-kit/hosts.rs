@@ -1073,6 +1073,9 @@ mod quest_kit {
                     Some(THE_DIG_SITE) => Arc::new(
                         rs09_server::world::content::digsite::the_dig_site::TheDigSite::default(),
                     ),
+                    Some(rs09_server::world::content::portsarim::pirates_treasure::CLASS) => {
+                        Arc::new(rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1414,6 +1417,15 @@ mod quest_kit {
         /// The overlay Container's `add(item)` of a new Item.
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
+        }
+        /// `add` of a static Item constant: the kit's Item records no
+        /// constant built by a class initialiser.
+        fn inventory_add_constant(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let item = content::lumbridge::tutors::Host::constant_item(self.m, id, amount)
+                .map_err(lift)?;
             let node = self.node();
             let inventory = super::Container::Inventory;
             content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
@@ -2968,6 +2980,95 @@ impl content::varrock::gertrudes_cat_dialogue::Host for Model {
         });
         kept(self, |k| k.pulses.push(f));
         Ok(())
+    }
+}
+
+/// Redbeard Frank's AchievementDiary statics (his overlay's
+/// AchievementDiary): recorded with the type and level, answered from the
+/// case's flags.
+impl content::portsarim::redbeard_frank_dialogue::Host for Model {
+    fn frank_falador_diary(
+        &mut self,
+        _: &NodeHandle,
+        call: content::portsarim::redbeard_frank_dialogue::DiaryCall,
+        level: i32,
+    ) -> Result<bool> {
+        use content::portsarim::redbeard_frank_dialogue::DiaryCall;
+        let (name, flag) = match call {
+            DiaryCall::CanReplace => ("diaryCanReplace", "diaryCanReplace"),
+            DiaryCall::HasClaimed => ("diaryHasClaimed", "diaryHasClaimed"),
+            DiaryCall::HasCompleted => ("diaryHasCompleted", "diaryHasCompleted"),
+            DiaryCall::FlagRewarded => ("diaryFlagRewarded", "diaryFlag"),
+            DiaryCall::GrantReplacement => ("diaryGrantReplacement", "diaryGrant"),
+        };
+        self.emit(name, vec![json!(0), json!("FALADOR"), json!(level)])?;
+        Ok(self.source[flag] == json!(true))
+    }
+}
+
+/// PiratesTreasurePlugin's calls as Redbeard Frank's overlay records them:
+/// the dialogue-dsl ItemDefinition's handler puts and the kit's
+/// DigSpadeHandler (kept for the `itemOption` and `dig` actions), QuestData's
+/// gardenerAttack (the case's flag), Morgan's NPC's setAttribute, the quest
+/// kit NPC's init and combat pulse, and the kit's HintIconManager.
+impl content::portsarim::pirates_treasure_plugin::Host for Model {
+    fn pt_put_item_option_handler(
+        &mut self,
+        id: i32,
+        key: &str,
+        class: &'static str,
+    ) -> Result<()> {
+        let simple = class.rsplit('.').next().unwrap_or(class);
+        self.emit("itemDef", vec![json!(id)])?;
+        self.emit("handlerPut", vec![json!(id), json!(key), json!(simple)])?;
+        self.kit
+            .insert(format!("itemHandler:{id}:{key}"), json!(class));
+        Ok(())
+    }
+    fn pt_register_dig(&mut self, at: [i32; 3], class: &'static str) -> Result<bool> {
+        let action = content::portsarim::pirates_treasure_plugin::DIG_SIMPLE_NAME;
+        self.emit("digRegister", vec![json!(at), json!(action)])?;
+        let key = format!("dig:{}:{}:{}", at[0], at[1], at[2]);
+        if self.kit.contains_key(&key) {
+            return Ok(false);
+        }
+        self.kit.insert(key, json!(class));
+        Ok(true)
+    }
+    fn pt_gardener_attack(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("gardenerAttack", vec![json!(0)])?;
+        Ok(self.source["gardenerAttack"] == json!(true))
+    }
+    fn pt_npc_set_target(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("target"), json!("Player")],
+        )
+    }
+    fn pt_npc_init(&mut self, npc: &usize) -> Result<()> {
+        let id = content::portsarim::pirates_treasure_plugin::GARDENER;
+        self.emit("npcInit", vec![json!(npc), json!(id)])
+    }
+    fn pt_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = content::portsarim::pirates_treasure_plugin::GARDENER;
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
+    }
+    /// The overlay InterfaceManager's "openComponent" of the static
+    /// MESSAGE_COMPONENT: built once, when PiratesTreasure first loads in the
+    /// JVM, as that case's second Component (ref 1), so it is in no case's
+    /// own component list.
+    fn pt_open_message(&mut self, player: &NodeHandle) -> Result<()> {
+        d::Host::manager(self, player)?;
+        let id = content::portsarim::pirates_treasure_plugin::MESSAGE_COMPONENT;
+        self.emit(
+            "openComponent",
+            vec![json!(0), json!(id), json!(1), json!(false)],
+        )
+    }
+    fn pt_hint_icon(&mut self, _: &NodeHandle, npc: &usize) -> Result<i32> {
+        self.emit("hintIcon", vec![json!(0), json!(["npc", npc])])?;
+        Ok(0)
     }
 }
 

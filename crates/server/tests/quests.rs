@@ -473,6 +473,11 @@ impl Host for World {
         self.emit(json!(["inventory_add_item", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
+    /// The adapter's Container.add records a constant's add as any other.
+    fn inventory_add_constant(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["inventory_add_item", id, amount]))?;
+        Ok(self.acting()["room"].as_bool().unwrap_or(true))
+    }
     fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["ground_create", id, amount]))
     }

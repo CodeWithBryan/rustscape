@@ -52,6 +52,7 @@ mod npc_options;
 pub mod priest_in_peril_option_plugin;
 mod priest_in_peril_use_listener;
 mod ranged_tutor_dialogue;
+mod redbeard_frank_dialogue;
 mod reldo_dialogue;
 mod rune_mysteries;
 mod slayer_master_dialogue;
@@ -457,6 +458,17 @@ impl Live {
                     self.inner
                         .log_line(format!("printStackTrace {class}.init: {e:?}"));
                 }
+            }
+        }
+        // The option handlers ported quest classes define
+        // (PiratesTreasure's PiratesTreasurePlugin): their newInstance(null).
+        for name in content::LIVE_QUEST_OPTION_HANDLERS {
+            let Some(handler) = content::npc_option_handler::<Live>(name) else {
+                return Err(format!("{name} has no npc_option_handler arm"));
+            };
+            if let Err(e) = (handler.new_instance)(self) {
+                self.inner
+                    .log_line(format!("printStackTrace {name}.newInstance: {e:?}"));
             }
         }
         // A test's probe of the everyday services (not original content;

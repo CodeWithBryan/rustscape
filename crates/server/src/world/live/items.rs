@@ -1362,6 +1362,20 @@ impl item_option::Context for Ctx<'_> {
                 .agility_item_handle(&p, id)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        let content_item = h
+            .read()
+            .value::<super::pirates_treasure::ContentItemOption>()
+            .copied();
+        if let Some(super::pirates_treasure::ContentItemOption(class)) = content_item {
+            // A ported content OptionHandler's item side
+            // (`content::item_option_handler`: PiratesTreasurePlugin).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .content_item_option(class, &p, id, option)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_activate_enchanted_gem(&h) {
             // ActivateEnchantedGem (super::talk; EnchantedGemListener's
             // "activate" answers first).

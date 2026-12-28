@@ -526,6 +526,11 @@ pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     draynor::vampire_slayer_plugin::CLASS,
 ];
 
+/// The option handler plugins a ported quest class defines from its
+/// `newInstance` (`ClassScanner.definePlugin`): the live world runs their
+/// `newInstance(null)` once the class scan is done (`Live::install_ported`).
+pub const LIVE_QUEST_OPTION_HANDLERS: &[&str] = &[portsarim::pirates_treasure_plugin::CLASS];
+
 /// A ported NPC option handler plugin (an OptionHandler whose
 /// `newInstance` writes itself into NPC definitions): its registration and
 /// its `handle(player, npc, option)`.
@@ -553,6 +558,11 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
             new_instance: draynor::vampire_slayer_plugin::new_instance::<H>,
             handle: draynor::vampire_slayer_plugin::handle_npc::<H>,
+        }),
+        portsarim::pirates_treasure_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
+            new_instance: portsarim::pirates_treasure_plugin::new_instance::<H>,
+            handle: portsarim::pirates_treasure_plugin::handle_npc::<H>,
         }),
         _ => None,
     }
@@ -588,6 +598,43 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
             handle: draynor::vampire_slayer_plugin::handle_scenery::<H>,
         }),
+        portsarim::pirates_treasure_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
+            handle: portsarim::pirates_treasure_plugin::handle_scenery::<H>,
+        }),
+        _ => None,
+    }
+}
+
+/// A ported option handler plugin's item side: `handle(player, item,
+/// option)` for the handler its `newInstance` put into item definitions
+/// (the item passed by its id).
+pub struct ItemOptionHandler<H: Host> {
+    /// `getClass().getSimpleName()`.
+    pub simple_name: &'static str,
+    pub handle: fn(&mut H, &dialogue::NodeHandle, i32, &str) -> dialogue::Result<bool>,
+}
+
+/// The native item side of a scanned or defined option handler class.
+pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>> {
+    match class {
+        portsarim::pirates_treasure_plugin::CLASS => Some(ItemOptionHandler {
+            simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
+            handle: portsarim::pirates_treasure_plugin::handle_item::<H>,
+        }),
+        _ => None,
+    }
+}
+
+/// The `DigAction` (DigSpadeHandler's registry) a ported option handler
+/// class registers, by that class: its `run(player)`.
+pub fn dig_action<H: Host>(
+    class: &str,
+) -> Option<fn(&mut H, &dialogue::NodeHandle) -> dialogue::Result<()>> {
+    match class {
+        portsarim::pirates_treasure_plugin::CLASS => {
+            Some(portsarim::pirates_treasure_plugin::dig::<H>)
+        }
         _ => None,
     }
 }
