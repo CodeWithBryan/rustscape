@@ -58,6 +58,11 @@ two cutscenes' `start` recorded, and for JossikDialogue `GodBook`, `GlobalData`'
   (`Entity.face`, the player's face-entity mask); `setTitle`'s `sendInterfaceConfig` is bound in the ContentAPI
   binding (docs/content-api.md).
 
+- A player who logs out during either cutscene: the "cutscene" logout listener ends it (its end pulse clears the
+  cutscene's NPCs); a timed stage or the END callback that comes after is skipped for the departed player. The
+  original runs them on a Player object whose session is closed and its fight NPC poofClears at its first tick, so
+  nothing observable is lost (the dialogue explorer's parallel runs log out mid-cutscene).
+
 Named deviations, in the module's header: StrangeWallInterface's `onOpen` runs right after the study's
 `openInterface`; the cutscenes' ten-tick transform restores are not submitted (each cutscene clears its NPCs
 first); the `NPC(1334)`/`NPC(1335)` the original makes to open a dialogue are the world's Jossik of that id; the

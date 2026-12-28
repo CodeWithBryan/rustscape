@@ -1215,6 +1215,14 @@ impl cutscene::Script<Live> for HftdCutscene {
         stage: i32,
     ) -> act::Result<()> {
         let p = P(c.player().clone());
+        if !host.inner.players.contains_key(&p.node()) {
+            // A timed update after its player logged out (the "cutscene" logout
+            // listener has ended the cutscene, whose end pulse clears its NPCs):
+            // the original runs the stage on a Player object whose session is
+            // closed, and its END starts a fight whose NPC poofClears at once;
+            // nothing of it is observable.
+            return Ok(());
+        }
         let creature = cutscene::get_npc(c, if self.0 { 1348 } else { 1344 });
         let creature = || creature.clone().ok_or(act::Error::Null);
         let aerr = |e: Error| act::Error::Binding(format!("{e:?}"));
@@ -1290,6 +1298,14 @@ impl cutscene::Script<Live> for HftdCutscene {
         }
         let p = P(c.player().clone());
         cutscene::clear_npcs(host, c)?;
+        if !host.inner.players.contains_key(&p.node()) {
+            // The END pulse's stop() after its player logged out: the original
+            // resets the camera and clears the hint icon of a Player object
+            // whose session is closed (nothing is sent) and starts the fight,
+            // whose NPC poofClears at its first tick (the target is not
+            // active); none of it is observable, so nothing more runs here.
+            return Ok(());
+        }
         cutscene::reset_camera(host, c)?;
         host.clear_hint_icon(&p)
             .map_err(|e| act::Error::Binding(format!("{e:?}")))?;
