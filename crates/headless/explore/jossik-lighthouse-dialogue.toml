@@ -1,0 +1,25 @@
+# Injured Jossik in the cavern under the lighthouse (JossikLighthouseDialogue, docs/jossik-lighthouse-dialogue.md):
+# the Dagannoth's story (stage 5: its last line starts DagannothCutscene), after the Dagannoth (the mother's
+# cutscene), in the fight ("You are too busy"), and after the quest.
+
+[[target]]
+npc = 1335
+at = [2518, 4631, 0]
+label = "stage 5"
+reach = ["I guess you're Jossik then..."]
+quests = [[77, 5]]
+
+[[target]]
+npc = 1335
+at = [2518, 4631, 0]
+label = "stage 5, the Dagannoth dead"
+reach = ["That was one of its babies..."]
+attributes = { "hftd:babyDag" = true }
+quests = [[77, 5]]
+
+[[target]]
+npc = 1335
+at = [2518, 4631, 0]
+label = "stage 100"
+reach = ["Okay, it's dead!"]
+quests = [[77, 100]]

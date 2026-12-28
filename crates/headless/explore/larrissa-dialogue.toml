@@ -1,0 +1,52 @@
+# Larrissa outside the lighthouse (LarrissaDialogue, docs/larrissa-dialogue.md): the quest offered (stage 0), the
+# bridge and key not yet done (1), told to go inside (2, the doorway's varbit unset), the lamp (3), the lamp fixed
+# (4), the fight (5) and the thanks (100). The stage 1 branches that read the bridge and key varbits and the stage 2
+# branch past the doorway need varbits a target cannot set: the live scenario horror_from_the_deep walks them.
+
+[[target]]
+npc = 1336
+at = [2509, 3633, 0]
+label = "stage 0"
+reach = ["Okay, I'll help!"]
+
+[[target]]
+npc = 1336
+at = [2509, 3633, 0]
+label = "stage 1, neither"
+reach = ["Hello again."]
+quests = [[77, 1]]
+
+[[target]]
+npc = 1336
+at = [2509, 3633, 0]
+label = "stage 2, outside"
+reach = ["Quickly, we must go inside"]
+quests = [[77, 2]]
+
+[[target]]
+npc = 1337
+at = [2445, 4597, 0]
+label = "stage 3"
+reach = ["What am I supposed to be doing again?"]
+quests = [[77, 3]]
+
+[[target]]
+npc = 1337
+at = [2445, 4597, 0]
+label = "stage 4"
+reach = ["I have managed to fix the light!"]
+quests = [[77, 4]]
+
+[[target]]
+npc = 1337
+at = [2445, 4597, 0]
+label = "stage 5"
+reach = ["I found Jossik!"]
+quests = [[77, 5]]
+
+[[target]]
+npc = 1336
+at = [2509, 3633, 0]
+label = "stage 100"
+reach = ["Oh! Thank you so much"]
+quests = [[77, 100]]

@@ -342,6 +342,16 @@ parents' reunion script are their modules' own Hosts. The listeners, the attack 
 timer are a live-only binding (`world/live/desert_treasure.rs`, no corpus); `live_quests/desert_treasure.toml`
 walks the quest.
 
+## 16. Horror from the Deep
+
+Four listener ports (Larrissa, Gunnjorn, injured Jossik and the lighthouse Jossik, over `dialogue_dsl::labeller`)
+with `HorrorFromTheDeep` in the quests corpus: docs/horror-from-the-deep.md. `quests::Host` gained ContentAPI
+`getVarbit` (`api_get_varbit`) and the boolean `getAttribute` (`api_attribute_bool`). The dialogue corpora build
+over the overlay and `oracle/horror-from-the-deep-kit`. The listeners, the strange wall, the cutscenes and the two
+fights are a live-only binding (`world/live/horror_from_the_deep.rs`, no corpus);
+`live_quests/horror_from_the_deep.toml` walks the quest. The runner gained a pick's `message` and an attack's
+`within`.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -361,14 +371,15 @@ walks the quest.
   `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
-  docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Fremennik Trials'
+  docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; Horror from the Deep's four,
+  docs/horror-from-the-deep.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
   `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,desert_treasure,desert_treasure_lockpick,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,desert_treasure,desert_treasure_lockpick,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
