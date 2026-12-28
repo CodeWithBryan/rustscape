@@ -1,0 +1,22 @@
+# Hetty (HettyDialogue with HettyWitchsPotionDialogue, 307, docs/witchs-potion.md) in Rimmington. The dialogue
+# reads Witch's Potion's stage (quest index 31): the greeting and the offer (0), the ingredients asked after with
+# none held (20), and the greeting after the quest (100).
+[[target]]
+npc = 307
+at = [2967, 3204, 0]
+label = "Hetty, not started"
+reach = ["What could you want with an old woman like me?", "I am in search of a quest.", "Yes help me become one with my darker side."]
+
+[[target]]
+npc = 307
+at = [2967, 3204, 0]
+label = "Hetty, stage 20, nothing held"
+quests = [[31, 20]]
+reach = ["So have you found the things for the potion?", "I'm afraid I don't have all of them yet."]
+
+[[target]]
+npc = 307
+at = [2967, 3204, 0]
+label = "Hetty, complete"
+quests = [[31, 100]]
+reach = ["How's your magic coming along?", "Good, good."]

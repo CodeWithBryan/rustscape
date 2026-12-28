@@ -351,6 +351,15 @@ with `SheepShearer` in the quests corpus: docs/sheep-shearer.md. `quests::Host` 
 completed; `live_quests/sheep_shearer.toml` walks it, spinning with the runner's `button` step (which now takes an
 opcode and a `holds` check).
 
+## 17. Witch's Potion
+
+`HettyDialogue` (`hetty-dialogue`, 1,033 cases) over the overlay and `WitchsPotionListener` (the cauldron,
+`witchs-potion-listener`, 163 cases) over the listener kit, with `WitchsPotion` in the quests corpus:
+docs/witchs-potion.md. The overlay had no ContentAPI `sendItemZoomOnInterface` (the journal's and reward's item
+model): a new kit stand-in file (`oracle/content-kit/stand-ins/core/api/ContentAPIItemZoom.kt`) adds it, so no
+other corpus's provenance changed. The quest finishes from a scenery action, so the runner's `reward` step also
+stands alone (the screen is already open, its texts already sent).
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -374,10 +383,12 @@ opcode and a `holds` check).
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
-  `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
+  `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md; Sheep
+  Shearer's `fred-the-farmer-dialogue`, docs/sheep-shearer.md; Witch's Potion's `hetty-dialogue` and
+  `witchs-potion-listener`, docs/witchs-potion.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,desert_treasure,desert_treasure_lockpick,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

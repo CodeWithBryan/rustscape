@@ -41,7 +41,9 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # prompt (a client script, nothing said);
                              # optional `holds`: the exact stacks after the step
 press = "next"               # with `reward`: the Continue that finishes the
-reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
+reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts;
+                             # `reward` alone: the step before finished the quest
+                             # (a scenery or item action), the screen is checked
 stage = 10                   # the quest's tab config at this stage (its varp)
 points = 1                   # the quest points varp (101)
 xp = [7, 175]                # a skill's experience as the skill packet last sent it

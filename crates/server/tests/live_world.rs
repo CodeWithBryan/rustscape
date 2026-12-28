@@ -25449,6 +25449,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     );
                 }
             }
+            ["reward"] => known(step, &["reward"], &what),
             ["press", "reward"] => {
                 known(step, &["press", "reward"], &what);
                 assert_eq!(
@@ -25981,9 +25982,16 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             })
             .await;
         } else if let Some(reward) = step.get("reward").and_then(|v| v.as_array()) {
-            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
-            let from = one.texts.len();
-            one.send(continue_option(last >> 16, 5)).await;
+            // Without `press`, the step before already finished the quest (a
+            // scenery or item action): the screen is open, its texts sent.
+            let from = if step.contains_key("press") {
+                let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+                let from = one.texts.len();
+                one.send(continue_option(last >> 16, 5)).await;
+                from
+            } else {
+                0
+            };
             let reward: Vec<&str> = reward.iter().map(|l| l.as_str().unwrap()).collect();
             one.until_pinging(Duration::from_secs(20), &what, |c| {
                 c.opened.iter().any(|(_, id)| *id == REWARD)

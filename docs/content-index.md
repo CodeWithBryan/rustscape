@@ -167,6 +167,8 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Gertrude's Cat: Wilough (`WiloughDialogue`) | `world/content/varrock/wilough_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `wilough-dialogue` | 310 | `suite::content_dialogues::varrock::wilough_dialogue` |
 | Gertrude's Cat: Fluffs (`GertrudesCatDialogue`) with its pulses | `world/content/varrock/gertrudes_cat_dialogue.rs`, `world/live/ported/gertrudes_cat_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrudes-cat-dialogue` | 475 | `suite::content_dialogues::varrock::gertrudes_cat_dialogue` |
 | Sheep Shearer: Fred the Farmer (`FredTheFarmerDialogue` with `SSFredTheFarmerDialogue`) with `SheepShearer` | `world/content/lumbridge/fred_the_farmer_dialogue.rs`, `sheep_shearer.rs` | [sheep-shearer.md](sheep-shearer.md) | `fred-the-farmer-dialogue` | 1,371 | `suite::content_dialogues::lumbridge::fred_the_farmer_dialogue` |
+| Witch's Potion: Hetty (`HettyDialogue`) with `WitchsPotion` | `world/content/rimmington/hetty_dialogue.rs`, `witchs_potion.rs` | [witchs-potion.md](witchs-potion.md) | `hetty-dialogue` | 1,033 | `suite::content_dialogues::rimmington::hetty_dialogue` |
+| Witch's Potion: Hetty's cauldron (`WitchsPotionListener`, a scenery listener) | `world/content/rimmington/witchs_potion_listener.rs` | [witchs-potion.md](witchs-potion.md) | `witchs-potion-listener` | 163 | `suite::content_listeners::rimmington::witchs_potion_listener` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).
