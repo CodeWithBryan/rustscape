@@ -36,10 +36,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, SheepShearer and WitchsPotion over
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, SheepShearer, WitchsPotion and DoricsQuest over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 42,333 cases: 515 designed and 41,818 injected failures
+(fixtures/quests) has 43,661 cases: 532 designed and 43,129 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -79,7 +79,9 @@ its journal at every stage band (the delivered count and the balls held in each
 combination) and finish it (the Crafting experience, the 60 coins, both saved
 attributes removed). WitchsPotion's (docs/witchs-potion.md) draw its journal at
 every stage band (each ingredient held or not) and finish it (the eye of newt's
-model through ContentAPI, the Magic experience). `cargo test -p rs09-server --test all
+model through ContentAPI, the Magic experience). DoricsQuest's (docs/dorics-quest.md)
+draw its journal at every stage band (each material held or short) and finish it (the
+steel pickaxe's model, the Mining experience, the 180 coins, the angry count removed). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -109,7 +111,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, Sheep Shearer, Witch's Potion). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, Sheep Shearer, Witch's Potion, Doric's Quest). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's

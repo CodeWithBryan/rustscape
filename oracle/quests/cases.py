@@ -31,6 +31,8 @@ def sheep(when='before'):
     return dict(kind='sheep', quest='SHEEP_SHEARER', when=when)
 def witch(when='before'):
     return dict(kind='witch', quest='WITCHS_POTION', when=when)
+def doric(when='before'):
+    return dict(kind='doric', quest='DORICS_QUEST', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -760,8 +762,32 @@ def witch_cases():
     yield case([witch(when='scan'), DORIC], [op('get_quest', quest=WP), j(20)]), None
     yield case([witch(), DORIC], [op('has_requirements', quest=WP), op('is_started', quest=WP)], [player(stages=[(W, 20)])]), None
 
+def doric_cases():
+    # DoricsQuest (the unchanged class): the journal draws from the stage argument (0; 1 to 99 each material crossed
+    # when held, from inInventory with its amount; 100; any other nothing more), and the finish (ContentAPI
+    # sendItemZoomOnInterface's steel pickaxe, the four reward lines, the Mining experience, the 180 coins added or
+    # dropped, doric-angy-count removed). SHEEP is the second registered quest (DORIC's place in the other groups).
+    D = 17
+    DQ = 'DORICS_QUEST'
+    j = lambda stage: op('draw_journal', quest=DQ, stage=stage)
+    for stage, sweep in [(0, 0), (100, 0), (101, None), (-1, None)]:
+        yield case([doric(), SHEEP], [j(stage)], [player(stages=[(D, stage)])]), sweep
+    for stage, held, sweep in [(10, {}, 0), (10, {434: 6, 436: 4, 440: 2}, 0), (1, {434: 5, 436: 4, 440: 1}, None),
+                               (99, {434: 7, 440: 3}, None), (50, {436: 4}, None), (10, {434: 6}, None)]:
+        yield case([doric(), SHEEP], [j(stage)], [player(stages=[(D, stage)], inventory=held or None)]), sweep
+    yield case([doric(), SHEEP], [j(100)], [player(stages=[(D, 10)], inventory={434: 6})]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(D, 10)], points=4, room=room, attributes={'doric-angy-count': 3, 'pre-dq:doric-angy-count': 2})
+        yield case([doric(), SHEEP], [op('finish', quest=DQ), op('close_reward'), j(100)], [p]), sweep
+    yield case([doric(), SHEEP], [op('finish', quest=DQ), op('finish', quest=DQ)], [player(stages=[(D, 10)])]), None
+    yield case([doric(), SHEEP], [op('start', quest=DQ), j(10), op('set_stage', quest=DQ, stage=50),
+                                  op('get_config', quest=DQ, stage=10), op('get_config', quest=DQ, stage=100),
+                                  op('to_string', quest=DQ)]), 0
+    yield case([doric(when='scan'), SHEEP], [op('get_quest', quest=DQ), j(10)]), None
+    yield case([doric(), SHEEP], [op('has_requirements', quest=DQ), op('is_started', quest=DQ)], [player(stages=[(D, 10)])]), None
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, sheep_cases, witch_cases]:
+                  desert_cases, sheep_cases, witch_cases, doric_cases]:
         yield from group()
