@@ -1,0 +1,266 @@
+# Vampire Slayer (docs/vampire-slayer.md) in the live world, every stage with real actions: a
+# character holding a beer and a hammer asks Morgan in Draynor Village what's wrong (MorganDialogue:
+# quest.start, stage 10), tells Dr Harlow in the Blue Moon Inn that Morgan needs his help (stage 20),
+# gives him the beer and gets the stake (DrHarlowDialogue: stage 30), takes garlic from the
+# cupboard upstairs in Morgan's house and walks down the manor's basement stairs
+# (VampireSlayerPlugin), opens the coffin (Count Draynor made for the character and attacking it)
+# and kills the Count with the stake and hammer held (VampireSlayerNPC.finalizeDeath: the stake
+# removed, finish at stage 30). The beer and hammer start in the save (buying them is the shops');
+# the 99 melee skills let an unarmed character win the fight.
+quest = "VAMPIRE_SLAYER"
+npc = 755
+at = [3099, 3268, 0]
+character = "vampslayer"
+inventory = [[0, 1917, 1], [1, 2347, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+holds = [[2347, 1], [1550, 1]]
+
+[[step]]
+journal = ["I can start this quest by speaking to", "Must be able to kill a level 34"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Please please help us, bold adventurer!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's the problem?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Our little village has been dreadfully ravaged by an evil"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Ok, I'm up for an adventure."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Ok, I'm up for an adventure."
+expect = "Ok, I'm up for an adventure."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I think first you should seek help. I have a friend who"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "an old soak these days. Mention his old friend Morgan,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll look him up then."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["I spoke to Morgan in Draynor Village. He told me that the", "I need to speak to"]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3221, 3397, 0]
+npc = 756
+
+[[step]]
+press = "talk"
+expect = "Buy me a drrink pleassh."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Morgan needs your help!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Morgan needs your help!"
+expect = "Morgan needs your help!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Morgan you shhay..?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "His village is being terrorised by a vampire! He told me"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Buy me a beer... then I'll teash you what you need to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But this is your friend Morgan we're talking about!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Buy ush a drink anyway..."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+journal = ["I have spoken to Dr Harlow. He seemed terribly drunk, and", "the basement."]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Buy me a drrink pleassh."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here you go."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give a beer to Dr Harlow."
+chatbox = 241
+holds = [[2347, 1]]
+
+[[step]]
+press = "next"
+expect = "Cheersh matey..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "So tell me how to kill vampires then."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yesh Yesh vampires, I was very good at"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Dr Harlow appears to sober up slightly."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Well you're gonna to need a stake, otherwise he'll just"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Dr Harlow hands you a stake."
+chatbox = 241
+holds = [[2347, 1], [1549, 1]]
+
+[[step]]
+press = "next"
+expect = "You'll need a hammer as well, to drive it in properly,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "alwys liked garlic, you should try his house. But"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thank you very much!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+journal = ["Dr Harlow gave me a stake to finish off the Vampire then", "Draynor to kill the"]
+
+[[step]]
+close = true
+
+# The garlic cupboard upstairs in Morgan's house.
+[[step]]
+goto = [3097, 3269, 1]
+
+[[step]]
+scenery = [33502, 3096, 3269, 1]
+message = "The cupboard contains garlic. You take a clove."
+holds = [[2347, 1], [1549, 1], [1550, 1]]
+
+# Draynor Manor's basement stairs, then the coffin.
+[[step]]
+goto = [3115, 3358, 0]
+
+[[step]]
+scenery = [32835, 3115, 3357, 1]
+message = "You walk down the stairs..."
+reach = [3077, 9770, 0]
+
+[[step]]
+scenery = [2614, 3077, 9775, 1]
+sees = 757
+
+[[step]]
+attack = 757
+
+[[step]]
+reward = ["3 Quest Point", "4825 Attack XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 3
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["I have killed the Vampire, Count Draynor. Draynor Village is", "QUEST COMPLETE!"]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3099, 3268, 0]
+npc = 755
+
+[[step]]
+press = "talk"
+expect = "I have slain the foul creature!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you, thank you! You will always be a hero in"
+chatbox = 242
+
+[[step]]
+press = "end"

@@ -19,4 +19,4 @@ npc = 284
 at = [2952, 3451, 0]
 label = "Doric, complete"
 quests = [[17, 100]]
-reach = ["Hello traveller, how is your metalworking coming along?", "Not too bad, Doric."]
+reach = ["Hello traveller, how is your metalworking coming", "Not too bad, Doric."]

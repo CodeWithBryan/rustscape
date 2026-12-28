@@ -1,0 +1,21 @@
+# Morgan (MorganDialogue, 755, docs/vampire-slayer.md) in Draynor Village. The dialogue reads Vampire Slayer's
+# stage (quest index 30): the plea and its options (0), the reminder (10) and the thanks after the quest (100).
+[[target]]
+npc = 755
+at = [3099, 3268, 0]
+label = "Morgan, not started"
+reach = ["Please please help us, bold adventurer!", "What's the problem?", "No, vampires are scary!"]
+
+[[target]]
+npc = 755
+at = [3099, 3268, 0]
+label = "Morgan, stage 10"
+quests = [[30, 10]]
+reach = ["How are you doing with the quest?", "I'm still working on it.", "Please hurry! Every day we live in fear that we"]
+
+[[target]]
+npc = 755
+at = [3099, 3268, 0]
+label = "Morgan, complete"
+quests = [[30, 100]]
+reach = ["I have slain the foul creature!", "Thank you, thank you! You will always be a hero in"]

@@ -9,9 +9,9 @@
 //! the player's "count" is still active), the cupboard's clove of garlic and
 //! the stairs' teleports.
 //!
-//! Checked against fixtures/vampire-slayer-plugin
-//! (oracle/vampire-slayer-plugin compiles it unchanged with the VampireSlayer
-//! quest class; docs/vampire-slayer.md). Quest calls are the quest
+//! Checked against fixtures/morgan-dialogue (oracle/morgan-dialogue
+//! compiles it unchanged with MorganDialogue and the VampireSlayer quest
+//! class; docs/vampire-slayer.md). Quest calls are the quest
 //! framework's (`rune_mysteries::Host::rune_quest`); the definition puts and
 //! the teleport are PriestInPerilOptionPlugin's services, the vampire's
 //! calls this module's [`Host`], with no defaults.

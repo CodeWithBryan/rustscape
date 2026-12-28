@@ -1,0 +1,29 @@
+# Dr Harlow (DrHarlowDialogue, 756, docs/vampire-slayer.md) in the Blue Moon Inn, Varrock. The dialogue reads
+# Vampire Slayer's stage (quest index 30): the refusal (0), Morgan's message (10), no beer held (20) and the stake
+# handed over again when none is held or banked (30).
+[[target]]
+npc = 756
+at = [3221, 3397, 0]
+label = "Dr Harlow, not started"
+reach = ["Buy me a drrink pleassh.", "No, you've had enough."]
+
+[[target]]
+npc = 756
+at = [3221, 3397, 0]
+label = "Dr Harlow, stage 10"
+quests = [[30, 10]]
+reach = ["Buy me a drrink pleassh.", "Morgan needs your help!", "Morgan you shhay..?", "Buy ush a drink anyway..."]
+
+[[target]]
+npc = 756
+at = [3221, 3397, 0]
+label = "Dr Harlow, stage 20, no beer"
+quests = [[30, 20]]
+reach = ["Buy me a drrink pleassh.", "I'll just go and buy one."]
+
+[[target]]
+npc = 756
+at = [3221, 3397, 0]
+label = "Dr Harlow, stage 30, no stake"
+quests = [[30, 30]]
+reach = ["Buy me a drrink pleassh.", "Dr Harlow hands you a stake.", "You'll need a hammer as well, to drive it in properly,"]
