@@ -5,6 +5,7 @@
 //! world/content/mod.rs.
 
 pub mod archaeological_expert_dialogue;
+pub mod archaeological_expert_listener;
 pub mod digsite_workman_dialogue;
 pub mod doug_deeping_dialogue;
 pub mod ds;

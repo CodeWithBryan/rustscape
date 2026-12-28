@@ -1771,6 +1771,45 @@ impl content::taverley::pikkupstix_dialogue::Host for Model {
 /// PriestInPerilUseListener's Drezel: the quest kit overlay's NPC.create
 /// (recorded "npcCreate" with the id and the location; a new NPC of the
 /// scenario's list) and setName (recorded "npcSetName").
+impl content::digsite::archaeological_expert_listener::Host for Model {
+    // The Dig Site overlay's model (oracle/dig-site/stand-ins: Container.getSlot, ContentAPI.replaceSlot): one slot per
+    // held id, in ascending id order.
+    fn expert_inventory_slot(&mut self, _: &NodeHandle, item: &usize) -> Result<i32> {
+        let id = d::Host::item_id(self, item)?;
+        self.emit("getSlot", vec![json!("inventory"), json!(id)])?;
+        Ok(held_ids(self, "inventory")
+            .iter()
+            .position(|&h| h == id)
+            .map_or(-1, |i| i as i32))
+    }
+    fn expert_replace_slot(&mut self, _: &NodeHandle, slot: i32, item: &usize) -> Result<()> {
+        self.emit(
+            "ContentAPI.replaceSlot",
+            vec![json!(0), json!(slot), json!(item)],
+        )?;
+        let (id, amount) = (
+            d::Host::item_id(self, item)?,
+            d::Host::item_amount(self, item)?,
+        );
+        let ids = held_ids(self, "inventory");
+        if let Some(&old) = usize::try_from(slot).ok().and_then(|s| ids.get(s)) {
+            take(self, "inventory", old, 1);
+        }
+        add(self, "inventory", id, amount)?;
+        Ok(())
+    }
+}
+/// The ids a container holds, ascending (the Dig Site overlay's slot model).
+fn held_ids(model: &mut Model, kind: &str) -> Vec<i32> {
+    let mut ids: Vec<i32> = items(model, kind)
+        .iter()
+        .filter(|(_, v)| v.as_i64().unwrap_or(0) > 0)
+        .filter_map(|(k, _)| k.parse().ok())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
 impl content::misthalin::priest_in_peril_use_listener::Host for Model {
     fn pip_npc_create(&mut self, id: i32, location: Option<(i32, i32, i32)>) -> Result<usize> {
         let at = location.map(|l| json!([l.0, l.1, l.2])).unwrap_or(J::Null);

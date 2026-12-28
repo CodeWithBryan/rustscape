@@ -26,6 +26,9 @@
 //   freeSlots(): the case's "freeSlots" when given, otherwise the size less the slots the items take;
 //   hasSpaceFor(item): the item's slots <= freeSlots;  getAmount(id), getAmount(item): the stored amount;
 //   get(slot): the equipment's case "worn" (slot -> [id, amount]) as a new Item, null for an empty slot.
+// The Dig Site's overlay adds getSlot(item) (recorded "getSlot" with the kind and the id; ArchaeologicalExpertListener's
+// replaceAll): a model, not the original's slot array: each held id is one slot, numbered in ascending id order (-1 for
+// an id not held); slotId(slot) is the id at that slot, for ContentAPI.replaceSlot's model.
 package core.game.container;
 import oracle.Rec;import core.game.node.item.Item;import java.util.*;
 public class Container {
@@ -54,6 +57,8 @@ public class Container {
  public boolean take(int id,int amount){int held=items.getOrDefault(id,0);if(held==0||held<amount)return false;
   if(held==amount)items.remove(id);else items.put(id,held-amount);return true;}
  public int held(int id){return items.getOrDefault(id,0);}
+ public int getSlot(Item item){Rec.emit("getSlot",kind,item==null?null:item.getId());if(item==null)return -1;int i=0;for(int id:items.keySet()){if(id==item.getId())return i;i++;}return -1;}
+ public Integer slotId(int slot){int i=0;for(int id:items.keySet()){if(i==slot)return id;i++;}return null;}
  public int getAmount(Item item){Rec.emit("invAmount",oid,item==null?null:item.ref);return item==null?0:held(item.getId());}
  public int getAmount(int id){Rec.emit("getAmount",kind,id);return held(id);}
  public boolean containsItem(Item item){Rec.emit("containsItem",kind,item.getId(),item.getAmount());return held(item.getId())>=item.getAmount();}

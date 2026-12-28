@@ -93,6 +93,19 @@ fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
 }
 
 
+// The Dig Site's overlay: replaceSlot(player, slot, item) over Container.getSlot's model (one slot per held id, in
+// ascending id order): recorded "ContentAPI.replaceSlot" with the player, the slot and the item's ref; one of the id at
+// that slot taken and the item stored (nothing taken for an empty slot); answers null (the replaced item, which the
+// Dig Site never reads). Only the inventory without a current item is modelled; anything else fails.
+fun replaceSlot(player: Player, slot: Int, item: core.game.node.item.Item, currentItem: core.game.node.item.Item? = null, container: Container = Container.INVENTORY): core.game.node.item.Item? {
+    oracle.Rec.emit("ContentAPI.replaceSlot", player.oid, slot, item.ref)
+    if (currentItem != null || container != Container.INVENTORY) throw IllegalStateException("replaceSlot is modelled for the inventory only")
+    val old = player.inventory.slotId(slot)
+    if (old != null) player.inventory.take(old, 1)
+    player.inventory.store(item.getId(), item.getAmount())
+    return null
+}
+
 fun amountInInventory(player: Player, id: Int): Int {
     oracle.Rec.emit("ContentAPI.amountInInventory", player.oid, id)
     return player.inventory.held(id)
