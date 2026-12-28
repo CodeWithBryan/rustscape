@@ -2289,6 +2289,15 @@ impl content::dorgeshuun::mistag_dialogue::Host for Model {
     }
 }
 
+impl content::falador::doric_dialogue::Host for Model {
+    /// The kit's Cutscene (stand-ins/core/game/activity/Cutscene.kt):
+    /// `start()` recorded as "cutscene.start" with the subclass's simple name,
+    /// never run.
+    fn doric_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("cutscene.start", vec![json!("PDC"), json!(0)])
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).
