@@ -47,7 +47,8 @@ two cutscenes' `start` recorded, and for JossikDialogue `GodBook`, `GlobalData`'
   their END callbacks starting the fights.
 - `DagonnothBabyNPC` (1347) and `DagannothMotherNPC` (1351-1356): made per player, attacking their target every
   tick, gone when the target leaves or is more than 25 tiles away, attackable only by their target ("It's not after
-  you..."); the mother's colour drawn every 30 ticks (`RandomFunction.random(6)`) with her chat and sound, and only
+  you..."); the mother's colour drawn every 30 ticks (`DagannothType.next()`: Kotlin's `values().random()`, i.e.
+  `Random.Default`, the world thread's `ThreadLocalRandom.nextInt(6)`, not `RandomFunction.RANDOM`) with her chat and sound, and only
   her colour's weakness hurting her (air, water, fire or earth spells, ranged for green, melee for orange: the
   maximum hit, else none). The baby's death opens Jossik's next line; the mother's finishes the quest, teleports
   the player to 2515, 4625, 1 and gives the casket (or the `needs-casket` attribute when the inventory is full).

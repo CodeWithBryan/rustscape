@@ -982,12 +982,15 @@ impl Live {
     }
 
     /// `DagannothType.transform(dagannoth, player)`: a random form (any of
-    /// the six, the same one included), its lifepoints kept.
+    /// the six, the same one included), its lifepoints kept. `next()` is
+    /// Kotlin's `values().random()`: `Random.Default.nextInt(6)`, which on
+    /// the JVM is the world thread's `ThreadLocalRandom.nextInt(6)` (not
+    /// `RandomFunction.RANDOM`).
     fn mother_transform(&mut self, npc: &P, player: &P) -> Result<()> {
         let pick = self
             .inner
             .generators
-            .thread_local_next_int_range(0, MOTHER_FORMS.len() as i32)
+            .thread_local_next_int(MOTHER_FORMS.len() as i32)
             .ok_or(Error::Null)? as usize;
         let id = MOTHER_FORMS[pick];
         let old = self.inner.npcs.rows.get(&npc.node()).map(|r| r.lifepoints);
