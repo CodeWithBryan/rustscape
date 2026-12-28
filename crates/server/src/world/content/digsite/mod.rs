@@ -5,4 +5,6 @@
 //! world/content/mod.rs.
 
 pub mod archaeological_expert_dialogue;
+pub mod ds;
+pub mod examiner_dialogue;
 pub mod the_dig_site;
