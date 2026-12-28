@@ -515,6 +515,8 @@ pub trait Host {
     fn attribute_string(&mut self, player: Player, key: &str, default: &str) -> Result<String>;
     /// `player.removeAttribute(key)`.
     fn remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.getAttributes().containsKey(key)` (PiratesTreasure's journal).
+    fn attribute_present(&mut self, player: Player, key: &str) -> Result<bool>;
     /// `player.getInventory().contains(id, amount)`.
     fn inventory_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getPacketDispatch().sendItemZoomOnInterface(item, zoom,

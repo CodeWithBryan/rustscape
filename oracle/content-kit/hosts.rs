@@ -1320,6 +1320,13 @@ mod quest_kit {
             self.m.remove_attr(key);
             Ok(())
         }
+        /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
+        fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
+            let node = self.node();
+            Ok(content::Services::attribute(self.m, &node, key)
+                .map_err(lift)?
+                .is_some())
+        }
         fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             use rs09_server::world::content::lumbridge::tutors::Host as _;
             let node = self.node();

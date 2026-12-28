@@ -67,6 +67,17 @@ public class Entity {
         return (T) v;
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
+    // getAttributes() (PiratesTreasure's journal): only containsKey is reached; it is recorded and answered from the
+    // case's attributes.
+    @SuppressWarnings("serial")
+    public java.util.Map<String, Object> getAttributes() {
+        return new java.util.HashMap<String, Object>() {
+            @Override public boolean containsKey(Object key) {
+                oracle.Support.emit("attributes_contains_key", key);
+                return oracle.Support.attribute((String) key, null) != null;
+            }
+        };
+    }
     // Entity.hook/unhook (DragonSlayer's event hooks and LostCity's DramenTreeHook): recorded with the event class and the hook's class.
     public <T extends core.game.event.Event> void hook(Class<T> event, core.game.event.EventHook<T> hook) {
         oracle.Support.emit("hook", event.getSimpleName(), hook.getClass().getName());
@@ -658,6 +669,13 @@ for _name in ['CrandorMapPlugin', 'DragonSlayerPlugin', 'DSMagicDoorPlugin', 'Dr
         f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'}}\n')
+ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasurePlugin.java'] = (
+    'package content.region.asgarnia.portsarim.quest.piratestreasure;\n'
+    '// Defined by PiratesTreasure.newInstance (recorded by definePlugin); never run here.\n'
+    'public class PiratesTreasurePlugin implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
+    '}\n')
 ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java'] = (
     'package content.region.misthalin.lumbridge.dialogue;\n'
     '// Defined by DragonSlayer.newInstance (recorded by definePlugins); never run here.\n'

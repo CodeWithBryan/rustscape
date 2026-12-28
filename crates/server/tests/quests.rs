@@ -17,6 +17,7 @@ use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
+use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
@@ -327,6 +328,12 @@ impl Host for World {
     fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["remove_attribute", key]))
     }
+    fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
+        self.emit(json!(["attributes_contains_key", key]))?;
+        Ok(self.acting()["attributes"]
+            .get(key)
+            .is_some_and(|v| !v.is_null()))
+    }
     fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_contains", id, amount]))?;
         let held = self.acting()["inventory"]
@@ -562,6 +569,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "vampire" {
         return Arc::new(VampireSlayer::default());
+    }
+    if spec["kind"] == "pirate" {
+        return Arc::new(PiratesTreasure::default());
     }
     if spec["kind"] == "gertrude" {
         return Arc::new(GertrudesCat::default());
@@ -835,7 +845,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 45304);
+    assert_eq!(provenance["caseCount"], 48277);
 }
 
 #[test]

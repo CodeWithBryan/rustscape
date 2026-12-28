@@ -39,6 +39,7 @@ use crate::world::content::lumbridge::{
     rune_mysteries::{self, RuneMysteries},
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
+use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
@@ -55,7 +56,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 18] = [
+pub const PORTED: [(&str, MakeQuest); 19] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -85,6 +86,9 @@ pub const PORTED: [(&str, MakeQuest); 18] = [
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
     (dorics_quest::CLASS, || Arc::new(DoricsQuest::default())),
     (vampire_slayer::CLASS, || Arc::new(VampireSlayer::default())),
+    (pirates_treasure::CLASS, || {
+        Arc::new(PiratesTreasure::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -420,6 +424,16 @@ impl quests::Host for QuestHost<'_> {
         let p = self.p(player)?;
         self.inner.canonical(&p).player.attributes().remove(key);
         Ok(())
+    }
+    fn attribute_present(&mut self, player: Player, key: &str) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .get(key)
+            .is_some())
     }
     fn inventory_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         let p = self.p(player)?;

@@ -35,6 +35,8 @@ def doric(when='before'):
     return dict(kind='doric', quest='DORICS_QUEST', when=when)
 def vampire(when='before'):
     return dict(kind='vampire', quest='VAMPIRE_SLAYER', when=when)
+def pirate(when='before'):
+    return dict(kind='pirate', quest='PIRATES_TREASURE', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -95,6 +97,7 @@ def case(quests, ops, players=None, online=None):
 
 DORIC = quest('DORICS_QUEST', 17, 16, 1, [31, 0, 1, 100])
 SHEEP = quest('SHEEP_SHEARER', 28, 27, 1, [179, 0, 20, 21])
+VAMPIRE = quest('VAMPIRE_SLAYER', 30, 29, 3, [178, 0, 1, 3])
 GHOST = quest('THE_RESTLESS_GHOST', 25, 24, 1, [107, 0, 4, 5])
 TEARS = quest('TEARS_OF_GUTHIX', 120, 119, 1, [449, 451, 0, 1, 2])
 RUNE = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6])
@@ -812,8 +815,39 @@ def vampire_cases():
     yield case([vampire(when='scan'), DORIC], [op('get_quest', quest=VS), j(10)]), None
     yield case([vampire(), DORIC], [op('has_requirements', quest=VS), op('is_started', quest=VS)], [player(stages=[(V, 20)])]), None
 
+def pirate_cases():
+    # PiratesTreasure (the unchanged class): newInstance defines PiratesTreasurePlugin (a compile-only stand-in,
+    # recorded by definePlugin); the journal by the argument stage: 10 with and without the rum, 20 by pirate-read
+    # (with the note held, banked or lost), the note held, the key held or lost; 0 and 100; any other stage only the
+    # base body. The finish: the reward lines, the casket's model, both attributes removed, the casket added or
+    # dropped without room. VAMPIRE is the second registered quest.
+    P = 23
+    PT = 'PIRATES_TREASURE'
+    RUM, KEY, NOTE = 431, 432, 433
+    j = lambda stage: op('draw_journal', quest=PT, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (100, 0), (1, None), (30, None), (-1, None)]:
+        yield case([pirate(), VAMPIRE], [j(stage)], [player(stages=[(P, stage)])]), sweep
+    yield case([pirate(), VAMPIRE], [j(10)], [player(stages=[(P, 10)], inventory={RUM: 1})]), 0
+    read = {'pirate-read': True}
+    for name, kw, sweep in [('lost', {}, 0), ('held', {'inventory': {NOTE: 1}}, 0), ('banked', {'bank': {NOTE: 1}}, None)]:
+        yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], attributes=read, **kw)]), sweep
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={NOTE: 1})]), 0
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={KEY: 1})]), 0
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={KEY: 1, NOTE: 1})]), None
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 10)])]), None
+    attrs = {'pirate-read': True, 'gardener-attack': True}
+    for room, sweep in [(None, 0), (False, 0)]:
+        p = player(stages=[(P, 20)], points=4, room=room, attributes=attrs)
+        yield case([pirate(), VAMPIRE], [op('finish', quest=PT), op('close_reward'), j(100)], [p]), sweep
+    yield case([pirate(), VAMPIRE], [op('finish', quest=PT), op('finish', quest=PT)], [player(stages=[(P, 20)])]), None
+    yield case([pirate(), VAMPIRE], [op('start', quest=PT), j(10), op('set_stage', quest=PT, stage=20), j(20),
+                                     op('get_config', quest=PT, stage=10), op('get_config', quest=PT, stage=100),
+                                     op('to_string', quest=PT)]), 0
+    yield case([pirate(when='scan'), VAMPIRE], [op('get_quest', quest=PT), j(10)]), 0
+    yield case([pirate(), VAMPIRE], [op('has_requirements', quest=PT), op('is_started', quest=PT)], [player(stages=[(P, 20)])]), None
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, sheep_cases, witch_cases, doric_cases, vampire_cases]:
+                  desert_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
         yield from group()
