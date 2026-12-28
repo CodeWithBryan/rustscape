@@ -972,6 +972,7 @@ mod quest_kit {
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
     const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
+    const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1052,6 +1053,9 @@ mod quest_kit {
                     ),
                     Some(LOST_TRIBE) => Arc::new(
                         rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
+                    ),
+                    Some(SHEEP_SHEARER) => Arc::new(
+                        rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
                     ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
