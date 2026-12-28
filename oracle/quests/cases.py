@@ -29,6 +29,8 @@ def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
 def sheep(when='before'):
     return dict(kind='sheep', quest='SHEEP_SHEARER', when=when)
+def witch(when='before'):
+    return dict(kind='witch', quest='WITCHS_POTION', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -734,8 +736,32 @@ def sheep_cases():
     yield case([sheep(when='scan'), DORIC], [op('get_quest', quest=SS), j(10)]), None
     yield case([sheep(), DORIC], [op('has_requirements', quest=SS), op('is_started', quest=SS)], [player(stages=[(S, 10)])]), None
 
+def witch_cases():
+    # WitchsPotion (the unchanged class): the journal draws from the stage argument (0; 1 to 39 each ingredient held
+    # or needed, from inInventory; 40 to 99; 100; any other nothing more), and the finish (ContentAPI
+    # sendItemZoomOnInterface's eye of newt at its default zoom, the reward lines, the Magic experience).
+    W = 31
+    WP = 'WITCHS_POTION'
+    j = lambda stage: op('draw_journal', quest=WP, stage=stage)
+    for stage, sweep in [(0, 0), (40, 0), (99, None), (100, 0), (101, None), (-1, None)]:
+        yield case([witch(), DORIC], [j(stage)], [player(stages=[(W, stage)])]), sweep
+    for stage, held, sweep in [(20, (), 0), (20, (1957, 300, 2146, 221), 0), (1, (1957,), None), (39, (300, 221), None),
+                               (20, (2146,), None), (10, (221, 1957, 2146), None)]:
+        inventory = {i: 1 for i in held} or None
+        yield case([witch(), DORIC], [j(stage)], [player(stages=[(W, stage)], inventory=inventory)]), sweep
+    yield case([witch(), DORIC], [j(100)], [player(stages=[(W, 20)], inventory={1957: 1})]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(W, 40)], points=3, room=room)
+        yield case([witch(), DORIC], [op('finish', quest=WP), op('close_reward'), j(100)], [p]), sweep
+    yield case([witch(), DORIC], [op('finish', quest=WP), op('finish', quest=WP)], [player(stages=[(W, 40)])]), None
+    yield case([witch(), DORIC], [op('start', quest=WP), j(10), op('set_stage', quest=WP, stage=20), op('set_stage', quest=WP, stage=40),
+                                  op('get_config', quest=WP, stage=10), op('get_config', quest=WP, stage=40),
+                                  op('get_config', quest=WP, stage=100), op('to_string', quest=WP)]), 0
+    yield case([witch(when='scan'), DORIC], [op('get_quest', quest=WP), j(20)]), None
+    yield case([witch(), DORIC], [op('has_requirements', quest=WP), op('is_started', quest=WP)], [player(stages=[(W, 20)])]), None
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, sheep_cases]:
+                  desert_cases, sheep_cases, witch_cases]:
         yield from group()

@@ -973,6 +973,7 @@ mod quest_kit {
     const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
+    const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1056,6 +1057,9 @@ mod quest_kit {
                     ),
                     Some(SHEEP_SHEARER) => Arc::new(
                         rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
+                    ),
+                    Some(WITCHS_POTION) => Arc::new(
+                        rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
                     ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };

@@ -17,6 +17,7 @@ import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
 import content.region.misthalin.lumbridge.quest.sheepshearer.SheepShearer;
+import content.region.asgarnia.rimmington.quest.witchpotion.WitchsPotion;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -166,6 +167,7 @@ public class Support {
         if ("lost".equals(kind)) return new LostCity();
         if ("gertrude".equals(kind)) return new GertrudesCat();
         if ("sheep".equals(kind)) return new SheepShearer();
+        if ("witch".equals(kind)) return new WitchsPotion();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("tribe".equals(kind)) return new LostTribe();

@@ -67,6 +67,7 @@ pub mod pollniv;
 pub mod portsarim;
 pub mod probe;
 pub mod rellekka;
+pub mod rimmington;
 pub mod seers;
 pub mod shilo;
 pub mod sophanem;

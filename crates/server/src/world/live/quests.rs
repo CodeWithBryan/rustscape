@@ -38,6 +38,7 @@ use crate::world::content::lumbridge::{
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
+use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -52,7 +53,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 15] = [
+pub const PORTED: [(&str, MakeQuest); 16] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -79,6 +80,7 @@ pub const PORTED: [(&str, MakeQuest); 15] = [
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
+    (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

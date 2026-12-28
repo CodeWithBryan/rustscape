@@ -1,9 +1,10 @@
 {
-  "caseCount": 40683,
+  "caseCount": 42333,
   "constantsJar": {
     "checked": {
       "Components": [
-        "QUESTJOURNAL_SCROLL_275"
+        "QUESTJOURNAL_SCROLL_275",
+        "QUEST_COMPLETE_SCROLL_277"
       ],
       "Vars": {
         "VARP_QUEST_CHOMPY": 293
@@ -17,10 +18,10 @@
     "lock": "oracle/bank/constants.lock.json"
   },
   "coverage": {
-    "actions": 42755,
-    "designedCases": 496,
+    "actions": 44419,
+    "designedCases": 515,
     "errors": {
-      "Binding": 40076,
+      "Binding": 41707,
       "Cast": 2,
       "IllegalState: Tried to complete quest Cook's Assistant twice, which is not allowed!": 1,
       "IllegalState: Tried to complete quest Death Plateau twice, which is not allowed!": 1,
@@ -36,6 +37,7 @@
       "IllegalState: Tried to complete quest Sheep Shearer twice, which is not allowed!": 1,
       "IllegalState: Tried to complete quest The Fremennik Trials twice, which is not allowed!": 1,
       "IllegalState: Tried to complete quest The Lost Tribe twice, which is not allowed!": 1,
+      "IllegalState: Tried to complete quest Witch's Potion twice, which is not allowed!": 1,
       "IllegalState: null": 674,
       "Index: Index 0 out of bounds for length 0": 1,
       "Index: Index 1 out of bounds for length 1": 1,
@@ -44,7 +46,7 @@
       "Null": 15
     },
     "events": {
-      "add_experience": 304,
+      "add_experience": 308,
       "add_item_or_bank": 5,
       "add_item_or_drop": 22,
       "api_message": 21,
@@ -69,20 +71,20 @@
       "inventory_add": 19,
       "inventory_add_item": 59,
       "inventory_amount": 23,
-      "inventory_contains": 606,
-      "item_zoom": 261,
+      "inventory_contains": 678,
+      "item_zoom": 268,
       "item_zoom_amount": 10,
-      "jingle": 504,
+      "jingle": 512,
       "location": 24,
       "log": 183,
       "new_instance": 3,
-      "new_random": 532,
+      "new_random": 541,
       "npc_create": 5,
-      "open_component": 1955,
+      "open_component": 1968,
       "open_dialogue": 4,
       "open_info_bars": 5,
       "open_interface": 9,
-      "packet_message": 578,
+      "packet_message": 588,
       "player_by_name": 655,
       "player_message": 678,
       "print_stack_trace": 25,
@@ -95,14 +97,14 @@
       "stat_level": 2016,
       "static_level": 240,
       "stop_executing": 3,
-      "string": 6805507,
+      "string": 7068111,
       "summon": 14,
       "unhook": 13,
       "update_varps": 7,
       "varbit": 1114,
-      "varp": 2728
+      "varp": 2782
     },
-    "failureCases": 40187,
+    "failureCases": 41818,
     "operations": {
       "api_complete": 8,
       "api_finish": 25,
@@ -117,25 +119,25 @@
       "api_start": 14,
       "api_started": 8,
       "available_points": 4,
-      "close_reward": 38,
+      "close_reward": 40,
       "command": 2082,
       "dock_points": 1,
-      "draw_journal": 38698,
+      "draw_journal": 40315,
       "draw_reward": 1,
       "evaluate": 20,
-      "finish": 912,
+      "finish": 944,
       "for_button": 3,
       "for_index": 3,
-      "get_config": 139,
-      "get_quest": 14,
+      "get_config": 142,
+      "get_quest": 15,
       "get_stage": 13,
       "has_completed_all": 2,
-      "has_requirements": 5,
+      "has_requirements": 6,
       "has_started": 2,
       "increment_points": 2,
       "is_complete": 4,
       "is_completed": 6,
-      "is_started": 9,
+      "is_started": 10,
       "limit_scrolling": 4,
       "line": 17,
       "line_crossed": 13,
@@ -147,21 +149,21 @@
       "reset": 39,
       "run_queued": 6,
       "scan": 28,
-      "set_stage": 82,
+      "set_stage": 84,
       "show_requirements": 320,
       "stage_of": 2,
-      "start": 88,
+      "start": 92,
       "sync_points": 2,
       "sync_tab": 39,
-      "to_string": 18
+      "to_string": 19
     },
-    "recordedCalls": 6872796
+    "recordedCalls": 7135577
   },
-  "fixtureSha256": "1df6ed8a379034f20a603d763ca10cae447e10e6c557ba2f868d12d91d1c3c35",
+  "fixtureSha256": "6a4d08c9f727659b38da09603be2050918b0d8d8d1b8db8e256600a5ee2cdae0",
   "format": 1,
   "kotlinCompiler": "1.8.20",
   "locale": "en-US",
-  "scope": "Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat and DesertTreasure on JDK 11 with Kotlin 1.8.20 and the published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction's random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case's draw); the ContentAPI functions getQuestPoints, getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes and hasLevelStat; ClassScanner's QUEST branch; Script.kt's QueueStrength; the Log enum; the Skills constants and SKILL_NAME. Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook's class; DragonSlayer's hooks and LostCity's DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank's contains (DragonSlayer, Player.hasItem) and the equipment's (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), ContentAPI inEquipment (DesertTreasure's updateVarps, answered from the case's \"equipment\"), a compile-only ContentAPI setAttribute (DesertTreasure's companion, never reached by the quest's members), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity's and the GameAttributes object's; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, FamiliarManager hasFamiliar (from the case) and summon, ContentAPI addItemOrBank (GertrudesCat), Repository.getPlayerByName and the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish's `new Random()` is redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random event (1, 2, ... per case); the source is unchanged. The 67 registered quest classes' constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).",
+  "scope": "Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, SheepShearer and WitchsPotion on JDK 11 with Kotlin 1.8.20 and the published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction's random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case's draw); the ContentAPI functions getQuestPoints, getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat and sendItemZoomOnInterface; ClassScanner's QUEST branch; Script.kt's QueueStrength; the Log enum; the Skills constants and SKILL_NAME. Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook's class; DragonSlayer's hooks and LostCity's DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank's contains (DragonSlayer, Player.hasItem) and the equipment's (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), ContentAPI inEquipment (DesertTreasure's updateVarps, answered from the case's \"equipment\"), a compile-only ContentAPI setAttribute (DesertTreasure's companion, never reached by the quest's members), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity's and the GameAttributes object's; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, FamiliarManager hasFamiliar (from the case) and summon, ContentAPI addItemOrBank (GertrudesCat), Repository.getPlayerByName and the quest classes of the case (CaseQuest: each member the case overrides is recorded). Quest.finish's `new Random()` is redirected in the compiled class file (oracle/quests/Rewrite.java) to `new Random(seed)`, the seed recorded as a new_random event (1, 2, ... per case); the source is unchanged. The 67 registered quest classes' constructor values (world/quests/table.rs ORIGINAL) come from tools/port_quests.py over the sources, not from this corpus; their Quests, QuestRequirements and getNameForButton tables are compared here (provenance tables).",
   "sourceHashAlgorithm": "sha256, CR removed",
   "sources": {
     "oracle/auth/json.lock.json": "cac61b059b1d304ba52dbb6d3cb91bd4020621ddd738e2d233f7f455dacc2d81",
@@ -169,13 +171,14 @@
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
     "oracle/quests/Rewrite.java": "a2c4ef06d9c3ebe4274a0a5b56b6141f92504705544ddf0e7c3e3687af667410",
-    "oracle/quests/Support.java": "e64ebd3a39a7fa947ea2c6c1ef484e1012a2982593d035de4e7e8b6cf8d0fe10",
+    "oracle/quests/Support.java": "cccf117bf170d07d59f1077ea0c315ef43ef26f2fc6150be084b878a81031ab7",
     "oracle/quests/adapters.py": "d85845c01898164e3c07f856cddd77573d82daf0731341cb34ef66db764bf880",
-    "oracle/quests/cases.py": "88c27dfbb232fa7ca4f8aa0655ee283264cb8f6f89d1623286d68190bf145991",
-    "oracle/quests/generate.py": "7ca460c87836e2fc13bda9309f467267b6e2f9d5978cb363eb5b6648a2b9b4a6",
+    "oracle/quests/cases.py": "b4bfe7018ebbd249cf0fd42b7d5ba5a09be5bd76cd16e4aee49d87fea5518c08",
+    "oracle/quests/generate.py": "cab3b3fd1b129a6fae73782123facd5f529e18e9c14a1f707096be9662f5aa95",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/iface/tabs/QuestTabUtils.kt": "5ec90efca84e0243a93c8b1e0e3728e47937577b080c8bf02aa167bbc5c9cf23",
     "reference/server/Server/src/main/content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt": "b2bbb58de7748cbbb4f815455e13f5e111b31f719365b48b3c999e350370d316",
+    "reference/server/Server/src/main/content/region/asgarnia/rimmington/quest/witchpotion/WitchsPotion.kt": "d882e17c6b30813a2233b1e6c8d472f7fe7286bdd07a256f4ff40524a7dbdaf9",
     "reference/server/Server/src/main/content/region/asgarnia/taverley/quest/DruidicRitual.kt": "1dc68701894ef2809c94109d47d61489c4595729a01717397a16d7a4d971a10c",
     "reference/server/Server/src/main/content/region/asgarnia/taverley/quest/WolfWhistle.java": "9395c1a73b2ae8daa2377c803dd1441e9708cc3e8f72aa4ea48cd069dce6aff7",
     "reference/server/Server/src/main/content/region/desert/alkharid/quest/princealirescue/PrinceAliRescue.java": "0ab6eafeb55bffd5244e7469acb4ef4586c70888b7646f82a0a120067406bf0d",
@@ -4887,7 +4890,8 @@
     "content/region/misthalin/dorgeshuun/quest/thelosttribe/LostTribe.kt",
     "content/region/desert/quest/deserttreasure/DesertTreasure.kt",
     "content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java",
-    "content/region/misthalin/lumbridge/quest/sheepshearer/SheepShearer.kt"
+    "content/region/misthalin/lumbridge/quest/sheepshearer/SheepShearer.kt",
+    "content/region/asgarnia/rimmington/quest/witchpotion/WitchsPotion.kt"
   ],
   "upstream": {
     "client": {
