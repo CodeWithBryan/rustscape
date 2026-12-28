@@ -387,11 +387,19 @@ impl Live {
             .map_err(bind)
     }
     fn hftd_lock_interactions(&mut self, p: &P, ticks: i32) -> Result<()> {
-        // lockInteractions(entity, duration): ContentAPI's own body.
-        let node = self.content_api_player(&p.0)?;
-        self.with_content_api(|h| {
-            crate::world::content_api::state::lock_interactions(h, &node, ticks)
-        })
+        // lockInteractions(entity, duration): `entity.locks.lockInteraction(duration)`
+        // (the native action locks: ActionLocks.lockInteractions is not bound in the
+        // live ContentAPI binding).
+        let state = &mut self.inner.state;
+        let locks = state.locks(&p.0).map_err(bind)?;
+        locks
+            .lock_kind(
+                crate::world::action_locks::Kind::Interaction,
+                ticks,
+                state,
+                &mut crate::world::action_locks::Clock,
+            )
+            .map_err(bind)
     }
     fn hftd_tele(&mut self, p: &P, at: [i32; 3]) -> Result<()> {
         self.set_teleport_location_of(p.node(), at).map_err(bind)
@@ -878,17 +886,10 @@ impl Live {
             Script::BabyDead => {
                 // face(findNPC(JOSSIK_1335)): the player faces him.
                 if let Some(jossik) = self.hftd_find_npc(JOSSIK_CAVERN).map_err(serr)? {
-                    let node = self.content_api_player(&p.0).map_err(serr)?;
-                    let npc = super::ported::content_api::Node::Npc(jossik);
-                    self.with_content_api(|h| {
-                        crate::world::content_api::world::face(
-                            h,
-                            &node,
-                            &crate::world::content_api::world::Face::Node(npc),
-                            -1,
-                        )
-                    })
-                    .map_err(serr)?;
+                    // face(entity, toFace, -1): `entity.face(toFace)` (Entity.face is not
+                    // bound in the live ContentAPI binding).
+                    self.face_entity(p, Some(&jossik))
+                        .map_err(serr)?;
                 }
                 let file = labeller::file(JossikLighthouseDialogueFile);
                 self.hftd_open_file(p, Dialogue::File(file), JOSSIK_CAVERN)
@@ -1403,14 +1404,10 @@ impl FileBody<Live> for StrangeWallDialogue {
                 let node = host.content_api_player(&p.0)?;
                 host.with_content_api(|h| crate::world::content_api::ui::set_title(h, &node, 2))?;
                 let title = format!("Really place the {} into the door?", self.category());
-                host.with_content_api(|h| {
-                    crate::world::content_api::ui::send_dialogue_options(
-                        h,
-                        &node,
-                        &title,
-                        &["Yes".to_string(), "No".to_string()],
-                    )
-                })?;
+                // sendDialogueOptions: `player.dialogueInterpreter.sendOptions(title, *options)`.
+                let options = crate::world::content::java_plugin::lines(&["Yes", "No"]);
+                host.interpreter_of(&p)
+                    .send_options(host, Some(d::text(&title)), &options)?;
                 let stage = this.stage(host)?;
                 this.set_stage(host, stage + 1)
             }
