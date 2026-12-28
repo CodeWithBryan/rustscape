@@ -66,7 +66,12 @@ to dig in Falador park, where a gardener objects.
   lines; the finish removes `gardener-attack` with `removeAttribute` (the saved `gardenerAttack` flag is untouched);
   Luthas's open needs ten bananas but the stage-900 branch tests 30 (between them nothing is sent), and "Well come
   back when it is." goes on to the customs officer lines (stage 21); Wydin's door reads `getLocation().getX()` once
-  per bound; PortSarimPlugin's take-boat reads the interpreter before the NPC's id.
+  per bound; PortSarimPlugin's take-boat reads the interpreter before the NPC's id; Frank at stage 10 without the
+  rum ends on "Well I'll give it another shot." with stage 25, which has no case: the chatbox stays open (an
+  original dead end, so the explorer has no target for it).
+- Scenario and explorer expectations take the first part of a wrapped line (the live line wrap; e.g. "Well for
+  example if you go and get me a bottle of"); a step after an action that locks the player (Wydin's door, the
+  coffin) needs a `pause` first, or the next click is dropped as the original drops it.
 - The four corpora's overlays are copies of the quest kit's (oracle/quest-kit/stand-ins) with their own additions
   (GlobalData's fields; Frank's diary statics, QuestData.gardenerAttack, Morgan's NPC, Item as a Node; Wydin's
   ContentAPI.handleAutowalkDoor and DoorActionHandler.getDestination; a Player starting at the case's "at"):

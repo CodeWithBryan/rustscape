@@ -6822,7 +6822,18 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
         }
         one.send(frame(93, &[])).await;
     }
-    panic!("{}: no hit mark on a {what}", one.name);
+    let base = one.base.unwrap();
+    panic!(
+        "{}: no hit mark on a {what} (at {:?}, NPCs in view {:?}, last messages {:?})",
+        one.name,
+        one.position(),
+        one.npcs
+            .actors
+            .iter()
+            .map(|(i, n)| (*i, n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1]]))
+            .collect::<Vec<_>>(),
+        &one.messages[one.messages.len().saturating_sub(6)..]
+    );
 }
 
 /// NPC subclasses: `ratone` kills a rat (47) west of Draynor, a `RatNPC`

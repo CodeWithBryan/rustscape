@@ -1,0 +1,16 @@
+# Wydin (WydinDialogue, docs/pirates-treasure.md), Port Sarim's food store.
+# The job's answer reads the white apron (1005) in the inventory or worn; the
+# employment is the save's global data (wydinEmployee), which a target cannot
+# set (the live scenario `pirates_treasure` walks the hired state).
+[[target]]
+npc = 557
+at = [3014, 3204, 0]
+label = "no apron"
+reach = ["Well, you can't work here unless you have a white", "Varrock. They sell them cheap there."]
+
+[[target]]
+npc = 557
+at = [3014, 3204, 0]
+label = "with an apron"
+inventory = [[0, 1005, 1]]
+reach = ["Wow - you are well prepared! You're hired. Go through"]
