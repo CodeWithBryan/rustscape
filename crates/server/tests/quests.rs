@@ -11,12 +11,17 @@ use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
+use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
+use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
+use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
+use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -325,6 +330,12 @@ impl Host for World {
     fn remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["remove_attribute", key]))
     }
+    fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
+        self.emit(json!(["attributes_contains_key", key]))?;
+        Ok(self.acting()["attributes"]
+            .get(key)
+            .is_some_and(|v| !v.is_null()))
+    }
     fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_contains", id, amount]))?;
         let held = self.acting()["inventory"]
@@ -411,6 +422,13 @@ impl Host for World {
     /// `inInventory` (original text): `player.inventory.contains`.
     fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         self.inventory_contains(player, id, amount)
+    }
+    /// `amountInInventory` (original text): `player.inventory.getAmount(id)`.
+    fn api_amount_in_inventory(&mut self, _: Player, id: i32) -> Result<i32> {
+        self.emit(json!(["inventory_amount", id]))?;
+        Ok(self.acting()["inventory"]
+            .get(id.to_string())
+            .map_or(0, int))
     }
     fn get_varp(&mut self, _: Player, id: i32) -> Result<i32> {
         self.emit(json!(["get_varp", id]))?;
@@ -573,6 +591,21 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "horror" {
         return Arc::new(HorrorFromTheDeep::default());
+    }
+    if spec["kind"] == "sheep" {
+        return Arc::new(SheepShearer::default());
+    }
+    if spec["kind"] == "witch" {
+        return Arc::new(WitchsPotion::default());
+    }
+    if spec["kind"] == "doric" {
+        return Arc::new(DoricsQuest::default());
+    }
+    if spec["kind"] == "vampire" {
+        return Arc::new(VampireSlayer::default());
+    }
+    if spec["kind"] == "pirate" {
+        return Arc::new(PiratesTreasure::default());
     }
     if spec["kind"] == "gertrude" {
         return Arc::new(GertrudesCat::default());
@@ -849,7 +882,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 44459);
+    assert_eq!(provenance["caseCount"], 54046);
 }
 
 #[test]

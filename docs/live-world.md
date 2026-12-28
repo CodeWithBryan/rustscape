@@ -1179,6 +1179,8 @@ original dead end kept as it is: the Lumbridge cellar's tunnel mouth (walls
 6901 and 6906 at 3220 and 3221, 9618) clips walking whatever varbit 532 shows,
 and the hole's "Squeeze-through" (6905) has no handler, so the `lost_tribe`
 scenario teleports past it;
+Doric's Quest's `PDC` cutscene (DoricDialogue's eleventh rude reply: the Cutscene utility's `PDC` is not
+ported, `ported/doric_dialogue.rs`, docs/dorics-quest.md);
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
@@ -1310,7 +1312,7 @@ teleport, diary tasks, queued scripts other than the dose message; scenery:
 the hardcoded constructed scenery of `processSceneryAction`, scenery option handlers that are not global handlers or DoorManagingPlugin (other
 content, CowMilkingPlugin, FurnaceOptionPlugin and SmithingPlugin's aside); the use-with MovementPulse to a ground item, a UseWithHandler's
 MovementPulse with a `getDestination` override (no such handler class is installed),
-every `creatures::Host` and `equipment_registers::Host` service outside cow milking (sheep, the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound),
+every `creatures::Host` and `equipment_registers::Host` service outside cow milking and sheep shearing (the stray dog's behaviour, decanting, the hasta listener; the chinchompa and salamander swing handlers' services are bound; sheep shearing: docs/sheep-shearer.md),
 the slot switch's bank calls; content NPC clipping suppliers other than
 ImplingClipper;
 special attack handlers (`instant_spec`), `DialogueInterpreter.sendDialogue`

@@ -283,7 +283,8 @@ pub fn check_impact<H: Host>(
     state: &mut BattleState<H>,
 ) -> Result<()> {
     if h.kind(entity).is_npc() {
-        npc_check_impact(h, entity, state)
+        let class = class(h, entity)?;
+        class.check_impact(h, entity, state)
     } else {
         entity_check_impact(h, entity, state)
     }

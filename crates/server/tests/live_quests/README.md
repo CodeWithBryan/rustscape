@@ -44,7 +44,9 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # `message` (a game message it sends) in place of
                              # `expect` and `chatbox`
 press = "next"               # with `reward`: the Continue that finishes the
-reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts
+reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts;
+                             # `reward` alone: the step before finished the quest
+                             # (a scenery or item action), the screen is checked
 stage = 10                   # the quest's tab config at this stage (its varp)
 points = 1                   # the quest points varp (101)
 xp = [7, 175]                # a skill's experience as the skill packet last sent it
@@ -110,6 +112,9 @@ chatbox = 241
 button = [99, 10]            # an interface button: waits for a text containing
 expect = ["You win!", "You lose!"]  # `expect` (or one of a list), on the interface
 chatbox = 99                 # `chatbox` if given
+button = [459, 19, 124]      # with a third value, the button's opcode (a "Make X" or
+holds = [[1759, 20]]         # other non-default option); `holds` instead of `expect`
+                             # waits for the exact inventory stacks
 pause = 7                    # lets the world run that many ticks (a task due later)
 npcop = 3                    # the current NPC's option (1 to 5; walked to): waits for
                              # each of `message`, a dialogue (`expect` with `chatbox`)

@@ -37,10 +37,10 @@ through this framework.
 `cargo xtask quests-oracle --check` (oracle/quests, JDK 11) compiles the unchanged
 Quest, QuestRepository, Quests, Requirement.kt, QuestTabUtils, Globals.kt,
 CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
-DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat and DesertTreasure over
-recording adapters. The ContentAPI quest functions, `inInventory` and
+DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure over
+recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 44,459 cases: 591 designed and 43,868 injected failures
+(fixtures/quests) has 54,046 cases: 690 designed and 53,356 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -75,7 +75,18 @@ at every stage band and finish it (the reward lines, the Cooking experience,
 the kitten drawn and summoned as a pet or, with a familiar out, added with
 `addItemOrBank`, the cake and the stew added or dropped). LostTribe's (docs/lost-tribe.md) draw its journal at
 every stage, run `getConfig` at every band (with and without
-`tlt-hole-cleared`) and finish it. `cargo test -p rs09-server --test all
+`tlt-hole-cleared`) and finish it. SheepShearer's (docs/sheep-shearer.md) draw
+its journal at every stage band (the delivered count and the balls held in each
+combination) and finish it (the Crafting experience, the 60 coins, both saved
+attributes removed). WitchsPotion's (docs/witchs-potion.md) draw its journal at
+every stage band (each ingredient held or not) and finish it (the eye of newt's
+model through ContentAPI, the Magic experience). DoricsQuest's (docs/dorics-quest.md)
+draw its journal at every stage band (each material held or short) and finish it (the
+steel pickaxe's model, the Mining experience, the 180 coins, the angry count removed). VampireSlayer's
+(docs/vampire-slayer.md) draw its journal at every stage and finish it (the stake's model, the Attack experience). PiratesTreasure's (docs/pirates-treasure.md) define its plugin
+(a compile-only stand-in), draw its journal by the argument stage (the rum, `pirate-read` through
+`getAttributes().containsKey`, the note held or banked, the key) and finish it (the casket's model, both attributes
+removed, the casket added or dropped). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -105,7 +116,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, Horror from the Deep). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -207,7 +218,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 44,459 cases (591 designed, 43,868 injected failures). Keep every
+  Preserve the 54,046 cases (690 designed, 53,356 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

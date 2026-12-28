@@ -31,14 +31,19 @@ use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
+use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
+use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
+use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
+use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
+use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -53,7 +58,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 16] = [
+pub const PORTED: [(&str, MakeQuest); 21] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -81,6 +86,13 @@ pub const PORTED: [(&str, MakeQuest); 16] = [
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
     (horror_from_the_deep::CLASS, || {
         Arc::new(HorrorFromTheDeep::default())
+    }),
+    (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
+    (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
+    (dorics_quest::CLASS, || Arc::new(DoricsQuest::default())),
+    (vampire_slayer::CLASS, || Arc::new(VampireSlayer::default())),
+    (pirates_treasure::CLASS, || {
+        Arc::new(PiratesTreasure::default())
     }),
     (the_dig_site::CLASS, || Arc::new(TheDigSite::default())),
 ];
@@ -144,6 +156,19 @@ pub struct QuestHost<'a> {
 }
 
 impl<'a> QuestHost<'a> {
+    fn item_stackable(&mut self, player: Player, id: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        let canonical = self.inner.canonical(&p).player.clone();
+        let inner = &mut *self.inner;
+        canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, _| crate::inventory::item::Item::new(id, 1, 0, defs).stackable(),
+            )
+            .map_err(binding)
+    }
     /// Runs `f` for `p` (player 0), then writes the repositories back.
     pub fn run<T>(
         inner: &'a mut Inner,
@@ -406,6 +431,16 @@ impl quests::Host for QuestHost<'_> {
         self.inner.canonical(&p).player.attributes().remove(key);
         Ok(())
     }
+    fn attribute_present(&mut self, player: Player, key: &str) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .attributes()
+            .get(key)
+            .is_some())
+    }
     fn inventory_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         let p = self.p(player)?;
         Ok(self
@@ -456,6 +491,23 @@ impl quests::Host for QuestHost<'_> {
             .map_err(binding)?;
         self.inner.drain(&p);
         result.map_err(binding)
+    }
+    fn api_amount_in_inventory(&mut self, player: Player, id: i32) -> Result<i32> {
+        // ContentAPI.amountInInventory: player.inventory.getAmount(id), the
+        // amounts of every slot holding the id summed.
+        let p = self.p(player)?;
+        let canonical = self.inner.canonical(&p);
+        let inventory = canonical.player.inventory();
+        let items = inventory.items();
+        let total = items.read().iter().flatten().fold(0i32, |count, item| {
+            let item = item.read();
+            if item.id() == id {
+                count.wrapping_add(item.amount())
+            } else {
+                count
+            }
+        });
+        Ok(total)
     }
     fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // ContentAPI.inInventory: player.inventory.contains(id, amount).
@@ -616,12 +668,15 @@ impl quests::Host for QuestHost<'_> {
     /// `inventory_add`). Larger amounts read the item definition's
     /// stackability, which this host does not hold: refused by name.
     fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
-        if amount != 1 {
-            return Err(Error::Binding(format!(
-                "not ported in the live world: addItemOrDrop({id} x{amount}) from a quest class"
-            )));
+        // ContentAPI addItemOrDrop: one add of the stack when the amount is 1
+        // or the item stacks, otherwise one add per item.
+        if amount == 1 || self.item_stackable(player, id)? {
+            return self.inventory_add(player, id, amount).map(|_| ());
         }
-        self.inventory_add(player, id, amount).map(|_| ())
+        for _ in 0..amount {
+            self.inventory_add(player, id, 1)?;
+        }
+        Ok(())
     }
     fn close_chatbox(&mut self, player: Player) -> Result<()> {
         self.flush()?;

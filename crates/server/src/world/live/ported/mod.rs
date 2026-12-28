@@ -28,6 +28,8 @@ mod asyff_dialogue;
 mod azzanadra_dialogue;
 pub mod blast_furnace_foreman_dialogue;
 mod bravek_dialogue;
+mod doric_dialogue;
+mod dr_harlow_dialogue;
 mod estate_agent_dialogue;
 mod everyday;
 mod gardener_dialogue_plugin;

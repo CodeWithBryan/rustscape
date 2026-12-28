@@ -12,6 +12,7 @@ import re
 
 H = 'content.global.handlers.npc.'
 PIP = 'content.region.misthalin.quest.priestinperil.'
+VS = 'content.region.misthalin.draynor.quest.vampire.'
 CLASSES = {
     'shop': H + 'ShopNPC',
     'banker': H + 'BankerNPC',
@@ -26,6 +27,7 @@ CLASSES = {
     'infernalmage': 'content.global.skill.slayer.InfernalMageNPC',
     'templeguardian': PIP + 'TempleGuardianNPC',
     'monkofzamorak': PIP + 'MonkOfZamorakNPC',
+    'vampire': VS + 'VampireSlayerNPC',
     'disturb': H + 'NPCDisturbPlugin',
     'haircut': H + 'HairCutPlugin',
     'talk': H + 'NPCTalkListener',
@@ -35,6 +37,8 @@ CLASSES = {
 ABSTRACT = ['shop', 'banker', 'cow', 'duck', 'rat', 'guard', 'monk', 'highwayman', 'icegiant', 'darkwizard', 'infernalmage']
 # Added after the first 831 cases; kept out of the earlier whole-registry cases so their rows stay as they were.
 QUEST_ABSTRACT = ['templeguardian', 'monkofzamorak']
+# Added after the Priest in Peril classes (Vampire Slayer's Count Draynor); kept out of every earlier case.
+LATER_ABSTRACT = ['vampire']
 BY_CLASS = {v: k for k, v in CLASSES.items()}
 
 NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTick', 'npcFinalizeDeath', 'npcOnImpact', 'sendChat',
@@ -47,7 +51,8 @@ NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTi
                  'diaryComplete', 'diaryUpdate', 'lifepoints', 'maximumLifepoints', 'heal', 'animate', 'setNextAttack', 'meleeSwing',
                  'setStyle', 'getSpell', 'setAutocastSpell', 'isAttacking', 'transform', 'reTransform', 'isInvisible', 'task', 'level',
                  'packetMessage', 'isDead', 'continueAttack', 'swingHandler', 'canSwing', 'setCombatFlags', 'combatAttack',
-                 'npcTickActions', 'walkRadius']
+                 'npcTickActions', 'walkRadius', 'setLifepoints', 'setStaticLevel', 'setLevel', 'npcClear', 'containsItem',
+                 'inventoryRemove', 'questFinish', 'setRespawn', 'randomBetween']
 
 SOURCES = pathlib.Path(__file__).resolve().parents[2] / 'reference/server/Server/src/main/content/global/handlers/npc'
 
@@ -61,6 +66,8 @@ def class_ids(name):
         return [int(x) for x in re.findall(r'\d+', found.group(1))]
     if name in ('TempleGuardianNPC.java', 'MonkOfZamorakNPC.java'):
         text = (SOURCES.parents[2] / 'region/misthalin/quest/priestinperil' / name).read_text(encoding='utf-8')
+    elif name == 'VampireSlayerNPC.java':
+        text = (SOURCES.parents[2] / 'region/misthalin/draynor/quest/vampire' / name).read_text(encoding='utf-8')
     else:
         text = (SOURCES / name).read_text(encoding='utf-8')
     if name == 'BankerNPC.kt':
@@ -73,7 +80,8 @@ def class_ids(name):
 FILES = {'shop': 'ShopNPC.java', 'banker': 'BankerNPC.kt', 'cow': 'CowNPC.java', 'duck': 'DuckNPC.java', 'rat': 'RatNPC.java',
          'guard': 'GuardNPC.java', 'monk': 'MonkNPC.java', 'highwayman': 'HighwayManNPC.java', 'icegiant': 'IceGiantNPC.java',
          'darkwizard': 'DarkWizardNPC.java', 'infernalmage': 'InfernalMageNPC.java',
-         'templeguardian': 'TempleGuardianNPC.java', 'monkofzamorak': 'MonkOfZamorakNPC.java'}
+         'templeguardian': 'TempleGuardianNPC.java', 'monkofzamorak': 'MonkOfZamorakNPC.java',
+         'vampire': 'VampireSlayerNPC.java'}
 
 
 def plugin(*names):
@@ -106,14 +114,14 @@ def scan_order(quest_classes=False):
         if line.startswith('['):
             section = line
         elif section in ('[scan.contentInterfaces]', '[scan.initializable]') and line in BY_CLASS and (
-                quest_classes or BY_CLASS[line] not in QUEST_ABSTRACT):
+                quest_classes or BY_CLASS[line] not in QUEST_ABSTRACT) and BY_CLASS[line] not in LATER_ABSTRACT:
             order.append((section, line))
     return order
 
 
 def registration():
     for n in CLASSES:
-        if n in ('talk',):
+        if n in ('talk',) or n in LATER_ABSTRACT:
             continue
         yield case('registration', n, plugin(n), sweep=0)
     yield case('registration', 'talk listeners', listeners('talk'), sweep=0)
@@ -427,6 +435,77 @@ def handlers():
     yield case('handlers', 'haircut null', reg + [dict(op='handler', via='npc:598:option:hair-cut', option='hair-cut')])
 
 
+def vampire():
+    # VampireSlayerNPC (757): init's 40 hitpoints; tick with and without its player (beyond 16 tiles: cleared, no
+    # super.tick; the attack started; the candles' burn when the player stands on one and fights it; the heals without
+    # the hammer and stake, and random(7) == 2's heal of random(1, 12) or, with garlic, random(1, 2)); onImpact's heal
+    # by a player without both; finalizeDeath (the stake removed with the hammer held: the finish at stage 30, the
+    # message; otherwise the return to the coffin); checkImpact's zeroed hits; isAttackable only for its player.
+    V = 757
+    yield case('registration', 'vampire', plugin('vampire'), sweep=0)
+    base = plugin('vampire') + [create(V, location=(3078, 9775, 0))]
+    p = dict(k=dict(kind='player', location=[3078, 9774, 0]), o=dict(kind='npc', id=1), q=dict(kind='player', location=[3078, 9774, 0]))
+    owned = [dict(op='set', attributes=dict(n=dict(player=dict(node='k'))))]
+    yield case('create', 'vampire', base + [dict(op='radius', node='n')], sweep=1)
+    yield case('init', 'vampire', base + [dict(op='init', node='n')], sweep=2)
+    yield case('tick', 'vampire no player', base + [dict(op='tick', node='n')], sweep=2)
+    yield case('tick', 'vampire player far', base + owned + [dict(op='set', nodes=dict(k=dict(location=[3078, 9759, 0]))),
+                                                            dict(op='tick', node='n')], sweep=4, nodes=p)
+    yield case('tick', 'vampire player at 15.9', base + owned + [dict(op='set', nodes=dict(k=dict(location=[3089, 9764, 0]))),
+                                                               dict(op='tick', node='n')], nodes=p)
+    yield case('tick', 'vampire player other plane', base + owned + [dict(op='set', nodes=dict(k=dict(location=[3078, 9774, 1]))),
+                                                                    dict(op='tick', node='n')], nodes=p)
+    yield case('tick', 'vampire not attacking', base + owned + [dict(op='tick', node='n')], sweep=3, nodes=p)
+    fight = {'isAttacking:n': True, 'isAttacking:k': True, 'victim:k': 'n'}
+    held = lambda *ids: {f'containsItem:{i}': True for i in ids}
+    for name, extra in [('nothing held', {}), ('stake and hammer', held(1549, 2347)), ('stake only', held(1549)),
+                        ('hammer only', held(2347)), ('all held', held(1549, 2347, 1550))]:
+        for roll in (2, 3):
+            yield case('tick', f'vampire fighting, {name}, random {roll}', base + owned + [dict(op='tick', node='n')], sweep=3,
+                       nodes=p, answers=dict(fight, random=roll, randomBetween=5, **extra))
+    yield case('tick', 'vampire fighting another', base + owned + [dict(op='tick', node='n')], sweep=3, nodes=p,
+               answers={'isAttacking:n': True, 'isAttacking:k': True, 'victim:k': 'o'})
+    yield case('tick', 'vampire player not attacking', base + owned + [dict(op='tick', node='n')], nodes=p,
+               answers={'isAttacking:n': True})
+    for at in ([3076, 9772, 0], [3079, 9772, 0], [3075, 9778, 0], [3080, 9778, 0], [3077, 9772, 0]):
+        yield case('tick', f'vampire candle {at[0]},{at[1]}', base + owned + [dict(op='set', nodes=dict(k=dict(location=at))),
+                                                                             dict(op='tick', node='n')], sweep=4, nodes=p,
+                   answers=dict(fight, random=[1, 0], **held(1549, 2347)))
+    yield case('tick', 'vampire player attribute an npc', base + [dict(op='set', attributes=dict(n=dict(player=dict(node='o')))),
+                                                                  dict(op='tick', node='n')], nodes=p)
+    yield case('tick', 'vampire player attribute a number', base + [dict(op='set', attributes=dict(n=dict(player=3))),
+                                                                    dict(op='tick', node='n')], nodes=p)
+    for name, extra in [('nothing held', {}), ('both', held(1549, 2347)), ('stake', held(1549))]:
+        yield case('impact', f'vampire by a player, {name}', base + [dict(op='impact', node='n', entity='k')], sweep=2, nodes=p,
+                   answers=extra)
+    yield case('impact', 'vampire by an npc', base + [dict(op='impact', node='n', entity='o')], sweep=2, nodes=p)
+    yield case('impact', 'vampire by nothing', base + [dict(op='impact', node='n')], nodes=p)
+    for stage in (30, 20, 100):
+        yield case('death', f'vampire staked at {stage}', base + [dict(op='death', node='n', killer='k')], sweep=2, nodes=p,
+                   answers=dict(questStage=stage, **{'containsItem:2347': True, 'inventoryRemove:1549': True}))
+    for name, extra in [('no hammer', {'inventoryRemove:1549': True}), ('no stake', {'containsItem:2347': True}), ('nothing', {})]:
+        yield case('death', f'vampire {name}', base + [dict(op='death', node='n', killer='k')], sweep=2, nodes=p,
+                   answers=dict(questStage=30, **extra))
+    yield case('death', 'vampire quest missing', base + [dict(op='death', node='n', killer='k')], nodes=p,
+               answers={'questMissing': True, 'containsItem:2347': True, 'inventoryRemove:1549': True})
+    yield case('death', 'vampire npc killer', base + [dict(op='death', node='n', killer='o')], sweep=2, nodes=p)
+    yield case('death', 'vampire null killer', base + [dict(op='death', node='n')], nodes=p)
+    for name, est, sec, extra in [('nothing held', 5, 3, {}), ('both', 5, 3, held(1549, 2347)), ('stake', 4, -1, held(1549)),
+                                  ('no hits', -1, -1, {}), ('zero', 0, 0, {})]:
+        yield case('impact', f'vampire check impact, {name}', base + [dict(op='checkImpact', node='n', attacker='k', estimated=est,
+                                                                            secondary=sec)], sweep=2, nodes=p, answers=extra)
+    yield case('impact', 'vampire check impact by an npc', base + [dict(op='checkImpact', node='n', attacker='o', estimated=5,
+                                                                         secondary=2)], nodes=p)
+    yield case('impact', 'vampire check impact, no attacker', base + [dict(op='checkImpact', node='n', estimated=5, secondary=2)],
+               nodes=p)
+    for name, ops in [('its player', owned + [dict(op='attackable', node='n', entity='k', style='MELEE', message=True)]),
+                      ('another player', owned + [dict(op='attackable', node='n', entity='q', style='MELEE', message=True)]),
+                      ('no player', [dict(op='attackable', node='n', entity='k', style='MAGIC', message=False)]),
+                      ('an npc', owned + [dict(op='attackable', node='n', entity='o', style='MELEE', message=True)]),
+                      ('nothing', owned + [dict(op='attackable', node='n', style='RANGE', message=True)])]:
+        yield case('attackable', f'vampire {name}', base + ops, sweep=len(base) + len(ops) - 1, nodes=p)
+
+
 def cases():
     yield from registration()
     yield from creation()
@@ -436,6 +515,11 @@ def cases():
     yield from banker()
     yield from idle()
     yield from handlers()
+
+
+def later_cases():
+    # Cases added after the first 881 rows; generate.py writes them (and their failure cases) after those rows.
+    yield from vampire()
 
 
 def injects(row):

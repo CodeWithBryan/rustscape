@@ -85,6 +85,17 @@ impl Live {
                 } else if self.is_horror_from_the_deep_boss(node) {
                     // DagonnothBabyNPC's and DagannothMotherNPC's (super::super::horror_from_the_deep).
                     Arc::new(super::super::horror_from_the_deep::HftdClass)
+                } else if self
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&node)
+                    .and_then(|row| row.class)
+                    .and_then(|c| c.npc())
+                    == Some(crate::world::npc_classes::Class::VampireSlayer)
+                {
+                    // VampireSlayerNPC's (super::super::vampire_slayer).
+                    Arc::new(super::super::vampire_slayer::VampireClass)
                 } else {
                     Arc::new(PlainNpc)
                 };

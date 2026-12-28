@@ -457,7 +457,19 @@ impl nc::Host for Classes<'_, '_> {
                 .npc_chat(entity.node(), text.to_owned())
                 .map_err(bind);
         }
-        refuse("Player.sendChat from an NPC class body")
+        // `player.sendChat(text)`: the ForceChat mask (VampireSlayerNPC's
+        // candles).
+        if self.live.inner.is_player_node(entity.node()) {
+            self.live
+                .inner
+                .canonical(entity)
+                .player
+                .masks()
+                .force_chat(text)
+                .map_err(bind)?;
+            return Ok(true);
+        }
+        refuse("Entity.sendChat of a node that is neither a player nor an NPC")
     }
     fn direction(&mut self, entity: &P) -> nc::Result<Option<Direction>> {
         Ok(self
@@ -533,6 +545,35 @@ impl nc::Host for Classes<'_, '_> {
     fn api_get_attribute(&mut self, entity: &P, key: &str) -> nc::Result<Option<Value>> {
         nc::Host::get_attribute(self, entity, key)
     }
+    fn player_attribute(&mut self, entity: &P, key: &str) -> nc::Result<Option<P>> {
+        // A Count Draynor's "player" is kept by super::vampire_slayer.
+        if key == "player"
+            && let Some(owner) = self.live.vampire_owner(entity.node())
+        {
+            return Ok(Some(owner));
+        }
+        match self.live.inner.attribute(entity.node(), key) {
+            None => Ok(None),
+            Some(Attr::Entity(p)) if self.live.inner.is_player_node(p.node()) => Ok(Some(p)),
+            Some(_) => Err(nc::Error::Cast),
+        }
+    }
+    fn clear(&mut self, npc: &P) -> nc::Result<()> {
+        self.live.npc_clear(&npc.0).map_err(bind)
+    }
+    fn set_respawn(&mut self, npc: &P, respawn: bool) -> nc::Result<()> {
+        // NPC.setRespawn(false): the start-up's no-respawn attribute.
+        if respawn {
+            self.live
+                .inner
+                .remove_attribute(npc.node(), "npc:no-respawn");
+        } else {
+            self.live
+                .inner
+                .set_attribute(npc.node(), "npc:no-respawn", Attr::Bool(true));
+        }
+        Ok(())
+    }
 
     fn combat_victim(&mut self, entity: &P) -> nc::Result<Option<P>> {
         crate::world::npc_behaviour::Host::combat_victim(self.live, entity).map_err(bind)
@@ -568,8 +609,11 @@ impl nc::Host for Classes<'_, '_> {
     fn set_combat_flags(&mut self, _: &P, _: &P) -> nc::Result<()> {
         refuse("combatPulse.setCombatFlags from an NPC class body (idle content)")
     }
-    fn combat_attack(&mut self, _: &P, _: Option<&P>) -> nc::Result<()> {
-        refuse("combatPulse.attack from an NPC class body (idle content)")
+    fn combat_attack(&mut self, entity: &P, victim: Option<&P>) -> nc::Result<()> {
+        // combatPulse.attack(victim) (VampireSlayerNPC's tick).
+        let result = crate::world::combat_pulse::pulse::attack(self.live, entity, victim);
+        self.live.sync_combat();
+        result.map_err(bind)
     }
     fn modern_spell(&mut self, button: i32) -> nc::Result<Option<Spell>> {
         // SpellBook.MODERN.getSpell(button): a combat spell, another
@@ -610,6 +654,48 @@ impl nc::Host for Classes<'_, '_> {
             .map(|_| ())
             .map_err(bind)
     }
+    fn set_lifepoints(&mut self, npc: &P, amount: i32) -> nc::Result<()> {
+        // skills.setLifepoints(amount): never below 0.
+        self.live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?
+            .lifepoints = amount.max(0);
+        Ok(())
+    }
+    fn set_static_level(&mut self, npc: &P, skill: i32, level: i32) -> nc::Result<()> {
+        // skills.setStaticLevel: the static and current level (an NPC has no
+        // experience to keep).
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?;
+        let slot = usize::try_from(skill).map_err(|_| nc::Error::Index)?;
+        *row.static_levels.get_mut(slot).ok_or(nc::Error::Index)? = level;
+        row.levels[slot] = level;
+        Ok(())
+    }
+    fn set_level(&mut self, npc: &P, skill: i32, level: i32) -> nc::Result<()> {
+        // skills.setLevel: hitpoints also set the lifepoints.
+        let row = self
+            .live
+            .inner
+            .npcs
+            .rows
+            .get_mut(&npc.node())
+            .ok_or(nc::Error::Null)?;
+        let slot = usize::try_from(skill).map_err(|_| nc::Error::Index)?;
+        *row.levels.get_mut(slot).ok_or(nc::Error::Index)? = level;
+        if slot == 3 {
+            row.lifepoints = level;
+        }
+        Ok(())
+    }
     fn level(&mut self, entity: &P, skill: i32) -> nc::Result<i32> {
         crate::world::combat_swing::Host::level(self.live, entity, skill).map_err(bind)
     }
@@ -635,6 +721,17 @@ impl nc::Host for Classes<'_, '_> {
             .generators
             .shared_next_int(bound)
             .ok_or(nc::Error::Binding(Some("nextInt bound".into())))
+    }
+    fn random_between(&mut self, a: i32, b: i32) -> nc::Result<i32> {
+        // RandomFunction.random(a, b): min(a, b) + random(|b - a|), the
+        // upper bound exclusive.
+        let n = b.wrapping_sub(a).wrapping_abs();
+        let low = a.min(b);
+        Ok(low.wrapping_add(if n == 0 {
+            0
+        } else {
+            nc::Host::random(self, n)?
+        }))
     }
     fn randomize(&mut self, bound: i32) -> nc::Result<i32> {
         nc::Host::random(self, bound)
@@ -695,6 +792,32 @@ impl nc::Host for Classes<'_, '_> {
                 crate::world::quests::quest::set_stage(h, object.definition(), me, stage)
             })
             .map_err(bind)
+    }
+    fn quest_finish(&mut self, player: &P, quest: &str) -> nc::Result<()> {
+        // quest.finish(player) over the world's registry.
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                let object =
+                    crate::world::quests::repository::get_quest(h, super::quests::ordinal(quest)?)
+                        .ok_or(crate::world::quests::Error::Null)?;
+                object.finish(h, me)
+            })
+            .map_err(bind)
+    }
+    fn inventory_contains(&mut self, player: &P, id: i32, amount: i32) -> nc::Result<bool> {
+        let p = self.player(player)?;
+        Ok(self
+            .live
+            .inner
+            .canonical(&p)
+            .player
+            .inventory()
+            .contains(id, amount))
+    }
+    fn inventory_remove(&mut self, player: &P, id: i32, amount: i32) -> nc::Result<bool> {
+        nc::Host::remove_item(self, player, id, amount)
     }
     fn get_diary(&mut self, player: &P, diary: Diary) -> nc::Result<bool> {
         let p = self.player(player)?;
