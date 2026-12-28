@@ -996,6 +996,26 @@ impl Live {
         Ok(true)
     }
 
+    /// `PlayerCamera(player)`: a new camera of the player's for one call
+    /// (a cutscene's own camera, if one runs, is kept aside meanwhile).
+    fn dig_camera(
+        &mut self,
+        p: &P,
+        f: impl FnOnce(&mut Live) -> crate::world::activities::Result<()>,
+    ) -> crate::world::activities::Result<()> {
+        let kept = self.round.activities.cameras.remove(&p.node());
+        let result = act::Host::camera_new(self, &p.0).and_then(|_| f(self));
+        match kept {
+            Some(camera) => {
+                self.round.activities.cameras.insert(p.node(), camera);
+            }
+            None => {
+                self.round.activities.cameras.remove(&p.node());
+            }
+        }
+        result
+    }
+
     /// One stage of a queued [`Script`].
     pub fn dig_site_queued(
         &mut self,
@@ -1096,11 +1116,16 @@ impl Live {
             }
             (Script::Explosion, 3) => {
                 // PlayerCamera(player).shake(0, 20, 8, 128, 40).
-                act::Host::camera_shake(self, &p.0, 0, 20, 8, 128, 40).map_err(serr)?;
+                self.dig_camera(p, |live| {
+                    act::Host::camera_shake(live, &p.0, 0, 20, 8, 128, 40)
+                })
+                .map_err(serr)?;
                 self.dig_delay(p, 4)
             }
             (Script::Explosion, 4) => {
-                act::Host::camera_reset(self, &p.0).map_err(serr)?;
+                // PlayerCamera(player).reset().
+                self.dig_camera(p, |live| act::Host::camera_reset(live, &p.0))
+                    .map_err(serr)?;
                 self.dig_tele(p, [3366, 9766, 0]).map_err(serr)?;
                 self.dig_unlock(p).map_err(serr)?;
                 self.dig_player_says(
