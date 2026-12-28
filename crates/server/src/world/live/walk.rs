@@ -1080,6 +1080,20 @@ impl player_walk::Services for WalkHost<'_> {
                 // OptionHandler's null.
                 // A ported content option handler without a getDestination
                 // override (PriestInPerilOptionPlugin): OptionHandler's null.
+                // WydinDoorPlugin.getDestination: DoorActionHandler's side.
+                super::scenery::SceneryPlugin::Content(
+                    crate::world::content::portsarim::wydin_dialogue::DOOR_CLASS,
+                ) => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "WydinDoorPlugin.getDestination without an entity".into(),
+                        ));
+                    };
+                    let mut side = super::items::doors::Side { state, host: self };
+                    return doors::destination(&mut side, mover, &object)
+                        .map(Some)
+                        .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
+                }
                 super::scenery::SceneryPlugin::Content(_) => return Ok(None),
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
                 // PCObjectHandler has no getDestination override.

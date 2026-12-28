@@ -29,7 +29,7 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 
 impl Live {
     /// The scenery object `door` names: the one of its id at its location.
-    fn content_scenery(&mut self, door: &SceneryRef) -> Result<doors::Handle> {
+    pub fn content_scenery(&mut self, door: &SceneryRef) -> Result<doors::Handle> {
         let [x, y, z] = door.at;
         let walk = &mut self.walk;
         walk.scene

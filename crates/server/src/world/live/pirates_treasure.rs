@@ -25,6 +25,10 @@
 use super::{P, host::Live};
 use crate::world::{
     content::portsarim::pirates_treasure_plugin as ptp,
+    content::{
+        SceneryRef,
+        portsarim::{port_sarim_plugin as psp, wydin_dialogue},
+    },
     dialogue::{Error, NodeHandle, Result},
     player_managers::hint_icons::{self, Target},
     player_walk::Node,
@@ -38,6 +42,8 @@ pub struct PiratesWorld {
     pub target: BTreeMap<Node, P>,
     /// The leash pulses: a gardener and the tick its clear runs on.
     pub clears: Vec<(P, i32)>,
+    /// PortSarimPlugin's `Pulse(1)`s: the player, the tick it runs on.
+    pub sarim: Vec<(P, i32, psp::SarimPulse)>,
 }
 
 /// PiratesTreasurePlugin's handler object in an item definition's handlers.
@@ -197,5 +203,37 @@ impl crate::world::npc_behaviour::NpcClass<Live> for GardenerClass {
                 h, npc, attacker, style, message,
             ),
         }
+    }
+}
+
+impl psp::Host for Live {
+    fn psp_submit_pulse(&mut self, player: &NodeHandle, pulse: psp::SarimPulse) -> Result<()> {
+        let at = self.inner.ticks + 1;
+        self.content
+            .pirates_treasure
+            .sarim
+            .push((P(player.clone()), at, pulse));
+        Ok(())
+    }
+    fn psp_player_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        Ok(self
+            .inner
+            .state
+            .node_location(player.node)
+            .map_err(bind)?
+            .ok_or(Error::Null)?
+            .coordinates())
+    }
+}
+
+impl wydin_dialogue::Host for Live {
+    fn wydin_autowalk_door(&mut self, player: &NodeHandle, door: &SceneryRef) -> Result<()> {
+        let object = self.content_scenery(door)?;
+        crate::world::content::listener::ListenerHost::handle_autowalk_door(
+            self,
+            player,
+            Some(&object),
+        )?;
+        Ok(())
     }
 }

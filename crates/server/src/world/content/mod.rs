@@ -524,6 +524,8 @@ pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     lumbridge::game_instructor::CLASS,
     misthalin::priest_in_peril_option_plugin::CLASS,
     draynor::vampire_slayer_plugin::CLASS,
+    portsarim::port_sarim_plugin::CLASS,
+    portsarim::wydin_dialogue::DOOR_CLASS,
 ];
 
 /// The option handler plugins a ported quest class defines from its
@@ -558,6 +560,16 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
             new_instance: draynor::vampire_slayer_plugin::new_instance::<H>,
             handle: draynor::vampire_slayer_plugin::handle_npc::<H>,
+        }),
+        portsarim::port_sarim_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: portsarim::port_sarim_plugin::SIMPLE_NAME,
+            new_instance: portsarim::port_sarim_plugin::new_instance::<H>,
+            handle: portsarim::port_sarim_plugin::handle_npc::<H>,
+        }),
+        portsarim::wydin_dialogue::DOOR_CLASS => Some(NpcOptionHandler {
+            simple_name: portsarim::wydin_dialogue::DOOR_SIMPLE_NAME,
+            new_instance: portsarim::wydin_dialogue::door_new_instance::<H>,
+            handle: portsarim::wydin_dialogue::door_handle_npc::<H>,
         }),
         portsarim::pirates_treasure_plugin::CLASS => Some(NpcOptionHandler {
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
@@ -597,6 +609,14 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
         draynor::vampire_slayer_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
             handle: draynor::vampire_slayer_plugin::handle_scenery::<H>,
+        }),
+        portsarim::port_sarim_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: portsarim::port_sarim_plugin::SIMPLE_NAME,
+            handle: portsarim::port_sarim_plugin::handle_scenery::<H>,
+        }),
+        portsarim::wydin_dialogue::DOOR_CLASS => Some(SceneryOptionHandler {
+            simple_name: portsarim::wydin_dialogue::DOOR_SIMPLE_NAME,
+            handle: portsarim::wydin_dialogue::door_handle_scenery::<H>,
         }),
         portsarim::pirates_treasure_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,

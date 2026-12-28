@@ -1165,6 +1165,10 @@ refusal and nothing moves), `world/live/desert_treasure.rs`, and the
 Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
 the dialogue closes, the translation stays held; "Don't read book" goes on),
 `ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
+Pirate's Treasure's (docs/pirates-treasure.md): Redbeard Frank's Falador
+diary reward (`AchievementDiary.flagRewarded` and `grantReplacement`: diary
+rewards are not ported, `ported/redbeard_frank_dialogue.rs`; the reads
+`canReplaceReward`, `hasClaimedLevelRewards`, `hasCompletedLevel` answer);
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
 `grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),

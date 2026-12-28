@@ -42,6 +42,7 @@ pub mod harold_dialogue;
 pub mod listeners;
 mod lumbridge_cook_dialogue;
 mod lumbridge_guide_dialogue;
+mod luthas_dialogue;
 mod magic_tutor_dialogue;
 mod malak_dialogue;
 mod mathias_flaconry_dialogue;

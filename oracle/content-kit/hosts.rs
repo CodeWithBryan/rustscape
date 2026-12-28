@@ -3072,6 +3072,89 @@ impl content::portsarim::pirates_treasure_plugin::Host for Model {
     }
 }
 
+/// The GlobalData fields of the Luthas, Wydin and banana crate overlays
+/// (luthasTask, karamjaBananas, wydinEmployee): "globalGet"/"globalSet" with
+/// the field's name, from the case's value, then what the case wrote.
+impl content::karamja::luthas_dialogue::Host for Model {
+    fn global_get(
+        &mut self,
+        _: &NodeHandle,
+        field: content::karamja::luthas_dialogue::Global,
+    ) -> Result<i32> {
+        let (name, boolean) = global_field(field);
+        self.emit("globalGet", vec![json!(name)])?;
+        let key = format!("global:{name}");
+        let v = match self.kit.get(&key) {
+            Some(v) => v.clone(),
+            None => self.source[name].clone(),
+        };
+        Ok(if boolean {
+            (v == json!(true)) as i32
+        } else {
+            v.as_i64().unwrap_or(0) as i32
+        })
+    }
+    fn global_set(
+        &mut self,
+        _: &NodeHandle,
+        field: content::karamja::luthas_dialogue::Global,
+        value: i32,
+    ) -> Result<()> {
+        let (name, boolean) = global_field(field);
+        let v = if boolean {
+            json!(value != 0)
+        } else {
+            json!(value)
+        };
+        self.emit("globalSet", vec![json!(name), v.clone()])?;
+        self.kit.insert(format!("global:{name}"), v);
+        Ok(())
+    }
+}
+fn global_field(field: content::karamja::luthas_dialogue::Global) -> (&'static str, bool) {
+    use content::karamja::luthas_dialogue::Global;
+    match field {
+        Global::LuthasTask => ("luthasTask", true),
+        Global::KaramjaBananas => ("karamjaBananas", false),
+        Global::WydinEmployee => ("wydinEmployee", true),
+    }
+}
+
+/// PortSarimPlugin's pulse hand-off (the quest kit's Pulser: "submitPulse"
+/// with the delay, the pulse kept for the case's pulse action) and the
+/// player's location (dialogue-dsl's recorded getLocation).
+impl content::portsarim::port_sarim_plugin::Host for Model {
+    fn psp_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::portsarim::port_sarim_plugin::SarimPulse,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::portsarim::port_sarim_plugin::pulse(m, &player, pulse)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn psp_player_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let (x, y, z) = rs09_server::world::dialogue_dsl::Host::location(self, player)?
+            .ok_or(d::Error::Null)?;
+        Ok([x, y, z])
+    }
+}
+
+/// WydinDoorPlugin's handleAutowalkDoor (this port's ContentAPI overlay):
+/// "handleAutowalkDoor" with the player, the door's id and location.
+impl content::portsarim::wydin_dialogue::Host for Model {
+    fn wydin_autowalk_door(&mut self, _: &NodeHandle, door: &content::SceneryRef) -> Result<()> {
+        self.emit(
+            "handleAutowalkDoor",
+            vec![json!(0), json!(door.id), json!(door.at)],
+        )
+    }
+}
+
 // content-scaffold: recording hosts
 
 /// The quest kit's RandomFunction (its nested Math), Container (isEmpty,
