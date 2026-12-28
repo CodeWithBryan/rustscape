@@ -77,7 +77,8 @@ three books (`Storable`, `construction/storage.rs`), the Dagannoth slayer task (
 
 ## The live scenario
 
-`crates/server/tests/live_quests/horror_from_the_deep.toml` plays the quest from Larrissa's first line to Jossik's
+`crates/server/tests/live_quests/horror_from_the_deep.toml` (in progress: verified live up to Larrissa inside the
+lighthouse, stage 3; the steps from the lighting mechanism on are not yet run) is written to play the quest from Larrissa's first line to Jossik's
 damaged Holy Book with real actions: Larrissa's start, both bridge halves mended (the west half crossed on its new
 plank), Gunnjorn's key, Larrissa told, the doorway, Larrissa inside, the mechanism's tar, tinderbox and glass, the
 ladder down, the wall studied and its six items placed, the strange door, Jossik's story, the Dagannoth's cutscene
