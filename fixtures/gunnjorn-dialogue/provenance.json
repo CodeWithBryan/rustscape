@@ -161,7 +161,7 @@
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
     "oracle/gunnjorn-dialogue/cases.py": "f4bbdf794192fd009a277d3e7994e20d512aedf7535738d284d5f20db6833130",
     "oracle/gunnjorn-dialogue/generate.py": "0dc419b389c285da6c016a72579941ca17e2b950eb7af2cafaa59db32f4d55b0",
-    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "6267c8bf4bc1a12a4c1d031900929a4c0962515a505d22d3016c505ab36092d7",
+    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "f0564feb8ceea991f49860226760831f174b806bef14d641ca9b6657334dcc5d",
     "oracle/horror-from-the-deep-kit/stand-ins/core/game/node/Node.java": "051746fd32f4a73e2e23624ad70519568406ff3965d73f788c1ff6fec373090e",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",

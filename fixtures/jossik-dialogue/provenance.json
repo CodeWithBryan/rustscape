@@ -185,7 +185,7 @@
     "oracle/dialogue-dsl/Standins.java": "ae9d74dfd31172c6db2d7412e3358a52816ac0c0b7035dc0453006631a60eb1a",
     "oracle/dialogue-dsl/cases.py": "3fe648c1f6993d94ee8285f00ea63ca1291c7965703e686d3f12978abf53a76a",
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
-    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "6267c8bf4bc1a12a4c1d031900929a4c0962515a505d22d3016c505ab36092d7",
+    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "f0564feb8ceea991f49860226760831f174b806bef14d641ca9b6657334dcc5d",
     "oracle/horror-from-the-deep-kit/stand-ins/core/game/node/Node.java": "051746fd32f4a73e2e23624ad70519568406ff3965d73f788c1ff6fec373090e",
     "oracle/jossik-dialogue/cases.py": "e851dd81765f6f139b10c2604cd1bd77a626eb666ef9b7bdd12177744ea43ea1",
     "oracle/jossik-dialogue/generate.py": "ac7c804ba9891dd29a5206fd912662b4948578cb0694fab71a80d356208cab02",

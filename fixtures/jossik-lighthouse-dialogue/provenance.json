@@ -163,7 +163,7 @@
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
     "oracle/horror-from-the-deep-kit/stand-ins/content/region/fremennik/lighthouse/quest/horror/handlers/DagannothBossCutscene.kt": "b25c9f03f00722ceaaa0a5d41d628d6562ab4f8a1ebde4ba551b890bad82e8d3",
     "oracle/horror-from-the-deep-kit/stand-ins/content/region/fremennik/lighthouse/quest/horror/handlers/DagannothCutscene.kt": "4707974e9f8e26d7a1da3efd1c63837ce924b2e939fb44ccdc64bb21d1c738fc",
-    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "6267c8bf4bc1a12a4c1d031900929a4c0962515a505d22d3016c505ab36092d7",
+    "oracle/horror-from-the-deep-kit/stand-ins/core/api/ContentAPIShared.kt": "f0564feb8ceea991f49860226760831f174b806bef14d641ca9b6657334dcc5d",
     "oracle/horror-from-the-deep-kit/stand-ins/core/game/node/Node.java": "051746fd32f4a73e2e23624ad70519568406ff3965d73f788c1ff6fec373090e",
     "oracle/jossik-lighthouse-dialogue/cases.py": "3cea20c9e669ab14c630aaa7a29e77dc63aeb8cf194377d07234ee68d962b581",
     "oracle/jossik-lighthouse-dialogue/generate.py": "b643860b0d1314a6390fd199d097ff6ea7052e3231c85cb222eb174822d25be7",
