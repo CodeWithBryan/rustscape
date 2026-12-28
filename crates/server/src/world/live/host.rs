@@ -2349,6 +2349,7 @@ impl driver::Host<P> for Live {
         self.hunter_tick().map_err(fail)?;
         // GardenerNPC's leash pulses (super::pirates_treasure).
         self.pirates_treasure_tick().map_err(fail)?;
+        self.restless_ghost_tick().map_err(fail)?;
         // GameWorld.tickListeners: the installed ones (super::content).
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).

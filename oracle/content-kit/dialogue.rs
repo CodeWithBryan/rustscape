@@ -53,6 +53,10 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "sceneryOption" => Some(scenery_option(model, action)),
         "itemOption" => Some(item_option(model, action)),
         "dig" => Some(dig(model, action)),
+        "useWith" => Some(use_with(model, action)),
+        // A content class's static field cleared (ops/resetStatic.java): the
+        // model keeps no static state across cases.
+        "resetStatic" => Some(Ok(J::Null)),
         "defineComponent" => Some(define_component(model, action)),
         "component" => Some(component(model, action)),
         "runTask" => Some(super::hosts::run_kept_task(
@@ -151,6 +155,36 @@ fn item_option(model: &mut Model, a: &J) -> Result<J> {
         .unwrap_or_else(|| panic!("no native item side of {class}"));
     let player = model.node.clone();
     Ok(json!((handler.handle)(model, &player, id, name)?))
+}
+
+/// The first UseWithHandler at the scenery (OBJECT_TYPE) that allows the
+/// used item (an unrecorded harness lookup, as ops/useWith.java's): the item
+/// made, then its `handle(event)`; "none" when there is none.
+fn use_with(model: &mut Model, a: &J) -> Result<J> {
+    let item = a["item"].as_i64().unwrap() as i32;
+    let id = a["with"].as_i64().unwrap() as i32;
+    let at: Vec<i32> = a["at"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap() as i32)
+        .collect();
+    let Some(entry) = model.kit.get(&format!("useHandler:{id}")).cloned() else {
+        return Ok(json!("none"));
+    };
+    if entry[1].as_i64() != Some(item as i64) {
+        return Ok(json!("none"));
+    }
+    let class = entry[0].as_str().unwrap().to_owned();
+    rs09_server::world::dialogue_dsl::Host::new_item_amount(model, item, 1)?;
+    let handle = rs09_server::world::content::use_with_handler::<Model>(&class)
+        .unwrap_or_else(|| panic!("no native use handler of {class}"));
+    let player = model.node.clone();
+    let scenery = rs09_server::world::content::SceneryRef {
+        id,
+        at: [at[0], at[1], at[2]],
+    };
+    Ok(json!(handle(model, &player, item, &scenery)?))
 }
 
 /// The DigAction DigSpadeHandler holds at a location (an unrecorded harness

@@ -593,6 +593,8 @@ pub trait Host {
     /// `player.getGameAttributes().removeAttribute(key)`: the attribute and
     /// its saved mark removed, without Entity's AttributeRemoveEvent.
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.unlock()` (ErnestTheChicken's finish).
+    fn unlock(&mut self, player: Player) -> Result<()>;
     /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
     /// player)`: the item made, the location read, the item dropped there
     /// for the player.

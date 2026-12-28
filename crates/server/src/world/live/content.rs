@@ -70,6 +70,8 @@ pub struct ContentWorld {
     pub vampire_slayer: super::vampire_slayer::VampireWorld,
     /// Pirate's Treasure's gardeners and their targets ([`super::pirates_treasure`]).
     pub pirates_treasure: super::pirates_treasure::PiratesWorld,
+    /// The Restless Ghost (super::restless_ghost).
+    pub restless_ghost: super::restless_ghost::GhostWorld,
     /// TheDigSiteListeners' six digging, specimen and panning tables, made
     /// the first time one rolls ([`super::dig_site`]).
     pub dig_site_tables: Option<Vec<crate::world::drop_tables::WeightBasedTable>>,
@@ -98,6 +100,7 @@ impl ContentWorld {
             gertrudes_cat: Default::default(),
             vampire_slayer: Default::default(),
             pirates_treasure: Default::default(),
+            restless_ghost: Default::default(),
             dig_site_tables: None,
         }
     }

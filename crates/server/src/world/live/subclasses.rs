@@ -539,6 +539,10 @@ impl nc::Host for Classes<'_, '_> {
         Ok(())
     }
     fn remove_attribute(&mut self, entity: &P, key: &str) -> nc::Result<()> {
+        // A RestlessGhostNPC's "player" is kept by super::restless_ghost.
+        if key == "player" {
+            self.live.restless_ghost_remove_player(entity.node());
+        }
         self.live.inner.remove_attribute(entity.node(), key);
         Ok(())
     }
@@ -549,6 +553,12 @@ impl nc::Host for Classes<'_, '_> {
         // A Count Draynor's "player" is kept by super::vampire_slayer.
         if key == "player"
             && let Some(owner) = self.live.vampire_owner(entity.node())
+        {
+            return Ok(Some(owner));
+        }
+        // A RestlessGhostNPC's "player" is kept by super::restless_ghost.
+        if key == "player"
+            && let Some(owner) = self.live.restless_ghost_player(entity.node())
         {
             return Ok(Some(owner));
         }
@@ -585,6 +595,22 @@ impl nc::Host for Classes<'_, '_> {
         self.live
             .inner
             .with_profile(&p, |profile| profile.saved.quest.gardener_attack = value)
+            .map_err(bind)
+    }
+    fn respawn_tick(&mut self, npc: &P) -> nc::Result<i32> {
+        Ok(self.row(npc)?.brain.fields.read().respawn_tick)
+    }
+    fn game_ticks(&mut self) -> nc::Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn quest_complete(&mut self, player: &P, quest: &str) -> nc::Result<bool> {
+        // player.getQuestRepository().isComplete(quest).
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(h, me, super::quests::ordinal(quest)?)
+            })
             .map_err(bind)
     }
     fn set_respawn(&mut self, npc: &P, respawn: bool) -> nc::Result<()> {

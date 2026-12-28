@@ -18,6 +18,8 @@ pub const PRIEST_IN_PERIL: &str = "PRIEST_IN_PERIL";
 pub const GOLDEN_KEY: i32 = 2944;
 /// `Quests.VAMPIRE_SLAYER`.
 pub const VAMPIRE_SLAYER: &str = "VAMPIRE_SLAYER";
+/// `Quests.THE_RESTLESS_GHOST`.
+pub const THE_RESTLESS_GHOST: &str = "THE_RESTLESS_GHOST";
 /// VampireSlayerNPC's `STAKE`, `HAMMER` and `GARLIC`.
 pub const STAKE: i32 = 1549;
 pub const HAMMER: i32 = 2347;
@@ -64,6 +66,10 @@ pub fn init<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
             h.set_static_level(npc, HITPOINTS, 40)?;
             h.set_level(npc, HITPOINTS, 40)
         }
+        Some(Class::RestlessGhost) => {
+            h.base_init(npc)?;
+            h.set_combat_style(npc, CombatStyle::Melee)
+        }
         _ => h.base_init(npc),
     }
 }
@@ -86,6 +92,7 @@ pub fn tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
         }
         Some(Class::VampireSlayer) => vampire_tick(h, npc),
         Some(Class::Gardener) => gardener_tick(h, npc),
+        Some(Class::RestlessGhost) => restless_ghost_tick(h, npc),
         _ => h.base_tick(npc),
     }
 }
@@ -120,6 +127,31 @@ fn gardener_tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
     };
     if far {
         h.submit_clear(npc, 2)?;
+    }
+    Ok(())
+}
+
+/// RestlessGhostNPC's `tick()`: `super.tick()`, then with a "player" its
+/// leash: the NPC's `dead` attribute (a Boolean, false when absent) or the
+/// player not `withinDistance(16)` (its plane, then the Euclidean distance)
+/// clears it.
+fn restless_ghost_tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
+    h.base_tick(npc)?;
+    let Some(p) = h.player_attribute(npc, "player")? else {
+        return Ok(());
+    };
+    let dead = match h.get_attribute(npc, "dead")? {
+        None => false,
+        Some(Value::Bool(v)) => v,
+        Some(_) => return Err(Error::Cast),
+    };
+    let leashed = dead || {
+        let at = h.location(&p)?.ok_or(Error::Null)?;
+        let here = h.location(npc)?.ok_or(Error::Null)?;
+        at[2] != here[2] || distance(here, at) > 16.0
+    };
+    if leashed {
+        h.clear(npc)?;
     }
     Ok(())
 }
@@ -266,6 +298,10 @@ pub fn finalize_death<H: Host + ?Sized>(
                 h.set_gardener_attack(t, true)?;
             }
             h.base_finalize_death(npc, killer)
+        }
+        Some(Class::RestlessGhost) => {
+            h.base_finalize_death(npc, killer)?;
+            h.remove_attribute(npc, "player")
         }
         Some(Class::HighwayMan) => {
             h.base_finalize_death(npc, killer)?;
@@ -432,7 +468,7 @@ pub fn is_attackable<H: Host + ?Sized>(
             };
             Ok(if same { None } else { Some(false) })
         }
-        Some(Class::VampireSlayer) => {
+        Some(Class::VampireSlayer | Class::RestlessGhost) => {
             // `(Player) entity` first.
             if entity.is_some_and(|e| h.kind(e) != Kind::Player) {
                 return Err(Error::Cast);
@@ -506,4 +542,29 @@ pub fn monk_swing<H: Host + ?Sized>(
         return Ok(-1);
     }
     h.melee_swing(entity, victim)
+}
+
+/// `isHidden(player)` where the class overrides it, or `None` for a class
+/// that keeps the NPC member. RestlessGhostNPC: its "player" read first
+/// (the cast), hidden while respawning, then when the viewer has completed
+/// The Restless Ghost or the NPC is another player's.
+pub fn is_hidden<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Npc,
+    viewer: Option<&H::Npc>,
+) -> Result<Option<bool>> {
+    match h.class(npc) {
+        Some(Class::RestlessGhost) => {
+            let owner = h.player_attribute(npc, "player")?;
+            if h.respawn_tick(npc)? > h.game_ticks()? {
+                return Ok(Some(true));
+            }
+            let viewer = viewer.ok_or(Error::Null)?;
+            if h.quest_complete(viewer, THE_RESTLESS_GHOST)? {
+                return Ok(Some(true));
+            }
+            Ok(Some(owner.is_some_and(|o| !h.same(&o, viewer))))
+        }
+        _ => Ok(None),
+    }
 }

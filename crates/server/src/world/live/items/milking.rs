@@ -321,6 +321,11 @@ impl Live {
                         .map_err(|e| Error::Binding(format!("SeasonedSardinePlugin: {e:?}"))),
                 )
             }
+            // RestlessGhostSkull.handle (super::super::restless_ghost).
+            super::super::restless_ghost::SKULL_HANDLER => Some(
+                self.restless_ghost_skull_use(player, event)
+                    .map_err(|e| Error::Binding(format!("RestlessGhostSkull: {e:?}"))),
+            ),
             // WigDyePlugin.handle (super::prince_ali_rescue): the event's
             // items are not read.
             super::prince_ali_rescue::WIG_HANDLER => Some(

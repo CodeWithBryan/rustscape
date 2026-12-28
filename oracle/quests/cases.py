@@ -37,6 +37,10 @@ def vampire(when='before'):
     return dict(kind='vampire', quest='VAMPIRE_SLAYER', when=when)
 def pirate(when='before'):
     return dict(kind='pirate', quest='PIRATES_TREASURE', when=when)
+def ghost(when='before'):
+    return dict(kind='ghost', quest='THE_RESTLESS_GHOST', when=when)
+def ernest(when='before'):
+    return dict(kind='ernest', quest='ERNEST_THE_CHICKEN', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -891,8 +895,58 @@ def digsite_cases():
                [player(stages=[(D, 4)])]), None
 
 
+def ghost_cases():
+    # RestlessGhost (the unchanged class): newInstance defines OldCronDialogue (a compile-only stand-in, recorded by
+    # definePlugin); the journal at each stage it draws (0, 10, 20, 30, 40, 100) and any other only the base body;
+    # the finish: the reward lines, the skull's model, the Prayer experience, the chatbox closed, varp 728 and the
+    # game attribute restless-ghost:urhney removed. PIRATE's base quest is the second registered quest.
+    G = 25
+    RG = 'THE_RESTLESS_GHOST'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=RG, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (100, 0), (5, None), (-1, None)]:
+        yield case([ghost(), PT], [j(stage)], [player(stages=[(G, stage)])]), sweep
+    yield case([ghost(), PT], [j(30)], [player(stages=[(G, 40)])]), None
+    p = player(stages=[(G, 40)], points=3, attributes={'restless-ghost:urhney': True})
+    yield case([ghost(), PT], [op('finish', quest=RG), op('close_reward'), j(100)], [p]), 0
+    yield case([ghost(), PT], [op('finish', quest=RG), op('finish', quest=RG)], [player(stages=[(G, 40)])]), None
+    yield case([ghost(), PT], [op('start', quest=RG), j(10), op('set_stage', quest=RG, stage=20), j(20),
+                               op('get_config', quest=RG, stage=10), op('get_config', quest=RG, stage=100),
+                               op('to_string', quest=RG)]), 0
+    yield case([ghost(when='scan'), PT], [op('get_quest', quest=RG), j(10)]), 0
+    yield case([ghost(), PT], [op('has_requirements', quest=RG), op('is_started', quest=RG)], [player(stages=[(G, 20)])]), None
+
+def ernest_cases():
+    # ErnestTheChicken (the unchanged class): newInstance defines its nested ErnestNPC and ErnestChickenNPC (recorded
+    # by definePlugins); the journal at each stage it draws (0, 10, 20 with each machine part held or not, 100) and any
+    # other only the base body; the finish (unlocked, the message, the reward lines, both game attributes removed, the
+    # chicken's model, the coins added or dropped where the player stands, the Killerwatt varbit); updateVarps (the
+    # varbit by completion) alone and through setStage and the tab's sync.
+    E = 19
+    ET = 'ERNEST_THE_CHICKEN'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=ET, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (100, 0), (5, None), (-1, None), (30, None)]:
+        yield case([ernest(), PT], [j(stage)], [player(stages=[(E, stage)])]), sweep
+    for held in [{277: 1}, {271: 1}, {276: 1}, {277: 1, 271: 1, 276: 1}]:
+        yield case([ernest(), PT], [j(20)], [player(stages=[(E, 20)], inventory=held)]), None
+    yield case([ernest(), PT], [j(20)], [player(stages=[(E, 10)])]), None
+    yield case([ernest(), PT], [j(10)], [player(stages=[(E, 0)])]), None
+    p = player(stages=[(E, 20)], points=3, attributes={'piranhas-killed': True, 'pressure-gauge': True})
+    yield case([ernest(), PT], [op('finish', quest=ET), op('close_reward'), j(100)], [p]), 0
+    yield case([ernest(), PT], [op('finish', quest=ET)], [player(stages=[(E, 20)], room=False, location=(3109, 3366, 0))]), 0
+    yield case([ernest(), PT], [op('finish', quest=ET), op('finish', quest=ET)], [player(stages=[(E, 20)])]), None
+    yield case([ernest(), PT], [op('start', quest=ET), j(10), op('set_stage', quest=ET, stage=20), j(20),
+                                op('set_stage', quest=ET, stage=100), op('get_config', quest=ET, stage=10),
+                                op('get_config', quest=ET, stage=100), op('to_string', quest=ET)]), 0
+    for stage in [0, 20, 100]:
+        yield case([ernest(), PT], [op('sync_tab')], [player(stages=[(E, stage)])]), 0 if stage == 100 else None
+    yield case([ernest(when='scan'), PT], [op('get_quest', quest=ET), j(10)]), 0
+    yield case([ernest(), PT], [op('has_requirements', quest=ET), op('is_started', quest=ET)], [player(stages=[(E, 20)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
+                  desert_cases, digsite_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases, ernest_cases]:
         yield from group()

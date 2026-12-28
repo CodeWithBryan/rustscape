@@ -720,7 +720,7 @@ persists, and `::shutdown`/`::update` were refused.
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
   `getConfig` and `updateVarps` are named skips, counted per class (five
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain and HauntedMine), and every
   other overridden member of a class without a port is refused by name.
 - The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
   which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's

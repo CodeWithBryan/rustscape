@@ -252,6 +252,8 @@ public class Player extends core.game.node.entity.Entity {
     @Override public String getName() { return name; }
     public String getUsername() { return name; }
     public void sendMessage(String message) { oracle.Support.emit("player_message", message); }
+    // unlock() (ErnestTheChicken's finish).
+    public void unlock() { oracle.Support.emit("unlock"); }
     public core.game.world.map.Location getLocation() { oracle.Support.emit("location"); return oracle.Support.location(); }
 }
 '''
@@ -274,11 +276,28 @@ import core.game.world.map.Location;
 public class NPC extends core.game.node.entity.Entity {
     private final int id;
     private NPC(int id) { this.id = id; }
+    // AbstractNPC's (compile-only).
+    protected NPC(int id, Location location) { this.id = id; }
     public static NPC create(int id, Location location) {
         oracle.Support.emit("npc_create", id, java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
         return new NPC(id);
     }
     public int getId() { return id; }
+}
+'''
+
+# ErnestTheChicken's nested ErnestNPC and ErnestChickenNPC (defined by its newInstance, recorded by definePlugins;
+# their isHidden is the npc-classes corpus's): compile-only.
+ADAPTERS['core/game/node/entity/npc/AbstractNPC.java'] = '''package core.game.node.entity.npc;
+import core.game.world.map.Location;
+public abstract class AbstractNPC extends NPC implements core.plugin.Plugin<Object> {
+    public AbstractNPC(int id, Location location, boolean autowalk) { super(id, location); }
+    public abstract AbstractNPC construct(int id, Location location, Object... objects);
+    public abstract int[] getIds();
+    public boolean isHidden(core.game.node.entity.player.Player player) { throw new IllegalStateException("AbstractNPC.isHidden is not modelled"); }
+    public void clear() { throw new IllegalStateException("AbstractNPC.clear is not modelled"); }
+    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("AbstractNPC.newInstance is not modelled"); }
+    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("AbstractNPC.fireEvent is not modelled"); }
 }
 '''
 
@@ -677,6 +696,13 @@ ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasur
     'public class PiratesTreasurePlugin implements core.plugin.Plugin<Object> {\n'
     '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
     '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
+    '}\n')
+ADAPTERS['content/region/misthalin/draynor/quest/anma/OldCronDialogue.java'] = (
+    'package content.region.misthalin.draynor.quest.anma;\n'
+    '// Defined by RestlessGhost.newInstance (recorded by definePlugin); never run here.\n'
+    'public class OldCronDialogue implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("OldCronDialogue is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("OldCronDialogue is not modelled"); }\n'
     '}\n')
 ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java'] = (
     'package content.region.misthalin.lumbridge.dialogue;\n'

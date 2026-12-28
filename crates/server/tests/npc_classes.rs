@@ -764,6 +764,7 @@ impl Host for World {
         let k = self.raw_key(*entity);
         self.emit("removeAttribute", vec![k, json!(key)])?;
         self.nodes[*entity].attrs.remove(key);
+        self.nodes[*entity].node_attrs.remove(key);
         Ok(())
     }
     fn player_attribute(&mut self, entity: &N, key: &str) -> Result<Option<N>> {
@@ -803,6 +804,20 @@ impl Host for World {
     fn set_gardener_attack(&mut self, player: &N, value: bool) -> Result<()> {
         let k = self.raw_key(*player);
         self.emit("setGardenerAttack", vec![k, json!(value)])
+    }
+    fn respawn_tick(&mut self, npc: &N) -> Result<i32> {
+        let k = self.raw_key(*npc);
+        self.emit("respawnTick", vec![k.clone()])?;
+        Ok(self.answer_int(&format!("respawnTick:{}", k.as_str().unwrap_or("")), 0))
+    }
+    fn game_ticks(&mut self) -> Result<i32> {
+        self.emit("ticks", vec![])?;
+        Ok(self.answer_int("ticks", 0))
+    }
+    fn quest_complete(&mut self, player: &N, quest: &str) -> Result<bool> {
+        let k = self.raw_key(*player);
+        self.emit("questComplete", vec![k, json!(quest)])?;
+        Ok(self.answer_bool("questComplete", false))
     }
     fn set_respawn(&mut self, npc: &N, respawn: bool) -> Result<()> {
         let k = self.raw_key(*npc);
@@ -1268,6 +1283,22 @@ impl Replay {
                         ];
                         w.emit("npcAttackable", args)?;
                         json!(w.answer_bool("npcAttackable", true))
+                    }
+                }
+            }
+            "hidden" => {
+                let viewer = node_of(w, op, "player");
+                // The case's `(Player) player` at the call.
+                if viewer.is_some_and(|v| w.kind(&v) != Kind::Player) {
+                    return Err(Error::Cast);
+                }
+                let npc = node.unwrap();
+                match classes::is_hidden(w, &npc, viewer.as_ref())? {
+                    Some(v) => json!(v),
+                    None => {
+                        let args = vec![w.raw_key(npc), w.okey(viewer.as_ref())];
+                        w.emit("npcHidden", args)?;
+                        json!(w.answer_bool("npcHidden", false))
                     }
                 }
             }

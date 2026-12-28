@@ -39,7 +39,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 51,286 cases: 621 designed and 50,665 injected failures
+(fixtures/quests) has 54,619 cases: 657 designed and 53,962 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -85,7 +85,13 @@ steel pickaxe's model, the Mining experience, the 180 coins, the angry count rem
 (docs/vampire-slayer.md) draw its journal at every stage and finish it (the stake's model, the Attack experience). PiratesTreasure's (docs/pirates-treasure.md) define its plugin
 (a compile-only stand-in), draw its journal by the argument stage (the rum, `pirate-read` through
 `getAttributes().containsKey`, the note held or banked, the key) and finish it (the casket's model, both attributes
-removed, the casket added or dropped). `cargo test -p rs09-server --test all
+removed, the casket added or dropped). RestlessGhost's (docs/restless-ghost.md) define OldCronDialogue (a
+compile-only stand-in), draw its journal at every stage and finish it (the skull's model, the Prayer experience,
+varp 728, `restless-ghost:urhney` removed). ErnestTheChicken's define its two nested AbstractNPCs (over a
+compile-only AbstractNPC), draw its journal (stage 0 read from the repository, the machine parts held or not) and
+finish it (unlocked, the coins added or dropped where the player stands, the Killerwatt varbit 1766); its
+`updateVarps` sets that varbit by completion. Only the class is ported: Veronica, Professor Oddenstein, Ernest, the
+manor's levers, doors and fountain and its two NPC classes are not, so the quest cannot be started live. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
@@ -217,7 +223,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 51,286 cases (621 designed, 50,665 injected failures). Keep every
+  Preserve the 54,619 cases (657 designed, 53,962 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

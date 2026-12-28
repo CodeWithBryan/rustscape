@@ -55,6 +55,7 @@ mod priest_in_peril_use_listener;
 mod ranged_tutor_dialogue;
 mod redbeard_frank_dialogue;
 mod reldo_dialogue;
+mod restless_ghost_plugin;
 mod rune_mysteries;
 mod slayer_master_dialogue;
 mod tanners;

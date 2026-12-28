@@ -526,6 +526,9 @@ pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     draynor::vampire_slayer_plugin::CLASS,
     portsarim::port_sarim_plugin::CLASS,
     portsarim::wydin_dialogue::DOOR_CLASS,
+    lumbridge::restless_ghost_plugin::CLASS,
+    lumbridge::restless_ghost_plugin::SKULL_CLASS,
+    lumbridge::restless_ghost_plugin::DROP_CLASS,
 ];
 
 /// The option handler plugins a ported quest class defines from its
@@ -576,6 +579,22 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             new_instance: portsarim::pirates_treasure_plugin::new_instance::<H>,
             handle: portsarim::pirates_treasure_plugin::handle_npc::<H>,
         }),
+        lumbridge::restless_ghost_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: lumbridge::restless_ghost_plugin::SIMPLE_NAME,
+            new_instance: lumbridge::restless_ghost_plugin::new_instance::<H>,
+            handle: lumbridge::restless_ghost_plugin::handle_npc::<H>,
+        }),
+        // A UseWithHandler: its newInstance adds its use handlers.
+        lumbridge::restless_ghost_plugin::SKULL_CLASS => Some(NpcOptionHandler {
+            simple_name: lumbridge::restless_ghost_plugin::SKULL_SIMPLE_NAME,
+            new_instance: lumbridge::restless_ghost_plugin::skull_new_instance::<H>,
+            handle: lumbridge::restless_ghost_plugin::handle_npc::<H>,
+        }),
+        lumbridge::restless_ghost_plugin::DROP_CLASS => Some(NpcOptionHandler {
+            simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
+            new_instance: lumbridge::restless_ghost_plugin::drop_new_instance::<H>,
+            handle: lumbridge::restless_ghost_plugin::drop_handle_npc::<H>,
+        }),
         _ => None,
     }
 }
@@ -622,6 +641,10 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
             handle: portsarim::pirates_treasure_plugin::handle_scenery::<H>,
         }),
+        lumbridge::restless_ghost_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: lumbridge::restless_ghost_plugin::SIMPLE_NAME,
+            handle: lumbridge::restless_ghost_plugin::handle_scenery::<H>,
+        }),
         _ => None,
     }
 }
@@ -642,6 +665,25 @@ pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>>
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
             handle: portsarim::pirates_treasure_plugin::handle_item::<H>,
         }),
+        lumbridge::restless_ghost_plugin::DROP_CLASS => Some(ItemOptionHandler {
+            simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
+            handle: lumbridge::restless_ghost_plugin::drop_handle::<H>,
+        }),
+        _ => None,
+    }
+}
+
+/// A ported UseWithHandler's `handle(event)` of an item used on a scenery:
+/// the player, the used item's id and the scenery.
+pub type UseWithScenery<H> =
+    fn(&mut H, &dialogue::NodeHandle, i32, &SceneryRef) -> dialogue::Result<bool>;
+
+/// The native side of a ported UseWithHandler class (items on scenery).
+pub fn use_with_handler<H: Host>(class: &str) -> Option<UseWithScenery<H>> {
+    match class {
+        lumbridge::restless_ghost_plugin::SKULL_CLASS => {
+            Some(|h, p, _, with| lumbridge::restless_ghost_plugin::skull_handle::<H>(h, p, with))
+        }
         _ => None,
     }
 }

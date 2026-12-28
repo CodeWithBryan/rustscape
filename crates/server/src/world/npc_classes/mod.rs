@@ -198,6 +198,8 @@ pub enum Class {
     VampireSlayer,
     /// `content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC`.
     Gardener,
+    /// `content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhostPlugin$RestlessGhostNPC`.
+    RestlessGhost,
 }
 
 /// `getIds()` of each class.
@@ -253,10 +255,12 @@ pub mod ids {
     pub const VAMPIRE_SLAYER: [i32; 1] = [757];
     /// `GardenerNPC.ID` (Pirate's Treasure's gardener).
     pub const GARDENER: [i32; 1] = [1217];
+    /// `RestlessGhostNPC.ID` (The Restless Ghost's skeleton, then its ghost).
+    pub const RESTLESS_GHOST: [i32; 2] = [459, 457];
 }
 
 impl Class {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -272,6 +276,7 @@ impl Class {
         Self::MonkOfZamorak,
         Self::VampireSlayer,
         Self::Gardener,
+        Self::RestlessGhost,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -295,6 +300,9 @@ impl Class {
                 "content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC"
             }
             Self::Gardener => "content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC",
+            Self::RestlessGhost => {
+                "content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhostPlugin$RestlessGhostNPC"
+            }
         }
     }
     pub fn named(name: &str) -> Option<Self> {
@@ -318,6 +326,7 @@ impl Class {
             Self::MonkOfZamorak => &ids::MONK_OF_ZAMORAK,
             Self::VampireSlayer => &ids::VAMPIRE_SLAYER,
             Self::Gardener => &ids::GARDENER,
+            Self::RestlessGhost => &ids::RESTLESS_GHOST,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).
@@ -408,7 +417,8 @@ impl Abstract for Class {
             return Err(Error::Null);
         }
         Ok(Some(Constructor {
-            walks: true,
+            // RestlessGhostNPC(id, location): super(id, location, false).
+            walks: *self != Self::RestlessGhost,
             aggressive: (*self == Self::Guard).then_some(false),
         }))
     }
@@ -557,6 +567,12 @@ pub trait Host: Factory<Class = Class> {
     fn submit_clear(&mut self, npc: &Self::Npc, delay: i32) -> Result<()>;
     /// `player.getSavedData().getQuestData().setGardenerAttack(value)`.
     fn set_gardener_attack(&mut self, player: &Self::Npc, value: bool) -> Result<()>;
+    /// `getRespawnTick()` (RestlessGhostNPC's isHidden).
+    fn respawn_tick(&mut self, npc: &Self::Npc) -> Result<i32>;
+    /// `GameWorld.getTicks()`.
+    fn game_ticks(&mut self) -> Result<i32>;
+    /// `player.getQuestRepository().isComplete(quest)`.
+    fn quest_complete(&mut self, player: &Self::Npc, quest: &str) -> Result<bool>;
     /// `SpellBook.MODERN.getSpell(button)`.
     fn modern_spell(&mut self, button: i32) -> Result<Option<Spell>>;
     /// `properties.setAutocastSpell(spell)`.

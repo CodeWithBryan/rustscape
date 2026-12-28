@@ -208,11 +208,27 @@ public class NPC extends Entity {
     public void checkImpact(core.game.node.entity.combat.BattleState state) { throw new IllegalStateException("NPC.checkImpact"); }
     public void setRespawn(boolean respawn) { Support.emit("setRespawn", key, respawn); }
     public void clear() { Support.emit("npcClear", key); }
+    public int getRespawnTick() { Support.emit("respawnTick", key); return Support.answerInt("respawnTick:" + key, 0); }
+    public boolean isHidden(core.game.node.entity.player.Player player) { Support.emit("npcHidden", key, Support.key(player)); return Support.answerBool("npcHidden", false); }
     public content.global.skill.slayer.Tasks getTask() {
         Support.emit("task", key);
         Object v = Support.answer("task", null);
         return v == null ? null : new content.global.skill.slayer.Tasks(((Number) v).intValue());
     }
+}
+''',
+    # RestlessGhostPlugin holding only its nested RestlessGhostNPC (inserted whole; the plugin's handlers are the
+    # restless-ghost-dialogue corpus's).
+    'content/region/misthalin/lumbridge/quest/therestlessghost/RestlessGhostPlugin.java': r'''package content.region.misthalin.lumbridge.quest.therestlessghost;
+import content.data.Quests;
+import core.game.node.entity.Entity;
+import core.game.node.entity.combat.CombatStyle;
+import core.game.node.entity.npc.AbstractNPC;
+import core.game.node.entity.player.Player;
+import core.game.world.GameWorld;
+import core.game.world.map.Location;
+public final class RestlessGhostPlugin {
+    /* ORIGINAL_RESTLESS_GHOST_NPC */
 }
 ''',
     'core/game/node/entity/npc/OracleRegistry.java': r'''package core.game.node.entity.npc;
@@ -317,6 +333,7 @@ public class PulseRunner {
 public class GameWorld {
     static final PulseRunner PULSER = new PulseRunner();
     public static PulseRunner getPulser() { return PULSER; }
+    public static int getTicks() { oracle.Support.emit("ticks"); return oracle.Support.answerInt("ticks", 0); }
 }
 ''',
     'core/game/node/entity/player/link/IronmanMode.java': 'package core.game.node.entity.player.link;\npublic enum IronmanMode { NONE, STANDARD, HARDCORE, ULTIMATE }\n',
@@ -339,9 +356,13 @@ public class QuestRepository {
         oracle.Support.emit("getQuest", owner.key, quest == null ? null : quest.name());
         return oracle.Support.answerBool("questMissing", false) ? null : new Quest(quest.name());
     }
+    public boolean isComplete(content.data.Quests quest) {
+        oracle.Support.emit("questComplete", owner.key, quest == null ? null : quest.name());
+        return oracle.Support.answerBool("questComplete", false);
+    }
 }
 ''',
-    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION, PRIEST_IN_PERIL, VAMPIRE_SLAYER }\n',
+    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION, PRIEST_IN_PERIL, VAMPIRE_SLAYER, THE_RESTLESS_GHOST }\n',
     'core/game/node/entity/player/link/diary/DiaryType.java': 'package core.game.node.entity.player.link.diary;\npublic enum DiaryType { KARAMJA, VARROCK, LUMBRIDGE, FALADOR }\n',
     'core/game/node/entity/player/link/diary/AchievementDiary.java': r'''package core.game.node.entity.player.link.diary;
 import core.game.node.entity.player.Player;
