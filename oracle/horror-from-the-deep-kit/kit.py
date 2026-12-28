@@ -31,6 +31,39 @@ IN_COMBAT = (' public boolean inCombat(){Rec.emit("inCombat",oid);'
              'return Boolean.TRUE.equals(oracle.Oracle.worldValue("inCombat"));}\n')
 
 
+QUEST_COMPLETE = 'fun isQuestComplete(player: Player, quest: Quests): Boolean {\n'
+
+# GodBook (content/data/GodBook.java, compiled unchanged for JossikDialogue) calls members no case reaches: each is
+# added compile-only (throwing) to the stand-in, before its closing brace. GlobalData's god book members
+# (JossikDialogueFile) are recorded: getGodBook "godBook" answering what the run set, else the case's "godBook" (-1
+# when absent); setGodBook(int) "setGodBook"; hasCompletedGodBook "hasCompletedGodBook" with the ordinal, answering
+# the case's "godBooks" (ordinals completed).
+COMPILE_ONLY = {
+    'core/game/container/Container.java':
+        ' public boolean containsItems(Item... items){throw new IllegalStateException("Container.containsItems is not modelled");}\n'
+        ' public Item replace(Item item,int slot){throw new IllegalStateException("Container.replace is not modelled");}\n',
+    'core/game/node/item/Item.java':
+        ' public int getSlot(){throw new IllegalStateException("Item.getSlot is not modelled");}\n'
+        ' public int getCharge(){throw new IllegalStateException("Item.getCharge is not modelled");}\n',
+    'core/game/node/entity/player/link/GlobalData.java':
+        ' private Integer godBook;\n'
+        ' public int getGodBook(){Rec.emit("godBook",oid);if(godBook==null){Object v=oracle.Oracle.worldValue("godBook");godBook=v==null?-1:Rec.n(v);}return godBook;}\n'
+        ' public void setGodBook(int value){Rec.emit("setGodBook",oid,value);godBook=value;}\n'
+        ' public boolean hasCompletedGodBook(content.data.GodBook book){Rec.emit("hasCompletedGodBook",oid,book.ordinal());'
+        'Object v=oracle.Oracle.worldValue("godBooks");return v instanceof java.util.List&&((java.util.List<?>)v).stream().anyMatch(o->Rec.n(o)==book.ordinal());}\n'
+        ' public void setGodBook(content.data.GodBook book){throw new IllegalStateException("GlobalData.setGodBook(GodBook) is not modelled");}\n'
+        ' public boolean[] getGodPages(){throw new IllegalStateException("GlobalData.getGodPages is not modelled");}\n'
+        ' public void setGodPages(boolean[] pages){throw new IllegalStateException("GlobalData.setGodPages is not modelled");}\n',
+}
+
+
+def _before_last_brace(name, text):
+    at = text.rstrip().rfind('}')
+    if at < 0:
+        raise RuntimeError(f'the stand-in {name} changed: the Horror from the Deep patch no longer applies')
+    return text[:at] + COMPILE_ONLY[name] + text[at:]
+
+
 def _once(text, old, new):
     if text.count(old) != 1:
         raise RuntimeError('the quest kit Player changed: the Horror from the Deep patch no longer applies')
@@ -44,7 +77,8 @@ def _load(name, path):
     return module
 
 
-def load():
+def load(god_book=False):
+    """`god_book`: the build compiles GodBook.java (JossikDialogue): its patches below are applied."""
     kit = _load('content_kit_listener', ROOT / 'oracle/content-kit/listener.py')
     # The quest kit's overlay InterfaceManager already has open(Component) (recorded "openComponent"): the listener
     # kit's patch adding one is not applied (as death-plateau-interaction-listener).
@@ -55,6 +89,8 @@ def load():
 
     def patch(name, text):
         text = kit_patch(name, text)
+        if god_book and name in COMPILE_ONLY and COMPILE_ONLY[name] not in text:
+            text = _before_last_brace(name, text)
         if name == 'core/api/ContentAPI.kt':
             at = text.find('\nfun anyInEquipment(player: Player, vararg ids: Int): Boolean {\n')
             if at >= 0:
@@ -69,6 +105,19 @@ def load():
             super().__init__(unchanged, overlay)
             player = 'core/game/node/entity/player/Player.java'
             self.overlay[player] = _once(self.overlay[player], PLAYER_ANCHOR, PLAYER_ANCHOR + IN_COMBAT)
+            if god_book:
+                # GodBook.java static-imports ContentAPIKt.isQuestComplete: its original text moves from the overlay's
+                # ContentAPIContent.kt to its ContentAPI.kt (as the quest kit moves inInventory, getVarp and freeSlots).
+                content, api = 'core/api/ContentAPIContent.kt', 'core/api/ContentAPI.kt'
+                text = self.overlay[content]
+                at = text.find(QUEST_COMPLETE)
+                if at < 0 or text.count(QUEST_COMPLETE) != 1:
+                    raise RuntimeError(f'the stand-in {content} changed: the Horror from the Deep patch no longer applies')
+                end = text.index('\n}\n', at) + 3
+                self.overlay[content] = text[:at] + text[end:]
+                self.overlay[api] = self.overlay[api].rstrip('\n') + '\n\n' + text[at:end]
+                container = 'core/game/container/Container.java'
+                self.overlay[container] = _before_last_brace(container, self.overlay[container])
             own, deps = self.read_stand_ins(OWN)
             for name, text in own.items():
                 if name in self.overlay:

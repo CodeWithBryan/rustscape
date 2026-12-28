@@ -2856,3 +2856,36 @@ impl content::lighthouse::jossik_lighthouse_dialogue::Host for Model {
         self.emit(name, vec![json!(0)])
     }
 }
+
+/// Jossik's god books (the Horror from the Deep kit's GlobalData members; GodBook's own Item constants are named
+/// as the kit's Item stand-in names an Item: "Item <id>", recorded with ref -1; the player's oid is 0).
+impl content::lighthouse::jossik_dialogue::Host for Model {
+    fn jossik_god_book(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("godBook", vec![json!(0)])?;
+        let set = self.kit.get("godBook").and_then(J::as_i64);
+        Ok(set
+            .or_else(|| self.source["godBook"].as_i64())
+            .unwrap_or(-1) as i32)
+    }
+    fn jossik_set_god_book(&mut self, _: &NodeHandle, value: i32) -> Result<()> {
+        self.emit("setGodBook", vec![json!(0), json!(value)])?;
+        self.kit.insert("godBook".into(), json!(value));
+        Ok(())
+    }
+    fn jossik_completed_god_book(&mut self, _: &NodeHandle, ordinal: usize) -> Result<bool> {
+        self.emit("hasCompletedGodBook", vec![json!(0), json!(ordinal)])?;
+        Ok(self.source["godBooks"]
+            .as_array()
+            .is_some_and(|l| l.iter().any(|v| v.as_u64() == Some(ordinal as u64))))
+    }
+    fn jossik_book_name(
+        &mut self,
+        ordinal: usize,
+    ) -> Result<rs09_server::world::dialogue_dsl::Text> {
+        self.emit("itemName", vec![json!(-1)])?;
+        let id = content::lighthouse::jossik_dialogue::GOD_BOOKS[ordinal].book;
+        Ok(rs09_server::world::dialogue_dsl::text(&format!(
+            "Item {id}"
+        )))
+    }
+}

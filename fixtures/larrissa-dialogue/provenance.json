@@ -153,7 +153,7 @@
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/diary/AchievementDiaryManager.java": "e00632f6227eb8bfa15a3b5efaffdd5a7b22a8ccd7e27e9f39f34c1997357fea",
     "oracle/content-kit/stand-ins/core/game/node/item/Item.java": "9c80c8a8496b93472212e27f6199413de007a68829a660d0a15326c0120fb025",
     "oracle/dialogue-dsl/Adapters.kt": "824c25a62d5d0da1bc21b6eca444c6ec14f96b590fb7d1dd222bd3cec4e4b916",
-    "oracle/dialogue-dsl/Harness.java": "db2b913c1a3104ebb4c429a503e6e1c2135b69007cf369f47d03aeb382191cc3",
+    "oracle/dialogue-dsl/Harness.java": "b429cafe0e1a5cda9f30411544b3ecb59072902f58748e0e4ff8297ec18fea0a",
     "oracle/dialogue-dsl/Script.kt": "ed31cb7b8f730b485555c7b34d17c5c112fdfdcc555a5da52ddab3821c598056",
     "oracle/dialogue-dsl/Standins.java": "ae9d74dfd31172c6db2d7412e3358a52816ac0c0b7035dc0453006631a60eb1a",
     "oracle/dialogue-dsl/cases.py": "3fe648c1f6993d94ee8285f00ea63ca1291c7965703e686d3f12978abf53a76a",
