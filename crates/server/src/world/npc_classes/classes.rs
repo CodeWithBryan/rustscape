@@ -2,7 +2,8 @@
 //! NPC's class: `init` (ShopNPC, BankerNPC, DarkWizardNPC, InfernalMageNPC), `tick` (CowNPC,
 //! DuckNPC), `handleTickActions` (IdleAbstractNPC), `finalizeDeath`
 //! (RatNPC, HighwayManNPC, IceGiantNPC), `onAttack` (HighwayManNPC),
-//! `onImpact` (DarkWizardNPC), `getSwingHandler` (MonkNPC and its
+//! `onImpact` (DarkWizardNPC, VampireSlayerNPC), `checkImpact` and
+//! `isAttackable` (VampireSlayerNPC), `getSwingHandler` (MonkNPC and its
 //! `CombatAction`) and `getWalkRadius` (ShopNPC). An NPC without one of
 //! these classes runs the NPC member.
 use super::{Class, CombatStyle, Diary, Error, Host, Kind, Result, Spell, Value, banker, idle};
@@ -15,6 +16,23 @@ pub const WITCHS_POTION: &str = "WITCHS_POTION";
 pub const PRIEST_IN_PERIL: &str = "PRIEST_IN_PERIL";
 /// MonkOfZamorakNPC's `GOLDEN_KEY` (`new Item(2944, 1)`).
 pub const GOLDEN_KEY: i32 = 2944;
+/// `Quests.VAMPIRE_SLAYER`.
+pub const VAMPIRE_SLAYER: &str = "VAMPIRE_SLAYER";
+/// VampireSlayerNPC's `STAKE`, `HAMMER` and `GARLIC`.
+pub const STAKE: i32 = 1549;
+pub const HAMMER: i32 = 2347;
+pub const GARLIC: i32 = 1550;
+/// VampireSlayerNPC's `CANDLE_LOCATION`.
+pub const CANDLES: [[i32; 3]; 4] = [
+    [3076, 9772, 0],
+    [3079, 9772, 0],
+    [3075, 9778, 0],
+    [3080, 9778, 0],
+];
+/// VampireSlayerNPC's `FORCE_CHAT`.
+pub const FORCE_CHAT: [&str; 4] = ["Eeek!", "Oooch!", "Gah!", "Ow!"];
+/// `Skills.HITPOINTS`.
+const HITPOINTS: i32 = 3;
 /// `DarkWizardNPC.SPELLS`, by the position of the NPC's id in `ID`.
 pub const DARK_WIZARD_SPELLS: [[i32; 2]; 2] = [[6, 7], [4, 2]];
 
@@ -40,6 +58,12 @@ pub fn init<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
             let spell = combat_spell(h.modern_spell(INFERNAL_MAGE_SPELL)?)?;
             h.set_autocast_spell(npc, spell)
         }
+        Some(Class::VampireSlayer) => {
+            h.base_init(npc)?;
+            h.set_lifepoints(npc, 40)?;
+            h.set_static_level(npc, HITPOINTS, 40)?;
+            h.set_level(npc, HITPOINTS, 40)
+        }
         _ => h.base_init(npc),
     }
 }
@@ -60,8 +84,64 @@ pub fn tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
             }
             h.base_tick(npc)
         }
+        Some(Class::VampireSlayer) => vampire_tick(h, npc),
         _ => h.base_tick(npc),
     }
+}
+
+/// VampireSlayerNPC's `tick()`.
+fn vampire_tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
+    if let Some(p) = h.player_attribute(npc, "player")? {
+        let at = h.location(&p)?.ok_or(Error::Null)?;
+        let here = h.location(npc)?.ok_or(Error::Null)?;
+        if distance(at, here) >= 16.0 {
+            h.clear(npc)?;
+            return Ok(());
+        }
+        if !h.is_attacking(npc)? {
+            h.combat_attack(npc, Some(&p))?;
+        }
+        if h.is_attacking(&p)?
+            && h.combat_victim(&p)?
+                .is_some_and(|victim| h.same(&victim, npc))
+        {
+            if CANDLES.contains(&at) {
+                let pick = h.random(FORCE_CHAT.len() as i32)?;
+                let text = usize::try_from(pick)
+                    .ok()
+                    .and_then(|i| FORCE_CHAT.get(i))
+                    .ok_or(Error::Index)?;
+                h.send_chat(&p, text)?;
+                h.packet_message(&p, "The candles burn your feet!")?;
+            }
+            if !holds_stake_and_hammer(h, &p)? {
+                h.heal(npc, 10)?;
+            }
+            if h.random(7)? == 2 {
+                let bound = if h.inventory_contains(&p, GARLIC, 1)? {
+                    2
+                } else {
+                    12
+                };
+                let amount = h.random_between(1, bound)?;
+                h.heal(npc, amount)?;
+            }
+        }
+    }
+    h.base_tick(npc)
+}
+
+/// `p.getInventory().containsItem(HAMMER) && p.getInventory().containsItem(STAKE)`.
+fn holds_stake_and_hammer<H: Host + ?Sized>(h: &mut H, p: &H::Npc) -> Result<bool> {
+    Ok(h.inventory_contains(p, HAMMER, 1)? && h.inventory_contains(p, STAKE, 1)?)
+}
+
+/// `Location.getDistance(a, b)`: Euclidean over the x and y differences
+/// (Int arithmetic), the plane ignored.
+pub fn distance(a: [i32; 3], b: [i32; 3]) -> f64 {
+    let dx = a[0].wrapping_sub(b[0]);
+    let dy = a[1].wrapping_sub(b[1]);
+    f64::from(dx.wrapping_mul(dx).wrapping_add(dy.wrapping_mul(dy))).sqrt()
 }
 
 /// `handleTickActions()`.
@@ -118,6 +198,29 @@ pub fn finalize_death<H: Host + ?Sized>(
                 h.ground_item(GOLDEN_KEY, 1, location, p)?;
             }
             Ok(())
+        }
+        Some(Class::VampireSlayer) => {
+            h.set_respawn(npc, false)?;
+            h.base_finalize_death(npc, killer)?;
+            let Some(p) = player(h) else {
+                return Ok(());
+            };
+            let quest = h.get_quest(p, VAMPIRE_SLAYER)?;
+            if h.inventory_contains(p, HAMMER, 1)? && h.inventory_remove(p, STAKE, 1)? {
+                if !quest {
+                    return Err(Error::Null);
+                }
+                if h.quest_stage(p, VAMPIRE_SLAYER)? == 30 {
+                    h.quest_finish(p, VAMPIRE_SLAYER)?;
+                    h.packet_message(p, "You hammer the stake into the vampire's chest!")?;
+                }
+            } else {
+                h.packet_message(
+                    p,
+                    "The vampire returns to his coffin. Next time use a stake and hammer.",
+                )?;
+            }
+            h.set_respawn(npc, false)
         }
         Some(Class::HighwayMan) => {
             h.base_finalize_death(npc, killer)?;
@@ -225,7 +328,68 @@ pub fn on_impact<H: Host + ?Sized>(h: &mut H, npc: &H::Npc, entity: Option<&H::N
             }
             Ok(())
         }
+        Some(Class::VampireSlayer) => {
+            if let Some(p) = entity.filter(|e| h.kind(e) == Kind::Player)
+                && !holds_stake_and_hammer(h, p)?
+            {
+                h.heal(npc, 10)?;
+            }
+            h.base_on_impact(npc, entity)
+        }
         _ => h.base_on_impact(npc, entity),
+    }
+}
+
+/// `checkImpact(state)` where the class overrides it: the state's
+/// `[estimatedHit, secondaryHit]` after it, or `None` for a class that keeps
+/// the NPC member. VampireSlayerNPC zeroes the hits a player lands without
+/// both the stake and the hammer.
+pub fn check_impact<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Npc,
+    attacker: Option<&H::Npc>,
+    hits: [i32; 2],
+) -> Result<Option<[i32; 2]>> {
+    match h.class(npc) {
+        Some(Class::VampireSlayer) => {
+            let mut hits = hits;
+            if let Some(p) = attacker.filter(|a| h.kind(a) == Kind::Player)
+                && !holds_stake_and_hammer(h, p)?
+            {
+                for hit in &mut hits {
+                    if *hit > -1 {
+                        *hit = 0;
+                    }
+                }
+            }
+            Ok(Some(hits))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `isAttackable(entity, style, message)` where the class overrides it, or
+/// `None` for a class that keeps the NPC member. VampireSlayerNPC: only by
+/// the player stored as its `player` attribute.
+pub fn is_attackable<H: Host + ?Sized>(
+    h: &mut H,
+    npc: &H::Npc,
+    entity: Option<&H::Npc>,
+) -> Result<Option<bool>> {
+    match h.class(npc) {
+        Some(Class::VampireSlayer) => {
+            // `(Player) entity` first.
+            if entity.is_some_and(|e| h.kind(e) != Kind::Player) {
+                return Err(Error::Cast);
+            }
+            let owner = h.player_attribute(npc, "player")?;
+            Ok(Some(match (owner, entity) {
+                (None, _) => false,
+                (Some(owner), Some(e)) => h.same(&owner, e),
+                (Some(_), None) => false,
+            }))
+        }
+        _ => Ok(None),
     }
 }
 

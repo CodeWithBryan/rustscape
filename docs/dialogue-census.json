@@ -44,9 +44,11 @@
   "content.region.asgarnia.dialogue.OracleDialogue": "kit: content::asgarnia::oracle_dialogue",
   "content.region.asgarnia.dialogue.TannerDialogue": "kit: content::asgarnia::tanner_dialogue",
   "content.region.asgarnia.dwarfmine.dialogue.MiningSkillCapeDwarfDialogue": "kit: content::dwarfmine::mining_skill_cape_dwarf_dialogue",
+  "content.region.asgarnia.falador.dialogue.DoricDialogue": "kit: content::falador::doric_dialogue",
   "content.region.asgarnia.falador.dialogue.MiningGuildDwarf": "kit: content::falador::mining_guild_dwarf",
   "content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GDiplomacyCutscene$GoblinGeneralDialogue": "kit: content::goblinvillage::goblin_general_dialogue",
   "content.region.asgarnia.portsarim.dialogue.KlarenseDialogue": "kit: content::portsarim::klarense_dialogue",
+  "content.region.asgarnia.rimmington.dialogue.HettyDialogue": "kit: content::rimmington::hetty_dialogue",
   "content.region.asgarnia.taverley.dialogue.KaqemeexDialogue": "kit: content::taverley::kaqemeex_dialogue",
   "content.region.asgarnia.taverley.dialogue.PikkupstixDialogue": "kit: content::taverley::pikkupstix_dialogue",
   "content.region.asgarnia.taverley.dialogue.SanfewDialogue": "kit: content::taverley::sanfew_dialogue",
@@ -115,6 +117,8 @@
   "content.region.misthalin.dorgeshuun.quest.thelosttribe.KazgarDialogue": "kit: content::dorgeshuun::kazgar_dialogue",
   "content.region.misthalin.draynor.dialogue.JoeGuardDialogue": "kit: content::draynor::joe_guard_dialogue",
   "content.region.misthalin.draynor.dialogue.LeelaDialogue": "kit: content::draynor::leela_dialogue",
+  "content.region.misthalin.draynor.dialogue.MissSchismDialogue": "kit: content::draynor::miss_schism_dialogue",
+  "content.region.misthalin.draynor.dialogue.MorganDialogue": "kit: content::draynor::morgan_dialogue",
   "content.region.misthalin.lumbridge.dialogue.BarfyBill": "kit: content::lumbridge::barfy_bill",
   "content.region.misthalin.lumbridge.dialogue.CandleSellerDialogue": "kit: content::lumbridge::candle_seller_dialogue",
   "content.region.misthalin.lumbridge.dialogue.CookingTutorDialogue": "kit: content::lumbridge::cooking_tutor_dialogue",
@@ -122,6 +126,7 @@
   "content.region.misthalin.lumbridge.dialogue.DonieDialogue": "kit: content::lumbridge::donie_dialogue",
   "content.region.misthalin.lumbridge.dialogue.DukeHoracioDialogue": "kit: content::lumbridge::duke_horacio_dialogue",
   "content.region.misthalin.lumbridge.dialogue.FishingTutorDialogue": "kit: content::lumbridge::fishing_tutor_dialogue",
+  "content.region.misthalin.lumbridge.dialogue.FredTheFarmerDialogue": "kit: content::lumbridge::fred_the_farmer_dialogue",
   "content.region.misthalin.lumbridge.dialogue.GeeDialogue": "kit: content::lumbridge::gee_dialogue",
   "content.region.misthalin.lumbridge.dialogue.HarlanDialogue": "kit: content::lumbridge::harlan_dialogue",
   "content.region.misthalin.lumbridge.dialogue.LumbridgeGuideDialogue": "kit: content::lumbridge::lumbridge_guide_dialogue",
@@ -145,6 +150,7 @@
   "content.region.misthalin.quest.priestinperil.DrezelDialogue": "kit: content::misthalin::drezel_dialogue",
   "content.region.misthalin.quest.priestinperil.DrezelMonumentDialogue": "kit: content::misthalin::drezel_monument_dialogue",
   "content.region.misthalin.varrock.dialogue.AsyffDialogue": "kit: content::varrock::asyff_dialogue",
+  "content.region.misthalin.varrock.dialogue.DrHarlowDialogue": "kit: content::varrock::dr_harlow_dialogue",
   "content.region.misthalin.varrock.dialogue.GertrudeDialogue": "kit: content::varrock::gertrude_dialogue",
   "content.region.misthalin.varrock.dialogue.GertrudesCatDialogue": "kit: content::varrock::gertrudes_cat_dialogue",
   "content.region.misthalin.varrock.dialogue.GrandExchangeClerk": "kit: content::varrock::grand_exchange_clerk",
@@ -168,16 +174,16 @@
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1057,
+  "not_ported": 1048,
   "status": {
    "other": 269,
    "plain": 402,
-   "quest": 386
+   "quest": 377
   },
   "reach": {
-   "kit": 628,
+   "kit": 622,
    "kit (args)": 52,
-   "kit (from a plugin)": 120,
+   "kit (from a plugin)": 117,
    "kit (key)": 47,
    "listener-layer": 70,
    "other-opener": 140
@@ -192,10 +198,10 @@
   {
    "group": "quests",
    "batch": "Quests",
-   "alone": 166,
+   "alone": 160,
    "with_quests": 0,
-   "partly": 220,
-   "total": 386,
+   "partly": 217,
+   "total": 377,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
@@ -238,9 +244,9 @@
    "group": "dialogue-api",
    "batch": "Everyday verbs",
    "alone": 7,
-   "with_quests": 13,
-   "partly": 65,
-   "total": 72,
+   "with_quests": 11,
+   "partly": 63,
+   "total": 70,
    "note": "ContentAPI dialogue helpers (sendItemDialogue, sendNPCDialogue, openDialogue, ...)"
   },
   {
@@ -248,8 +254,8 @@
    "batch": "NPCs and the world",
    "alone": 7,
    "with_quests": 7,
-   "partly": 44,
-   "total": 51,
+   "partly": 43,
+   "total": 50,
    "note": "the talking NPC's own state: animate, face, attack, transform, clear, walk"
   },
   {
@@ -401,8 +407,8 @@
    "batch": "NPCs and the world",
    "alone": 1,
    "with_quests": 7,
-   "partly": 23,
-   "total": 24,
+   "partly": 22,
+   "total": 23,
    "note": "ground items (GroundItemManager)"
   },
   {
@@ -899,10 +905,10 @@
     "quests"
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
-   "alone": 166,
-   "unlocked_in_order": 166,
-   "cumulative": 166,
-   "touches": 386
+   "alone": 160,
+   "unlocked_in_order": 160,
+   "cumulative": 160,
+   "touches": 377
   },
   {
    "batch": "Everyday verbs",
@@ -930,9 +936,9 @@
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
    "alone": 53,
-   "unlocked_in_order": 116,
-   "cumulative": 282,
-   "touches": 309
+   "unlocked_in_order": 114,
+   "cumulative": 274,
+   "touches": 307
   },
   {
    "batch": "NPCs and the world",
@@ -946,9 +952,9 @@
    ],
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 16,
-   "unlocked_in_order": 93,
-   "cumulative": 375,
-   "touches": 172
+   "unlocked_in_order": 92,
+   "cumulative": 366,
+   "touches": 171
   },
   {
    "batch": "Case by case",
@@ -956,7 +962,7 @@
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
    "unlocked_in_order": 69,
-   "cumulative": 444,
+   "cumulative": 435,
    "touches": 120
   },
   {
@@ -967,7 +973,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 11,
    "unlocked_in_order": 57,
-   "cumulative": 501,
+   "cumulative": 492,
    "touches": 68
   },
   {
@@ -982,7 +988,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
    "unlocked_in_order": 51,
-   "cumulative": 552,
+   "cumulative": 543,
    "touches": 59
   },
   {
@@ -994,7 +1000,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 7,
    "unlocked_in_order": 45,
-   "cumulative": 597,
+   "cumulative": 588,
    "touches": 46
   },
   {
@@ -1008,7 +1014,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 22,
    "unlocked_in_order": 35,
-   "cumulative": 632,
+   "cumulative": 623,
    "touches": 37
   },
   {
@@ -1024,7 +1030,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 7,
    "unlocked_in_order": 23,
-   "cumulative": 655,
+   "cumulative": 646,
    "touches": 23
   }
  ],
@@ -1855,7 +1861,7 @@
    "spread": [
     {
      "file": "crates/server/src/world/content/rimmington/mod.rs",
-     "new_area": true
+     "new_area": false
     }
    ],
    "files": [
@@ -20539,7 +20545,7 @@
     "DORICS_QUEST"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::falador::doric_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -22042,7 +22048,7 @@
     "DORICS_QUEST"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with DoricDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -24651,7 +24657,7 @@
     "WITCHS_POTION"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::rimmington::hetty_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -24786,7 +24792,7 @@
     "WITCHS_POTION"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with HettyDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -63044,7 +63050,7 @@
     "VAMPIRE_SLAYER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::draynor::miss_schism_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -63093,7 +63099,7 @@
     "VAMPIRE_SLAYER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::draynor::morgan_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -64918,7 +64924,7 @@
     "SHEEP_SHEARER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::lumbridge::fred_the_farmer_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -66383,7 +66389,7 @@
     "SHEEP_SHEARER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with FredTheFarmerDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -67769,7 +67775,7 @@
     "VAMPIRE_SLAYER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::varrock::dr_harlow_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -84232,7 +84238,7 @@
     "content.region.asgarnia.falador.quest.doricsquest.DoricDoricsQuestDialogue"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 285,
@@ -84636,7 +84642,7 @@
     "content.region.asgarnia.rimmington.quest.witchpotion.HettyWitchsPotionDialogue"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 308,
@@ -93370,7 +93376,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 756,
@@ -93395,7 +93401,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 758,
@@ -93423,7 +93429,7 @@
     "content.region.misthalin.lumbridge.quest.sheepshearer.SSFredTheFarmerDialogue"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 761,
@@ -119918,7 +119924,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 2652,

@@ -27,6 +27,16 @@ def deathplateau(when='before'):
     return dict(kind='deathplateau', quest='DEATH_PLATEAU', when=when)
 def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
+def sheep(when='before'):
+    return dict(kind='sheep', quest='SHEEP_SHEARER', when=when)
+def witch(when='before'):
+    return dict(kind='witch', quest='WITCHS_POTION', when=when)
+def doric(when='before'):
+    return dict(kind='doric', quest='DORICS_QUEST', when=when)
+def vampire(when='before'):
+    return dict(kind='vampire', quest='VAMPIRE_SLAYER', when=when)
+def pirate(when='before'):
+    return dict(kind='pirate', quest='PIRATES_TREASURE', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -91,6 +101,7 @@ def case(quests, ops, players=None, online=None):
 
 DORIC = quest('DORICS_QUEST', 17, 16, 1, [31, 0, 1, 100])
 SHEEP = quest('SHEEP_SHEARER', 28, 27, 1, [179, 0, 20, 21])
+VAMPIRE = quest('VAMPIRE_SLAYER', 30, 29, 3, [178, 0, 1, 3])
 GHOST = quest('THE_RESTLESS_GHOST', 25, 24, 1, [107, 0, 4, 5])
 TEARS = quest('TEARS_OF_GUTHIX', 120, 119, 1, [449, 451, 0, 1, 2])
 RUNE = quest('RUNE_MYSTERIES', 27, 26, 1, [63, 0, 1, 6])
@@ -103,7 +114,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'model', 'angle']
+                 'hook', 'unhook', 'in_equipment', 'inventory_amount', 'model', 'angle']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -707,6 +718,137 @@ def gertrude_cases():
                [player(stages=[(G, 40)])]), None
 
 
+
+def sheep_cases():
+    # SheepShearer (the unchanged class): the journal draws from the stage argument (0; 10 and 90 the wool still to
+    # collect: 20 less the saved count less the balls held, capped at what is still required; 100), and the finish
+    # (the shears' model, the reward lines, the Crafting experience, the 60 coins added or dropped, the two saved
+    # attributes removed).
+    S = 28
+    SS = 'SHEEP_SHEARER'
+    D = '/save:sheep-shearer:num-balls-of-wool-delivered'
+    P = '/save:sheep-shearer:is-penguin-sheep-sheared'
+    j = lambda stage: op('draw_journal', quest=SS, stage=stage)
+    for stage, sweep in [(0, 0), (100, 0), (5, None), (99, None), (101, None)]:
+        yield case([sheep(), DORIC], [j(stage)], [player(stages=[(S, stage)])]), sweep
+    for stage, delivered, balls, sweep in [(10, None, None, 0), (10, 0, 20, 0), (10, 5, 3, 0), (10, 5, 15, None), (10, 5, 40, None),
+                                           (10, 19, 1, None), (10, 20, 0, None), (90, 20, 0, 0), (90, 12, 2, None), (10, 25, 0, None),
+                                           (10, -3, 30, None)]:
+        attributes = {D: delivered} if delivered is not None else None
+        inventory = {1759: balls} if balls else None
+        yield case([sheep(), DORIC], [j(stage)], [player(stages=[(S, stage)], attributes=attributes, inventory=inventory)]), sweep
+    yield case([sheep(), DORIC], [j(100)], [player(stages=[(S, 10)], attributes={D: 3})]), None
+    for room, sweep in [(None, 0), (False, 0)]:
+        p = player(stages=[(S, 90)], points=2, room=room, attributes={D: 20, P: True})
+        yield case([sheep(), DORIC], [op('finish', quest=SS), op('close_reward'), j(100)], [p]), sweep
+    yield case([sheep(), DORIC], [op('finish', quest=SS), op('finish', quest=SS)], [player(stages=[(S, 90)])]), None
+    yield case([sheep(), DORIC], [op('start', quest=SS), j(10), op('set_stage', quest=SS, stage=90), op('get_config', quest=SS, stage=10),
+                                  op('get_config', quest=SS, stage=90), op('get_config', quest=SS, stage=100), op('to_string', quest=SS)]), 0
+    yield case([sheep(when='scan'), DORIC], [op('get_quest', quest=SS), j(10)]), None
+    yield case([sheep(), DORIC], [op('has_requirements', quest=SS), op('is_started', quest=SS)], [player(stages=[(S, 10)])]), None
+
+def witch_cases():
+    # WitchsPotion (the unchanged class): the journal draws from the stage argument (0; 1 to 39 each ingredient held
+    # or needed, from inInventory; 40 to 99; 100; any other nothing more), and the finish (ContentAPI
+    # sendItemZoomOnInterface's eye of newt at its default zoom, the reward lines, the Magic experience).
+    W = 31
+    WP = 'WITCHS_POTION'
+    j = lambda stage: op('draw_journal', quest=WP, stage=stage)
+    for stage, sweep in [(0, 0), (40, 0), (99, None), (100, 0), (101, None), (-1, None)]:
+        yield case([witch(), DORIC], [j(stage)], [player(stages=[(W, stage)])]), sweep
+    for stage, held, sweep in [(20, (), 0), (20, (1957, 300, 2146, 221), 0), (1, (1957,), None), (39, (300, 221), None),
+                               (20, (2146,), None), (10, (221, 1957, 2146), None)]:
+        inventory = {i: 1 for i in held} or None
+        yield case([witch(), DORIC], [j(stage)], [player(stages=[(W, stage)], inventory=inventory)]), sweep
+    yield case([witch(), DORIC], [j(100)], [player(stages=[(W, 20)], inventory={1957: 1})]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(W, 40)], points=3, room=room)
+        yield case([witch(), DORIC], [op('finish', quest=WP), op('close_reward'), j(100)], [p]), sweep
+    yield case([witch(), DORIC], [op('finish', quest=WP), op('finish', quest=WP)], [player(stages=[(W, 40)])]), None
+    yield case([witch(), DORIC], [op('start', quest=WP), j(10), op('set_stage', quest=WP, stage=20), op('set_stage', quest=WP, stage=40),
+                                  op('get_config', quest=WP, stage=10), op('get_config', quest=WP, stage=40),
+                                  op('get_config', quest=WP, stage=100), op('to_string', quest=WP)]), 0
+    yield case([witch(when='scan'), DORIC], [op('get_quest', quest=WP), j(20)]), None
+    yield case([witch(), DORIC], [op('has_requirements', quest=WP), op('is_started', quest=WP)], [player(stages=[(W, 20)])]), None
+
+def doric_cases():
+    # DoricsQuest (the unchanged class): the journal draws from the stage argument (0; 1 to 99 each material crossed
+    # when held, from inInventory with its amount; 100; any other nothing more), and the finish (ContentAPI
+    # sendItemZoomOnInterface's steel pickaxe, the four reward lines, the Mining experience, the 180 coins added or
+    # dropped, doric-angy-count removed). SHEEP is the second registered quest (DORIC's place in the other groups).
+    D = 17
+    DQ = 'DORICS_QUEST'
+    j = lambda stage: op('draw_journal', quest=DQ, stage=stage)
+    for stage, sweep in [(0, 0), (100, 0), (101, None), (-1, None)]:
+        yield case([doric(), SHEEP], [j(stage)], [player(stages=[(D, stage)])]), sweep
+    for stage, held, sweep in [(10, {}, 0), (10, {434: 6, 436: 4, 440: 2}, 0), (1, {434: 5, 436: 4, 440: 1}, None),
+                               (99, {434: 7, 440: 3}, None), (50, {436: 4}, None), (10, {434: 6}, None)]:
+        yield case([doric(), SHEEP], [j(stage)], [player(stages=[(D, stage)], inventory=held or None)]), sweep
+    yield case([doric(), SHEEP], [j(100)], [player(stages=[(D, 10)], inventory={434: 6})]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(D, 10)], points=4, room=room, attributes={'doric-angy-count': 3, 'pre-dq:doric-angy-count': 2})
+        yield case([doric(), SHEEP], [op('finish', quest=DQ), op('close_reward'), j(100)], [p]), sweep
+    yield case([doric(), SHEEP], [op('finish', quest=DQ), op('finish', quest=DQ)], [player(stages=[(D, 10)])]), None
+    yield case([doric(), SHEEP], [op('start', quest=DQ), j(10), op('set_stage', quest=DQ, stage=50),
+                                  op('get_config', quest=DQ, stage=10), op('get_config', quest=DQ, stage=100),
+                                  op('to_string', quest=DQ)]), 0
+    yield case([doric(when='scan'), SHEEP], [op('get_quest', quest=DQ), j(10)]), None
+    yield case([doric(), SHEEP], [op('has_requirements', quest=DQ), op('is_started', quest=DQ)], [player(stages=[(D, 10)])]), None
+
+def vampire_cases():
+    # VampireSlayer (the unchanged class): the journal draws its lines from getStage(player), not the argument (0, 10,
+    # 20, 30 and 100 exactly; any other nothing more), and the finish (the Attack experience through
+    # getSkills().addExperience, the two reward lines and the stake's model through PacketDispatch). DORIC is the
+    # second registered quest.
+    V = 30
+    VS = 'VAMPIRE_SLAYER'
+    j = lambda stage: op('draw_journal', quest=VS, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (1, None), (29, None), (99, None), (101, None), (-1, None)]:
+        yield case([vampire(), DORIC], [j(stage)], [player(stages=[(V, stage)])]), sweep
+    # The argument and the saved stage disagree: the lines follow the save.
+    yield case([vampire(), DORIC], [j(100)], [player(stages=[(V, 10)])]), None
+    yield case([vampire(), DORIC], [j(0)], [player(stages=[(V, 30)])]), None
+    yield case([vampire(), DORIC], [j(30)], [player()]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(V, 30)], points=4, room=room)
+        yield case([vampire(), DORIC], [op('finish', quest=VS), op('close_reward'), j(100)], [p]), sweep
+    yield case([vampire(), DORIC], [op('finish', quest=VS), op('finish', quest=VS)], [player(stages=[(V, 30)])]), None
+    yield case([vampire(), DORIC], [op('start', quest=VS), j(10), op('set_stage', quest=VS, stage=20), j(20),
+                                    op('set_stage', quest=VS, stage=30), op('get_config', quest=VS, stage=10),
+                                    op('get_config', quest=VS, stage=100), op('to_string', quest=VS)]), 0
+    yield case([vampire(when='scan'), DORIC], [op('get_quest', quest=VS), j(10)]), None
+    yield case([vampire(), DORIC], [op('has_requirements', quest=VS), op('is_started', quest=VS)], [player(stages=[(V, 20)])]), None
+
+def pirate_cases():
+    # PiratesTreasure (the unchanged class): newInstance defines PiratesTreasurePlugin (a compile-only stand-in,
+    # recorded by definePlugin); the journal by the argument stage: 10 with and without the rum, 20 by pirate-read
+    # (with the note held, banked or lost), the note held, the key held or lost; 0 and 100; any other stage only the
+    # base body. The finish: the reward lines, the casket's model, both attributes removed, the casket added or
+    # dropped without room. VAMPIRE is the second registered quest.
+    P = 23
+    PT = 'PIRATES_TREASURE'
+    RUM, KEY, NOTE = 431, 432, 433
+    j = lambda stage: op('draw_journal', quest=PT, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (100, 0), (1, None), (30, None), (-1, None)]:
+        yield case([pirate(), VAMPIRE], [j(stage)], [player(stages=[(P, stage)])]), sweep
+    yield case([pirate(), VAMPIRE], [j(10)], [player(stages=[(P, 10)], inventory={RUM: 1})]), 0
+    read = {'pirate-read': True}
+    for name, kw, sweep in [('lost', {}, 0), ('held', {'inventory': {NOTE: 1}}, 0), ('banked', {'bank': {NOTE: 1}}, None)]:
+        yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], attributes=read, **kw)]), sweep
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={NOTE: 1})]), 0
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={KEY: 1})]), 0
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 20)], inventory={KEY: 1, NOTE: 1})]), None
+    yield case([pirate(), VAMPIRE], [j(20)], [player(stages=[(P, 10)])]), None
+    attrs = {'pirate-read': True, 'gardener-attack': True}
+    for room, sweep in [(None, 0), (False, 0)]:
+        p = player(stages=[(P, 20)], points=4, room=room, attributes=attrs)
+        yield case([pirate(), VAMPIRE], [op('finish', quest=PT), op('close_reward'), j(100)], [p]), sweep
+    yield case([pirate(), VAMPIRE], [op('finish', quest=PT), op('finish', quest=PT)], [player(stages=[(P, 20)])]), None
+    yield case([pirate(), VAMPIRE], [op('start', quest=PT), j(10), op('set_stage', quest=PT, stage=20), j(20),
+                                     op('get_config', quest=PT, stage=10), op('get_config', quest=PT, stage=100),
+                                     op('to_string', quest=PT)]), 0
+    yield case([pirate(when='scan'), VAMPIRE], [op('get_quest', quest=PT), j(10)]), 0
+    yield case([pirate(), VAMPIRE], [op('has_requirements', quest=PT), op('is_started', quest=PT)], [player(stages=[(P, 20)])]), None
 def digsite_cases():
     # TheDigSite (the unchanged class): the journal before it starts (the three levels met, unmet and at the edge),
     # at every stage (its blocks read the repository's stage, not the argument), the students' errands at stages 3, 4
@@ -752,5 +894,5 @@ def digsite_cases():
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases]:
+                  desert_cases, digsite_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
         yield from group()

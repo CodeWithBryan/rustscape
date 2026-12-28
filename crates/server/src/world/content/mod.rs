@@ -67,6 +67,7 @@ pub mod pollniv;
 pub mod portsarim;
 pub mod probe;
 pub mod rellekka;
+pub mod rimmington;
 pub mod seers;
 pub mod shilo;
 pub mod sophanem;
@@ -522,6 +523,7 @@ pub fn live_listeners() -> impl Iterator<Item = &'static str> {
 pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     lumbridge::game_instructor::CLASS,
     misthalin::priest_in_peril_option_plugin::CLASS,
+    draynor::vampire_slayer_plugin::CLASS,
 ];
 
 /// A ported NPC option handler plugin (an OptionHandler whose
@@ -546,6 +548,11 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: misthalin::priest_in_peril_option_plugin::SIMPLE_NAME,
             new_instance: misthalin::priest_in_peril_option_plugin::new_instance::<H>,
             handle: misthalin::priest_in_peril_option_plugin::handle_npc::<H>,
+        }),
+        draynor::vampire_slayer_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
+            new_instance: draynor::vampire_slayer_plugin::new_instance::<H>,
+            handle: draynor::vampire_slayer_plugin::handle_npc::<H>,
         }),
         _ => None,
     }
@@ -576,6 +583,10 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
         misthalin::priest_in_peril_option_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: misthalin::priest_in_peril_option_plugin::SIMPLE_NAME,
             handle: misthalin::priest_in_peril_option_plugin::handle_scenery::<H>,
+        }),
+        draynor::vampire_slayer_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::vampire_slayer_plugin::SIMPLE_NAME,
+            handle: draynor::vampire_slayer_plugin::handle_scenery::<H>,
         }),
         _ => None,
     }

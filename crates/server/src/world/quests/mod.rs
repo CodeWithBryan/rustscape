@@ -515,6 +515,8 @@ pub trait Host {
     fn attribute_string(&mut self, player: Player, key: &str, default: &str) -> Result<String>;
     /// `player.removeAttribute(key)`.
     fn remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.getAttributes().containsKey(key)` (PiratesTreasure's journal).
+    fn attribute_present(&mut self, player: Player, key: &str) -> Result<bool>;
     /// `player.getInventory().contains(id, amount)`.
     fn inventory_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getPacketDispatch().sendItemZoomOnInterface(item, zoom,
@@ -532,6 +534,9 @@ pub trait Host {
     /// `inInventory(player, id, amount)` (ContentAPI), whose body is
     /// `player.inventory.contains(id, amount)`.
     fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `amountInInventory(player, id)` (ContentAPI), whose body is
+    /// `player.inventory.getAmount(id)` (SheepShearer's journal).
+    fn api_amount_in_inventory(&mut self, player: Player, id: i32) -> Result<i32>;
     /// `getVarp(player, id)` (ContentAPI): the player's varp, 0 when unset.
     fn get_varp(&mut self, player: Player, id: i32) -> Result<i32>;
     /// `player.getSkills().getLevel(skill)`: the dynamic level.

@@ -1,0 +1,200 @@
+# Sheep Shearer (docs/sheep-shearer.md) in the live world, every stage with real actions: a
+# character with shears and 18 balls of wool asks Fred the Farmer for a quest (FredTheFarmerDialogue
+# opens SSFredTheFarmerDialogue: startQuest, stage 10), reads the journal (the balls still to
+# collect), shears two of Fred's sheep (SheepBehavior's "shear": a draw of one in four lets the sheep
+# get away, and the option is made again), spins the wool into balls on Lumbridge Castle's spinning
+# wheel, and gives Fred all twenty (SheepShearer.deliverBallsOfWool: stage 90, then finishQuest:
+# stage 100, the 60 coins).
+quest = "SHEEP_SHEARER"
+npc = 758
+at = [3190, 3272, 0]
+character = "sheepshear"
+inventory = [[0, 1735, 1], [1, 1759, 1], [2, 1759, 1], [3, 1759, 1], [4, 1759, 1], [5, 1759, 1],
+    [6, 1759, 1], [7, 1759, 1], [8, 1759, 1], [9, 1759, 1], [10, 1759, 1], [11, 1759, 1],
+    [12, 1759, 1], [13, 1759, 1], [14, 1759, 1], [15, 1759, 1], [16, 1759, 1], [17, 1759, 1],
+    [18, 1759, 1]]
+holds = [[1735, 1], [995, 60]]
+
+[[step]]
+journal = ["I can start this quest by speaking to"]
+
+[[step]]
+press = "talk"
+expect = "What are you doing on my land? You're not the one"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'm looking for a quest."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm looking for a quest."
+expect = "I'm looking for a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You're after a quest, you say?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "My sheep are getting mighty woolly."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes, that's it. Bring me 20 balls of wool."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What do you mean, The Thing?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes okay. I can do that."
+expect = "Yes okay. I can do that."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good! Now one more thing,"
+chatbox = 242
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "next"
+expect = "Err. No, I don't know actually."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "And you know how to spin wool into balls?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't know how to spin wool, sorry."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'm something of an expert actually!"
+expect = "I'm something of an expert actually!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well you can stop grinning and get to work then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm not paying you by the hour!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I need to collect 2 more"]
+
+[[step]]
+close = true
+
+# Fred's field, east of his house: two sheep sheared.
+[[step]]
+goto = [3202, 3266, 0]
+npc = 43
+
+[[step]]
+npcop = 1
+message = "You get some wool."
+
+[[step]]
+npcop = 1
+message = "You get some wool."
+
+# Lumbridge Castle's spinning wheel (36970, first floor): Make All of the ball of wool (button 19,
+# opcode 124), one every four ticks.
+[[step]]
+goto = [3209, 3213, 1]
+
+[[step]]
+scenery = [36970, 3209, 3212, 1]
+reach = [3209, 3213, 1]
+
+[[step]]
+pause = 3
+
+[[step]]
+button = [459, 19, 124]
+holds = [[1735, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1],
+    [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1],
+    [1759, 1], [1759, 1], [1759, 1], [1759, 1], [1759, 1]]
+
+[[step]]
+journal = ["I have enough", "balls of wool", "money!"]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3190, 3272, 0]
+npc = 758
+
+[[step]]
+press = "talk"
+expect = "How are you doing getting those balls of wool?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have some."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Give 'em here then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That's the last of them."
+chatbox = 64
+
+[[step]]
+stage = 90
+
+[[step]]
+press = "next"
+expect = "I guess I'd better pay you then."
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "150 Crafting XP", "60 coins"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["I brought Farmer Fred 20 balls of wool", "QUEST COMPLETE!"]

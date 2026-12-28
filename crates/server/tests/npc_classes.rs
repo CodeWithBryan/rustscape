@@ -85,6 +85,8 @@ struct NodeData {
     radius: i32,
     idle: Option<idle::Idle>,
     attrs: BTreeMap<String, Value>,
+    /// Attributes holding a node (`{"node": key}` in a case), dumped as the key.
+    node_attrs: BTreeMap<String, N>,
 }
 
 /// A labelled object, by identity.
@@ -230,6 +232,7 @@ impl World {
                             idle: (kind == Kind::Idle)
                                 .then(|| idle::Idle::new(int(&spec["activeId"]))),
                             attrs: BTreeMap::new(),
+                            node_attrs: BTreeMap::new(),
                         };
                         self.nodes.push(data);
                         let n = self.nodes.len() - 1;
@@ -261,8 +264,13 @@ impl World {
             for (k, map) in attrs {
                 let n = self.by_key[k];
                 for (a, value) in map.as_object().unwrap() {
+                    self.nodes[n].node_attrs.remove(a);
                     if value.is_null() {
                         self.nodes[n].attrs.remove(a);
+                    } else if let Some(k) = value.get("node").and_then(Json::as_str) {
+                        self.nodes[n].attrs.remove(a);
+                        let held = self.by_key[k];
+                        self.nodes[n].node_attrs.insert(a.clone(), held);
                     } else {
                         self.nodes[n].attrs.insert(a.clone(), attr_in(value));
                     }
@@ -381,6 +389,7 @@ impl World {
             radius: 11,
             idle: None,
             attrs: BTreeMap::new(),
+            node_attrs: BTreeMap::new(),
         });
         self.nodes.len() - 1
     }
@@ -400,16 +409,16 @@ impl World {
             if matches!(node.kind, Kind::Scenery | Kind::Item) {
                 continue;
             }
-            if !node.attrs.is_empty() {
-                attrs.insert(
-                    k.clone(),
-                    Json::Object(
-                        node.attrs
-                            .iter()
-                            .map(|(a, v)| (a.clone(), attr_out(v)))
-                            .collect(),
-                    ),
-                );
+            if !node.attrs.is_empty() || !node.node_attrs.is_empty() {
+                let mut all: Map<String, Json> = node
+                    .attrs
+                    .iter()
+                    .map(|(a, v)| (a.clone(), attr_out(v)))
+                    .collect();
+                for (a, held) in &node.node_attrs {
+                    all.insert(a.clone(), self.raw_key(*held));
+                }
+                attrs.insert(k.clone(), Json::Object(all));
             }
             if node.kind.is_npc() {
                 let mut s = json!({
@@ -757,6 +766,29 @@ impl Host for World {
         self.nodes[*entity].attrs.remove(key);
         Ok(())
     }
+    fn player_attribute(&mut self, entity: &N, key: &str) -> Result<Option<N>> {
+        let k = self.raw_key(*entity);
+        self.emit("getAttribute", vec![k, json!(key)])?;
+        if let Some(held) = self.nodes[*entity].node_attrs.get(key).copied() {
+            return if self.nodes[held].kind == Kind::Player {
+                Ok(Some(held))
+            } else {
+                Err(Error::Cast)
+            };
+        }
+        match self.nodes[*entity].attrs.get(key) {
+            None => Ok(None),
+            Some(_) => Err(Error::Cast),
+        }
+    }
+    fn clear(&mut self, npc: &N) -> Result<()> {
+        let k = self.raw_key(*npc);
+        self.emit("npcClear", vec![k])
+    }
+    fn set_respawn(&mut self, npc: &N, respawn: bool) -> Result<()> {
+        let k = self.raw_key(*npc);
+        self.emit("setRespawn", vec![k, json!(respawn)])
+    }
     fn api_get_attribute(&mut self, entity: &N, key: &str) -> Result<Option<Value>> {
         let k = self.raw_key(*entity);
         self.emit("apiGetAttribute", vec![k, json!(key)])?;
@@ -844,6 +876,36 @@ impl Host for World {
     fn random(&mut self, bound: i32) -> Result<i32> {
         self.emit("random", vec![json!(bound)])?;
         Ok(self.answer_int("random", 0))
+    }
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32> {
+        self.emit("randomBetween", vec![json!(a), json!(b)])?;
+        Ok(self.answer_int("randomBetween", a))
+    }
+    fn set_lifepoints(&mut self, entity: &N, amount: i32) -> Result<()> {
+        let k = self.raw_key(*entity);
+        self.emit("setLifepoints", vec![k, json!(amount)])
+    }
+    fn set_static_level(&mut self, entity: &N, skill: i32, level: i32) -> Result<()> {
+        let k = self.raw_key(*entity);
+        self.emit("setStaticLevel", vec![k, json!(skill), json!(level)])
+    }
+    fn set_level(&mut self, entity: &N, skill: i32, level: i32) -> Result<()> {
+        let k = self.raw_key(*entity);
+        self.emit("setLevel", vec![k, json!(skill), json!(level)])
+    }
+    fn quest_finish(&mut self, player: &N, quest: &str) -> Result<()> {
+        let k = self.raw_key(*player);
+        self.emit("questFinish", vec![json!(quest), k])
+    }
+    fn inventory_contains(&mut self, player: &N, id: i32, amount: i32) -> Result<bool> {
+        let k = self.raw_key(*player);
+        self.emit("containsItem", vec![k, json!(id), json!(amount)])?;
+        Ok(self.answer_bool(&format!("containsItem:{id}"), false))
+    }
+    fn inventory_remove(&mut self, player: &N, id: i32, amount: i32) -> Result<bool> {
+        let k = self.raw_key(*player);
+        self.emit("inventoryRemove", vec![k, json!(id), json!(amount)])?;
+        Ok(self.answer_bool(&format!("inventoryRemove:{id}"), false))
     }
     fn randomize(&mut self, bound: i32) -> Result<i32> {
         self.emit("randomize", vec![json!(bound)])?;
@@ -1164,6 +1226,16 @@ impl Replay {
                 }
             }
             "radius" => json!(classes::walk_radius(w, &node.unwrap())?),
+            "checkImpact" => {
+                let attacker = node_of(w, op, "attacker");
+                let hits = [int(&op["estimated"]), int(&op["secondary"])];
+                let after = classes::check_impact(w, &node.unwrap(), attacker.as_ref(), hits)?;
+                json!(after.unwrap_or(hits))
+            }
+            "attackable" => {
+                let entity = node_of(w, op, "entity");
+                json!(classes::is_attackable(w, &node.unwrap(), entity.as_ref())?.unwrap())
+            }
             "interact" => {
                 let n = op["n"].as_u64().unwrap() as usize;
                 let Some(f) = w.interactions.get(n).copied() else {
@@ -1306,8 +1378,10 @@ fn every_case_replays() {
 #[test]
 fn scanned_registration_matches_the_scan_order_case() {
     let quest = |p: Plugin| matches!(p, Plugin::Npc(Class::TempleGuardian | Class::MonkOfZamorak));
-    scanned_registration_matches("scan order", 15, |p| !quest(p));
-    scanned_registration_matches("scan order with the quest classes", 17, |_| true);
+    // VampireSlayerNPC came later: neither scan-order case registers it.
+    let later = |p: Plugin| matches!(p, Plugin::Npc(Class::VampireSlayer));
+    scanned_registration_matches("scan order", 15, |p| !quest(p) && !later(p));
+    scanned_registration_matches("scan order with the quest classes", 17, |p| !later(p));
 }
 
 fn scanned_registration_matches(name: &str, count: usize, accept: impl Fn(Plugin) -> bool) {
@@ -1418,5 +1492,5 @@ fn native_registrar_installs_the_functions() {
     assert_eq!(native.npc_handlers[0].0, 598);
     assert_eq!(native.npc_handlers[0].1, "option:hair-cut");
     assert_eq!(classes.for_id(520).unwrap().0, Class::Shop);
-    assert_eq!(classes.len(), 341);
+    assert_eq!(classes.len(), 342);
 }

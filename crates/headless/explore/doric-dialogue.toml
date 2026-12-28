@@ -1,0 +1,22 @@
+# Doric (DoricDialogue with DoricDoricsQuestDialogue, 284, docs/dorics-quest.md) north of Falador. The dialogue
+# reads Doric's Quest's stage (quest index 17): the greeting and its topics (0), the materials asked after with
+# none held (10), and the greeting after the quest (100).
+[[target]]
+npc = 284
+at = [2952, 3451, 0]
+label = "Doric, not started"
+reach = ["Hello traveller, what brings you to my humble smithy?", "I wanted to use your anvils.", "Yes I will get you the materials."]
+
+[[target]]
+npc = 284
+at = [2952, 3451, 0]
+label = "Doric, stage 10, nothing held"
+quests = [[17, 10]]
+reach = ["Have you got my materials yet, traveller?", "Sorry, I don't have them all yet.", "Where can I find those?"]
+
+[[target]]
+npc = 284
+at = [2952, 3451, 0]
+label = "Doric, complete"
+quests = [[17, 100]]
+reach = ["Hello traveller, how is your metalworking coming", "Not too bad, Doric."]

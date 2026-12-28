@@ -118,6 +118,7 @@ pub mod rogues_den;
 pub mod runecrafting;
 pub mod sacks;
 pub mod seedlings;
+pub mod sheep;
 pub mod ships;
 pub mod shooting_star;
 pub mod skill_items;
@@ -2374,6 +2375,10 @@ impl listeners::Context for Ctx<'_> {
         }
         if f.value::<super::house_tablet::Break>().is_some() {
             return self.0.house_tablet_break(p, n).map_err(lerr);
+        }
+        // SheepBehavior's "shear" (super::sheep).
+        if f.value::<sheep::SheepFn>().is_some() {
+            return self.0.sheep_shear(p, n).map_err(lerr);
         }
         // DecantListener's "decant" (super::decant).
         if let Some(lambda) = f.value::<decant::DecantFn>() {

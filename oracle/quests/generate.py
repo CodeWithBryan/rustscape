@@ -63,6 +63,11 @@ UNCHANGED = [
     'content/region/desert/quest/deserttreasure/DesertTreasure.kt',
     'content/region/misthalin/digsite/quest/thedigsite/TheDigSite.kt',
     'content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java',
+    'content/region/misthalin/lumbridge/quest/sheepshearer/SheepShearer.kt',
+    'content/region/asgarnia/rimmington/quest/witchpotion/WitchsPotion.kt',
+    'content/region/asgarnia/falador/quest/doricsquest/DoricsQuest.kt',
+    'content/region/misthalin/draynor/quest/vampire/VampireSlayer.java',
+    'content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasure.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -78,20 +83,22 @@ API = [
     '@JvmOverloads\nfun hasRequirement(player: Player, quest: Quests, message: Boolean = true) : Boolean',
     'fun requireQuest(player: Player, quest: Quests, message: String) : Boolean',
     'fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean',
+    'fun amountInInventory(player: Player, id: Int): Int {',
     'fun rewardXP(player: Player, skill: Int, amount: Double) {',
     'fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {',
     'fun removeAttribute(entity: Entity, attribute: String) {',
     'fun removeAttributes(entity: Entity, vararg attributes: String) {',
     'fun hasLevelStat(player: Player, skill: Int, level: Int): Boolean {',
+    'fun sendItemZoomOnInterface(player: Player, iface: Int, child: Int, item: Int, zoom: Int = 230) {',
 ]
 # org.rs09.consts.Vars values the quest table resolves from ConstLib (tools/port_quests.py, CONSTLIB).
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure and TheDigSite on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
-    'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes and hasLevelStat; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
+    'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat and sendItemZoomOnInterface; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
     'Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
     'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation, Entity.hook/unhook (the event class and the hook\'s class; DragonSlayer\'s hooks and LostCity\'s DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank\'s contains (DragonSlayer, Player.hasItem) and the equipment\'s (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), ContentAPI inEquipment (DesertTreasure\'s updateVarps, answered from the case\'s "equipment"), a compile-only ContentAPI setAttribute (DesertTreasure\'s companion, never reached by the quest\'s members), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity\'s and the GameAttributes object\'s; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines and the eighteen DragonSlayer defines (never run), the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendModelOnInterface and sendAngleOnInterface (TheDigSite\'s reward screen), PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, FamiliarManager hasFamiliar (from the case) and summon, ContentAPI addItemOrBank (GertrudesCat), Repository.getPlayerByName and '

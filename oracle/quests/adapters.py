@@ -67,6 +67,17 @@ public class Entity {
         return (T) v;
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
+    // getAttributes() (PiratesTreasure's journal): only containsKey is reached; it is recorded and answered from the
+    // case's attributes.
+    @SuppressWarnings("serial")
+    public java.util.Map<String, Object> getAttributes() {
+        return new java.util.HashMap<String, Object>() {
+            @Override public boolean containsKey(Object key) {
+                oracle.Support.emit("attributes_contains_key", key);
+                return oracle.Support.attribute((String) key, null) != null;
+            }
+        };
+    }
     // Entity.hook/unhook (DragonSlayer's event hooks and LostCity's DramenTreeHook): recorded with the event class and the hook's class.
     public <T extends core.game.event.Event> void hook(Class<T> event, core.game.event.EventHook<T> hook) {
         oracle.Support.emit("hook", event.getSimpleName(), hook.getClass().getName());
@@ -98,6 +109,11 @@ public class Container {
         }
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
+    }
+    // getAmount(id) (amountInInventory: SheepShearer's journal) is recorded and answered from the case.
+    public int getAmount(int id) {
+        oracle.Support.emit("inventory_amount", id);
+        return oracle.Support.amount(id);
     }
     // The original body.
     /* ORIGINAL_CONTAINS_ITEM */
@@ -432,6 +448,8 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
 // DesertTreasure's companion setSubStage; no quest member calls it.
 fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
 // LostCity imports it and never calls it.
+// removeItem (SheepShearer's deliverBallsOfWool, the dialogue's; no quest member reaches it): compile-only.
+fun removeItem(player: Player, item: Any): Boolean { throw IllegalStateException("removeItem is not modelled") }
 fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }
 
 fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {
@@ -653,6 +671,13 @@ for _name in ['CrandorMapPlugin', 'DragonSlayerPlugin', 'DSMagicDoorPlugin', 'Dr
         f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'}}\n')
+ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasurePlugin.java'] = (
+    'package content.region.asgarnia.portsarim.quest.piratestreasure;\n'
+    '// Defined by PiratesTreasure.newInstance (recorded by definePlugin); never run here.\n'
+    'public class PiratesTreasurePlugin implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
+    '}\n')
 ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java'] = (
     'package content.region.misthalin.lumbridge.dialogue;\n'
     '// Defined by DragonSlayer.newInstance (recorded by definePlugins); never run here.\n'

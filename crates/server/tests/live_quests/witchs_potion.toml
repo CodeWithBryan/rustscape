@@ -1,0 +1,174 @@
+# Witch's Potion (docs/witchs-potion.md) in the live world, every stage with real actions: a character
+# holding an onion, a piece of burnt meat and an eye of newt asks Hetty in Rimmington for a quest
+# (HettyDialogue opens HettyWitchsPotionDialogue: startQuest, stage 20), reads the journal (the
+# ingredients held and the rat's tail still needed), kills one of the rats outside her house (RatNPC
+# drops a rat's tail while the quest is started) and takes the tail, gives Hetty the four ingredients
+# (stage 40) and drinks from her cauldron (WitchsPotionListener: finishQuest, stage 100, 325 Magic
+# experience).
+quest = "WITCHS_POTION"
+npc = 307
+at = [2967, 3204, 0]
+character = "witchpot"
+inventory = [[0, 1957, 1], [1, 2146, 1], [2, 221, 1]]
+items = 0
+
+[[step]]
+journal = ["I can start this quest by speaking to"]
+
+[[step]]
+press = "talk"
+expect = "What could you want with an old woman like me?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am in search of a quest."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I am in search of a quest."
+expect = "I am in search of a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm... Maybe I can think of something for you."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Would you like to become more proficient"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes help me become one with my darker side."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes help me become one with my darker side."
+expect = "Yes help me become one with my darker side."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ok I'm going to make a potion"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You will need certain ingredients."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What do I need?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You need an eye of newt, a rat's tail,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Great, I'll go and get them."
+chatbox = 64
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["Hetty needs me to bring her the following:", "I have an onion with me", "A rat's tail",
+    "I have a piece of burnt meat with me", "I have an eye of newt with me"]
+
+[[step]]
+close = true
+
+[[step]]
+attack = 2682
+
+[[step]]
+take = [300]
+
+[[step]]
+journal = ["I have a rat's tail with me"]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [2967, 3204, 0]
+npc = 307
+
+[[step]]
+press = "talk"
+expect = "So have you found the things for the potion?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes I have everything!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent, can I have them then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You pass the ingredients to Hetty"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "Well, is it ready?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ok, now drink from the cauldron."
+chatbox = 241
+
+[[step]]
+stage = 40
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I should drink from the"]
+
+[[step]]
+close = true
+
+[[step]]
+scenery = [2024, 2967, 3205, 1]
+expect = "You drink from the cauldron, it tastes horrible!"
+chatbox = 211
+
+[[step]]
+reward = ["1 Quest Point", "325 Magic XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+# rewardXP(MAGIC, 325.0): the character's save has no tutorial:complete, so Skills caps the
+# experience at 175, as the original does.
+[[step]]
+xp = [6, 175]
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["I drank from the cauldron and my magic power increased!", "QUEST COMPLETE!"]

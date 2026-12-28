@@ -1215,6 +1215,7 @@ impl super::super::host::Live {
         let mut house_tablet = false;
         let mut ectophial = false;
         let mut decant = false;
+        let mut sheep = false;
         let mut teletabs = false;
         let mut jewellery = false;
         let mut burner = false;
@@ -1384,6 +1385,9 @@ impl super::super::host::Live {
             }
             if name == super::decant::CLASS {
                 decant = true;
+            }
+            if name == super::sheep::CLASS {
+                sheep = true;
             }
             if name == super::super::house_tablet::TELETABS_CLASS {
                 teletabs = true;
@@ -1731,6 +1735,10 @@ impl super::super::host::Live {
         if decant {
             // DecantListener.defineListeners (super::decant).
             self.define_decant_listener()?;
+        }
+        if sheep {
+            // SheepBehavior.defineListeners (super::sheep).
+            self.define_sheep_listener()?;
         }
         if teletabs {
             // TeleTabsListener.defineListeners (super::super::house_tablet).

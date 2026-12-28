@@ -972,6 +972,10 @@ mod quest_kit {
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
     const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
+    const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
+    const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
+    const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
+    const VAMPIRE_SLAYER: &str = rs09_server::world::content::draynor::vampire_slayer::CLASS;
     const THE_DIG_SITE: &str = rs09_server::world::content::digsite::the_dig_site::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
@@ -1053,6 +1057,18 @@ mod quest_kit {
                     ),
                     Some(LOST_TRIBE) => Arc::new(
                         rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
+                    ),
+                    Some(SHEEP_SHEARER) => Arc::new(
+                        rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
+                    ),
+                    Some(WITCHS_POTION) => Arc::new(
+                        rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
+                    ),
+                    Some(DORICS_QUEST) => Arc::new(
+                        rs09_server::world::content::falador::dorics_quest::DoricsQuest::default(),
+                    ),
+                    Some(VAMPIRE_SLAYER) => Arc::new(
+                        rs09_server::world::content::draynor::vampire_slayer::VampireSlayer::default(),
                     ),
                     Some(THE_DIG_SITE) => Arc::new(
                         rs09_server::world::content::digsite::the_dig_site::TheDigSite::default(),
@@ -1308,6 +1324,13 @@ mod quest_kit {
             self.m.remove_attr(key);
             Ok(())
         }
+        /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
+        fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
+            let node = self.node();
+            Ok(content::Services::attribute(self.m, &node, key)
+                .map_err(lift)?
+                .is_some())
+        }
         fn inventory_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             use rs09_server::world::content::lumbridge::tutors::Host as _;
             let node = self.node();
@@ -1505,6 +1528,10 @@ mod quest_kit {
         }
         /// The content kit's FamiliarManager `hasFamiliar()`: recorded
         /// "hasFamiliar", answered from the case's `familiar` flag.
+        fn api_amount_in_inventory(&mut self, _: Player, id: i32) -> Result<i32> {
+            let node = self.node();
+            content::Services::api_amount_in_inventory(self.m, &node, id).map_err(lift)
+        }
         fn has_familiar(&mut self, _: Player) -> Result<bool> {
             self.emit("hasFamiliar", vec![json!(0)])?;
             Ok(self.m.source["familiar"].as_bool().unwrap_or(false))
@@ -2362,6 +2389,86 @@ impl content::dorgeshuun::mistag_dialogue::Host for Model {
     /// "LostTribeCutscene.start", never run.
     fn lost_tribe_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("LostTribeCutscene.start", vec![json!(0)])
+    }
+}
+
+impl content::falador::doric_dialogue::Host for Model {
+    /// The kit's Cutscene (stand-ins/core/game/activity/Cutscene.kt):
+    /// `start()` recorded as "cutscene.start" with the subclass's simple name,
+    /// never run.
+    fn doric_cutscene_start(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("cutscene.start", vec![json!("PDC"), json!(0)])
+    }
+}
+
+impl content::draynor::vampire_slayer_plugin::Host for Model {
+    /// Morgan's corpus's overlay (oracle/morgan-dialogue/stand-ins): the
+    /// Player's getAttribute("count", null), its kept NPC (stored as
+    /// Describe.value describes it, "NPC") or a failed cast.
+    fn vs_count(&mut self, _: &NodeHandle) -> Result<Option<usize>> {
+        self.emit("getAttribute", vec![json!(0), json!("count")])?;
+        match stored(self, "count")? {
+            None => Ok(None),
+            Some(Attr::Text(t)) if t == "NPC" => self
+                .kit
+                .get("vampireCount")
+                .and_then(|n| n.as_u64())
+                .map(|n| Some(n as usize))
+                .ok_or(d::Error::Cast),
+            Some(_) => Err(d::Error::Cast),
+        }
+    }
+    fn vs_set_count(&mut self, _: &NodeHandle, npc: &usize) -> Result<()> {
+        self.emit("setAttribute", vec![json!(0), json!("count"), json!("NPC")])?;
+        self.store_attribute("count", Some(json!("NPC")));
+        self.kit.insert("vampireCount".into(), json!(npc));
+        Ok(())
+    }
+    /// "npcActive", answered from the case's "npcActive" (true when absent).
+    fn vs_npc_active(&mut self, npc: &usize) -> Result<bool> {
+        self.emit("npcActive", vec![json!(npc)])?;
+        Ok(self.source.get("npcActive") != Some(&json!(false)))
+    }
+    fn vs_npc_set_respawn(&mut self, npc: &usize, respawn: bool) -> Result<()> {
+        self.emit("npcSetRespawn", vec![json!(npc), json!(respawn)])
+    }
+    /// "npcSetAttribute" with the value described ("Player"), unstored.
+    fn vs_npc_set_player(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("player"), json!("Player")],
+        )
+    }
+    /// "npcInit" with the NPC's id: the plugin initialises only the Count
+    /// Draynor it makes.
+    fn vs_npc_init(&mut self, npc: &usize) -> Result<()> {
+        let id = content::draynor::vampire_slayer_plugin::COUNT_DRAYNOR;
+        self.emit("npcInit", vec![json!(npc), json!(id)])
+    }
+    /// "npcProperties", then the combat pulse's "combatAttack" of a Player.
+    fn vs_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = content::draynor::vampire_slayer_plugin::COUNT_DRAYNOR;
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
+    }
+}
+
+impl content::varrock::dr_harlow_dialogue::Host for Model {
+    /// The quest kit NPC's `getLocation()`: recorded "npcLocation" with the
+    /// oid, answered from the case's "npcAt" (2906, 3537, 0 when absent).
+    fn harlow_npc_location(&mut self, npc: &usize) -> Result<(i32, i32, i32)> {
+        self.emit("npcLocation", vec![json!(npc)])?;
+        let at = self.source.get("npcAt").and_then(|v| v.as_array()).cloned();
+        let n = |i: usize, d: i32| {
+            at.as_ref()
+                .and_then(|a| a.get(i))
+                .and_then(|v| v.as_i64())
+                .map_or(d, |v| v as i32)
+        };
+        Ok(match at {
+            Some(_) => (n(0, 0), n(1, 0), n(2, 0)),
+            None => (2906, 3537, 0),
+        })
     }
 }
 
