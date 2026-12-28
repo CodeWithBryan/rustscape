@@ -972,6 +972,8 @@ mod quest_kit {
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
     const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
+    const HORROR_FROM_THE_DEEP: &str =
+        rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1052,6 +1054,9 @@ mod quest_kit {
                     ),
                     Some(LOST_TRIBE) => Arc::new(
                         rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
+                    ),
+                    Some(HORROR_FROM_THE_DEEP) => Arc::new(
+                        rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep::default(),
                     ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
@@ -1516,6 +1521,21 @@ mod quest_kit {
         /// The quest kit's ContentAPI `addItemOrBank`: recorded.
         fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
             self.emit("addItemOrBank", vec![json!(0), json!(id), json!(amount)])
+        }
+        fn api_get_varbit(&mut self, _: Player, id: i32) -> Result<i32> {
+            let node = self.node();
+            content::Services::get_varbit(self.m, &node, id).map_err(lift)
+        }
+        fn api_attribute_bool(&mut self, _: Player, key: &str, default: bool) -> Result<bool> {
+            let node = self.node();
+            let fallback = Some(super::Attr::Bool(default));
+            match content::Services::api_get_attribute(self.m, &node, key, fallback)
+                .map_err(lift)?
+            {
+                None => Ok(default),
+                Some(super::Attr::Bool(b)) => Ok(b),
+                Some(_) => Err(Error::Cast),
+            }
         }
         /// The kit's ClassScanner `definePlugin`: recorded, at the case's
         /// registration only (the overlay registers once a case).
@@ -2817,5 +2837,22 @@ impl content::rellekka::peer_the_seer_dialogue::Host for Model {
     fn peer_ultimate_ironman(&mut self, _: &NodeHandle) -> Result<bool> {
         self.emit("ironman", vec![json!(0), json!("ULTIMATE")])?;
         Ok(self.source["bank"]["uim"] == json!(true))
+    }
+}
+
+/// The injured Jossik's combat check and cutscenes (the Horror from the Deep stand-ins,
+/// oracle/horror-from-the-deep-kit; the player's oid is 0).
+impl content::lighthouse::jossik_lighthouse_dialogue::Host for Model {
+    fn jossik_in_combat(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("inCombat", vec![json!(0)])?;
+        Ok(self.source["inCombat"] == json!(true))
+    }
+    fn dagannoth_cutscene(&mut self, _: &NodeHandle, boss: bool) -> Result<()> {
+        let name = if boss {
+            "DagannothBossCutscene.start"
+        } else {
+            "DagannothCutscene.start"
+        };
+        self.emit(name, vec![json!(0)])
     }
 }

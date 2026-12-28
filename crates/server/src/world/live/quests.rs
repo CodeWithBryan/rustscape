@@ -30,6 +30,7 @@ use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
+use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
@@ -51,7 +52,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 14] = [
+pub const PORTED: [(&str, MakeQuest); 15] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -77,6 +78,9 @@ pub const PORTED: [(&str, MakeQuest); 14] = [
     }),
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
+    (horror_from_the_deep::CLASS, || {
+        Arc::new(HorrorFromTheDeep::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -760,6 +764,18 @@ impl quests::Host for QuestHost<'_> {
     /// inventory (the bank or the ground) is refused by name: the quest
     /// host holds neither the bank's item definitions nor the ground item
     /// manager.
+    fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::get_varbit(ctx, Some(owner), id)
+            })
+            .map_err(binding)
+    }
+    /// ContentAPI `getAttribute(player, key, default)` is the player's.
+    fn api_attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool> {
+        self.attribute_bool(player, key, default)
+    }
     fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
         if self.inventory_add_item(player, id, amount)? {
             return Ok(());

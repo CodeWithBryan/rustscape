@@ -16,6 +16,7 @@ import content.region.misthalin.dorgeshuun.quest.thelosttribe.LostTribe;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
+import content.region.fremennik.lighthouse.quest.horror.HorrorFromTheDeep;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -98,6 +99,11 @@ public class Support {
         Object v = l == null ? null : l.get(String.valueOf(skill));
         return v == null ? 1 : n(v);
     }
+    public static int varbit(int id) {
+        Map l = (Map) acting().get("varbits");
+        Object v = l == null ? null : l.get(String.valueOf(id));
+        return v == null ? 0 : n(v);
+    }
     public static int varp(int id) {
         Map l = (Map) acting().get("varps");
         Object v = l == null ? null : l.get(String.valueOf(id));
@@ -164,6 +170,7 @@ public class Support {
         if ("priest".equals(kind)) return new PriestInPeril();
         if ("lost".equals(kind)) return new LostCity();
         if ("gertrude".equals(kind)) return new GertrudesCat();
+        if ("horror".equals(kind)) return new HorrorFromTheDeep();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("tribe".equals(kind)) return new LostTribe();

@@ -18,6 +18,7 @@ use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
@@ -361,6 +362,14 @@ impl Host for World {
     fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["add_item_or_bank", id, amount]))
     }
+    fn api_get_varbit(&mut self, _: Player, id: i32) -> Result<i32> {
+        self.emit(json!(["get_varbit", id]))?;
+        Ok(self.acting()["varbits"].get(id.to_string()).map_or(0, int))
+    }
+    /// The quests oracle's ContentAPI adapter reads `player.getAttribute`.
+    fn api_attribute_bool(&mut self, p: Player, key: &str, default: bool) -> Result<bool> {
+        self.attribute_bool(p, key, default)
+    }
     fn define_plugin(&mut self, class: &str) -> Result<()> {
         self.emit(json!(["define_plugin", class]))
     }
@@ -539,6 +548,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "lost" {
         return Arc::new(LostCity::default());
+    }
+    if spec["kind"] == "horror" {
+        return Arc::new(HorrorFromTheDeep::default());
     }
     if spec["kind"] == "gertrude" {
         return Arc::new(GertrudesCat::default());
@@ -812,7 +824,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 38690);
+    assert_eq!(provenance["caseCount"], 41450);
 }
 
 #[test]
