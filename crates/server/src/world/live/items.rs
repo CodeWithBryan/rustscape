@@ -1376,6 +1376,17 @@ impl item_option::Context for Ctx<'_> {
                 .content_item_option(class, &p, id, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if h.read()
+            .value::<super::items::everyday::SpadeDigOption>()
+            .is_some()
+        {
+            // SpadeDigOptionPlugin.handle (super::items::everyday).
+            let p = self.player_of(player)?;
+            return self
+                .0
+                .spade_dig(&p)
+                .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
+        }
         if Live::is_activate_enchanted_gem(&h) {
             // ActivateEnchantedGem (super::talk; EnchantedGemListener's
             // "activate" answers first).

@@ -2087,8 +2087,9 @@ reach with `dev = false`.
   docs/slayer-entrances.md; the library is replayed against the JVM corpus
   `fixtures/slayer-entrances`, the live binding is not): SlayerTowerPlugin's
   and SlayerPlugin's scenery handlers and SlayerPlugin's eight Bryne dig
-  actions (registered; the spade's dig option that would run them,
-  SpadeDigOptionPlugin, is not bound). SlayerTowerZone is not installed.
+  actions (registered; the spade's dig option, SpadeDigOptionPlugin, is
+  bound: `Live::spade_dig` and DigSpadeHandler's world pulse in
+  `items/everyday.rs`, also running PiratesTreasurePlugin's dig). SlayerTowerZone is not installed.
   The dungeon entrances are installed (`items/dungeon_entrances.rs` over
   `world/dungeon_entrances.rs`, docs/dungeon-entrances.md; the library is
   replayed against the JVM corpus `fixtures/dungeon-entrances`, the live

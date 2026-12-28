@@ -52,6 +52,11 @@ pub enum NoCallback {
     ContentDig(&'static str),
 }
 
+/// SpadeDigOptionPlugin's handler object on the spade's definition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpadeDigOption;
+impl crate::definitions::option_handler::NativeOptionHandler for SpadeDigOption {}
+
 /// The installed content use-with handlers' state.
 #[derive(Default)]
 pub struct EverydayWorld {
@@ -62,6 +67,9 @@ pub struct EverydayWorld {
     pub pulses: Vec<(pulses::Handle, usize, Task<Node, NoCallback>)>,
     /// The `global_items2` classes registered at boot, in scan order.
     pub registered: Vec<registry::Class>,
+    /// DigSpadeHandler's world pulses (`GameWorld.Pulser.submit`): the
+    /// player's node, the tick the pulse runs on and its body.
+    pub world_pulses: Vec<(usize, i32, Task<Node, NoCallback>)>,
     /// The `item_on_npc` classes registered at boot, in scan order.
     pub npc_registered: Vec<item_on_npc::Class>,
 }
@@ -675,8 +683,21 @@ impl gi::Host for Everyday<'_> {
     fn stop_walk(&mut self, _: &Self::Node) -> Result<()> {
         refuse("stop_walk")
     }
-    fn submit_world(&mut self, _: Task<Self::Node, Self::Callback>, _: i32) -> Result<()> {
-        refuse("submit_world")
+    fn submit_world(&mut self, task: Task<Self::Node, Self::Callback>, delay: i32) -> Result<()> {
+        // DigSpadeHandler's `Pulser.submit(new Pulse(1, player))`: run by
+        // `everyday_world_tick` once `delay` ticks have passed.
+        let Task::Dig { player, .. } = &task else {
+            return refuse("submit_world of a pulse other than DigSpadeHandler's");
+        };
+        let owner = self.player(player)?.node();
+        let due = self.0.0.inner.ticks + delay;
+        self.0
+            .0
+            .round
+            .everyday
+            .world_pulses
+            .push((owner, due, task));
+        Ok(())
     }
     fn visualize(&mut self, _: &Self::Node, _: Anim, _: Gfx) -> Result<bool> {
         refuse("visualize")
@@ -1556,6 +1577,22 @@ impl super::super::host::Live {
                 registered.push(class);
             }
         }
+        // SpadeDigOptionPlugin.newInstance: the spade's "dig" handler (the
+        // only handler on that item and key, so its place among the plugin
+        // scan's is not observable).
+        let handler = crate::definitions::option_handler::Handler::new(
+            registry::Class::SpadeDig.name(),
+            SpadeDigOption,
+        );
+        self.inner
+            .items
+            .for_id(gi::dig::SPADE)
+            .write()
+            .handlers
+            .insert(
+                "option:dig".to_owned(),
+                crate::definitions::property::Property::OptionHandler(handler),
+            );
         self.round.everyday.registered = registered;
         self.round.everyday.npc_registered = npc_registered;
         self.round.with_object.registered = object_registered;
@@ -2039,6 +2076,34 @@ impl super::super::host::Live {
             ));
         }
         None
+    }
+    /// SpadeDigOptionPlugin's `handle` (the spade's "dig", 952): the dig
+    /// sound, then `DigSpadeHandler.dig`.
+    pub fn spade_dig(&mut self, player: &super::P) -> Result<bool> {
+        let node = Node::Player(player.0.clone());
+        let result = gi::dig::spade(&mut Everyday(Ctx(self)), &node);
+        self.inner.drain(player);
+        result
+    }
+    /// The DigSpadeHandler world pulses that are due: each runs its dig
+    /// action (a player who left is skipped).
+    pub fn everyday_world_tick(&mut self) -> std::result::Result<(), String> {
+        let now = self.inner.ticks;
+        let (due, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.round.everyday.world_pulses)
+            .into_iter()
+            .partition(|(_, at, _)| *at <= now);
+        self.round.everyday.world_pulses = kept;
+        for (owner, _, mut task) in due {
+            if !self.inner.players.contains_key(&owner) {
+                continue;
+            }
+            registry::run_task(&mut Everyday(Ctx(self)), &mut task)
+                .map_err(|e| format!("DigSpadeHandler pulse: {e:?}"))?;
+            if let Some(p) = self.player_of(owner) {
+                self.inner.drain(&p);
+            }
+        }
+        Ok(())
     }
     /// A pulse a content use-with lambda ran in a pulse manager, by
     /// identity: `Some` with whether it finished.
