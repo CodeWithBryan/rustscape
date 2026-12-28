@@ -108,3 +108,12 @@ pub fn on_stages<H: content::Host>(b: &mut Builder<H>, stages: &'static [i32]) -
         Ok(stages.contains(&stage))
     })
 }
+
+/// `b.onPredicate { getQuestStage(player, THE_DIG_SITE) == stage && getAttribute(player, key, false) }`.
+pub fn on_stage_with<H: content::Host>(
+    b: &mut Builder<H>,
+    stage_is: i32,
+    key: &'static str,
+) -> Builder<H> {
+    b.on_predicate(move |host, p| Ok(stage(host, p)? == stage_is && attr(host, p, key)?))
+}
