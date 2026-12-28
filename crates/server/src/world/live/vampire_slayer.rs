@@ -5,8 +5,10 @@
 //! - The player's "count" attribute (the Count Draynor last made for them)
 //!   and the NPC's "player" attribute are kept by node here: the live
 //!   attribute store holds no NPC values. A player's logout drops its
-//!   "count" ([`Live::vampire_slayer_logout`]); the NPC's own tick clears
-//!   it once its player is gone.
+//!   "count" and clears the Count made for it
+//!   ([`Live::vampire_slayer_logout`]); a Count that has left the world
+//!   (killed or cleared) loses its "player" ([`Live::vampire_slayer_reclaim`]),
+//!   so no departed player stays reachable through it.
 //! - `npc.setRespawn(false)` is the start-up's no-respawn attribute, as
 //!   KoscheiNPC's is (world/live/fremennik_trials.rs).
 use super::{P, host::Live, subclasses::Classes};
@@ -32,9 +34,37 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 }
 
 impl Live {
-    /// A player left the world: its "count" goes.
+    /// A player left the world: its "count" goes, and so does the "player"
+    /// of each Count Draynor made for it (a retaining handle of the departed
+    /// player). Its Count, still in the world, is cleared as its tick would
+    /// clear it with its player gone (DesertTreasure's bosses go the same
+    /// way, `desert_treasure_logout`).
     pub fn vampire_slayer_logout(&mut self, node: Node) {
-        self.content.vampire_slayer.count.remove(&node);
+        let world = &mut self.content.vampire_slayer;
+        let count = world.count.remove(&node);
+        world.owner.retain(|_, player| player.node() != node);
+        if let Some(npc) = count
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&npc.node())
+                .is_some_and(|row| row.active)
+        {
+            let _ = self.npc_clear(&npc.0);
+        }
+    }
+    /// The "player" of each Count Draynor that has left the world (killed,
+    /// or cleared by its tick or a logout) goes: nothing reads it again, and
+    /// the handle would keep its player's state. Runs each tick before the
+    /// transient NPCs are reclaimed, so a reused node never finds an old
+    /// entry.
+    pub fn vampire_slayer_reclaim(&mut self) {
+        let npcs = &self.inner.npcs.rows;
+        self.content
+            .vampire_slayer
+            .owner
+            .retain(|npc, _| npcs.get(npc).is_some_and(|row| row.active));
     }
     /// The "player" attribute of a Count Draynor this world made.
     pub fn vampire_owner(&self, npc: Node) -> Option<P> {
