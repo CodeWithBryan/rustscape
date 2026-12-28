@@ -68,6 +68,9 @@ pub struct ContentWorld {
     pub gertrudes_cat: super::ported::gertrudes_cat_dialogue::GertrudesCatWorld,
     /// Vampire Slayer's counts and their players ([`super::vampire_slayer`]).
     pub vampire_slayer: super::vampire_slayer::VampireWorld,
+    /// TheDigSiteListeners' six digging, specimen and panning tables, made
+    /// the first time one rolls ([`super::dig_site`]).
+    pub dig_site_tables: Option<Vec<crate::world::drop_tables::WeightBasedTable>>,
 }
 
 impl ContentWorld {
@@ -92,6 +95,7 @@ impl ContentWorld {
             desert_treasure: Default::default(),
             gertrudes_cat: Default::default(),
             vampire_slayer: Default::default(),
+            dig_site_tables: None,
         }
     }
 }

@@ -22,6 +22,7 @@ mod elnock_inquisitor_dialogue;
 mod manni_dialogue;
 mod peer_the_seer_dialogue;
 pub use elnock_inquisitor_dialogue::ElnockExchangePlugin;
+mod archaeological_expert_listener;
 mod archaeologist_dialogue;
 mod asyff_dialogue;
 mod azzanadra_dialogue;

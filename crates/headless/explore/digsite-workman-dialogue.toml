@@ -1,0 +1,7 @@
+# A Digsite workman (DigsiteWorkmanDialogue, docs/the-dig-site.md): its three topics.
+
+[[target]]
+npc = 613
+at = [3370, 3387, 0]
+label = "plain"
+reach = ["Ah yes, I understand.", "Well, let me know when you are"]

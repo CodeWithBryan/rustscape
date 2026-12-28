@@ -104,7 +104,15 @@
   "content.region.misc.entrana.dialogue.CaveMonk": "kit: content::entrana::cave_monk",
   "content.region.misc.entrana.dialogue.HighPriestEntranaDialogue": "kit: content::entrana::high_priest_entrana_dialogue",
   "content.region.misc.keldagrim.dialogue.BlastFurnaceForemanDialogue": "kit: content::keldagrim::blast_furnace_foreman_dialogue",
+  "content.region.misthalin.digsite.dialogue.ExaminerDialogue": "kit: content::digsite::examiner_dialogue",
+  "content.region.misthalin.digsite.dialogue.ResearcherDialogue": "kit: content::digsite::researcher_dialogue",
   "content.region.misthalin.digsite.quest.thedigsite.ArchaeologicalExpertDialogue": "kit: content::digsite::archaeological_expert_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.DigsiteWorkmanDialogue": "kit: content::digsite::digsite_workman_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.DougDeepingDialogue": "kit: content::digsite::doug_deeping_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.PanningGuideDialogue": "kit: content::digsite::panning_guide_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.StudentBrownDialogue": "kit: content::digsite::student_brown_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.StudentGreenDialogue": "kit: content::digsite::student_green_dialogue",
+  "content.region.misthalin.digsite.quest.thedigsite.StudentPurpleDialogue": "kit: content::digsite::student_purple_dialogue",
   "content.region.misthalin.dorgeshuun.dialogue.MistagDialogue": "kit: content::dorgeshuun::mistag_dialogue",
   "content.region.misthalin.dorgeshuun.quest.thelosttribe.KazgarDialogue": "kit: content::dorgeshuun::kazgar_dialogue",
   "content.region.misthalin.draynor.dialogue.JoeGuardDialogue": "kit: content::draynor::joe_guard_dialogue",
@@ -156,6 +164,7 @@
   "content.region.misthalin.varrock.quest.dragonslayer.NedDialogue": "kit: content::varrock::ned_dialogue",
   "content.region.misthalin.varrock.quest.dragonslayer.OziachDialogue": "kit: content::varrock::oziach_dialogue",
   "content.region.misthalin.varrock.quest.dragonslayer.WormbrainDialogue": "kit: content::varrock::wormbrain_dialogue",
+  "content.region.misthalin.varrock.quest.shieldofarrav.CuratorHaigHalenDialogue": "kit: content::varrock::curator_haig_halen_dialogue",
   "content.region.misthalin.varrock.quest.shieldofarrav.ReldoDialogue": "kit: content::varrock::reldo_dialogue",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$AuburyDialoguePlugin": "kit: content::wiztower::aubury_dialogue_plugin",
   "content.region.misthalin.wiztower.handlers.WizardTowerPlugin$SedridorDialogue": "kit: content::wiztower::sedridor_dialogue",
@@ -165,16 +174,16 @@
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1066,
+  "not_ported": 1048,
   "status": {
    "other": 269,
-   "plain": 404,
-   "quest": 393
+   "plain": 402,
+   "quest": 377
   },
   "reach": {
-   "kit": 631,
+   "kit": 622,
    "kit (args)": 52,
-   "kit (from a plugin)": 126,
+   "kit (from a plugin)": 117,
    "kit (key)": 47,
    "listener-layer": 70,
    "other-opener": 140
@@ -182,17 +191,17 @@
   "npcs": 3566,
   "spawned": 3225,
   "waves": 71,
-  "ready_files": 310,
-  "ready_classes": 333
+  "ready_files": 309,
+  "ready_classes": 331
  },
  "gaps": [
   {
    "group": "quests",
    "batch": "Quests",
-   "alone": 171,
+   "alone": 160,
    "with_quests": 0,
-   "partly": 222,
-   "total": 393,
+   "partly": 217,
+   "total": 377,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
@@ -208,9 +217,9 @@
    "group": "unclassified",
    "batch": "Case by case",
    "alone": 17,
-   "with_quests": 3,
-   "partly": 73,
-   "total": 90,
+   "with_quests": 2,
+   "partly": 71,
+   "total": 88,
    "note": "members no rule recognizes yet (listed per class; add a rule)"
   },
   {
@@ -254,8 +263,8 @@
    "batch": "Diaries and emotes",
    "alone": 5,
    "with_quests": 3,
-   "partly": 34,
-   "total": 39,
+   "partly": 33,
+   "total": 38,
    "note": "achievement diary tasks and rewards"
   },
   {
@@ -307,9 +316,9 @@
    "group": "interfaces",
    "batch": "Everyday verbs",
    "alone": 3,
-   "with_quests": 2,
-   "partly": 51,
-   "total": 54,
+   "with_quests": 0,
+   "partly": 49,
+   "total": 52,
    "note": "opening/closing interfaces, overlays, component text"
   },
   {
@@ -406,9 +415,9 @@
    "group": "plugin-registration",
    "batch": "Activities and events",
    "alone": 1,
-   "with_quests": 1,
-   "partly": 14,
-   "total": 15,
+   "with_quests": 0,
+   "partly": 13,
+   "total": 14,
    "note": "a dialogue registering listeners or plugins itself"
   },
   {
@@ -896,10 +905,10 @@
     "quests"
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
-   "alone": 171,
-   "unlocked_in_order": 171,
-   "cumulative": 171,
-   "touches": 393
+   "alone": 160,
+   "unlocked_in_order": 160,
+   "cumulative": 160,
+   "touches": 377
   },
   {
    "batch": "Everyday verbs",
@@ -927,9 +936,9 @@
    ],
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
    "alone": 53,
-   "unlocked_in_order": 116,
-   "cumulative": 287,
-   "touches": 309
+   "unlocked_in_order": 114,
+   "cumulative": 274,
+   "touches": 307
   },
   {
    "batch": "NPCs and the world",
@@ -944,7 +953,7 @@
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 16,
    "unlocked_in_order": 92,
-   "cumulative": 379,
+   "cumulative": 366,
    "touches": 171
   },
   {
@@ -952,9 +961,9 @@
    "groups": [],
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
-   "unlocked_in_order": 70,
-   "cumulative": 449,
-   "touches": 122
+   "unlocked_in_order": 69,
+   "cumulative": 435,
+   "touches": 120
   },
   {
    "batch": "Travel",
@@ -964,7 +973,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 11,
    "unlocked_in_order": 57,
-   "cumulative": 506,
+   "cumulative": 492,
    "touches": 68
   },
   {
@@ -978,9 +987,9 @@
    ],
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
-   "unlocked_in_order": 52,
-   "cumulative": 558,
-   "touches": 60
+   "unlocked_in_order": 51,
+   "cumulative": 543,
+   "touches": 59
   },
   {
    "batch": "Diaries and emotes",
@@ -990,9 +999,9 @@
    ],
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 7,
-   "unlocked_in_order": 46,
-   "cumulative": 604,
-   "touches": 47
+   "unlocked_in_order": 45,
+   "cumulative": 588,
+   "touches": 46
   },
   {
    "batch": "Shops, banks and capes",
@@ -1005,7 +1014,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 22,
    "unlocked_in_order": 35,
-   "cumulative": 639,
+   "cumulative": 623,
    "touches": 37
   },
   {
@@ -1021,7 +1030,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 7,
    "unlocked_in_order": 23,
-   "cumulative": 662,
+   "cumulative": 646,
    "touches": 23
   }
  ],
@@ -4781,19 +4790,6 @@
       5942
      ],
      "services": []
-    },
-    {
-     "file": "content/region/misthalin/digsite/quest/thedigsite/DougDeepingDialogue.kt",
-     "classes": [
-      "DougDeepingDialogue",
-      "DougDeepingDialogueFile"
-     ],
-     "ids": [
-      614
-     ],
-     "services": [
-      "content::Services::api_<the same name> (ContentAPI over the live binding)"
-     ]
     }
    ]
   },
@@ -30941,7 +30937,7 @@
     "THE_GOLEM"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with CuratorHaigHalenDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -60967,7 +60963,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::examiner_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61128,7 +61124,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with ExaminerDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -61204,7 +61200,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::researcher_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61456,7 +61452,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::digsite_workman_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61511,7 +61507,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with DigsiteWorkmanDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -61546,7 +61542,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "kit: content::digsite::doug_deeping_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61588,7 +61584,7 @@
    "gaps": [],
    "quests": [],
    "status": "plain",
-   "ported": "",
+   "ported": "with DougDeepingDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -61679,7 +61675,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::panning_guide_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61741,7 +61737,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with PanningGuideDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -61779,7 +61775,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::student_brown_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -61871,7 +61867,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with StudentBrownDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -61909,7 +61905,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::student_green_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -62006,7 +62002,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with StudentGreenDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -62044,7 +62040,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::digsite::student_purple_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -62146,7 +62142,7 @@
     "THE_DIG_SITE"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "with StudentPurpleDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -73128,7 +73124,7 @@
     "THE_GOLEM"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::varrock::curator_haig_halen_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -73195,7 +73191,7 @@
    ],
    "quests": [],
    "status": "quest",
-   "ported": "",
+   "ported": "with CuratorHaigHalenDialogue",
    "kit": "kit (from a plugin)",
    "in_flight": ""
   },
@@ -90516,7 +90512,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.DigsiteWorkmanDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 614,
@@ -90545,7 +90541,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.DougDeepingDialogueFile"
    ],
    "option_handlers": [],
-   "status": "plain"
+   "status": "ported"
   },
   {
    "id": 615,
@@ -90572,7 +90568,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.StudentGreenDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 616,
@@ -90599,7 +90595,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.StudentBrownDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 617,
@@ -90627,7 +90623,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.StudentPurpleDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 618,
@@ -90654,7 +90650,7 @@
     "content.region.misthalin.digsite.dialogue.ExaminerDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 619,
@@ -90708,7 +90704,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.PanningGuideDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 636,
@@ -90993,7 +90989,7 @@
    "option_handlers": [
     "pickpocket: content/region/desert/quest/thegolem/TheGolemQuest.kt"
    ],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 648,
@@ -133405,7 +133401,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.DigsiteWorkmanDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 4565,
@@ -133433,7 +133429,7 @@
     "content.region.misthalin.digsite.quest.thedigsite.DigsiteWorkmanDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 4566,
@@ -133460,7 +133456,7 @@
     "content.region.misthalin.digsite.dialogue.ExaminerDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 4567,
@@ -133487,7 +133483,7 @@
     "content.region.misthalin.digsite.dialogue.ExaminerDialogueFile"
    ],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 4568,
@@ -133512,7 +133508,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 4569,

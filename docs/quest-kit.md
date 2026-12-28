@@ -342,7 +342,15 @@ parents' reunion script are their modules' own Hosts. The listeners, the attack 
 timer are a live-only binding (`world/live/desert_treasure.rs`, no corpus); `live_quests/desert_treasure.toml`
 walks the quest.
 
-## 16. Sheep Shearer
+## 16. The Dig Site
+
+Ten dialogue classes (the examiner, the three students, Doug Deeping, the panning guide, the workmen, the curator
+of Varrock Museum and the researcher) and `ArchaeologicalExpertListener` (a listener port), with `TheDigSite` in the
+quests corpus: docs/the-dig-site.md. The examiner and student corpora build over the Dig Site's overlay of the
+quest kit (`oracle/dig-site/stand-ins`). `quests::Host` gained `api_attribute_bool`, `model_on_interface` and
+`angle_on_interface`. `TheDigSiteListeners` and the workman's letter listener are a live-only binding
+(`world/live/dig_site.rs`, no corpus); `live_quests/the_dig_site.toml` walks the quest.
+## 17. Sheep Shearer
 
 `FredTheFarmerDialogue` with `SSFredTheFarmerDialogue` (`fred-the-farmer-dialogue`, 1,371 cases) over the overlay,
 with `SheepShearer` in the quests corpus: docs/sheep-shearer.md. `quests::Host` gained ContentAPI
@@ -351,7 +359,7 @@ with `SheepShearer` in the quests corpus: docs/sheep-shearer.md. `quests::Host` 
 completed; `live_quests/sheep_shearer.toml` walks it, spinning with the runner's `button` step (which now takes an
 opcode and a `holds` check).
 
-## 17. Witch's Potion
+## 18. Witch's Potion
 
 `HettyDialogue` (`hetty-dialogue`, 1,033 cases) over the overlay and `WitchsPotionListener` (the cauldron,
 `witchs-potion-listener`, 163 cases) over the listener kit, with `WitchsPotion` in the quests corpus:
@@ -360,7 +368,7 @@ model): a new kit stand-in file (`oracle/content-kit/stand-ins/core/api/ContentA
 other corpus's provenance changed. The quest finishes from a scenery action, so the runner's `reward` step also
 stands alone (the screen is already open, its texts already sent).
 
-## 18. Doric's Quest
+## 19. Doric's Quest
 
 `DoricDialogue` with `DoricDoricsQuestDialogue` (`doric-dialogue`, 1,732 cases) over the overlay, with `DoricsQuest`
 in the quests corpus: docs/dorics-quest.md. DoricDialogue's `PDC` is a Kotlin `core.game.activity.Cutscene`: a new
@@ -368,7 +376,7 @@ content-kit stand-in (`oracle/content-kit/stand-ins/core/game/activity/Cutscene.
 as "cutscene.start" with the subclass's simple name and throws for every other member, so no other corpus's
 provenance changed; the dialogue's own `Host` answers it (recorded by the recording host, refused by name live).
 
-## 19. Vampire Slayer
+## 20. Vampire Slayer
 
 `MorganDialogue` with `VampireSlayerPlugin` (`morgan-dialogue`, 1,148 cases) and `DrHarlowDialogue`
 (`dr-harlow-dialogue`, 2,284 cases) over the overlay, with `VampireSlayer` in the quests corpus and Count Draynor's
@@ -378,7 +386,7 @@ overlay's NPC does not record: morgan-dialogue builds over a copy of the overlay
 provenance changed. The scenario's `attack` step kills the Count; the quest finishes in his `finalizeDeath`, so a
 stand-alone `reward` step checks the screen.
 
-## 20. Pirate's Treasure (the quest class only)
+## 21. Pirate's Treasure (the quest class only)
 
 `PiratesTreasure` in the quests corpus, with its `definePlugin` of PiratesTreasurePlugin recorded against a
 compile-only stand-in and a new `quests::Host` service for `getAttributes().containsKey`: docs/pirates-treasure.md.
@@ -403,7 +411,8 @@ No dialogue, listener or plugin that moves its stage is ported, so it has no kit
   `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
-  docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Fremennik Trials'
+  docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
+  docs/the-dig-site.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
@@ -413,7 +422,7 @@ No dialogue, listener or plugin that moves its stage is ported, so it has no kit
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,vampire_slayer,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

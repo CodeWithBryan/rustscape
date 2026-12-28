@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original StudentGreenDialogue, StudentGreenDialogueFile content (student-green-dialogue)"
+xtask = ["student-green-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

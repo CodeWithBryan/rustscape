@@ -57,6 +57,10 @@ def fremennik(when='before'):
     return dict(kind='fremennik', quest='THE_FREMENNIK_TRIALS', when=when)
 
 
+def digsite(when='before'):
+    return dict(kind='digsite', quest='THE_DIG_SITE', when=when)
+
+
 def desert(when='before'):
     return dict(kind='desert', quest='DESERT_TREASURE', when=when)
 
@@ -110,7 +114,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'inventory_amount']
+                 'hook', 'unhook', 'in_equipment', 'inventory_amount', 'model', 'angle']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -845,9 +849,50 @@ def pirate_cases():
                                      op('to_string', quest=PT)]), 0
     yield case([pirate(when='scan'), VAMPIRE], [op('get_quest', quest=PT), j(10)]), 0
     yield case([pirate(), VAMPIRE], [op('has_requirements', quest=PT), op('is_started', quest=PT)], [player(stages=[(P, 20)])]), None
+def digsite_cases():
+    # TheDigSite (the unchanged class): the journal before it starts (the three levels met, unmet and at the edge),
+    # at every stage (its blocks read the repository's stage, not the argument), the students' errands at stages 3, 4
+    # and 5 attribute by attribute (each read short-circuits as the source's || and &&), all of them, the finish (model
+    # 17343 and its angle, the reward lines, the Mining and Herblore experience, the two gold bars) and its reward
+    # screen's close, reset (the sixteen saved attributes) and the config.
+    D = 47
+    DS = 'THE_DIG_SITE'
+    j = lambda stage: op('draw_journal', quest=DS, stage=stage)
+    A = lambda name: '/save:quest:thedigsite-' + name
+    for levels, sweep in [(None, 0), ({16: 10, 15: 10, 17: 25}, 0), ({16: 9, 15: 99, 17: 24}, None), ({16: 99, 15: 9, 17: 25}, None)]:
+        yield case([digsite(), DORIC], [j(0)], [player(stages=[(D, 0)], levels=levels)]), sweep
+    for stage in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 99, 100, 101]:
+        yield case([digsite(), DORIC], [j(stage)], [player(stages=[(D, stage)])]), 0 if stage in (3, 11, 100) else None
+    yield case([digsite(), DORIC], [j(100)], [player(stages=[(D, 4)])]), None
+    one = ['studentgreenexam1talked', 'studentgreenexam1obtainanswer', 'studentpurpleexam1talked',
+           'studentpurplexam1obtainanswer', 'studentbrownexam1talked', 'studentbrownexam1obtainanswer']
+    two = ['studentgreenexam2obtainanswer', 'studentpurplexam2obtainanswer', 'studentbrownexam2obtainanswer']
+    three = ['studentgreenexam3obtainanswer', 'studentpurpleexam3talked', 'studentpurplexam3obtainanswer',
+             'studentbrownexam3obtainanswer']
+    for stage, names in [(3, one), (4, two), (5, three)]:
+        for name in names:
+            yield case([digsite(), DORIC], [j(stage)], [player(stages=[(D, stage)], attributes={A(name): True})]), None
+        every = {A(n): True for n in names}
+        yield case([digsite(), DORIC], [j(stage)], [player(stages=[(D, stage)], attributes=every)]), 0
+        yield case([digsite(), DORIC], [j(stage)], [player(stages=[(D, stage)], attributes=dict(every, **{A(names[-1]): False}))]), None
+    yield case([digsite(), DORIC], [j(3)], [player(stages=[(D, 3)], attributes={A(one[1]): True, A(one[3]): True})]), None
+    yield case([digsite(), DORIC], [j(2)], [player(stages=[(D, 2)], attributes={A(n): True for n in one + two + three})]), None
+    yield case([digsite(), DORIC], [j(3)], [player(stages=[(D, 3)], attributes={A(one[0]): 'yes'})]), None
+    finish = [op('finish', quest=DS), op('close_reward'), j(100)]
+    yield case([digsite(), DORIC], finish, [player(stages=[(D, 11)], points=20)]), 0
+    yield case([digsite(), DORIC], [op('finish', quest=DS), op('finish', quest=DS)], [player(stages=[(D, 11)])]), None
+    every = {A(n): True for n in one + two + three + ['panningguidetea', 'ropenortheastwinch', 'ropewestwinch']}
+    yield case([digsite(), DORIC], [op('reset', quest=DS)], [player(stages=[(D, 9)], attributes=every)]), 0
+    yield case([digsite(), DORIC], [op('start', quest=DS), j(10), op('set_stage', quest=DS, stage=3),
+                                    op('get_config', quest=DS, stage=0), op('get_config', quest=DS, stage=5),
+                                    op('get_config', quest=DS, stage=100), op('sync_tab'), op('to_string', quest=DS)]), 0
+    yield case([digsite('scan'), DORIC], [op('get_quest', quest=DS)]), None
+    yield case([digsite(), DORIC], [op('has_requirements', quest=DS), op('is_started', quest=DS)],
+               [player(stages=[(D, 4)])]), None
+
 
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
+                  desert_cases, digsite_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
         yield from group()
