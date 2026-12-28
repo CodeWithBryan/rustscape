@@ -624,6 +624,31 @@ pub trait Host {
     /// the primary bank, else the secondary bank (with a message each), else
     /// the ground under the player.
     fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getAttribute(player, key, default)` with a Boolean
+    /// default (`entity.getAttribute(key, default)`; `Cast` for another
+    /// stored type): TheDigSite's journal.
+    fn api_attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool>;
+    /// `player.getPacketDispatch().sendModelOnInterface(model, interface,
+    /// child, zoom)` (TheDigSite's reward screen).
+    fn model_on_interface(
+        &mut self,
+        player: Player,
+        model: i32,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+    ) -> Result<()>;
+    /// `player.getPacketDispatch().sendAngleOnInterface(interface, child,
+    /// zoom, pitch, yaw)`.
+    fn angle_on_interface(
+        &mut self,
+        player: Player,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()>;
 }
 
 /// The quest classes' event hooks.

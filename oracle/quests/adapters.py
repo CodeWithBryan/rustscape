@@ -181,6 +181,8 @@ public class PacketDispatch {
     public void sendItemZoomOnInterface(int itemId, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom", itemId, zoom, interfaceId, childId); }
     public void sendSceneryAnimation(core.game.node.scenery.Scenery scenery, core.game.world.update.flag.context.Animation animation) { throw new IllegalStateException("sendSceneryAnimation is not modelled"); }
     public void sendItemZoomOnInterface(int itemId, int amount, int zoom, int interfaceId, int childId) { oracle.Support.emit("item_zoom_amount", itemId, amount, zoom, interfaceId, childId); }
+    public void sendModelOnInterface(int model, int interfaceId, int childId, int zoom) { oracle.Support.emit("model", model, interfaceId, childId, zoom); }
+    public void sendAngleOnInterface(int interfaceId, int childId, int zoom, int pitch, int yaw) { oracle.Support.emit("angle", interfaceId, childId, zoom, pitch, yaw); }
 }
 '''
 
