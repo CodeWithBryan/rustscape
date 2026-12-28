@@ -1,0 +1,79 @@
+# The Examiner at the Digsite Exam Centre (ExaminerDialogue, docs/the-dig-site.md): the letter (stage 0), lost and
+# kept (1), the stamped letter and the first exam (2, 3), the second and third exams with the students' answers (4,
+# 5), the trowel lost (6) and after the quest (100). A passed exam ends at its certificate (an interface).
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 0"
+reach = ["Can I take an exam?"]
+gains = [[682, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 1, lost"
+quests = [[47, 1]]
+reach = ["That was foolish. Take this"]
+gains = [[682, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 1, kept"
+inventory = [[0, 682, 1]]
+quests = [[47, 1]]
+reach = ["Oh now come on. You have it"]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 2, stamped"
+inventory = [[0, 683, 1]]
+quests = [[47, 2]]
+reach = ["Here is the stamped letter you"]
+gains = [[683, -1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 3, answers"
+quests = [[47, 3]]
+attributes = { "quest:thedigsite-studentgreenexam1obtainanswer" = true, "quest:thedigsite-studentpurplexam1obtainanswer" = true, "quest:thedigsite-studentbrownexam1obtainanswer" = true }
+reach = ["You got all the questions"]
+gains = [[676, 1], [691, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 4, answers"
+inventory = [[0, 676, 1]]
+quests = [[47, 4]]
+attributes = { "quest:thedigsite-studentgreenexam2obtainanswer" = true, "quest:thedigsite-studentpurplexam2obtainanswer" = true, "quest:thedigsite-studentbrownexam2obtainanswer" = true }
+reach = ["You got all the questions"]
+gains = [[692, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 5, answers"
+inventory = [[0, 676, 1]]
+quests = [[47, 5]]
+attributes = { "quest:thedigsite-studentgreenexam3obtainanswer" = true, "quest:thedigsite-studentpurplexam3obtainanswer" = true, "quest:thedigsite-studentbrownexam3obtainanswer" = true }
+reach = ["I can dig wherever I want now!"]
+gains = [[693, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 6, no trowel"
+quests = [[47, 6]]
+reach = ["I have lost my trowel."]
+gains = [[676, 1]]
+
+[[target]]
+npc = 618
+at = [3364, 3342, 0]
+label = "stage 100"
+quests = [[47, 100]]
+reach = ["Thanks!"]

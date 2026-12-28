@@ -1,0 +1,16 @@
+# Doug Deeping in the western dig shaft (DougDeepingDialogue, docs/the-dig-site.md): the chest key given, or
+# already held.
+
+[[target]]
+npc = 614
+at = [3351, 9820, 0]
+label = "no key"
+reach = ["How could I move a large pile"]
+gains = [[709, 1]]
+
+[[target]]
+npc = 614
+at = [3351, 9820, 0]
+label = "the key held"
+inventory = [[0, 709, 1]]
+reach = ["It's okay, I already have one."]

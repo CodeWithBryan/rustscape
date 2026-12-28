@@ -9,6 +9,7 @@ use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
+use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -361,6 +362,31 @@ impl Host for World {
     fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["add_item_or_bank", id, amount]))
     }
+    /// The quests oracle's ContentAPI adapter reads `player.getAttribute`.
+    fn api_attribute_bool(&mut self, p: Player, key: &str, default: bool) -> Result<bool> {
+        self.attribute_bool(p, key, default)
+    }
+    fn model_on_interface(
+        &mut self,
+        _: Player,
+        model: i32,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+    ) -> Result<()> {
+        self.emit(json!(["model", model, interface, child, zoom]))
+    }
+    fn angle_on_interface(
+        &mut self,
+        _: Player,
+        interface: i32,
+        child: i32,
+        zoom: i32,
+        pitch: i32,
+        yaw: i32,
+    ) -> Result<()> {
+        self.emit(json!(["angle", interface, child, zoom, pitch, yaw]))
+    }
     fn define_plugin(&mut self, class: &str) -> Result<()> {
         self.emit(json!(["define_plugin", class]))
     }
@@ -551,6 +577,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "fremennik" {
         return Arc::new(FremennikTrials::default());
+    }
+    if spec["kind"] == "digsite" {
+        return Arc::new(TheDigSite::default());
     }
     if spec["kind"] == "desert" {
         return Arc::new(DesertTreasure::default());
@@ -812,7 +841,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 38690);
+    assert_eq!(provenance["caseCount"], 41699);
 }
 
 #[test]

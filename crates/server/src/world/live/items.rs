@@ -2000,6 +2000,10 @@ impl listeners::Context for Ctx<'_> {
         self.0.run_listener_movement(pulse)
     }
     fn invoke_on(&mut self, f: Function, p: &Node, n: &Node) -> listeners::Result<bool> {
+        // TheDigSiteListeners' (super::dig_site).
+        if let Some(lambda) = f.value::<super::dig_site::DigLambda>() {
+            return self.0.dig_site_on(lambda.0, p, n).map_err(lerr);
+        }
         // Desert Treasure's listeners (super::desert_treasure).
         if let Some(lambda) = f.value::<super::desert_treasure::DtLambda>() {
             return self.0.desert_treasure_on(lambda.0, p, n).map_err(lerr);
@@ -2445,6 +2449,11 @@ impl listeners::Context for Ctx<'_> {
         used: &Node,
         with: &Node,
     ) -> listeners::Result<bool> {
+        // TheDigSiteListeners' and DigsiteWorkmanDialogue's use-with lambdas
+        // (super::dig_site).
+        if let Some(lambda) = f.value::<super::dig_site::DigLambda>() {
+            return self.0.dig_site_use(lambda.0, p, used, with).map_err(lerr);
+        }
         // Desert Treasure's use-with lambdas (super::desert_treasure).
         if let Some(lambda) = f.value::<super::desert_treasure::DtLambda>() {
             return self

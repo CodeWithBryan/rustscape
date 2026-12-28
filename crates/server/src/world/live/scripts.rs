@@ -159,6 +159,8 @@ pub enum Queued {
     FremennikTrials(Box<super::fremennik_trials::QueuedConcert>),
     /// A Desert Treasure script (super::desert_treasure).
     DesertTreasure(super::desert_treasure::Script),
+    /// A Dig Site script (super::dig_site).
+    DigSite(super::dig_site::Script),
 }
 impl NativeObject for Queued {}
 
@@ -580,6 +582,7 @@ impl Live {
                 Some(Queued::DesertTreasure(script)) => {
                     self.desert_treasure_queued(&p, script.clone(), stage)
                 }
+                Some(Queued::DigSite(script)) => self.dig_site_queued(&p, *script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),
