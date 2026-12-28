@@ -21,6 +21,9 @@
 //!   already gone is skipped. A player's logout drops the target (its handle
 //!   would outlive the player) and makes the clear the leash's inactive
 //!   target leads to: due on the tick after the next.
+//! - PortSarimPlugin's one-tick pulses (the guard's line, the crate's
+//!   search) run from the same tick hook, after the leash clears; a player's
+//!   logout drops theirs.
 //! - `npc.setRespawn(false)` is Vampire Slayer's no-respawn attribute.
 use super::{P, host::Live};
 use crate::world::{
@@ -58,6 +61,11 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 impl Live {
     /// A player left the world: the gardeners it was the target of lose it.
     pub fn pirates_treasure_logout(&mut self, node: Node) {
+        // PortSarimPlugin's pulses of a player who left are dropped.
+        self.content
+            .pirates_treasure
+            .sarim
+            .retain(|(p, _, _)| p.node() != node);
         let due = self.inner.ticks + 3;
         let gone: Vec<Node> = self
             .content
@@ -98,6 +106,19 @@ impl Live {
             self.content.pirates_treasure.target.remove(&npc.node());
             self.npc_clear(&npc.0)
                 .map_err(|e| format!("GardenerNPC clear: {e:?}"))?;
+        }
+        let (due, kept): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.content.pirates_treasure.sarim)
+                .into_iter()
+                .partition(|(_, at, _)| *at <= now);
+        self.content.pirates_treasure.sarim.extend(kept);
+        for (player, _, pulse) in due {
+            if !self.inner.node_active(player.node()) {
+                continue;
+            }
+            psp::pulse(self, &player.0, pulse)
+                .map_err(|e| format!("PortSarimPlugin pulse: {e:?}"))?;
+            self.inner.drain(&player);
         }
         Ok(())
     }

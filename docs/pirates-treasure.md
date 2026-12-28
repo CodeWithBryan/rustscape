@@ -32,7 +32,9 @@ to dig in Falador park, where a gardener objects.
   (2999,3383 and 3000,3383): at stage 20 the gardener is made beside the player, targets and attacks it, with a
   hint icon and `gardener-dug`; once `gardenerAttack` is saved the dig finishes the quest. Live: the item handlers are
   `ContentItemOption`s in the item definitions' handlers, the dig spots `NoCallback::ContentDig` registrations in
-  the everyday dig registry; the plugin's `newInstance` runs from `Live::install_ported` (`LIVE_QUEST_OPTION_HANDLERS`).
+  the everyday dig registry, reached through the spade's "dig" (SpadeDigOptionPlugin, bound for this quest:
+  `Live::spade_dig`, DigSpadeHandler's one-tick world pulse in `EverydayWorld.world_pulses`, dropped on logout;
+  dig spots of content not installed answer "You dig but find nothing."); the plugin's `newInstance` runs from `Live::install_ported` (`LIVE_QUEST_OPTION_HANDLERS`).
 - `GardenerNPC`: its tick (the attack again while fighting; the leash: inactive target or more than 16 tiles away,
   the plane ignored, a clear two ticks later), `finalizeDeath` (the target's saved `gardenerAttack`) and
   `isAttackable` (only its target). Live, its target is kept by node in `live::pirates_treasure` (the attribute store
