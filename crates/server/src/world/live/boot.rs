@@ -795,6 +795,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_pyre_site()?;
     live.install_lost_city_listeners()?;
     live.install_desert_treasure()?;
+    live.install_horror_from_the_deep()?;
     live.install_jobs()?;
     live.install_mta()?;
     live.define_milling_listener()?;

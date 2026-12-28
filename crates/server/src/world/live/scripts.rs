@@ -159,6 +159,8 @@ pub enum Queued {
     FremennikTrials(Box<super::fremennik_trials::QueuedConcert>),
     /// A Desert Treasure script (super::desert_treasure).
     DesertTreasure(super::desert_treasure::Script),
+    /// A Horror from the Deep script (super::horror_from_the_deep).
+    HorrorFromTheDeep(super::horror_from_the_deep::Script),
 }
 impl NativeObject for Queued {}
 
@@ -579,6 +581,9 @@ impl Live {
                 }
                 Some(Queued::DesertTreasure(script)) => {
                     self.desert_treasure_queued(&p, script.clone(), stage)
+                }
+                Some(Queued::HorrorFromTheDeep(script)) => {
+                    self.horror_from_the_deep_queued(&p, script.clone(), stage)
                 }
                 None => Err(refused("a queued script this world did not queue")),
             },
