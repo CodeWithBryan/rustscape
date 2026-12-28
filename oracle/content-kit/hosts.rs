@@ -2302,6 +2302,25 @@ impl content::falador::doric_dialogue::Host for Model {
     }
 }
 
+impl content::varrock::dr_harlow_dialogue::Host for Model {
+    /// The quest kit NPC's `getLocation()`: recorded "npcLocation" with the
+    /// oid, answered from the case's "npcAt" (2906, 3537, 0 when absent).
+    fn harlow_npc_location(&mut self, npc: &usize) -> Result<(i32, i32, i32)> {
+        self.emit("npcLocation", vec![json!(npc)])?;
+        let at = self.source.get("npcAt").and_then(|v| v.as_array()).cloned();
+        let n = |i: usize, d: i32| {
+            at.as_ref()
+                .and_then(|a| a.get(i))
+                .and_then(|v| v.as_i64())
+                .map_or(d, |v| v as i32)
+        };
+        Ok(match at {
+            Some(_) => (n(0, 0), n(1, 0), n(2, 0)),
+            None => (2906, 3537, 0),
+        })
+    }
+}
+
 impl content::varrock::wormbrain_dialogue::Host for Model {
     /// The kit's Discord: `sendToOpenRSC(player.getName(), message)` recorded
     /// as "discordOpenRSC" (the overlay Player's name is unrecorded).

@@ -1,6 +1,7 @@
 //! Ported content of `content/region/misthalin/varrock/dialogue`.
 pub mod asyff_dialogue;
 pub mod cabin_boy_jenkins;
+pub mod dr_harlow_dialogue;
 pub mod dragon_slayer;
 pub mod ds_data;
 pub mod dschest_dialogue;
