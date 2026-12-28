@@ -196,6 +196,8 @@ pub enum Class {
     MonkOfZamorak,
     /// `content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC`.
     VampireSlayer,
+    /// `content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC`.
+    Gardener,
 }
 
 /// `getIds()` of each class.
@@ -249,10 +251,12 @@ pub mod ids {
     pub const MONK_OF_ZAMORAK: [i32; 1] = [1046];
     /// `VampireSlayerNPC.ID` (Count Draynor).
     pub const VAMPIRE_SLAYER: [i32; 1] = [757];
+    /// `GardenerNPC.ID` (Pirate's Treasure's gardener).
+    pub const GARDENER: [i32; 1] = [1217];
 }
 
 impl Class {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -267,6 +271,7 @@ impl Class {
         Self::TempleGuardian,
         Self::MonkOfZamorak,
         Self::VampireSlayer,
+        Self::Gardener,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -289,6 +294,7 @@ impl Class {
             Self::VampireSlayer => {
                 "content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC"
             }
+            Self::Gardener => "content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC",
         }
     }
     pub fn named(name: &str) -> Option<Self> {
@@ -311,6 +317,7 @@ impl Class {
             Self::TempleGuardian => &ids::TEMPLE_GUARDIAN,
             Self::MonkOfZamorak => &ids::MONK_OF_ZAMORAK,
             Self::VampireSlayer => &ids::VAMPIRE_SLAYER,
+            Self::Gardener => &ids::GARDENER,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).
@@ -541,6 +548,15 @@ pub trait Host: Factory<Class = Class> {
     fn set_combat_flags(&mut self, entity: &Self::Npc, victim: &Self::Npc) -> Result<()>;
     /// `properties.combatPulse.attack(victim)`.
     fn combat_attack(&mut self, entity: &Self::Npc, victim: Option<&Self::Npc>) -> Result<()>;
+    /// `getProperties().getCombatPulse().isRunning()`.
+    fn combat_running(&mut self, entity: &Self::Npc) -> Result<bool>;
+    /// `entity.isActive()`.
+    fn is_active(&mut self, entity: &Self::Npc) -> Result<bool>;
+    /// `GameWorld.getPulser().submit(new Pulse(delay) { pulse() { clear(); return true; } })`
+    /// (GardenerNPC's leash): the NPC cleared when the pulse runs.
+    fn submit_clear(&mut self, npc: &Self::Npc, delay: i32) -> Result<()>;
+    /// `player.getSavedData().getQuestData().setGardenerAttack(value)`.
+    fn set_gardener_attack(&mut self, player: &Self::Npc, value: bool) -> Result<()>;
     /// `SpellBook.MODERN.getSpell(button)`.
     fn modern_spell(&mut self, button: i32) -> Result<Option<Spell>>;
     /// `properties.setAutocastSpell(spell)`.

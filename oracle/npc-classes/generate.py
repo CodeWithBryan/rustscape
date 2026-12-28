@@ -3,7 +3,7 @@
 Compiled unchanged: AbstractNPC and IdleAbstractNPC (core/game/node/entity/npc), the generic NPC classes ShopNPC,
 BankerNPC (with its listeners, destination override and companion), CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC,
 HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC (content/global/skill/slayer), TempleGuardianNPC and
-MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), VampireSlayerNPC
+MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), GardenerNPC (content/region/asgarnia/portsarim/quest/piratestreasure), VampireSlayerNPC
 (content/region/misthalin/draynor/quest/vampire), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
 gnome cooking job table (GnomeCookingJob, GnomeCookingConstants), with the unchanged OptionHandler, Plugin, IntType,
 core.api.Container and Direction. The members named in `markers` are original text inserted into the adapters of
@@ -58,6 +58,7 @@ UNCHANGED = [
     'content/region/misthalin/quest/priestinperil/TempleGuardianNPC.java',
     'content/region/misthalin/quest/priestinperil/MonkOfZamorakNPC.java',
     'content/region/misthalin/draynor/quest/vampire/VampireSlayerNPC.java',
+    'content/region/asgarnia/portsarim/quest/piratestreasure/GardenerNPC.java',
     H + 'NPCDisturbPlugin.java',
     H + 'HairCutPlugin.java',
     'content/minigame/gnomecooking/GnomeCookingJob.kt',
@@ -83,7 +84,7 @@ SCOPE = (
     'handlers, skills, quests, diaries, ground items, spells, the zone monitor, DeathTask, random functions, the random '
     'event and holiday NPC lookups, the barcrawl manager and the gnome cooking completion dialogue. The clock the '
     'original reads itself (IdleAbstractNPC) is recorded relative to it in whole seconds. The cases added after the first '
-    '881 rows (VampireSlayerNPC) and their failure cases follow those rows, which are unchanged.'
+    '881 rows (VampireSlayerNPC, then GardenerNPC) and their failure cases follow those rows, which are unchanged.'
 )
 
 
@@ -223,8 +224,8 @@ EXPECTED_ERRORS = (None, 'Null', 'Index', 'Cast', 'Binding')
 def generate(check):
     lock, classpath, checked = build()
     rows, cases, failing = [], [], []
-    # Each batch (the first cases, then the later ones) is followed by its failure cases, so earlier rows keep their places.
-    for batch in (corpus.cases, corpus.later_cases):
+    # Each batch (the first cases, then each later one) is followed by its failure cases, so earlier rows keep their places.
+    for batch in (corpus.cases, corpus.later_cases, corpus.gardener_cases):
         planned = list(batch())
         planned_cases = [case for case, _ in planned]
         planned_rows = execute(classpath, planned_cases)

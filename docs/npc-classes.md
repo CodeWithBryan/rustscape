@@ -9,16 +9,17 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   (world/npc_classes: AbstractNPC's registry, newInstance, forId, construct
   and the subclass half of NPC.create, IdleAbstractNPC, ShopNPC, BankerNPC,
   CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC, HighwayManNPC, IceGiantNPC,
-  DarkWizardNPC, Priest in Peril's TempleGuardianNPC and MonkOfZamorakNPC, Vampire Slayer's VampireSlayerNPC, NPCTalkListener, NPCDisturbPlugin, HairCutPlugin, their
+  DarkWizardNPC, Priest in Peril's TempleGuardianNPC and MonkOfZamorakNPC, Vampire Slayer's VampireSlayerNPC, Pirate's Treasure's GardenerNPC, NPCTalkListener, NPCDisturbPlugin, HairCutPlugin, their
   registrations; the start-up join in startup/npcs.rs), run `cargo test -p
   rs09-server --test all suite::npc_classes::` and `cargo xtask npc-classes-oracle
   --check` with Python/JDK 11, plus the startup (its `npcs.subclasses`
   check needs runs/startup-loaders-oracle/template), npc_init, npc_behaviour,
   npc_walk, npc_render, npc_death, drop_tables, shops, global_handlers and
-  interaction_listeners suites. Preserve the 1,169 cases (the 831 rows from
-  before the Priest in Peril classes and the 881 from before
-  VampireSlayerNPC are unchanged; later cases and their failure cases come
-  after them, from cases.py's `later_cases`). Keep newInstance's
+  interaction_listeners suites. Preserve the 1,251 cases (the 831 rows from
+  before the Priest in Peril classes, the 881 from before VampireSlayerNPC
+  and the 1,169 from before GardenerNPC are unchanged; each later batch and
+  its failure cases come after them, from cases.py's `later_cases` and
+  `gardener_cases`). Keep newInstance's
   class identity (JDK 11's cached simple name: the same class replaces
   silently, another class keeps the id and logs once per id), the
   constructors' setWalks (and Guard's/DarkWizard's setAggressive),
@@ -76,6 +77,7 @@ that class in `classes` (`init`, `tick`, `tick_actions`, `finalize_death`,
 | `DarkWizardNPC` | `classes::init`, `classes::on_impact` | the prototype's `setAggressive(true)`, the magic style and default spell (6 for 172, 4 for 174), the switch with `random(6) > 4` and `random(2)` over `SPELLS`, the `(CombatSpell)` cast |
 | `TempleGuardianNPC`, `MonkOfZamorakNPC` (content/region/misthalin/quest/priestinperil) | `classes::finalize_death` | `super.finalizeDeath`, then `(Player) killer` with no checks (an NPC killer fails on the cast, a null one on the dereference, a missing quest on `getStage`/`isStarted`): the guardian (7711) sets Priest in Peril stage 11 to 12, the monk (1046) drops the golden key (2944) at its location for the killer while the quest is started; their `tick` is `super.tick()` |
 | `VampireSlayerNPC` (content/region/misthalin/draynor/quest/vampire) | `classes::init`, `tick`, `on_impact`, `finalize_death`, `check_impact`, `is_attackable` | Count Draynor (757): 40 hitpoints; the tick clears it when its `player` attribute's player is 16 or more tiles away (the plane ignored), attacks that player when not attacking, and while the player fights it: the candles' force chat and message on the four candle tiles, heal 10 without both the hammer (2347) and stake (1549), `random(7) == 2` heals `random(1, 12)` (`random(1, 2)` with garlic 1550); `onImpact` heals 10 for a player without both; `finalizeDeath` with `setRespawn(false)` before and after: the stake removed with the hammer held finishes Vampire Slayer at stage 30 ("You hammer the stake into the vampire's chest!"), otherwise "The vampire returns to his coffin..."; `checkImpact` zeroes a player's hits (those above -1) without both; `isAttackable` only for its player, `(Player) entity` first. The live world keeps its `player` in `live::vampire_slayer` and runs `checkImpact`/`isAttackable` through `npc_behaviour::NpcClass` (`VampireClass`) |
+| `GardenerNPC` (content/region/asgarnia/portsarim/quest/piratestreasure) | `classes::tick`, `finalize_death`, `is_attackable` | Pirate's Treasure's gardener (1217, made by the dig in Falador park): the tick after `super.tick()`, with a `target` attribute (read twice: the null check, then the `(Player)` cast), attacks it again while the combat pulse runs, and when the target is inactive or more than 16 tiles away (the plane ignored) submits a pulse of 2 that clears it (on every such tick); `finalizeDeath` sets the target's saved `gardenerAttack` when its target is the killer, then super; `isAttackable` is false for anyone but its target (identity: no target and a null entity pass), then the NPC member. The live world keeps its `target` in `live::pirates_treasure`, runs the leash pulse as a clear due two ticks later and `isAttackable` through `npc_behaviour::NpcClass` (`GardenerClass`) |
 | `InfernalMageNPC` (content/global/skill/slayer) | `classes::init` | `super.init()`, then `SpellBook.MODERN.getSpell(8)` (Fire Strike) as the autocast spell, the `(CombatSpell)` cast; ids `Tasks.INFERNAL_MAGES.getNpcs()` (1643-1647) |
 | `BankerNPC` | `banker` | the three listeners, the destination override (ogress, Magnus, 6532-6535 by direction, the booth search for a BankerNPC), `init`'s booth search (south, west, north, east), the companion's Lunar Isle rule, Odovacar's fee, `attemptBank`/`attemptCollect` |
 | `NPCTalkListener` | `talk` | the barcrawl handler (with `BarcrawlType.forId`) and the catch-all handler: random event and holiday NPCs, the holiday extra NPC, `facing_booth`, the combat refusals, gnome cooking deliveries (with `GnomeCookingJob`), the NPC's dialogue |
@@ -137,7 +139,7 @@ than reading the field (`getMovementDestination`).
 (`ClassScanner.loadSideEffectfulPlugins`) constructs the prototypes of the
 classes in `STARTUP_NPC_CLASSES` (ShopNPC, CowNPC, DuckNPC, RatNPC, GuardNPC,
 MonkNPC, HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC,
-TempleGuardianNPC, MonkOfZamorakNPC, VampireSlayerNPC:
+TempleGuardianNPC, MonkOfZamorakNPC, VampireSlayerNPC, GardenerNPC:
 `NPC(id, null)` with its definition
 lookups) and registers their ids; `NPCSpawner`'s `NPC.create` answers
 `AbstractNPC.forId` from that registry, constructs the class over a canonical

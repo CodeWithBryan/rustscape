@@ -28,6 +28,7 @@ CLASSES = {
     'templeguardian': PIP + 'TempleGuardianNPC',
     'monkofzamorak': PIP + 'MonkOfZamorakNPC',
     'vampire': VS + 'VampireSlayerNPC',
+    'gardener': 'content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC',
     'disturb': H + 'NPCDisturbPlugin',
     'haircut': H + 'HairCutPlugin',
     'talk': H + 'NPCTalkListener',
@@ -37,8 +38,9 @@ CLASSES = {
 ABSTRACT = ['shop', 'banker', 'cow', 'duck', 'rat', 'guard', 'monk', 'highwayman', 'icegiant', 'darkwizard', 'infernalmage']
 # Added after the first 831 cases; kept out of the earlier whole-registry cases so their rows stay as they were.
 QUEST_ABSTRACT = ['templeguardian', 'monkofzamorak']
-# Added after the Priest in Peril classes (Vampire Slayer's Count Draynor); kept out of every earlier case.
-LATER_ABSTRACT = ['vampire']
+# Added after the Priest in Peril classes (Vampire Slayer's Count Draynor, then Pirate's Treasure's gardener); kept out
+# of every earlier case.
+LATER_ABSTRACT = ['vampire', 'gardener']
 BY_CLASS = {v: k for k, v in CLASSES.items()}
 
 NEEDED_EVENTS = ['newNPC', 'setWalks', 'setAggressive', 'log', 'npcInit', 'npcTick', 'npcFinalizeDeath', 'npcOnImpact', 'sendChat',
@@ -68,6 +70,8 @@ def class_ids(name):
         text = (SOURCES.parents[2] / 'region/misthalin/quest/priestinperil' / name).read_text(encoding='utf-8')
     elif name == 'VampireSlayerNPC.java':
         text = (SOURCES.parents[2] / 'region/misthalin/draynor/quest/vampire' / name).read_text(encoding='utf-8')
+    elif name == 'GardenerNPC.java':
+        text = (SOURCES.parents[2] / 'region/asgarnia/portsarim/quest/piratestreasure' / name).read_text(encoding='utf-8')
     else:
         text = (SOURCES / name).read_text(encoding='utf-8')
     if name == 'BankerNPC.kt':
@@ -81,7 +85,7 @@ FILES = {'shop': 'ShopNPC.java', 'banker': 'BankerNPC.kt', 'cow': 'CowNPC.java',
          'guard': 'GuardNPC.java', 'monk': 'MonkNPC.java', 'highwayman': 'HighwayManNPC.java', 'icegiant': 'IceGiantNPC.java',
          'darkwizard': 'DarkWizardNPC.java', 'infernalmage': 'InfernalMageNPC.java',
          'templeguardian': 'TempleGuardianNPC.java', 'monkofzamorak': 'MonkOfZamorakNPC.java',
-         'vampire': 'VampireSlayerNPC.java'}
+         'vampire': 'VampireSlayerNPC.java', 'gardener': 'GardenerNPC.java'}
 
 
 def plugin(*names):
@@ -506,6 +510,47 @@ def vampire():
         yield case('attackable', f'vampire {name}', base + ops, sweep=len(base) + len(ops) - 1, nodes=p)
 
 
+def gardener():
+    # GardenerNPC (1217): tick with and without its target (the attack again while the combat pulse runs; the leash: the
+    # target inactive or more than 16 tiles away, the plane ignored, a pulse of 2 that clears it); finalizeDeath's saved
+    # flag for its target only; isAttackable only by its target (then the NPC member).
+    G = 1217
+    yield case('registration', 'gardener', plugin('gardener'), sweep=0)
+    base = plugin('gardener') + [create(G, location=(3000, 3383, 0))]
+    p = dict(k=dict(kind='player', location=[3000, 3384, 0]), o=dict(kind='npc', id=1), q=dict(kind='player', location=[3000, 3384, 0]))
+    owned = [dict(op='set', attributes=dict(n=dict(target=dict(node='k'))))]
+    tick = [dict(op='tick', node='n')]
+    yield case('create', 'gardener', base + [dict(op='radius', node='n')], sweep=1)
+    yield case('init', 'gardener', base + [dict(op='init', node='n')], sweep=2)
+    yield case('tick', 'gardener no target', base + tick, sweep=2)
+    yield case('tick', 'gardener target near', base + owned + tick, sweep=3, nodes=p)
+    yield case('tick', 'gardener target fighting', base + owned + tick, sweep=3, nodes=p, answers={'isRunning:n': True})
+    yield case('tick', 'gardener target inactive', base + owned + tick, sweep=3, nodes=p, answers={'isActive:k': False})
+    for name, at in [('far', [3000, 3400, 0]), ('at 16', [3000, 3399, 0]), ('at 16.03', [3001, 3399, 0]), ('other plane', [3000, 3384, 2])]:
+        yield case('tick', f'gardener target {name}', base + owned + [dict(op='set', nodes=dict(k=dict(location=at)))] + tick,
+                   sweep=4 if name == 'far' else None, nodes=p, answers={'isRunning:n': True})
+    yield case('tick', 'gardener target an npc', base + [dict(op='set', attributes=dict(n=dict(target=dict(node='o'))))] + tick, nodes=p)
+    yield case('tick', 'gardener target a number', base + [dict(op='set', attributes=dict(n=dict(target=3)))] + tick, nodes=p)
+    for name, killer in [('by its target', 'k'), ('by another player', 'q'), ('by an npc', 'o'), ('null killer', None)]:
+        ops = owned + [dict(op='death', node='n', killer=killer)] if killer else owned + [dict(op='death', node='n')]
+        yield case('death', f'gardener {name}', base + ops, sweep=len(base) + len(ops) - 1, nodes=p)
+    yield case('death', 'gardener no target', base + [dict(op='death', node='n', killer='k')], sweep=2, nodes=p)
+    yield case('death', 'gardener target an npc', base + [dict(op='set', attributes=dict(n=dict(target=dict(node='o')))),
+                                                          dict(op='death', node='n', killer='o')], nodes=p)
+    for name, ops, answers in [
+            ('its target', owned + [dict(op='attackable', node='n', entity='k', style='MELEE', message=True)], {}),
+            ('its target refused', owned + [dict(op='attackable', node='n', entity='k', style='MAGIC', message=False)],
+             dict(npcAttackable=False)),
+            ('another player', owned + [dict(op='attackable', node='n', entity='q', style='MELEE', message=True)], {}),
+            ('no target', [dict(op='attackable', node='n', entity='k', style='MAGIC', message=False)], {}),
+            ('no target, nothing', [dict(op='attackable', node='n', style='RANGE', message=True)], {}),
+            ('an npc', owned + [dict(op='attackable', node='n', entity='o', style='MELEE', message=True)], {}),
+            ('nothing', owned + [dict(op='attackable', node='n', style='RANGE', message=True)], {}),
+            ('target a number', [dict(op='set', attributes=dict(n=dict(target=3))),
+                                 dict(op='attackable', node='n', entity='k', style='MELEE', message=True)], {})]:
+        yield case('attackable', f'gardener {name}', base + ops, sweep=len(base) + len(ops) - 1, nodes=p, answers=answers)
+
+
 def cases():
     yield from registration()
     yield from creation()
@@ -520,6 +565,11 @@ def cases():
 def later_cases():
     # Cases added after the first 881 rows; generate.py writes them (and their failure cases) after those rows.
     yield from vampire()
+
+
+def gardener_cases():
+    # Cases added after the Vampire Slayer rows and their failure cases.
+    yield from gardener()
 
 
 def injects(row):

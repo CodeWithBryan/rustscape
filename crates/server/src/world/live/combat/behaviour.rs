@@ -91,6 +91,17 @@ impl Live {
                 {
                     // VampireSlayerNPC's (super::super::vampire_slayer).
                     Arc::new(super::super::vampire_slayer::VampireClass)
+                } else if self
+                    .inner
+                    .npcs
+                    .rows
+                    .get(&node)
+                    .and_then(|row| row.class)
+                    .and_then(|c| c.npc())
+                    == Some(crate::world::npc_classes::Class::Gardener)
+                {
+                    // GardenerNPC's (super::super::pirates_treasure).
+                    Arc::new(super::super::pirates_treasure::GardenerClass)
                 } else {
                     Arc::new(PlainNpc)
                 };

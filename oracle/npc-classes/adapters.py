@@ -78,6 +78,7 @@ public class CombatPulse {
     public void setStyle(CombatStyle style) { Support.emit("setStyle", owner.key, style == null ? null : style.name()); }
     public void setCombatFlags(Entity victim) { Support.emit("setCombatFlags", owner.key, Support.key(victim)); }
     public void attack(Node victim) { Support.emit("combatAttack", owner.key, Support.key(victim)); }
+    public boolean isRunning() { Support.emit("isRunning", owner.key); return Support.answerBool("isRunning:" + owner.key, false); }
 }
 ''',
     'core/game/node/entity/combat/CombatStyle.java': 'package core.game.node.entity.combat;\npublic enum CombatStyle { MELEE, RANGE, MAGIC }\n',
@@ -200,7 +201,10 @@ public class NPC extends Entity {
     public NPC transform(int id) { Support.emit("transform", key, id); return this; }
     public void reTransform() { Support.emit("reTransform", key); }
     public boolean isInvisible() { Support.emit("isInvisible", key); return Support.answerBool("isInvisible", false); }
-    public boolean isAttackable(Entity entity, core.game.node.entity.combat.CombatStyle style, boolean message) { throw new IllegalStateException("NPC.isAttackable"); }
+    public boolean isAttackable(Entity entity, core.game.node.entity.combat.CombatStyle style, boolean message) {
+        Support.emit("npcAttackable", key, Support.key(entity), style == null ? null : style.name(), message);
+        return Support.answerBool("npcAttackable", true);
+    }
     public void checkImpact(core.game.node.entity.combat.BattleState state) { throw new IllegalStateException("NPC.checkImpact"); }
     public void setRespawn(boolean respawn) { Support.emit("setRespawn", key, respawn); }
     public void clear() { Support.emit("npcClear", key); }
@@ -262,6 +266,9 @@ public class Player extends core.game.node.entity.Entity {
     public core.game.node.entity.player.link.quest.QuestRepository getQuestRepository() { return quests; }
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public void sendMessage(String message) { Support.emit("playerMessage", key, message); }
+    public boolean isActive() { Support.emit("isActive", key); return Support.answerBool("isActive:" + key, true); }
+    final core.game.node.entity.player.link.SavedData saved = new core.game.node.entity.player.link.SavedData(this);
+    public core.game.node.entity.player.link.SavedData getSavedData() { return saved; }
     final core.game.container.Container inventory = new core.game.container.Container(this);
     public core.game.container.Container getInventory() { return inventory; }
     @Override public CombatSwingHandler getSwingHandler(boolean swing) { Support.emit("swingHandler", key, swing); return new CombatSwingHandler("player"); }
@@ -272,6 +279,44 @@ public class PacketDispatch {
     final core.game.node.entity.player.Player owner;
     public PacketDispatch(core.game.node.entity.player.Player owner) { this.owner = owner; }
     public void sendMessage(String message) { oracle.Support.emit("packetMessage", owner.key, message); }
+}
+''',
+    # GardenerNPC's finalizeDeath: getSavedData().getQuestData().setGardenerAttack(true).
+    'core/game/node/entity/player/link/SavedData.java': r'''package core.game.node.entity.player.link;
+public class SavedData {
+    final QuestData quest;
+    public SavedData(core.game.node.entity.player.Player owner) { quest = new QuestData(owner); }
+    public QuestData getQuestData() { return quest; }
+}
+''',
+    'core/game/node/entity/player/link/QuestData.java': r'''package core.game.node.entity.player.link;
+public class QuestData {
+    final core.game.node.entity.player.Player owner;
+    public QuestData(core.game.node.entity.player.Player owner) { this.owner = owner; }
+    public void setGardenerAttack(boolean value) { oracle.Support.emit("setGardenerAttack", owner.key, value); }
+}
+''',
+    # GardenerNPC's leash: GameWorld.getPulser().submit(new Pulse(2) { clear(); }). The submit is recorded with the
+    # pulse's delay, then the pulse runs once (its calls recorded after it).
+    'core/game/system/task/Pulse.java': r'''package core.game.system.task;
+public abstract class Pulse {
+    public final int oracleDelay;
+    public Pulse(int delay) { oracleDelay = delay; }
+    public abstract boolean pulse();
+}
+''',
+    'core/game/world/PulseRunner.java': r'''package core.game.world;
+public class PulseRunner {
+    public void submit(core.game.system.task.Pulse pulse) {
+        oracle.Support.emit("submitPulse", pulse.oracleDelay);
+        pulse.pulse();
+    }
+}
+''',
+    'core/game/world/GameWorld.java': r'''package core.game.world;
+public class GameWorld {
+    static final PulseRunner PULSER = new PulseRunner();
+    public static PulseRunner getPulser() { return PULSER; }
 }
 ''',
     'core/game/node/entity/player/link/IronmanMode.java': 'package core.game.node.entity.player.link;\npublic enum IronmanMode { NONE, STANDARD, HARDCORE, ULTIMATE }\n',

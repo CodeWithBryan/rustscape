@@ -85,8 +85,43 @@ pub fn tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
             h.base_tick(npc)
         }
         Some(Class::VampireSlayer) => vampire_tick(h, npc),
+        Some(Class::Gardener) => gardener_tick(h, npc),
         _ => h.base_tick(npc),
     }
+}
+
+/// GardenerNPC's `tick()`: `super.tick()`, then, with a "target" (read
+/// twice: the null check, then the cast to Player), the attack again while
+/// the combat pulse runs and the leash (the target inactive or more than 16
+/// tiles away, the plane ignored: a pulse of 2 that clears the gardener,
+/// submitted on every such tick).
+fn gardener_tick<H: Host + ?Sized>(h: &mut H, npc: &H::Npc) -> Result<()> {
+    h.base_tick(npc)?;
+    match h.player_attribute(npc, "target") {
+        Ok(None) => return Ok(()),
+        Ok(Some(_)) => {}
+        Err(Error::Cast) => {
+            // The null check passes; the cast of the second read fails.
+            h.player_attribute(npc, "target")?;
+            return Err(Error::Cast);
+        }
+        Err(e) => return Err(e),
+    }
+    let target = h.player_attribute(npc, "target")?.ok_or(Error::Null)?;
+    if h.combat_running(npc)? {
+        h.combat_attack(npc, Some(&target))?;
+    }
+    let far = if h.is_active(&target)? {
+        let at = h.location(&target)?.ok_or(Error::Null)?;
+        let here = h.location(npc)?.ok_or(Error::Null)?;
+        distance(at, here) > 16.0
+    } else {
+        true
+    };
+    if far {
+        h.submit_clear(npc, 2)?;
+    }
+    Ok(())
 }
 
 /// VampireSlayerNPC's `tick()`.
@@ -221,6 +256,16 @@ pub fn finalize_death<H: Host + ?Sized>(
                 )?;
             }
             h.set_respawn(npc, false)
+        }
+        Some(Class::Gardener) => {
+            // `target != null && target == killer`: the saved flag, then super.
+            let target = h.player_attribute(npc, "target")?;
+            if let (Some(t), Some(k)) = (target.as_ref(), killer)
+                && h.same(t, k)
+            {
+                h.set_gardener_attack(t, true)?;
+            }
+            h.base_finalize_death(npc, killer)
         }
         Some(Class::HighwayMan) => {
             h.base_finalize_death(npc, killer)?;
@@ -377,6 +422,16 @@ pub fn is_attackable<H: Host + ?Sized>(
     entity: Option<&H::Npc>,
 ) -> Result<Option<bool>> {
     match h.class(npc) {
+        Some(Class::Gardener) => {
+            // `target != entity`: false; otherwise the NPC member (`None`).
+            let target = h.player_attribute(npc, "target")?;
+            let same = match (target.as_ref(), entity) {
+                (None, None) => true,
+                (Some(t), Some(e)) => h.same(t, e),
+                _ => false,
+            };
+            Ok(if same { None } else { Some(false) })
+        }
         Some(Class::VampireSlayer) => {
             // `(Player) entity` first.
             if entity.is_some_and(|e| h.kind(e) != Kind::Player) {
