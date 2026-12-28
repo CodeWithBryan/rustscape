@@ -378,6 +378,12 @@ overlay's NPC does not record: morgan-dialogue builds over a copy of the overlay
 provenance changed. The scenario's `attack` step kills the Count; the quest finishes in his `finalizeDeath`, so a
 stand-alone `reward` step checks the screen.
 
+## 20. Pirate's Treasure (the quest class only)
+
+`PiratesTreasure` in the quests corpus, with its `definePlugin` of PiratesTreasurePlugin recorded against a
+compile-only stand-in and a new `quests::Host` service for `getAttributes().containsKey`: docs/pirates-treasure.md.
+No dialogue, listener or plugin that moves its stage is ported, so it has no kit corpus and no live scenario.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
