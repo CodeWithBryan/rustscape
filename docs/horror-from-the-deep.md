@@ -52,6 +52,12 @@ two cutscenes' `start` recorded, and for JossikDialogue `GodBook`, `GlobalData`'
   maximum hit, else none). The baby's death opens Jossik's next line; the mother's finishes the quest, teleports
   the player to 2515, 4625, 1 and gives the casket (or the `needs-casket` attribute when the inventory is full).
 
+- ContentAPI calls whose members the live ContentAPI binding does not answer go to the live world directly, as
+  the original's bodies do: StrangeWallDialogue's `sendDialogueOptions` (the live interpreter's `sendOptions`),
+  the finish's `lockInteractions` (the native interaction lock) and the face towards Jossik after the Dagannoth
+  (`Entity.face`, the player's face-entity mask); `setTitle`'s `sendInterfaceConfig` is bound in the ContentAPI
+  binding (docs/content-api.md).
+
 Named deviations, in the module's header: StrangeWallInterface's `onOpen` runs right after the study's
 `openInterface`; the cutscenes' ten-tick transform restores are not submitted (each cutscene clears its NPCs
 first); the `NPC(1334)`/`NPC(1335)` the original makes to open a dialogue are the world's Jossik of that id; the
@@ -77,16 +83,28 @@ three books (`Storable`, `construction/storage.rs`), the Dagannoth slayer task (
 
 ## The live scenario
 
-`crates/server/tests/live_quests/horror_from_the_deep.toml` (in progress: verified live up to Larrissa inside the
-lighthouse, stage 3; the steps from the lighting mechanism on are not yet run) is written to play the quest from Larrissa's first line to Jossik's
-damaged Holy Book with real actions: Larrissa's start, both bridge halves mended (the west half crossed on its new
-plank), Gunnjorn's key, Larrissa told, the doorway, Larrissa inside, the mechanism's tar, tinderbox and glass, the
-ladder down, the wall studied and its six items placed, the strange door, Jossik's story, the Dagannoth's cutscene
+`crates/server/tests/live_quests/horror_from_the_deep.toml` plays the quest live end to end (about 7 minutes,
+most of it the mother's colour draw), from Larrissa's first line to Jossik's damaged Holy Book with real actions:
+Larrissa's start, both bridge halves mended (the west half crossed on its new plank), Gunnjorn's key, Larrissa
+told, the doorway, Larrissa inside, the mechanism's tar, tinderbox and glass, the ladder down, the wall studied and
+its six items placed, the strange door, the cavern ladder down to Jossik, Jossik's story, the Dagannoth's cutscene
 and fight, the mother's cutscene and fight, the finish, and the casket read as Saradomin. Between areas it moves
 with `goto` (the travel is not the quest's). A `pause` follows each cutscene's start, so the attack finds the fight's
 NPC, not the cutscene's. The mother is hurt only in her orange form (melee), drawn one time in six every 30 ticks,
 so her attack waits up to ten minutes (`within = 600`); the runner gained that, and a pick's `message` for the
 wall's "Yes", which closes the chatbox.
+
+Map facts the scenario and the explorer targets depend on (read from the pinned cache):
+
+- The lighting mechanism (4588) is a solid 4x4 object at 2443, 4599, 2 (it covers 2443-2446, 4599-4602): a player
+  standing inside its footprint cannot path out of it and gets "I can't reach that.", as in the original. The
+  scenario stands at 2447, 4600, 2, east of it.
+- The strange doors' room is on plane 1, the cavern with injured Jossik (2518, 4633, 0) and both fights on plane 0.
+  The ladder between them is 4485 at 2515, 4630, 1 ("Climb", the generic ClimbActionHandler, which lands at
+  2515, 4632, 0 by the ladder 4413 below). 2518, 4631, 0 has a wall on its north edge: Jossik cannot be reached
+  from it.
+- The strange door's autowalk locks the player: a click sent before the lock ends is dropped (the scenario pauses
+  four ticks before the cavern ladder).
 
 ## Rules for changes
 
