@@ -290,15 +290,15 @@ impl<H: content::Host> Conversation<H> for JossikDialogueFile {
                     c.load_label(p, "buy_no_coins");
                 } else if host.api_free_slots(p)? == 0 {
                     c.load_label(p, "buy_no_space");
-                } else if {
-                    let coins = dialogue_dsl::Host::new_item_amount(host, COINS, 5000)?;
-                    host.api_remove_item(p, ItemArg::Item(&coins), ApiContainer::Inventory)?
-                } {
-                    host.jossik_set_god_book(p, ordinal as i32)?;
-                    host.api_add_item(p, book.damaged, 1, ApiContainer::Inventory)?;
-                    c.load_label(p, "buy_success");
                 } else {
-                    c.load_label(p, "end");
+                    let coins = dialogue_dsl::Host::new_item_amount(host, COINS, 5000)?;
+                    if host.api_remove_item(p, ItemArg::Item(&coins), ApiContainer::Inventory)? {
+                        host.jossik_set_god_book(p, ordinal as i32)?;
+                        host.api_add_item(p, book.damaged, 1, ApiContainer::Inventory)?;
+                        c.load_label(p, "buy_success");
+                    } else {
+                        c.load_label(p, "end");
+                    }
                 }
                 Ok(())
             })?;
