@@ -166,6 +166,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Gertrude's Cat: Shilop (`ShilopDialogue`) | `world/content/varrock/shilop_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `shilop-dialogue` | 327 | `suite::content_dialogues::varrock::shilop_dialogue` |
 | Gertrude's Cat: Wilough (`WiloughDialogue`) | `world/content/varrock/wilough_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `wilough-dialogue` | 310 | `suite::content_dialogues::varrock::wilough_dialogue` |
 | Gertrude's Cat: Fluffs (`GertrudesCatDialogue`) with its pulses | `world/content/varrock/gertrudes_cat_dialogue.rs`, `world/live/ported/gertrudes_cat_dialogue.rs` | [gertrudes-cat.md](gertrudes-cat.md) | `gertrudes-cat-dialogue` | 475 | `suite::content_dialogues::varrock::gertrudes_cat_dialogue` |
+| Sheep Shearer: Fred the Farmer (`FredTheFarmerDialogue` with `SSFredTheFarmerDialogue`) with `SheepShearer` | `world/content/lumbridge/fred_the_farmer_dialogue.rs`, `sheep_shearer.rs` | [sheep-shearer.md](sheep-shearer.md) | `fred-the-farmer-dialogue` | 1,371 | `suite::content_dialogues::lumbridge::fred_the_farmer_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

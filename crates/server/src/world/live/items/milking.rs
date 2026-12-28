@@ -11,8 +11,9 @@
 //! its `update` runs every tick from the world's runner and its `stop`
 //! (the animation reset) also when the manager stops it. The services of
 //! the other classes of `world::creatures` and of the equipment registers
-//! (salamanders, chinchompas, the hasta listener, sheep, the stray dog's
-//! behaviour, decanting) are refused by name: none of them is installed.
+//! (salamanders, chinchompas, the hasta listener, the stray dog's
+//! behaviour) are refused by name: none of them is installed. Sheep
+//! shearing (super::sheep) and decanting (super::decant) are bound.
 //! Of the two dialogues the plugin opens, 3807 (a cow milked without a
 //! bucket or a pail) is the ported GillieGroatsDialogue, opened through the
 //! player's interpreter as the original does; 70099 ("steal-cowbell", Cold

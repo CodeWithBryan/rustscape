@@ -140,6 +140,19 @@ pub struct QuestHost<'a> {
 }
 
 impl<'a> QuestHost<'a> {
+    fn item_stackable(&mut self, player: Player, id: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        let canonical = self.inner.canonical(&p).player.clone();
+        let inner = &mut *self.inner;
+        canonical
+            .apply(
+                &mut inner.state,
+                &mut inner.frames,
+                super::now_millis,
+                |_, defs, _| crate::inventory::item::Item::new(id, 1, 0, defs).stackable(),
+            )
+            .map_err(binding)
+    }
     /// Runs `f` for `p` (player 0), then writes the repositories back.
     pub fn run<T>(
         inner: &'a mut Inner,
@@ -629,12 +642,15 @@ impl quests::Host for QuestHost<'_> {
     /// `inventory_add`). Larger amounts read the item definition's
     /// stackability, which this host does not hold: refused by name.
     fn api_add_item_or_drop(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
-        if amount != 1 {
-            return Err(Error::Binding(format!(
-                "not ported in the live world: addItemOrDrop({id} x{amount}) from a quest class"
-            )));
+        // ContentAPI addItemOrDrop: one add of the stack when the amount is 1
+        // or the item stacks, otherwise one add per item.
+        if amount == 1 || self.item_stackable(player, id)? {
+            return self.inventory_add(player, id, amount).map(|_| ());
         }
-        self.inventory_add(player, id, amount).map(|_| ())
+        for _ in 0..amount {
+            self.inventory_add(player, id, 1)?;
+        }
+        Ok(())
     }
     fn close_chatbox(&mut self, player: Player) -> Result<()> {
         self.flush()?;

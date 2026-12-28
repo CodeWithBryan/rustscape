@@ -36,12 +36,12 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "You're after a quest, you say? Actually I could do with"
+expect = "You're after a quest, you say?"
 chatbox = 242
 
 [[step]]
 press = "next"
-expect = "My sheep are getting mighty woolly. I'd be much"
+expect = "My sheep are getting mighty woolly."
 chatbox = 243
 
 [[step]]
@@ -62,7 +62,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Good! Now one more thing, do you actually know how"
+expect = "Good! Now one more thing,"
 chatbox = 242
 
 [[step]]

@@ -342,6 +342,15 @@ parents' reunion script are their modules' own Hosts. The listeners, the attack 
 timer are a live-only binding (`world/live/desert_treasure.rs`, no corpus); `live_quests/desert_treasure.toml`
 walks the quest.
 
+## 16. Sheep Shearer
+
+`FredTheFarmerDialogue` with `SSFredTheFarmerDialogue` (`fred-the-farmer-dialogue`, 1,371 cases) over the overlay,
+with `SheepShearer` in the quests corpus: docs/sheep-shearer.md. `quests::Host` gained ContentAPI
+`amountInInventory` (`api_amount_in_inventory`; the content kit's recording host answers it through
+`content::Services`). SheepBehavior's shear option is bound live (`world/live/items/sheep.rs`) so the quest can be
+completed; `live_quests/sheep_shearer.toml` walks it, spinning with the runner's `button` step (which now takes an
+opcode and a `holds` check).
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's

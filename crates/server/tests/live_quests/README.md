@@ -105,6 +105,9 @@ chatbox = 241
 button = [99, 10]            # an interface button: waits for a text containing
 expect = ["You win!", "You lose!"]  # `expect` (or one of a list), on the interface
 chatbox = 99                 # `chatbox` if given
+button = [459, 19, 124]      # with a third value, the button's opcode (a "Make X" or
+holds = [[1759, 20]]         # other non-default option); `holds` instead of `expect`
+                             # waits for the exact inventory stacks
 pause = 7                    # lets the world run that many ticks (a task due later)
 npcop = 3                    # the current NPC's option (1 to 5; walked to): waits for
                              # each of `message`, a dialogue (`expect` with `chatbox`)
