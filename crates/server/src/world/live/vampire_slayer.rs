@@ -9,10 +9,11 @@
 //!   it once its player is gone.
 //! - `npc.setRespawn(false)` is the start-up's no-respawn attribute, as
 //!   KoscheiNPC's is (world/live/fremennik_trials.rs).
-use super::{P, host::Live};
+use super::{P, host::Live, subclasses::Classes};
 use crate::world::{
     content::draynor::vampire_slayer_plugin as vsp,
     dialogue::{Error, NodeHandle, Result},
+    npc_classes::classes as nc_classes,
     player_walk::Node,
 };
 use std::collections::BTreeMap;
@@ -86,5 +87,51 @@ impl vsp::Host for Live {
         self.combat_attack(npc, &P(player.clone())).map_err(bind)?;
         self.inner.drain(&P(player.clone()));
         Ok(())
+    }
+}
+
+/// VampireSlayerNPC's `isAttackable` and `checkImpact`
+/// (`world::npc_classes::classes::is_attackable`, `check_impact`) as the
+/// NPC's runtime class in the combat kernel.
+pub struct VampireClass;
+fn class_error(e: crate::world::npc_classes::Error) -> crate::world::npc_behaviour::Error {
+    crate::world::npc_behaviour::Error::Binding(format!("{e:?}"))
+}
+impl crate::world::npc_behaviour::NpcClass<Live> for VampireClass {
+    fn is_attackable(
+        &self,
+        h: &mut Live,
+        npc: &P,
+        attacker: &P,
+        style: Option<crate::world::combat_swing::CombatStyle>,
+        message: bool,
+    ) -> crate::world::npc_behaviour::Result<bool> {
+        match nc_classes::is_attackable(&mut Classes::new(h), npc, Some(attacker))
+            .map_err(class_error)?
+        {
+            Some(answer) => Ok(answer),
+            None => crate::world::npc_behaviour::combat::npc_is_attackable(
+                h, npc, attacker, style, message,
+            ),
+        }
+    }
+    fn check_impact(
+        &self,
+        h: &mut Live,
+        npc: &P,
+        state: &mut crate::world::combat_swing::BattleState<Live>,
+    ) -> crate::world::npc_behaviour::Result<()> {
+        let attacker = state.entity.clone();
+        let hits = [state.estimated_hit, state.secondary_hit];
+        match nc_classes::check_impact(&mut Classes::new(h), npc, attacker.as_ref(), hits)
+            .map_err(class_error)?
+        {
+            Some([estimated, secondary]) => {
+                state.estimated_hit = estimated;
+                state.secondary_hit = secondary;
+                Ok(())
+            }
+            None => crate::world::npc_behaviour::combat::npc_check_impact(h, npc, state),
+        }
     }
 }

@@ -3,7 +3,8 @@
 Compiled unchanged: AbstractNPC and IdleAbstractNPC (core/game/node/entity/npc), the generic NPC classes ShopNPC,
 BankerNPC (with its listeners, destination override and companion), CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC,
 HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC (content/global/skill/slayer), TempleGuardianNPC and
-MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
+MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), VampireSlayerNPC
+(content/region/misthalin/draynor/quest/vampire), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
 gnome cooking job table (GnomeCookingJob, GnomeCookingConstants), with the unchanged OptionHandler, Plugin, IntType,
 core.api.Container and Direction. The members named in `markers` are original text inserted into the adapters of
 adapters.py at generation time (NPC.create, the Skills ids, BankBoothListener.BANK_BOOTHS, the BarcrawlType constants'
@@ -56,6 +57,7 @@ UNCHANGED = [
     'content/global/skill/slayer/InfernalMageNPC.java',
     'content/region/misthalin/quest/priestinperil/TempleGuardianNPC.java',
     'content/region/misthalin/quest/priestinperil/MonkOfZamorakNPC.java',
+    'content/region/misthalin/draynor/quest/vampire/VampireSlayerNPC.java',
     H + 'NPCDisturbPlugin.java',
     H + 'HairCutPlugin.java',
     'content/minigame/gnomecooking/GnomeCookingJob.kt',
@@ -73,13 +75,15 @@ SCOPE = (
     'adapters at generation time: NPC.create (both overloads), Tasks.INFERNAL_MAGES (its level and NPC ids), the Skills ids, BankBoothListener.BANK_BOOTHS, the '
     'BarcrawlType constants with their NPC ids and BarcrawlType.forId. Everything else is a recording adapter '
     'answering from the case: the NPC constructor and the NPC/Entity members the classes reach (init, tick, '
-    'handleTickActions, finalizeDeath, onAttack, onImpact, getSwingHandler, walks, aggression, direction, transform, '
-    'attributes, chat), Location (the constructor plane and 15-bit packing of Location.kt, its transforms and '
+    'handleTickActions, finalizeDeath, onAttack, onImpact, checkImpact (BattleState\'s attacker and hits), isAttackable, '
+    'getSwingHandler, walks, aggression, direction, transform, clear, setRespawn, attributes, chat), the player\'s inventory '
+    '(containsItem, remove), Location (the constructor plane and 15-bit packing of Location.kt, its transforms and '
     'withinDistance), the InteractionListeners registry (on/setDest recorded in order), NPCDefinition handlers and '
     'option handlers, the dialogue interpreter and DialogueLabeller.open, ContentAPI, the combat pulse, swing '
     'handlers, skills, quests, diaries, ground items, spells, the zone monitor, DeathTask, random functions, the random '
     'event and holiday NPC lookups, the barcrawl manager and the gnome cooking completion dialogue. The clock the '
-    'original reads itself (IdleAbstractNPC) is recorded relative to it in whole seconds.'
+    'original reads itself (IdleAbstractNPC) is recorded relative to it in whole seconds. The cases added after the first '
+    '881 rows (VampireSlayerNPC) and their failure cases follow those rows, which are unchanged.'
 )
 
 
@@ -218,19 +222,23 @@ EXPECTED_ERRORS = (None, 'Null', 'Index', 'Cast', 'Binding')
 
 def generate(check):
     lock, classpath, checked = build()
-    planned = list(corpus.cases())
-    cases = [case for case, _ in planned]
-    rows = execute(classpath, cases)
-    # Second pass: in each marked operation every recorded call fails once in turn.
-    failing = []
-    for (case, sweep), row in zip(planned, rows):
-        if sweep is None:
-            continue
-        for at in range(1, len(row['expected'][sweep]['events']) + 1):
-            ops = [dict(op, failAt=at) if k == sweep else op for k, op in enumerate(case['ops'][:sweep + 1])]
-            failing.append(dict(case, ops=ops))
-    rows += execute(classpath, failing)
-    cases += failing
+    rows, cases, failing = [], [], []
+    # Each batch (the first cases, then the later ones) is followed by its failure cases, so earlier rows keep their places.
+    for batch in (corpus.cases, corpus.later_cases):
+        planned = list(batch())
+        planned_cases = [case for case, _ in planned]
+        planned_rows = execute(classpath, planned_cases)
+        # Second pass: in each marked operation every recorded call fails once in turn.
+        batch_failing = []
+        for (case, sweep), row in zip(planned, planned_rows):
+            if sweep is None:
+                continue
+            for at in range(1, len(row['expected'][sweep]['events']) + 1):
+                ops = [dict(op, failAt=at) if k == sweep else op for k, op in enumerate(case['ops'][:sweep + 1])]
+                batch_failing.append(dict(case, ops=ops))
+        rows += planned_rows + execute(classpath, batch_failing)
+        cases += planned_cases + batch_failing
+        failing += batch_failing
     mistakes = {}
     for number, row in enumerate(rows):
         for op, step in zip(row['ops'], row['expected']):

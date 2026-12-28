@@ -81,7 +81,21 @@ public class CombatPulse {
 }
 ''',
     'core/game/node/entity/combat/CombatStyle.java': 'package core.game.node.entity.combat;\npublic enum CombatStyle { MELEE, RANGE, MAGIC }\n',
-    'core/game/node/entity/combat/BattleState.java': 'package core.game.node.entity.combat;\npublic class BattleState {}\n',
+    # BattleState: the attacker and the two hits checkImpact reads and zeroes (VampireSlayerNPC), unrecorded fields.
+    'core/game/node/entity/combat/BattleState.java': r'''package core.game.node.entity.combat;
+import core.game.node.entity.Entity;
+public class BattleState {
+    Entity oracleAttacker;
+    int oracleEstimated = -1, oracleSecondary = -1;
+    public BattleState() {}
+    public BattleState(Entity attacker, int estimated, int secondary) { oracleAttacker = attacker; oracleEstimated = estimated; oracleSecondary = secondary; }
+    public Entity getAttacker() { return oracleAttacker; }
+    public int getEstimatedHit() { return oracleEstimated; }
+    public void setEstimatedHit(int hit) { oracleEstimated = hit; }
+    public int getSecondaryHit() { return oracleSecondary; }
+    public void setSecondaryHit(int hit) { oracleSecondary = hit; }
+}
+''',
     'core/game/node/entity/combat/InteractionType.java': 'package core.game.node.entity.combat;\npublic enum InteractionType { STILL_INTERACT, MOVE_INTERACT, NO_INTERACT }\n',
     'core/game/node/entity/combat/CombatSwingHandler.java': r'''package core.game.node.entity.combat;
 import core.game.node.entity.Entity;
@@ -187,6 +201,9 @@ public class NPC extends Entity {
     public void reTransform() { Support.emit("reTransform", key); }
     public boolean isInvisible() { Support.emit("isInvisible", key); return Support.answerBool("isInvisible", false); }
     public boolean isAttackable(Entity entity, core.game.node.entity.combat.CombatStyle style, boolean message) { throw new IllegalStateException("NPC.isAttackable"); }
+    public void checkImpact(core.game.node.entity.combat.BattleState state) { throw new IllegalStateException("NPC.checkImpact"); }
+    public void setRespawn(boolean respawn) { Support.emit("setRespawn", key, respawn); }
+    public void clear() { Support.emit("npcClear", key); }
     public content.global.skill.slayer.Tasks getTask() {
         Support.emit("task", key);
         Object v = Support.answer("task", null);
@@ -245,6 +262,8 @@ public class Player extends core.game.node.entity.Entity {
     public core.game.node.entity.player.link.quest.QuestRepository getQuestRepository() { return quests; }
     public core.game.node.entity.player.link.diary.AchievementDiaryManager getAchievementDiaryManager() { return diaries; }
     public void sendMessage(String message) { Support.emit("playerMessage", key, message); }
+    final core.game.container.Container inventory = new core.game.container.Container(this);
+    public core.game.container.Container getInventory() { return inventory; }
     @Override public CombatSwingHandler getSwingHandler(boolean swing) { Support.emit("swingHandler", key, swing); return new CombatSwingHandler("player"); }
 }
 ''',
@@ -264,6 +283,7 @@ public class Quest {
     public boolean isStarted(Player player) { oracle.Support.emit("questStarted", name, player.key); return oracle.Support.answerBool("questStarted", false); }
     public int getStage(Player player) { oracle.Support.emit("questStage", name, player.key); return oracle.Support.answerInt("questStage", 0); }
     public void setStage(Player player, int stage) { oracle.Support.emit("questSetStage", name, player.key, stage); }
+    public void finish(Player player) { oracle.Support.emit("questFinish", name, player.key); }
 }
 ''',
     'core/game/node/entity/player/link/quest/QuestRepository.java': r'''package core.game.node.entity.player.link.quest;
@@ -276,7 +296,7 @@ public class QuestRepository {
     }
 }
 ''',
-    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION, PRIEST_IN_PERIL }\n',
+    'content/data/Quests.java': 'package content.data;\npublic enum Quests { COOKS_ASSISTANT, WITCHS_POTION, PRIEST_IN_PERIL, VAMPIRE_SLAYER }\n',
     'core/game/node/entity/player/link/diary/DiaryType.java': 'package core.game.node.entity.player.link.diary;\npublic enum DiaryType { KARAMJA, VARROCK, LUMBRIDGE, FALADOR }\n',
     'core/game/node/entity/player/link/diary/AchievementDiary.java': r'''package core.game.node.entity.player.link.diary;
 import core.game.node.entity.player.Player;
@@ -309,6 +329,9 @@ public class Skills {
     public int getLifepoints() { Support.emit("lifepoints", owner.key); return Support.answerInt("lifepoints", 10); }
     public int getMaximumLifepoints() { Support.emit("maximumLifepoints", owner.key); return Support.answerInt("maximumLifepoints", 10); }
     public int heal(int amount) { Support.emit("heal", owner.key, amount); return 0; }
+    public void setLifepoints(int lifepoints) { Support.emit("setLifepoints", owner.key, lifepoints); }
+    public void setStaticLevel(int skill, int level) { Support.emit("setStaticLevel", owner.key, skill, level); }
+    public void setLevel(int skill, int level) { Support.emit("setLevel", owner.key, skill, level); }
 }
 ''',
     'core/game/world/map/zone/ZoneMonitor.java': r'''package core.game.world.map.zone;
@@ -349,6 +372,7 @@ public class Location {
         int yDiff = first.getY() - second.getY();
         return Math.sqrt((double) (xDiff * xDiff + yDiff * yDiff));
     }
+    public double getDistance(Location other) { return getDistance(this, other); }
     public boolean withinDistance(Location other, int dist) {
         if (other.getZ() != getZ()) return false;
         return getDistance(this, other) <= dist;
@@ -617,6 +641,18 @@ public class ServerConstants {
     public static boolean SECOND_BANK = true;
 }
 ''',
+    # The player's inventory (VampireSlayerNPC's stake, hammer and garlic): containsItem and remove, each recorded with
+    # the item and answered from the case ("containsItem:<id>", "inventoryRemove:<id>", false when absent).
+    'core/game/container/Container.java': r'''package core.game.container;
+import core.game.node.item.Item;
+import oracle.Support;
+public class Container {
+    final core.game.node.entity.player.Player owner;
+    public Container(core.game.node.entity.player.Player owner) { this.owner = owner; }
+    public boolean containsItem(Item item) { Support.emit("containsItem", owner.key, item.getId(), item.oracleAmount); return Support.answerBool("containsItem:" + item.getId(), false); }
+    public boolean remove(Item item) { Support.emit("inventoryRemove", owner.key, item.getId(), item.oracleAmount); return Support.answerBool("inventoryRemove:" + item.getId(), false); }
+}
+''',
     'core/tools/Log.kt': 'package core.tools\n\nenum class Log { FINE, INFO, WARN, ERR, DEBUG }\n',
     'core/tools/SystemLogger.kt': 'package core.tools\n\nobject SystemLogger\n',
     'core/tools/RandomFunction.java': r'''package core.tools;
@@ -624,6 +660,7 @@ import oracle.Support;
 public class RandomFunction {
     public static int random(int maxValue) { Support.emit("random", maxValue); return Support.answerInt("random", 0); }
     public static int randomize(int maxValue) { Support.emit("randomize", maxValue); return Support.answerInt("randomize", 0); }
+    public static int random(int a, int b) { Support.emit("randomBetween", a, b); return Support.answerInt("randomBetween", a); }
 }
 ''',
     # ------------------------------------------------------------------ ContentAPI

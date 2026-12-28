@@ -262,6 +262,10 @@ pub trait NpcClass<H: Host>: Send + Sync {
     ) -> Result<bool> {
         combat::npc_is_attackable(h, npc, attacker, style, message)
     }
+    /// `checkImpact(state)`; `NPC.checkImpact` by default.
+    fn check_impact(&self, h: &mut H, npc: &H::Entity, state: &mut BattleState<H>) -> Result<()> {
+        combat::npc_check_impact(h, npc, state)
+    }
 }
 
 /// The plain `NPC` class.

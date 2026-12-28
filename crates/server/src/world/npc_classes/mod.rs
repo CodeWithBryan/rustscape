@@ -5,7 +5,7 @@
 //! | Original | Here |
 //! | --- | --- |
 //! | `AbstractNPC` (the id registry `mapping`, `newInstance`, `forId`, `construct`, the autowalk constructors) and `NPC.create` | [`registry`] |
-//! | `ShopNPC`, `CowNPC`, `DuckNPC`, `RatNPC`, `GuardNPC`, `MonkNPC` (and its swing handler), `HighwayManNPC`, `IceGiantNPC`, `DarkWizardNPC` | [`Class`], [`classes`] |
+//! | `ShopNPC`, `CowNPC`, `DuckNPC`, `RatNPC`, `GuardNPC`, `MonkNPC` (and its swing handler), `HighwayManNPC`, `IceGiantNPC`, `DarkWizardNPC`, `VampireSlayerNPC` | [`Class`], [`classes`] |
 //! | `BankerNPC` (its listeners, destination override, `init` booth search and companion) | [`banker`] |
 //! | `NPCTalkListener` | [`talk`] |
 //! | `IdleAbstractNPC`, `NPCDisturbPlugin`, `HairCutPlugin` | [`idle`] |
@@ -194,6 +194,8 @@ pub enum Class {
     TempleGuardian,
     /// `content.region.misthalin.quest.priestinperil.MonkOfZamorakNPC`.
     MonkOfZamorak,
+    /// `content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC`.
+    VampireSlayer,
 }
 
 /// `getIds()` of each class.
@@ -245,10 +247,12 @@ pub mod ids {
     pub const TEMPLE_GUARDIAN: [i32; 1] = [7711];
     /// `MonkOfZamorakNPC.ID`.
     pub const MONK_OF_ZAMORAK: [i32; 1] = [1046];
+    /// `VampireSlayerNPC.ID` (Count Draynor).
+    pub const VAMPIRE_SLAYER: [i32; 1] = [757];
 }
 
 impl Class {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -262,6 +266,7 @@ impl Class {
         Self::InfernalMage,
         Self::TempleGuardian,
         Self::MonkOfZamorak,
+        Self::VampireSlayer,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -281,6 +286,9 @@ impl Class {
                 "content.region.misthalin.quest.priestinperil.TempleGuardianNPC"
             }
             Self::MonkOfZamorak => "content.region.misthalin.quest.priestinperil.MonkOfZamorakNPC",
+            Self::VampireSlayer => {
+                "content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC"
+            }
         }
     }
     pub fn named(name: &str) -> Option<Self> {
@@ -302,6 +310,7 @@ impl Class {
             Self::InfernalMage => &ids::INFERNAL_MAGE,
             Self::TempleGuardian => &ids::TEMPLE_GUARDIAN,
             Self::MonkOfZamorak => &ids::MONK_OF_ZAMORAK,
+            Self::VampireSlayer => &ids::VAMPIRE_SLAYER,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).
@@ -509,6 +518,13 @@ pub trait Host: Factory<Class = Class> {
     fn set_attribute(&mut self, entity: &Self::Npc, key: &str, value: Value) -> Result<()>;
     /// `Entity.removeAttribute(key)`.
     fn remove_attribute(&mut self, entity: &Self::Npc, key: &str) -> Result<()>;
+    /// `(Player) getAttribute(key, null)`: the stored player, `None` for no
+    /// value, `Err(Cast)` for a value that is no player.
+    fn player_attribute(&mut self, entity: &Self::Npc, key: &str) -> Result<Option<Self::Npc>>;
+    /// `NPC.clear()`.
+    fn clear(&mut self, npc: &Self::Npc) -> Result<()>;
+    /// `NPC.setRespawn(respawn)`.
+    fn set_respawn(&mut self, npc: &Self::Npc, respawn: bool) -> Result<()>;
     /// `ContentAPI.getAttribute(entity, key, default)`: the stored value.
     fn api_get_attribute(&mut self, entity: &Self::Npc, key: &str) -> Result<Option<Value>>;
 
@@ -535,6 +551,12 @@ pub trait Host: Factory<Class = Class> {
     fn maximum_lifepoints(&mut self, entity: &Self::Npc) -> Result<i32>;
     /// `skills.heal(amount)`.
     fn heal(&mut self, entity: &Self::Npc, amount: i32) -> Result<()>;
+    /// `skills.setLifepoints(amount)`.
+    fn set_lifepoints(&mut self, entity: &Self::Npc, amount: i32) -> Result<()>;
+    /// `skills.setStaticLevel(skill, level)`.
+    fn set_static_level(&mut self, entity: &Self::Npc, skill: i32, level: i32) -> Result<()>;
+    /// `skills.setLevel(skill, level)`.
+    fn set_level(&mut self, entity: &Self::Npc, skill: i32, level: i32) -> Result<()>;
     /// `skills.getLevel(skill)`.
     fn level(&mut self, entity: &Self::Npc, skill: i32) -> Result<i32>;
     /// `DeathTask.isDead(entity)`.
@@ -549,6 +571,8 @@ pub trait Host: Factory<Class = Class> {
     ) -> Result<bool>;
     /// `RandomFunction.random(bound)`.
     fn random(&mut self, bound: i32) -> Result<i32>;
+    /// `RandomFunction.random(a, b)`.
+    fn random_between(&mut self, a: i32, b: i32) -> Result<i32>;
     /// `RandomFunction.randomize(bound)`.
     fn randomize(&mut self, bound: i32) -> Result<i32>;
     /// `System.currentTimeMillis()`.
@@ -563,6 +587,12 @@ pub trait Host: Factory<Class = Class> {
     fn quest_stage(&mut self, player: &Self::Npc, quest: &str) -> Result<i32>;
     /// `quest.setStage(player, stage)`.
     fn quest_set_stage(&mut self, player: &Self::Npc, quest: &str, stage: i32) -> Result<()>;
+    /// `quest.finish(player)`.
+    fn quest_finish(&mut self, player: &Self::Npc, quest: &str) -> Result<()>;
+    /// `getInventory().containsItem(Item(id, amount))`.
+    fn inventory_contains(&mut self, player: &Self::Npc, id: i32, amount: i32) -> Result<bool>;
+    /// `getInventory().remove(Item(id, amount))`.
+    fn inventory_remove(&mut self, player: &Self::Npc, id: i32, amount: i32) -> Result<bool>;
     /// `getAchievementDiaryManager().getDiary(type)`: `false` for null.
     fn get_diary(&mut self, player: &Self::Npc, diary: Diary) -> Result<bool>;
     /// `diary.isComplete(level, task)`.

@@ -117,6 +117,7 @@ public class Support {
         if (v instanceof Map) {
             Map m = (Map) v;
             if (m.containsKey("location")) return location(m.get("location"));
+            if (m.containsKey("node")) return node(m.get("node"));
             if (m.containsKey("long")) return ((Number) m.get("long")).longValue();
             if (m.containsKey("clockPlusSeconds")) return System.currentTimeMillis() + ((Number) m.get("clockPlusSeconds")).longValue() * 1000L;
         }
@@ -244,6 +245,12 @@ public class Support {
             case "death": npc(op, "node").finalizeDeath(entity(op, "killer")); return null;
             case "attacked": npc(op, "node").onAttack(entity(op, "target")); return null;
             case "impact": npc(op, "node").onImpact(entity(op, "entity"), new BattleState()); return null;
+            case "checkImpact": {
+                BattleState state = new BattleState(entity(op, "attacker"), i(op, "estimated"), i(op, "secondary"));
+                npc(op, "node").checkImpact(state);
+                return Arrays.asList(state.getEstimatedHit(), state.getSecondaryHit());
+            }
+            case "attackable": return npc(op, "node").isAttackable(entity(op, "entity"), op.get("style") == null ? null : CombatStyle.valueOf((String) op.get("style")), Boolean.TRUE.equals(op.get("message")));
             case "swing": {
                 CombatSwingHandler h = npc(op, "node").getSwingHandler(true);
                 return Arrays.asList(label(h), h.swing(npc(op, "node"), entity(op, "victim"), new BattleState()));
