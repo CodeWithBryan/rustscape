@@ -13,6 +13,7 @@ use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
+use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
@@ -381,6 +382,13 @@ impl Host for World {
     fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         self.inventory_contains(player, id, amount)
     }
+    /// `amountInInventory` (original text): `player.inventory.getAmount(id)`.
+    fn api_amount_in_inventory(&mut self, _: Player, id: i32) -> Result<i32> {
+        self.emit(json!(["inventory_amount", id]))?;
+        Ok(self.acting()["inventory"]
+            .get(id.to_string())
+            .map_or(0, int))
+    }
     fn get_varp(&mut self, _: Player, id: i32) -> Result<i32> {
         self.emit(json!(["get_varp", id]))?;
         Ok(self.acting()["varps"].get(id.to_string()).map_or(0, int))
@@ -539,6 +547,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "lost" {
         return Arc::new(LostCity::default());
+    }
+    if spec["kind"] == "sheep" {
+        return Arc::new(SheepShearer::default());
     }
     if spec["kind"] == "gertrude" {
         return Arc::new(GertrudesCat::default());
@@ -812,7 +823,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 38690);
+    assert_eq!(provenance["caseCount"], 40683);
 }
 
 #[test]

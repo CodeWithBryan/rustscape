@@ -30,6 +30,7 @@ pub mod rune_mysteries;
 pub mod seth_groats_dialogue;
 pub mod shamus_dialogue;
 pub mod shamus_tree_listener;
+pub mod sheep_shearer;
 pub mod tree_spirit_npc;
 pub mod tutors;
 pub mod warrior_dialogue;

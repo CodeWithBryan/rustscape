@@ -1501,6 +1501,10 @@ mod quest_kit {
         }
         /// The content kit's FamiliarManager `hasFamiliar()`: recorded
         /// "hasFamiliar", answered from the case's `familiar` flag.
+        fn api_amount_in_inventory(&mut self, _: Player, id: i32) -> Result<i32> {
+            let node = self.node();
+            content::Services::api_amount_in_inventory(self.m, &node, id).map_err(lift)
+        }
         fn has_familiar(&mut self, _: Player) -> Result<bool> {
             self.emit("hasFamiliar", vec![json!(0)])?;
             Ok(self.m.source["familiar"].as_bool().unwrap_or(false))

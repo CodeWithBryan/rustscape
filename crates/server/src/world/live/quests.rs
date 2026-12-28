@@ -31,6 +31,7 @@ use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
+use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
@@ -51,7 +52,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 14] = [
+pub const PORTED: [(&str, MakeQuest); 15] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -77,6 +78,7 @@ pub const PORTED: [(&str, MakeQuest); 14] = [
     }),
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
+    (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -450,6 +452,23 @@ impl quests::Host for QuestHost<'_> {
             .map_err(binding)?;
         self.inner.drain(&p);
         result.map_err(binding)
+    }
+    fn api_amount_in_inventory(&mut self, player: Player, id: i32) -> Result<i32> {
+        // ContentAPI.amountInInventory: player.inventory.getAmount(id), the
+        // amounts of every slot holding the id summed.
+        let p = self.p(player)?;
+        let canonical = self.inner.canonical(&p);
+        let inventory = canonical.player.inventory();
+        let items = inventory.items();
+        let total = items.read().iter().flatten().fold(0i32, |count, item| {
+            let item = item.read();
+            if item.id() == id {
+                count.wrapping_add(item.amount())
+            } else {
+                count
+            }
+        });
+        Ok(total)
     }
     fn api_in_inventory(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // ContentAPI.inInventory: player.inventory.contains(id, amount).

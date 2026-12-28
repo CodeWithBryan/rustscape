@@ -27,6 +27,8 @@ def deathplateau(when='before'):
     return dict(kind='deathplateau', quest='DEATH_PLATEAU', when=when)
 def priest(when='before'):
     return dict(kind='priest', quest='PRIEST_IN_PERIL', when=when)
+def sheep(when='before'):
+    return dict(kind='sheep', quest='SHEEP_SHEARER', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -99,7 +101,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment']
+                 'hook', 'unhook', 'in_equipment', 'inventory_amount']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -703,8 +705,37 @@ def gertrude_cases():
                [player(stages=[(G, 40)])]), None
 
 
+
+def sheep_cases():
+    # SheepShearer (the unchanged class): the journal draws from the stage argument (0; 10 and 90 the wool still to
+    # collect: 20 less the saved count less the balls held, capped at what is still required; 100), and the finish
+    # (the shears' model, the reward lines, the Crafting experience, the 60 coins added or dropped, the two saved
+    # attributes removed).
+    S = 28
+    SS = 'SHEEP_SHEARER'
+    D = '/save:sheep-shearer:num-balls-of-wool-delivered'
+    P = '/save:sheep-shearer:is-penguin-sheep-sheared'
+    j = lambda stage: op('draw_journal', quest=SS, stage=stage)
+    for stage, sweep in [(0, 0), (100, 0), (5, None), (99, None), (101, None)]:
+        yield case([sheep(), DORIC], [j(stage)], [player(stages=[(S, stage)])]), sweep
+    for stage, delivered, balls, sweep in [(10, None, None, 0), (10, 0, 20, 0), (10, 5, 3, 0), (10, 5, 15, None), (10, 5, 40, None),
+                                           (10, 19, 1, None), (10, 20, 0, None), (90, 20, 0, 0), (90, 12, 2, None), (10, 25, 0, None),
+                                           (10, -3, 30, None)]:
+        attributes = {D: delivered} if delivered is not None else None
+        inventory = {1759: balls} if balls else None
+        yield case([sheep(), DORIC], [j(stage)], [player(stages=[(S, stage)], attributes=attributes, inventory=inventory)]), sweep
+    yield case([sheep(), DORIC], [j(100)], [player(stages=[(S, 10)], attributes={D: 3})]), None
+    for room, sweep in [(None, 0), (False, 0)]:
+        p = player(stages=[(S, 90)], points=2, room=room, attributes={D: 20, P: True})
+        yield case([sheep(), DORIC], [op('finish', quest=SS), op('close_reward'), j(100)], [p]), sweep
+    yield case([sheep(), DORIC], [op('finish', quest=SS), op('finish', quest=SS)], [player(stages=[(S, 90)])]), None
+    yield case([sheep(), DORIC], [op('start', quest=SS), j(10), op('set_stage', quest=SS, stage=90), op('get_config', quest=SS, stage=10),
+                                  op('get_config', quest=SS, stage=90), op('get_config', quest=SS, stage=100), op('to_string', quest=SS)]), 0
+    yield case([sheep(when='scan'), DORIC], [op('get_quest', quest=SS), j(10)]), None
+    yield case([sheep(), DORIC], [op('has_requirements', quest=SS), op('is_started', quest=SS)], [player(stages=[(S, 10)])]), None
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases]:
+                  desert_cases, sheep_cases]:
         yield from group()

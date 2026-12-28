@@ -99,6 +99,11 @@ public class Container {
         oracle.Support.emit("inventory_contains", id, amount);
         return oracle.Support.amount(id) >= amount;
     }
+    // getAmount(id) (amountInInventory: SheepShearer's journal) is recorded and answered from the case.
+    public int getAmount(int id) {
+        oracle.Support.emit("inventory_amount", id);
+        return oracle.Support.amount(id);
+    }
     // The original body.
     /* ORIGINAL_CONTAINS_ITEM */
     public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
@@ -430,6 +435,8 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
 // DesertTreasure's companion setSubStage; no quest member calls it.
 fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
 // LostCity imports it and never calls it.
+// removeItem (SheepShearer's deliverBallsOfWool, the dialogue's; no quest member reaches it): compile-only.
+fun removeItem(player: Player, item: Any): Boolean { throw IllegalStateException("removeItem is not modelled") }
 fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }
 
 fun openDialogue(player: Player, dialogue: Any, vararg args: Any) {

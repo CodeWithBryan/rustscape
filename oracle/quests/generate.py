@@ -62,6 +62,7 @@ UNCHANGED = [
     'content/region/misthalin/dorgeshuun/quest/thelosttribe/LostTribe.kt',
     'content/region/desert/quest/deserttreasure/DesertTreasure.kt',
     'content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java',
+    'content/region/misthalin/lumbridge/quest/sheepshearer/SheepShearer.kt',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -77,6 +78,7 @@ API = [
     '@JvmOverloads\nfun hasRequirement(player: Player, quest: Quests, message: Boolean = true) : Boolean',
     'fun requireQuest(player: Player, quest: Quests, message: String) : Boolean',
     'fun inInventory(player: Player, id: Int, amount: Int = 1): Boolean',
+    'fun amountInInventory(player: Player, id: Int): Int {',
     'fun rewardXP(player: Player, skill: Int, amount: Double) {',
     'fun <T> getAttribute(entity: Entity, attribute: String, default: T): T {',
     'fun removeAttribute(entity: Entity, attribute: String) {',
