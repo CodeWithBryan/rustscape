@@ -11,6 +11,7 @@ pub mod doug_deeping_dialogue;
 pub mod ds;
 pub mod examiner_dialogue;
 pub mod panning_guide_dialogue;
+pub mod researcher_dialogue;
 pub mod student_brown_dialogue;
 pub mod student_green_dialogue;
 pub mod student_purple_dialogue;
