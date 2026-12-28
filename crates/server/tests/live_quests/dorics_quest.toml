@@ -1,0 +1,105 @@
+# Doric's Quest (docs/dorics-quest.md) in the live world, every stage with real actions: a character
+# holding six clay, four copper ore and two iron ore asks Doric north of Falador to use his anvils
+# (DoricDialogue opens DoricDoricsQuestDialogue: startQuest, stage 10, a bronze pickaxe given), reads
+# the journal (every material held, so crossed) and gives Doric the materials (finishQuest, stage 100,
+# 1300 Mining experience and 180 coins). The materials start in the save: mining them is Mining's,
+# not the quest's.
+quest = "DORICS_QUEST"
+npc = 284
+at = [2952, 3451, 0]
+character = "doricquest"
+inventory = [[0, 434, 6], [1, 436, 4], [2, 440, 2]]
+holds = [[1265, 1], [995, 180]]
+
+[[step]]
+journal = ["I can start this quest by speaking to"]
+
+[[step]]
+press = "talk"
+expect = "Hello traveller, what brings you to my humble smithy?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I wanted to use your anvils."
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "I wanted to use your anvils."
+expect = "I wanted to use your anvils."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My anvils get enough work with my own use."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Yes I will get you the materials."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes I will get you the materials."
+expect = "Yes I will get you the materials."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Clay is what I use more than anything, to make casts."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Certainly, I'll be right back!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["I have spoken to Doric.", "I need to collect the following materials", "6 Clay.", "2 Iron Ore."]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Have you got my materials yet, traveller?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have everything you need."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Many thanks. Pass them here, please."
+chatbox = 243
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "1300 Mining XP", "180 Coins", "Use of Doric's Anvils"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+# rewardXP(MINING, 1300.0): the character's save has no tutorial:complete, so Skills caps the
+# experience at 175, as the original does.
+[[step]]
+xp = [14, 175]
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["Doric rewarded me for all my hard work.", "QUEST COMPLETE!"]

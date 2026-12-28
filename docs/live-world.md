@@ -1175,6 +1175,8 @@ original dead end kept as it is: the Lumbridge cellar's tunnel mouth (walls
 6901 and 6906 at 3220 and 3221, 9618) clips walking whatever varbit 532 shows,
 and the hole's "Squeeze-through" (6905) has no handler, so the `lost_tribe`
 scenario teleports past it;
+Doric's Quest's `PDC` cutscene (DoricDialogue's eleventh rude reply: the Cutscene utility's `PDC` is not
+ported, `ported/doric_dialogue.rs`, docs/dorics-quest.md);
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
