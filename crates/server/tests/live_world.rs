@@ -25583,17 +25583,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["button"] => {
-                known(step, &["button", "expect", "chatbox"], &what);
+                known(step, &["button", "expect", "chatbox", "holds"], &what);
                 let v = step["button"].as_array();
                 assert!(
-                    v.is_some_and(|g| g.len() == 2 && g.iter().all(|v| v.is_integer())),
-                    "{}: {what}: button is [interface, child]",
+                    v.is_some_and(
+                        |g| (g.len() == 2 || g.len() == 3) && g.iter().all(|v| v.is_integer())
+                    ),
+                    "{}: {what}: button is [interface, child] or [interface, child, opcode]",
                     path.display()
                 );
                 assert!(
                     step.get("expect").is_some_and(|e| e.is_str()
-                        || e.as_array().is_some_and(|a| a.iter().all(|v| v.is_str()))),
-                    "{}: {what}: a `button` waits for an `expect` (a text, or a list of alternatives)",
+                        || e.as_array().is_some_and(|a| a.iter().all(|v| v.is_str())))
+                        != step.contains_key("holds"),
+                    "{}: {what}: a `button` waits for an `expect` (a text, or a list of alternatives) or the stacks it `holds`",
                     path.display()
                 );
             }
@@ -26270,31 +26273,59 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // An interface button (IF_ACTION), waiting for a text containing
             // `expect` (or one of its alternatives), on `chatbox` if named.
             let b: Vec<i32> = b.iter().map(int).collect();
-            let alternatives: Vec<String> = match &step["expect"] {
-                toml::Value::String(s) => vec![s.clone()],
-                other => other
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|v| v.as_str().unwrap().to_owned())
-                    .collect(),
+            // `[interface, child, opcode]`: that IF_ACTION opcode (a make-all,
+            // say); with `holds`, waits for exactly those inventory stacks.
+            let packet = if b.len() == 3 {
+                if_button(b[2] as u8, b[0], b[1], -1)
+            } else {
+                button(b[0], b[1])
             };
-            let from = one.texts.len();
-            one.send(button(b[0], b[1])).await;
-            let found = |c: &Client| {
-                c.texts[from..]
+            if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
+                let mut expected: Vec<(i32, i32)> = holds
                     .iter()
-                    .find(|(_, _, t)| alternatives.iter().any(|e| t.contains(e.as_str())))
-                    .map(|(_, p, _)| *p)
-            };
-            one.until_pinging(Duration::from_secs(20), &what, |c| found(c).is_some())
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                expected.sort_unstable();
+                one.send(packet).await;
+                one.until_pinging(Duration::from_secs(60), &what, |c| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    held == expected
+                })
                 .await;
-            if let Some(chatbox) = step.get("chatbox").map(int) {
-                assert_eq!(
-                    found(&one).unwrap() >> 16,
-                    chatbox,
-                    "{what}: {alternatives:?}'s interface"
-                );
+            } else {
+                let alternatives: Vec<String> = match &step["expect"] {
+                    toml::Value::String(s) => vec![s.clone()],
+                    other => other
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.as_str().unwrap().to_owned())
+                        .collect(),
+                };
+                let from = one.texts.len();
+                one.send(packet).await;
+                let found = |c: &Client| {
+                    c.texts[from..]
+                        .iter()
+                        .find(|(_, _, t)| alternatives.iter().any(|e| t.contains(e.as_str())))
+                        .map(|(_, p, _)| *p)
+                };
+                one.until_pinging(Duration::from_secs(20), &what, |c| found(c).is_some())
+                    .await;
+                if let Some(chatbox) = step.get("chatbox").map(int) {
+                    assert_eq!(
+                        found(&one).unwrap() >> 16,
+                        chatbox,
+                        "{what}: {alternatives:?}'s interface"
+                    );
+                }
             }
         } else if let Some(act) = step.get("combine").and_then(|v| v.as_array()) {
             // An item [id, slot] used on another [id, slot] (item on item),

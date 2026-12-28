@@ -59,6 +59,10 @@ pub struct MilkingWorld {
     pub decant_uses: u8,
     /// The DecantingDialogue being handled (super::decant).
     pub decant_file: Option<crate::world::dialogue::File<Live>>,
+    /// SheepBehavior's `defineListeners` is running (super::sheep).
+    pub sheep_defining: bool,
+    /// The sheared sheep's re-transform pulses (super::sheep).
+    pub sheep_pulses: Vec<CreaturePulse<Live>>,
 }
 
 fn refuse<T>(what: &str) -> Result<T> {
@@ -606,20 +610,20 @@ impl cr::Host for Live {
     fn keg_ids(&self) -> Vec<i32> {
         crate::world::brewing::all_keg_ids()
     }
-    fn api_chat(&mut self, _: &P, _: &str) -> Result<()> {
-        refuse("world::creatures' sendChat (sheep, the stray dog)")
+    fn api_chat(&mut self, e: &P, text: &str) -> Result<()> {
+        self.creature_chat(e, text)
     }
-    fn api_animate(&mut self, _: &P, _: i32) -> Result<()> {
-        refuse("world::creatures' animate (sheep, the stray dog)")
+    fn api_animate(&mut self, e: &P, id: i32) -> Result<()> {
+        self.creature_animate(e, id)
     }
-    fn lock(&mut self, _: &P, _: i32) -> Result<()> {
-        refuse("world::creatures' lock (sheep)")
+    fn lock(&mut self, e: &P, ticks: i32) -> Result<()> {
+        self.creature_lock(e, ticks)
     }
-    fn unlock(&mut self, _: &P) -> Result<()> {
-        refuse("world::creatures' unlock (sheep)")
+    fn unlock(&mut self, e: &P) -> Result<()> {
+        self.creature_unlock(e)
     }
-    fn force_walk(&mut self, _: &P, _: [i32; 3], _: &str) -> Result<()> {
-        refuse("world::creatures' forceWalk (sheep)")
+    fn force_walk(&mut self, e: &P, dest: [i32; 3], kind: &str) -> Result<()> {
+        self.creature_force_walk(e, dest, kind)
     }
     fn quest_started(&mut self, player: &P, quest: &str) -> Result<bool> {
         // questRepository.getQuest(quest).isStarted(player)
@@ -659,17 +663,17 @@ impl cr::Host for Live {
             })
             .map_err(bind)
     }
-    fn free_slots(&mut self, _: &P) -> Result<i32> {
-        refuse("world::creatures' freeSlots (sheep)")
+    fn free_slots(&mut self, p: &P) -> Result<i32> {
+        self.creature_free_slots(p)
     }
-    fn has_option(&mut self, _: &P, _: &str) -> Result<bool> {
-        refuse("world::creatures' hasOption (sheep)")
+    fn has_option(&mut self, npc: &P, option: &str) -> Result<bool> {
+        self.creature_has_option(npc, option)
     }
-    fn npc_transform(&mut self, _: &P, _: i32) -> Result<()> {
-        refuse("world::creatures' NPC.transform (sheep)")
+    fn npc_transform(&mut self, npc: &P, id: i32) -> Result<()> {
+        self.creature_transform(npc, id)
     }
-    fn npc_re_transform(&mut self, _: &P) -> Result<()> {
-        refuse("world::creatures' NPC.reTransform (sheep)")
+    fn npc_re_transform(&mut self, npc: &P) -> Result<()> {
+        self.creature_re_transform(npc)
     }
     fn api_add_item(&mut self, player: &P, id: i32, amount: i32) -> Result<bool> {
         // ContentAPI addItem: `inventory.add(Item(id, amount))`.
@@ -682,8 +686,9 @@ impl cr::Host for Live {
     fn send_graphics(&mut self, _: Graphics, _: [i32; 3]) -> Result<()> {
         refuse("world::creatures' sendGraphics (chinchompa deaths)")
     }
-    fn submit_creature(&mut self, _: CreaturePulse<Self>) -> Result<()> {
-        refuse("world::creatures' GameWorld.Pulser.submit (sheep)")
+    fn submit_creature(&mut self, pulse: CreaturePulse<Self>) -> Result<()> {
+        // SheepBehavior's re-transform (super::sheep).
+        self.submit_sheep_pulse(pulse)
     }
     fn run_creature_pulse(&mut self, player: &P, mut pulse: CreaturePulse<Self>) -> Result<()> {
         // player.getPulseManager().run(pulse): STANDARD. The pulse object
@@ -782,6 +787,9 @@ impl cr::Host for Live {
             .map_err(Error::Binding)
     }
     fn on_npc(&mut self, ids: Option<&[i32]>, options: &[&str]) -> Result<()> {
+        if self.round.milking.sheep_defining && ids.is_none() {
+            return self.sheep_on_npc(options);
+        }
         self.decant_on_npc(ids, options)
     }
     fn on_use_with(&mut self, used: &[i32], with: &[i32]) -> Result<()> {
