@@ -12,6 +12,7 @@ is checked against a JVM corpus:
 | `MorganDialogue` (755, `content/region/misthalin/draynor/dialogue/MorganDialogue.java`) | `world/content/draynor/morgan_dialogue.rs` | `morgan-dialogue` |
 | `VampireSlayerPlugin` (`quest/vampire/VampireSlayerPlugin.java`) | `world/content/draynor/vampire_slayer_plugin.rs`, `world/live/vampire_slayer.rs` | `morgan-dialogue` (its plugin cases) |
 | `DrHarlowDialogue` (756, `content/region/misthalin/varrock/dialogue/DrHarlowDialogue.java`) | `world/content/varrock/dr_harlow_dialogue.rs`, `world/live/ported/dr_harlow_dialogue.rs` | `dr-harlow-dialogue` |
+| `MissSchismDialogue` (2634, `content/region/misthalin/draynor/dialogue/MissSchismDialogue.java`) | `world/content/draynor/miss_schism_dialogue.rs` | `miss-schism-dialogue` |
 | `VampireSlayerNPC` (757, `quest/vampire/VampireSlayerNPC.java`) | `world/npc_classes/classes.rs` (`Class::VampireSlayer`), `world/live/subclasses.rs`, `world/live/vampire_slayer.rs` (`VampireClass`) | `npc-classes` (docs/npc-classes.md) |
 
 ## What is ported
@@ -33,6 +34,9 @@ is checked against a JVM corpus:
   player's location with `setRespawn(false)`, its "player" attribute, `init` and the attack, unless the player's
   "count" is still active; the message when neither is held), the cupboard's clove of garlic (with the message when
   the pack is full), the stairs' teleports to (3077, 9770, 0) and (3115, 3356, 0).
+- `MissSchismDialogue`, an outside gate that only reads `questRepository.isComplete(VAMPIRE_SLAYER)`: the news
+  (the vampire: "nothing to tell NOW" once the quest is complete, otherwise the shorthand `npc(...)` line; the bank
+  robbery), who she is (the museum exchange only once the quest is complete) and the horrible woman.
 - `VampireSlayerNPC` (docs/npc-classes.md has the member table): 40 hitpoints; the tick's leash (16 tiles from its
   player, the plane ignored, clears it), the attack, the candles' force chat and burn, the heals without the stake
   and hammer and with or without garlic; `onImpact`'s heal; `finalizeDeath` (the stake removed with the hammer held
@@ -42,13 +46,15 @@ is checked against a JVM corpus:
 ## Rules for changes
 
 - Run `cargo xtask quests-oracle --check`, `cargo xtask morgan-dialogue-oracle --check`, `cargo xtask
-  dr-harlow-dialogue-oracle --check` and `cargo xtask npc-classes-oracle --check` (JDK 11), and `cargo test -p
+  dr-harlow-dialogue-oracle --check`, `cargo xtask miss-schism-dialogue-oracle --check` and `cargo xtask npc-classes-oracle --check` (JDK 11), and `cargo test -p
   rs09-server --test all -- suite::quests:: suite::content_dialogues::draynor::morgan_dialogue
-  suite::content_dialogues::varrock::dr_harlow_dialogue suite::npc_classes::`. Preserve the `quests` cases
-  (docs/quests.md), the 1,148 `morgan-dialogue` cases, the 2,284 `dr-harlow-dialogue` cases and the `npc-classes`
+  suite::content_dialogues::varrock::dr_harlow_dialogue
+  suite::content_dialogues::draynor::miss_schism_dialogue suite::npc_classes::`. Preserve the `quests` cases
+  (docs/quests.md), the 1,148 `morgan-dialogue` cases, the 2,284 `dr-harlow-dialogue` cases, the 1,999
+  `miss-schism-dialogue` cases and the `npc-classes`
   cases (docs/npc-classes.md).
 - The live binding runs live_world's `vampire_slayer` quest scenario (`RS09_LIVE_SCENARIOS=vampire_slayer`) and the
-  explorer's targets (`RS09_EXPLORE=morgan-dialogue,dr-harlow-dialogue`).
+  explorer's targets (`RS09_EXPLORE=morgan-dialogue,dr-harlow-dialogue,miss-schism-dialogue`).
 - Keep the original's quirks:
   - The coffin's check is `!stake && !hammer`: either one alone lets the Count out; without both he cannot be
     harmed (`checkImpact`) and heals 10 a tick, and his death then only says "The vampire returns to his coffin.
@@ -75,8 +81,7 @@ is checked against a JVM corpus:
 
 ## Not ported
 
-- `MissSchismDialogue` (2634, Draynor Village), which reads `isComplete(VAMPIRE_SLAYER)`, is not ported.
-  `QuestTabUtils`/`Requirement.kt`'s table entries are the framework's.
+- `QuestTabUtils`/`Requirement.kt`'s table entries are the framework's.
 
 ## The corpora
 
@@ -88,6 +93,9 @@ is checked against a JVM corpus:
   "count", the cupboard with and without room, both stairs, an unregistered quest).
 - `dr-harlow-dialogue` (`suite::content_dialogues::varrock::dr_harlow_dialogue`): 2,284 cases (81 designed, the rest
   injected failures): every stage, the beer held or not, the stake banked, held or neither, a full pack.
+- `miss-schism-dialogue` (`suite::content_dialogues::draynor::miss_schism_dialogue`): 1,999 cases (73 designed,
+  the rest injected failures): every branch with the quest not started, started and complete, an unregistered
+  quest, an unknown button and a null NPC.
 - `npc-classes`: VampireSlayerNPC's members (docs/npc-classes.md), rows 881 onwards.
 - What the corpora do not establish: the dialogue interpreter, the reward screen, the combat itself and the quest
   repository in a world. The scenario covers that.
@@ -106,4 +114,5 @@ character holding a beer and a hammer (buying them is the shops') with 99 melee 
 ## Dialogue explorer
 
 `crates/headless/explore/morgan-dialogue.toml` and `crates/headless/explore/dr-harlow-dialogue.toml` give Morgan at
-stages 0, 10 and 100 and Dr Harlow at stages 0, 10, 20 (no beer) and 30 (no stake).
+stages 0, 10 and 100 and Dr Harlow at stages 0, 10, 20 (no beer) and 30 (no stake);
+`crates/headless/explore/miss-schism-dialogue.toml` gives Miss Schism with the quest not done and done.

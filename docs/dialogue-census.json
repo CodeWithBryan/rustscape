@@ -109,6 +109,7 @@
   "content.region.misthalin.dorgeshuun.quest.thelosttribe.KazgarDialogue": "kit: content::dorgeshuun::kazgar_dialogue",
   "content.region.misthalin.draynor.dialogue.JoeGuardDialogue": "kit: content::draynor::joe_guard_dialogue",
   "content.region.misthalin.draynor.dialogue.LeelaDialogue": "kit: content::draynor::leela_dialogue",
+  "content.region.misthalin.draynor.dialogue.MissSchismDialogue": "kit: content::draynor::miss_schism_dialogue",
   "content.region.misthalin.draynor.dialogue.MorganDialogue": "kit: content::draynor::morgan_dialogue",
   "content.region.misthalin.lumbridge.dialogue.BarfyBill": "kit: content::lumbridge::barfy_bill",
   "content.region.misthalin.lumbridge.dialogue.CandleSellerDialogue": "kit: content::lumbridge::candle_seller_dialogue",
@@ -164,14 +165,14 @@
  },
  "summary": {
   "classes": 1251,
-  "not_ported": 1067,
+  "not_ported": 1066,
   "status": {
    "other": 269,
    "plain": 404,
-   "quest": 394
+   "quest": 393
   },
   "reach": {
-   "kit": 632,
+   "kit": 631,
    "kit (args)": 52,
    "kit (from a plugin)": 126,
    "kit (key)": 47,
@@ -188,10 +189,10 @@
   {
    "group": "quests",
    "batch": "Quests",
-   "alone": 172,
+   "alone": 171,
    "with_quests": 0,
    "partly": 222,
-   "total": 394,
+   "total": 393,
    "note": "quest stage/start/finish/requirements (world/quests, #96)"
   },
   {
@@ -895,10 +896,10 @@
     "quests"
    ],
    "description": "quest stage reads and writes, start/finish, requirements (world/quests, #96, plus each quest class)",
-   "alone": 172,
-   "unlocked_in_order": 172,
-   "cumulative": 172,
-   "touches": 394
+   "alone": 171,
+   "unlocked_in_order": 171,
+   "cumulative": 171,
+   "touches": 393
   },
   {
    "batch": "Everyday verbs",
@@ -927,7 +928,7 @@
    "description": "ContentAPI and player members every kind of content calls (the common-verbs work): containers, attributes, messages, chat, animations, graphics, varps, interfaces, skills, random draws, locks, location reads, the ContentAPI dialogue helpers, the clock, definitions, settings",
    "alone": 53,
    "unlocked_in_order": 116,
-   "cumulative": 288,
+   "cumulative": 287,
    "touches": 309
   },
   {
@@ -943,7 +944,7 @@
    "description": "the talking NPC's own state (animate, face, attack, transform, clear), finding NPCs and scenery, movement, pulses and queued scripts, ground items, combat",
    "alone": 16,
    "unlocked_in_order": 92,
-   "cumulative": 380,
+   "cumulative": 379,
    "touches": 171
   },
   {
@@ -952,7 +953,7 @@
    "description": "content-specific members (content:<Class>) and unclassified ones: each class decides",
    "alone": 33,
    "unlocked_in_order": 70,
-   "cumulative": 450,
+   "cumulative": 449,
    "touches": 122
   },
   {
@@ -963,7 +964,7 @@
    "description": "teleports, ships, carpets, gliders and other travel a dialogue starts",
    "alone": 11,
    "unlocked_in_order": 57,
-   "cumulative": 507,
+   "cumulative": 506,
    "touches": 68
   },
   {
@@ -978,7 +979,7 @@
    "description": "cutscenes, activities and minigames, random events, Tutorial Island, social, dialogues that register plugins",
    "alone": 10,
    "unlocked_in_order": 52,
-   "cumulative": 559,
+   "cumulative": 558,
    "touches": 60
   },
   {
@@ -990,7 +991,7 @@
    "description": "achievement diary tasks and rewards, emote unlocks",
    "alone": 7,
    "unlocked_in_order": 46,
-   "cumulative": 605,
+   "cumulative": 604,
    "touches": 47
   },
   {
@@ -1004,7 +1005,7 @@
    "description": "shops opened other than through npc.openShop, bank/GE accounts, skillcapes, ironman modes",
    "alone": 22,
    "unlocked_in_order": 35,
-   "cumulative": 640,
+   "cumulative": 639,
    "touches": 37
   },
   {
@@ -1020,7 +1021,7 @@
    "description": "farming, slayer, familiars, construction, jobs, spellbooks",
    "alone": 7,
    "unlocked_in_order": 23,
-   "cumulative": 663,
+   "cumulative": 662,
    "touches": 23
   }
  ],
@@ -63053,7 +63054,7 @@
     "VAMPIRE_SLAYER"
    ],
    "status": "quest",
-   "ported": "",
+   "ported": "kit: content::draynor::miss_schism_dialogue",
    "kit": "kit",
    "in_flight": ""
   },
@@ -119927,7 +119928,7 @@
    ],
    "other_classes": [],
    "option_handlers": [],
-   "status": "quest"
+   "status": "ported"
   },
   {
    "id": 2652,

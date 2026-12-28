@@ -172,6 +172,7 @@ AGENTS.md. [lumbridge-census.md](lumbridge-census.md) lists the Lumbridge NPCs s
 | Doric's Quest: Doric (`DoricDialogue` with `DoricDoricsQuestDialogue`) with `DoricsQuest` | `world/content/falador/doric_dialogue.rs`, `dorics_quest.rs`, `world/live/ported/doric_dialogue.rs` | [dorics-quest.md](dorics-quest.md) | `doric-dialogue` | 1,732 | `suite::content_dialogues::falador::doric_dialogue` |
 | Vampire Slayer: Morgan (`MorganDialogue`) and `VampireSlayerPlugin` (the coffin, the garlic cupboard, the basement stairs) with `VampireSlayer` | `world/content/draynor/morgan_dialogue.rs`, `vampire_slayer.rs`, `vampire_slayer_plugin.rs`, `world/live/vampire_slayer.rs` | [vampire-slayer.md](vampire-slayer.md) | `morgan-dialogue` | 1,148 | `suite::content_dialogues::draynor::morgan_dialogue` |
 | Vampire Slayer: Dr Harlow (`DrHarlowDialogue`) | `world/content/varrock/dr_harlow_dialogue.rs`, `world/live/ported/dr_harlow_dialogue.rs` | [vampire-slayer.md](vampire-slayer.md) | `dr-harlow-dialogue` | 2,284 | `suite::content_dialogues::varrock::dr_harlow_dialogue` |
+| Vampire Slayer's outside gate: Miss Schism (`MissSchismDialogue`) | `world/content/draynor/miss_schism_dialogue.rs` | [vampire-slayer.md](vampire-slayer.md) | `miss-schism-dialogue` | 1,999 | `suite::content_dialogues::draynor::miss_schism_dialogue` |
 
 Every port also runs the dialogue_dsl, dialogue, plain_dialogue, content_registry and live_world checks that
 content-porting.md's Rules list (a listener port: content_listeners instead of content_dialogues).

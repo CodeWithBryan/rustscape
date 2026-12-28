@@ -1,0 +1,14 @@
+# Miss Schism (MissSchismDialogue, 2634, docs/vampire-slayer.md) in Draynor Village. The dialogue reads Vampire
+# Slayer's completion (quest index 30): the vampire news and the manor museum lines differ once it is done (100).
+[[target]]
+npc = 2634
+at = [3095, 3252, 0]
+label = "Miss Schism, Vampire Slayer not done"
+reach = ["Oooh, my dear, have you heard the news?", "There is an evil Vampire terrorizing the city!", "Oh yes, my dear. It was terrible! TERRIBLE!", "Oooh."]
+
+[[target]]
+npc = 2634
+at = [3095, 3252, 0]
+label = "Miss Schism, Vampire Slayer done"
+quests = [[30, 100]]
+reach = ["Well, there's nothing to tell NOW. You killed it.", "That's all very well dear, but no vampire was ever going to"]
