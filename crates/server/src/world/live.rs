@@ -119,6 +119,7 @@ pub mod test_hooks;
 pub mod timers;
 pub mod trading;
 pub mod tutorial;
+pub mod vampire_slayer;
 pub mod walk;
 pub mod wall_beast;
 pub mod workshop;

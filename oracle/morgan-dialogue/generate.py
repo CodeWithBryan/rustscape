@@ -26,6 +26,7 @@ cases = load('morgan_dialogue_cases', HERE / 'cases.py')
 # the framework sources replacing the dialogue-dsl stand-ins.
 SOURCES = [
     'content/region/misthalin/draynor/dialogue/MorganDialogue.java',
+    'content/region/misthalin/draynor/quest/vampire/VampireSlayerPlugin.java',
     'content/region/misthalin/draynor/quest/vampire/VampireSlayer.java',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
@@ -33,15 +34,20 @@ SOURCES = [
     'core/game/requirement/Requirement.kt',
 ]
 SCOPE = (
-    'MorganDialogue with VampireSlayer, Quests, Quest, QuestRepository and Requirement.kt compiled unchanged on JDK 11 '
-    'with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit with the quest kit overlay '
-    "(oracle/quest-kit/stand-ins: a Player whose QuestRepository is the original, registering VampireSlayer through "
-    "ClassScanner's QUEST branch). Registration of the dialogue is ClassScanner's DIALOGUE branch; talking is "
+    'MorganDialogue and VampireSlayerPlugin with VampireSlayer, Quests, Quest, QuestRepository and Requirement.kt '
+    'compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit with this '
+    "port's overlay (oracle/morgan-dialogue/stand-ins: the quest kit's overlay copied, a Player whose QuestRepository"
+    " is the original, registering VampireSlayer through ClassScanner's QUEST branch, and an NPC with setRespawn, "
+    "setAttribute and isActive). Registration of the dialogue is ClassScanner's DIALOGUE branch; talking is "
     'DialogueInterpreter.open(id, npc). The cases cover the plea before the quest and its three options (declined; '
     'accepted or the tips: Dr Harlow named, quest.start and syncronizeTab), the question while the quest runs (10, '
-    '20, 30), the thanks after it (100), other stages, the quest unregistered and a null NPC, with failure sweeps. Not '
-    'packet bytes, real interfaces or definitions, or a live session.'
+    '20, 30), the thanks after it (100), other stages, the quest unregistered and a null NPC, with failure sweeps. '
+    "VampireSlayerPlugin: newInstance's four scenery definition puts (registerOption) and each option on its scenery "
+    '(sceneryOption): the coffin at 100 (the pillow), at 30 with a stake, a hammer, both or neither (Count Draynor '
+    'made at the player, set on them and kept as "count", unless the kept one is active), at other stages; the garlic'
+    " cupboard with and without room; the stairs' teleports; an unregistered option. Not packet bytes, real "
+    'interfaces or definitions, or a live session.'
 )
 
 if __name__ == '__main__':
-    kit.main('morgan-dialogue', SOURCES, cases, SCOPE, __doc__, overlay=ROOT / 'oracle/quest-kit/stand-ins')
+    kit.main('morgan-dialogue', SOURCES, cases, SCOPE, __doc__, overlay=HERE / 'stand-ins')

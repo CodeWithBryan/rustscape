@@ -66,6 +66,8 @@ pub struct ContentWorld {
     pub harold: super::ported::harold_dialogue::HaroldWorld,
     /// Gertrude's Cat's pulses ([`super::ported::gertrudes_cat_dialogue`]).
     pub gertrudes_cat: super::ported::gertrudes_cat_dialogue::GertrudesCatWorld,
+    /// Vampire Slayer's counts and their players ([`super::vampire_slayer`]).
+    pub vampire_slayer: super::vampire_slayer::VampireWorld,
 }
 
 impl ContentWorld {
@@ -89,6 +91,7 @@ impl ContentWorld {
             harold: Default::default(),
             desert_treasure: Default::default(),
             gertrudes_cat: Default::default(),
+            vampire_slayer: Default::default(),
         }
     }
 }

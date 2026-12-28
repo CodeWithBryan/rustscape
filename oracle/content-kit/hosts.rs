@@ -2302,6 +2302,58 @@ impl content::falador::doric_dialogue::Host for Model {
     }
 }
 
+impl content::draynor::vampire_slayer_plugin::Host for Model {
+    /// Morgan's corpus's overlay (oracle/morgan-dialogue/stand-ins): the
+    /// Player's getAttribute("count", null), its kept NPC (stored as
+    /// Describe.value describes it, "NPC") or a failed cast.
+    fn vs_count(&mut self, _: &NodeHandle) -> Result<Option<usize>> {
+        self.emit("getAttribute", vec![json!(0), json!("count")])?;
+        match stored(self, "count")? {
+            None => Ok(None),
+            Some(Attr::Text(t)) if t == "NPC" => self
+                .kit
+                .get("vampireCount")
+                .and_then(|n| n.as_u64())
+                .map(|n| Some(n as usize))
+                .ok_or(d::Error::Cast),
+            Some(_) => Err(d::Error::Cast),
+        }
+    }
+    fn vs_set_count(&mut self, _: &NodeHandle, npc: &usize) -> Result<()> {
+        self.emit("setAttribute", vec![json!(0), json!("count"), json!("NPC")])?;
+        self.store_attribute("count", Some(json!("NPC")));
+        self.kit.insert("vampireCount".into(), json!(npc));
+        Ok(())
+    }
+    /// "npcActive", answered from the case's "npcActive" (true when absent).
+    fn vs_npc_active(&mut self, npc: &usize) -> Result<bool> {
+        self.emit("npcActive", vec![json!(npc)])?;
+        Ok(self.source.get("npcActive") != Some(&json!(false)))
+    }
+    fn vs_npc_set_respawn(&mut self, npc: &usize, respawn: bool) -> Result<()> {
+        self.emit("npcSetRespawn", vec![json!(npc), json!(respawn)])
+    }
+    /// "npcSetAttribute" with the value described ("Player"), unstored.
+    fn vs_npc_set_player(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("player"), json!("Player")],
+        )
+    }
+    /// "npcInit" with the NPC's id: the plugin initialises only the Count
+    /// Draynor it makes.
+    fn vs_npc_init(&mut self, npc: &usize) -> Result<()> {
+        let id = content::draynor::vampire_slayer_plugin::COUNT_DRAYNOR;
+        self.emit("npcInit", vec![json!(npc), json!(id)])
+    }
+    /// "npcProperties", then the combat pulse's "combatAttack" of a Player.
+    fn vs_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = content::draynor::vampire_slayer_plugin::COUNT_DRAYNOR;
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
+    }
+}
+
 impl content::varrock::dr_harlow_dialogue::Host for Model {
     /// The quest kit NPC's `getLocation()`: recorded "npcLocation" with the
     /// oid, answered from the case's "npcAt" (2906, 3537, 0 when absent).

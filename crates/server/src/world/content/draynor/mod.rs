@@ -7,3 +7,4 @@ pub mod joe_guard_dialogue;
 pub mod leela_dialogue;
 pub mod morgan_dialogue;
 pub mod vampire_slayer;
+pub mod vampire_slayer_plugin;

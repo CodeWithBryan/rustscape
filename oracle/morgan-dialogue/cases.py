@@ -11,9 +11,18 @@ QUEST = 'content.region.misthalin.draynor.quest.vampire.VampireSlayer'
 NPC = 755
 INDEX = 30            # VampireSlayer's index
 
-NEEDED_EVENTS = ['setVarp']
+NEEDED_EVENTS = ['setVarp', 'npcCreate', 'npcSetRespawn', 'npcSetAttribute', 'npcActive', 'npcInit', 'combatAttack',
+                 'teleportLocation']
 
+OPTIONS = 'content.region.misthalin.draynor.quest.vampire.VampireSlayerPlugin'
+STAKE, HAMMER, GARLIC = 1549, 2347, 1550
 REGISTER = {'op': 'register', 'class': CLASS}
+OPTION = {'op': 'registerOption', 'class': OPTIONS}
+AT = {2614: [3077, 9775, 0], 33502: [3096, 3269, 1], 32835: [3115, 3357, 0], 32836: [3077, 9768, 0]}
+
+
+def S(id, option, at=None):
+    return {'op': 'sceneryOption', 'id': id, 'option': option, 'at': at or AT[id]}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}
 
 
@@ -35,6 +44,7 @@ def case(name, actions, sweep=None, stage=0, registered=True, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
+    out.setdefault('unstackable', [STAKE, HAMMER, GARLIC])
     out['questClasses'] = [QUEST] if registered else []
     out['questStages'] = {str(INDEX): stage}
     return out, sweep
@@ -77,3 +87,29 @@ def cases():
     yield case('unregistered', start, 1, registered=False)
     yield case('null npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], 1)
     yield case('null npc: Continue', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}, H()], None)
+
+    # VampireSlayerPlugin: the puts, then each option.
+    yield case('plugin: registration', [OPTION], 0)
+    yield case('plugin: before registration', [S(2614, 'open')], None, stage=30)
+    for stage in (0, 10, 29, 30, 99, 100, 101):
+        yield case(f'coffin at {stage}, nothing held', [OPTION, S(2614, 'open')], 1, stage=stage)
+    both = {str(STAKE): 1, str(HAMMER): 1}
+    for name, held in [('a stake', {str(STAKE): 1}), ('a hammer', {str(HAMMER): 1}), ('both', both)]:
+        yield case(f'coffin at 30, {name}', [OPTION, S(2614, 'open')], 1, stage=30, inventory=held)
+        yield case(f'coffin at 100, {name}', [OPTION, S(2614, 'open')], None, stage=100, inventory=held)
+    yield case('coffin at 30 twice, the count active', [OPTION, S(2614, 'open'), S(2614, 'open')], 2, stage=30,
+               inventory=both)
+    yield case('coffin at 30 twice, the count gone', [OPTION, S(2614, 'open'), S(2614, 'open')], 2, stage=30,
+               inventory=both, npcActive=False)
+    yield case('coffin at 30, a count of another type', [OPTION, S(2614, 'open')], None, stage=30, inventory=both,
+               attrs={'count': 3})
+    yield case('coffin unregistered quest', [OPTION, S(2614, 'open')], 1, stage=30, inventory=both, registered=False)
+    yield case('cupboard', [OPTION, S(33502, 'open')], 1)
+    yield case('cupboard, full', [OPTION, S(33502, 'open')], 1, freeSlots=0)
+    yield case('cupboard, unregistered quest', [OPTION, S(33502, 'open')], None, registered=False)
+    yield case('walk-down', [OPTION, S(32835, 'walk-down')], 1)
+    yield case('walk-up', [OPTION, S(32836, 'walk-up')], 1)
+    yield case('walk-down, unregistered quest', [OPTION, S(32835, 'walk-down')], None, registered=False)
+    yield case('an option not put', [OPTION, S(2614, 'search')], None)
+    yield case('a scenery not put', [OPTION, S(2615, 'open', [3077, 9775, 0])], None)
+    yield case('the coffin and the dialogue', [REGISTER, OPTION, S(2614, 'open'), TALK], 3, stage=30, inventory=both)
