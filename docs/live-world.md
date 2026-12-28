@@ -1159,6 +1159,12 @@ Plague City stage 6 (the grill: the Kotlin `Cutscene` utility is not bound
 live, so Edmond's dialogue closes and the quest stays at 6; the stage-6 dead
 end, until the cutscene and PlagueCityListeners are ported),
 `ported/edmond_dialogue.rs`, docs/plague-city.md;
+Desert Treasure's mystical mirrors' look-into (`DesertTreasureListeners`'
+`*MirrorLookCutscene`s: the cutscenes are not ported; the listener answers the
+refusal and nothing moves), `world/live/desert_treasure.rs`, and the
+Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
+the dialogue closes, the translation stays held; "Don't read book" goes on),
+`ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
 `grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),
@@ -1411,8 +1417,9 @@ the client-side player and NPC update decoders):
   MusicPlayer.play's track name with the " (62)" debug mode adds are now
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
-  counter); `reinitVarps`' 102 native varps are all among the original's
-  116 except one a skipped quest override changes (The Golem's 437); nothing
+  counter); `reinitVarps`' 105 native varps are all among the original's
+  116 except two a skipped quest override changes (The Golem's 437, and 442, which
+  Haunted Mine's skipped updateVarps sets after Desert Treasure's native one); nothing
   else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.

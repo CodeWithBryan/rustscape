@@ -157,6 +157,8 @@ pub enum Queued {
     PlagueCity(Box<super::plague_city::QueuedScript>),
     /// The Fremennik Trials' lyre concert (super::fremennik_trials).
     FremennikTrials(Box<super::fremennik_trials::QueuedConcert>),
+    /// A Desert Treasure script (super::desert_treasure).
+    DesertTreasure(super::desert_treasure::Script),
 }
 impl NativeObject for Queued {}
 
@@ -487,6 +489,9 @@ impl Live {
         let npc_script = matches!(
             function.value::<Queued>().as_deref(),
             Some(Queued::WallBeast(_) | Queued::PlagueCity(_))
+        ) || matches!(
+            function.value::<Queued>().as_deref(),
+            Some(Queued::DesertTreasure(script)) if script.on_npc()
         );
         if !npc_script && !self.inner.players.contains_key(&owner.node) {
             return Err(refused(
@@ -571,6 +576,9 @@ impl Live {
                 Some(Queued::PlagueCity(script)) => self.plague_city_queued(script, stage),
                 Some(Queued::FremennikTrials(script)) => {
                     self.fremennik_trials_queued(script, stage)
+                }
+                Some(Queued::DesertTreasure(script)) => {
+                    self.desert_treasure_queued(&p, script.clone(), stage)
                 }
                 None => Err(refused("a queued script this world did not queue")),
             },

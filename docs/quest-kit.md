@@ -331,6 +331,17 @@ ContentAPI.kt, as `inInventory` and `getVarp` did, since Java content reaches it
 a `pulse` action (one `pulse()` of a kept pulse, as the Pulser would run it), so Fluffs' Pick-up and Stroke pulses
 run tick by tick. These changed the provenance (only) of every corpus over the overlay.
 
+## 15. Desert Treasure
+
+Fifteen dialogues (the Archaeologist, Terry Balando, the bartender, Eblis and his mirrors, Azzanadra, Malak,
+Ruantun, the High Priest of Entrana, the troll child, the ice trolls, the troll parents, Rasolo and the bandits:
+the first `DialogueBuilderFile` ports, over `dialogue_dsl::builder`) and `EblisCollectionsListeners` (a listener
+port), with `DesertTreasure` in the quests corpus: docs/desert-treasure.md. `quests::Host` gained ContentAPI
+`getAttribute` (`api_attribute_int`) and `inEquipment` (`api_in_equipment`). Malak's `manualHit` and the troll
+parents' reunion script are their modules' own Hosts. The listeners, the attack areas, the bosses and the torches'
+timer are a live-only binding (`world/live/desert_treasure.rs`, no corpus); `live_quests/desert_treasure.toml`
+walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -350,14 +361,14 @@ run tick by tick. These changed the provenance (only) of every corpus over the o
   `warrior-dialogue`, `shamus-dialogue`, `shamus-tree-listener` and
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
-  docs/plague-city.md; The Fremennik Trials'
+  docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
   `thorvald-dialogue`, `thora-dialogue`, `lalli-dialogue` and `poison-salesman`, docs/fremennik-trials.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,dragon_slayer,dragon_slayer_door,druidic_ritual,desert_treasure,desert_treasure_lockpick,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

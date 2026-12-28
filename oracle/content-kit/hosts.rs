@@ -970,6 +970,7 @@ mod quest_kit {
     const DRAGON_SLAYER: &str = rs09_server::world::content::varrock::dragon_slayer::CLASS;
     const PRIEST_IN_PERIL: &str = rs09_server::world::content::misthalin::priest_in_peril::CLASS;
     const PLAGUE_CITY: &str = rs09_server::world::content::ardougne::plague_city::CLASS;
+    const DESERT_TREASURE: &str = rs09_server::world::content::desert::desert_treasure::CLASS;
     const LOST_TRIBE: &str = rs09_server::world::content::dorgeshuun::lost_tribe::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
@@ -1046,6 +1047,9 @@ mod quest_kit {
                     Some(DRAGON_SLAYER) => Arc::new(DragonSlayer::default()),
                     Some(PRIEST_IN_PERIL) => Arc::new(PriestInPeril::default()),
                     Some(PLAGUE_CITY) => Arc::new(PlagueCity::default()),
+                    Some(DESERT_TREASURE) => Arc::new(
+                        rs09_server::world::content::desert::desert_treasure::DesertTreasure::default(),
+                    ),
                     Some(LOST_TRIBE) => Arc::new(
                         rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe::default(),
                     ),
@@ -1275,6 +1279,18 @@ mod quest_kit {
                 Some(_) => Err(Error::Cast),
             }
         }
+        /// The kit's ContentAPI `getAttribute` (recorded "ContentAPI.getAttribute").
+        fn api_attribute_int(&mut self, _: Player, key: &str, default: i32) -> Result<i32> {
+            let node = self.node();
+            let fallback = Some(super::Attr::Int(default));
+            match content::Services::api_get_attribute(self.m, &node, key, fallback)
+                .map_err(lift)?
+            {
+                None => Ok(default),
+                Some(super::Attr::Int(n)) => Ok(n),
+                Some(_) => Err(Error::Cast),
+            }
+        }
         fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
             let node = self.node();
             match content::Services::attribute(self.m, &node, key).map_err(lift)? {
@@ -1447,6 +1463,11 @@ mod quest_kit {
             let node = self.node();
             let bank = super::Container::Bank;
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
+        fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            content::Services::api_in_equipment(self.m, &node, id, amount).map_err(lift)
         }
         /// The kit Player's `getEquipment().contains(id, amount)`.
         fn equipment_contains(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
@@ -2177,6 +2198,52 @@ impl content::rellekka::manni_dialogue::Host for Model {
         _: bool,
     ) -> Result<()> {
         self.emit("submitPulse", vec![json!(1)])
+    }
+}
+
+impl content::desert::azzanadra_dialogue::Host for Model {
+    /// The port's SpellBookManager stand-in (oracle/azzanadra-dialogue/
+    /// stand-ins): `player.spellBookManager` recorded "spellBookManager"
+    /// each time, `setSpellBook(ANCIENT)` "setSpellBook" and
+    /// `update(player)` "spellBookUpdate", none run.
+    fn azzanadra_ancient_spellbook(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("spellBookManager", vec![json!(0)])?;
+        self.emit("setSpellBook", vec![json!(0), json!("ANCIENT")])?;
+        self.emit("spellBookManager", vec![json!(0)])?;
+        self.emit("spellBookUpdate", vec![json!(0), json!(0)])
+    }
+}
+
+impl content::desert::father_troll_dialogue::Host for Model {
+    /// The quest kit's ContentAPI `queueScript` (recorded "queueScript":
+    /// the player, the delay, the strength, persist; the body never run).
+    fn troll_reunion_queue(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "queueScript",
+            vec![json!(0), json!(0), json!("SOFT"), json!(false)],
+        )
+    }
+}
+
+impl content::desert::malak_dialogue::Host for Model {
+    /// The port's ImpactHandler stand-in (oracle/malak-dialogue/stand-ins):
+    /// `manualHit(player, amount, NORMAL)` recorded "manualHit" (the hit
+    /// player, the source, the hit, the type), never run.
+    fn malak_manual_hit(&mut self, _: &NodeHandle, amount: i32) -> Result<()> {
+        self.emit(
+            "manualHit",
+            vec![json!(0), json!(0), json!(amount), json!("NORMAL")],
+        )
+    }
+}
+
+impl content::desert::archaeologist_dialogue::Host for Model {
+    /// The kit's BookInterface (stand-ins/content/global/handlers/iface/
+    /// BookInterface.kt): `openBook(player, 49, TranslationBook::display)`
+    /// recorded as "BookInterface.openBook" (the player, the component),
+    /// never run.
+    fn open_translation_book(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("BookInterface.openBook", vec![json!(0), json!(49)])
     }
 }
 

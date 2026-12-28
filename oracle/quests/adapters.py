@@ -422,6 +422,13 @@ fun addItemOrBank(player: Player, id: Int, amount: Int = 1) {
 fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     oracle.Support.emit("add_item_or_drop", id, amount)
 }
+// DesertTreasure's updateVarps: recorded with the id and the amount, answered from the case's "equipment".
+fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
+    oracle.Support.emit("in_equipment", id, amount)
+    return oracle.Support.held("equipment", id) >= amount
+}
+// DesertTreasure's companion setSubStage; no quest member calls it.
+fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
 // LostCity imports it and never calls it.
 fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }
 

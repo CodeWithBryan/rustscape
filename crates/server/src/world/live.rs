@@ -45,6 +45,7 @@ pub mod commands;
 pub mod construction;
 pub mod content;
 pub mod content_zones;
+pub mod desert_treasure;
 pub mod destination;
 pub mod dragons;
 pub mod ds_cutscene;

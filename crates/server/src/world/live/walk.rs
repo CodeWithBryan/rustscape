@@ -765,6 +765,14 @@ impl player_walk::Services for WalkHost<'_> {
             Event::Debug(_, text) => self.log.push(format!("walk debug: {text}")),
             Event::Scripts(n, phase) => {
                 let owner = state.retain_node(n)?;
+                // A Desert Treasure NPC's queued script needs the whole
+                // world: its preMovement runs from Live::npc_tick_of
+                // (super::desert_treasure) instead of this walk host.
+                if matches!(phase, player_walk::Scripts::Pre)
+                    && super::desert_treasure::holds_npc_script(state, &owner)
+                {
+                    return Ok(());
+                }
                 script_runtime::phase(state, self, &owner, phase)
                     .map_err(|e| player_walk::Error::Binding(format!("{e:?}")))?;
             }

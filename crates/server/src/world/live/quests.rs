@@ -28,6 +28,7 @@ use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
+use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::{
@@ -50,7 +51,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 13] = [
+pub const PORTED: [(&str, MakeQuest); 14] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -70,6 +71,9 @@ pub const PORTED: [(&str, MakeQuest); 13] = [
     (plague_city::CLASS, || Arc::new(PlagueCity::default())),
     (fremennik_trials::CLASS, || {
         Arc::new(FremennikTrials::default())
+    }),
+    (desert_treasure::CLASS, || {
+        Arc::new(DesertTreasure::default())
     }),
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
@@ -369,6 +373,10 @@ impl quests::Host for QuestHost<'_> {
             .boolean(key, default)
             .map_err(|_| Error::Cast)
     }
+    /// ContentAPI `getAttribute(player, key, default)` is the player's.
+    fn api_attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
+        self.attribute_int(player, key, default)
+    }
     fn attribute_int(&mut self, player: Player, key: &str, default: i32) -> Result<i32> {
         let p = self.p(player)?;
         self.inner
@@ -649,6 +657,18 @@ impl quests::Host for QuestHost<'_> {
             .contains(id, amount))
     }
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        let p = self.p(player)?;
+        Ok(self
+            .inner
+            .canonical(&p)
+            .player
+            .equipment()
+            .contains(id, amount))
+    }
+    fn api_in_equipment(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.inEquipment: amountInEquipment(player, id) >= amount, the
+        // item read in its own slot. An item is only ever worn in its own slot,
+        // so the container's count of the id is the same.
         let p = self.p(player)?;
         Ok(self
             .inner

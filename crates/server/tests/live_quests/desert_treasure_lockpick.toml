@@ -1,0 +1,197 @@
+# Desert Treasure's secure chest (docs/desert-treasure.md) in the live world: at stage 9 Rasolo, south of
+# Baxtorian Falls, asks for the Gilded Cross (shadow sub-stage 1); a lockpick on the Bandit Camp's secure chest
+# starts DiamondOfShadowListeners.pickAttempt's script, its first lock tried. The three locks' rolls (50 % each at
+# Thieving 99) decide the rest, so the scenario waits only for the attempt (desert_treasure.toml sets the
+# sub-stage the success leaves).
+quest = "DESERT_TREASURE"
+npc = 1972
+at = [2536, 3427, 0]
+character = "dtlockpick"
+inventory = [[0, 1523, 1]]
+skills = [
+    [6, 99, 13034431], [11, 99, 13034431], [17, 99, 13034431], [18, 99, 13034431],
+]
+stages = [
+    ["THE_DIG_SITE", 100], ["THE_TOURIST_TRAP", 100], ["TEMPLE_OF_IKOV", 100], ["PRIEST_IN_PERIL", 100],
+    ["WATERFALL_QUEST", 100], ["TROLL_STRONGHOLD", 100], ["DESERT_TREASURE", 9],
+]
+configs = [[9, 358, 10]]
+
+[[step]]
+stage = 9
+
+# The six prerequisite quests' points (2 + 2 + 1 + 1 + 1 + 1).
+[[step]]
+points = 8
+
+[[step]]
+press = "talk"
+expect = "Greetings friend."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Ask about the Diamonds of Azzanadra"
+expect = "No, actually I was looking for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmmm? And what would that be?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am looking for one of the Diamonds of"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Ahhh... The Shadow Diamond..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I know the object of which you speak."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How can I find this 'Damis' then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well now... perhaps we can help each"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have in my possession a small"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How much do you want for it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, but it is not for sale... As such..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I am offering to trade it for an item"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The item is question is a gilded cross,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Where can I find this Laheeb?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, as a travelling merchant I have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "To the far east of here there is an"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Al Kharid?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...Yes, Al Kharid. Now to the south of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Shantay Pass."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...Yes. I didn't realise you had"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Anyway, when you have gone through the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "village..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The Bedabin camp."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you know where Laheeb lives, why did"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't. Sorry, please continue."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, okay then. Anyway, south of this"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "thieves... This is where Laheeb makes"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "He will have hidden his stolen treasure"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "of visibility, so that you may find"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Not a problem. I'll be back with your"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3169, 2968, 0]
+
+[[step]]
+use = [1523, 0, 6448, 3169, 2967]
+message = "You attempt to pick the first lock..."

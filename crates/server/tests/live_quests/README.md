@@ -24,7 +24,9 @@ absent = ["quest:attr"]      # optional: attribute keys the logout's save must n
 attributes = { "q:attr" = 1 }  # optional: saved attributes (a bool or an int), as an
                              # explorer target's: a state no real action can reach
 configs = [[10, 1178, 5]]    # optional, for a class overriding getConfig: [stage, varp,
-                             # value] the `stage` steps and the save check expect
+                             # value] the `stage` steps and the save check expect; for a
+                             # varbit config whose updateVarps sets the varbit by stage:
+                             # [stage, varbit, value]
 
 [[step]]                     # each step is exactly one of:
 journal = ["..."]            # the quest's quest-tab button: each a substring of
@@ -62,8 +64,9 @@ combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: wa
                              # (`expect`, `chatbox`) or the stacks it `holds`: at least one
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`),
-chatbox = 210                # or, with `holds` in their place, for exactly those stacks
-                             # (a use that opens no dialogue)
+chatbox = 210                # or, with `message` in their place, a game message containing
+                             # it, or with `holds`, for exactly those stacks (a use that
+                             # opens no dialogue)
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
 walk = [2884, 9814]          # a click on the ground: waits on that tile; with
@@ -72,7 +75,11 @@ resend = true                # `resend`, clicked again every 3 s (a minute at mo
 attack = 655                 # Attack on the nearest NPC of the type (waited for in view up
                              # to 30 s), until it is hit; waits (three minutes at most) for
                              # it to leave view: its death; with `becomes = <type>`, for it
-                             # to turn into that type instead (an NPC that transforms)
+                             # to turn into that type instead (an NPC that transforms); with
+                             # `expect` and `chatbox`, for the dialogue a hit opens (an NPC
+                             # that never dies); with `varbit = [id, value]`, attacked again
+                             # until the player's varbit has the value (each attack waits for
+                             # a hit; Desert Treasure's ice blocks)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message
@@ -90,7 +97,8 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # dialogue steps talk to, waited for in view (a ladder's
                              # other plane)
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
-                             # the id in the inventory
+                             # the id in the inventory; `[id]` alone takes it where the
+                             # client sees it (an NPC's drop where it died)
 input = 250                  # an input prompt's number: waits for the dialogue
 expect = "Right...er..."     # (`expect`, `chatbox`) its callback opens
 chatbox = 241
@@ -108,4 +116,5 @@ for starting a scenario mid-quest. At least one `stage` step is required:
 after the steps the character logs out, the save must hold the last `stage`
 and the last `points` (0 without a `points` step), and a returning login
 must show the same points and tab config. The character is traceone's save
-moved to `at`. Varbit tab configs (five-value `configs`) are not checked yet.
+moved to `at`. A varbit tab config (five-value `configs`) is read from its varp's bits by the cache's
+varbit definition.

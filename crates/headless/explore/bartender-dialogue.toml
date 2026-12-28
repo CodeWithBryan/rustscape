@@ -1,0 +1,53 @@
+# The Bandit Camp's bartender (BartenderDialogue, docs/desert-treasure.md): before the camp (stage 4),
+# without and with the 650 coins for the beer, the beer bought (5, 6 after "four diamonds"), the later stages (6) and
+# the end (100).
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 4"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 4]]
+reach = ["Get out of here."]
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 5, no coins"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 5]]
+reach = ["You ain't got the 650 coins"]
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 5, 650 coins"
+inventory = [[0, 995, 650]]
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 5]]
+gains = [[995, -650], [4627, 1]]
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 5, the beer bought"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-boughtbeer" = true }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 5]]
+reach = ["The four diamonds of Azzanadra???"]
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 6"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+attributes = { "quest:deserttreasure-boughtbeer" = true }
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 6]]
+reach = ["I heard of the Diamonds of Azzanadra."]
+
+[[target]]
+npc = 1921
+at = [3159, 2981, 0]
+label = "stage 100"
+skills = [[18, 10], [11, 50], [6, 50], [17, 53]]
+quests = [[47, 100], [123, 100], [121, 100], [99, 100], [65, 100], [128, 100], [45, 100]]
