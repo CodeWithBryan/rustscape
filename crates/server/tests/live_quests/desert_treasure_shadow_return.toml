@@ -1,0 +1,37 @@
+# Desert Treasure's ShadowDungeonWarning (docs/desert-treasure.md) in the live world: at stage 9 with the shadow
+# sub-stage at 100 (Damis killed) and no Diamond of Shadow held or banked (lost, or Damis's drop gone), walking into
+# the warning area (2726 to 2728, 5072) drops a new diamond where Damis stood (2739, 5088), for this player.
+# ShadowDungeonAttack returns it only past stage 9, so this area is the quest's only way on. The sub-stage is set by
+# the save: Damis's fight is walked in desert_treasure.toml.
+quest = "DESERT_TREASURE"
+npc = 1972
+at = [2536, 3427, 0]
+character = "dtshadowback"
+skills = [
+    [6, 99, 13034431], [11, 99, 13034431], [17, 99, 13034431], [18, 99, 13034431],
+]
+stages = [
+    ["THE_DIG_SITE", 100], ["THE_TOURIST_TRAP", 100], ["TEMPLE_OF_IKOV", 100], ["PRIEST_IN_PERIL", 100],
+    ["WATERFALL_QUEST", 100], ["TROLL_STRONGHOLD", 100], ["DESERT_TREASURE", 9],
+]
+attributes = { "quest:deserttreasure-shadowstage" = 100 }
+configs = [[9, 358, 10]]
+
+[[step]]
+stage = 9
+
+# The six prerequisite quests' points (2 + 2 + 1 + 1 + 1 + 1).
+[[step]]
+points = 8
+
+[[step]]
+goto = [2724, 5072, 0]
+
+[[step]]
+walk = [2727, 5072]
+
+[[step]]
+take = [4673, 2739, 5088]
+
+[[step]]
+stage = 9

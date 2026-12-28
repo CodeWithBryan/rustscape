@@ -126,6 +126,8 @@ varbit (380 or 381) reads 1 and then talks. `MotherTrollDialogue` is registered 
 block's key 1945, so talking to the mother opens nothing; the scenario talks to the father (1943) both times.
 `desert_treasure_lockpick.toml` walks Rasolo's first meeting (shadow sub-stage 1) and the lockpick's first lock
 attempt on the chest.
+`desert_treasure_shadow_return.toml` walks into `ShadowDungeonWarning`'s area at stage 9 with the shadow sub-stage at
+100 (set by the save) and no diamond, and takes the Diamond of Shadow it drops at 2739, 5088.
 The runner gained, for these: a varbit tab config (DesertTreasure's `[440, 358, 0, 1, 15]`, by `configs` rows of
 `[stage, varbit, value]`), `useon` waiting for a game message, `attack` waiting for the dialogue a hit opens, and
 `take = [id]` (the drop where the client sees it), `attack` with `varbit = [id, value]` (re-attacks until the
