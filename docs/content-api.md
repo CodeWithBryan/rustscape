@@ -99,7 +99,9 @@ with Kotlin 1.8.20 and replays every case against the Rust bodies
   `GroundItemManager.create`, `Player.sendMessages`, an NPC's
   `Entity.sendChat`, `Animator.animate`/`forceAnimation` and
   `Entity.visualize`, `Entity.lock` (the native action locks), a player's
-  attributes, `InterfaceManager.open/close`,
+  attributes, `InterfaceManager.open/close`, a player's
+  `PacketDispatch.sendInterfaceConfig` (setComponentVisibility and setTitle:
+  Horror from the Deep's StrangeWallDialogue),
   `Skills.addExperience`/`getStaticLevel`/`getLevel`, `Shop.openFor`,
   `Requirement.evaluate` and `QuestRepository.getPoints`/`getAvailablePoints`
   (the quest framework, world/quests: so `hasRequirement` answers live; the
