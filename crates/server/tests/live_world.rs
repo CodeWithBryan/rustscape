@@ -783,8 +783,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// a varp or varbit for each registered quest whose class does not override
 /// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
 /// varp 465, DesertTreasure's nine varbits: the cave entrance, the ring, the
-/// four obelisks, the troll family, the quest's and the mirrors').
-const QUEST_TAB_NATIVE: usize = 72;
+/// four obelisks, the troll family, the quest's and the mirrors';
+/// ErnestTheChicken's Killerwatt varbit 1766).
+const QUEST_TAB_NATIVE: usize = 73;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 

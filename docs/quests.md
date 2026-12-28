@@ -91,7 +91,8 @@ varp 728, `restless-ghost:urhney` removed). ErnestTheChicken's define its two ne
 compile-only AbstractNPC), draw its journal (stage 0 read from the repository, the machine parts held or not) and
 finish it (unlocked, the coins added or dropped where the player stands, the Killerwatt varbit 1766); its
 `updateVarps` sets that varbit by completion. Only the class is ported: Veronica, Professor Oddenstein, Ernest, the
-manor's levers, doors and fountain and its two NPC classes are not, so the quest cannot be started live. `cargo test -p rs09-server --test all
+manor's levers, doors and fountain and its two NPC classes are not, so the quest cannot be started live. That native varbit raises live_world's
+`QUEST_TAB_NATIVE` to 73. `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
 every recorded call, result, error and the state after each operation: the
 registry, each player's stage map in its HashMap order and points, and the
