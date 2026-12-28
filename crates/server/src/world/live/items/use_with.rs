@@ -225,6 +225,9 @@ impl use_with::Context for Ctx<'_> {
                 // Nor does PickaxeOnRubble, the only handler of the cellar
                 // wall (super::super::lost_tribe).
                 super::super::lost_tribe::RUBBLE_HANDLER,
+                // Nor does RestlessGhostSkull, the only handler of the
+                // coffins (super::super::restless_ghost).
+                super::super::restless_ghost::SKULL_HANDLER,
             ]
             .contains(&handler.read().handler)
             // Nor do the gnome cooking handlers (super::gnome_restaurant).

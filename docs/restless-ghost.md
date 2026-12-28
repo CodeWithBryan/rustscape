@@ -37,7 +37,10 @@ guarded by a skeleton, and goes back into the coffin.
   3120 9568 0)`: not walking, not respawning, its "player", melee, attacking). 15051's search gives a spare skull
   when the quest is not complete and none is held or banked, then sets stage 40.
 - `RestlessGhostSkull`: the skull on 2145, 15052 or 15061 (UseWithHandler 94 live): on the closed coffin the hint,
-  otherwise the skull removed and the quest finished. `SkullDropPlugin`: the skull's "drop" refused with a message.
+  otherwise the skull removed and the quest finished. It has no `getDestination`, so it is in the live use-with
+  walk's list of handlers that keep UseWithHandler's (`items/use_with.rs`; a handler missing from that list is
+  refused silently, as the original's printStackTrace). The open coffin 15061 is a multiloc (varbit 2129: 15052,
+  15053): the event's node is its child. `SkullDropPlugin`: the skull's "drop" refused with a message.
 - `RestlessGhostNPC`: `construct` (autowalk off), `init` (the melee style), `tick` (with a "player": its `dead`
   attribute or the player not within 16 tiles on its plane clears it), `isAttackable` (only by its player; the cast
   to Player first), `finalizeDeath` (then the "player" removed) and `isHidden` (respawning, the viewer's quest
