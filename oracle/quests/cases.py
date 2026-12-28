@@ -33,6 +33,8 @@ def witch(when='before'):
     return dict(kind='witch', quest='WITCHS_POTION', when=when)
 def doric(when='before'):
     return dict(kind='doric', quest='DORICS_QUEST', when=when)
+def vampire(when='before'):
+    return dict(kind='vampire', quest='VAMPIRE_SLAYER', when=when)
 def gertrude(when='before'):
     return dict(kind='gertrude', quest='GERTRUDES_CAT', when=when)
 
@@ -786,8 +788,32 @@ def doric_cases():
     yield case([doric(when='scan'), SHEEP], [op('get_quest', quest=DQ), j(10)]), None
     yield case([doric(), SHEEP], [op('has_requirements', quest=DQ), op('is_started', quest=DQ)], [player(stages=[(D, 10)])]), None
 
+def vampire_cases():
+    # VampireSlayer (the unchanged class): the journal draws its lines from getStage(player), not the argument (0, 10,
+    # 20, 30 and 100 exactly; any other nothing more), and the finish (the Attack experience through
+    # getSkills().addExperience, the two reward lines and the stake's model through PacketDispatch). DORIC is the
+    # second registered quest.
+    V = 30
+    VS = 'VAMPIRE_SLAYER'
+    j = lambda stage: op('draw_journal', quest=VS, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (1, None), (29, None), (99, None), (101, None), (-1, None)]:
+        yield case([vampire(), DORIC], [j(stage)], [player(stages=[(V, stage)])]), sweep
+    # The argument and the saved stage disagree: the lines follow the save.
+    yield case([vampire(), DORIC], [j(100)], [player(stages=[(V, 10)])]), None
+    yield case([vampire(), DORIC], [j(0)], [player(stages=[(V, 30)])]), None
+    yield case([vampire(), DORIC], [j(30)], [player()]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(V, 30)], points=4, room=room)
+        yield case([vampire(), DORIC], [op('finish', quest=VS), op('close_reward'), j(100)], [p]), sweep
+    yield case([vampire(), DORIC], [op('finish', quest=VS), op('finish', quest=VS)], [player(stages=[(V, 30)])]), None
+    yield case([vampire(), DORIC], [op('start', quest=VS), j(10), op('set_stage', quest=VS, stage=20), j(20),
+                                    op('set_stage', quest=VS, stage=30), op('get_config', quest=VS, stage=10),
+                                    op('get_config', quest=VS, stage=100), op('to_string', quest=VS)]), 0
+    yield case([vampire(when='scan'), DORIC], [op('get_quest', quest=VS), j(10)]), None
+    yield case([vampire(), DORIC], [op('has_requirements', quest=VS), op('is_started', quest=VS)], [player(stages=[(V, 20)])]), None
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, sheep_cases, witch_cases, doric_cases]:
+                  desert_cases, sheep_cases, witch_cases, doric_cases, vampire_cases]:
         yield from group()

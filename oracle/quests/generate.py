@@ -65,6 +65,7 @@ UNCHANGED = [
     'content/region/misthalin/lumbridge/quest/sheepshearer/SheepShearer.kt',
     'content/region/asgarnia/rimmington/quest/witchpotion/WitchsPotion.kt',
     'content/region/asgarnia/falador/quest/doricsquest/DoricsQuest.kt',
+    'content/region/misthalin/draynor/quest/vampire/VampireSlayer.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -92,7 +93,7 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, SheepShearer, WitchsPotion and DoricsQuest on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, SheepShearer, WitchsPotion, DoricsQuest and VampireSlayer on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
     'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat and sendItemZoomOnInterface; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '

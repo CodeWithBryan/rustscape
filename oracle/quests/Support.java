@@ -18,6 +18,7 @@ import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
 import content.region.misthalin.lumbridge.quest.sheepshearer.SheepShearer;
 import content.region.asgarnia.rimmington.quest.witchpotion.WitchsPotion;
+import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
@@ -170,6 +171,7 @@ public class Support {
         if ("sheep".equals(kind)) return new SheepShearer();
         if ("witch".equals(kind)) return new WitchsPotion();
         if ("doric".equals(kind)) return new DoricsQuest();
+        if ("vampire".equals(kind)) return new VampireSlayer();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("tribe".equals(kind)) return new LostTribe();

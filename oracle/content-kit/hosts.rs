@@ -975,6 +975,7 @@ mod quest_kit {
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
     const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
     const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
+    const VAMPIRE_SLAYER: &str = rs09_server::world::content::draynor::vampire_slayer::CLASS;
 
     /// `Player.Registered`: a quest known by its constructor values, every
     /// member the base's.
@@ -1064,6 +1065,9 @@ mod quest_kit {
                     ),
                     Some(DORICS_QUEST) => Arc::new(
                         rs09_server::world::content::falador::dorics_quest::DoricsQuest::default(),
+                    ),
+                    Some(VAMPIRE_SLAYER) => Arc::new(
+                        rs09_server::world::content::draynor::vampire_slayer::VampireSlayer::default(),
                     ),
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
