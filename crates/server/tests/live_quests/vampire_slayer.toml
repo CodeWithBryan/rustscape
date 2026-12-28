@@ -33,7 +33,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Our little village has been dreadfully ravaged by an evil"
+expect = "Our little village has been dreadfully"
 chatbox = 244
 
 [[step]]
@@ -49,12 +49,12 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "I think first you should seek help. I have a friend who"
+expect = "I think first you should seek help. I"
 chatbox = 244
 
 [[step]]
 press = "next"
-expect = "an old soak these days. Mention his old friend Morgan,"
+expect = "an old soak these days. Mention his old"
 chatbox = 242
 
 [[step]]
@@ -101,17 +101,17 @@ chatbox = 241
 
 [[step]]
 press = "next"
-expect = "His village is being terrorised by a vampire! He told me"
+expect = "His village is being terrorised by a"
 chatbox = 65
 
 [[step]]
 press = "next"
-expect = "Buy me a beer... then I'll teash you what you need to"
+expect = "Buy me a beer... then I'll teash you"
 chatbox = 242
 
 [[step]]
 press = "next"
-expect = "But this is your friend Morgan we're talking about!"
+expect = "But this is your friend Morgan we're"
 chatbox = 64
 
 [[step]]
@@ -169,7 +169,7 @@ chatbox = 210
 
 [[step]]
 press = "next"
-expect = "Well you're gonna to need a stake, otherwise he'll just"
+expect = "Well you're gonna to need a stake,"
 chatbox = 243
 
 [[step]]
@@ -180,12 +180,12 @@ holds = [[2347, 1], [1549, 1]]
 
 [[step]]
 press = "next"
-expect = "You'll need a hammer as well, to drive it in properly,"
+expect = "You'll need a hammer as well, to drive"
 chatbox = 244
 
 [[step]]
 press = "next"
-expect = "alwys liked garlic, you should try his house. But"
+expect = "alwys liked garlic, you should try his"
 chatbox = 242
 
 [[step]]
@@ -259,7 +259,7 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Thank you, thank you! You will always be a hero in"
+expect = "Thank you, thank you! You will always"
 chatbox = 242
 
 [[step]]

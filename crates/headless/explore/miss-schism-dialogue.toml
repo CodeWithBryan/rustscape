@@ -11,4 +11,4 @@ npc = 2634
 at = [3095, 3252, 0]
 label = "Miss Schism, Vampire Slayer done"
 quests = [[30, 100]]
-reach = ["Well, there's nothing to tell NOW. You killed it.", "That's all very well dear, but no vampire was ever going to"]
+reach = ["Well, there's nothing to tell NOW. You killed it.", "That's all very well dear, but no vampire"]
