@@ -10,6 +10,7 @@ use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
+use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
@@ -18,7 +19,6 @@ use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
-use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,

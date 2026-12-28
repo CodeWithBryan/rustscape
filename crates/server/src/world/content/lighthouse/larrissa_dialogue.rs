@@ -175,7 +175,9 @@ impl<H: content::Host> Conversation<H> for LarrissaDialogueFile {
         player(
             c,
             host,
-            &["Maybe he just went on holiday or something? Must be pretty boring living in a lighthouse."],
+            &[
+                "Maybe he just went on holiday or something? Must be pretty boring living in a lighthouse.",
+            ],
         )?;
         npc(
             c,
@@ -310,7 +312,11 @@ impl<H: content::Host> Conversation<H> for LarrissaDialogueFile {
 
         // STAGE 1 FIXING BRIDGE AND GETTING KEY
         c.label(&["s1_complete"]);
-        player(c, host, &["I've fixed the bridge for you, and I've got your key!"])?;
+        player(
+            c,
+            host,
+            &["I've fixed the bridge for you, and I've got your key!"],
+        )?;
         npc(c, host, HalfGuilty, &["Oh, thank you so much!"])?;
         c.exec(host, |host, p, _| set_stage(host, p, 2))?;
         npc(
@@ -420,13 +426,19 @@ impl<H: content::Host> Conversation<H> for LarrissaDialogueFile {
             c,
             host,
             HalfGuilty,
-            &["Now you can devote all of your energies to finding out what has happened to my darling Jossik!"],
+            &[
+                "Now you can devote all of your energies to finding out what has happened to my darling Jossik!",
+            ],
         )?;
         c.goto("end");
 
         // STAGE 5 DAG FIGHT
         c.label(&["s5"]);
-        player(c, host, &["I found Jossik! He's in a cavern underground..."])?;
+        player(
+            c,
+            host,
+            &["I found Jossik! He's in a cavern underground..."],
+        )?;
         npc(
             c,
             host,

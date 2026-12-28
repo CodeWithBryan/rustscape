@@ -78,7 +78,8 @@ impl<H: content::Host> Conversation<H> for GunnjornDialogueFile {
     }
     fn add_conversation(&self, host: &mut H, c: &Dsl<'_, H>) -> Result<()> {
         let npc = |host: &mut H, x: ChatAnim, l: &[&str]| c.npc_lines(host, x, &texts(l), false);
-        let player = |host: &mut H, x: ChatAnim, l: &[&str]| c.player_lines(host, x, &texts(l), false);
+        let player =
+            |host: &mut H, x: ChatAnim, l: &[&str]| c.player_lines(host, x, &texts(l), false);
         c.exec(host, |host, p, _| {
             if stage(host, p)? >= 1 && !host.api_in_inventory(p, LIGHTHOUSE_KEY, 1)? {
                 c.load_label(p, "options_horror");
@@ -112,12 +113,18 @@ impl<H: content::Host> Conversation<H> for GunnjornDialogueFile {
         npc(
             host,
             F::Friendly,
-            &["Why, indeed I am. I own this agility course, it can be", "very dangerous!"],
+            &[
+                "Why, indeed I am. I own this agility course, it can be",
+                "very dangerous!",
+            ],
         )?;
         player(
             host,
             F::Friendly,
-            &["Yeah, that's great. Anyway, I understand you have a", "cousin named Larrissa who gave you a key...?"],
+            &[
+                "Yeah, that's great. Anyway, I understand you have a",
+                "cousin named Larrissa who gave you a key...?",
+            ],
         )?;
         npc(
             host,
@@ -149,7 +156,10 @@ impl<H: content::Host> Conversation<H> for GunnjornDialogueFile {
         npc(
             host,
             F::HalfGuilty,
-            &["Well, I would give you the key, but apparently you", "don't have any room."],
+            &[
+                "Well, I would give you the key, but apparently you",
+                "don't have any room.",
+            ],
         )?;
         c.goto("end");
 
@@ -190,7 +200,11 @@ impl<H: content::Host> Conversation<H> for GunnjornDialogueFile {
         c.goto("end");
 
         c.label(&["wall_branch"]);
-        player(host, F::Friendly, &["What's wrong with the wall after the log balance?"])?;
+        player(
+            host,
+            F::Friendly,
+            &["What's wrong with the wall after the log balance?"],
+        )?;
         npc(
             host,
             F::Friendly,
@@ -213,7 +227,11 @@ impl<H: content::Host> Conversation<H> for GunnjornDialogueFile {
                 "The extra stuff starts at that wall; so, if you think you're up to it, I suggest you scramble up there after the log balance.",
             ],
         )?;
-        player(host, F::Friendly, &["Sounds interesting. Anything else I should know?"])?;
+        player(
+            host,
+            F::Friendly,
+            &["Sounds interesting. Anything else I should know?"],
+        )?;
         npc(
             host,
             F::Friendly,

@@ -80,7 +80,8 @@ impl<H: content::Host> Conversation<H> for JossikLighthouseDialogueFile {
     }
     fn add_conversation(&self, host: &mut H, c: &Dsl<'_, H>) -> Result<()> {
         let npc = |host: &mut H, x: ChatAnim, l: &[&str]| c.npc_lines(host, x, &texts(l), false);
-        let player = |host: &mut H, x: ChatAnim, l: &[&str]| c.player_lines(host, x, &texts(l), false);
+        let player =
+            |host: &mut H, x: ChatAnim, l: &[&str]| c.player_lines(host, x, &texts(l), false);
         c.exec(host, |host, p, _| {
             let quest_stage = stage(host, p)?;
             let in_boss_fight = everyday::get_attribute_bool(host, p, HFTD_COMBAT, false)?;
@@ -115,12 +116,18 @@ impl<H: content::Host> Conversation<H> for JossikLighthouseDialogueFile {
         player(
             host,
             F::Struggle,
-            &["I guess you're Jossik then...", "What creatures are you talking about?"],
+            &[
+                "I guess you're Jossik then...",
+                "What creatures are you talking about?",
+            ],
         )?;
         npc(
             host,
             F::Scared,
-            &["I... I do not know.", "I have never seen their like before!"],
+            &[
+                "I... I do not know.",
+                "I have never seen their like before!",
+            ],
         )?;
         npc(
             host,
@@ -162,7 +169,10 @@ impl<H: content::Host> Conversation<H> for JossikLighthouseDialogueFile {
         npc(
             host,
             F::Scared,
-            &["NO! No, you can't leave me now!", "Look! They're coming again! Do something!"],
+            &[
+                "NO! No, you can't leave me now!",
+                "Look! They're coming again! Do something!",
+            ],
         )?;
         c.exec(host, |host, p, _| host.dagannoth_cutscene(p, false))?;
         c.goto("end");
@@ -172,7 +182,10 @@ impl<H: content::Host> Conversation<H> for JossikLighthouseDialogueFile {
         player(
             host,
             F::Friendly,
-            &["Okay, now that the creature's dead we can get you out", "of here."],
+            &[
+                "Okay, now that the creature's dead we can get you out",
+                "of here.",
+            ],
         )?;
         npc(host, F::Scared, &["No... you do not understand..."])?;
         npc(
@@ -186,7 +199,11 @@ impl<H: content::Host> Conversation<H> for JossikLighthouseDialogueFile {
 
         // quest complete
         c.label(&["s100"]);
-        player(host, F::Friendly, &["Okay, it's dead! Let's get out of here!"])?;
+        player(
+            host,
+            F::Friendly,
+            &["Okay, it's dead! Let's get out of here!"],
+        )?;
         npc(
             host,
             F::Friendly,
