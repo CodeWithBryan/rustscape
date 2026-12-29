@@ -326,7 +326,7 @@ press = "end"
 stage = 50
 
 [[step]]
-goto = [2984, 3337, 2]
+goto = [2984, 3335, 2]
 
 [[step]]
 scenery = [2271, 2984, 3336, 1]
