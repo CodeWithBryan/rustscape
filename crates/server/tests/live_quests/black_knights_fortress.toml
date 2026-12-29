@@ -126,7 +126,7 @@ chatbox = 64
 [[step]]
 press = "next"
 expect = "Good luck! Let me know how"
-chatbox = 242
+chatbox = 243
 
 [[step]]
 press = "end"
@@ -269,7 +269,7 @@ chatbox = 241
 [[step]]
 press = "next"
 expect = "Looks like my work here is"
-chatbox = 65
+chatbox = 66
 
 [[step]]
 press = "end"

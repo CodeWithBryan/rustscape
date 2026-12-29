@@ -193,22 +193,25 @@ pub fn handle_scenery<H: content::Host>(
                 Wydin::wydin_autowalk_door(host, player, object)?;
                 return Ok(true);
             }
+            // getDialogueInterpreter() is read before findNPC, its argument.
+            let interpreter = interpreter(host, player)?;
             let guard = Find::general_find_npc(host, GUARD)?;
             let args = [
                 guard.map_or(Arg::Null, Arg::Npc),
                 Arg::Bool(true),
                 Arg::Bool(true),
             ];
-            interpreter(host, player)?.open(host, GUARD, &args)?;
+            interpreter.open(host, GUARD, &args)?;
         }
         2337 => match Manor::dm_player_location(host, player)?[1] {
             3514 => {
                 if Host::bk_all_in_equipment(host, player, &UNIFORM)? {
                     Wydin::wydin_autowalk_door(host, player, object)?;
                 } else {
+                    let interpreter = interpreter(host, player)?;
                     let guard = Find::general_find_npc(host, DOOR_GUARD)?;
                     let args = [guard.map_or(Arg::Null, Arg::Npc), Arg::Bool(true)];
-                    interpreter(host, player)?.open(host, GUARD, &args)?;
+                    interpreter.open(host, GUARD, &args)?;
                 }
             }
             3515 => Wydin::wydin_autowalk_door(host, player, object)?,

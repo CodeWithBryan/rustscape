@@ -39,6 +39,7 @@ def case(name, actions, sweep=None, stage=0, registered=True, points=12, **world
     out['questClasses'] = [QUEST] if registered else []
     out['questStages'] = {str(INDEX): stage}
     out['questPoints'] = points
+    out.setdefault('questRandom', [0])  # Quest.finish's jingle draw (unseeded in the oracle)
     return out, sweep
 
 

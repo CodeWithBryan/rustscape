@@ -132,7 +132,7 @@
     },
     "recordedCalls": 746071
   },
-  "fixtureSha256": "dfda0bc5bd7eefee58ef31aab629b2f768d0e69a14b4f46321dda774fbb0265e",
+  "fixtureSha256": "b78e637e22f5c62a95aca03b721acd2748df4fcf99db08bd7be8f913637af358",
   "format": 1,
   "kotlinCompiler": "1.8.20",
   "locale": "en-US",
@@ -211,7 +211,7 @@
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",
-    "oracle/sir-amik-varze-dialogue/cases.py": "d71fdd0c4ac3e908b6d558b6493efdda01ea6971c816a8842e47a9e93456789e",
+    "oracle/sir-amik-varze-dialogue/cases.py": "ec6c3319c6fd7368900022d64e23246e9e2a6049b2d771dde3756b431bbd21da",
     "oracle/sir-amik-varze-dialogue/generate.py": "760f4fda32347e5b259288d893a249ec10ec5f132a966a3dc3f300e38bfa87de",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/npc/BankerNPC.kt": "997e873d2b6a8fc227569dc8e8972e4339fe90de00cd41aaf6bccd802d6698ef",

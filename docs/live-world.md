@@ -1188,6 +1188,9 @@ is not ported), `content/falador/falador_node_plugin.rs`, docs/the-knights-sword
 diary reward and replacement (`AchievementDiary.flagRewarded`, `grantReplacement`);
 Ernest the Chicken's FishfoodPlugin message of a pair no `FishFoodUses` names (`sendMessage(null)`),
 `world/live/draynor_manor.rs`, docs/ernest-the-chicken.md;
+the original's own open-chatbox ends kept as they are: Professor Oddenstein's house option at Ernest the
+Chicken's stage 10 (dialogue stage 20, no case) and the squire's quest start (dialogue stage 999 after the
+stage becomes 10, no case), docs/ernest-the-chicken.md, docs/the-knights-sword.md;
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the

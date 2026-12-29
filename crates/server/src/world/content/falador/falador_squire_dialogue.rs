@@ -125,7 +125,12 @@ impl<H: content::Host> PluginBody<H> for FaladorSquireDialogue {
     fn open(&self, host: &mut H, this: &Plugin<H>, args: &[d::Arg<H>]) -> Result<bool> {
         content::java_plugin::npc_arg(this, args)?;
         // `quest = getQuest(...)`: a null quest fails only at a read.
-        quest(host, this, QuestCall::Get)?;
+        content::lumbridge::rune_mysteries::Host::rune_quest(
+            host,
+            &me(this)?,
+            THE_KNIGHTS_SWORD,
+            QuestCall::Get,
+        )?;
         let talk = ["Chat", "Talk about the Falador Achievement Diary"];
         content::java_plugin::options(host, this, "What do you want to do?", &talk)?;
         this.set_stage(-1);

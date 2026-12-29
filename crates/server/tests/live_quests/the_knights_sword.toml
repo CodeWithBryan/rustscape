@@ -274,7 +274,7 @@ chatbox = 243
 [[step]]
 press = "next"
 expect = "I'll go and ask if his"
-chatbox = 64
+chatbox = 65
 
 [[step]]
 press = "end"
@@ -357,7 +357,7 @@ chatbox = 65
 [[step]]
 press = "next"
 expect = "You give the portrait to Thurgo."
-chatbox = 210
+chatbox = 211
 
 [[step]]
 press = "next"
@@ -425,7 +425,7 @@ chatbox = 64
 [[step]]
 press = "next"
 expect = "You give the blurite ore and"
-chatbox = 211
+chatbox = 212
 
 [[step]]
 press = "next"

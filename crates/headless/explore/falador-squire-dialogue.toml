@@ -3,11 +3,10 @@
 # Imcando dwarves (10), Thurgo found (30), the portrait asked for (40), the portrait sought (50), the sword sought
 # (60) and the thanks (100); "Talk about the Falador Achievement Diary" its questions (the rewards are refused
 # live: diary rewards are not ported).
-[[target]]
-npc = 606
-at = [2975, 3343, 0]
-label = "not started"
-reach = ["Hello. I am the squire", "Well now, if I knew", "No, sorry, I'm loyal to", "Oh man... I'm in such", "Thank you very much! As", "What is the Achievement Diary?"]
+# Not started is not a target: the start ("Ok, I'll give it a go.") sets stage 10 and the dialogue's stage 999,
+# which the quest-stage-10 branch has no case for (FaladorSquireDialogue.java), so the chatbox stays open with
+# nothing to continue: the original's own dead end, which the explorer reports as a hang
+# (docs/the-knights-sword.md). The start is walked by live_quests/the_knights_sword.toml.
 
 [[target]]
 npc = 606

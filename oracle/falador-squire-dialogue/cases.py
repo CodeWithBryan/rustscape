@@ -47,6 +47,7 @@ def case(name, actions, sweep=None, stage=0, registered=True, **world):
     out.setdefault('stackable', [995])
     out['questClasses'] = [QUEST] if registered else []
     out['questStages'] = {str(INDEX): stage}
+    out.setdefault('questRandom', [0])  # Quest.finish's jingle draw (unseeded in the oracle)
     return out, sweep
 
 

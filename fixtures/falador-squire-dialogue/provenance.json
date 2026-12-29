@@ -158,7 +158,7 @@
     },
     "recordedCalls": 1037572
   },
-  "fixtureSha256": "708d63ffd96118e698c662ad5c47b5975279436bafbdbdfc0d394389d8c130de",
+  "fixtureSha256": "b325bd6d80e29c58b879d53995197ea724661b1a725ee014094ffb48c67e549d",
   "format": 1,
   "kotlinCompiler": "1.8.20",
   "locale": "en-US",
@@ -202,7 +202,7 @@
     "oracle/dialogue-dsl/Standins.java": "ae9d74dfd31172c6db2d7412e3358a52816ac0c0b7035dc0453006631a60eb1a",
     "oracle/dialogue-dsl/cases.py": "3fe648c1f6993d94ee8285f00ea63ca1291c7965703e686d3f12978abf53a76a",
     "oracle/dialogue-dsl/generate.py": "9537d6488f6aecd8516d5373d2faeda27a800b58e6fd83b5e5042305d78bd820",
-    "oracle/falador-squire-dialogue/cases.py": "6c73e4c81bfba2fe656812ca8d7cadf3b7a19dc4f89ac48c25d9b853a337b3a8",
+    "oracle/falador-squire-dialogue/cases.py": "6954b67fb7db0f45ac53452d3a14f2ec50dc8e6538b78ae74bb23460e6bfd552",
     "oracle/falador-squire-dialogue/generate.py": "63d4ea488131b35e5566779ae9994cd8f9bfce88508578ca4411229de152179f",
     "oracle/login/generate.py": "1e226a8f88e26b363136b88d8b184c4afb0dc61cedce265da260efd94cd14613",
     "oracle/login/kotlin.lock.json": "f0db4475afc9a8b72c2b4a3609bc0fe04d6b00a0c43618304e5472d0e07c4700",

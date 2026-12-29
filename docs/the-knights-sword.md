@@ -82,3 +82,9 @@ The ore, the bars and the pie are in the save. The travel is `::tele`.
 ## Dialogue explorer
 
 `crates/headless/explore/falador-squire-dialogue.toml` and `thuro-dialogue.toml`.
+
+## Original dead end kept
+
+The squire's start ("Ok, I'll give it a go.") sets the quest's stage 10 and the dialogue's stage 999 in one step,
+and the stage-10 branch has no case 999: the chatbox stays open after "Thank you very much! As I say..." with
+nothing to continue, as in the original. The live scenario closes it; the explorer has no not-started target.

@@ -98,3 +98,10 @@ between floors is `::tele`.
 
 `crates/headless/explore/veronica-dialogue.toml` (Veronica at 0, 10, 20, 100) and
 `professor-oddenstein-dialogue.toml`.
+
+## Original dead end kept
+
+At Ernest the Chicken's stage 10 Professor Oddenstein's menu offers the machine and the house as well as Ernest.
+The house sets the dialogue's stage 20, which the class's stage-10 branch has no case for, so the chatbox stays
+open with nothing to continue (the machine runs into Ernest's story from its line 11). The port keeps both as the
+original has them; the explorer has no stage-10 target for that reason and the live scenario takes Ernest.
