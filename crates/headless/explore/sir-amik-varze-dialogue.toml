@@ -2,12 +2,13 @@
 # Black Knights' Fortress's stage (quest index 14) and the quest points: under 12 he is only looked around at;
 # with Merlin's Crystal (87), Goblin Diplomacy (20) and The Grand Tree (71) done (16 points) the mission is
 # offered; the progress lines at 10 and 20 and the reward at 30. Stage 100 is refused live by name
-# (SirAmikVarzeDialogueFile is Recruitment Drive's).
+# (SirAmikVarzeDialogueFile is Recruitment Drive's). "Ok. Please don't break anything." (its stage 3) is never reached in the original:
+# no branch sets that stage.
 [[target]]
 npc = 608
 at = [2963, 3337, 2]
 label = "under 12 points"
-reach = ["I am the leader of", "I don't I'm just looking", "Ok. Please don't break anything."]
+reach = ["I am the leader of", "I don't I'm just looking"]
 
 [[target]]
 npc = 608
