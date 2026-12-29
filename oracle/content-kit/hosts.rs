@@ -1498,7 +1498,6 @@ mod quest_kit {
             let bank = super::Container::Bank;
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
         }
-        /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
         /// The overlay Player's `getLocation()` (recorded "location").
         fn location(&mut self, _: Player) -> Result<[i32; 3]> {
             let node = self.node();
@@ -1506,6 +1505,7 @@ mod quest_kit {
             let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
             Ok([l.0, l.1, l.2])
         }
+        /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
         fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let node = self.node();
             content::Services::api_in_equipment(self.m, &node, id, amount).map_err(lift)
@@ -3084,5 +3084,23 @@ impl content::lighthouse::jossik_dialogue::Host for Model {
         Ok(rs09_server::world::dialogue_dsl::text(&format!(
             "Item {id}"
         )))
+    }
+}
+
+/// GolrieDialogueFile's two `afterClose` scripts: the overlay's `queueScript` (recorded, never run: the player's
+/// oid, the delay, the strength's name and persist).
+impl content::kandarin::golrie_dialogue::Host for Model {
+    fn golrie_queue_script(
+        &mut self,
+        _: &NodeHandle,
+        script: content::kandarin::golrie_dialogue::GolrieScript,
+    ) -> Result<()> {
+        let args = vec![
+            json!(0),
+            json!(script.delay()),
+            json!("NORMAL"),
+            json!(false),
+        ];
+        self.emit("queueScript", args)
     }
 }

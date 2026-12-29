@@ -1,0 +1,30 @@
+//! Dialogue files that a listener opens with `openDialogue(player, File(...), npc)` or
+//! `DialogueLabeller.open(player, File(...), npc)` where the listener itself is a live-only binding (no corpus
+//! registers it): their constructors by class name, for the listener kit's `openFile` action
+//! (oracle/content-kit/listener-ops/openFile.java), which builds the original by reflection and opens it. Each
+//! file's port keeps its own corpus (docs/content-porting.md, "The listener kit").
+use super::Host;
+use crate::world::dialogue_dsl::{File, labeller};
+
+/// The corpora of these files (`oracle/<topic>`, `fixtures/<topic>`), replayed by
+/// `suite::content_listeners::dialogue_files` and checked by `cargo xtask <topic>-oracle --check`.
+pub const CORPORA: &[&str] = &["hudon-dialogue-file"];
+
+/// A file's constructor arguments: each a String or null (no port takes another kind yet).
+pub type Args<'a> = &'a [Option<String>];
+
+/// The file of this simple or full class name built from `args`, and whether it is a DialogueLabeller (opened
+/// through `DialogueLabeller.open`); `None` for a class no port lists.
+pub fn file<H: Host>(class: &str, args: Args<'_>) -> Option<(File<H>, bool)> {
+    use super::kandarin::{golrie_dialogue::GolrieDialogueFile, hudon_dialogue_file};
+    Some(match class {
+        hudon_dialogue_file::CLASS => {
+            (labeller::file(hudon_dialogue_file::HudonDialogueFile), true)
+        }
+        "content.region.kandarin.quest.waterfall.GolrieDialogueFile" => {
+            let start = args.first().cloned().flatten();
+            (labeller::file(GolrieDialogueFile { start }), true)
+        }
+        _ => return None,
+    })
+}
