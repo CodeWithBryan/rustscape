@@ -14,4 +14,3 @@ pub mod fortress_guard_dialogue;
 pub mod mining_guild_dwarf;
 pub mod sir_amik_varze_dialogue;
 pub mod the_knights_sword;
-pub mod thuro_dialogue;

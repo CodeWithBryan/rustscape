@@ -10,7 +10,7 @@ The reward is 1 quest point and 12,725 Smithing experience. Each part is checked
 | `TheKnightsSword` (`content/region/asgarnia/falador/quest/TheKnightsSword.java`) | `world/content/falador/the_knights_sword.rs` | `quests` (docs/quests.md) |
 | `FaladorSquireDialogue` (606, `content/region/asgarnia/falador/dialogue/FaladorSquireDialogue.java`) | `world/content/falador/falador_squire_dialogue.rs` | `falador-squire-dialogue` |
 | `FaladorNodePlugin` (`content/region/asgarnia/falador/handlers/FaladorNodePlugin.java`) | `world/content/falador/falador_node_plugin.rs` | `falador-squire-dialogue` |
-| `ThuroDialogue` (604, `content/region/asgarnia/dialogue/ThuroDialogue.java`) | `world/content/falador/thuro_dialogue.rs` | `thuro-dialogue` |
+| `ThuroDialogue` (604, `content/region/asgarnia/dialogue/ThuroDialogue.java`) | `world/content/asgarnia/thuro_dialogue.rs` | `thuro-dialogue` |
 | `ReldoDialogue` (2660, its Knight's Sword branch) | `world/content/varrock/reldo_dialogue.rs` (already ported, docs/lost-tribe.md) | `reldo-dialogue` |
 
 SmeltingPulse's and FurnaceOptionPlugin's blurite checks (`isComplete(THE_KNIGHTS_SWORD)`) are `world::smelting`'s,
@@ -36,7 +36,7 @@ already ported (docs/smelting.md): they read the quest through the framework, so
 
 - Regenerate with `oracle/falador-squire-dialogue/generate.py` and `oracle/thuro-dialogue/generate.py`
   (`--java-home <JDK 11>`), check with `python tools/run_oracles.py --check-inputs`, replay with `cargo test -p
-  rs09-server --test all -- suite::quests:: suite::content_dialogues::falador::`. Preserve the
+  rs09-server --test all -- suite::quests:: suite::content_dialogues::falador:: suite::content_dialogues::asgarnia::thuro_dialogue`. Preserve the
   `falador-squire-dialogue` (5,254) and `thuro-dialogue` (4,811) cases.
 - The live binding runs live_world's `the_knights_sword` quest scenario (`RS09_LIVE_SCENARIOS=the_knights_sword`)
   and the explorer's targets (`RS09_EXPLORE=falador-squire-dialogue,thuro-dialogue`).
@@ -66,7 +66,7 @@ already ported (docs/smelting.md): they read the quest through the framework, so
 ## The corpora
 
 - `quests` (docs/quests.md): the class's journal at every stage, the finish, the scan.
-- `falador-squire-dialogue` and `thuro-dialogue` (`suite::content_dialogues::falador::`): the classes compiled
+- `falador-squire-dialogue` and `thuro-dialogue` (`suite::content_dialogues::falador::falador_squire_dialogue`, `suite::content_dialogues::asgarnia::thuro_dialogue`): the classes compiled
   unchanged over the dialogue content kit with the overlay above; the provenance files list the covered branches,
   with failure sweeps. The crevice at Agility 42 or more is not replayed.
 - What the corpora do not establish: the walks, the scenery and the interpreter in a world. The scenario covers

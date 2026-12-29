@@ -9,7 +9,9 @@
 //! compiles the class with TheKnightsSword under the quest kit's overlay;
 //! docs/the-knights-sword.md has the scope. Quest calls are Rune Mysteries'
 //! shared service; the skill reads are the tutors'.
-use super::the_knights_sword::{BLURITE_SWORD, PORTRAIT, THE_KNIGHTS_SWORD};
+use crate::world::content::falador::the_knights_sword::{
+    BLURITE_SWORD, PORTRAIT, THE_KNIGHTS_SWORD,
+};
 use crate::world::{
     content::{
         self, Attr, Container,
