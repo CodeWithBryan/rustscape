@@ -976,6 +976,7 @@ mod quest_kit {
         rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
     const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
+    const CLOCK_TOWER: &str = rs09_server::world::content::ardougne::clock_tower::CLASS;
     const MONKS_FRIEND: &str = rs09_server::world::content::ardougne::monks_friend::CLASS;
     const WATERFALL_QUEST: &str = rs09_server::world::content::kandarin::waterfall_quest::CLASS;
     const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
@@ -1070,6 +1071,7 @@ mod quest_kit {
                     ),
                     Some(WATERFALL_QUEST) => Arc::new(rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest::default()),
                     Some(MONKS_FRIEND) => Arc::new(rs09_server::world::content::ardougne::monks_friend::MonksFriend::default()),
+                    Some(CLOCK_TOWER) => Arc::new(rs09_server::world::content::ardougne::clock_tower::ClockTower::default()),
                     Some(WITCHS_POTION) => Arc::new(
                         rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
                     ),

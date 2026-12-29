@@ -9,6 +9,7 @@ pub mod bravek_dialogue;
 pub mod brother_cedric_dialogue;
 pub mod brother_omad_dialogue;
 pub mod clerk_dialogue;
+pub mod clock_tower;
 pub mod edmond_dialogue;
 pub mod jethick_dialogue;
 pub mod kidnapped_elena_dialogue;

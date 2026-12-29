@@ -77,6 +77,10 @@ def monks(when='before'):
     return dict(kind='monks', quest='MONKS_FRIEND', when=when)
 
 
+def clock(when='before'):
+    return dict(kind='clock', quest='CLOCK_TOWER', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -1036,9 +1040,44 @@ def monks_cases():
     yield case([monks(when='scan'), DORIC], [op('get_quest', quest=MQ), j(20)], [p(20)]), None
 
 
+def clock_cases():
+    # ClockTower (the unchanged class): the journal draws the player's own stage (getStage shadows the argument: 0;
+    # 1 to 10 with each cog's attribute, placed or not; 100 QUEST COMPLETE; others nothing); the finish (the title,
+    # the coins' model, two reward lines, 500 coins added or dropped) and its close; setStage, the tab, the config.
+    C = 38
+    CQ = 'CLOCK_TOWER'
+    j = lambda stage: op('draw_journal', quest=CQ, stage=stage)
+    cog = lambda c: '/save:quest:clocktower-%scogplaced' % c
+
+    def p(stage, **kw):
+        return player(stages=[(C, stage)], **kw)
+    for stage in [0, 1, 2, 4, 5, 10, 11, 99, 100, -1]:
+        yield case([clock(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 1, 100) else None
+    yield case([clock(), DORIC], [j(0)], [p(3)]), None
+    for placed in [['blue'], ['black', 'red'], ['white'], ['blue', 'black', 'white', 'red']]:
+        yield case([clock(), DORIC], [j(len(placed) + 1)],
+                   [p(len(placed) + 1, attributes={cog(c): True for c in placed})]), 0 if len(placed) == 2 else None
+    yield case([clock(), DORIC], [j(2)], [p(2, attributes={cog('blue'): False})]), None
+    finish = [op('finish', quest=CQ), op('close_reward'), j(100)]
+    yield case([clock(), DORIC], finish, [p(5, points=4)]), 0
+    yield case([clock(), DORIC], finish, [p(5, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([clock(), DORIC], finish, [p(5, inventory={995: 100})]), None
+    yield case([clock(), DORIC], [op('finish', quest=CQ), op('finish', quest=CQ)], [p(5)]), None
+    for stage in [0, 1, 5, 100]:
+        yield case([clock(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 5 else None
+    for stage in [1, 2, 5, 100]:
+        yield case([clock(), DORIC], [op('set_stage', quest=CQ, stage=stage), op('api_stage', quest=CQ)],
+                   [p(1 if stage > 1 else 0)]), 0 if stage == 2 else None
+    yield case([clock(), DORIC], [op('start', quest=CQ), j(1), op('get_config', quest=CQ, stage=0),
+                                  op('get_config', quest=CQ, stage=1), op('get_config', quest=CQ, stage=100),
+                                  op('to_string', quest=CQ)]), 0
+    yield case([clock(), DORIC], [op('api_start', quest=CQ), op('api_finish', quest=CQ)], [p(0)]), None
+    yield case([clock(when='scan'), DORIC], [op('get_quest', quest=CQ), j(2)], [p(2)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, waterfall_cases,
-                  monks_cases]:
+                  monks_cases, clock_cases]:
         yield from group()

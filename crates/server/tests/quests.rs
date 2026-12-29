@@ -6,6 +6,7 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
+use rs09_server::world::content::ardougne::clock_tower::ClockTower;
 use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
@@ -607,6 +608,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "monks" {
         return Arc::new(MonksFriend::default());
     }
+    if spec["kind"] == "clock" {
+        return Arc::new(ClockTower::default());
+    }
     if spec["kind"] == "witch" {
         return Arc::new(WitchsPotion::default());
     }
@@ -894,7 +898,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 57154);
+    assert_eq!(provenance["caseCount"], 58506);
 }
 
 #[test]
