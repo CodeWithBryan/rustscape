@@ -33,6 +33,7 @@ use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
+use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
@@ -58,7 +59,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 21] = [
+pub const PORTED: [(&str, MakeQuest); 22] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -89,6 +90,9 @@ pub const PORTED: [(&str, MakeQuest); 21] = [
     }),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
+    (waterfall_quest::CLASS, || {
+        Arc::new(WaterfallQuest::default())
+    }),
     (dorics_quest::CLASS, || Arc::new(DoricsQuest::default())),
     (vampire_slayer::CLASS, || Arc::new(VampireSlayer::default())),
     (pirates_treasure::CLASS, || {
@@ -821,6 +825,17 @@ impl quests::Host for QuestHost<'_> {
     /// inventory (the bank or the ground) is refused by name: the quest
     /// host holds neither the bank's item definitions nor the ground item
     /// manager.
+    /// `player.getLocation()`: the player's node location.
+    fn location(&mut self, player: Player) -> Result<[i32; 3]> {
+        let p = self.p(player)?;
+        let at = self
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(binding)?
+            .ok_or_else(|| Error::Binding("the player has no location".into()))?;
+        Ok(at.coordinates())
+    }
     fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32> {
         let p = self.p(player)?;
         self.inner

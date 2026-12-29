@@ -5,3 +5,4 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 pub mod barcrawl;
+pub mod waterfall_quest;

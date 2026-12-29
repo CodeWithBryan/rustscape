@@ -976,6 +976,7 @@ mod quest_kit {
         rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
     const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
+    const WATERFALL_QUEST: &str = rs09_server::world::content::kandarin::waterfall_quest::CLASS;
     const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
     const VAMPIRE_SLAYER: &str = rs09_server::world::content::draynor::vampire_slayer::CLASS;
     const THE_DIG_SITE: &str = rs09_server::world::content::digsite::the_dig_site::CLASS;
@@ -1066,6 +1067,7 @@ mod quest_kit {
                     Some(SHEEP_SHEARER) => Arc::new(
                         rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
                     ),
+                    Some(WATERFALL_QUEST) => Arc::new(rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest::default()),
                     Some(WITCHS_POTION) => Arc::new(
                         rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
                     ),
@@ -1497,6 +1499,13 @@ mod quest_kit {
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
         }
         /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
+        /// The overlay Player's `getLocation()` (recorded "location").
+        fn location(&mut self, _: Player) -> Result<[i32; 3]> {
+            let node = self.node();
+            let at = dsl::Host::location(self.m, &node).map_err(lift)?;
+            let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
+            Ok([l.0, l.1, l.2])
+        }
         fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let node = self.node();
             content::Services::api_in_equipment(self.m, &node, id, amount).map_err(lift)

@@ -13,6 +13,7 @@ use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
+use rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -374,6 +375,10 @@ impl Host for World {
     fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["add_item_or_bank", id, amount]))
     }
+    /// The quests oracle's Player.getLocation adapter ("location").
+    fn location(&mut self, _: Player) -> Result<[i32; 3]> {
+        druidic_ritual::ScriptHost::location(self)
+    }
     fn api_get_varbit(&mut self, _: Player, id: i32) -> Result<i32> {
         self.emit(json!(["get_varbit", id]))?;
         Ok(self.acting()["varbits"].get(id.to_string()).map_or(0, int))
@@ -594,6 +599,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "sheep" {
         return Arc::new(SheepShearer::default());
+    }
+    if spec["kind"] == "waterfall" {
+        return Arc::new(WaterfallQuest::default());
     }
     if spec["kind"] == "witch" {
         return Arc::new(WitchsPotion::default());
@@ -882,7 +890,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 54046);
+    assert_eq!(provenance["caseCount"], 56143);
 }
 
 #[test]

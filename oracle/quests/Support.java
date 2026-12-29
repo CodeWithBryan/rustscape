@@ -20,6 +20,7 @@ import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
 import content.region.fremennik.lighthouse.quest.horror.HorrorFromTheDeep;
 import content.region.misthalin.lumbridge.quest.sheepshearer.SheepShearer;
 import content.region.asgarnia.rimmington.quest.witchpotion.WitchsPotion;
+import content.region.kandarin.quest.waterfall.WaterfallQuest;
 import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.portsarim.quest.piratestreasure.PiratesTreasure;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
@@ -179,6 +180,7 @@ public class Support {
         if ("horror".equals(kind)) return new HorrorFromTheDeep();
         if ("sheep".equals(kind)) return new SheepShearer();
         if ("witch".equals(kind)) return new WitchsPotion();
+        if ("waterfall".equals(kind)) return new WaterfallQuest();
         if ("doric".equals(kind)) return new DoricsQuest();
         if ("vampire".equals(kind)) return new VampireSlayer();
         if ("pirate".equals(kind)) return new PiratesTreasure();

@@ -69,6 +69,10 @@ def horror(when='before'):
     return dict(kind='horror', quest='HORROR_FROM_THE_DEEP', when=when)
 
 
+def waterfall(when='before'):
+    return dict(kind='waterfall', quest='WATERFALL_QUEST', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -949,8 +953,56 @@ def digsite_cases():
                [player(stages=[(D, 4)])]), None
 
 
+def waterfall_cases():
+    # WaterfallQuest (the unchanged class): the journal reads the repository's stage (not the argument), the start
+    # (ContentAPI getQuestStage), the pebble held, the amulet held or worn and the two chambers (one getLocation per
+    # coordinate read, short-circuited), then draws: not started; 10, 20, 30 with each mix of pebble, amulet and
+    # chamber; 100. The finish (title, diamond model, six reward lines, Strength and Attack experience, the three
+    # stacks added or dropped) and its close; setStage's updateVarps (varp 65 at the stage over ten) through set_stage,
+    # setQuestStage and the tab's synchronisation; the config.
+    W = 65
+    WQ = 'WATERFALL_QUEST'
+    j = lambda stage: op('draw_journal', quest=WQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(W, stage)], **kw)
+    yield case([waterfall(), DORIC], [j(0)], [p(0)]), 0
+    yield case([waterfall(), DORIC], [j(10)], [p(0)]), None
+    for stage in [10, 20, 30, 100]:
+        yield case([waterfall(), DORIC], [j(stage)], [p(stage)]), 0
+    for stage in [5, 15, 25, 31, 99, 101, -1]:
+        yield case([waterfall(), DORIC], [j(0)], [p(stage)]), None
+    tomb, chamber = (2565, 9910, 0), (2604, 9905, 0)
+    for inv, eq, loc in [({294: 1}, None, None), ({295: 1}, None, None), (None, {295: 1}, None), (None, None, tomb),
+                         (None, None, chamber), ({294: 1, 295: 1}, None, chamber), (None, None, (2561, 9917, 0)),
+                         (None, None, (2570, 9901, 0)), (None, None, (2560, 9910, 0)), (None, None, (2599, 9916, 0)),
+                         (None, None, (2608, 9917, 0)), (None, None, (2609, 9905, 0)), ({294: 2}, None, None)]:
+        for stage in [20, 30]:
+            yield case([waterfall(), DORIC], [j(stage)], [p(stage, inventory=inv, equipment=eq, location=loc)]), \
+                0 if stage == 30 and loc == chamber and inv else None
+    yield case([waterfall(), DORIC], [j(100)], [p(100, inventory={294: 1, 295: 1}, location=chamber)]), None
+    finish = [op('finish', quest=WQ), op('close_reward'), j(100)]
+    for room, sweep in [(None, 0), (False, None)]:
+        yield case([waterfall(), DORIC], finish, [p(30, points=4, room=room)]), sweep
+    yield case([waterfall(), DORIC], [op('finish', quest=WQ), op('finish', quest=WQ)], [p(30)]), None
+    for stage in [0, 10, 20, 25, 30, 99, 100]:
+        yield case([waterfall(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage in (20, 100) else None
+    for stage in [10, 20, 30, 35, 100]:
+        yield case([waterfall(), DORIC], [op('set_stage', quest=WQ, stage=stage), op('api_stage', quest=WQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 20 else None
+        yield case([waterfall(), DORIC], [op('api_set_stage', quest=WQ, stage=stage)], [p(0)]), None
+    yield case([waterfall(), DORIC], [op('set_stage', quest=WQ, stage=10)], [p(30)]), None
+    yield case([waterfall(), DORIC], [op('start', quest=WQ), j(10), op('get_config', quest=WQ, stage=0),
+                                      op('get_config', quest=WQ, stage=10), op('get_config', quest=WQ, stage=100),
+                                      op('to_string', quest=WQ)]), 0
+    yield case([waterfall(), DORIC], [op('api_start', quest=WQ), op('api_finish', quest=WQ)], [p(0)]), None
+    yield case([waterfall(when='scan'), DORIC], [op('get_quest', quest=WQ), j(20)], [p(20)]), None
+    yield case([waterfall(), DORIC], [op('has_requirements', quest=WQ), op('is_started', quest=WQ), op('reset', quest=WQ)],
+               [p(20)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
+                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, waterfall_cases]:
         yield from group()
