@@ -108,8 +108,10 @@ press = "next"
 expect = "Thank you very much! As I"
 chatbox = 242
 
+# The original's own dead end: the dialogue's stage 999 has no case at quest stage 10, so a Continue does
+# nothing; the chatbox is closed (docs/the-knights-sword.md).
 [[step]]
-press = "end"
+close = true
 
 [[step]]
 stage = 10
