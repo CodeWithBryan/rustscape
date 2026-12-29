@@ -35,6 +35,7 @@ use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
+use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
 use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
@@ -61,7 +62,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 24] = [
+pub const PORTED: [(&str, MakeQuest); 25] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -92,6 +93,9 @@ pub const PORTED: [(&str, MakeQuest); 24] = [
     }),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
+    (tree_gnome_village::CLASS, || {
+        Arc::new(TreeGnomeVillage::default())
+    }),
     (clock_tower::CLASS, || Arc::new(ClockTower::default())),
     (monks_friend::CLASS, || Arc::new(MonksFriend::default())),
     (waterfall_quest::CLASS, || {

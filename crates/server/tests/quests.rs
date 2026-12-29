@@ -15,6 +15,7 @@ use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
+use rs09_server::world::content::kandarin::tree_gnome_village::TreeGnomeVillage;
 use rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
@@ -611,6 +612,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "clock" {
         return Arc::new(ClockTower::default());
     }
+    if spec["kind"] == "tree" {
+        return Arc::new(TreeGnomeVillage::default());
+    }
     if spec["kind"] == "witch" {
         return Arc::new(WitchsPotion::default());
     }
@@ -898,7 +902,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 58506);
+    assert_eq!(provenance["caseCount"], 60872);
 }
 
 #[test]

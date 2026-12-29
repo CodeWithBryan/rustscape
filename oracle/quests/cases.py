@@ -81,6 +81,10 @@ def clock(when='before'):
     return dict(kind='clock', quest='CLOCK_TOWER', when=when)
 
 
+def tree(when='before'):
+    return dict(kind='tree', quest='TREE_GNOME_VILLAGE', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -1075,9 +1079,43 @@ def clock_cases():
     yield case([clock(when='scan'), DORIC], [op('get_quest', quest=CQ), j(2)], [p(2)]), None
 
 
+def tree_cases():
+    # TreeGnomeVillage (the unchanged class): the journal by the argument's stage (0; 10; 20; 25; 30 with each
+    # tracker's attribute; 31; 40; 99; 100) and the orbs held; the finish (the amulet's model, three reward lines,
+    # Attack experience, the amulet added or dropped, the tab) and its close; setStage, the tab, the config.
+    T = 125
+    TQ = 'TREE_GNOME_VILLAGE'
+    j = lambda stage: op('draw_journal', quest=TQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(T, stage)], **kw)
+    for stage in [0, 10, 11, 20, 25, 30, 31, 32, 40, 41, 99, 100, -1]:
+        yield case([tree(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 25, 30, 100) else None
+    for found in [[1], [2, 3], [1, 2, 3]]:
+        yield case([tree(), DORIC], [j(30)],
+                   [p(30, attributes={'treegnome:tracker%d' % n: True for n in found})]), 0 if len(found) == 2 else None
+    yield case([tree(), DORIC], [j(31)], [p(31, inventory={587: 1})]), 0
+    yield case([tree(), DORIC], [j(40)], [p(40, inventory={588: 1})]), 0
+    yield case([tree(), DORIC], [j(10)], [p(10, inventory={587: 1, 588: 1})]), None
+    finish = [op('finish', quest=TQ), op('close_reward'), j(100)]
+    yield case([tree(), DORIC], finish, [p(99, points=4)]), 0
+    yield case([tree(), DORIC], finish, [p(99, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([tree(), DORIC], [op('finish', quest=TQ), op('finish', quest=TQ)], [p(99)]), None
+    for stage in [0, 10, 99, 100]:
+        yield case([tree(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 99 else None
+    for stage in [10, 30, 99, 100]:
+        yield case([tree(), DORIC], [op('set_stage', quest=TQ, stage=stage), op('api_stage', quest=TQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 30 else None
+    yield case([tree(), DORIC], [op('start', quest=TQ), j(10), op('get_config', quest=TQ, stage=0),
+                                 op('get_config', quest=TQ, stage=10), op('get_config', quest=TQ, stage=100),
+                                 op('to_string', quest=TQ)]), 0
+    yield case([tree(), DORIC], [op('api_start', quest=TQ), op('api_finish', quest=TQ)], [p(0)]), None
+    yield case([tree(when='scan'), DORIC], [op('get_quest', quest=TQ), j(30)], [p(30)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, waterfall_cases,
-                  monks_cases, clock_cases]:
+                  monks_cases, clock_cases, tree_cases]:
         yield from group()
