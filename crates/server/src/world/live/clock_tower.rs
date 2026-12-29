@@ -230,9 +230,11 @@ impl Live {
         match lambda {
             Lambda::Lever => {
                 let lever = scenery_of(node)?;
-                let (id, at) = {
+                // The rotation read before each replace: a guard held across
+                // `ct_replace` would block its write to the lever.
+                let (id, at, rotation) = {
                     let o = lever.read();
-                    (o.id, o.location.coordinates())
+                    (o.id, o.location.coordinates(), o.rotation)
                 };
                 // This one opens the first and only gate.
                 if at == [2591, 9661, 0] {
@@ -242,27 +244,26 @@ impl Live {
                         self.ct_face(p, [2591, 9660, 0])?;
                         self.ct_animate(p, UP_ANIMATION)?;
                         self.ct_replace(&gate, GATE_37, 3, Some([to[0] + 1, to[1], to[2]]))?;
-                        self.ct_replace(&lever, LEVER_34, lever.read().rotation, None)?;
+                        self.ct_replace(&lever, LEVER_34, rotation, None)?;
                     } else if id == LEVER_34 {
                         let gate = self.ct_scenery([2596, 9657, 0])?.ok_or(Error::Null)?;
                         let to = gate.read().location.coordinates();
                         self.ct_face(p, [2591, 9660, 0])?;
                         self.ct_animate(p, DOWN_ANIMATION)?;
                         self.ct_replace(&gate, GATE_37, 6, Some([to[0] - 1, to[1], to[2]]))?;
-                        self.ct_replace(&lever, LEVER_33, lever.read().rotation, None)?;
+                        self.ct_replace(&lever, LEVER_33, rotation, None)?;
                     }
                 }
                 if at == [2593, 9661, 0] {
                     // This one does nothing: the second gate is fixed.
-                    let id = lever.read().id;
                     if id == LEVER_34 {
                         self.ct_face(p, [2593, 9660, 0])?;
                         self.ct_animate(p, DOWN_ANIMATION)?;
-                        self.ct_replace(&lever, LEVER_33, lever.read().rotation, None)?;
+                        self.ct_replace(&lever, LEVER_33, rotation, None)?;
                     } else if id == LEVER_33 {
                         self.ct_face(p, [2593, 9660, 0])?;
                         self.ct_animate(p, UP_ANIMATION)?;
-                        self.ct_replace(&lever, LEVER_34, lever.read().rotation, None)?;
+                        self.ct_replace(&lever, LEVER_34, rotation, None)?;
                     }
                 }
                 Ok(true)
