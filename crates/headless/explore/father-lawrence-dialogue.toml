@@ -1,0 +1,28 @@
+# Father Lawrence (FatherLawrenceDialogue, 640) in Varrock's church (docs/romeo-juliet.md), by Romeo & Juliet's
+# stage (quest index 26): the song before 30, the plan at 30, the Apothecary asked after at 50, the greeting at 100.
+[[target]]
+npc = 640
+at = [3253, 3486, 0]
+label = "father lawrence, not started"
+reach = ["Oh to be a father", "I sing and I drink", "Top of the morning to"]
+
+[[target]]
+npc = 640
+at = [3253, 3486, 0]
+label = "father lawrence, stage 30"
+quests = [[26, 30]]
+reach = ["Can't you see that I'm", "Apart from the strong overtones"]
+
+[[target]]
+npc = 640
+at = [3253, 3486, 0]
+label = "father lawrence, stage 50"
+quests = [[26, 50]]
+reach = ["Did you find the Apothecary?", "I heard some kids saying"]
+
+[[target]]
+npc = 640
+at = [3253, 3486, 0]
+label = "father lawrence, completed"
+quests = [[26, 100]]
+reach = ["Hi again!"]

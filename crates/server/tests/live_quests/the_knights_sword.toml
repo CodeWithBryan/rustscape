@@ -1,0 +1,490 @@
+# The Knight's Sword (docs/the-knights-sword.md) in the live world, every stage with real actions: the squire in
+# Falador Castle's courtyard asks for a new sword (FaladorSquireDialogue: stage 10); Reldo in Varrock Palace's
+# library names the Imcando dwarves (ReldoDialogue: 20); Thurgo south of Port Sarim takes the redberry pie
+# (ThuroDialogue: 30) and asks for a picture (40); the squire names Sir Vyvin's portrait (50), found in his cupboard
+# upstairs (FaladorNodePlugin); Thurgo studies it (60) and makes the blurite sword of the ore and two iron bars;
+# the squire takes it and the quest is finished. The ore, the bars and the pie are in the save (mining, smelting
+# and baking are their skills', not the quest's). The travel is ::tele.
+quest = "THE_KNIGHTS_SWORD"
+npc = 606
+at = [2975, 3343, 0]
+character = "knightsword"
+inventory = [[0, 2325, 1], [1, 668, 1], [2, 2351, 1], [3, 2351, 1]]
+items = 0
+
+[[step]]
+journal = ["I can start this quest by speaking to the ", "Squire"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Chat"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Chat"
+expect = "Hello. I am the squire to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "And how is life as a squire?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "And how is life as a squire?"
+expect = "And how is life as a"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, Sir Vyvin is a good"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Do you know where you lost it?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I can make a new sword if you like..."
+expect = "I can make a new sword"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thanks for the offer. I'd be"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The thing is, this sword is"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "a particularly skilled tribe of dwarven"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So would these dwarves make another one?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "So would these dwarves make another one?"
+expect = "So would these dwarves make"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm not a hundred percent sure"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I don't suppose you could try"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, I'll give it a go."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, I'll give it a go."
+expect = "Ok, I'll give it a"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you very much! As I"
+chatbox = 242
+
+# The original's own dead end: the dialogue's stage 999 has no case at quest stage 10, so a Continue does
+# nothing; the chatbox is closed (docs/the-knights-sword.md).
+[[step]]
+close = true
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["The Squire suggests I speak to"]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3209, 3494, 0]
+npc = 2660
+
+[[step]]
+press = "talk"
+expect = "Hello stranger."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Hello stranger."
+expect = "Hello stranger."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What do you know about Imcando dwarves?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "What do you know about Imcando dwarves?"
+expect = "What do you know about Imcando"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The Imcando dwarves, you say?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah yes... for many hundreds of"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Unfortunately, about a century ago, the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So are there any Imcando left"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I believe a few of them"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I believe I remember a couple"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "They tend not to tell people"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "redberry pie. They REALLY like redberry"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [3000, 3144, 0]
+npc = 604
+
+[[step]]
+press = "talk"
+expect = "Something else."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Something else."
+expect = "Would you like some redberry pie?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Would you like some redberry pie?"
+expect = "Would you like some redberry"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You see Thurgo's eyes light up."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "I'd never say no to a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You hand over the pie. Thurgo"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "By Guthix! THAT was good pie!"
+chatbox = 242
+
+[[step]]
+press = "end"
+holds = [[668, 1], [2351, 1], [2351, 1]]
+
+[[step]]
+stage = 30
+
+[[step]]
+press = "talk"
+expect = "Something else."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Something else."
+expect = "Can you make me a special"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, after bringing me my favorite"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I need you to make a"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "A Knight's sword eh? Well I'd"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "All the Faladian knights used to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'll go and ask if his"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+goto = [2975, 3343, 0]
+npc = 606
+
+[[step]]
+press = "talk"
+expect = "Chat"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Chat"
+expect = "So how are you doing getting"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have found an Imcando dwarf"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "A picture eh? Hmmm.... The only"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, I'll try to get that"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Please don't let him catch you!"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+[[step]]
+goto = [2984, 3335, 2]
+
+[[step]]
+scenery = [2271, 2984, 3336, 1]
+adds = 2272
+
+[[step]]
+scenery = [2272, 2984, 3336, 1]
+expect = "You find a small portrait in"
+chatbox = 210
+
+[[step]]
+press = "end"
+holds = [[668, 1], [2351, 1], [2351, 1], [666, 1]]
+
+[[step]]
+goto = [3000, 3144, 0]
+npc = 604
+
+[[step]]
+press = "talk"
+expect = "Something else."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Something else."
+expect = "I have found a picture of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You give the portrait to Thurgo."
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Ok. You'll need to get me"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll need two iron bars to"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "It is fairly rare sort of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But it is guarded by a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Most of the rocks in that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You'll need a little bit of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok. I'll go and find them"
+chatbox = 64
+
+[[step]]
+press = "end"
+holds = [[668, 1], [2351, 1], [2351, 1]]
+
+[[step]]
+stage = 60
+
+[[step]]
+press = "talk"
+expect = "Something else."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Something else."
+expect = "About that sword..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How are you doing finding those"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have them right here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the blurite ore and"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "Thank you very much!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Just remember to call in with"
+chatbox = 241
+
+[[step]]
+press = "end"
+holds = [[667, 1]]
+
+[[step]]
+goto = [2975, 3343, 0]
+npc = 606
+
+[[step]]
+press = "talk"
+expect = "Chat"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Chat"
+expect = "So how are you doing getting"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have retrieved your sword for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you, thank you, thank you!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You give the sword to the"
+chatbox = 210
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "12,725 Smithing XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

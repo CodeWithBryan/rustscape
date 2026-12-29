@@ -1,0 +1,42 @@
+# Sir Amik Varze (SirAmikVarzeDialogue, 608, docs/black-knights-fortress.md) in Falador Castle. The dialogue reads
+# Black Knights' Fortress's stage (quest index 14) and the quest points: under 12 he is only looked around at;
+# with Merlin's Crystal (87), Goblin Diplomacy (20) and The Grand Tree (71) done (16 points) the mission is
+# offered; the progress lines at 10 and 20 and the reward at 30. Stage 100 is refused live by name
+# (SirAmikVarzeDialogueFile is Recruitment Drive's). "Ok. Please don't break anything." (its stage 3) is never reached in the original:
+# no branch sets that stage.
+[[target]]
+npc = 608
+at = [2963, 3337, 2]
+label = "under 12 points"
+reach = ["I am the leader of", "I don't I'm just looking"]
+
+[[target]]
+npc = 608
+at = [2963, 3337, 2]
+label = "16 points, not started"
+quests = [[87, 100], [20, 100], [71, 100]]
+reach = ["I seek a quest.", "I go and cower in", "Subtlety isn't exactly our strong", "Ok, I'll do my best.", "No, I'm not ready to"]
+gains = [[9589, 1]]
+
+[[target]]
+npc = 608
+at = [2963, 3337, 2]
+label = "stage 10, no dossier"
+quests = [[87, 100], [20, 100], [71, 100], [14, 10]]
+reach = ["How's the mission going?", "Well keep at it! Falador's", "Here's the dossier on the"]
+gains = [[9589, 1]]
+
+[[target]]
+npc = 608
+at = [2963, 3337, 2]
+label = "stage 20"
+quests = [[87, 100], [20, 100], [71, 100], [14, 20]]
+reach = ["I have managed to find"]
+
+[[target]]
+npc = 608
+at = [2963, 3337, 2]
+label = "stage 30"
+quests = [[87, 100], [20, 100], [71, 100], [14, 30]]
+reach = ["I have ruined the Black", "Sir Amik hands you 2500"]
+gains = [[995, 2500]]

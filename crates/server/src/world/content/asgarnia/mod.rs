@@ -10,3 +10,4 @@ pub mod capeless_master_crafter_dialogue;
 pub mod crafting_guild_listeners;
 pub mod oracle_dialogue;
 pub mod tanner_dialogue;
+pub mod thuro_dialogue;

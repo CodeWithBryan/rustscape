@@ -1185,6 +1185,16 @@ and the hole's "Squeeze-through" (6905) has no handler, so the `lost_tribe`
 scenario teleports past it;
 Doric's Quest's `PDC` cutscene (DoricDialogue's eleventh rude reply: the Cutscene utility's `PDC` is not
 ported, `ported/doric_dialogue.rs`, docs/dorics-quest.md);
+Black Knights' Fortress's Sir Amik Varze at stage 100 past his opening (`SirAmikVarzeDialogueFile`, Recruitment
+Drive's: the dialogue closes), `content/falador/sir_amik_varze_dialogue.rs`, docs/black-knights-fortress.md;
+The Knight's Sword's FaladorNodePlugin crevice (30868) at Agility 42 or more (`ForceMovement`: the squeeze
+is not ported), `content/falador/falador_node_plugin.rs`, docs/the-knights-sword.md, and its squire's Falador
+diary reward and replacement (`AchievementDiary.flagRewarded`, `grantReplacement`);
+Ernest the Chicken's FishfoodPlugin message of a pair no `FishFoodUses` names (`sendMessage(null)`),
+`world/live/draynor_manor.rs`, docs/ernest-the-chicken.md;
+the original's own open-chatbox ends kept as they are: Professor Oddenstein's house option at Ernest the
+Chicken's stage 10 (dialogue stage 20, no case) and the squire's quest start (dialogue stage 999 after the
+stage becomes 10, no case), docs/ernest-the-chicken.md, docs/the-knights-sword.md;
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the

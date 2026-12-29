@@ -568,7 +568,7 @@ impl Quest for PriestInPeril {
         h.send_string(player, "Wolfbane dagger", 277, 10 + 2)?;
         h.send_string(player, "Route to Canifis", 277, 11 + 2)?;
         if !h.inventory_add_item(player, WOLFBANE, 1)? {
-            h.ground_create_here(player, WOLFBANE, 1)?;
+            h.ground_create_here(player, WOLFBANE, 1, false)?;
         }
         h.remove_attribute(player, KEY_ATTRIBUTE)?;
         h.remove_attribute(player, RUNE_ATTRIBUTE)?;

@@ -1084,6 +1084,18 @@ mod quest_kit {
                     Some(rs09_server::world::content::lumbridge::restless_ghost::CLASS) => {
                         Arc::new(rs09_server::world::content::lumbridge::restless_ghost::RestlessGhost::default())
                     }
+                    Some(rs09_server::world::content::draynor::ernest_the_chicken::CLASS) => {
+                        Arc::new(rs09_server::world::content::draynor::ernest_the_chicken::ErnestTheChicken::default())
+                    }
+                    Some(rs09_server::world::content::falador::black_knights_fortress::CLASS) => {
+                        Arc::new(rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFortress::default())
+                    }
+                    Some(rs09_server::world::content::falador::the_knights_sword::CLASS) => {
+                        Arc::new(rs09_server::world::content::falador::the_knights_sword::TheKnightsSword::default())
+                    }
+                    Some(rs09_server::world::content::varrock::romeo_juliet::CLASS) => {
+                        Arc::new(rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1484,8 +1496,16 @@ mod quest_kit {
         /// `GroundItemManager.create(new Item(id, amount),
         /// player.getLocation(), player)`: "newItem", "location", then
         /// "groundCreate".
-        fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
-            dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+        fn ground_create_here(
+            &mut self,
+            _: Player,
+            id: i32,
+            amount: i32,
+            constant: bool,
+        ) -> Result<()> {
+            if !constant {
+                dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
+            }
             let node = self.node();
             let at = dsl::Host::location(self.m, &node).map_err(lift)?;
             let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
@@ -3297,6 +3317,272 @@ impl content::portsarim::wydin_dialogue::Host for Model {
     }
 }
 
+/// Professor Oddenstein's machine: Ernest the Chicken's overlay NPC
+/// (faceLocation recorded "faceLocation", getLocation "npcLocation" answered
+/// from the case's "npcAt", setAttribute "npcSetAttribute"), its Projectile
+/// ("projectileCreate"), Player.lock() ("lockForever") and the quest kit's
+/// Pulser ("submitPulse", the pulse kept for the pulse action).
+impl content::draynor::professor_oddenstein_dialogue::Host for Model {
+    fn od_npc_face_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
+        self.emit("faceLocation", vec![json!(npc), json!(at)])
+    }
+    fn od_projectile_create(
+        &mut self,
+        npc: &usize,
+        victim: Option<&usize>,
+        values: [i32; 7],
+    ) -> Result<()> {
+        let mut args = vec![json!(npc), json!(victim)];
+        args.extend(values.iter().map(|v| json!(v)));
+        self.emit("projectileCreate", args)
+    }
+    fn od_npc_location(&mut self, npc: &usize) -> Result<[i32; 3]> {
+        self.emit("npcLocation", vec![json!(npc)])?;
+        let at = self.source.get("npcAt").and_then(|v| v.as_array()).cloned();
+        Ok(match at {
+            Some(a) => {
+                let n = |i: usize| a.get(i).and_then(J::as_i64).unwrap_or(0) as i32;
+                [n(0), n(1), n(2)]
+            }
+            None => [2906, 3537, 0],
+        })
+    }
+    fn od_npc_set_target(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("target"), json!("Player")],
+        )
+    }
+    fn od_lock_forever(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("lockForever", vec![json!(0)])
+    }
+    fn od_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        npc: &usize,
+        chicken: Option<usize>,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let (player, npc) = (player.clone(), *npc);
+        let counter = std::sync::Mutex::new(0);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut c = *counter.lock().unwrap();
+            let done = content::draynor::professor_oddenstein_dialogue::pulse(
+                m,
+                &player,
+                &npc,
+                chicken.as_ref(),
+                &mut c,
+            );
+            *counter.lock().unwrap() = c;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+}
+
+/// Draynor Manor's plugins (DraynorManorPlugin, ErnestTheChickenPlugin with
+/// LeverZone) over Ernest the Chicken's overlay: the climbs, agility walks,
+/// SceneryBuilder's replace/remove/add, Pathfinder, getSecondDoor (the
+/// case's "secondDoor"), manualHit, the player's LeverCacheExtension and
+/// the saved levers (the case's "draynorLevers", else all true), and the
+/// zone's configuration (kept for the zone action).
+impl content::draynor::draynor_manor_plugin::Host for Model {
+    fn dm_climb(&mut self, _: &NodeHandle, a: i32, to: [i32; 3]) -> Result<()> {
+        self.emit("climb", vec![json!(0), anim(Anim::new(a)), json!(to)])
+    }
+    fn dm_agility_walk(
+        &mut self,
+        _: &NodeHandle,
+        course: i32,
+        start: [i32; 3],
+        end: [i32; 3],
+        animation: Option<i32>,
+    ) -> Result<()> {
+        let args = vec![
+            json!(course),
+            json!(start),
+            json!(end),
+            json!(animation),
+            json!(0.0),
+            J::Null,
+        ];
+        self.emit("agilityWalk", args)
+    }
+    fn dm_player_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?
+            .ok_or(rs09_server::world::dialogue::Error::Null)?;
+        Ok([at.0, at.1, at.2])
+    }
+    fn dm_region_object(&mut self, at: [i32; 3]) -> Result<Option<content::SceneryRef>> {
+        self.emit("getObject", vec![json!(at)])?;
+        let objects = self.source["objects"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        Ok(objects.iter().find_map(|o| {
+            let n = |i: usize| o[i].as_i64().unwrap() as i32;
+            ([n(1), n(2), n(3)] == at).then(|| content::SceneryRef { id: n(0), at })
+        }))
+    }
+    fn dm_replace(
+        &mut self,
+        object: &content::SceneryRef,
+        with: content::draynor::draynor_manor_plugin::Replacement,
+        ticks: i32,
+    ) -> Result<()> {
+        let args = vec![
+            json!(object.id),
+            json!(object.at),
+            json!(with.id),
+            json!(with.rotation),
+            json!(with.at),
+            json!(with.charge),
+            json!(ticks),
+        ];
+        self.emit("sceneryReplaceFor", args)
+    }
+    fn dm_remove(&mut self, object: Option<&content::SceneryRef>) -> Result<()> {
+        self.emit(
+            "sceneryRemove",
+            vec![json!(object.map(|o| o.id)), json!(object.map(|o| o.at))],
+        )
+    }
+    fn dm_add(&mut self, id: i32, at: [i32; 3]) -> Result<()> {
+        self.emit("sceneryAdd", vec![json!(id), json!(at)])
+    }
+    fn dm_path_walk(&mut self, _: &NodeHandle, to: [i32; 3]) -> Result<()> {
+        self.emit("pathFind", vec![json!(0), json!(to)])?;
+        self.emit("pathWalk", vec![json!(0)])
+    }
+    fn dm_face_location(&mut self, _: &NodeHandle, at: [i32; 3]) -> Result<()> {
+        self.emit("faceLocation", vec![json!(0), json!(at)])
+    }
+    fn dm_second_door(
+        &mut self,
+        object: &content::SceneryRef,
+        _: &NodeHandle,
+    ) -> Result<Option<content::SceneryRef>> {
+        self.emit("secondDoor", vec![json!(object.id), json!(object.at)])?;
+        let Some(s) = self.source["secondDoor"].as_array() else {
+            return Ok(None);
+        };
+        let n = |i: usize| s[i].as_i64().unwrap() as i32;
+        Ok(Some(content::SceneryRef {
+            id: n(0),
+            at: [n(1), n(2), n(3)],
+        }))
+    }
+    fn dm_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::draynor::draynor_manor_plugin::ManorPulse,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let player = player.clone();
+        let state = std::sync::Mutex::new(pulse);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = *state.lock().unwrap();
+            let done = content::draynor::draynor_manor_plugin::pulse(m, &player, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn dm_manual_hit(&mut self, _: &NodeHandle, hit: i32) -> Result<()> {
+        self.emit(
+            "manualHit",
+            vec![json!(0), json!(0), json!(hit), json!("NORMAL")],
+        )
+    }
+    fn dm_lever_extension(&mut self, _: &NodeHandle) -> Result<Option<[bool; 6]>> {
+        self.emit("getExtension", vec![json!(0), json!("LeverCacheExtension")])?;
+        Ok(self
+            .kit
+            .get("dmLevers")
+            .map(|v| serde_json::from_value(v.clone()).unwrap()))
+    }
+    fn dm_add_lever_extension(&mut self, _: &NodeHandle, levers: [bool; 6]) -> Result<()> {
+        self.emit("addExtension", vec![json!(0), json!("LeverCacheExtension")])?;
+        self.kit.insert("dmLevers".into(), json!(levers));
+        Ok(())
+    }
+    fn dm_levers(&mut self, _: &NodeHandle) -> Result<[bool; 6]> {
+        Ok(self
+            .kit
+            .get("dmLevers")
+            .map_or([false; 6], |v| serde_json::from_value(v.clone()).unwrap()))
+    }
+    fn dm_store_levers(&mut self, _: &NodeHandle, levers: [bool; 6]) -> Result<()> {
+        self.kit.insert("dmLevers".into(), json!(levers));
+        Ok(())
+    }
+    fn dm_saved_levers(&mut self, _: &NodeHandle) -> Result<[bool; 6]> {
+        self.emit("draynorLevers", vec![json!(0)])?;
+        if let Some(v) = self.kit.get("draynorLevers") {
+            return Ok(serde_json::from_value(v.clone()).unwrap());
+        }
+        let mut levers = [true; 6];
+        if let Some(v) = self.source["draynorLevers"].as_array() {
+            for (l, b) in levers.iter_mut().zip(v) {
+                *l = b == &json!(true);
+            }
+        }
+        Ok(levers)
+    }
+    fn dm_store_saved_levers(&mut self, _: &NodeHandle, levers: [bool; 6]) -> Result<()> {
+        self.kit.insert("draynorLevers".into(), json!(levers));
+        Ok(())
+    }
+    fn dm_configure_lever_zone(&mut self) -> Result<()> {
+        use content::draynor::draynor_manor_plugin as dm;
+        self.emit("zoneConfigure", vec![json!(dm::LEVER_ZONE)])?;
+        self.kit.insert("zone".into(), json!(dm::LEVER_CLASS));
+        self.emit(
+            "registerRegion",
+            vec![json!(dm::LEVER_ZONE), json!(dm::LEVER_REGION)],
+        )
+    }
+}
+
+/// FishfoodPlugin's registrations (the overlay's UseWithHandler.addHandler,
+/// ITEM_TYPE 0, kept for the useItem action) and its pulse on the content
+/// kit's PulseManager ("pulseRun", kept for the pulse action).
+impl content::global::fishfood_plugin::Host for Model {
+    fn ff_add_handler(&mut self, with: i32) -> Result<()> {
+        use content::global::fishfood_plugin as ff;
+        self.emit("addHandler", vec![json!(with), json!(0), json!(ff::CLASS)])?;
+        let key = format!("useItemHandler:{with}");
+        let mut list = self.kit.get(&key).cloned().unwrap_or(json!([]));
+        list.as_array_mut()
+            .unwrap()
+            .push(json!([ff::CLASS, ff::usables()]));
+        self.kit.insert(key, list);
+        Ok(())
+    }
+    fn ff_pulse_run(
+        &mut self,
+        player: &NodeHandle,
+        used: i32,
+        with: i32,
+        product: Option<i32>,
+    ) -> Result<()> {
+        self.emit("pulseRun", vec![json!(0), json!(1)])?;
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::global::fishfood_plugin::pulse(m, &player, used, with, product)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn ff_message_null(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("dispatch", vec![json!(0)])?;
+        self.emit("dmessage", vec![json!(0), J::Null])
+    }
+}
+
 // content-scaffold: recording hosts
 
 /// The quest kit's RandomFunction (its nested Math), Container (isEmpty,
@@ -3342,6 +3628,89 @@ impl content::rellekka::peer_the_seer_dialogue::Host for Model {
     fn peer_ultimate_ironman(&mut self, _: &NodeHandle) -> Result<bool> {
         self.emit("ironman", vec![json!(0), json!("ULTIMATE")])?;
         Ok(self.source["bank"]["uim"] == json!(true))
+    }
+}
+
+/// Black Knights' Fortress's handlers (the quest's overlay: ClimbActionHandler's
+/// climbLadder, the Pulser, Player.lock/unlock, ContentAPI allInEquipment).
+impl content::falador::bk_fortress_plugin::Host for Model {
+    fn bk_climb_ladder(
+        &mut self,
+        _: &NodeHandle,
+        ladder: &content::SceneryRef,
+        option: &str,
+    ) -> Result<()> {
+        let args = vec![json!(0), json!(ladder.id), json!(ladder.at), json!(option)];
+        self.emit("climbLadder", args)
+    }
+    fn bk_all_in_equipment(&mut self, player: &NodeHandle, ids: &[i32]) -> Result<bool> {
+        for &id in ids {
+            if !content::Services::api_in_equipment(self, player, id, 1)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+    fn bk_node_item(&mut self, _: i32) -> Result<usize> {
+        self.last_item()
+            .ok_or(rs09_server::world::dialogue::Error::Null)
+    }
+    fn bk_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::falador::bk_fortress_plugin::BkPulse,
+    ) -> Result<()> {
+        let delay = match pulse {
+            content::falador::bk_fortress_plugin::BkPulse::Listen => 2,
+            _ => 1,
+        };
+        self.emit("submitPulse", vec![json!(delay)])?;
+        let player = player.clone();
+        let state = std::sync::Mutex::new(pulse);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = *state.lock().unwrap();
+            let done = content::falador::bk_fortress_plugin::pulse(m, &player, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn bk_lock(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("lockForever", vec![json!(0)])
+    }
+    fn bk_unlock(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("unlock", vec![json!(0)])
+    }
+    /// The overlay's UseWithHandler.addHandler (OBJECT_TYPE 2), kept for
+    /// the useWith action with both allowed cabbages.
+    fn bk_add_use_handler(&mut self) -> Result<()> {
+        use content::falador::bk_fortress_plugin::{CABBAGE, CABBAGE_CLASS, HOLE, MANOR_CABBAGE};
+        self.emit(
+            "addHandler",
+            vec![json!(HOLE), json!(2), json!(CABBAGE_CLASS)],
+        )?;
+        self.kit.insert(
+            format!("useHandler:{HOLE}"),
+            json!([CABBAGE_CLASS, [CABBAGE, MANOR_CABBAGE]]),
+        );
+        Ok(())
+    }
+}
+
+/// FortressGuardDialogue's local NPCs (the overlay's RegionManager) and the
+/// Black Knight's attack (the overlay's Properties).
+impl content::falador::fortress_guard_dialogue::Host for Model {
+    fn fg_local_npcs(&mut self, player: &NodeHandle) -> Result<Vec<usize>> {
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?
+            .ok_or(rs09_server::world::dialogue::Error::Null)?;
+        self.emit("localNpcs", vec![json!([at.0, at.1, at.2])])?;
+        Ok((0..self.npc_count()).collect())
+    }
+    fn fg_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = self.npc_ids()[*npc];
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
     }
 }
 

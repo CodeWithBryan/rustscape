@@ -569,6 +569,12 @@ impl Model {
             None => &self.items[r],
         }
     }
+    /// The handle of the item made last (an item option's node, made just
+    /// before the handler runs).
+    #[allow(dead_code)] // only the content tests call it
+    pub fn last_item(&self) -> Option<usize> {
+        self.items.len().checked_sub(1)
+    }
     /// How many NPCs the case has (its `npcs` and those built since):
     /// Harness.java's `npcs.size()`, for the content kit's `openArgs`.
     #[allow(dead_code)] // only the content tests call it

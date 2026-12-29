@@ -39,6 +39,12 @@ def pirate(when='before'):
     return dict(kind='pirate', quest='PIRATES_TREASURE', when=when)
 def ghost(when='before'):
     return dict(kind='ghost', quest='THE_RESTLESS_GHOST', when=when)
+def bkf(when='before'):
+    return dict(kind='bkf', quest='BLACK_KNIGHTS_FORTRESS', when=when)
+def sword(when='before'):
+    return dict(kind='sword', quest='THE_KNIGHTS_SWORD', when=when)
+def romeo(when='before'):
+    return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
 def ernest(when='before'):
     return dict(kind='ernest', quest='ERNEST_THE_CHICKEN', when=when)
 def gertrude(when='before'):
@@ -1003,8 +1009,74 @@ def ernest_cases():
     yield case([ernest(), PT], [op('has_requirements', quest=ET), op('is_started', quest=ET)], [player(stages=[(E, 20)])]), None
 
 
+def bkf_cases():
+    # BlackKnightsFortress (the unchanged class): newInstance defines BKCabbagePlugin, BKFortressPlugin and
+    # SirAmikVarzeDialogue (compile-only stand-ins, recorded by definePlugins); the journal by the argument stage (0
+    # with fewer or at least 12 quest points, 10, 20, 30, 100; any other only the base body); the finish (the two
+    # reward lines and the model).
+    B = 14
+    BK = 'BLACK_KNIGHTS_FORTRESS'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=BK, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (5, None), (-1, None)]:
+        yield case([bkf(), PT], [j(stage)], [player(stages=[(B, stage)])]), sweep
+    for points, sweep in [(11, None), (12, 0), (40, None)]:
+        yield case([bkf(), PT], [j(0)], [player(points=points)]), sweep
+    yield case([bkf(), PT], [j(30)], [player(stages=[(B, 10)])]), None
+    yield case([bkf(), PT], [op('finish', quest=BK), op('close_reward'), j(100)], [player(stages=[(B, 30)], points=12)]), 0
+    yield case([bkf(), PT], [op('finish', quest=BK), op('finish', quest=BK)], [player(stages=[(B, 30)])]), None
+    yield case([bkf(), PT], [op('start', quest=BK), j(10), op('set_stage', quest=BK, stage=20), j(20),
+                             op('get_config', quest=BK, stage=10), op('get_config', quest=BK, stage=100),
+                             op('to_string', quest=BK)]), 0
+    yield case([bkf(when='scan'), PT], [op('get_quest', quest=BK), j(10)]), 0
+    yield case([bkf(), PT], [op('has_requirements', quest=BK), op('is_started', quest=BK)], [player(stages=[(B, 20)])]), None
+
+def sword_cases():
+    # TheKnightsSword (the unchanged class): the journal by the argument stage (0, 10, 20, 30, 40, 50 with and without
+    # the portrait, 60 with the sword held, worn, banked or lost, 100; any other only the base body); the finish (the
+    # reward lines, the sword's model, the Smithing experience).
+    K = 22
+    KS = 'THE_KNIGHTS_SWORD'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=KS, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0), (100, 0), (5, None), (70, None)]:
+        yield case([sword(), PT], [j(stage)], [player(stages=[(K, stage)])]), sweep
+    yield case([sword(), PT], [j(50)], [player(stages=[(K, 50)], inventory={666: 1})]), 0
+    for kw, sweep in [({'inventory': {667: 1}}, 0), ({'equipment': {667: 1}}, None), ({'bank': {667: 1}}, None)]:
+        yield case([sword(), PT], [j(60)], [player(stages=[(K, 60)], **kw)]), sweep
+    yield case([sword(), PT], [op('finish', quest=KS), op('close_reward'), j(100)], [player(stages=[(K, 60)], points=3)]), 0
+    yield case([sword(), PT], [op('finish', quest=KS), op('finish', quest=KS)], [player(stages=[(K, 60)])]), None
+    yield case([sword(), PT], [op('start', quest=KS), j(10), op('set_stage', quest=KS, stage=20), j(20),
+                               op('get_config', quest=KS, stage=10), op('get_config', quest=KS, stage=100),
+                               op('to_string', quest=KS)]), 0
+    yield case([sword(when='scan'), PT], [op('get_quest', quest=KS), j(10)]), None
+    yield case([sword(), PT], [op('has_requirements', quest=KS), op('is_started', quest=KS)], [player(stages=[(K, 20)])]), None
+
+def romeo_cases():
+    # RomeoJuliet (the unchanged class): the journal by the repository's stage, not the argument (0 to 70 by tens, 50
+    # with and without the berries, 100; any other only the base body); the finish (nothing once completed; the
+    # points line, the potion's model and the tab synchronised).
+    R = 26
+    RJ = 'ROMEO_JULIET'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=RJ, stage=stage)
+    for stage in [0, 10, 20, 30, 40, 50, 60, 70, 100, 5, 99]:
+        yield case([romeo(), PT], [j(stage)], [player(stages=[(R, stage)])]), 0 if stage in (0, 20, 50, 100) else None
+    yield case([romeo(), PT], [j(50)], [player(stages=[(R, 50)], inventory={753: 1})]), 0
+    yield case([romeo(), PT], [j(100)], [player(stages=[(R, 30)])]), None
+    yield case([romeo(), PT], [op('finish', quest=RJ), op('close_reward'), j(100)], [player(stages=[(R, 70)], points=3)]), 0
+    yield case([romeo(), PT], [op('finish', quest=RJ), op('finish', quest=RJ)], [player(stages=[(R, 70)])]), None
+    yield case([romeo(), PT], [op('finish', quest=RJ)], [player(stages=[(R, 100)], points=5)]), 0
+    yield case([romeo(), PT], [op('start', quest=RJ), j(10), op('set_stage', quest=RJ, stage=20), j(20),
+                               op('get_config', quest=RJ, stage=10), op('get_config', quest=RJ, stage=100),
+                               op('to_string', quest=RJ)]), 0
+    yield case([romeo(when='scan'), PT], [op('get_quest', quest=RJ), j(10)]), None
+    yield case([romeo(), PT], [op('has_requirements', quest=RJ), op('is_started', quest=RJ)], [player(stages=[(R, 20)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases, ernest_cases]:
+                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases, ernest_cases,
+                  bkf_cases, sword_cases, romeo_cases]:
         yield from group()

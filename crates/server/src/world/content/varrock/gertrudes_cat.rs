@@ -190,7 +190,7 @@ impl Quest for GertrudesCat {
         }
         for item in [CHOCOLATE_CAKE, STEW] {
             if !h.inventory_add_item(player, item, 1)? {
-                h.ground_create_here(player, item, 1)?;
+                h.ground_create_here(player, item, 1, false)?;
             }
         }
         Ok(())

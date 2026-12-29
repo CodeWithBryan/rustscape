@@ -1,0 +1,30 @@
+# Professor Oddenstein (ProfessorOddensteinPlugin, docs/ernest-the-chicken.md)
+# at the top of Draynor Manor. The dialogue reads Ernest the Chicken's stage
+# (quest index 19): the machine and the house before the quest and after it
+# and the missing parts at 20. Stage 10 is not a target: its menu's house
+# option sets stage 20 of the dialogue, which the quest-stage-10 branch has no
+# case for (ProfessorOddensteinPlugin.java), so the chatbox stays open with
+# nothing to continue: the original's own dead end, which the explorer reports
+# as a hang (docs/ernest-the-chicken.md). Ernest's story at stage 10 is the
+# live scenario's.
+# The parts given (the machine's pulse and Ernest) are the live_world
+# scenario's (tests/live_quests/ernest_the_chicken.toml).
+[[target]]
+npc = 286
+at = [3109, 3365, 2]
+label = "not started"
+reach = ["Be careful in here, there's"]
+
+[[target]]
+npc = 286
+at = [3109, 3365, 2]
+label = "stage 20, the parts missing"
+quests = [[19, 20]]
+reach = ["oil. Then your friend can"]
+
+[[target]]
+npc = 286
+at = [3109, 3365, 2]
+label = "completed"
+quests = [[19, 100]]
+reach = ["dramatic light generator, and a", "who lives in the basement."]

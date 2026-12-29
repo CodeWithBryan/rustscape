@@ -1,0 +1,22 @@
+# The Apothecary (ApothecaryDialogue, 638) in Varrock (docs/romeo-juliet.md), by Romeo & Juliet's stage (quest
+# index 26): the four topics, the Cadava potion asked for at 40 and the berries sought at 50. Father Lawrence is
+# father-lawrence-dialogue.toml.
+[[target]]
+npc = 638
+at = [3195, 3405, 0]
+label = "apothecary, not started"
+reach = ["I am the Apothecary. I", "Yes, but the ingredients are", "I do indeed. I gave", "Sorry, charity is not my", "What a strange and morbid"]
+
+[[target]]
+npc = 638
+at = [3195, 3405, 0]
+label = "apothecary, stage 40"
+quests = [[26, 40]]
+reach = ["Apothecary. Father Lawrence sent me.", "Wing of rat, tail of", "Ok, thanks."]
+
+[[target]]
+npc = 638
+at = [3195, 3405, 0]
+label = "apothecary, stage 50, no berries"
+quests = [[26, 50]]
+reach = ["Keep searching for those Cadava"]

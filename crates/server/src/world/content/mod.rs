@@ -531,12 +531,20 @@ pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     lumbridge::restless_ghost_plugin::CLASS,
     lumbridge::restless_ghost_plugin::SKULL_CLASS,
     lumbridge::restless_ghost_plugin::DROP_CLASS,
+    draynor::draynor_manor_plugin::CLASS,
+    draynor::draynor_manor_plugin::LEVER_CLASS,
+    global::fishfood_plugin::CLASS,
+    falador::falador_node_plugin::CLASS,
 ];
 
 /// The option handler plugins a ported quest class defines from its
 /// `newInstance` (`ClassScanner.definePlugin`): the live world runs their
 /// `newInstance(null)` once the class scan is done (`Live::install_ported`).
-pub const LIVE_QUEST_OPTION_HANDLERS: &[&str] = &[portsarim::pirates_treasure_plugin::CLASS];
+pub const LIVE_QUEST_OPTION_HANDLERS: &[&str] = &[
+    portsarim::pirates_treasure_plugin::CLASS,
+    falador::bk_fortress_plugin::CABBAGE_CLASS,
+    falador::bk_fortress_plugin::CLASS,
+];
 
 /// A ported NPC option handler plugin (an OptionHandler whose
 /// `newInstance` writes itself into NPC definitions): its registration and
@@ -581,6 +589,21 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             new_instance: portsarim::pirates_treasure_plugin::new_instance::<H>,
             handle: portsarim::pirates_treasure_plugin::handle_npc::<H>,
         }),
+        falador::falador_node_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: falador::falador_node_plugin::SIMPLE_NAME,
+            new_instance: falador::falador_node_plugin::new_instance::<H>,
+            handle: falador::falador_node_plugin::handle_npc::<H>,
+        }),
+        falador::bk_fortress_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
+            new_instance: falador::bk_fortress_plugin::new_instance::<H>,
+            handle: falador::bk_fortress_plugin::handle_npc::<H>,
+        }),
+        falador::bk_fortress_plugin::CABBAGE_CLASS => Some(NpcOptionHandler {
+            simple_name: falador::bk_fortress_plugin::CABBAGE_SIMPLE_NAME,
+            new_instance: falador::bk_fortress_plugin::cabbage_new_instance::<H>,
+            handle: falador::bk_fortress_plugin::cabbage_handle_npc::<H>,
+        }),
         lumbridge::restless_ghost_plugin::CLASS => Some(NpcOptionHandler {
             simple_name: lumbridge::restless_ghost_plugin::SIMPLE_NAME,
             new_instance: lumbridge::restless_ghost_plugin::new_instance::<H>,
@@ -596,6 +619,24 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
             new_instance: lumbridge::restless_ghost_plugin::drop_new_instance::<H>,
             handle: lumbridge::restless_ghost_plugin::drop_handle_npc::<H>,
+        }),
+        // Scenery-only option handlers: their newInstance puts scenery
+        // handlers (an NPC never reaches them).
+        draynor::draynor_manor_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
+            new_instance: draynor::draynor_manor_plugin::new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
+        }),
+        draynor::draynor_manor_plugin::LEVER_CLASS => Some(NpcOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
+            new_instance: draynor::draynor_manor_plugin::lever_new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
+        }),
+        // A UseWithHandler of items on items: its newInstance adds them.
+        global::fishfood_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: global::fishfood_plugin::SIMPLE_NAME,
+            new_instance: global::fishfood_plugin::new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
         }),
         _ => None,
     }
@@ -643,9 +684,25 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
             handle: portsarim::pirates_treasure_plugin::handle_scenery::<H>,
         }),
+        falador::falador_node_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: falador::falador_node_plugin::SIMPLE_NAME,
+            handle: falador::falador_node_plugin::handle_scenery::<H>,
+        }),
+        falador::bk_fortress_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
+            handle: falador::bk_fortress_plugin::handle_scenery::<H>,
+        }),
         lumbridge::restless_ghost_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: lumbridge::restless_ghost_plugin::SIMPLE_NAME,
             handle: lumbridge::restless_ghost_plugin::handle_scenery::<H>,
+        }),
+        draynor::draynor_manor_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::handle_scenery::<H>,
+        }),
+        draynor::draynor_manor_plugin::LEVER_CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::lever_handle_scenery::<H>,
         }),
         _ => None,
     }
@@ -667,6 +724,10 @@ pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>>
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
             handle: portsarim::pirates_treasure_plugin::handle_item::<H>,
         }),
+        falador::bk_fortress_plugin::CLASS => Some(ItemOptionHandler {
+            simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
+            handle: falador::bk_fortress_plugin::handle_item::<H>,
+        }),
         lumbridge::restless_ghost_plugin::DROP_CLASS => Some(ItemOptionHandler {
             simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
             handle: lumbridge::restless_ghost_plugin::drop_handle::<H>,
@@ -686,6 +747,21 @@ pub fn use_with_handler<H: Host>(class: &str) -> Option<UseWithScenery<H>> {
         lumbridge::restless_ghost_plugin::SKULL_CLASS => {
             Some(|h, p, _, with| lumbridge::restless_ghost_plugin::skull_handle::<H>(h, p, with))
         }
+        falador::bk_fortress_plugin::CABBAGE_CLASS => {
+            Some(falador::bk_fortress_plugin::cabbage_handle::<H>)
+        }
+        _ => None,
+    }
+}
+
+/// A ported UseWithHandler's `handle(event)` of an item used on an item:
+/// the player, the used item's id and the base item's id.
+pub type UseWithItem<H> = fn(&mut H, &dialogue::NodeHandle, i32, i32) -> dialogue::Result<bool>;
+
+/// The native side of a ported UseWithHandler class (items on items).
+pub fn use_item_handler<H: Host>(class: &str) -> Option<UseWithItem<H>> {
+    match class {
+        global::fishfood_plugin::CLASS => Some(global::fishfood_plugin::handle::<H>),
         _ => None,
     }
 }
