@@ -5,13 +5,13 @@
 # (SirAmikVarzeDialogueFile is Recruitment Drive's).
 [[target]]
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 label = "under 12 points"
 reach = ["I am the leader of", "I don't I'm just looking", "Ok. Please don't break anything."]
 
 [[target]]
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 label = "16 points, not started"
 quests = [[87, 100], [20, 100], [71, 100]]
 reach = ["I seek a quest.", "I go and cower in", "Subtlety isn't exactly our strong", "Ok, I'll do my best.", "No, I'm not ready to"]
@@ -19,7 +19,7 @@ gains = [[9589, 1]]
 
 [[target]]
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 label = "stage 10, no dossier"
 quests = [[87, 100], [20, 100], [71, 100], [14, 10]]
 reach = ["How's the mission going?", "Well keep at it! Falador's", "Here's the dossier on the"]
@@ -27,14 +27,14 @@ gains = [[9589, 1]]
 
 [[target]]
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 label = "stage 20"
 quests = [[87, 100], [20, 100], [71, 100], [14, 20]]
 reach = ["I have managed to find"]
 
 [[target]]
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 label = "stage 30"
 quests = [[87, 100], [20, 100], [71, 100], [14, 30]]
 reach = ["I have ruined the Black", "Sir Amik hands you 2500"]

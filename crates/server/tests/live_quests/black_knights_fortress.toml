@@ -7,7 +7,7 @@
 # The travel between Falador and the fortress's floors is ::tele.
 quest = "BLACK_KNIGHTS_FORTRESS"
 npc = 608
-at = [2961, 3338, 2]
+at = [2963, 3337, 2]
 character = "bkfortress"
 inventory = [[0, 1965, 1]]
 equipment = [[0, 1139, 1], [4, 1101, 1]]
@@ -180,6 +180,9 @@ scenery = [2337, 3016, 3514, 1]
 reach = [3016, 3515, 0]
 
 [[step]]
+pause = 3
+
+[[step]]
 goto = [3026, 3507, 0]
 
 [[step]]
@@ -278,7 +281,7 @@ press = "end"
 stage = 30
 
 [[step]]
-goto = [2961, 3338, 2]
+goto = [2963, 3337, 2]
 npc = 608
 
 [[step]]

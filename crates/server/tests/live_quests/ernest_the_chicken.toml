@@ -259,11 +259,17 @@ scenery = [152, 3084, 3360, 1]
 message = "... and find a small key."
 
 [[step]]
+pause = 3
+
+[[step]]
 goto = [3105, 3367, 0]
 
 [[step]]
 scenery = [131, 3107, 3367, 1]
 reach = [3108, 3367]
+
+[[step]]
+pause = 3
 
 [[step]]
 take = [276, 3111, 3367]
@@ -283,6 +289,9 @@ scenery = [133, 3092, 3362, 1]
 reach = [3117, 9753, 0]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [147, 3118, 9752, 1]
 message = "You pull lever B down."
 
@@ -295,12 +304,18 @@ scenery = [144, 3108, 9758, 1]
 reach = [3108, 9759]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [149, 3108, 9767, 1]
 message = "You pull lever D down."
 
 [[step]]
 scenery = [144, 3108, 9758, 1]
 reach = [3108, 9757]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [146, 3108, 9745, 1]
@@ -315,12 +330,21 @@ scenery = [145, 3102, 9758, 1]
 reach = [3102, 9759]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [140, 3100, 9760, 1]
 reach = [3099, 9760]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [143, 3097, 9763, 1]
 reach = [3097, 9764]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [151, 3096, 9765, 1]
@@ -335,8 +359,14 @@ scenery = [138, 3100, 9765, 1]
 reach = [3101, 9765]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [137, 3105, 9765, 1]
 reach = [3106, 9765]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [148, 3112, 9760, 1]
@@ -347,8 +377,14 @@ scenery = [137, 3105, 9765, 1]
 reach = [3104, 9765]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [138, 3100, 9765, 1]
 reach = [3099, 9765]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [150, 3097, 9767, 1]
@@ -359,16 +395,28 @@ scenery = [138, 3100, 9765, 1]
 reach = [3101, 9765]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [142, 3102, 9763, 1]
 reach = [3102, 9762]
+
+[[step]]
+pause = 3
 
 [[step]]
 scenery = [145, 3102, 9758, 1]
 reach = [3102, 9757]
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [141, 3100, 9755, 1]
 reach = [3099, 9755]
+
+[[step]]
+pause = 3
 
 [[step]]
 take = [277, 3092, 9755]
@@ -410,9 +458,7 @@ expect = "Of course, of course."
 chatbox = 241
 
 [[step]]
-press = "end"
-
-[[step]]
+press = "next"
 reward = ["4 Quest Points", "300 coins"]
 
 [[step]]
