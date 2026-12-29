@@ -63,7 +63,10 @@ stage = 10
 [[step]]
 journal = ["Hudon"]
 
-# The raft out back, down stream to Hudon's island.
+# The raft out back (past the yard's gate), down stream to Hudon's island.
+[[step]]
+goto = [2511, 3493, 0]
+
 [[step]]
 scenery = [1987, 2509, 3493, 1]
 message = "You crash into a small land mound"

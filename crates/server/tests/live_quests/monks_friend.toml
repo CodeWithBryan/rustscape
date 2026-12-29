@@ -8,6 +8,7 @@ npc = 279
 at = [2604, 3207, 0]
 character = "monksfriend"
 inventory = [[0, 1937, 1], [1, 1511, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
 holds = [[563, 8]]
 
 [[step]]
@@ -118,8 +119,6 @@ chatbox = 241
 press = "end"
 
 # The thieves' cave under the ring of stones: the child's blanket on its floor.
-[[step]]
-
 [[step]]
 goto = [2570, 9604, 0]
 
@@ -279,8 +278,6 @@ press = "end"
 
 # Brother Cedric in the forest north of the monastery.
 [[step]]
-
-[[step]]
 goto = [2615, 3256, 0]
 npc = 280
 
@@ -422,8 +419,6 @@ chatbox = 242
 press = "end"
 
 # Back to Omad: the law runes promised, then the party; its pulse finishes the quest at its 25th count.
-[[step]]
-
 [[step]]
 goto = [2604, 3207, 0]
 npc = 279

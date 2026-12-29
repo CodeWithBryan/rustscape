@@ -100,8 +100,6 @@ press = "end"
 
 # The red cog in the cellar, on the ground floor's red spindle.
 [[step]]
-
-[[step]]
 goto = [2583, 9613, 0]
 
 [[step]]
@@ -118,8 +116,6 @@ message = "The cog fits perfectly."
 stage = 2
 
 # The blue cog behind the cellar's wall, on the first floor's blue spindle; one cog at a time.
-[[step]]
-
 [[step]]
 goto = [2577, 9631, 0]
 
@@ -142,8 +138,6 @@ stage = 3
 
 # The black cog red hot in the cellar: the bucket of water held cools it.
 [[step]]
-
-[[step]]
 goto = [2613, 9638, 0]
 
 [[step]]
@@ -163,8 +157,6 @@ message = "The cog fits perfectly."
 stage = 4
 
 # The white cog behind the rats' gate: the lever opens the metal gate, the gate won't open, Kojo asked about the rats.
-[[step]]
-
 [[step]]
 goto = [2591, 9662, 0]
 
@@ -214,8 +206,6 @@ press = "end"
 
 # The rat poison on the food trough; the rats die and the gate comes loose.
 [[step]]
-
-[[step]]
 goto = [2564, 9662, 0]
 
 [[step]]
@@ -250,8 +240,6 @@ message = "The cog fits perfectly."
 stage = 5
 
 # Back to Kojo: all four cogs, the reward.
-[[step]]
-
 [[step]]
 goto = [2569, 3248, 0]
 npc = 223
