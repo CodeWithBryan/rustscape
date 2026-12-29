@@ -95,6 +95,8 @@
     "oracle/content-kit/stand-ins/core/api/Container.kt": "f346973f8a7b135ee85a7ef5fb20eff73c39c69dfbe37b54bd88bbd0dfe3e939",
     "oracle/content-kit/stand-ins/core/api/ContentAPIContent.kt": "a0fb1bce4d52e3a892e74c0db38b354051a2314d703faedb2b4320175a823fdd",
     "oracle/content-kit/stand-ins/core/game/container/Container.java": "911de5a5654623fb702221bbe717907b46f79d445227b8d7d1bd7e06b288f737",
+    "oracle/content-kit/stand-ins/core/game/global/action/DigAction.java": "fbe08b7621aed46718d37fccd7eb41a7b4aac50405d1d4e2e3b3ebeaa8b7cb5c",
+    "oracle/content-kit/stand-ins/core/game/interaction/UseWithHandler.java": "021e7723074b370369e4148f8d1e5b775e1708957b68ce6fac7c6fe576573828",
     "oracle/content-kit/stand-ins/core/game/node/entity/impl/Animator.java": "9c1d698a079db7b2c851ea64d510803b3a0b885d47f80c083b51e5fde28b7c04",
     "oracle/content-kit/stand-ins/core/game/node/entity/impl/Properties.java": "0907a9bd5319f3eee9ee5b383b3d2e38c63ecfceec5ead6eac5e5ccc87ef0e99",
     "oracle/content-kit/stand-ins/core/game/node/entity/npc/NPC.java": "272de3c6de52e0eba7600972fa2e1339d7c9852498103bb9d2de73f76ccdcb6a",

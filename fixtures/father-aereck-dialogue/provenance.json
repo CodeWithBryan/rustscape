@@ -145,6 +145,7 @@
     "oracle/content-kit/stand-ins/content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt": "056308aec362d6bf28a4a81ba8d5c433c34a147b850f44bf30b9f95c27ad67e1",
     "oracle/content-kit/stand-ins/content/region/misthalin/draynor/quest/anma/OldCronDialogue.java": "a39fafaa4559ebfc26fac5d00dddf872a7dd7bfedb887f40507889ac2a482cef",
     "oracle/content-kit/stand-ins/core/game/global/action/DigAction.java": "fbe08b7621aed46718d37fccd7eb41a7b4aac50405d1d4e2e3b3ebeaa8b7cb5c",
+    "oracle/content-kit/stand-ins/core/game/interaction/UseWithHandler.java": "021e7723074b370369e4148f8d1e5b775e1708957b68ce6fac7c6fe576573828",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/GlobalData.java": "bdf4b17574aff42ae293951eb371ba486c74dabea1eda212f6d61f94bd9e9b7d",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/IronmanManager.java": "2badf7cdce6336dce5d6d8280fcda5d748e47f79d3fcd3a81614a960ce601102",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/QuestData.java": "ae96c0786f4fa5fccf0bc947c65c4154dc1fd53bf90c011f1def15e6e6f67e3b",
