@@ -529,6 +529,10 @@ pub const LIVE_NPC_OPTION_HANDLERS: &[&str] = &[
     lumbridge::restless_ghost_plugin::CLASS,
     lumbridge::restless_ghost_plugin::SKULL_CLASS,
     lumbridge::restless_ghost_plugin::DROP_CLASS,
+    draynor::draynor_manor_plugin::CLASS,
+    draynor::draynor_manor_plugin::LEVER_CLASS,
+    global::fishfood_plugin::CLASS,
+    falador::falador_node_plugin::CLASS,
 ];
 
 /// The option handler plugins a ported quest class defines from its
@@ -690,6 +694,14 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: lumbridge::restless_ghost_plugin::SIMPLE_NAME,
             handle: lumbridge::restless_ghost_plugin::handle_scenery::<H>,
         }),
+        draynor::draynor_manor_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::handle_scenery::<H>,
+        }),
+        draynor::draynor_manor_plugin::LEVER_CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::lever_handle_scenery::<H>,
+        }),
         _ => None,
     }
 }
@@ -717,14 +729,6 @@ pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>>
         lumbridge::restless_ghost_plugin::DROP_CLASS => Some(ItemOptionHandler {
             simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
             handle: lumbridge::restless_ghost_plugin::drop_handle::<H>,
-        }),
-        draynor::draynor_manor_plugin::CLASS => Some(SceneryOptionHandler {
-            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
-            handle: draynor::draynor_manor_plugin::handle_scenery::<H>,
-        }),
-        draynor::draynor_manor_plugin::LEVER_CLASS => Some(SceneryOptionHandler {
-            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
-            handle: draynor::draynor_manor_plugin::lever_handle_scenery::<H>,
         }),
         _ => None,
     }

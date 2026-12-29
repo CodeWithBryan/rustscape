@@ -1640,6 +1640,20 @@ impl player_walk::Services for WalkHost<'_> {
             let [x, y, z] = at.coordinates();
             return Ok(step.map(|(dx, dy)| Location::new(x + dx, y + dy, z)));
         }
+        // FaladorNodePlugin.getDestination of an NPC: the park NPC's tile
+        // (content::falador::falador_node_plugin).
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && let Some(row) = self.npcs.rows.get(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::content_npc_handler_class(&handler)
+                == Some(crate::world::content::falador::falador_node_plugin::CLASS)
+        {
+            return Ok(
+                crate::world::content::falador::falador_node_plugin::npc_destination(row.id)
+                    .map(|[x, y, z]| Location::new(x, y, z)),
+            );
+        }
         // An NPC option handler's getDestination: OptionHandler's null.
         // FamiliarNPCOptionPlugin (super::familiars) and the ported content
         // handlers (super::ported, GameInstructorPlugin) and RunecraftingPlugin
