@@ -3821,3 +3821,29 @@ impl content::ardougne::brother_omad_dialogue::Host for Model {
         self.emit("submitPulse", vec![json!(1)])
     }
 }
+
+/// Tree Gnome Village's dialogue files (content::kandarin::tree_gnome_village_dialogues), as the Kandarin quest
+/// kit's stand-ins record them: teleport ("teleport", oracle/kandarin-quests-kit/stand-ins/core/api/
+/// ContentAPITreeGnome.kt), the NPC's attack ("attack", the kit's NPC), the player's location (the overlay Player's
+/// "location") and the quest kit's Pulser ("submitPulse"; King Bolren's pulse reads getScenery when built).
+impl content::kandarin::tree_gnome_village_dialogues::Host for Model {
+    fn tgv_teleport(&mut self, _: &NodeHandle, [x, y, z]: [i32; 3]) -> Result<bool> {
+        self.emit("teleport", vec![json!(0), json!([x, y, z])])?;
+        Ok(true)
+    }
+    fn tgv_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("attack", vec![json!(["npc", npc]), json!(0)])
+    }
+    fn tgv_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?;
+        let (x, y, z) = at.ok_or(rs09_server::world::dialogue::Error::Null)?;
+        Ok([x, y, z])
+    }
+    fn tgv_submit_travel(&mut self, _: &NodeHandle, _: [i32; 3]) -> Result<()> {
+        self.emit("submitPulse", vec![json!(0)])
+    }
+    fn tgv_submit_ceremony(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("getScenery", vec![json!(2543), json!(3168), json!(0)])?;
+        self.emit("submitPulse", vec![json!(0)])
+    }
+}

@@ -2325,6 +2325,31 @@ impl Live {
     /// ContentAPI `forceMove(player, start, dest, startArrive, destArrive,
     /// direction, anim)` without a callback, for content outside the
     /// courses (super::super::plague_city's pipe).
+    /// `AgilityHandler.forceWalk(player, -1, start, end, Animation(anim), speed, 0.0, null)` for content outside
+    /// the courses (super::super::tree_gnome_village's crumbled wall).
+    pub fn plain_force_walk(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        end: fm::Location,
+        anim: i32,
+        speed: i32,
+    ) -> std::result::Result<(), String> {
+        let mut agile = Agile::new(self, Some(p.clone()));
+        ag::force_walk(
+            &mut agile,
+            -1,
+            Some(start),
+            Some(end),
+            Some(ag::animation(anim)),
+            speed,
+            0.0,
+            None,
+            None,
+        )
+        .map(drop)
+        .map_err(|e| format!("{e:?}"))
+    }
     #[allow(clippy::too_many_arguments)]
     pub fn plain_force_move(
         &mut self,

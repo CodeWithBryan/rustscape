@@ -127,6 +127,7 @@ pub mod talk;
 pub mod test_hooks;
 pub mod timers;
 pub mod trading;
+pub mod tree_gnome_village;
 pub mod tutorial;
 pub mod vampire_slayer;
 pub mod walk;

@@ -517,7 +517,8 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
     class name and String-or-null constructor arguments and opened with `DialogueLabeller.open(player, file, npc)`
     (labeller true) or `openDialogue(player, file[, npc])`. Natively `content::dialogue_files::file` builds the port
     by class name; each such file's corpus is listed in `content::dialogue_files::CORPORA` and replayed by
-    `suite::content_listeners::dialogue_files` (HudonDialogueFile, docs/hudon-dialogue-file.md).
+    `suite::content_listeners::dialogue_files` (HudonDialogueFile, docs/hudon-dialogue-file.md; Tree Gnome Village's
+    eleven files, docs/tree-gnome-village-dialogues.md).
   - `iface` (op `open`, `close` or `button`; iface, button, slot, item): an InterfaceListener's registration found
     through the JVM's `InterfaceListeners` (`runOpen`, `runClose`, `run`), as the interface manager and the button
     packet reach it; natively `content::listener::interface_listener(class)` lists a port's `InterfaceListener`

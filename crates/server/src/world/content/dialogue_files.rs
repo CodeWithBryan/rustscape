@@ -8,7 +8,7 @@ use crate::world::dialogue_dsl::{File, labeller};
 
 /// The corpora of these files (`oracle/<topic>`, `fixtures/<topic>`), replayed by
 /// `suite::content_listeners::dialogue_files` and checked by `cargo xtask <topic>-oracle --check`.
-pub const CORPORA: &[&str] = &["hudon-dialogue-file"];
+pub const CORPORA: &[&str] = &["hudon-dialogue-file", "tree-gnome-village-dialogues"];
 
 /// A file's constructor arguments: each a String or null (no port takes another kind yet).
 pub type Args<'a> = &'a [Option<String>];
@@ -25,6 +25,10 @@ pub fn file<H: Host>(class: &str, args: Args<'_>) -> Option<(File<H>, bool)> {
             let start = args.first().cloned().flatten();
             (labeller::file(GolrieDialogueFile { start }), true)
         }
-        _ => return None,
+        _ => {
+            // Tree Gnome Village's files (TreeGnomeVillageListeners' talk-to and the ballista's fire).
+            let file = super::kandarin::tree_gnome_village_dialogues::file(class)?;
+            (file, false)
+        }
     })
 }

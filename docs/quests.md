@@ -29,7 +29,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/kandarin/quest/waterfall/WaterfallQuest.kt` | `world::content::kandarin::waterfall_quest` (docs/waterfall-quest.md) |
 | `content/region/kandarin/ardougne/quest/monksfriend/MonksFriend.kt` | `world::content::ardougne::monks_friend` (docs/monks-friend.md) |
 | `content/region/kandarin/ardougne/quest/clocktower/ClockTower.kt` | `world::content::ardougne::clock_tower` (docs/clock-tower.md) |
-| `content/region/kandarin/quest/tree/TreeGnomeVillage.kt` | `world::content::kandarin::tree_gnome_village` (the quest class only: its dialogues, `TreeGnomeVillageListeners` and `KhazardWarlordNPC` are not ported, so the quest cannot be progressed live) |
+| `content/region/kandarin/quest/tree/TreeGnomeVillage.kt` | `world::content::kandarin::tree_gnome_village` (docs/tree-gnome-village.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already

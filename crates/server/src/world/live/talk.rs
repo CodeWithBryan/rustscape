@@ -2022,6 +2022,11 @@ impl Live {
                 .map(Some)
                 .map_err(listeners::Error::Binding);
         }
+        // TreeGnomeVillageListeners' setDest (super::tree_gnome_village).
+        if let Some(dest) = function.value::<super::tree_gnome_village::TgvDest>() {
+            let [x, y, z] = dest.0;
+            return Ok(Some(Location::new(x, y, z)));
+        }
         // WaterfallListeners' setDest (super::waterfall_quest).
         if let Some(dest) = function.value::<super::waterfall_quest::WaterfallDest>() {
             let [x, y, z] = dest.0;

@@ -2042,6 +2042,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::waterfall_quest::WaterfallLambda>() {
             return self.0.waterfall_quest_on(lambda.0, p, n).map_err(lerr);
         }
+        // TreeGnomeVillageListeners' (super::tree_gnome_village).
+        if let Some(lambda) = f.value::<super::tree_gnome_village::TgvLambda>() {
+            return self.0.tree_gnome_village_on(lambda.0, p, n).map_err(lerr);
+        }
         // ClockTowerListener's (super::clock_tower).
         if let Some(lambda) = f.value::<super::clock_tower::CtLambda>() {
             return self.0.clock_tower_on(lambda.0, p, n).map_err(lerr);

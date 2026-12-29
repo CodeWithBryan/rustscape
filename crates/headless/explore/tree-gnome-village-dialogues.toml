@@ -1,0 +1,89 @@
+# Tree Gnome Village's DialogueFiles (docs/tree-gnome-village-dialogues.md), opened by TreeGnomeVillageListeners'
+# talk-to (world/live/tree_gnome_village.rs): King Bolren at each stage he reads, Commander Montai's wood and
+# coordinates, the three tracker gnomes, the Khazard warlord, Remsai, a local gnome and Lieutenant Schepbur. Elkoy
+# (5179/5182) has no spawn, so the live scenario reaches him only through Bolren's escort.
+
+[[target]]
+npc = 469
+label = "Bolren stage 0"
+reach = ["Thank you. The battlefield is to the north of the", "I understand, this isn't your battle."]
+
+[[target]]
+npc = 469
+label = "Bolren stage 10"
+reach = ["Please, we must have the orb if we are to survive."]
+quests = [[125, 10]]
+
+[[target]]
+npc = 469
+label = "Bolren stage 31 orb"
+inventory = [[0, 587, 1]]
+reach = ["I will safeguard this orb and pray for your safe"]
+quests = [[125, 31]]
+
+[[target]]
+npc = 469
+label = "Bolren stage 40"
+reach = ["Please, we must have the orb if we are to survive."]
+quests = [[125, 40]]
+
+[[target]]
+npc = 469
+label = "Bolren stage 100"
+quests = [[125, 100]]
+
+[[target]]
+npc = 470
+label = "Montai stage 10"
+reach = ["Please be as quick as you can, I don't know how much"]
+quests = [[125, 10]]
+
+[[target]]
+npc = 470
+label = "Montai stage 20 logs"
+inventory = [[0, 1511, 1], [1, 1511, 1], [2, 1511, 1], [3, 1511, 1], [4, 1511, 1], [5, 1511, 1]]
+gains = [[1511, -6]]
+quests = [[125, 20]]
+
+[[target]]
+npc = 470
+label = "Montai stage 25"
+reach = ["Thank you, you're braver than most."]
+quests = [[125, 25]]
+
+[[target]]
+npc = 481
+label = "tracker 1 stage 30"
+reach = ["The gnome tells you the height coordinate."]
+quests = [[125, 30]]
+
+[[target]]
+npc = 482
+label = "tracker 2 stage 30"
+reach = ["The gnome tells you the y coordinate."]
+quests = [[125, 30]]
+
+[[target]]
+npc = 483
+label = "tracker 3 stage 30"
+attributes = { "treegnome:xcoord" = 2 }
+reach = ["More than my head, less than my fingers."]
+quests = [[125, 30]]
+
+[[target]]
+npc = 477
+label = "warlord stage 40"
+reach = ["Ha, you really think you stand a chance? I'll crush"]
+quests = [[125, 40]]
+
+[[target]]
+npc = 472
+label = "Remsai stage 0"
+
+[[target]]
+npc = 484
+label = "local gnome"
+
+[[target]]
+npc = 3817
+label = "Schepbur"

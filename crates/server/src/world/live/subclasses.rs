@@ -167,6 +167,11 @@ pub fn npc_finalize_death(
     if let Some(result) = live.ds_npc_finalize_death(&n, &k) {
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
+    // KhazardWarlordNPC.finalizeDeath: the orbs, then super (super::tree_gnome_village).
+    if let Some(result) = live.tgv_warlord_death(&n, &k) {
+        result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?;
+        return npc_death::npc_finalize_death(live, npc, killer);
+    }
     // TreeSpiritNPC.finalizeDeath: super, then stage 21 for a player at
     // stage 20 (super::lost_city).
     if live.is_tree_spirit(&n) {
