@@ -2034,6 +2034,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::desert_treasure::DtLambda>() {
             return self.0.desert_treasure_on(lambda.0, p, n).map_err(lerr);
         }
+        // HorrorFromTheDeepListeners' (super::horror_from_the_deep).
+        if let Some(lambda) = f.value::<super::horror_from_the_deep::HftdLambda>() {
+            return self.0.horror_from_the_deep_on(lambda.0, p, n).map_err(lerr);
+        }
         // PlagueCityListeners', SarahsBox's and MournerHQDoors' (super::plague_city).
         if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
             return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
@@ -2489,6 +2493,13 @@ impl listeners::Context for Ctx<'_> {
             return self
                 .0
                 .desert_treasure_use(lambda.0, p, used, with)
+                .map_err(lerr);
+        }
+        // HorrorFromTheDeepListeners' use-with lambdas (super::horror_from_the_deep).
+        if let Some(lambda) = f.value::<super::horror_from_the_deep::HftdLambda>() {
+            return self
+                .0
+                .horror_from_the_deep_use(lambda.0, p, used, with)
                 .map_err(lerr);
         }
         // PlagueCityListeners' use-with lambdas (super::plague_city).

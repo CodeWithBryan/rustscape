@@ -1,0 +1,24 @@
+# Gunnjorn at the Barbarian Outpost's agility course (GunnjornDialogue, docs/gunnjorn-dialogue.md): the course
+# talk (no quest), the Horror from the Deep branch and its spare key (stage 1, without the key), and the key held.
+
+[[target]]
+npc = 607
+at = [2540, 3547, 0]
+label = "no quest"
+reach = ["Can I talk about rewards?"]
+
+[[target]]
+npc = 607
+at = [2540, 3547, 0]
+label = "stage 1, the key given"
+reach = ["Hi, are you called Gunnjorn?"]
+quests = [[77, 1]]
+gains = [[3848, 1]]
+
+[[target]]
+npc = 607
+at = [2540, 3547, 0]
+label = "stage 1, key held"
+reach = ["Can I talk about rewards?"]
+inventory = [[0, 3848, 1]]
+quests = [[77, 1]]

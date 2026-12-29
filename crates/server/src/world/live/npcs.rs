@@ -507,6 +507,16 @@ impl Live {
                 return Ok(());
             }
         }
+        // Horror from the Deep's fights' handleTickActions own part
+        // (super::horror_from_the_deep); an NPC it cleared moves no further.
+        if reaches_entity_tick && self.is_horror_from_the_deep_boss(node) {
+            self.horror_from_the_deep_boss_tick(p).map_err(|e| {
+                npc::Error::Binding(format!("Horror from the Deep boss tick: {e:?}"))
+            })?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // VinesweeperNPC.handleTickActions' own part, right before the
         // kernel's (super::items::vinesweeper).
         if reaches_entity_tick && let Some(result) = self.vinesweeper_npc_tick(node) {

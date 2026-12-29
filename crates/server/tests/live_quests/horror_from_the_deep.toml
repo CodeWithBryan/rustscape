@@ -1,0 +1,645 @@
+# Horror from the Deep (docs/horror-from-the-deep.md) in the live world, played through. Larrissa outside the
+# lighthouse starts it (stage 1); a plank, a hammer and thirty nails mend each half of the broken bridge (the west
+# half crossed on the plank), Gunnjorn at the Barbarian Outpost's agility course gives the spare key, and
+# Larrissa hears of both (2). The doorway takes the player into the lighthouse, where Larrissa asks for the light
+# (3); the swamp tar, the tinderbox and the molten glass on the lighting mechanism repair it (4). The iron ladder
+# down, the strange wall studied, a rune of each element, a bronze arrow and a bronze sword placed in its slots
+# (5); the strange door and the ladder down into the cavern lead to injured Jossik, whose story brings the
+# cutscene and the Dagannoth fought and killed; Jossik's second line brings the mother's cutscene and the
+# Dagannoth mother fought and killed (in her orange form, the only one melee hurts: `within` waits up to ten
+# minutes for her colour draw) (100: the rusty casket, two quest points). Jossik in the lighthouse swaps the
+# casket for the damaged Holy Book.
+quest = "HORROR_FROM_THE_DEEP"
+npc = 1336
+at = [2509, 3633, 0]
+character = "horrordeep"
+inventory = [
+    [0, 960, 1], [1, 960, 1], [2, 2347, 1], [3, 1539, 60], [4, 1939, 1], [5, 590, 1], [6, 1775, 1],
+    [7, 556, 1], [8, 555, 1], [9, 557, 1], [10, 554, 1], [11, 882, 1], [12, 1277, 1],
+]
+equipment = [[0, 1163, 1], [3, 4151, 1], [4, 1127, 1], [5, 1201, 1], [7, 1079, 1], [10, 3105, 1]]
+skills = [
+    [0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [4, 99, 13034431],
+    [6, 99, 13034431], [16, 99, 13034431],
+]
+holds = [[3848, 1], [2347, 1], [590, 1], [3839, 1]]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, thank Armadyl! I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "With what?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "With what?"
+expect = "With what?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh... it is terrible..."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Look, you can see"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "With the light off"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Maybe he just went"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That is terribly irresponsible!"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Please, I know something"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "But how can I help?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "But how can I help?"
+expect = "But how can I"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, we have to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "has trapped me on"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "as well as fix"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, I'll help!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Okay, I'll help!"
+expect = "Okay, I'll help!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "OH! THANK YOU SO"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Where is your cousin?"
+chatbox = 230
+
+[[step]]
+stage = 1
+
+[[step]]
+press = "pick"
+option = "Where is your cousin?"
+expect = "Where is your cousin?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My cousin was always"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I don't exactly know"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "How can I fix the bridge?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "How can I fix the bridge?"
+expect = "How can I fix"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I am not"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Just use a plank"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'll see what I can do."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll see what I can do."
+expect = "I'll see what I"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you so much!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The broken bridge's west half, mended from the west and crossed on the new plank; then the east half.
+
+[[step]]
+goto = [2595, 3608, 0]
+
+[[step]]
+use = [960, 0, 4615, 2596, 3608]
+expect = "You create half a makeshift"
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [4615, 2596, 3608, 1]
+reach = [2598, 3608]
+
+[[step]]
+use = [960, 1, 4616, 2598, 3608]
+expect = "You have now made a makeshift"
+chatbox = 210
+
+[[step]]
+press = "end"
+
+# Gunnjorn's spare key (into the first free slot, the first plank's).
+
+[[step]]
+goto = [2540, 3547, 0]
+npc = 607
+
+[[step]]
+press = "talk"
+expect = "Talk about Horror from the Deep."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Talk about Horror from the Deep."
+expect = "Hi, are you called"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why, indeed I am."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yeah, that's great. Anyway,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes, she did! How"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, something has happened"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Sure. Here you go."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2509, 3633, 0]
+npc = 1336
+
+[[step]]
+press = "talk"
+expect = "I've fixed the bridge"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, thank you so"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Quickly, we must go"
+chatbox = 242
+
+[[step]]
+stage = 2
+
+[[step]]
+press = "end"
+
+# The doorway (into the lighthouse of the quest), Larrissa inside.
+
+[[step]]
+scenery = [4577, 2509, 3636, 1]
+message = "You unlock the Lighthouse front door."
+reach = [2445, 4596, 0]
+npc = 1337
+
+[[step]]
+press = "talk"
+expect = "This is terrible... What"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, I will see"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+# The lighting mechanism at the top: tar, tinderbox, glass.
+
+[[step]]
+goto = [2447, 4600, 2]
+
+[[step]]
+use = [1939, 4, 4588, 2443, 4599]
+message = "You use the swamp tar to make the torch flammable again."
+
+[[step]]
+use = [590, 5, 4588, 2443, 4599]
+message = "You light the torch with your tinderbox."
+
+[[step]]
+use = [1775, 6, 4588, 2443, 4599]
+message = "You have managed to repair the lighthouse torch!"
+
+[[step]]
+stage = 4
+
+# The iron ladder down, the strange wall studied and its six slots filled.
+
+[[step]]
+goto = [2445, 4603, 0]
+
+[[step]]
+scenery = [4383, 2445, 4604, 1]
+reach = [2519, 4618, 1]
+
+[[step]]
+walk = [2515, 4626]
+
+[[step]]
+scenery = [4544, 2515, 4627, 1]
+holds = [[3848, 1], [2347, 1], [590, 1], [556, 1], [555, 1], [557, 1], [554, 1], [882, 1], [1277, 1]]
+
+[[step]]
+close = true
+
+[[step]]
+use = [556, 7, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the rune into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a air rune into the slot in the wall."
+
+[[step]]
+use = [555, 8, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the rune into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a water rune into the slot in the wall."
+
+[[step]]
+use = [557, 9, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the rune into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a earth rune into the slot in the wall."
+
+[[step]]
+use = [554, 10, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the rune into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a fire rune into the slot in the wall."
+
+[[step]]
+use = [882, 11, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the arrow into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a bronze arrow into the slot in the wall."
+
+[[step]]
+use = [1277, 12, 4544, 2515, 4627]
+expect = "I don't think I'll get"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really place the sword into the door?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+message = "You place a bronze sword into the slot in the wall."
+
+[[step]]
+stage = 5
+
+# The strange door, injured Jossik, the Dagannoth (after its cutscene) and the mother (after hers).
+
+[[step]]
+scenery = [4545, 2516, 4627, 1]
+reach = [2516, 4627]
+
+# The ladder (4485, Climb: the generic ClimbActionHandler) down into the cavern on plane 0, where Jossik lies,
+# once the door's autowalk lock has passed.
+
+[[step]]
+pause = 4
+
+[[step]]
+scenery = [4485, 2515, 4630, 1]
+reach = [2515, 4632, 0]
+npc = 1335
+
+[[step]]
+press = "talk"
+expect = "*cough*"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I guess you're Jossik"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I... I do not"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I was searching for"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "came down here I"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, I do not"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Don't worry, I'm here"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I'll go back upstairs"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "NO! No, you can't"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+pause = 15
+
+[[step]]
+attack = 1347
+
+[[step]]
+wait = "Okay, now that the creature's dead we can get you out"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No... you do not"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That was not the"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That was one of"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+pause = 15
+
+[[step]]
+attack = 1351
+within = 600
+
+[[step]]
+wait = "Okay, it's dead! Let's get out of here!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, quickly, the mother"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Follow me upstairs, I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Bring it to my"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 2
+
+# Jossik in the lighthouse: the casket read as Saradomin's, the damaged Holy Book.
+
+[[step]]
+goto = [2509, 3638, 1]
+npc = 1334
+
+[[step]]
+press = "talk"
+expect = "I see you managed"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "It seems I was"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Now, about that casket"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have it here."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I can indeed! Here,"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes! There is something"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It is very faint"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Saradomin"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Saradomin"
+expect = "I think it says..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Are you sure? I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Saradomin"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Saradomin"
+expect = "Nope, it definitely says"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I think you're right!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Wow! It's a Holy"
+chatbox = 243
+
+[[step]]
+press = "end"

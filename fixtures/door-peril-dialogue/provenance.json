@@ -162,6 +162,8 @@
     "oracle/content-kit/ops/sceneryOption.java": "9217a2bee8a42975d810889f71e94de6211fcea94c4448ea5b7209115785664e",
     "oracle/content-kit/stand-ins/content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt": "056308aec362d6bf28a4a81ba8d5c433c34a147b850f44bf30b9f95c27ad67e1",
     "oracle/content-kit/stand-ins/core/cache/def/impl/SceneryDefinition.java": "67ba34c48b3a7682adaa17b9a09cc6966b3566f6a742aead61a1690a8a08b682",
+    "oracle/content-kit/stand-ins/core/game/global/action/DigAction.java": "fbe08b7621aed46718d37fccd7eb41a7b4aac50405d1d4e2e3b3ebeaa8b7cb5c",
+    "oracle/content-kit/stand-ins/core/game/interaction/UseWithHandler.java": "021e7723074b370369e4148f8d1e5b775e1708957b68ce6fac7c6fe576573828",
     "oracle/content-kit/stand-ins/core/game/node/entity/combat/CombatStyle.java": "cb5e548a4d60bd68f2e1e5a716a99b8fbeb32dde292c55b0e11d60d43f8fda67",
     "oracle/content-kit/stand-ins/core/game/node/entity/combat/ImpactHandler.java": "5405e692fb6926a5f6f2a535e260808e2b1afb56d3fc6107d422e2fc93d44019",
     "oracle/content-kit/stand-ins/core/game/node/entity/player/link/GlobalData.java": "bdf4b17574aff42ae293951eb371ba486c74dabea1eda212f6d61f94bd9e9b7d",

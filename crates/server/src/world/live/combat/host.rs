@@ -968,7 +968,9 @@ impl cp::Host for Live {
         self.hunter_imp_roll(entity.node(), crate::world::hunter::data::IMP_HIT_CHANCE)
             .map_err(|e| Error::Binding(format!("HunterNPC.checkImpact: {e:?}")))?;
         // GargoyleNPC, KuraskNPC and DezertLizardNPC.checkImpact after super.
-        self.slayer_check_impact(entity, state)
+        self.slayer_check_impact(entity, state)?;
+        // DagannothMotherNPC.checkImpact (super::super::horror_from_the_deep).
+        self.horror_from_the_deep_check_impact(entity, state)
     }
     fn full_restore(&mut self, entity: &P) -> Result<()> {
         super::prayer::full_restore(self, entity)

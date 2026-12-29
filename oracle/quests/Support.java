@@ -17,6 +17,7 @@ import content.region.misthalin.dorgeshuun.quest.thelosttribe.LostTribe;
 import content.region.misthalin.quest.priestinperil.PriestInPeril;
 import content.region.misthalin.lumbridge.quest.lostcity.LostCity;
 import content.region.misthalin.varrock.quest.gertrude.GertrudesCat;
+import content.region.fremennik.lighthouse.quest.horror.HorrorFromTheDeep;
 import content.region.misthalin.lumbridge.quest.sheepshearer.SheepShearer;
 import content.region.asgarnia.rimmington.quest.witchpotion.WitchsPotion;
 import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
@@ -109,6 +110,11 @@ public class Support {
         Object v = l == null ? null : l.get(String.valueOf(skill));
         return v == null ? 1 : n(v);
     }
+    public static int varbit(int id) {
+        Map l = (Map) acting().get("varbits");
+        Object v = l == null ? null : l.get(String.valueOf(id));
+        return v == null ? 0 : n(v);
+    }
     public static int varp(int id) {
         Map l = (Map) acting().get("varps");
         Object v = l == null ? null : l.get(String.valueOf(id));
@@ -175,6 +181,7 @@ public class Support {
         if ("priest".equals(kind)) return new PriestInPeril();
         if ("lost".equals(kind)) return new LostCity();
         if ("gertrude".equals(kind)) return new GertrudesCat();
+        if ("horror".equals(kind)) return new HorrorFromTheDeep();
         if ("sheep".equals(kind)) return new SheepShearer();
         if ("witch".equals(kind)) return new WitchsPotion();
         if ("doric".equals(kind)) return new DoricsQuest();

@@ -642,6 +642,9 @@ pub trait Host {
     /// the primary bank, else the secondary bank (with a message each), else
     /// the ground under the player.
     fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// ContentAPI `getVarbit(player, id)` (HorrorFromTheDeep's journal): the
+    /// varbit's bits of its varp, 0 when unset.
+    fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32>;
     /// ContentAPI `getAttribute(player, key, default)` with a Boolean
     /// default (`entity.getAttribute(key, default)`; `Cast` for another
     /// stored type): TheDigSite's journal.

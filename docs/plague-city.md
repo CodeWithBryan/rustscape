@@ -10,7 +10,7 @@ the scroll read (the live scenario below). What is left out is listed under "Not
 
 | Original (`content/region/kandarin/ardougne/quest/plaguecity/`) | Module (`crates/server/src/world/content/ardougne/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 54,619 in all |
+| `PlagueCity` | `plague_city.rs` | `quests` (docs/quests.md), and run by every corpus below | 64,234 in all |
 | `dialogue/EdmondDialogue` (3213, 3214) | `edmond_dialogue.rs`, live `world/live/ported/edmond_dialogue.rs` | `edmond-dialogue` | 1,153 (125 designed) |
 | `dialogue/AlrenaDialogue` (710) | `alrena_dialogue.rs` | `alrena-dialogue` | 969 (137) |
 | `dialogue/BravekDialogue` (711) | `bravek_dialogue.rs`, live `world/live/ported/bravek_dialogue.rs` | `bravek-dialogue` | 957 (63) |

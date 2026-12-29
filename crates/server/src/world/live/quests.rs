@@ -36,6 +36,7 @@ use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::black_knights_fortress::{self, BlackKnightsFortress};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::falador::the_knights_sword::{self, TheKnightsSword};
+use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::restless_ghost::{self, RestlessGhost};
 use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
@@ -62,7 +63,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 25] = [
+pub const PORTED: [(&str, MakeQuest); 26] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -88,6 +89,9 @@ pub const PORTED: [(&str, MakeQuest); 25] = [
     }),
     (lost_tribe::CLASS, || Arc::new(LostTribe::default())),
     (gertrudes_cat::CLASS, || Arc::new(GertrudesCat::default())),
+    (horror_from_the_deep::CLASS, || {
+        Arc::new(HorrorFromTheDeep::default())
+    }),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
     (dorics_quest::CLASS, || Arc::new(DoricsQuest::default())),
@@ -847,6 +851,18 @@ impl quests::Host for QuestHost<'_> {
     /// inventory (the bank or the ground) is refused by name: the quest
     /// host holds neither the bank's item definitions nor the ground item
     /// manager.
+    fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .variables(&p, |ctx, owner| {
+                crate::player::variables::get_varbit(ctx, Some(owner), id)
+            })
+            .map_err(binding)
+    }
+    /// ContentAPI `getAttribute(player, key, default)` is the player's.
+    fn api_attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool> {
+        self.attribute_bool(player, key, default)
+    }
     fn api_add_item_or_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<()> {
         if self.inventory_add_item(player, id, amount)? {
             return Ok(());
@@ -857,10 +873,6 @@ impl quests::Host for QuestHost<'_> {
         );
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))
-    }
-    /// ContentAPI `getAttribute(player, key, default)` is the player's.
-    fn api_attribute_bool(&mut self, player: Player, key: &str, default: bool) -> Result<bool> {
-        self.attribute_bool(player, key, default)
     }
     fn model_on_interface(
         &mut self,
