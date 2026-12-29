@@ -1,0 +1,36 @@
+# Father Urhney (FatherUhrneyDialogue, docs/restless-ghost.md) in his shack in
+# Lumbridge Swamp. The dialogue reads The Restless Ghost's stage (quest index
+# 25): before the quest only the greeting's two answers, at stage 10 the
+# Amulet of Ghostspeak (stage 20), after it the lost amulet (a spare when it is
+# neither held, worn nor banked).
+[[target]]
+npc = 458
+at = [3147, 3175, 0]
+label = "not started"
+reach = ["Well, that's friendly.", "I've come to repossess your house."]
+
+[[target]]
+npc = 458
+at = [3147, 3175, 0]
+label = "stage 10"
+quests = [[25, 10]]
+reach = ["Thank you. I'll give it a try!"]
+gains = [[552, 1]]
+
+[[target]]
+npc = 458
+at = [3147, 3175, 0]
+label = "stage 20, amulet lost"
+quests = [[25, 20]]
+attributes = { "restless-ghost:urhney" = true }
+reach = ["Ok, I'll try to be."]
+gains = [[552, 1]]
+
+[[target]]
+npc = 458
+at = [3147, 3175, 0]
+label = "stage 20, amulet held"
+quests = [[25, 20]]
+attributes = { "restless-ghost:urhney" = true }
+inventory = [[0, 552, 1]]
+reach = ["What are you talking about? I can see you've got it"]

@@ -764,6 +764,7 @@ impl Host for World {
         let k = self.raw_key(*entity);
         self.emit("removeAttribute", vec![k, json!(key)])?;
         self.nodes[*entity].attrs.remove(key);
+        self.nodes[*entity].node_attrs.remove(key);
         Ok(())
     }
     fn player_attribute(&mut self, entity: &N, key: &str) -> Result<Option<N>> {
@@ -784,6 +785,39 @@ impl Host for World {
     fn clear(&mut self, npc: &N) -> Result<()> {
         let k = self.raw_key(*npc);
         self.emit("npcClear", vec![k])
+    }
+    fn combat_running(&mut self, entity: &N) -> Result<bool> {
+        let k = self.raw_key(*entity);
+        self.emit("isRunning", vec![k.clone()])?;
+        Ok(self.answer_bool(&format!("isRunning:{}", k.as_str().unwrap_or("")), false))
+    }
+    fn is_active(&mut self, entity: &N) -> Result<bool> {
+        let k = self.raw_key(*entity);
+        self.emit("isActive", vec![k.clone()])?;
+        Ok(self.answer_bool(&format!("isActive:{}", k.as_str().unwrap_or("")), true))
+    }
+    fn submit_clear(&mut self, npc: &N, delay: i32) -> Result<()> {
+        // The recording pulser runs the pulse once, at once.
+        self.emit("submitPulse", vec![json!(delay)])?;
+        self.clear(npc)
+    }
+    fn set_gardener_attack(&mut self, player: &N, value: bool) -> Result<()> {
+        let k = self.raw_key(*player);
+        self.emit("setGardenerAttack", vec![k, json!(value)])
+    }
+    fn respawn_tick(&mut self, npc: &N) -> Result<i32> {
+        let k = self.raw_key(*npc);
+        self.emit("respawnTick", vec![k.clone()])?;
+        Ok(self.answer_int(&format!("respawnTick:{}", k.as_str().unwrap_or("")), 0))
+    }
+    fn game_ticks(&mut self) -> Result<i32> {
+        self.emit("ticks", vec![])?;
+        Ok(self.answer_int("ticks", 0))
+    }
+    fn quest_complete(&mut self, player: &N, quest: &str) -> Result<bool> {
+        let k = self.raw_key(*player);
+        self.emit("questComplete", vec![k, json!(quest)])?;
+        Ok(self.answer_bool("questComplete", false))
     }
     fn set_respawn(&mut self, npc: &N, respawn: bool) -> Result<()> {
         let k = self.raw_key(*npc);
@@ -1234,7 +1268,39 @@ impl Replay {
             }
             "attackable" => {
                 let entity = node_of(w, op, "entity");
-                json!(classes::is_attackable(w, &node.unwrap(), entity.as_ref())?.unwrap())
+                let npc = node.unwrap();
+                match classes::is_attackable(w, &npc, entity.as_ref())? {
+                    Some(v) => json!(v),
+                    None => {
+                        // The NPC member (recorded; answered by the case).
+                        let style = op.get("style").cloned().unwrap_or(Json::Null);
+                        let message = op["message"] == json!(true);
+                        let args = vec![
+                            w.raw_key(npc),
+                            w.okey(entity.as_ref()),
+                            style,
+                            json!(message),
+                        ];
+                        w.emit("npcAttackable", args)?;
+                        json!(w.answer_bool("npcAttackable", true))
+                    }
+                }
+            }
+            "hidden" => {
+                let viewer = node_of(w, op, "player");
+                // The case's `(Player) player` at the call.
+                if viewer.is_some_and(|v| w.kind(&v) != Kind::Player) {
+                    return Err(Error::Cast);
+                }
+                let npc = node.unwrap();
+                match classes::is_hidden(w, &npc, viewer.as_ref())? {
+                    Some(v) => json!(v),
+                    None => {
+                        let args = vec![w.raw_key(npc), w.okey(viewer.as_ref())];
+                        w.emit("npcHidden", args)?;
+                        json!(w.answer_bool("npcHidden", false))
+                    }
+                }
             }
             "interact" => {
                 let n = op["n"].as_u64().unwrap() as usize;
@@ -1378,8 +1444,9 @@ fn every_case_replays() {
 #[test]
 fn scanned_registration_matches_the_scan_order_case() {
     let quest = |p: Plugin| matches!(p, Plugin::Npc(Class::TempleGuardian | Class::MonkOfZamorak));
-    // VampireSlayerNPC came later: neither scan-order case registers it.
-    let later = |p: Plugin| matches!(p, Plugin::Npc(Class::VampireSlayer));
+    // VampireSlayerNPC and GardenerNPC came later: neither scan-order case
+    // registers them.
+    let later = |p: Plugin| matches!(p, Plugin::Npc(Class::VampireSlayer | Class::Gardener));
     scanned_registration_matches("scan order", 15, |p| !quest(p) && !later(p));
     scanned_registration_matches("scan order with the quest classes", 17, |p| !later(p));
 }
@@ -1492,5 +1559,5 @@ fn native_registrar_installs_the_functions() {
     assert_eq!(native.npc_handlers[0].0, 598);
     assert_eq!(native.npc_handlers[0].1, "option:hair-cut");
     assert_eq!(classes.for_id(520).unwrap().0, Class::Shop);
-    assert_eq!(classes.len(), 342);
+    assert_eq!(classes.len(), 343);
 }

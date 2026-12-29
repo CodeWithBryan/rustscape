@@ -3,12 +3,13 @@
 Compiled unchanged: AbstractNPC and IdleAbstractNPC (core/game/node/entity/npc), the generic NPC classes ShopNPC,
 BankerNPC (with its listeners, destination override and companion), CowNPC, DuckNPC, RatNPC, GuardNPC, MonkNPC,
 HighwayManNPC, IceGiantNPC, DarkWizardNPC, InfernalMageNPC (content/global/skill/slayer), TempleGuardianNPC and
-MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), VampireSlayerNPC
-(content/region/misthalin/draynor/quest/vampire), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
+MonkOfZamorakNPC (content/region/misthalin/quest/priestinperil), GardenerNPC (content/region/asgarnia/portsarim/quest/piratestreasure), VampireSlayerNPC
+(content/region/misthalin/draynor/quest/vampire), RestlessGhostPlugin's nested RestlessGhostNPC (its text inserted whole
+into an adapter of the plugin class), the listeners NPCTalkListener, NPCDisturbPlugin and HairCutPlugin, the
 gnome cooking job table (GnomeCookingJob, GnomeCookingConstants), with the unchanged OptionHandler, Plugin, IntType,
 core.api.Container and Direction. The members named in `markers` are original text inserted into the adapters of
 adapters.py at generation time (NPC.create, the Skills ids, BankBoothListener.BANK_BOOTHS, the BarcrawlType constants'
-NPC ids and BarcrawlType.forId). Everything else is a recording adapter answering from the case.
+NPC ids and BarcrawlType.forId, RestlessGhostPlugin.RestlessGhostNPC). Everything else is a recording adapter answering from the case.
 Java/Kotlin are test oracles only; --check never rewrites a fixture.
 """
 import argparse
@@ -58,6 +59,7 @@ UNCHANGED = [
     'content/region/misthalin/quest/priestinperil/TempleGuardianNPC.java',
     'content/region/misthalin/quest/priestinperil/MonkOfZamorakNPC.java',
     'content/region/misthalin/draynor/quest/vampire/VampireSlayerNPC.java',
+    'content/region/asgarnia/portsarim/quest/piratestreasure/GardenerNPC.java',
     H + 'NPCDisturbPlugin.java',
     H + 'HairCutPlugin.java',
     'content/minigame/gnomecooking/GnomeCookingJob.kt',
@@ -73,9 +75,11 @@ SCOPE = (
     'published ConstLib 1.4.28 (NPCs, Items and Scenery values checked against the suffixes of the names used), with '
     'the unchanged OptionHandler, Plugin, IntType, core.api.Container and Direction. Original text inserted into '
     'adapters at generation time: NPC.create (both overloads), Tasks.INFERNAL_MAGES (its level and NPC ids), the Skills ids, BankBoothListener.BANK_BOOTHS, the '
-    'BarcrawlType constants with their NPC ids and BarcrawlType.forId. Everything else is a recording adapter '
+    'BarcrawlType constants with their NPC ids, BarcrawlType.forId and RestlessGhostPlugin\'s nested RestlessGhostNPC (its whole '
+    'text, in an adapter of RestlessGhostPlugin holding only it). Everything else is a recording adapter '
     'answering from the case: the NPC constructor and the NPC/Entity members the classes reach (init, tick, '
     'handleTickActions, finalizeDeath, onAttack, onImpact, checkImpact (BattleState\'s attacker and hits), isAttackable, '
+    'isHidden (the respawn tick, the world\'s tick count and quest completion), '
     'getSwingHandler, walks, aggression, direction, transform, clear, setRespawn, attributes, chat), the player\'s inventory '
     '(containsItem, remove), Location (the constructor plane and 15-bit packing of Location.kt, its transforms and '
     'withinDistance), the InteractionListeners registry (on/setDest recorded in order), NPCDefinition handlers and '
@@ -83,7 +87,8 @@ SCOPE = (
     'handlers, skills, quests, diaries, ground items, spells, the zone monitor, DeathTask, random functions, the random '
     'event and holiday NPC lookups, the barcrawl manager and the gnome cooking completion dialogue. The clock the '
     'original reads itself (IdleAbstractNPC) is recorded relative to it in whole seconds. The cases added after the first '
-    '881 rows (VampireSlayerNPC) and their failure cases follow those rows, which are unchanged.'
+    '881 rows (VampireSlayerNPC, then GardenerNPC, then RestlessGhostNPC with its isHidden) and their failure cases '
+    'follow those rows, which are unchanged.'
 )
 
 
@@ -118,7 +123,20 @@ def markers():
         'ORIGINAL_BANK_BOOTHS': booths.group(0),
         'ORIGINAL_BARCRAWL_TYPES': constants,
         'ORIGINAL_BARCRAWL_FOR_ID': c.method(barcrawl, 'public static BarcrawlType forId(int id) {'),
+        'ORIGINAL_RESTLESS_GHOST_NPC': restless_ghost_npc(read(RESTLESS_GHOST_PLUGIN)),
     }
+
+
+RESTLESS_GHOST_PLUGIN = 'content/region/misthalin/lumbridge/quest/therestlessghost/RestlessGhostPlugin.java'
+
+
+def restless_ghost_npc(text):
+    """RestlessGhostPlugin's nested RestlessGhostNPC, its whole text (the plugin's closing brace follows it)."""
+    start = text.index('public static final class RestlessGhostNPC extends AbstractNPC {')
+    end = text.rindex('}')
+    if text[start:end].count('{') != text[start:end].count('}'):
+        raise RuntimeError('RestlessGhostPlugin.RestlessGhostNPC changed')
+    return text[start:end].rstrip()
 
 
 def libraries():
@@ -223,8 +241,8 @@ EXPECTED_ERRORS = (None, 'Null', 'Index', 'Cast', 'Binding')
 def generate(check):
     lock, classpath, checked = build()
     rows, cases, failing = [], [], []
-    # Each batch (the first cases, then the later ones) is followed by its failure cases, so earlier rows keep their places.
-    for batch in (corpus.cases, corpus.later_cases):
+    # Each batch (the first cases, then each later one) is followed by its failure cases, so earlier rows keep their places.
+    for batch in (corpus.cases, corpus.later_cases, corpus.gardener_cases, corpus.restless_ghost_cases):
         planned = list(batch())
         planned_cases = [case for case, _ in planned]
         planned_rows = execute(classpath, planned_cases)

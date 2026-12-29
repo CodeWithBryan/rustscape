@@ -62,13 +62,12 @@ the teleport location, messages and `hasRequirement` (world::live::quests).
 live_world `slayerentrances`: `towerdoor` (through the Slayer Tower's door
 4487). The caves' exits (23157, 23158, 15811, 15812), the entrance 15767 and
 the ladder 8785 are not in the start-up world's map, so no live check
-reaches them; none checks the statues. The Bryne digs are registered, but
-the spade's dig option (SpadeDigOptionPlugin) is not bound in this world (a
-spade's "dig" is the default "Nothing interesting happens."), so no player
-reaches them yet: binding it needs DigSpadeHandler's world pulse, its lock
-and a refusal at the dig locations of the content not installed
-(MapClueScroll, BarrowsCrypt, GiantMoleNPC, PiratesTreasurePlugin,
-PlagueCityListeners' `onDig`).
+reaches them; none checks the statues. The Bryne digs are registered and the spade's dig option
+(SpadeDigOptionPlugin) is bound (`Live::spade_dig`, DigSpadeHandler's world
+pulse in `EverydayWorld.world_pulses`), but no live scenario digs at them.
+The dig locations of content not installed (MapClueScroll, BarrowsCrypt,
+GiantMoleNPC) answer "You dig but find nothing." where the original runs
+that content.
 
 ## Not ported
 

@@ -96,6 +96,21 @@ impl Live {
                 {
                     // VampireSlayerNPC's (super::super::vampire_slayer).
                     Arc::new(super::super::vampire_slayer::VampireClass)
+                } else if matches!(
+                    self.inner
+                        .npcs
+                        .rows
+                        .get(&node)
+                        .and_then(|row| row.class)
+                        .and_then(|c| c.npc()),
+                    Some(
+                        crate::world::npc_classes::Class::Gardener
+                            | crate::world::npc_classes::Class::RestlessGhost
+                    )
+                ) {
+                    // GardenerNPC's (super::super::pirates_treasure), whose
+                    // isAttackable dispatches by class: RestlessGhostNPC's too.
+                    Arc::new(super::super::pirates_treasure::GardenerClass)
                 } else {
                     Arc::new(PlainNpc)
                 };

@@ -1078,6 +1078,12 @@ mod quest_kit {
                     Some(THE_DIG_SITE) => Arc::new(
                         rs09_server::world::content::digsite::the_dig_site::TheDigSite::default(),
                     ),
+                    Some(rs09_server::world::content::portsarim::pirates_treasure::CLASS) => {
+                        Arc::new(rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure::default())
+                    }
+                    Some(rs09_server::world::content::lumbridge::restless_ghost::CLASS) => {
+                        Arc::new(rs09_server::world::content::lumbridge::restless_ghost::RestlessGhost::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1423,6 +1429,15 @@ mod quest_kit {
             let inventory = super::Container::Inventory;
             content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
         }
+        /// `add` of a static Item constant: the kit's Item records no
+        /// constant built by a class initialiser.
+        fn inventory_add_constant(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let item = content::lumbridge::tutors::Host::constant_item(self.m, id, amount)
+                .map_err(lift)?;
+            let node = self.node();
+            let inventory = super::Container::Inventory;
+            content::Services::container_add(self.m, &node, inventory, &item).map_err(lift)
+        }
         /// The overlay's `GroundItemManager.create(item, player)`.
         fn ground_create(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
             self.emit(
@@ -1454,6 +1469,10 @@ mod quest_kit {
                 Some(Some(J::Number(n))) => Ok(n.as_i64().unwrap() as i32),
                 Some(_) => Err(rs09_server::world::quests::Error::Cast),
             }
+        }
+        /// `player.unlock()`, recorded "unlock" (the quest kit's Player).
+        fn unlock(&mut self, _: Player) -> Result<()> {
+            self.emit("unlock", vec![json!(0)])
         }
         /// The overlay's GameAttributes `removeAttribute(key)`, recorded
         /// "gameRemoveAttribute".
@@ -2555,6 +2574,132 @@ impl content::varrock::ned_dialogue::Host for Model {
 /// "sceneryHandlerPut"; the handler kept for the `sceneryOption` action),
 /// ContentAPI handleDoor, Properties' setTeleportLocation and combat pulse,
 /// the ImpactHandler and the GameAttributes read.
+/// The Restless Ghost's game attributes, as its overlay Player's
+/// GameAttributes records them.
+impl content::lumbridge::restless_ghost_plugin::Host for Model {
+    fn rg_game_attribute_present(&mut self, _: &NodeHandle, key: &str) -> Result<bool> {
+        self.emit("gameContainsKey", vec![json!(0), json!(key)])?;
+        Ok(self.stored_attribute(key).is_some())
+    }
+    fn rg_game_set_attribute_bool(&mut self, _: &NodeHandle, key: &str, value: bool) -> Result<()> {
+        self.emit("gameSetAttribute", vec![json!(0), json!(key), json!(value)])?;
+        let key = key.strip_prefix("/save:").unwrap_or(key);
+        self.store_attribute(key, Some(json!(value)));
+        Ok(())
+    }
+    /// The case's GHOST (the resetStatic action clears it before each case).
+    fn rg_ghost(&mut self) -> Result<Option<usize>> {
+        Ok(self
+            .kit
+            .get("rgGhost")
+            .and_then(J::as_u64)
+            .map(|n| n as usize))
+    }
+    /// The overlay's AbstractNPC: "abstractNpc" with the oid, the id and the
+    /// location; the NPC joins the case's list.
+    fn rg_new_ghost(&mut self, id: i32, at: [i32; 3]) -> Result<usize> {
+        let n = self.add_npc(id);
+        self.emit("abstractNpc", vec![json!(n), json!(id), json!(at)])?;
+        self.kit.insert(format!("rgNpc:{n}"), json!(id));
+        self.kit.insert("rgGhost".into(), json!(n));
+        Ok(n)
+    }
+    /// NPC.init's "npcInit"; the ghost's RestlessGhostNPC.init then sets its
+    /// combat style ("npcProperties", "combatStyle").
+    fn rg_npc_init(&mut self, npc: &usize) -> Result<()> {
+        let id = rg_npc_id(self, *npc);
+        self.emit("npcInit", vec![json!(npc), json!(id)])?;
+        if self.kit.get("rgGhost").and_then(J::as_u64) == Some(*npc as u64) {
+            self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+            self.emit("combatStyle", vec![json!(npc), json!("MELEE")])?;
+        }
+        Ok(())
+    }
+    fn rg_npc_set_invisible(&mut self, npc: &usize, invisible: bool) -> Result<()> {
+        let id = rg_npc_id(self, *npc);
+        self.emit(
+            "npcSetInvisible",
+            vec![json!(npc), json!(id), json!(invisible)],
+        )?;
+        self.kit
+            .insert(format!("rgInvisible:{npc}"), json!(invisible));
+        Ok(())
+    }
+    fn rg_npc_invisible(&mut self, npc: &usize) -> Result<bool> {
+        let id = rg_npc_id(self, *npc);
+        self.emit("npcInvisible", vec![json!(npc), json!(id)])?;
+        Ok(self.kit.get(&format!("rgInvisible:{npc}")) == Some(&json!(true)))
+    }
+    fn rg_submit_hide(&mut self, _: &usize) -> Result<()> {
+        self.emit(
+            "submitPulse",
+            vec![json!(content::lumbridge::restless_ghost_plugin::SHOW_TICKS)],
+        )?;
+        let f: KeptPulse =
+            std::sync::Arc::new(|m: &mut Model| content::lumbridge::restless_ghost_plugin::hide(m));
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn rg_scenery_replace(&mut self, scenery: &content::SceneryRef, with: i32) -> Result<()> {
+        self.emit(
+            "sceneryReplace",
+            vec![json!(scenery.id), json!(scenery.at), json!(with)],
+        )
+    }
+    fn rg_npc_create(&mut self, id: i32, at: [i32; 3]) -> Result<usize> {
+        self.emit("npcCreate", vec![json!(id), json!(at)])?;
+        let n = self.add_npc(id);
+        self.kit.insert(format!("rgNpc:{n}"), json!(id));
+        Ok(n)
+    }
+    fn rg_npc_set_walks(&mut self, npc: &usize, walks: bool) -> Result<()> {
+        self.emit("setWalks", vec![json!(npc), json!(walks)])
+    }
+    fn rg_npc_set_respawn(&mut self, npc: &usize, respawn: bool) -> Result<()> {
+        self.emit("npcSetRespawn", vec![json!(npc), json!(respawn)])
+    }
+    fn rg_npc_set_player(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("player"), json!("Player")],
+        )
+    }
+    fn rg_npc_melee(&mut self, npc: &usize) -> Result<()> {
+        let id = rg_npc_id(self, *npc);
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatStyle", vec![json!(npc), json!("MELEE")])
+    }
+    fn rg_define_npc_class(&mut self) -> Result<()> {
+        // The kit's AbstractNPC.newInstance returns itself, unrecorded.
+        Ok(())
+    }
+    fn rg_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = rg_npc_id(self, *npc);
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
+    }
+    /// The overlay's UseWithHandler.addHandler (OBJECT_TYPE 2), kept for
+    /// the useWith action.
+    fn rg_add_use_handler(&mut self, scenery: i32) -> Result<()> {
+        let class = content::lumbridge::restless_ghost_plugin::SKULL_CLASS;
+        self.emit("addHandler", vec![json!(scenery), json!(2), json!(class)])?;
+        self.kit.insert(
+            format!("useHandler:{scenery}"),
+            json!([class, content::lumbridge::restless_ghost::SKULL]),
+        );
+        Ok(())
+    }
+}
+
+/// The id of an NPC The Restless Ghost's plugin made.
+fn rg_npc_id(model: &Model, npc: usize) -> i64 {
+    model
+        .kit
+        .get(&format!("rgNpc:{npc}"))
+        .and_then(J::as_i64)
+        .unwrap_or(-1)
+}
+
 impl content::misthalin::priest_in_peril_option_plugin::Host for Model {
     fn put_scenery_option_handler(
         &mut self,
@@ -2977,6 +3122,178 @@ impl content::varrock::gertrudes_cat_dialogue::Host for Model {
         });
         kept(self, |k| k.pulses.push(f));
         Ok(())
+    }
+}
+
+/// Redbeard Frank's AchievementDiary statics (his overlay's
+/// AchievementDiary): recorded with the type and level, answered from the
+/// case's flags.
+impl content::portsarim::redbeard_frank_dialogue::Host for Model {
+    fn frank_falador_diary(
+        &mut self,
+        _: &NodeHandle,
+        call: content::portsarim::redbeard_frank_dialogue::DiaryCall,
+        level: i32,
+    ) -> Result<bool> {
+        use content::portsarim::redbeard_frank_dialogue::DiaryCall;
+        let (name, flag) = match call {
+            DiaryCall::CanReplace => ("diaryCanReplace", "diaryCanReplace"),
+            DiaryCall::HasClaimed => ("diaryHasClaimed", "diaryHasClaimed"),
+            DiaryCall::HasCompleted => ("diaryHasCompleted", "diaryHasCompleted"),
+            DiaryCall::FlagRewarded => ("diaryFlagRewarded", "diaryFlag"),
+            DiaryCall::GrantReplacement => ("diaryGrantReplacement", "diaryGrant"),
+        };
+        self.emit(name, vec![json!(0), json!("FALADOR"), json!(level)])?;
+        Ok(self.source[flag] == json!(true))
+    }
+}
+
+/// PiratesTreasurePlugin's calls as Redbeard Frank's overlay records them:
+/// the dialogue-dsl ItemDefinition's handler puts and the kit's
+/// DigSpadeHandler (kept for the `itemOption` and `dig` actions), QuestData's
+/// gardenerAttack (the case's flag), Morgan's NPC's setAttribute, the quest
+/// kit NPC's init and combat pulse, and the kit's HintIconManager.
+impl content::portsarim::pirates_treasure_plugin::Host for Model {
+    fn pt_put_item_option_handler(
+        &mut self,
+        id: i32,
+        key: &str,
+        class: &'static str,
+    ) -> Result<()> {
+        let simple = class.rsplit('.').next().unwrap_or(class);
+        self.emit("itemDef", vec![json!(id)])?;
+        self.emit("handlerPut", vec![json!(id), json!(key), json!(simple)])?;
+        self.kit
+            .insert(format!("itemHandler:{id}:{key}"), json!(class));
+        Ok(())
+    }
+    fn pt_register_dig(&mut self, at: [i32; 3], class: &'static str) -> Result<bool> {
+        let action = content::portsarim::pirates_treasure_plugin::DIG_SIMPLE_NAME;
+        self.emit("digRegister", vec![json!(at), json!(action)])?;
+        let key = format!("dig:{}:{}:{}", at[0], at[1], at[2]);
+        if self.kit.contains_key(&key) {
+            return Ok(false);
+        }
+        self.kit.insert(key, json!(class));
+        Ok(true)
+    }
+    fn pt_gardener_attack(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("gardenerAttack", vec![json!(0)])?;
+        Ok(self.source["gardenerAttack"] == json!(true))
+    }
+    fn pt_npc_set_target(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit(
+            "npcSetAttribute",
+            vec![json!(npc), json!("target"), json!("Player")],
+        )
+    }
+    fn pt_npc_init(&mut self, npc: &usize) -> Result<()> {
+        let id = content::portsarim::pirates_treasure_plugin::GARDENER;
+        self.emit("npcInit", vec![json!(npc), json!(id)])
+    }
+    fn pt_npc_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        let id = content::portsarim::pirates_treasure_plugin::GARDENER;
+        self.emit("npcProperties", vec![json!(npc), json!(id)])?;
+        self.emit("combatAttack", vec![json!(npc), json!("Player")])
+    }
+    /// The overlay InterfaceManager's "openComponent" of the static
+    /// MESSAGE_COMPONENT: built once, when PiratesTreasure first loads in the
+    /// JVM, as that case's second Component (ref 1), so it is in no case's
+    /// own component list.
+    fn pt_open_message(&mut self, player: &NodeHandle) -> Result<()> {
+        d::Host::manager(self, player)?;
+        let id = content::portsarim::pirates_treasure_plugin::MESSAGE_COMPONENT;
+        self.emit(
+            "openComponent",
+            vec![json!(0), json!(id), json!(1), json!(false)],
+        )
+    }
+    fn pt_hint_icon(&mut self, _: &NodeHandle, npc: &usize) -> Result<i32> {
+        self.emit("hintIcon", vec![json!(0), json!(["npc", npc])])?;
+        Ok(0)
+    }
+}
+
+/// The GlobalData fields of the Luthas, Wydin and banana crate overlays
+/// (luthasTask, karamjaBananas, wydinEmployee): "globalGet"/"globalSet" with
+/// the field's name, from the case's value, then what the case wrote.
+impl content::karamja::luthas_dialogue::Host for Model {
+    fn global_get(
+        &mut self,
+        _: &NodeHandle,
+        field: content::karamja::luthas_dialogue::Global,
+    ) -> Result<i32> {
+        let (name, boolean) = global_field(field);
+        self.emit("globalGet", vec![json!(name)])?;
+        let key = format!("global:{name}");
+        let v = match self.kit.get(&key) {
+            Some(v) => v.clone(),
+            None => self.source[name].clone(),
+        };
+        Ok(if boolean {
+            (v == json!(true)) as i32
+        } else {
+            v.as_i64().unwrap_or(0) as i32
+        })
+    }
+    fn global_set(
+        &mut self,
+        _: &NodeHandle,
+        field: content::karamja::luthas_dialogue::Global,
+        value: i32,
+    ) -> Result<()> {
+        let (name, boolean) = global_field(field);
+        let v = if boolean {
+            json!(value != 0)
+        } else {
+            json!(value)
+        };
+        self.emit("globalSet", vec![json!(name), v.clone()])?;
+        self.kit.insert(format!("global:{name}"), v);
+        Ok(())
+    }
+}
+fn global_field(field: content::karamja::luthas_dialogue::Global) -> (&'static str, bool) {
+    use content::karamja::luthas_dialogue::Global;
+    match field {
+        Global::LuthasTask => ("luthasTask", true),
+        Global::KaramjaBananas => ("karamjaBananas", false),
+        Global::WydinEmployee => ("wydinEmployee", true),
+    }
+}
+
+/// PortSarimPlugin's pulse hand-off (the quest kit's Pulser: "submitPulse"
+/// with the delay, the pulse kept for the case's pulse action) and the
+/// player's location (dialogue-dsl's recorded getLocation).
+impl content::portsarim::port_sarim_plugin::Host for Model {
+    fn psp_submit_pulse(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::portsarim::port_sarim_plugin::SarimPulse,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::portsarim::port_sarim_plugin::pulse(m, &player, pulse)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+    fn psp_player_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let (x, y, z) = rs09_server::world::dialogue_dsl::Host::location(self, player)?
+            .ok_or(d::Error::Null)?;
+        Ok([x, y, z])
+    }
+}
+
+/// WydinDoorPlugin's handleAutowalkDoor (this port's ContentAPI overlay):
+/// "handleAutowalkDoor" with the player, the door's id and location.
+impl content::portsarim::wydin_dialogue::Host for Model {
+    fn wydin_autowalk_door(&mut self, _: &NodeHandle, door: &content::SceneryRef) -> Result<()> {
+        self.emit(
+            "handleAutowalkDoor",
+            vec![json!(0), json!(door.id), json!(door.at)],
+        )
     }
 }
 

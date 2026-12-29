@@ -22,6 +22,8 @@ import content.region.misthalin.lumbridge.quest.sheepshearer.SheepShearer;
 import content.region.asgarnia.rimmington.quest.witchpotion.WitchsPotion;
 import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.portsarim.quest.piratestreasure.PiratesTreasure;
+import content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhost;
+import content.region.misthalin.draynor.quest.ernest.ErnestTheChicken;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
@@ -182,6 +184,8 @@ public class Support {
         if ("doric".equals(kind)) return new DoricsQuest();
         if ("vampire".equals(kind)) return new VampireSlayer();
         if ("pirate".equals(kind)) return new PiratesTreasure();
+        if ("ghost".equals(kind)) return new RestlessGhost();
+        if ("ernest".equals(kind)) return new ErnestTheChicken();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();

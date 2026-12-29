@@ -12,7 +12,7 @@ none of it gates the quest.
 
 | Original | Module (`crates/server/src/world/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `thelosttribe/LostTribe` | `content/dorgeshuun/lost_tribe.rs` | `quests` (docs/quests.md), and run by every corpus below | 54,046 in all |
+| `thelosttribe/LostTribe` | `content/dorgeshuun/lost_tribe.rs` | `quests` (docs/quests.md), and run by every corpus below | 57,379 in all |
 | `lumbridge/dialogue/SigmundDialogue` (2082) | `content/lumbridge/lumbridge_sigmund_dialogue.rs` | `lumbridge-sigmund-dialogue` | 1,310 (43 designed) |
 | `lumbridge/dialogue/DukeHoracioDialogue`'s `DukeHoracioTLTDialogue` file (741) | `content/lumbridge/duke_horacio_dialogue.rs` | `rune-mysteries` (docs/rune-mysteries.md) | 1,698 (118) |
 | `lumbridge/quest/cooksassistant/LumbridgeCookDialogue`'s Lost Tribe branch (278) | `content/lumbridge/lumbridge_cook_dialogue.rs` (ported before) | `lumbridge-cook-dialogue` | unchanged |
