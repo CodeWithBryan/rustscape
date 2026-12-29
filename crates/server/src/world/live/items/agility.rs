@@ -1640,6 +1640,36 @@ impl Live {
             .map_err(bind)
     }
 
+    /// `ForceMovement.run(e, start, destination, startAnim, animation,
+    /// direction)` for other content (Horror from the Deep's bridge).
+    pub fn force_movement_direction(
+        &mut self,
+        p: &P,
+        start: fm::Location,
+        destination: fm::Location,
+        start_animation: i32,
+        animation: i32,
+        direction: fm::Direction,
+    ) -> Bound<()> {
+        let statics = self.round.agility.statics.clone().unwrap_or_default();
+        let mut host = Agile::new(self, Some(p.clone()));
+        let form = fm::RunForm::Direction(
+            Some(fm::create_animation(start_animation)),
+            Some(fm::create_animation(animation)),
+            Some(direction),
+        );
+        let ran = fm::run_static(
+            &mut host,
+            &statics,
+            Some(p.node()),
+            Some(start),
+            Some(destination),
+            form,
+        );
+        self.inner.drain(p);
+        ran.map(|_| ()).map_err(bind)
+    }
+
     /// `ForceMovement.run(e, start, destination, animation)` for other
     /// content (Gertrude's Cat's fence): the movement is a world pulse kept
     /// and run as a shortcut's plain ForceMovement is.
