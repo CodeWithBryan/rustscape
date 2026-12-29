@@ -1,0 +1,29 @@
+# Jossik in the lighthouse after Horror from the Deep (JossikDialogue, docs/jossik-dialogue.md): the shop and the
+# prayerbooks (a damaged book sold for 5,000 coins), the casket swapped for a damaged god book, and the casket owed
+# (`needs-casket`).
+
+[[target]]
+npc = 1334
+at = [2509, 3637, 1]
+label = "stage 100, coins"
+reach = ["Funnily enough I have!"]
+gains = [[995, -5000]]
+inventory = [[0, 995, 5000]]
+quests = [[77, 100]]
+
+[[target]]
+npc = 1334
+at = [2509, 3637, 1]
+label = "stage 100, the casket"
+reach = ["I have it here."]
+gains = [[3849, -1]]
+inventory = [[0, 3849, 1]]
+quests = [[77, 100]]
+
+[[target]]
+npc = 1334
+at = [2509, 3637, 1]
+label = "stage 100, the casket owed"
+reach = ["I never had any casket"]
+attributes = { "needs-casket" = true }
+quests = [[77, 100]]

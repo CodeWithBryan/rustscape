@@ -47,6 +47,8 @@ pub struct ContentWorld {
     pub death_spawns: BTreeMap<Node, Vec<P>>,
     /// Desert Treasure's bosses and torch timers (super::desert_treasure).
     pub desert_treasure: super::desert_treasure::DtWorld,
+    /// Horror from the Deep's fights (super::horror_from_the_deep).
+    pub horror_from_the_deep: super::horror_from_the_deep::HftdWorld,
     /// `RockCrabNPC` is the class of its ids (the class scan names it).
     pub rock_crab_installed: bool,
     /// Each rock crab's `aggressor` and `target` fields, by node
@@ -93,6 +95,7 @@ impl ContentWorld {
             lost_city: Default::default(),
             harold: Default::default(),
             desert_treasure: Default::default(),
+            horror_from_the_deep: Default::default(),
             gertrudes_cat: Default::default(),
             vampire_slayer: Default::default(),
             dig_site_tables: None,

@@ -394,6 +394,12 @@ fun log(origin: Class<*>, type: Log, message: String) {
     oracle.Support.emit("log", origin.getName(), type.name, message)
 }
 
+// HorrorFromTheDeep's journal: recorded with the id, answered from the case's "varbits" (0 when unset).
+fun getVarbit(player: Player, varbitId: Int): Int {
+    oracle.Support.emit("get_varbit", varbitId)
+    return oracle.Support.varbit(varbitId)
+}
+
 fun getVarp(player: Player, varpIndex: Int): Int {
     oracle.Support.emit("get_varp", varpIndex)
     return oracle.Support.varp(varpIndex)

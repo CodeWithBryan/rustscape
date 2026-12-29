@@ -25,6 +25,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/misthalin/varrock/quest/dragonslayer/DragonSlayer.kt` | `world::content::varrock::dragon_slayer` (docs/dragon-slayer.md) |
 | `content/region/kandarin/ardougne/quest/plaguecity/PlagueCity.kt` | `world::content::ardougne::plague_city` (docs/plague-city.md) |
 | `content/region/desert/quest/deserttreasure/DesertTreasure.kt` | `world::content::desert::desert_treasure` (docs/desert-treasure.md) |
+| `content/region/fremennik/lighthouse/quest/horror/HorrorFromTheDeep.kt` | `world::content::lighthouse::horror_from_the_deep` (docs/horror-from-the-deep.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
 `QuestTabInterface` (the quest tab's button listener) was already
@@ -39,7 +40,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 51,286 cases: 621 designed and 50,665 injected failures
+(fixtures/quests) has 54,046 cases: 690 designed and 53,356 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -115,7 +116,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -126,8 +127,8 @@ What a `NotPorted` object does with a member its class overrides
 
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
-  them would refuse every login. Seventeen classes are skipped this way: five
-  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and twelve override `updateVarps` (DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  them would refuse every login. Sixteen classes are skipped this way: five
+  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and eleven override `updateVarps` (DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
   skip is counted under its class's name (`Foo.getConfig (...)`,
   `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
   (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the
@@ -217,7 +218,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 51,286 cases (621 designed, 50,665 injected failures). Keep every
+  Preserve the 54,046 cases (690 designed, 53,356 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

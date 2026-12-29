@@ -720,7 +720,7 @@ persists, and `::shutdown`/`::update` were refused.
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
   `getConfig` and `updateVarps` are named skips, counted per class (five
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; twelve `updateVarps` overrides: DesertTreasure, TheGolemQuest, HorrorFromTheDeep, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine), and every
   other overridden member of a class without a port is refused by name.
 - The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
   which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's
@@ -1165,6 +1165,10 @@ refusal and nothing moves), `world/live/desert_treasure.rs`, and the
 Archaeologist's "Read book" (`BookInterface.openBook` with `TranslationBook`:
 the dialogue closes, the translation stays held; "Don't read book" goes on),
 `ported/archaeologist_dialogue.rs`, docs/desert-treasure.md;
+Horror from the Deep's three books' "read" (`JossikJournal`, `AncientDiary`,
+`LighthouseManual`: the book interfaces are not ported; the listener answers the
+refusal and the book stays held), `world/live/horror_from_the_deep.rs`,
+docs/horror-from-the-deep.md;
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
 `grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),

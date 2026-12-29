@@ -61,6 +61,8 @@ impl Live {
                 .or_else(|| super::super::wall_beast::behaviour_for(id))
                 // Desert Treasure's bosses and ice blocks (super::super::desert_treasure).
                 .or_else(|| super::super::desert_treasure::behaviour_for(id))
+                // Horror from the Deep's fights (super::super::horror_from_the_deep).
+                .or_else(|| super::super::horror_from_the_deep::behaviour_for(id))
                 .or_else(|| {
                     // ImplingBehavior and ImplingSpawnerBehavior
                     // (super::super::items::implings).
@@ -80,6 +82,9 @@ impl Live {
                 } else if self.is_koschei(node) {
                     // KoscheiNPC's (super::super::fremennik_trials).
                     Arc::new(super::super::fremennik_trials::KoscheiClass)
+                } else if self.is_horror_from_the_deep_boss(node) {
+                    // DagonnothBabyNPC's and DagannothMotherNPC's (super::super::horror_from_the_deep).
+                    Arc::new(super::super::horror_from_the_deep::HftdClass)
                 } else if self
                     .inner
                     .npcs

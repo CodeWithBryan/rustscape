@@ -12,6 +12,7 @@
 //! `Animator.animate`/`forceAnimation` and `Entity.visualize` of a player or
 //! an NPC; `Entity.get/set/removeAttribute` of a player (GameAttributes, with
 //! `/save:`); `InterfaceManager.open/close` (the world's interface context);
+//! `PacketDispatch.sendInterfaceConfig` of a player (setComponentVisibility, setTitle);
 //! `Skills.addExperience`, `getStaticLevel`, `getLevel` of a player;
 //! `Shop.openFor` of a `Shops.shopsByNpc` shop; `IronmanManager.isIronman` and
 //! `getMode` of a player (its IronmanManager); `BankContainer.canAdd`,
@@ -473,6 +474,24 @@ impl LiveApi<'_> {
                 self.live
                     .content_open_interface(&p.0, id)
                     .map_err(dialogue_error)?;
+                Reply::Unit
+            }
+            M::SendInterfaceConfig => {
+                // `player.packetDispatch.sendInterfaceConfig(iface, child, hide)`
+                // (setComponentVisibility, setTitle).
+                let p = self.player(node(a, 0)?)?;
+                let (iface, child) = (int(a, 1)?, int(a, 2)?);
+                let Some(Arg::Bool(hide)) = a.get(3) else {
+                    return Err(Error::Cast);
+                };
+                crate::world::dialogue::Host::send_interface_config(
+                    &mut *self.live,
+                    p,
+                    iface,
+                    child,
+                    *hide,
+                )
+                .map_err(dialogue_error)?;
                 Reply::Unit
             }
             M::InterfaceClose => {

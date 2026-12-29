@@ -39,7 +39,10 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # dialogue a pulse opens, as a cutscene's);
                              # or "prompt": the Continue that opens an input
                              # prompt (a client script, nothing said);
-                             # optional `holds`: the exact stacks after the step
+                             # optional `holds`: the exact stacks after the step;
+                             # a pick whose option closes the chatbox takes
+                             # `message` (a game message it sends) in place of
+                             # `expect` and `chatbox`
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts;
                              # `reward` alone: the step before finished the quest
@@ -81,7 +84,9 @@ attack = 655                 # Attack on the nearest NPC of the type (waited for
                              # `expect` and `chatbox`, for the dialogue a hit opens (an NPC
                              # that never dies); with `varbit = [id, value]`, attacked again
                              # until the player's varbit has the value (each attack waits for
-                             # a hit; Desert Treasure's ice blocks)
+                             # a hit; Desert Treasure's ice blocks); `within = <seconds>`
+                             # bounds the wait for its death instead of three minutes (an
+                             # NPC hurt in one form only, the Dagannoth mother)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message

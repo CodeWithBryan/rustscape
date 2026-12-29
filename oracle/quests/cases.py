@@ -65,6 +65,10 @@ def desert(when='before'):
     return dict(kind='desert', quest='DESERT_TREASURE', when=when)
 
 
+def horror(when='before'):
+    return dict(kind='horror', quest='HORROR_FROM_THE_DEEP', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -114,7 +118,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'inventory_amount', 'model', 'angle']
+                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -718,6 +722,60 @@ def gertrude_cases():
                [player(stages=[(G, 40)])]), None
 
 
+def horror_cases():
+    # HorrorFromTheDeep (the unchanged class): the journal reads its eight varbits (key, both bridge halves, the
+    # door entered, the tar, the light, the lens, the strange wall) before drawing the argument's stage (0 with the
+    # two levels met or not, 1 to 3 with every mix of the bridge, the key and the door, the lamp's three parts at 3,
+    # 4 and 5 with the wall found or not, 100 with the god books' access or not, others nothing past the base body);
+    # the finish (the title, the casket's model, the reward lines, the three skills' experience, the baby's attribute
+    # removed) and its reward screen's close; reset (the three attributes, varp 351); updateVarps through the tab's
+    # synchronisation and setQuestStage at each stage (10 from 10); the config.
+    H = 77
+    HQ = 'HORROR_FROM_THE_DEEP'
+    j = lambda stage: op('draw_journal', quest=HQ, stage=stage)
+
+    def p(stage, varbits=None, **kw):
+        out = player(stages=[(H, stage)], **kw)
+        if varbits:
+            out['varbits'] = {str(k): v for k, v in varbits.items()}
+        return out
+    yield case([horror(), DORIC], [j(0)], [p(0)]), 0
+    yield case([horror(), DORIC], [j(0)], [p(0, levels={16: 35, 6: 13})]), 0
+    yield case([horror(), DORIC], [j(0)], [p(0, levels={16: 34, 6: 99})]), None
+    for stage in [1, 2, 3]:
+        for key, west, east, door in [(0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 1, 0), (1, 1, 0, 0), (1, 0, 1, 0), (1, 1, 1, 0),
+                                      (1, 1, 1, 1), (0, 0, 0, 1), (2, 1, 1, 1)]:
+            yield case([horror(), DORIC], [j(stage)], [p(stage, {38: key, 36: west, 37: east, 39: door})]), \
+                0 if (key, west, east, door) == (1, 1, 1, 1) else None
+    for tar, lit, lens in [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 1), (1, 1, 0)]:
+        yield case([horror(), DORIC], [j(3)], [p(3, {38: 1, 36: 1, 37: 1, 39: 1, 46: tar, 48: lit, 47: lens})]), None
+    for stage in [4, 5]:
+        for door in [0, 1]:
+            yield case([horror(), DORIC], [j(stage)], [p(stage, {35: door})]), 0 if door else None
+    for access in [None, True, False]:
+        attributes = None if access is None else {'/save:god_books:access': access}
+        yield case([horror(), DORIC], [j(100)], [p(100, attributes=attributes)]), 0 if access else None
+    for stage in [6, 9, 10, 99, 101]:
+        yield case([horror(), DORIC], [j(stage)], [p(stage)]), None
+    yield case([horror(), DORIC], [j(100)], [p(5, {38: 1})]), None
+    finish = [op('finish', quest=HQ), op('close_reward'), j(100)]
+    yield case([horror(), DORIC], finish, [p(5, points=12, attributes={'/save:hftd:babyDag': True})]), 0
+    yield case([horror(), DORIC], [op('finish', quest=HQ), op('finish', quest=HQ)], [p(5)]), None
+    every = {'/save:needs-casket': True, '/save:god_books:access': True, '/save:hftd:babyDag': True}
+    yield case([horror(), DORIC], [op('reset', quest=HQ)], [p(100, attributes=every)]), 0
+    yield case([horror(), DORIC], [op('reset', quest=HQ)], [p(0)]), None
+    for stage in [0, 1, 2, 3, 4, 5, 9, 10, 11, 100]:
+        yield case([horror(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage in (5, 100) else None
+    for stage in [1, 2, 5, 100]:
+        yield case([horror(), DORIC], [op('api_set_stage', quest=HQ, stage=stage)], [p(stage - 1 if stage < 100 else 5)]), \
+            0 if stage == 2 else None
+    yield case([horror(), DORIC], [op('start', quest=HQ), j(1), op('get_config', quest=HQ, stage=0),
+                                   op('get_config', quest=HQ, stage=3), op('get_config', quest=HQ, stage=100),
+                                   op('to_string', quest=HQ)]), 0
+    yield case([horror(when='scan'), DORIC], [op('get_quest', quest=HQ), j(2)]), None
+    yield case([horror(), DORIC], [op('has_requirements', quest=HQ), op('is_started', quest=HQ)], [p(4)]), None
+
+
 
 def sheep_cases():
     # SheepShearer (the unchanged class): the journal draws from the stage argument (0; 10 and 90 the wool still to
@@ -894,5 +952,5 @@ def digsite_cases():
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
+                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases]:
         yield from group()

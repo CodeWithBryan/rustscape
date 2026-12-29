@@ -783,8 +783,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// a varp or varbit for each registered quest whose class does not override
 /// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
 /// varp 465, DesertTreasure's nine varbits: the cave entrance, the ring, the
-/// four obelisks, the troll family, the quest's and the mirrors').
-const QUEST_TAB_NATIVE: usize = 72;
+/// four obelisks, the troll family, the quest's and the mirrors'),
+/// HorrorFromTheDeep's varbit 34).
+const QUEST_TAB_NATIVE: usize = 73;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -25430,7 +25431,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["press"] => {
                 known(
                     step,
-                    &["press", "option", "expect", "chatbox", "lines", "holds"],
+                    &[
+                        "press", "option", "expect", "chatbox", "lines", "holds", "message",
+                    ],
                     &what,
                 );
                 assert_eq!(
@@ -25439,12 +25442,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     "{}: {what}: `option` goes with press = \"pick\" and only with it",
                     path.display()
                 );
-                let ends = matches!(step["press"].as_str(), Some("end" | "prompt"));
+                assert!(
+                    !step.contains_key("message") || step.contains_key("option"),
+                    "{}: {what}: `message` goes with press = \"pick\" only",
+                    path.display()
+                );
+                // A pick whose option closes the dialogue waits for a game
+                // message instead (`message`, no `expect` or `chatbox`).
+                let ends = matches!(step["press"].as_str(), Some("end" | "prompt"))
+                    || step.contains_key("message");
                 for key in ["expect", "chatbox"] {
                     assert_eq!(
                         step.contains_key(key),
                         !ends,
-                        "{}: {what}: `{key}` goes with every press but \"end\" and \"prompt\"",
+                        "{}: {what}: `{key}` goes with every press but \"end\", \"prompt\" and a pick's `message`",
                         path.display()
                     );
                 }
@@ -25622,7 +25633,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["attack"] => {
                 known(
                     step,
-                    &["attack", "becomes", "expect", "chatbox", "varbit"],
+                    &["attack", "becomes", "expect", "chatbox", "varbit", "within"],
                     &what,
                 );
                 assert!(
@@ -26071,6 +26082,25 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 );
                 continue;
             }
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                // A pick whose option closes the dialogue: the game message
+                // it sends (a strange wall's slot taking the item).
+                let option = step["option"].as_str().unwrap();
+                let at = one
+                    .texts
+                    .iter()
+                    .rev()
+                    .find(|(_, _, t)| t == option)
+                    .map(|(_, p, _)| *p)
+                    .unwrap_or_else(|| panic!("{what}: no option {option:?} shown"));
+                let from = one.messages.len();
+                one.send(continue_option(at >> 16, at & 0xffff)).await;
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.messages[from..].iter().any(|(_, m)| m.contains(message))
+                })
+                .await;
+                continue;
+            }
             let press = match press {
                 "talk" => Press::Talk,
                 "next" => Press::Next,
@@ -26454,7 +26484,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             }
             let index = attack_nearest(&mut one, &[id], &what).await;
             let becomes = step.get("becomes").map(int);
-            one.until_pinging(Duration::from_secs(180), &what, |c| match becomes {
+            // `within`: a longer bound in seconds (a fight whose NPC takes
+            // damage only in one of its forms, as the Dagannoth mother's).
+            let within = step.get("within").map_or(180, |v| int(v) as u64);
+            one.until_pinging(Duration::from_secs(within), &what, |c| match becomes {
                 Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),
                 None => !c.npcs.actors.contains_key(&index),
             })
