@@ -26,6 +26,7 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
@@ -59,7 +60,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 22] = [
+pub const PORTED: [(&str, MakeQuest); 23] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -90,6 +91,7 @@ pub const PORTED: [(&str, MakeQuest); 22] = [
     }),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
+    (monks_friend::CLASS, || Arc::new(MonksFriend::default())),
     (waterfall_quest::CLASS, || {
         Arc::new(WaterfallQuest::default())
     }),

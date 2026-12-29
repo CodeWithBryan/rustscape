@@ -12,6 +12,7 @@ pub mod jethick_dialogue;
 pub mod kidnapped_elena_dialogue;
 pub mod martha_rehnison_dialogue;
 pub mod milli_rehnison_dialogue;
+pub mod monks_friend;
 pub mod mourner_ardougne_wall_dialogue;
 pub mod mourner_edmond_house_dialogue;
 pub mod pc;

@@ -73,6 +73,10 @@ def waterfall(when='before'):
     return dict(kind='waterfall', quest='WATERFALL_QUEST', when=when)
 
 
+def monks(when='before'):
+    return dict(kind='monks', quest='MONKS_FRIEND', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -1001,8 +1005,40 @@ def waterfall_cases():
                [p(20)]), None
 
 
+def monks_cases():
+    # MonksFriend (the unchanged class): the journal draws the argument's stage (0; 10; 20 to 49 the blanket struck;
+    # 30 Cedric's search; 50 to 99 and 100 the cart, the party and QUEST COMPLETE); the finish (the law rune's model,
+    # three reward lines, Woodcutting experience, eight law runes added, a full inventory adding nothing) and its
+    # close; setStage through set_stage, setQuestStage and the tab's synchronisation; the config.
+    M = 89
+    MQ = 'MONKS_FRIEND'
+    j = lambda stage: op('draw_journal', quest=MQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(M, stage)], **kw)
+    for stage in [0, 10, 20, 30, 40, 41, 42, 50, 99, 100]:
+        yield case([monks(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 30, 100) else None
+    for stage in [5, 101, -1]:
+        yield case([monks(), DORIC], [j(stage)], [p(stage)]), None
+    finish = [op('finish', quest=MQ), op('close_reward'), j(100)]
+    yield case([monks(), DORIC], finish, [p(50, points=4)]), 0
+    yield case([monks(), DORIC], finish, [p(50, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([monks(), DORIC], [op('finish', quest=MQ), op('finish', quest=MQ)], [p(50)]), None
+    for stage in [0, 10, 50, 100]:
+        yield case([monks(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 50 else None
+    for stage in [10, 20, 50, 100]:
+        yield case([monks(), DORIC], [op('set_stage', quest=MQ, stage=stage), op('api_stage', quest=MQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 20 else None
+    yield case([monks(), DORIC], [op('start', quest=MQ), j(10), op('get_config', quest=MQ, stage=0),
+                                  op('get_config', quest=MQ, stage=10), op('get_config', quest=MQ, stage=100),
+                                  op('to_string', quest=MQ)]), 0
+    yield case([monks(), DORIC], [op('api_start', quest=MQ), op('api_finish', quest=MQ)], [p(0)]), None
+    yield case([monks(when='scan'), DORIC], [op('get_quest', quest=MQ), j(20)], [p(20)]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, waterfall_cases]:
+                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, waterfall_cases,
+                  monks_cases]:
         yield from group()
