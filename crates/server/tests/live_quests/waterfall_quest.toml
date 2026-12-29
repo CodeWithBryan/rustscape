@@ -317,5 +317,8 @@ scenery = [33047, 2530, 9844, 1]
 message = "You search the chest and find a small amulet."
 
 [[step]]
+pause = 3
+
+[[step]]
 scenery = [33066, 2542, 9811, 1]
 message = "You take the urn and close the coffin."

@@ -43,6 +43,9 @@ use = [298, 5, 2002, 2568, 9893]
 message = "You open the door and walk through."
 
 [[step]]
+pause = 3
+
+[[step]]
 use = [298, 5, 2002, 2566, 9901]
 message = "You open the door and walk through."
 
