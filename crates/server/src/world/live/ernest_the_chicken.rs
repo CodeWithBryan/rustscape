@@ -65,11 +65,16 @@ impl Live {
                 &m.npc,
                 m.chicken.as_ref(),
                 &mut m.counter,
-            )
-            .map_err(|e| format!("ProfessorOddensteinPlugin pulse: {e:?}"))?;
+            );
             self.inner.drain(&m.player);
-            if !done {
-                kept.push(m);
+            // As the canonical pulse runner: a failed pulse is logged and
+            // dropped alone; the others (other players') keep running.
+            match done {
+                Ok(false) => kept.push(m),
+                Ok(true) => {}
+                Err(e) => self
+                    .inner
+                    .log_line(format!("ProfessorOddensteinPlugin pulse failed: {e:?}")),
             }
         }
         // A pulse submitted while these ran (none does) would be kept too.

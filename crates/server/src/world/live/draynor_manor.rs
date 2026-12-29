@@ -83,11 +83,16 @@ impl Live {
             if !self.inner.node_active(r.player.node()) {
                 continue;
             }
-            let done = dm::pulse(self, &r.player.0, &mut r.pulse)
-                .map_err(|e| format!("Draynor Manor pulse: {e:?}"))?;
+            // As the canonical pulse runner: a failed pulse is logged and
+            // dropped alone; the others (other players') keep running.
+            let done = dm::pulse(self, &r.player.0, &mut r.pulse);
             self.inner.drain(&r.player);
-            if !done {
-                kept.push(r);
+            match done {
+                Ok(false) => kept.push(r),
+                Ok(true) => {}
+                Err(e) => self
+                    .inner
+                    .log_line(format!("Draynor Manor pulse failed: {e:?}")),
             }
         }
         kept.append(&mut self.content.manor.pulses);
@@ -104,10 +109,12 @@ impl Live {
             if !self.inner.node_active(p.node()) {
                 continue;
             }
-            let done = ff::pulse(self, &p.0, used, with, product)
-                .map_err(|e| format!("FishfoodPlugin pulse: {e:?}"));
+            let done = ff::pulse(self, &p.0, used, with, product);
             self.inner.drain(&p);
-            done?;
+            if let Err(e) = done {
+                self.inner
+                    .log_line(format!("FishfoodPlugin pulse failed: {e:?}"));
+            }
         }
         Ok(())
     }

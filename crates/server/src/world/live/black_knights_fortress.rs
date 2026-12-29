@@ -65,11 +65,16 @@ impl Live {
             if !self.inner.node_active(r.player.node()) {
                 continue;
             }
-            let done = bk::pulse(self, &r.player.0, &mut r.pulse)
-                .map_err(|e| format!("BKFortressPlugin pulse: {e:?}"))?;
+            let done = bk::pulse(self, &r.player.0, &mut r.pulse);
             self.inner.drain(&r.player);
-            if !done {
-                kept.push(r);
+            // As the canonical pulse runner: a failed pulse is logged and
+            // dropped alone; the others (other players') keep running.
+            match done {
+                Ok(false) => kept.push(r),
+                Ok(true) => {}
+                Err(e) => self
+                    .inner
+                    .log_line(format!("BKFortressPlugin pulse failed: {e:?}")),
             }
         }
         kept.append(&mut self.content.fortress.pulses);
