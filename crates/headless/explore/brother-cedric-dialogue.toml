@@ -1,0 +1,62 @@
+# Brother Cedric in the forest north of the monastery (BrotherCedricDialogue, docs/brother-cedric-dialogue.md): drunk
+# (below 30), found (30), the jug of water (40), the cart and the wood (41), the logs (42), on his way (50) and the
+# thanks (100).
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "before"
+reach = ["La..di..da..hic..up!"]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 30"
+reach = ["Oh dear, oh dear, I knew I had to do something!"]
+quests = [[89, 30]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 40"
+reach = ["Thanks! *hic*"]
+quests = [[89, 40]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 40 water"
+inventory = [[0, 1937, 1]]
+reach = ["Ok, I'll see what I can find.", "In that case I'd better drink more wine! It helps me think."]
+gains = [[1937, -1]]
+quests = [[89, 40]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 42"
+reach = ["Not yet, I'm afraid."]
+quests = [[89, 42]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 42 logs"
+inventory = [[0, 1511, 1]]
+reach = ["Ok! I'll see you later!"]
+gains = [[1511, -1]]
+quests = [[89, 42]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 50"
+reach = ["Could you tell Omad that I'll be back soon?"]
+quests = [[89, 50]]
+
+[[target]]
+npc = 280
+at = [2615, 3256, 0]
+label = "stage 100"
+reach = ["Brother Omad sends you his thanks!"]
+quests = [[89, 100]]

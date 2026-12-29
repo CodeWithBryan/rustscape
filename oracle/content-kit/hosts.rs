@@ -976,6 +976,7 @@ mod quest_kit {
         rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
     const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
+    const MONKS_FRIEND: &str = rs09_server::world::content::ardougne::monks_friend::CLASS;
     const WATERFALL_QUEST: &str = rs09_server::world::content::kandarin::waterfall_quest::CLASS;
     const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
     const VAMPIRE_SLAYER: &str = rs09_server::world::content::draynor::vampire_slayer::CLASS;
@@ -1068,6 +1069,7 @@ mod quest_kit {
                         rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
                     ),
                     Some(WATERFALL_QUEST) => Arc::new(rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest::default()),
+                    Some(MONKS_FRIEND) => Arc::new(rs09_server::world::content::ardougne::monks_friend::MonksFriend::default()),
                     Some(WITCHS_POTION) => Arc::new(
                         rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
                     ),
@@ -3102,5 +3104,29 @@ impl content::kandarin::golrie_dialogue::Host for Model {
             json!(false),
         ];
         self.emit("queueScript", args)
+    }
+}
+
+impl content::ardougne::brother_omad_dialogue::Host for Model {
+    /// The Kandarin quest kit's RegionManager.getNpc (oracle/kandarin-quests-kit/stand-ins): "getNpc" with the
+    /// tile, the id and the distance, answered null.
+    fn monks_friend_region_npc(
+        &mut self,
+        at: [i32; 3],
+        id: i32,
+        distance: i32,
+    ) -> Result<Option<usize>> {
+        self.emit("getNpc", vec![json!(at), json!(id), json!(distance)])?;
+        Ok(None)
+    }
+    /// The quest kit's GameWorld.Pulser.submit(pulse): "submitPulse" with the party pulse's delay 1, never run.
+    fn monks_friend_party(
+        &mut self,
+        _: &NodeHandle,
+        _: Option<usize>,
+        _: Option<usize>,
+        _: bool,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])
     }
 }

@@ -412,6 +412,14 @@ overlay and `oracle/kandarin-quests-kit`. The listeners, the book's read and Gol
 (`world/live/waterfall_quest.rs`, no corpus); `live_quests/waterfall_quest.toml` and `waterfall_quest_cave.toml`
 walk the quest.
 
+## 19. Monk's Friend
+
+Three listener ports (Brother Omad, Brother Cedric, a monastery monk), each opening its DialogueFile with `NPC(id)`,
+with `MonksFriend` in the quests corpus: docs/monks-friend.md. The Kandarin quest kit gained a RegionManager stand-in
+(the content kit's `getObject` plus `getNpc`, recorded and answered null). Omad's party is the module's Host: the
+corpus records the region reads and the pulse's submission; the live world runs the party
+(`world/live/monks_friend.rs`); `live_quests/monks_friend.toml` walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -432,7 +440,7 @@ walk the quest.
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
   docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
-  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; The Fremennik Trials'
+  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
@@ -442,7 +450,7 @@ walk the quest.
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

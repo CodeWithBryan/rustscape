@@ -6,12 +6,15 @@
 
 pub mod alrena_dialogue;
 pub mod bravek_dialogue;
+pub mod brother_cedric_dialogue;
+pub mod brother_omad_dialogue;
 pub mod clerk_dialogue;
 pub mod edmond_dialogue;
 pub mod jethick_dialogue;
 pub mod kidnapped_elena_dialogue;
 pub mod martha_rehnison_dialogue;
 pub mod milli_rehnison_dialogue;
+pub mod monastery_monk_dialogue;
 pub mod monks_friend;
 pub mod mourner_ardougne_wall_dialogue;
 pub mod mourner_edmond_house_dialogue;
