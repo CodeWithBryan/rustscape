@@ -2022,6 +2022,11 @@ impl Live {
                 .map(Some)
                 .map_err(listeners::Error::Binding);
         }
+        // WaterfallListeners' setDest (super::waterfall_quest).
+        if let Some(dest) = function.value::<super::waterfall_quest::WaterfallDest>() {
+            let [x, y, z] = dest.0;
+            return Ok(Some(Location::new(x, y, z)));
+        }
         // BlastFurnaceListeners' setDest (super::items::blast_furnace).
         if let Some(dest) = function.value::<super::items::blast_furnace::BlastDest>() {
             let [x, y, z] = dest.0;

@@ -796,6 +796,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_lost_city_listeners()?;
     live.install_desert_treasure()?;
     live.install_horror_from_the_deep()?;
+    live.install_waterfall_quest()?;
     live.install_dig_site()?;
     live.install_jobs()?;
     live.install_mta()?;

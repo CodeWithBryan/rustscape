@@ -1169,6 +1169,9 @@ Horror from the Deep's three books' "read" (`JossikJournal`, `AncientDiary`,
 `LighthouseManual`: the book interfaces are not ported; the listener answers the
 refusal and the book stays held), `world/live/horror_from_the_deep.rs`,
 docs/horror-from-the-deep.md;
+Waterfall Quest's mithril seeds' "plant" (`MithrilSeedsListener`: the listener
+answers the refusal and the seeds stay held), `world/live/waterfall_quest.rs`,
+docs/waterfall-quest.md;
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
 `grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),

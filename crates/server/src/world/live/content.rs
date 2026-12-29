@@ -49,6 +49,10 @@ pub struct ContentWorld {
     pub desert_treasure: super::desert_treasure::DtWorld,
     /// Horror from the Deep's fights (super::horror_from_the_deep).
     pub horror_from_the_deep: super::horror_from_the_deep::HftdWorld,
+    /// Waterfall Quest's rope crossing (super::waterfall_quest).
+    pub waterfall_quest: super::waterfall_quest::WaterfallWorld,
+    /// The Book on Baxtorian's book tables (super::waterfall_quest).
+    pub waterfall_books: crate::world::books::Tables,
     /// `RockCrabNPC` is the class of its ids (the class scan names it).
     pub rock_crab_installed: bool,
     /// Each rock crab's `aggressor` and `target` fields, by node
@@ -96,6 +100,8 @@ impl ContentWorld {
             harold: Default::default(),
             desert_treasure: Default::default(),
             horror_from_the_deep: Default::default(),
+            waterfall_quest: Default::default(),
+            waterfall_books: Default::default(),
             gertrudes_cat: Default::default(),
             vampire_slayer: Default::default(),
             dig_site_tables: None,
