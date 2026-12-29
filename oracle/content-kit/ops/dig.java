@@ -1,0 +1,1 @@
+   case"dig":{List at=(List)a.get("at");List<Integer> key=java.util.Arrays.asList(Rec.n(at.get(0)),Rec.n(at.get(1)),Rec.n(at.get(2)));core.game.global.action.DigAction d=core.game.global.action.DigSpadeHandler.action(key);if(d==null)return "none";d.run(player);return null;}

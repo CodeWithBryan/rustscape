@@ -576,6 +576,10 @@ pub trait Host {
     /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
     /// -1)`, nothing dropped.
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// `player.getInventory().add(ITEM)` of a static Item constant of the
+    /// quest class (built when the class loads, so no `new Item` of the
+    /// call's own): `add(item, true, -1)`, nothing dropped.
+    fn inventory_add_constant(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `GroundItemManager.create(new Item(id, amount), player)`: the item
     /// dropped for the player where they stand.
     fn ground_create(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
@@ -589,6 +593,8 @@ pub trait Host {
     /// `player.getGameAttributes().removeAttribute(key)`: the attribute and
     /// its saved mark removed, without Entity's AttributeRemoveEvent.
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.unlock()` (ErnestTheChicken's finish).
+    fn unlock(&mut self, player: Player) -> Result<()>;
     /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
     /// player)`: the item made, the location read, the item dropped there
     /// for the player.

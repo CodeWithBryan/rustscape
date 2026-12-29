@@ -3,7 +3,7 @@
 //! actions `register` (the ported plugin's prototype, then `init`), `openId`
 //! (`DialogueInterpreter.open(id, npc)`), `openArgs`
 //! (`DialogueInterpreter.open(id, args...)`), `registerOption`, `option`,
-//! `sceneryOption`,
+//! `sceneryOption`, `itemOption`, `dig`,
 //! `defineComponent`, `component`, `runTask` (a task runTask kept) and
 //! `attrCall` (a function object stored as an attribute) and `pulse` (one
 //! `pulse()` of a kept pulse) (oracle/content-kit/ops)
@@ -51,6 +51,12 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "registerOption" => Some(register_option(model, action)),
         "option" => Some(option(model, action)),
         "sceneryOption" => Some(scenery_option(model, action)),
+        "itemOption" => Some(item_option(model, action)),
+        "dig" => Some(dig(model, action)),
+        "useWith" => Some(use_with(model, action)),
+        // A content class's static field cleared (ops/resetStatic.java): the
+        // model keeps no static state across cases.
+        "resetStatic" => Some(Ok(J::Null)),
         "defineComponent" => Some(define_component(model, action)),
         "component" => Some(component(model, action)),
         "runTask" => Some(super::hosts::run_kept_task(
@@ -130,6 +136,76 @@ fn scenery_option(model: &mut Model, a: &J) -> Result<J> {
         at: [at[0], at[1], at[2]],
     };
     Ok(json!((handler.handle)(model, &player, &scenery, name)?))
+}
+
+/// The item option handler stored under "option:<name>" in the item's
+/// definition (an unrecorded harness lookup, as ops/itemOption.java's), then
+/// its `handle(player, new Item(id, amount), name)`; "none" when nothing is
+/// stored.
+fn item_option(model: &mut Model, a: &J) -> Result<J> {
+    let id = a["id"].as_i64().unwrap() as i32;
+    let name = a["option"].as_str().unwrap();
+    let Some(class) = model.kit.get(&format!("itemHandler:{id}:option:{name}")) else {
+        return Ok(json!("none"));
+    };
+    let class = class.as_str().unwrap().to_owned();
+    let amount = a.get("amount").map_or(1, |v| v.as_i64().unwrap() as i32);
+    rs09_server::world::dialogue_dsl::Host::new_item_amount(model, id, amount)?;
+    let handler = rs09_server::world::content::item_option_handler::<Model>(&class)
+        .unwrap_or_else(|| panic!("no native item side of {class}"));
+    let player = model.node.clone();
+    Ok(json!((handler.handle)(model, &player, id, name)?))
+}
+
+/// The first UseWithHandler at the scenery (OBJECT_TYPE) that allows the
+/// used item (an unrecorded harness lookup, as ops/useWith.java's): the item
+/// made, then its `handle(event)`; "none" when there is none.
+fn use_with(model: &mut Model, a: &J) -> Result<J> {
+    let item = a["item"].as_i64().unwrap() as i32;
+    let id = a["with"].as_i64().unwrap() as i32;
+    let at: Vec<i32> = a["at"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap() as i32)
+        .collect();
+    let Some(entry) = model.kit.get(&format!("useHandler:{id}")).cloned() else {
+        return Ok(json!("none"));
+    };
+    if entry[1].as_i64() != Some(item as i64) {
+        return Ok(json!("none"));
+    }
+    let class = entry[0].as_str().unwrap().to_owned();
+    rs09_server::world::dialogue_dsl::Host::new_item_amount(model, item, 1)?;
+    let handle = rs09_server::world::content::use_with_handler::<Model>(&class)
+        .unwrap_or_else(|| panic!("no native use handler of {class}"));
+    let player = model.node.clone();
+    let scenery = rs09_server::world::content::SceneryRef {
+        id,
+        at: [at[0], at[1], at[2]],
+    };
+    Ok(json!(handle(model, &player, item, &scenery)?))
+}
+
+/// The DigAction DigSpadeHandler holds at a location (an unrecorded harness
+/// lookup, as ops/dig.java's), run for the player; "none" when nothing is
+/// registered there.
+fn dig(model: &mut Model, a: &J) -> Result<J> {
+    let at: Vec<i64> = a["at"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_i64().unwrap())
+        .collect();
+    let Some(class) = model.kit.get(&format!("dig:{}:{}:{}", at[0], at[1], at[2])) else {
+        return Ok(json!("none"));
+    };
+    let class = class.as_str().unwrap().to_owned();
+    let run = rs09_server::world::content::dig_action::<Model>(&class)
+        .unwrap_or_else(|| panic!("no native dig action of {class}"));
+    let player = model.node.clone();
+    run(model, &player)?;
+    Ok(J::Null)
 }
 
 /// A ComponentPlugin class's `newInstance(null)` (ops/defineComponent.java).

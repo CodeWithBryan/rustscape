@@ -1,0 +1,10 @@
+# Luthas (LuthasDialogue, docs/pirates-treasure.md) on Karamja's banana
+# plantation. His crate job is kept in the save's global data (luthasTask,
+# karamjaBananas), which a target cannot set: the job's offer and the customs
+# officer's topic are explored; the payment is walked by the live scenario
+# `pirates_treasure`.
+[[target]]
+npc = 379
+at = [2938, 3154, 0]
+label = "no job"
+reach = ["If you could go fill it up with bananas, I'll pay you", "She knows they only contain bananas."]

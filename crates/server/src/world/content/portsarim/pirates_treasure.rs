@@ -286,7 +286,7 @@ impl Quest for PiratesTreasure {
         h.item_zoom(player, CASKET, 230, 277, 5)?;
         h.remove_attribute(player, "gardener-attack")?;
         h.remove_attribute(player, "pirate-read")?;
-        if !h.inventory_add_item(player, CASKET, 1)? {
+        if !h.inventory_add_constant(player, CASKET, 1)? {
             h.ground_create(player, CASKET, 1)?;
         }
         Ok(())

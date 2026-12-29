@@ -251,6 +251,7 @@ public class Support {
                 return Arrays.asList(state.getEstimatedHit(), state.getSecondaryHit());
             }
             case "attackable": return npc(op, "node").isAttackable(entity(op, "entity"), op.get("style") == null ? null : CombatStyle.valueOf((String) op.get("style")), Boolean.TRUE.equals(op.get("message")));
+            case "hidden": return npc(op, "node").isHidden((core.game.node.entity.player.Player) node(op.get("player")));
             case "swing": {
                 CombatSwingHandler h = npc(op, "node").getSwingHandler(true);
                 return Arrays.asList(label(h), h.swing(npc(op, "node"), entity(op, "victim"), new BattleState()));

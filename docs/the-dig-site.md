@@ -10,7 +10,7 @@ checks them (see "The live binding"). What is left out is listed under "Not port
 
 | Original (`content/region/misthalin/digsite/quest/thedigsite/`, except where named) | Module (`crates/server/src/world/content/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `TheDigSite` | `digsite/the_dig_site.rs` | `quests` (docs/quests.md), and run by the corpora below | 54,046 in all |
+| `TheDigSite` | `digsite/the_dig_site.rs` | `quests` (docs/quests.md), and run by the corpora below | 64,205 in all |
 | `digsite/dialogue/ExaminerDialogue` and its file (618, 4566, 4567) | `digsite/examiner_dialogue.rs` | `examiner-dialogue` | 3,236 |
 | `StudentsDialogue.kt`: `StudentGreenDialogue` and its file (615) | `digsite/student_green_dialogue.rs` | `student-green-dialogue` | 795 |
 | `StudentsDialogue.kt`: `StudentPurpleDialogue` and its file (617) | `digsite/student_purple_dialogue.rs` | `student-purple-dialogue` | 1,215 |
@@ -113,7 +113,7 @@ after their name line.
   `examiner-dialogue`, `student-green-dialogue`, `student-purple-dialogue`, `student-brown-dialogue`,
   `doug-deeping-dialogue`, `panning-guide-dialogue`, `digsite-workman-dialogue`, `archaeological-expert-listener`,
   `curator-haig-halen-dialogue`, `researcher-dialogue` and `quests` with `--check` (JDK 11). Preserve the 3,236,
-  795, 1,215, 923, 618, 627, 339, 684, 804 and 736 cases and the quests corpus's 54,046.
+  795, 1,215, 923, 618, 627, 339, 684, 804 and 736 cases and the quests corpus's 64,205.
 - A change to `oracle/dig-site/stand-ins` reruns every corpus built over it (the examiner, the students, Doug, the
   panning guide, the expert listener); check each regeneration's exit.
 - A change to `world/live/dig_site.rs` (no corpus) runs the live_world `the_dig_site` scenario and keeps the

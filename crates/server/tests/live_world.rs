@@ -783,9 +783,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// a varp or varbit for each registered quest whose class does not override
 /// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
 /// varp 465, DesertTreasure's nine varbits: the cave entrance, the ring, the
-/// four obelisks, the troll family, the quest's and the mirrors'),
-/// HorrorFromTheDeep's varbit 34, WaterfallQuest's varp 65).
-const QUEST_TAB_NATIVE: usize = 74;
+/// four obelisks, the troll family, the quest's and the mirrors';
+/// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766; WaterfallQuest's varp 65).
+const QUEST_TAB_NATIVE: usize = 75;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -6822,7 +6822,18 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
         }
         one.send(frame(93, &[])).await;
     }
-    panic!("{}: no hit mark on a {what}", one.name);
+    let base = one.base.unwrap();
+    panic!(
+        "{}: no hit mark on a {what} (at {:?}, NPCs in view {:?}, last messages {:?})",
+        one.name,
+        one.position(),
+        one.npcs
+            .actors
+            .iter()
+            .map(|(i, n)| (*i, n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1]]))
+            .collect::<Vec<_>>(),
+        &one.messages[one.messages.len().saturating_sub(6)..]
+    );
 }
 
 /// NPC subclasses: `ratone` kills a rat (47) west of Draynor, a `RatNPC`

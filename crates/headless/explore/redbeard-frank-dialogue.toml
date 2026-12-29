@@ -1,0 +1,38 @@
+# Redbeard Frank (RedbeardFrankDialogue, docs/pirates-treasure.md) in Port Sarim.
+# The dialogue reads Pirate's Treasure's stage (quest index 23): the quest's
+# start before it, the rum for Hector's key at stage 10, the lost key replaced
+# at stage 20, and the Falador Achievement Diary topics at every stage (its
+# reward claims are named refusals, docs/live-world.md).
+[[target]]
+npc = 375
+at = [3051, 3250, 0]
+label = "not started"
+reach = ["Ok, I will bring you some rum.", "Arr, that's the spirit!", "Agents are on the warpath right now."]
+
+[[target]]
+npc = 375
+at = [3051, 3250, 0]
+label = "stage 10 with the rum"
+quests = [[23, 10]]
+inventory = [[0, 431, 1]]
+reach = ["This be Hector's key. I believe it opens his chest in"]
+gains = [[431, -1], [432, 1]]
+
+# Stage 10 without the rum is not a target: after "Well I'll give it another shot." the dialogue sets stage 25,
+# which handle has no case for (RedbeardFrankDialogue.java), so the chatbox stays open with nothing to continue: the
+# original's own dead end (docs/pirates-treasure.md), which the explorer reports as a hang.
+
+[[target]]
+npc = 375
+at = [3051, 3250, 0]
+label = "stage 20, key lost"
+quests = [[23, 20]]
+reach = ["I seem to have lost my chest key..."]
+gains = [[432, 1]]
+
+[[target]]
+npc = 375
+at = [3051, 3250, 0]
+label = "completed"
+quests = [[23, 100]]
+reach = ["Tell me about the Falador Achievement Diary."]

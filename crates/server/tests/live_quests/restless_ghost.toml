@@ -1,0 +1,331 @@
+# The Restless Ghost (docs/restless-ghost.md) in the live world, every stage with real actions: Father Aereck in
+# Lumbridge's church starts the quest (FatherAereckDialogue: quest.start, stage 10); Father Urhney in the swamp
+# hands over the Amulet of Ghostspeak (FatherUhrneyDialogue: stage 20), which is worn; the coffin in the graveyard
+# crypt is opened (RestlessGhostPlugin: the ghost made and shown) and the ghost talked to (RestlessGhostDialogue:
+# stage 30); the altar in the Wizards' Tower basement is searched (the skull, varp 728, stage 40, the skeleton made
+# and attacking: RestlessGhostNPC), the skeleton is killed and the skull goes into the open coffin
+# (RestlessGhostSkull: the finish). The 99 melee skills let an unarmed character win the fight. The travel is ::tele.
+quest = "THE_RESTLESS_GHOST"
+npc = 456
+at = [3243, 3207, 0]
+character = "restlessgh"
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+items = 0
+
+[[step]]
+journal = ["I can start this quest by speaking to ", "Father Aereck"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Welcome to the church of holy Saradomin, my"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can you change my gravestone now?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I'm looking for a quest."
+expect = "I'm looking for a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's lucky, I need someone to do a quest for me."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok, let me help then."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, let me help then."
+expect = "Ok, let me help then."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you. The problem is, there is a ghost in the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "If you need any help, my friend Father Urhney is an"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I believe he is currently living as a hermit in"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Exit the graveyard through the south gate to reach the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "My name is Father Aereck by the way. Pleased to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Likewise."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Take care travelling through the swamps, I have heard"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I will, thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["Father Urhney", "Lumbridge Swamp."]
+
+[[step]]
+close = true
+
+[[step]]
+goto = [3147, 3175, 0]
+npc = 458
+
+[[step]]
+press = "talk"
+expect = "Go away! I'm meditating!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, that's friendly."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Father Aereck sent me to talk to you."
+expect = "Father Aereck sent me to talk to you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I suppose I'd better talk to you then. What problems"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "He's got a ghost haunting his graveyard."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, the silly fool."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I leave town for just five months, and ALREADY he"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "(sigh)"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, I can't go back and exorcise it. I vowed not to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Tell you what I can do though; take this amulet."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Father Urhney hands you an amulet."
+chatbox = 241
+holds = [[552, 1]]
+
+[[step]]
+press = "next"
+expect = "It is an Amulet of Ghostspeak."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "So called, because when you wear it you can speak to"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Maybe if you know what this task is, you can get rid"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thank you. I'll give it a try!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+click = [552, 0, 2]
+holds = []
+
+[[step]]
+goto = [3250, 3195, 0]
+
+[[step]]
+scenery = [2145, 3249, 3192, 1]
+message = "You open the coffin."
+sees = 457
+npc = 457
+
+[[step]]
+pause = 3
+
+[[step]]
+press = "talk"
+expect = "Hello ghost, how are you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Not very good actually."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's the problem then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Did you just understand what I said???"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yep, now tell me what the problem is."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "WOW! This is INCREDIBLE! I didn't expect anyone"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, Ok, I can understand you!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "But have you any idea WHY you're doomed to be a"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, to be honest... I'm not sure."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've been told a certain task may need to be completed"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I should think it is probably because a warlock has"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Do you know where this warlock might be now?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I think it was one of the warlocks who lives in the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok. I will try and get the skull back for you, then"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ooh, thank you. That would be such a great relief!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It is so dull being a ghost..."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+goto = [3118, 9567, 0]
+
+[[step]]
+scenery = [2146, 3120, 9566, 1]
+message = "The skeleton in the corner suddenly comes to life!"
+holds = [[964, 1]]
+
+[[step]]
+stage = 40
+
+[[step]]
+attack = 459
+
+[[step]]
+goto = [3250, 3195, 0]
+
+[[step]]
+pause = 5
+
+[[step]]
+use = [964, 0, 15061, 3249, 3192]
+message = "You put the skull in the coffin."
+
+[[step]]
+reward = ["1 Quest Point", "1125 Prayer XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

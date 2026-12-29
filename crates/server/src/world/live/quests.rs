@@ -33,12 +33,14 @@ use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
+use crate::world::content::draynor::ernest_the_chicken::{self, ErnestTheChicken};
 use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
 use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
+use crate::world::content::lumbridge::restless_ghost::{self, RestlessGhost};
 use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
@@ -62,7 +64,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 25] = [
+pub const PORTED: [(&str, MakeQuest); 27] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -105,6 +107,10 @@ pub const PORTED: [(&str, MakeQuest); 25] = [
     (vampire_slayer::CLASS, || Arc::new(VampireSlayer::default())),
     (pirates_treasure::CLASS, || {
         Arc::new(PiratesTreasure::default())
+    }),
+    (restless_ghost::CLASS, || Arc::new(RestlessGhost::default())),
+    (ernest_the_chicken::CLASS, || {
+        Arc::new(ErnestTheChicken::default())
     }),
     (the_dig_site::CLASS, || Arc::new(TheDigSite::default())),
 ];
@@ -614,11 +620,25 @@ impl quests::Host for QuestHost<'_> {
     fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         self.remove_attribute(player, &key.replace("/save:", ""))
     }
+    fn unlock(&mut self, player: Player) -> Result<()> {
+        // Entity.unlock(): the action locks cleared.
+        let p = self.p(player)?;
+        self.inner
+            .state
+            .locks(&p.0)
+            .map_err(|e| Error::Binding(format!("{e:?}")))?
+            .unlock();
+        Ok(())
+    }
     fn game_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         // GameAttributes.removeAttribute: no AttributeRemoveEvent.
         let p = self.p(player)?;
         self.inner.canonical(&p).player.attributes().remove(key);
         Ok(())
+    }
+    fn inventory_add_constant(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // A constant's add is the same Container.add(item) live.
+        self.inventory_add_item(player, id, amount)
     }
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // Container.add(item): add(item, true, -1).

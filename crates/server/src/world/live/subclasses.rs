@@ -539,6 +539,10 @@ impl nc::Host for Classes<'_, '_> {
         Ok(())
     }
     fn remove_attribute(&mut self, entity: &P, key: &str) -> nc::Result<()> {
+        // A RestlessGhostNPC's "player" is kept by super::restless_ghost.
+        if key == "player" {
+            self.live.restless_ghost_remove_player(entity.node());
+        }
         self.live.inner.remove_attribute(entity.node(), key);
         Ok(())
     }
@@ -552,6 +556,18 @@ impl nc::Host for Classes<'_, '_> {
         {
             return Ok(Some(owner));
         }
+        // A RestlessGhostNPC's "player" is kept by super::restless_ghost.
+        if key == "player"
+            && let Some(owner) = self.live.restless_ghost_player(entity.node())
+        {
+            return Ok(Some(owner));
+        }
+        // A gardener's "target" is kept by super::pirates_treasure.
+        if key == "target"
+            && let Some(target) = self.live.gardener_target(entity.node())
+        {
+            return Ok(Some(target));
+        }
         match self.live.inner.attribute(entity.node(), key) {
             None => Ok(None),
             Some(Attr::Entity(p)) if self.live.inner.is_player_node(p.node()) => Ok(Some(p)),
@@ -560,6 +576,42 @@ impl nc::Host for Classes<'_, '_> {
     }
     fn clear(&mut self, npc: &P) -> nc::Result<()> {
         self.live.npc_clear(&npc.0).map_err(bind)
+    }
+    fn combat_running(&mut self, entity: &P) -> nc::Result<bool> {
+        // getProperties().getCombatPulse().isRunning().
+        Ok(crate::world::combat_pulse::Host::combat_pulse(self.live, entity).running)
+    }
+    fn is_active(&mut self, entity: &P) -> nc::Result<bool> {
+        Ok(self.live.inner.node_active(entity.node()))
+    }
+    fn submit_clear(&mut self, npc: &P, delay: i32) -> nc::Result<()> {
+        // GardenerNPC's leash pulse (super::pirates_treasure).
+        self.live.gardener_submit_clear(npc, delay);
+        Ok(())
+    }
+    fn set_gardener_attack(&mut self, player: &P, value: bool) -> nc::Result<()> {
+        // getSavedData().getQuestData().setGardenerAttack(value).
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .with_profile(&p, |profile| profile.saved.quest.gardener_attack = value)
+            .map_err(bind)
+    }
+    fn respawn_tick(&mut self, npc: &P) -> nc::Result<i32> {
+        Ok(self.row(npc)?.brain.fields.read().respawn_tick)
+    }
+    fn game_ticks(&mut self) -> nc::Result<i32> {
+        Ok(self.live.inner.ticks)
+    }
+    fn quest_complete(&mut self, player: &P, quest: &str) -> nc::Result<bool> {
+        // player.getQuestRepository().isComplete(quest).
+        let p = self.player(player)?;
+        self.live
+            .inner
+            .quest_call(&p, |h, me| {
+                crate::world::quests::repository::is_complete(h, me, super::quests::ordinal(quest)?)
+            })
+            .map_err(bind)
     }
     fn set_respawn(&mut self, npc: &P, respawn: bool) -> nc::Result<()> {
         // NPC.setRespawn(false): the start-up's no-respawn attribute.

@@ -1,0 +1,46 @@
+# Father Aereck (FatherAereckDialogue, docs/restless-ghost.md) in Lumbridge's
+# church. The dialogue reads The Restless Ghost's stage (quest index 25): the
+# quest's start and the gravestone, Saradomin and church topics before it, a
+# line for each stage after it (Urhney not yet found at stage 10), and the
+# topics without the quest once it is complete. The gravestone shop opens
+# interface 652.
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "not started"
+reach = ["My name is Father Aereck by the way. Pleased to", "Surely you have heard of our god, Saradomin?", "It is, isn't it? It was built over two centuries ago."]
+
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "stage 10, Urhney not found"
+quests = [[25, 10]]
+reach = ["Well, you can get to the swamp he lives in by going"]
+
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "stage 20"
+quests = [[25, 20]]
+reach = ["I always wondered what that amulet was... Well, I hope"]
+
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "stage 30"
+quests = [[25, 30]]
+reach = ["Ah well, good luck!"]
+
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "stage 40"
+quests = [[25, 40]]
+reach = ["Great! Put it in the ghost's coffin and see what"]
+
+[[target]]
+npc = 456
+at = [3243, 3207, 0]
+label = "completed"
+quests = [[25, 100]]
+reach = ["Surely you have heard of our god, Saradomin?"]

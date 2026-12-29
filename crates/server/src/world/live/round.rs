@@ -233,6 +233,14 @@ impl super::host::Live {
         self.waterfall_quest_logout(node);
         self.gertrudes_cat_forget(node);
         self.vampire_slayer_logout(node);
+        self.pirates_treasure_logout(node);
+        self.restless_ghost_logout(node);
+        // DigSpadeHandler's pending dig pulses of the player (Pulse(1,
+        // player): its checked node is gone, so it stops).
+        self.round
+            .everyday
+            .world_pulses
+            .retain(|(owner, _, _)| *owner != node);
         // Its KoscheiSession, an extension of the Player, goes with it (the
         // KoscheiNPC is cleared by its own tick, which finds the player gone).
         self.round.fremennik_trials.sessions.remove(&node);

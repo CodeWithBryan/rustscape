@@ -196,6 +196,10 @@ pub enum Class {
     MonkOfZamorak,
     /// `content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC`.
     VampireSlayer,
+    /// `content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC`.
+    Gardener,
+    /// `content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhostPlugin$RestlessGhostNPC`.
+    RestlessGhost,
 }
 
 /// `getIds()` of each class.
@@ -249,10 +253,14 @@ pub mod ids {
     pub const MONK_OF_ZAMORAK: [i32; 1] = [1046];
     /// `VampireSlayerNPC.ID` (Count Draynor).
     pub const VAMPIRE_SLAYER: [i32; 1] = [757];
+    /// `GardenerNPC.ID` (Pirate's Treasure's gardener).
+    pub const GARDENER: [i32; 1] = [1217];
+    /// `RestlessGhostNPC.ID` (The Restless Ghost's skeleton, then its ghost).
+    pub const RESTLESS_GHOST: [i32; 2] = [459, 457];
 }
 
 impl Class {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::Shop,
         Self::Banker,
         Self::Cow,
@@ -267,6 +275,8 @@ impl Class {
         Self::TempleGuardian,
         Self::MonkOfZamorak,
         Self::VampireSlayer,
+        Self::Gardener,
+        Self::RestlessGhost,
     ];
     /// `getClass().getName()`.
     pub fn name(self) -> &'static str {
@@ -288,6 +298,10 @@ impl Class {
             Self::MonkOfZamorak => "content.region.misthalin.quest.priestinperil.MonkOfZamorakNPC",
             Self::VampireSlayer => {
                 "content.region.misthalin.draynor.quest.vampire.VampireSlayerNPC"
+            }
+            Self::Gardener => "content.region.asgarnia.portsarim.quest.piratestreasure.GardenerNPC",
+            Self::RestlessGhost => {
+                "content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhostPlugin$RestlessGhostNPC"
             }
         }
     }
@@ -311,6 +325,8 @@ impl Class {
             Self::TempleGuardian => &ids::TEMPLE_GUARDIAN,
             Self::MonkOfZamorak => &ids::MONK_OF_ZAMORAK,
             Self::VampireSlayer => &ids::VAMPIRE_SLAYER,
+            Self::Gardener => &ids::GARDENER,
+            Self::RestlessGhost => &ids::RESTLESS_GHOST,
         }
     }
     /// `getWalkRadius()` where the class overrides it (ShopNPC: 3).
@@ -401,7 +417,8 @@ impl Abstract for Class {
             return Err(Error::Null);
         }
         Ok(Some(Constructor {
-            walks: true,
+            // RestlessGhostNPC(id, location): super(id, location, false).
+            walks: *self != Self::RestlessGhost,
             aggressive: (*self == Self::Guard).then_some(false),
         }))
     }
@@ -541,6 +558,21 @@ pub trait Host: Factory<Class = Class> {
     fn set_combat_flags(&mut self, entity: &Self::Npc, victim: &Self::Npc) -> Result<()>;
     /// `properties.combatPulse.attack(victim)`.
     fn combat_attack(&mut self, entity: &Self::Npc, victim: Option<&Self::Npc>) -> Result<()>;
+    /// `getProperties().getCombatPulse().isRunning()`.
+    fn combat_running(&mut self, entity: &Self::Npc) -> Result<bool>;
+    /// `entity.isActive()`.
+    fn is_active(&mut self, entity: &Self::Npc) -> Result<bool>;
+    /// `GameWorld.getPulser().submit(new Pulse(delay) { pulse() { clear(); return true; } })`
+    /// (GardenerNPC's leash): the NPC cleared when the pulse runs.
+    fn submit_clear(&mut self, npc: &Self::Npc, delay: i32) -> Result<()>;
+    /// `player.getSavedData().getQuestData().setGardenerAttack(value)`.
+    fn set_gardener_attack(&mut self, player: &Self::Npc, value: bool) -> Result<()>;
+    /// `getRespawnTick()` (RestlessGhostNPC's isHidden).
+    fn respawn_tick(&mut self, npc: &Self::Npc) -> Result<i32>;
+    /// `GameWorld.getTicks()`.
+    fn game_ticks(&mut self) -> Result<i32>;
+    /// `player.getQuestRepository().isComplete(quest)`.
+    fn quest_complete(&mut self, player: &Self::Npc, quest: &str) -> Result<bool>;
     /// `SpellBook.MODERN.getSpell(button)`.
     fn modern_spell(&mut self, button: i32) -> Result<Option<Spell>>;
     /// `properties.setAutocastSpell(spell)`.

@@ -5,3 +5,7 @@
 //! world/content/mod.rs.
 pub mod klarense_dialogue;
 pub mod pirates_treasure;
+pub mod pirates_treasure_plugin;
+pub mod port_sarim_plugin;
+pub mod redbeard_frank_dialogue;
+pub mod wydin_dialogue;
