@@ -36,12 +36,14 @@ must be preserved. It moved here word for word from AGENTS.md, whose index links
   `plugin::end_base` first, as `super.end()`), and so is
   `Content::start_pulse` (`getStartPulse()`: `None` is the framework's
   StartPulse; DragonSlayerCutscene's returns its own). The framework is
-  installed in `--world` for FluffyCutscene, DragonSlayerCutscene
-  (world/live/activities.rs, world/live/ds_cutscene.rs) and, through the
+  installed in `--world` for FluffyCutscene, DragonSlayerCutscene, Romeo &
+  Juliet's RJCutscenePlugin and JulietCutscenePlugin (world/live/activities.rs,
+  world/live/ds_cutscene.rs, world/live/rj_cutscene.rs) and, through the
   Kotlin Cutscene utility, Plague City's UndergroundCutscene and The Lost
-  Tribe's LostTribeCutscene: changes to it also run the `fluffy-cutscene`
-  and `dragon-slayer-cutscene` suites and oracles, the live_world
-  `wolfwhistleplay` and `dragon_slayer` scenarios, docs/plague-city.md's
+  Tribe's LostTribeCutscene: changes to it also run the `fluffy-cutscene`,
+  `dragon-slayer-cutscene` and `romeo-juliet-cutscenes` suites and
+  oracles, the live_world `wolfwhistleplay`, `dragon_slayer` and
+  `romeo_juliet` scenarios, docs/plague-city.md's
   checks (the `plague_city` scenario) and docs/lost-tribe.md's (the
   `lost_tribe` scenario).
 
@@ -213,8 +215,11 @@ NPC map's growth threshold, the death hook's unhook); all fourteen fail it
 
 ## Not ported or not joined
 
-- The framework is installed in `rs09-server --world` for two content
-  activities: `FluffyCutscene` (Wolf Whistle, docs/wolf-whistle.md), registered
+- The framework is installed in `rs09-server --world` for four content
+  activities (the two Romeo & Juliet cutscenes, `RJCutscenePlugin` and
+  `JulietCutscenePlugin`, registered by the class scan and bound in
+  world/live/rj_cutscene.rs, which also runs their dialogues' pulses:
+  docs/romeo-juliet.md) and these two: `FluffyCutscene` (Wolf Whistle, docs/wolf-whistle.md), registered
   by the training room's `newInstance` (`Live::register_fluffy`), and
   `DragonSlayerCutscene` (the voyage to Crandor, docs/dragon-slayer.md),
   registered by DragonSlayer's `definePlugins` (`Live::register_dragon_slayer_cutscene`,

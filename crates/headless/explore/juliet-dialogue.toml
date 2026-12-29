@@ -1,0 +1,59 @@
+# Juliet (JulietDialogue, 637) upstairs in her house west of Varrock's square (docs/romeo-juliet.md), by Romeo &
+# Juliet's stage (quest index 26): the three answers at 0, the message at 10, its loss at 20, 30 to 50, 60
+# without the potion. Stage 60 with the potion starts the Juliet Cutscene and JulietNPC hides her from 61
+# to 99 (her stage-70 line is unreachable live); the romeo_juliet quest scenario walks both. Romeo is romeo-dialogue.toml.
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, not started"
+reach = ["Romeo, Romeo, wherefore art", "I'd be most grateful if you", "Sorry, but I don't even know", "Oh, that would be so wonderful", "Juliet gives you a message."]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 10"
+quests = [[26, 10]]
+reach = ["Juliet, I come from Romeo.", "Everything is explained in the", "Juliet gives you a message."]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 20, message lost"
+quests = [[26, 20]]
+reach = ["Hello there...have you delivered", "How could you lose that message?", "Juliet gives you another message."]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 20, message held"
+quests = [[26, 20]]
+inventory = [[0, 755, 1]]
+reach = ["Oh, sorry, I've not had a chance", "Oh, that's a shame. I've been"]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 30"
+quests = [[26, 30]]
+reach = ["yes, unfortunately my father is", "Oh yes, I'm sure that Father"]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 40"
+quests = [[26, 40]]
+reach = ["Oh good! I knew Father Lawrence"]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 50"
+quests = [[26, 50]]
+reach = ["Sorry, I still have to get a", "Fair luck to you, the end is close."]
+
+[[target]]
+npc = 637
+at = [3158, 3425, 1]
+label = "juliet, stage 60, no potion"
+quests = [[26, 60]]
+reach = ["Go on....", "Let me go get the potion.."]

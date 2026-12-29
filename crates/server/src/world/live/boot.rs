@@ -761,6 +761,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_prince_ali_rescue()?;
     live.install_gertrudes_cat()?;
     live.install_dragon_slayer()?;
+    // Romeo & Juliet's cutscenes, dialogues, bushes and JulietNPC (super::rj_cutscene).
+    live.install_romeo_juliet()?;
     live.install_plague_city()?;
     live.install_fremennik_trials()?;
     live.install_lost_tribe()?;

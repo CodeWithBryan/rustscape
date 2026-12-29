@@ -101,6 +101,7 @@ pub mod quests;
 pub mod region_zones;
 pub mod regions;
 pub mod restless_ghost;
+pub mod rj_cutscene;
 pub mod rock_crab;
 pub mod rooms;
 pub mod round;

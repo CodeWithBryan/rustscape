@@ -96,7 +96,7 @@ are not. BlackKnightsFortress's (docs/black-knights-fortress.md) define its two 
 (compile-only stand-ins), draw its journal by the argument stage (the 12-point requirement crossed by the
 repository's points) and finish it (the dossier's model); TheKnightsSword's (docs/the-knights-sword.md) draw its
 journal by the argument stage (the sword held, worn or banked at 60) and finish it (the sword's model, 12,725
-Smithing experience); RomeoJuliet's (docs/romeo-juliet.md, a partial port) draw its journal by the repository's
+Smithing experience); RomeoJuliet's (docs/romeo-juliet.md) draw its journal by the repository's
 stage and finish it (at once when complete; the potion's model, the tab). That native varbit raises live_world's
 `QUEST_TAB_NATIVE` to 74 (73 with HorrorFromTheDeep's varbit 34). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
