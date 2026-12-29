@@ -2352,6 +2352,12 @@ impl driver::Host<P> for Live {
         // GardenerNPC's leash pulses (super::pirates_treasure).
         self.pirates_treasure_tick().map_err(fail)?;
         self.restless_ghost_tick().map_err(fail)?;
+        // Professor Oddenstein's machine (super::ernest_the_chicken).
+        self.ernest_the_chicken_tick().map_err(fail)?;
+        // Draynor Manor's pulses (super::draynor_manor).
+        self.draynor_manor_tick().map_err(fail)?;
+        // Black Knights' Fortress's pulses (super::black_knights_fortress).
+        self.black_knights_fortress_tick().map_err(fail)?;
         // GameWorld.tickListeners: the installed ones (super::content).
         self.content_tick_listeners().map_err(fail)?;
         // Shops.tick() (after GraveController in the scan's order).

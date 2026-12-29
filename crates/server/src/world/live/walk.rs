@@ -1094,6 +1094,65 @@ impl player_walk::Services for WalkHost<'_> {
                         .map(Some)
                         .map_err(|e| player_walk::Error::Binding(format!("{e:?}")));
                 }
+                // DraynorManorPlugin.getDestination: the bookcases' and the
+                // lever's tiles (content::draynor::draynor_manor_plugin).
+                super::scenery::SceneryPlugin::Content(
+                    crate::world::content::draynor::draynor_manor_plugin::CLASS,
+                ) => {
+                    let id = object.read().id;
+                    return Ok(
+                        crate::world::content::draynor::draynor_manor_plugin::destination(id)
+                            .map(|[x, y, z]| Location::new(x, y, z)),
+                    );
+                }
+                // ErnestTheChickenPlugin.getDestination: the basement doors'
+                // sides by the player's tile.
+                super::scenery::SceneryPlugin::Content(
+                    crate::world::content::draynor::draynor_manor_plugin::LEVER_CLASS,
+                ) => {
+                    let Some(mover) = mover else {
+                        return Err(player_walk::Error::Binding(
+                            "ErnestTheChickenPlugin.getDestination without a player".into(),
+                        ));
+                    };
+                    let from = state
+                        .node_location(mover)?
+                        .map(|l| l.coordinates())
+                        .ok_or_else(|| {
+                            player_walk::Error::Binding(
+                                "NullPointerException: player.getLocation()".into(),
+                            )
+                        })?;
+                    let at = object.read().location.coordinates();
+                    return Ok(
+                        crate::world::content::draynor::draynor_manor_plugin::lever_destination(
+                            at, from,
+                        )
+                        .map(|[x, y, z]| Location::new(x, y, z)),
+                    );
+                }
+                // FaladorNodePlugin.getDestination: the estate door's tile
+                // for a player on it (content::falador::falador_node_plugin).
+                super::scenery::SceneryPlugin::Content(
+                    crate::world::content::falador::falador_node_plugin::CLASS,
+                ) => {
+                    let id = object.read().id;
+                    let from = match mover {
+                        Some(m) => state.node_location(m)?.map(|l| l.coordinates()),
+                        None => None,
+                    };
+                    let Some(from) = from else {
+                        return Err(player_walk::Error::Binding(
+                            "NullPointerException: FaladorNodePlugin.getDestination's node.getLocation()".into(),
+                        ));
+                    };
+                    return Ok(
+                        crate::world::content::falador::falador_node_plugin::scenery_destination(
+                            id, from,
+                        )
+                        .map(|[x, y, z]| Location::new(x, y, z)),
+                    );
+                }
                 super::scenery::SceneryPlugin::Content(_) => return Ok(None),
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
                 // PCObjectHandler has no getDestination override.

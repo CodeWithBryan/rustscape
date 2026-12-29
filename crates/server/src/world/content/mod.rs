@@ -595,6 +595,24 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             new_instance: lumbridge::restless_ghost_plugin::drop_new_instance::<H>,
             handle: lumbridge::restless_ghost_plugin::drop_handle_npc::<H>,
         }),
+        // Scenery-only option handlers: their newInstance puts scenery
+        // handlers (an NPC never reaches them).
+        draynor::draynor_manor_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
+            new_instance: draynor::draynor_manor_plugin::new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
+        }),
+        draynor::draynor_manor_plugin::LEVER_CLASS => Some(NpcOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
+            new_instance: draynor::draynor_manor_plugin::lever_new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
+        }),
+        // A UseWithHandler of items on items: its newInstance adds them.
+        global::fishfood_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: global::fishfood_plugin::SIMPLE_NAME,
+            new_instance: global::fishfood_plugin::new_instance::<H>,
+            handle: draynor::draynor_manor_plugin::handle_npc::<H>,
+        }),
         _ => None,
     }
 }
@@ -668,6 +686,14 @@ pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>>
         lumbridge::restless_ghost_plugin::DROP_CLASS => Some(ItemOptionHandler {
             simple_name: lumbridge::restless_ghost_plugin::DROP_SIMPLE_NAME,
             handle: lumbridge::restless_ghost_plugin::drop_handle::<H>,
+        }),
+        draynor::draynor_manor_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::handle_scenery::<H>,
+        }),
+        draynor::draynor_manor_plugin::LEVER_CLASS => Some(SceneryOptionHandler {
+            simple_name: draynor::draynor_manor_plugin::LEVER_SIMPLE_NAME,
+            handle: draynor::draynor_manor_plugin::lever_handle_scenery::<H>,
         }),
         _ => None,
     }

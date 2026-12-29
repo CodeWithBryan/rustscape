@@ -1,0 +1,30 @@
+# Veronica (VeronicaDialogue, docs/ernest-the-chicken.md) outside Draynor
+# Manor. The dialogue reads Ernest the Chicken's stage (quest index 19): the
+# quest's start (or the violent answer) before it, "not yet" at stage 10, the
+# chicken at 20 and the thanks once it is complete.
+[[target]]
+npc = 285
+at = [3110, 3332, 0]
+label = "not started"
+reach = ["Thank you, thank you. I'm", "Oooh, you violent person you."]
+
+[[target]]
+npc = 285
+at = [3110, 3332, 0]
+label = "stage 10"
+quests = [[19, 10]]
+reach = ["No, not yet."]
+
+[[target]]
+npc = 285
+at = [3110, 3332, 0]
+label = "stage 20"
+quests = [[19, 20]]
+reach = ["I know he's not exactly"]
+
+[[target]]
+npc = 285
+at = [3110, 3332, 0]
+label = "completed"
+quests = [[19, 100]]
+reach = ["Thank you for resucing Ernest."]

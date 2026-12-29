@@ -1,0 +1,428 @@
+# Ernest the Chicken (docs/ernest-the-chicken.md) in the live world, every stage with real actions: Veronica outside
+# Draynor Manor starts the quest (VeronicaDialogue: stage 10); the front doors shut behind the player
+# (DraynorManorPlugin); Professor Oddenstein upstairs says Ernest is the chicken (ProfessorOddensteinPlugin: stage
+# 20). The parts: the fish food upstairs and the poison downstairs make poisoned fish food (FishfoodPlugin), which
+# kills the fountain's piranhas (PoisonFountainListener) so the pressure gauge can be taken (ManorFountainDialogue);
+# the compost heap gives the key with a spade and the locked door lets the player to the rubber tube
+# (DraynorManorPlugin); the library's secret bookcase and the ladder lead to the basement, whose levers open its
+# doors (ErnestTheChickenPlugin and LeverZone) to the oil can. Given the parts, the machine turns Ernest back
+# (the professor's pulse) and his dialogue finishes the quest (ErnestDialogue). The travel between floors and
+# rooms is ::tele.
+quest = "ERNEST_THE_CHICKEN"
+npc = 285
+at = [3110, 3332, 0]
+character = "ernestchick"
+inventory = [[0, 952, 1]]
+holds = [[952, 1], [275, 1], [995, 300]]
+
+[[step]]
+journal = ["I can start this quest by speaking to ", "Veronica"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Can you please help me? I'm"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Aha, sounds like a quest. I'll"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Aha, sounds like a quest. I'll help."
+expect = "Aha, sounds like a quest. I'll"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes yes, I suppose it is"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Seeing as we were a little"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That was an hour ago. That"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, I'll see what I can"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you, thank you. I'm very"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["I have spoken to Veronica", "Draynor Manor"]
+
+[[step]]
+close = true
+
+[[step]]
+scenery = [134, 3108, 3353, 1]
+message = "The doors slam shut behind you."
+
+[[step]]
+pause = 6
+
+[[step]]
+goto = [3110, 3367, 2]
+npc = 286
+
+[[step]]
+press = "talk"
+expect = "Be careful in here, there's lots"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm looking for a guy called"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm looking for a guy called Ernest."
+expect = "I'm looking for a guy called"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah Ernest, top notch bloke. He's"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So you know where he is"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He's that chicken over there."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ernest is a chicken..? Are you"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, he isn't normally a chicken,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It was originally going to be"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'm glad Veronica didn't actually get"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Who's Veronica?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ernest's fiancee. She probably doesn't want"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ooh I dunno. She could have"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I think you'd better change him"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Umm... It's not so easy..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "My machine is broken, and the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well I can look for them."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That would be a help. They'll"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'm missing the pressure guage and"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+journal = ["I need to bring ", "Oil Can"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Have you found everything yet?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm afraid I'm still looking for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I need a rubber tube, a"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [3108, 3357, 1]
+
+[[step]]
+take = [272, 3108, 3356]
+
+[[step]]
+goto = [3098, 3366, 0]
+
+[[step]]
+take = [273, 3097, 3366]
+
+[[step]]
+combine = [273, 2, 272, 1]
+message = "You poison the fish food."
+
+[[step]]
+goto = [3087, 3337, 0]
+
+[[step]]
+use = [274, 1, 153, 3087, 3334]
+message = "You pour the poisoned fish food into the fountain."
+
+[[step]]
+pause = 6
+
+[[step]]
+scenery = [153, 3087, 3334, 1]
+expect = "There seems to be a pressure"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "... and a lot of dead"
+chatbox = 64
+
+[[step]]
+press = "end"
+holds = [[952, 1], [271, 1]]
+
+[[step]]
+goto = [3086, 3363, 0]
+
+[[step]]
+scenery = [152, 3084, 3360, 1]
+message = "... and find a small key."
+
+[[step]]
+goto = [3105, 3367, 0]
+
+[[step]]
+scenery = [131, 3107, 3367, 1]
+reach = [3108, 3367]
+
+[[step]]
+take = [276, 3111, 3367]
+
+[[step]]
+goto = [3099, 3358, 0]
+
+[[step]]
+scenery = [155, 3097, 3358, 1]
+message = "You've found a secret door!"
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [133, 3092, 3362, 1]
+reach = [3117, 9753, 0]
+
+[[step]]
+scenery = [147, 3118, 9752, 1]
+message = "You pull lever B down."
+
+[[step]]
+scenery = [146, 3108, 9745, 1]
+message = "You pull lever A down."
+
+[[step]]
+scenery = [144, 3108, 9758, 1]
+reach = [3108, 9759]
+
+[[step]]
+scenery = [149, 3108, 9767, 1]
+message = "You pull lever D down."
+
+[[step]]
+scenery = [144, 3108, 9758, 1]
+reach = [3108, 9757]
+
+[[step]]
+scenery = [146, 3108, 9745, 1]
+message = "You pull lever A up."
+
+[[step]]
+scenery = [147, 3118, 9752, 1]
+message = "You pull lever B up."
+
+[[step]]
+scenery = [145, 3102, 9758, 1]
+reach = [3102, 9759]
+
+[[step]]
+scenery = [140, 3100, 9760, 1]
+reach = [3099, 9760]
+
+[[step]]
+scenery = [143, 3097, 9763, 1]
+reach = [3097, 9764]
+
+[[step]]
+scenery = [151, 3096, 9765, 1]
+message = "You pull lever F down."
+
+[[step]]
+scenery = [150, 3097, 9767, 1]
+message = "You pull lever E down."
+
+[[step]]
+scenery = [138, 3100, 9765, 1]
+reach = [3101, 9765]
+
+[[step]]
+scenery = [137, 3105, 9765, 1]
+reach = [3106, 9765]
+
+[[step]]
+scenery = [148, 3112, 9760, 1]
+message = "You pull lever C down."
+
+[[step]]
+scenery = [137, 3105, 9765, 1]
+reach = [3104, 9765]
+
+[[step]]
+scenery = [138, 3100, 9765, 1]
+reach = [3099, 9765]
+
+[[step]]
+scenery = [150, 3097, 9767, 1]
+message = "You pull lever E up."
+
+[[step]]
+scenery = [138, 3100, 9765, 1]
+reach = [3101, 9765]
+
+[[step]]
+scenery = [142, 3102, 9763, 1]
+reach = [3102, 9762]
+
+[[step]]
+scenery = [145, 3102, 9758, 1]
+reach = [3102, 9757]
+
+[[step]]
+scenery = [141, 3100, 9755, 1]
+reach = [3099, 9755]
+
+[[step]]
+take = [277, 3092, 9755]
+
+[[step]]
+goto = [3110, 3367, 2]
+npc = 286
+
+[[step]]
+press = "talk"
+expect = "Have you found everything yet?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have everything!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Give 'em here then."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Thank you sir. It was dreadfully"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well a cash reward is always"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Of course, of course."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+reward = ["4 Quest Points", "300 coins"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 4
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
