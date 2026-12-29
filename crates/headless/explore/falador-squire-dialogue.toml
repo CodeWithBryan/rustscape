@@ -1,0 +1,44 @@
+# The squire (FaladorSquireDialogue, 606, docs/the-knights-sword.md) in Falador Castle's courtyard. The dialogue
+# reads The Knight's Sword's stage (quest index 22): the lost sword and the quest's start (0), the search for the
+# Imcando dwarves (10), Thurgo found (30), the portrait asked for (40), the portrait sought (50), the sword sought
+# (60) and the thanks (100); "Talk about the Falador Achievement Diary" its questions (the rewards are refused
+# live: diary rewards are not ported).
+# Not started is not a target: the start ("Ok, I'll give it a go.") sets stage 10 and the dialogue's stage 999,
+# which the quest-stage-10 branch has no case for (FaladorSquireDialogue.java), so the chatbox stays open with
+# nothing to continue: the original's own dead end, which the explorer reports as a hang
+# (docs/the-knights-sword.md). The start is walked by live_quests/the_knights_sword.toml.
+
+[[target]]
+npc = 606
+at = [2975, 3343, 0]
+label = "stage 10"
+quests = [[22, 10]]
+reach = ["I'm still looking for Imcando", "Please try and find them"]
+
+[[target]]
+npc = 606
+at = [2975, 3343, 0]
+label = "stage 30"
+quests = [[22, 30]]
+reach = ["I have found an Imcando"]
+
+[[target]]
+npc = 606
+at = [2975, 3343, 0]
+label = "stage 50, no portrait"
+quests = [[22, 50]]
+reach = ["I didn't get the picture", "Please try and get it"]
+
+[[target]]
+npc = 606
+at = [2975, 3343, 0]
+label = "stage 60, no sword"
+quests = [[22, 60]]
+reach = ["I've found a dwarf who"]
+
+[[target]]
+npc = 606
+at = [2975, 3343, 0]
+label = "completed"
+quests = [[22, 100]]
+reach = ["Hello friend! Many thanks for"]

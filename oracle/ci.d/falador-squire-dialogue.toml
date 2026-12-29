@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original FaladorSquireDialogue and FaladorNodePlugin content (falador-squire-dialogue)"
+xtask = ["falador-squire-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

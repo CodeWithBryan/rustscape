@@ -703,6 +703,27 @@ ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasur
     '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
     '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
     '}\n')
+ADAPTERS['content/region/asgarnia/falador/quest/blackknightsfortress/BKCabbagePlugin.java'] = (
+    'package content.region.asgarnia.falador.quest.blackknightsfortress;\n'
+    '// Defined by BlackKnightsFortress.newInstance (recorded by definePlugins); never run here.\n'
+    'public class BKCabbagePlugin implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("BKCabbagePlugin is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("BKCabbagePlugin is not modelled"); }\n'
+    '}\n')
+ADAPTERS['content/region/asgarnia/falador/quest/blackknightsfortress/BKFortressPlugin.java'] = (
+    'package content.region.asgarnia.falador.quest.blackknightsfortress;\n'
+    '// Defined by BlackKnightsFortress.newInstance (recorded by definePlugins); never run here.\n'
+    'public class BKFortressPlugin implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("BKFortressPlugin is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("BKFortressPlugin is not modelled"); }\n'
+    '}\n')
+ADAPTERS['content/region/asgarnia/falador/quest/blackknightsfortress/SirAmikVarzeDialogue.java'] = (
+    'package content.region.asgarnia.falador.quest.blackknightsfortress;\n'
+    '// Defined by BlackKnightsFortress.newInstance (recorded by definePlugins); never run here.\n'
+    'public class SirAmikVarzeDialogue implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("SirAmikVarzeDialogue is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("SirAmikVarzeDialogue is not modelled"); }\n'
+    '}\n')
 ADAPTERS['content/region/misthalin/draynor/quest/anma/OldCronDialogue.java'] = (
     'package content.region.misthalin.draynor.quest.anma;\n'
     '// Defined by RestlessGhost.newInstance (recorded by definePlugin); never run here.\n'

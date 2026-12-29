@@ -1,0 +1,326 @@
+# Black Knights' Fortress (docs/black-knights-fortress.md) in the live world, every stage with real actions: three
+# completed quests give the 12 quest points Sir Amik Varze asks for; in Falador Castle he gives the mission and the
+# dossier (SirAmikVarzeDialogue: stage 10), which self-destructs when read (BKFortressPlugin's read pulse). In the
+# guard's uniform (bronze med helm, iron chainbody) the fortress door opens (BKFortressPlugin); listening at the
+# grill overhears the witch and the captain (BKListenDialogue: stage 20); the cabbage down the hole above ruins
+# the invincibility potion (BKCabbagePlugin and BKListenDialogue: stage 30); Sir Amik's reward finishes the quest.
+# The travel between Falador and the fortress's floors is ::tele.
+quest = "BLACK_KNIGHTS_FORTRESS"
+npc = 608
+at = [2963, 3337, 2]
+character = "bkfortress"
+inventory = [[0, 1965, 1]]
+equipment = [[0, 1139, 1], [4, 1101, 1]]
+stages = [["MERLINS_CRYSTAL", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100]]
+holds = [[995, 2500]]
+
+[[step]]
+journal = ["I can start this quest by speaking to the", "Sir Amik Varze"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "I am the leader of the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I seek a quest!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I seek a quest!"
+expect = "I seek a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, I need some spy"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I laugh in the face of danger!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I laugh in the face of danger!"
+expect = "I laugh in the face"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well that's good. Don't get"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You've come along at just the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Subtlety isn't exactly our strong"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can't you just take your White"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I am afraid our charter prevents"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Temple Knights? Who are they?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The information is classified. I am"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So... What do you need doing?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, the Black Knights have started"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Now, NORMALLY this wouldn't be a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But they claim to have a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Your mission, should you decide to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, I'll do my best."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, I'll do my best."
+expect = "Ok, I'll do my best."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good luck! Let me know how"
+chatbox = 243
+
+[[step]]
+press = "end"
+holds = [[1965, 1], [9589, 1]]
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["has asked me to investigate the", "disguise myself to gain entry"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "How's the mission going?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I haven't managed to find what"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well keep at it! Falador's future"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Don't forget to read that dossier"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+click = [9589, 1]
+expect = "Infiltrate fortress... sabotage secret weapon..."
+chatbox = 211
+
+[[step]]
+pause = 10
+
+[[step]]
+goto = [3016, 3513, 0]
+
+[[step]]
+scenery = [2337, 3016, 3514, 1]
+reach = [3016, 3515, 0]
+
+[[step]]
+pause = 3
+
+[[step]]
+goto = [3026, 3507, 0]
+
+[[step]]
+scenery = [2342, 3026, 3507, 1]
+expect = "So... how's the secret weapon"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The invincibility potion is almost ready..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It's taken me FIVE YEARS, but"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Greldo the Goblin here is just"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It's a special grown cabbage grown"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The soil there is slightly magical"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "...not to mention the trees!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now remember Greldo, only a Draynor"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yeth, Mithreth."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [3031, 3508, 1]
+
+[[step]]
+use = [1965, 0, 2336, 3031, 3507]
+expect = "Where has Greldo got to with"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's that noise?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hopefully Greldo with the cabbage... yes,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "My potion!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh boy, this doesn't look good!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Meow!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Looks like my work here is"
+chatbox = 66
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+goto = [2963, 3337, 2]
+npc = 608
+
+[[step]]
+press = "talk"
+expect = "I have ruined the Black Knights'"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, we have just received a"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Now I believe there was some"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Absolutely right. Please accept this reward."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sir Amik hands you 2500 coins."
+chatbox = 210
+
+[[step]]
+press = "next"
+reward = ["3 Quests Points", "2500 Coins"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 19
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

@@ -51,7 +51,7 @@ Quest calls go through the quest framework (world::live::quests): `Quest.setStag
   `gertrude-dialogue`, `shilop-dialogue`, `wilough-dialogue` and `gertrudes-cat-dialogue` (`cargo xtask
   <corpus>-oracle --check`), and `cargo test -p rs09-server --test all -- suite::gertrudes_cat:: suite::quests::
   suite::content_dialogues::varrock:: suite::content_registry::`. Preserve the 198 `gertrudes-cat` cases (487
-  operations), the 64,205 `quests` cases, and the 1,198, 327, 310 and 475 cases of the four dialogue corpora.
+  operations), the 71,060 `quests` cases, and the 1,198, 327, 310 and 475 cases of the four dialogue corpora.
 - The live binding runs live_world's `gertrudes_cat` quest scenario (`RS09_LIVE_SCENARIOS=gertrudes_cat`) and the
   explorer's targets (`RS09_EXPLORE=gertrude-dialogue,shilop-dialogue,wilough-dialogue,gertrudes-cat-dialogue`).
 - Keep the original's quirks:
@@ -122,7 +122,7 @@ Named deviations:
   over the dialogue content kit with the quest kit overlay; every stage band, topic and item state is covered, and
   Fluffs' pulses run tick by tick through the kit's `pulse` action.
 - `quests` (docs/quests.md): `GertrudesCat`'s journal at every stage band and its finish (with and without a
-  familiar, a full inventory), 64,205 cases with the other ported quests.
+  familiar, a full inventory), 71,060 cases with the other ported quests.
 - What the corpora do not establish: the option dispatch and the walks, the force movement, the dialogue
   interpreter, the pulse runners, the NPC renderer and tick, and the quest repository in a world. The scenario
   covers part of that.

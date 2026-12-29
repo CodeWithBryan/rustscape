@@ -235,6 +235,9 @@ impl super::host::Live {
         self.vampire_slayer_logout(node);
         self.pirates_treasure_logout(node);
         self.restless_ghost_logout(node);
+        self.ernest_the_chicken_logout(node);
+        self.draynor_manor_logout(node);
+        self.black_knights_fortress_logout(node);
         // DigSpadeHandler's pending dig pulses of the player (Pulse(1,
         // player): its checked node is gone, so it stops).
         self.round

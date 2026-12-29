@@ -54,6 +54,8 @@ fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Res
         "itemOption" => Some(item_option(model, action)),
         "dig" => Some(dig(model, action)),
         "useWith" => Some(use_with(model, action)),
+        "useItem" => Some(use_item(model, action)),
+        "zone" => Some(zone(model, action)),
         // A content class's static field cleared (ops/resetStatic.java): the
         // model keeps no static state across cases.
         "resetStatic" => Some(Ok(J::Null)),
@@ -172,7 +174,12 @@ fn use_with(model: &mut Model, a: &J) -> Result<J> {
     let Some(entry) = model.kit.get(&format!("useHandler:{id}")).cloned() else {
         return Ok(json!("none"));
     };
-    if entry[1].as_i64() != Some(item as i64) {
+    // One allowed item, or a list of them (BKCabbagePlugin's two cabbages).
+    let allowed = match &entry[1] {
+        J::Array(items) => items.iter().any(|v| v.as_i64() == Some(item as i64)),
+        v => v.as_i64() == Some(item as i64),
+    };
+    if !allowed {
         return Ok(json!("none"));
     }
     let class = entry[0].as_str().unwrap().to_owned();
@@ -185,6 +192,55 @@ fn use_with(model: &mut Model, a: &J) -> Result<J> {
         at: [at[0], at[1], at[2]],
     };
     Ok(json!(handle(model, &player, item, &scenery)?))
+}
+
+/// The first UseWithHandler at the base item (ITEM_TYPE) that allows the
+/// used item (an unrecorded harness lookup, as ops/useItem.java's): both
+/// items made, then its `handle(event)`; "none" when there is none.
+fn use_item(model: &mut Model, a: &J) -> Result<J> {
+    let item = a["item"].as_i64().unwrap() as i32;
+    let with = a["with"].as_i64().unwrap() as i32;
+    let entries = model
+        .kit
+        .get(&format!("useItemHandler:{with}"))
+        .cloned()
+        .unwrap_or(json!([]));
+    for entry in entries.as_array().unwrap() {
+        let allows = entry[1]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_i64() == Some(item as i64));
+        if !allows {
+            continue;
+        }
+        let class = entry[0].as_str().unwrap().to_owned();
+        rs09_server::world::dialogue_dsl::Host::new_item_amount(model, item, 1)?;
+        rs09_server::world::dialogue_dsl::Host::new_item_amount(model, with, 1)?;
+        let handle = rs09_server::world::content::use_item_handler::<Model>(&class)
+            .unwrap_or_else(|| panic!("no native item use handler of {class}"));
+        let player = model.node.clone();
+        return Ok(json!(handle(model, &player, item, with)?));
+    }
+    Ok(json!("none"))
+}
+
+/// The zone ZoneBuilder.configure was last given in the case world (an
+/// unrecorded harness lookup, as ops/zone.java's): its `enter(player)`, or
+/// its `leave(player, logout)` for "do": "leave"; "none" without one.
+fn zone(model: &mut Model, a: &J) -> Result<J> {
+    use rs09_server::world::content::draynor::draynor_manor_plugin as dm;
+    let Some(class) = model.kit.get("zone").and_then(J::as_str).map(str::to_owned) else {
+        return Ok(json!("none"));
+    };
+    assert_eq!(class, dm::LEVER_CLASS, "no native zone of {class}");
+    let player = model.node.clone();
+    let done = if a["do"] == json!("leave") {
+        dm::zone_leave(model, &player)?
+    } else {
+        dm::zone_enter(model, &player)?
+    };
+    Ok(json!(done))
 }
 
 /// The DigAction DigSpadeHandler holds at a location (an unrecorded harness

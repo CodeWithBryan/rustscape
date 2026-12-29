@@ -15,7 +15,9 @@ use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::draynor::ernest_the_chicken::ErnestTheChicken;
 use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
+use rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFortress;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
+use rs09_server::world::content::falador::the_knights_sword::TheKnightsSword;
 use rs09_server::world::content::kandarin::tree_gnome_village::TreeGnomeVillage;
 use rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
@@ -32,6 +34,7 @@ use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual}
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
+use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -518,7 +521,7 @@ impl Host for World {
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }
-    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32, _: bool) -> Result<()> {
         let at = druidic_ritual::ScriptHost::location(self)?;
         self.emit(json!(["ground_create", id, amount, at]))
     }
@@ -636,6 +639,15 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "pirate" {
         return Arc::new(PiratesTreasure::default());
+    }
+    if spec["kind"] == "bkf" {
+        return Arc::new(BlackKnightsFortress::default());
+    }
+    if spec["kind"] == "sword" {
+        return Arc::new(TheKnightsSword::default());
+    }
+    if spec["kind"] == "romeo" {
+        return Arc::new(RomeoJuliet::default());
     }
     if spec["kind"] == "ernest" {
         return Arc::new(ErnestTheChicken::default());
@@ -918,7 +930,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 64205);
+    assert_eq!(provenance["caseCount"], 71060);
 }
 
 #[test]

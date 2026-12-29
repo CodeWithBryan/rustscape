@@ -35,7 +35,9 @@ use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
 use crate::world::content::draynor::ernest_the_chicken::{self, ErnestTheChicken};
 use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
+use crate::world::content::falador::black_knights_fortress::{self, BlackKnightsFortress};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
+use crate::world::content::falador::the_knights_sword::{self, TheKnightsSword};
 use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
 use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
@@ -54,6 +56,7 @@ use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
+use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -64,7 +67,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 27] = [
+pub const PORTED: [(&str, MakeQuest); 30] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -113,6 +116,13 @@ pub const PORTED: [(&str, MakeQuest); 27] = [
         Arc::new(ErnestTheChicken::default())
     }),
     (the_dig_site::CLASS, || Arc::new(TheDigSite::default())),
+    (black_knights_fortress::CLASS, || {
+        Arc::new(BlackKnightsFortress::default())
+    }),
+    (the_knights_sword::CLASS, || {
+        Arc::new(TheKnightsSword::default())
+    }),
+    (romeo_juliet::CLASS, || Arc::new(RomeoJuliet::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -672,7 +682,7 @@ impl quests::Host for QuestHost<'_> {
         self.inner.log_line(format!("Refused: {why}"));
         Err(Error::Binding(why))
     }
-    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
+    fn ground_create_here(&mut self, _: Player, id: i32, amount: i32, _: bool) -> Result<()> {
         // The quest host holds the world's Inner only; the ground item
         // manager is the walk state's.
         let why = format!(

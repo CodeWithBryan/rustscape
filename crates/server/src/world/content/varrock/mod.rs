@@ -1,4 +1,5 @@
 //! Ported content of `content/region/misthalin/varrock/dialogue`.
+pub mod apothecary_dialogue;
 pub mod asyff_dialogue;
 pub mod cabin_boy_jenkins;
 pub mod curator_haig_halen_dialogue;
@@ -6,6 +7,7 @@ pub mod dr_harlow_dialogue;
 pub mod dragon_slayer;
 pub mod ds_data;
 pub mod dschest_dialogue;
+pub mod father_lawrence_dialogue;
 pub mod gc;
 pub mod gertrude_dialogue;
 pub mod gertrudes_cat;
@@ -16,6 +18,7 @@ pub mod guildmaster_dialogue;
 pub mod ned_dialogue;
 pub mod oziach_dialogue;
 pub mod reldo_dialogue;
+pub mod romeo_juliet;
 pub mod sawmill_listener;
 pub mod shilop_dialogue;
 pub mod smithing_apparentice_dialogue;

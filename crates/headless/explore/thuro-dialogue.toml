@@ -1,0 +1,37 @@
+# Thurgo (ThuroDialogue, 604, docs/the-knights-sword.md) south of Port Sarim. The dialogue reads The Knight's
+# Sword's stage (quest index 22): the Skillcape of Smithing's question at any stage (the cape offered at Smithing
+# 99 only), nothing else to say outside the quest, the Imcando question at 20 (no pie held), the sword asked for at
+# 30, the picture asked after at 40 and 50, the materials asked after at 60.
+[[target]]
+npc = 604
+at = [3000, 3144, 0]
+label = "not started"
+reach = ["That's an unusual cape you're", "It's a Skillcape of Smithing.", "Thurgo doesn't appear to be"]
+
+[[target]]
+npc = 604
+at = [3000, 3144, 0]
+label = "stage 20, no pie"
+quests = [[22, 20]]
+reach = ["Hello. Are you an Imcando", "Maybe. Who wants to know?"]
+
+[[target]]
+npc = 604
+at = [3000, 3144, 0]
+label = "stage 30"
+quests = [[22, 30]]
+reach = ["Can you make me a", "A Knight's sword eh? Well"]
+
+[[target]]
+npc = 604
+at = [3000, 3144, 0]
+label = "stage 40"
+quests = [[22, 40]]
+reach = ["Have you got a picture", "Well, come back when you"]
+
+[[target]]
+npc = 604
+at = [3000, 3144, 0]
+label = "stage 60, nothing held"
+quests = [[22, 60]]
+reach = ["How are you doing finding", "I don't have any blurite", "Better go get some then,"]

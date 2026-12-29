@@ -228,6 +228,9 @@ impl use_with::Context for Ctx<'_> {
                 // Nor does RestlessGhostSkull, the only handler of the
                 // coffins (super::super::restless_ghost).
                 super::super::restless_ghost::SKULL_HANDLER,
+                // Nor does BKCabbagePlugin, the only handler of the hole
+                // (super::super::black_knights_fortress).
+                super::super::black_knights_fortress::CABBAGE_HANDLER,
             ]
             .contains(&handler.read().handler)
             // Nor do the gnome cooking handlers (super::gnome_restaurant).

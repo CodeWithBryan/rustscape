@@ -321,6 +321,16 @@ impl Live {
                         .map_err(|e| Error::Binding(format!("SeasonedSardinePlugin: {e:?}"))),
                 )
             }
+            // FishfoodPlugin.handle (super::super::draynor_manor).
+            super::super::draynor_manor::FISHFOOD_HANDLER => Some(
+                self.fishfood_use(player, event)
+                    .map_err(|e| Error::Binding(format!("FishfoodPlugin: {e:?}"))),
+            ),
+            // BKCabbagePlugin.handle (super::super::black_knights_fortress).
+            super::super::black_knights_fortress::CABBAGE_HANDLER => Some(
+                self.bk_cabbage_use(player, event)
+                    .map_err(|e| Error::Binding(format!("BKCabbagePlugin: {e:?}"))),
+            ),
             // RestlessGhostSkull.handle (super::super::restless_ghost).
             super::super::restless_ghost::SKULL_HANDLER => Some(
                 self.restless_ghost_skull_use(player, event)

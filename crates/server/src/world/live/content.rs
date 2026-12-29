@@ -82,6 +82,12 @@ pub struct ContentWorld {
     pub pirates_treasure: super::pirates_treasure::PiratesWorld,
     /// The Restless Ghost (super::restless_ghost).
     pub restless_ghost: super::restless_ghost::GhostWorld,
+    /// Ernest the Chicken's pulses (super::ernest_the_chicken).
+    pub ernest: super::ernest_the_chicken::ErnestWorld,
+    /// Draynor Manor's handlers, pulses and lever extensions (super::draynor_manor).
+    pub manor: super::draynor_manor::ManorWorld,
+    /// Black Knights' Fortress's pulses (super::black_knights_fortress).
+    pub fortress: super::black_knights_fortress::FortressWorld,
     /// TheDigSiteListeners' six digging, specimen and panning tables, made
     /// the first time one rolls ([`super::dig_site`]).
     pub dig_site_tables: Option<Vec<crate::world::drop_tables::WeightBasedTable>>,
@@ -116,6 +122,9 @@ impl ContentWorld {
             vampire_slayer: Default::default(),
             pirates_treasure: Default::default(),
             restless_ghost: Default::default(),
+            ernest: Default::default(),
+            manor: Default::default(),
+            fortress: Default::default(),
             dig_site_tables: None,
         }
     }

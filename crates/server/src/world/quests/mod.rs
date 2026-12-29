@@ -597,8 +597,15 @@ pub trait Host {
     fn unlock(&mut self, player: Player) -> Result<()>;
     /// `GroundItemManager.create(new Item(id, amount), player.getLocation(),
     /// player)`: the item made, the location read, the item dropped there
-    /// for the player.
-    fn ground_create_here(&mut self, player: Player, id: i32, amount: i32) -> Result<()>;
+    /// for the player. With `constant` the item is a static Item constant of
+    /// the class (ErnestTheChicken's COINS): nothing is made by the call.
+    fn ground_create_here(
+        &mut self,
+        player: Player,
+        id: i32,
+        amount: i32,
+        constant: bool,
+    ) -> Result<()>;
     /// ContentAPI `queueScript(player, delay, strength, persist) { ... }`:
     /// the script is queued on the player's ScriptProcessor and run later by
     /// the host (its body is the quest's, [`Queued`]).
