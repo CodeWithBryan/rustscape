@@ -68,8 +68,6 @@ journal = ["Hudon"]
 scenery = [1987, 2509, 3493, 1]
 message = "You crash into a small land mound"
 reach = [2512, 3481]
-
-[[step]]
 npc = 305
 
 [[step]]
@@ -138,8 +136,6 @@ reach = [2527, 3413, 0]
 # The tourist centre: Hadley's tour, then the archives upstairs.
 [[step]]
 goto = [2517, 3427, 0]
-
-[[step]]
 npc = 302
 
 [[step]]
@@ -221,8 +217,6 @@ holds = [[954, 1], [292, 1], [293, 1]]
 
 [[step]]
 goto = [2515, 9574, 0]
-
-[[step]]
 npc = 306
 
 [[step]]
@@ -295,12 +289,12 @@ press = "end"
 [[step]]
 wait = "Thanks a lot for the key traveller."
 chatbox = 242
-holds = [[954, 1], [292, 1], [294, 1]]
 
 [[step]]
 press = "next"
 expect = "OK... Take care Golrie."
 chatbox = 64
+holds = [[954, 1], [292, 1], [294, 1]]
 
 [[step]]
 press = "end"
