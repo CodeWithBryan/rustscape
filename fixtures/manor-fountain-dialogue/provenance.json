@@ -198,7 +198,7 @@
     "oracle/content-kit/ops/register.java": "1b9cac10fc08a167bd3630612c82b2e39a001519cc4f2be1e6f7c49a1031dc3e",
     "oracle/content-kit/ops/registerOption.java": "fb692f8b04ab9e16e6f63afa641f9897482ba70babac33539ed2dd660b012836",
     "oracle/content-kit/ops/sceneryOption.java": "9217a2bee8a42975d810889f71e94de6211fcea94c4448ea5b7209115785664e",
-    "oracle/content-kit/ops/useItem.java": "51b5af7b25b450ff70e3b7cd5a022cfd8f27dd05d0ea7af414b5ded50d21f805",
+    "oracle/content-kit/ops/useItem.java": "e5c557bf6ed287a0c89e059290db1a6f776677082c04c87ba1802d14580b8025",
     "oracle/content-kit/ops/zone.java": "a9c27a997799cdf4c5143e674db8254fd0875b40685c21ac863370e13cdd8616",
     "oracle/content-kit/stand-ins/content/global/skill/agility/AgilityHandler.java": "05c5440fda5470adb5bb19479455791abc782a8186a45d141bb7fa09d2d6d272",
     "oracle/content-kit/stand-ins/content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt": "056308aec362d6bf28a4a81ba8d5c433c34a147b850f44bf30b9f95c27ad67e1",
