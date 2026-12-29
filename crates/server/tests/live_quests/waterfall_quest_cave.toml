@@ -34,6 +34,10 @@ goto = [2588, 9888, 0]
 scenery = [1999, 2589, 9888, 1]
 message = "and find a large key"
 
+# Back across the stream (the walk stops at it): goto south of the first door.
+[[step]]
+goto = [2568, 9892, 0]
+
 [[step]]
 use = [298, 5, 2002, 2568, 9893]
 message = "You open the door and walk through."

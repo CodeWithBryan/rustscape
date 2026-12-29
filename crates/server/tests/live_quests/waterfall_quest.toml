@@ -287,10 +287,8 @@ expect = "Oh that, yes have it"
 chatbox = 242
 
 [[step]]
-press = "end"
-
-[[step]]
-wait = "Thanks a lot for the key traveller."
+press = "next"
+expect = "Thanks a lot for the key traveller."
 chatbox = 242
 
 [[step]]
