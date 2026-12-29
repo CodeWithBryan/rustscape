@@ -1398,6 +1398,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original RJCutscenePlugin, JulietCutscenePlugin, their dialogues, RomeoQuestPlugin and the NPC classes: Romeo & Juliet (romeo-juliet-cutscenes)"
+xtask = ["romeo-juliet-cutscenes-oracle", "--check"]
+inputs = [
+  "oracle/romeo-juliet-cutscenes/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/romeo-juliet-cutscenes/**",
+]
+
+[[check]]
 name = "Reproduce original BogrogPlugin and BogrogPouchSwapper: Bogrog's pouch swap (bogrog)"
 xtask = ["bogrog-oracle", "--check"]
 inputs = [

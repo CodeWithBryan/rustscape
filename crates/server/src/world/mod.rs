@@ -167,6 +167,7 @@ pub mod regionspec;
 pub mod repository;
 pub mod rock_crab;
 pub mod rogues_den;
+pub mod romeo_juliet;
 pub mod runecrafting;
 pub mod scene;
 pub mod scenery;

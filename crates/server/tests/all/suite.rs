@@ -562,6 +562,9 @@ pub mod rock_crab;
 #[path = "../rogues_den.rs"]
 pub mod rogues_den;
 
+#[path = "../romeo_juliet_cutscenes.rs"]
+pub mod romeo_juliet_cutscenes;
+
 #[path = "../runecrafting.rs"]
 pub mod runecrafting;
 
