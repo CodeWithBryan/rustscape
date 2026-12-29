@@ -168,7 +168,7 @@ impl Quest for ErnestTheChicken {
         h.game_remove_attribute(player, "pressure-gauge")?;
         h.item_zoom(player, 314, 230, 277, 3 + 2)?;
         if !h.inventory_add_constant(player, COINS, COINS_AMOUNT)? {
-            h.ground_create_here(player, COINS, COINS_AMOUNT)?;
+            h.ground_create_here(player, COINS, COINS_AMOUNT, true)?;
         }
         h.varbit(player, KILLERWATT_VARBIT, 1, true)
     }

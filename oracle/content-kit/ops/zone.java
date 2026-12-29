@@ -1,0 +1,1 @@
+case"zone":{core.game.world.map.zone.MapZone z=core.game.world.map.zone.ZoneBuilder.kitZone();if(z==null)return "none";return "leave".equals(a.get("do"))?z.leave(player,Boolean.TRUE.equals(a.get("logout"))):z.enter(player);}
