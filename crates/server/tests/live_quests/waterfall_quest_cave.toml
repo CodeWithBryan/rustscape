@@ -8,7 +8,7 @@
 quest = "WATERFALL_QUEST"
 npc = 304
 at = [2511, 3463, 0]
-character = "waterfallcave"
+character = "wfcave"
 stages = [["WATERFALL_QUEST", 30]]
 inventory = [[0, 295, 1], [1, 296, 1], [2, 555, 6], [3, 556, 6], [4, 557, 6]]
 configs = [[30, 65, 3], [100, 65, 10]]
