@@ -25644,7 +25644,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["attack"] => {
                 known(
                     step,
-                    &["attack", "becomes", "expect", "chatbox", "varbit", "within"],
+                    &[
+                        "attack", "becomes", "expect", "chatbox", "varbit", "within", "forms",
+                    ],
                     &what,
                 );
                 assert!(
@@ -25666,6 +25668,14 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                         .as_array()
                         .is_some_and(|a| a.len() == 2 && a.iter().all(|v| v.is_integer()))),
                     "{}: {what}: an attack's `varbit` is [varbit, value]",
+                    path.display()
+                );
+                assert!(
+                    step.get("forms")
+                        .is_none_or(|v| v.as_array().is_some_and(|a| {
+                            a.iter().all(|v| v.is_integer()) && a.contains(&step["attack"])
+                        })),
+                    "{}: {what}: an attack's `forms` are NPC types, its `attack` among them",
                     path.display()
                 );
                 assert!(
@@ -26445,8 +26455,19 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // With `becomes`, until it turns into that type instead (an NPC
             // that transforms rather than dies, as KoscheiNPC's forms).
             // The NPC may come into view a little later (spawned by a pulse).
-            one.until_pinging(Duration::from_secs(30), &what, |c| {
-                c.npcs.actors.values().any(|n| n.type_id == id)
+            // With `forms`, any of those types is the NPC (one that changes
+            // form on its own: the Dagannoth mother can have left the type
+            // she spawned as before the step begins).
+            let forms: Vec<i32> = step
+                .get("forms")
+                .and_then(|v| v.as_array())
+                .map_or_else(|| vec![id], |f| f.iter().map(int).collect());
+            let id_forms = forms.clone();
+            one.until_pinging(Duration::from_secs(30), &what, move |c| {
+                c.npcs
+                    .actors
+                    .values()
+                    .any(|n| id_forms.contains(&n.type_id))
             })
             .await;
             // With `expect`, the dialogue a hit opens instead (an NPC that
@@ -26461,7 +26482,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 let (varbit, value) = (cache_varbit(int(&v[0])), int(&v[1]));
                 let done = |c: &Client| client_varbit(c, varbit) == Some(value);
                 for _ in 0..20 {
-                    attack_nearest(&mut one, &[id], &what).await;
+                    attack_nearest(&mut one, &forms, &what).await;
                     let mut ping = Instant::now();
                     let end = Instant::now() + Duration::from_secs(6);
                     while Instant::now() < end && !done(&one) {
@@ -26479,7 +26500,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 let from = one.texts.len();
                 let shown = |c: &Client| c.texts[from..].iter().any(|(_, _, t)| t.contains(expect));
                 for _ in 0..20 {
-                    attack_nearest(&mut one, &[id], &what).await;
+                    attack_nearest(&mut one, &forms, &what).await;
                     let mut ping = Instant::now();
                     let end = Instant::now() + Duration::from_secs(6);
                     while Instant::now() < end && !shown(&one) {
@@ -26493,7 +26514,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 step_dialogue(&mut one, &what, from, expect, int(&step["chatbox"])).await;
                 continue;
             }
-            let index = attack_nearest(&mut one, &[id], &what).await;
+            let index = attack_nearest(&mut one, &forms, &what).await;
             let becomes = step.get("becomes").map(int);
             // `within`: a longer bound in seconds (a fight whose NPC takes
             // damage only in one of its forms, as the Dagannoth mother's).
