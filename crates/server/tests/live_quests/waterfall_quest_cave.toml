@@ -26,6 +26,10 @@ scenery = [37247, 2511, 3464, 1]
 message = "You walk through the door."
 reach = [2575, 9861, 0]
 
+# The walk from the entrance stops at the cave's stream (2578, 9880): goto beside the crate.
+[[step]]
+goto = [2588, 9888, 0]
+
 [[step]]
 scenery = [1999, 2589, 9888, 1]
 message = "and find a large key"

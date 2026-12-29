@@ -1457,22 +1457,10 @@ impl Live {
     }
 
     /// `forceMove(player, start, dest, 0, ticksToCycles(1))`: the default
-    /// direction (the larger delta's) and animation 819.
+    /// direction (the larger delta's) and animation 819 (ContentAPI's
+    /// queue-script force move, super::items::agility).
     fn wf_force_move(&mut self, p: &P, from: [i32; 3], to: [i32; 3]) -> Result<()> {
-        use crate::world::force_movement as fm;
-        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
-        let direction = if dx.abs() > dy.abs() {
-            if dx > 0 {
-                fm::Direction::East
-            } else {
-                fm::Direction::West
-            }
-        } else if dy > 0 {
-            fm::Direction::North
-        } else {
-            fm::Direction::South
-        };
-        self.force_movement_direction(p, from, to, 819, 819, direction)
+        self.plain_force_move(p, from, to, 0, 30, None, 819)
             .map_err(bind)
     }
 }

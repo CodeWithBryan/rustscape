@@ -15,7 +15,7 @@ holds = [[563, 8]]
 stage = 0
 
 [[step]]
-goto = [2604, 3217, 0]
+goto = [2604, 3218, 0]
 npc = 281
 
 [[step]]
@@ -147,7 +147,7 @@ chatbox = 241
 [[step]]
 press = "next"
 expect = "Yes! I've recovered it from the clutches"
-chatbox = 64
+chatbox = 65
 
 [[step]]
 press = "next"

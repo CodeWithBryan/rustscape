@@ -161,7 +161,7 @@ stage = 4
 
 # The white cog behind the rats' gate: the lever opens the metal gate, the gate won't open, Kojo asked about the rats.
 [[step]]
-goto = [2591, 9662, 0]
+goto = [2591, 9661, 0]
 
 [[step]]
 scenery = [33, 2591, 9661, 1]
