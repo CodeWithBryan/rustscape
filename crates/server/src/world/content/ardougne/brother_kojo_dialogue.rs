@@ -343,15 +343,13 @@ impl<H: content::Host> FileBody<H> for BrotherKojoDialogueFile {
                 }
                 _ => {}
             },
-            100 => {
-                if stage == START_DIALOGUE {
-                    nl(
-                        host,
-                        F::Friendly,
-                        "Oh hello there traveller. You've done a grand job with the clock. It's just like new.",
-                    )?;
-                    goto(host, END_DIALOGUE)?;
-                }
+            100 if stage == START_DIALOGUE => {
+                nl(
+                    host,
+                    F::Friendly,
+                    "Oh hello there traveller. You've done a grand job with the clock. It's just like new.",
+                )?;
+                goto(host, END_DIALOGUE)?;
             }
             _ => {}
         }

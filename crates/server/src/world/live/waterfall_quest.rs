@@ -494,10 +494,10 @@ impl Live {
             let _ = self.wf_remove_at([ROCK[0], y, 0], ROPE_1998);
         }
         let _ = self.wf_remove_at([ROCK[0], ROPE_Y_SPAN[6], 0], RIVER);
-        if let Ok(Some(rock)) = ListenerHost::get_scenery(self, ROCK) {
-            if rock.read().id == ROCK_1997 {
-                let _ = ListenerHost::replace_scenery(self, &rock, ROCK_1996, -1, None);
-            }
+        if let Ok(Some(rock)) = ListenerHost::get_scenery(self, ROCK)
+            && rock.read().id == ROCK_1997
+        {
+            let _ = ListenerHost::replace_scenery(self, &rock, ROCK_1996, -1, None);
         }
     }
 
