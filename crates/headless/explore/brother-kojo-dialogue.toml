@@ -19,7 +19,7 @@ quests = [[38, 1]]
 npc = 223
 at = [2569, 3248, 0]
 label = "stage 2"
-reach = ["That's great. Come see me when you've done the other three."]
+reach = ["That's great."]
 quests = [[38, 2]]
 
 [[target]]

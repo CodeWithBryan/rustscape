@@ -7,7 +7,7 @@
 # and forty mithril seeds).
 quest = "WATERFALL_QUEST"
 npc = 304
-at = [2511, 3463, 0]
+at = [2520, 3494, 0]
 character = "wfcave"
 stages = [["WATERFALL_QUEST", 30]]
 inventory = [[0, 295, 1], [1, 296, 1], [2, 555, 6], [3, 556, 6], [4, 557, 6]]
@@ -16,6 +16,10 @@ holds = [[297, 1], [298, 1], [1601, 2], [2357, 2], [299, 40]]
 
 [[step]]
 stage = 30
+
+# Almera's house first (the scenario needs an NPC in view), then the ledge.
+[[step]]
+goto = [2511, 3463, 0]
 
 [[step]]
 scenery = [37247, 2511, 3464, 1]

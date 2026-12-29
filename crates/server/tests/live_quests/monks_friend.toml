@@ -95,7 +95,7 @@ chatbox = 64
 [[step]]
 press = "next"
 expect = "They hide in a secret cave in the forest."
-chatbox = 242
+chatbox = 243
 
 [[step]]
 press = "end"

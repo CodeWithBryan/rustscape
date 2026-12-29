@@ -27,7 +27,7 @@ npc = 280
 at = [2615, 3256, 0]
 label = "stage 40 water"
 inventory = [[0, 1937, 1]]
-reach = ["Ok, I'll see what I can find.", "In that case I'd better drink more wine! It helps me think."]
+reach = ["Ok, I'll see what I can find.", "In that case I'd better drink more wine!"]
 gains = [[1937, -1]]
 quests = [[89, 40]]
 
@@ -51,7 +51,7 @@ quests = [[89, 42]]
 npc = 280
 at = [2615, 3256, 0]
 label = "stage 50"
-reach = ["Could you tell Omad that I'll be back soon?"]
+reach = ["Hi, I'm almost done here."]
 quests = [[89, 50]]
 
 [[target]]
