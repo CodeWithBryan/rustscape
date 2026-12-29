@@ -3364,9 +3364,9 @@ impl content::draynor::professor_oddenstein_dialogue::Host for Model {
     ) -> Result<()> {
         self.emit("submitPulse", vec![json!(1)])?;
         let (player, npc) = (player.clone(), *npc);
-        let counter = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counter = std::sync::Mutex::new(0);
         let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
-            let mut c = counter.get();
+            let mut c = *counter.lock().unwrap();
             let done = content::draynor::professor_oddenstein_dialogue::pulse(
                 m,
                 &player,
@@ -3374,7 +3374,7 @@ impl content::draynor::professor_oddenstein_dialogue::Host for Model {
                 chicken.as_ref(),
                 &mut c,
             );
-            counter.set(c);
+            *counter.lock().unwrap() = c;
             done
         });
         kept(self, |k| k.pulses.push(f));
