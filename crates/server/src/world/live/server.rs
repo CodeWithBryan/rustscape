@@ -766,6 +766,7 @@ fn tick(live: &mut Live) {
     live.desert_treasure_tick();
     live.fremennik_trials_pulses();
     live.monks_friend_pulses();
+    live.clock_tower_tasks();
     live.lost_tribe_pulses();
     live.harold_tasks();
     live.gertrudes_cat_pulses();

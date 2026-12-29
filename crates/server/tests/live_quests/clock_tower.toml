@@ -1,0 +1,293 @@
+# Clock Tower (docs/clock-tower.md) in the live world, from the start to the reward. Brother Kojo starts it (1);
+# in the cellar the red cog goes on the ground floor's spindle (2), the blue cog behind the pushed wall on the first
+# floor's (3), the red-hot black cog cooled with the bucket of water on the cellar's own spindle (4); the white cog's
+# gate won't open (Kojo asked about the rats), the lever opens the rats' metal gate, the rat poison on the food trough
+# kills the rats and the gate comes loose; the white cog on the top floor's spindle (5); Kojo's reward (100).
+quest = "CLOCK_TOWER"
+npc = 223
+at = [2569, 3248, 0]
+character = "clocktower"
+inventory = [[0, 1929, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+holds = [[1925, 1], [995, 500]]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello monk."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello adventurer. My name is Brother Kojo."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No, sorry, I don't."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Exactly! This clock tower has recently broken down"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I don't suppose you could assist me in the repairs?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok old monk, what can I do?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Ok old monk, what can I do?"
+expect = "Ok old monk, what can I do?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, thank you kind sir!"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I know one goes on each floor..."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I'll do my best."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you again! And remember to be careful"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+journal = ["four coloured cogs"]
+
+[[step]]
+press = "talk"
+expect = "Oh hello, are you having trouble?"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can I have a hint?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll carry on looking."
+expect = "I'll carry on looking."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The red cog in the cellar, on the ground floor's red spindle.
+[[step]]
+
+[[step]]
+goto = [2583, 9613, 0]
+
+[[step]]
+take = [23, 2583, 9613]
+
+[[step]]
+goto = [2568, 3242, 0]
+
+[[step]]
+use = [23, 1, 29, 2568, 3243]
+message = "The cog fits perfectly."
+
+[[step]]
+stage = 2
+
+# The blue cog behind the cellar's wall, on the first floor's blue spindle; one cog at a time.
+[[step]]
+
+[[step]]
+goto = [2577, 9631, 0]
+
+[[step]]
+scenery = [1586, 2576, 9631, 1]
+reach = [2575, 9631, 0]
+
+[[step]]
+take = [22, 2574, 9633]
+
+[[step]]
+goto = [2569, 3241, 1]
+
+[[step]]
+use = [22, 1, 32, 2569, 3240]
+message = "The cog fits perfectly."
+
+[[step]]
+stage = 3
+
+# The black cog red hot in the cellar: the bucket of water held cools it.
+[[step]]
+
+[[step]]
+goto = [2613, 9638, 0]
+
+[[step]]
+take = [21, 2613, 9639]
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2570, 9641, 0]
+
+[[step]]
+use = [21, 1, 30, 2570, 9642]
+message = "The cog fits perfectly."
+
+[[step]]
+stage = 4
+
+# The white cog behind the rats' gate: the lever opens the metal gate, the gate won't open, Kojo asked about the rats.
+[[step]]
+
+[[step]]
+goto = [2591, 9662, 0]
+
+[[step]]
+scenery = [33, 2591, 9661, 1]
+adds = 34
+
+[[step]]
+scenery = [39, 2579, 9656, 1]
+expect = "It won't open. Maybe the monk knows"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2569, 3248, 0]
+npc = 223
+
+[[step]]
+press = "talk"
+expect = "I've found the white cog!"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Rats again?! Kill them! Kill them all!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But how do I open the gate? Do you have a key?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Get rid of the rats!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I guess I better go and deal with the rat problem..."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The rat poison on the food trough; the rats die and the gate comes loose.
+[[step]]
+
+[[step]]
+goto = [2564, 9662, 0]
+
+[[step]]
+take = [24, 2564, 9662]
+
+[[step]]
+use = [24, 1, 40, 2586, 9654]
+message = "The rats swarm towards the poisoned food..."
+
+[[step]]
+pause = 20
+
+[[step]]
+scenery = [39, 2579, 9656, 1]
+expect = "The death throws of the rats"
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+take = [20, 2577, 9655]
+
+[[step]]
+goto = [2567, 3242, 2]
+
+[[step]]
+use = [20, 1, 31, 2567, 3241]
+message = "The cog fits perfectly."
+
+[[step]]
+stage = 5
+
+# Back to Kojo: all four cogs, the reward.
+[[step]]
+
+[[step]]
+goto = [2569, 3248, 0]
+npc = 223
+
+[[step]]
+press = "talk"
+expect = "I have replaced all the cogs!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really..? Wait, listen!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The townsfolk will all be able to know the correct time now!"
+chatbox = 243
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "500 coins"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Oh hello there traveller."
+chatbox = 242
+
+[[step]]
+press = "end"

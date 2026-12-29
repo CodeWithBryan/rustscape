@@ -40,6 +40,7 @@ pub mod benches;
 pub mod boot;
 pub mod buttons;
 pub mod chapel;
+pub mod clock_tower;
 pub mod combat;
 pub mod commands;
 pub mod construction;

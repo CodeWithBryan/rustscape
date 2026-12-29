@@ -7,6 +7,7 @@
 pub mod alrena_dialogue;
 pub mod bravek_dialogue;
 pub mod brother_cedric_dialogue;
+pub mod brother_kojo_dialogue;
 pub mod brother_omad_dialogue;
 pub mod clerk_dialogue;
 pub mod clock_tower;

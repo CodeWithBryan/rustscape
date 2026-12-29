@@ -420,6 +420,13 @@ with `MonksFriend` in the quests corpus: docs/monks-friend.md. The Kandarin ques
 corpus records the region reads and the pulse's submission; the live world runs the party
 (`world/live/monks_friend.rs`); `live_quests/monks_friend.toml` walks the quest.
 
+## 20. Clock Tower
+
+Brother Kojo's DialoguePlugin and the file it opens (a dialogue port over the listener kit's `register` and `openId`,
+modelled on Rasolo's) with `ClockTower` in the quests corpus: docs/clock-tower.md. ClockTowerListener is a live-only
+binding (`world/live/clock_tower.rs`, no corpus, its cogs' ground-item "take" listeners included);
+`live_quests/clock_tower.toml` walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -440,7 +447,7 @@ corpus records the region reads and the pulse's submission; the live world runs 
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
   docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
-  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; The Fremennik Trials'
+  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
@@ -450,7 +457,7 @@ corpus records the region reads and the pulse's submission; the live world runs 
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

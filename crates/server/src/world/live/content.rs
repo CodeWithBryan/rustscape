@@ -49,6 +49,8 @@ pub struct ContentWorld {
     pub desert_treasure: super::desert_treasure::DtWorld,
     /// Horror from the Deep's fights (super::horror_from_the_deep).
     pub horror_from_the_deep: super::horror_from_the_deep::HftdWorld,
+    /// Clock Tower's runTasks (super::clock_tower).
+    pub clock_tower: super::clock_tower::ClockTowerWorld,
     /// Monk's Friend's parties (super::monks_friend).
     pub monks_friend: super::monks_friend::MonksFriendWorld,
     /// Waterfall Quest's rope crossing (super::waterfall_quest).
@@ -102,6 +104,7 @@ impl ContentWorld {
             harold: Default::default(),
             desert_treasure: Default::default(),
             horror_from_the_deep: Default::default(),
+            clock_tower: Default::default(),
             monks_friend: Default::default(),
             waterfall_quest: Default::default(),
             waterfall_books: Default::default(),
