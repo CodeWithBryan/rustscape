@@ -1,0 +1,16 @@
+# The Black Knights' Fortress guards (FortressGuardDialogue, docs/black-knights-fortress.md) outside the fortress
+# on Ice Mountain: the gate guard (4603) turns a non-Black-Knight away; the door guards (4604-4606) talked to
+# directly, out of uniform (the explorer's saves wear nothing: "Get back on duty!" is the live
+# scenario's). BKListenDialogue has no NPC: the grill and the hole open it, walked by the live scenario
+# (crates/server/tests/live_quests/black_knights_fortress.toml).
+[[target]]
+npc = 4603
+at = [3008, 3513, 0]
+label = "gate guard"
+reach = ["Get lost. This is private"]
+
+[[target]]
+npc = 4604
+at = [3017, 3512, 0]
+label = "door guard"
+reach = ["Get lost. This is private", "Well, this is the guards'", "Go away. You're getting annoying.", "Well you can see me"]

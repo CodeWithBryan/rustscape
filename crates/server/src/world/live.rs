@@ -37,6 +37,7 @@ pub mod banks;
 pub mod barcrawl;
 pub mod bedroom;
 pub mod benches;
+pub mod black_knights_fortress;
 pub mod boot;
 pub mod buttons;
 pub mod chapel;
