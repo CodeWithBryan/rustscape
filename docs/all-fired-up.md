@@ -25,7 +25,7 @@ Fired Up quest itself (`AllFiredUp`, `BlazeSharpeyeDialogue`,
 ## Rules for changes
 
 - Run `cargo xtask all-fired-up-oracle --check` (JDK 11) and `cargo test -p
-  rs09-server --test all suite::all_fired_up::`. Preserve the 259 cases
+  rs09-server --test all suite::all_fired_up::`. Preserve the 271 cases
   (1324 operations). After changing `Kind::AfuTimer` also run
   `suite::content_timers::` (docs/content-timers.md), and after changing the
   live binding the live_world `allfiredup` scenario.
