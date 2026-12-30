@@ -35,6 +35,7 @@ UNMODIFIED = [
     "content/minigame/allfiredup/KingRoaldAFUMiniDialogue.kt",
     "content/region/misthalin/varrock/dialogue/KingRoaldDialogue.kt",
     "content/region/misthalin/quest/priestinperil/KingRoaldPIPDialogue.kt",
+    "content/region/misthalin/varrock/quest/shieldofarrav/KingRoaldArravDialogue.kt",
     "content/data/Quests.kt",
     "content/global/skill/construction/NailType.java",
     "core/api/DialUtils.kt",
@@ -44,7 +45,6 @@ UNMODIFIED = [
 # Read for provenance only: adapters stand in for these.
 OBSERVED = [
     "content/region/misthalin/varrock/quest/allfiredup/KingRoaldAFUDialogue.kt",
-    "content/region/misthalin/varrock/quest/shieldofarrav/KingRoaldArravDialogue.kt",
     "content/region/misthalin/varrock/quest/shieldofarrav/ShieldofArrav.java",
     "core/api/ContentAPI.kt",
     "core/game/dialogue/DialogueFile.kt",
@@ -68,15 +68,16 @@ JVM_FLAGS = ["-Xmx512m", "-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2", "
              "-Duser.language=en", "-Duser.country=US", "-Duser.variant="]
 SCOPE = (
     "Unchanged AFUBeacon (with BeaconState), AFUBeaconListeners, AFURepairClimbHandler, AFUTimer, "
-    "BeaconTenderDialogue, KingRoaldAFUMiniDialogue, KingRoaldDialogue and KingRoaldPIPDialogue (Priest in Peril's "
-    "talk with the king), with Quests, NailType, DialUtils.splitLines, "
+    "BeaconTenderDialogue, KingRoaldAFUMiniDialogue, KingRoaldDialogue, KingRoaldPIPDialogue (Priest in Peril's "
+    "talk with the king) and KingRoaldArravDialogue (Shield of Arrav's reward), with Quests, NailType, DialUtils.splitLines, "
     "DialogueConst and Globals.colorize, compiled with Kotlin 1.8.20/JDK 11 against ConstLib 1.4.28. The Player "
     "(levels, containers, attributes, varbits, quest repository, dialogue interpreter), NPC (getShownNPC), "
     "DialoguePlugin/DialogueFile (their npc, player, options, end, loadFile, addOption and sendChoices bodies), "
     "InteractionListener, ContentAPI members (varbits, lock, queueScript, delayScript, stopExecuting, attributes, "
     "messages, getOrStartTimer, quest stages, hasRequirement as a declared answer, items), PersistTimer/RSTimer, "
-    "ForceMovement.run and the other two quest files King Roald offers (KingRoaldAFUDialogue, "
-    "KingRoaldArravDialogue: recording stand-ins) are adapters whose answers come from declared case state; they are "
+    "ForceMovement.run, ShieldofArrav's item statics, GroundItemManager.create, the interpreter's sendItemMessage, "
+    "Quest.finish (recorded) and the other quest file King Roald offers (KingRoaldAFUDialogue: a recording "
+    "stand-in) are adapters whose answers come from declared case state; they are "
     "service inputs, not ports. The driver runs the listeners' registration and handlers, the queued scripts at a "
     "given stage, the dialogue plugins' open and the interpreter's handle routing (the END_DIALOGUE close, the "
     "loaded file or the plugin with button - 1), and AFUTimer's run, addTime, parse and save. No script scheduling, "

@@ -115,6 +115,21 @@ impl afu::Host for World<'_> {
         self.emit(json!(["add", w, "inventory", id, amount, ok]));
         Ok(ok)
     }
+    fn ground_create(&mut self, p: &usize, id: i32, amount: i32) -> Result<()> {
+        let w = self.who(*p);
+        self.emit(json!(["groundCreate", w, id, amount]));
+        Ok(())
+    }
+    fn item_message(&mut self, p: &usize, id: i32, lines: &[&str]) -> Result<()> {
+        let w = self.who(*p);
+        self.emit(json!(["itemMessage", w, id, lines]));
+        Ok(())
+    }
+    fn quest_finish(&mut self, p: &usize, quest: Quest) -> Result<()> {
+        let w = self.who(*p);
+        self.emit(json!(["questFinish", w, quest.name()]));
+        Ok(())
+    }
     fn attribute_int(&mut self, p: &usize, k: &str) -> Result<Option<i32>> {
         Ok(self.players[*p]
             .attributes

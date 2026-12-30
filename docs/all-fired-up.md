@@ -46,7 +46,7 @@ Fired Up quest itself (`AllFiredUp`, `BlazeSharpeyeDialogue`,
 
 ## Evidence, and what it does not show
 
-- `fixtures/all-fired-up/oracle.jsonl` (259 cases, 1324 operations) is
+- `fixtures/all-fired-up/oracle.jsonl` (271 cases) is
   recorded by `oracle/all-fired-up/generate.py` (`cargo xtask
   all-fired-up-oracle`): the eight classes above with `Quests.kt`,
   `NailType.java`, `DialUtils.kt`, `DialogueConst.kt` and `Globals.kt`
@@ -85,5 +85,6 @@ live_world `allfiredup`: see the scenario's module doc
 ## Not ported
 
 - The All Fired Up quest (AllFiredUp, BlazeSharpeyeDialogue,
-  SquireFyreDialogue) and two of the three quest files King Roald opens:
-  KingRoaldAFUDialogue and KingRoaldArravDialogue are refused by name in the live world when their `handle` is reached.
+  SquireFyreDialogue) and one of the three quest files King Roald opens:
+  KingRoaldAFUDialogue is refused by name in the live world when its `handle` is reached
+  (KingRoaldPIPDialogue and Shield of Arrav's KingRoaldArravDialogue are ported: `pip_handle`, `arrav_handle`).

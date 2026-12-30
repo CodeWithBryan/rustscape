@@ -2203,9 +2203,9 @@ reach with `dev = false`.
   the beacons' "add-logs" and "light" with their queued scripts, the
   AFUTimer (`timers::content::Kind::AfuTimer`), the windbreaks' "repair",
   the rocks' "climb", BeaconTenderDialogue and KingRoaldDialogue with
-  KingRoaldAFUMiniDialogue. Refused by name: the quest files King Roald
-  opens (KingRoaldAFUDialogue, KingRoaldArravDialogue,
-  KingRoaldPIPDialogue) (live_world `allfiredup`).
+  KingRoaldAFUMiniDialogue. Refused by name: All Fired Up's quest file King
+  Roald opens (KingRoaldAFUDialogue); KingRoaldPIPDialogue and
+  KingRoaldArravDialogue are ported (live_world `allfiredup`).
   Fist of Guthix's ladders and rewards are installed
   (`items/fist_of_guthix.rs` over `world/fist_of_guthix.rs`,
   docs/fist-of-guthix.md "Live world"; the library is replayed against

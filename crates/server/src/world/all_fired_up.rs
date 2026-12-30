@@ -14,7 +14,8 @@
 //! The dialogues are [`Tender`] and [`Roald`] (the plugin's fields), whose
 //! DialogueFile is [`File`]: the King's mini-game file or one of the three
 //! quest files he offers (All Fired Up's, Shield of Arrav's, Priest in
-//! Peril's), which [`Host::quest_file_handle`] answers.
+//! Peril's; the last two are ported here: `pip_handle`, `arrav_handle`),
+//! of which [`Host::quest_file_handle`] answers All Fired Up's.
 //!
 //! Corpus: `fixtures/all-fired-up` (`cargo xtask all-fired-up-oracle`).
 use crate::world::{dialogue::text, plain_dialogue as plain};
@@ -462,6 +463,12 @@ pub trait Host {
     fn remove(&mut self, p: &Self::P, id: i32, amount: i32) -> Result<bool>;
     /// `inventory.add(Item(id, amount))`.
     fn add(&mut self, p: &Self::P, id: i32, amount: i32) -> Result<bool>;
+    /// `GroundItemManager.create(Item(id, amount), player)`.
+    fn ground_create(&mut self, p: &Self::P, id: i32, amount: i32) -> Result<()>;
+    /// `dialogueInterpreter.sendItemMessage(id, lines)`.
+    fn item_message(&mut self, p: &Self::P, id: i32, lines: &[&str]) -> Result<()>;
+    /// `questRepository.getQuest(quest).finish(player)`.
+    fn quest_finish(&mut self, p: &Self::P, quest: Quest) -> Result<()>;
     /// An attribute's Int value (a saved key keeps its "/save:" prefix).
     fn attribute_int(&mut self, p: &Self::P, key: &str) -> Result<Option<i32>>;
     fn attribute_bool(&mut self, p: &Self::P, key: &str) -> Result<Option<bool>>;
@@ -1353,6 +1360,7 @@ pub fn roald_handle<H: Host + ?Sized>(
             File::Quest(QuestFile::PriestInPeril(q), stage) => {
                 pip_handle(h, p, d, q, stage, button)?
             }
+            File::Quest(QuestFile::Arrav, stage) => arrav_handle(h, p, d, stage)?,
             File::Quest(q, stage) => h.quest_file_handle(p, q, stage, button)?,
         }
         return Ok(None);
@@ -1743,6 +1751,186 @@ fn pip_handle<H: Host + ?Sized>(
         return Ok(());
     }
     if let Some(File::Quest(QuestFile::PriestInPeril(_), s)) = &mut d.file {
+        *s = next;
+    }
+    Ok(())
+}
+
+/// Shield of Arrav's items King Roald's file reads (ShieldofArrav's
+/// statics: the shield halves, the half certificates of two, and the file's
+/// own `CERTIFICATE`), and the reward.
+pub const PHOENIX_SHIELD: i32 = 763;
+pub const BLACKARM_SHIELD: i32 = 765;
+pub const PHOENIX_CERTIFICATE: i32 = 11173;
+pub const BLACKARM_CERTIFICATE: i32 = 11174;
+pub const HALF_CERTIFICATES: i32 = 2;
+pub const CERTIFICATE: i32 = 769;
+pub const COINS: i32 = 995;
+pub const REWARD: i32 = 600;
+
+/// `KingRoaldArravDialogue().handle(componentID, buttonID)`
+/// (content/region/misthalin/varrock/quest/shieldofarrav/KingRoaldArravDialogue.kt):
+/// a shield half held (sent to the curator), a half certificate pair held
+/// (only half the reward), or the whole certificate (handed over for 600
+/// coins, dropped when the inventory is full, and the quest finished);
+/// with none, the file is abandoned. `npc(...)` is the king with FRIENDLY
+/// (OLD_NORMAL past id 8591), `player(...)` the player with no expression.
+fn arrav_handle<H: Host + ?Sized>(h: &mut H, p: &H::P, d: &mut Roald, stage: i32) -> Result<()> {
+    let npc = d.npc;
+    let mut next = stage;
+    let king = |h: &mut H, lines: &[&str]| {
+        h.entity_dialogue(p, Speaker::Npc(npc), Some(Expr::of_npc(npc)), lines)
+    };
+    let me = |h: &mut H, lines: &[&str]| h.entity_dialogue(p, Speaker::Player, None, lines);
+    let holds = |h: &mut H, id: i32, n: i32| -> Result<bool> {
+        Ok(h.amount(p, Held::Inventory, id)? >= n)
+    };
+    if holds(h, PHOENIX_SHIELD, 1)? || holds(h, BLACKARM_SHIELD, 1)? {
+        match stage {
+            START_DIALOGUE => {
+                me(
+                    h,
+                    &[
+                        "Your majesty, I have recovered the Shield of Arrav; I",
+                        "would like to claim the reward.",
+                    ],
+                )?;
+                next += 1;
+            }
+            1 => {
+                king(
+                    h,
+                    &[
+                        "The Shield of Arrav, eh? Yes, I do recall my father,",
+                        "King Roald, put a reward out for that.",
+                    ],
+                )?;
+                next += 1;
+            }
+            2 => {
+                king(h, &["Very well."])?;
+                next += 1;
+            }
+            3 => {
+                king(
+                    h,
+                    &[
+                        "If you get the authenticity of the shield verified by the",
+                        "curator at the museum and then return here with",
+                        "authentication, I will grant your reward.",
+                    ],
+                )?;
+                next = END_DIALOGUE;
+            }
+            END_DIALOGUE => h.close(p)?,
+            _ => {}
+        }
+    } else if holds(h, BLACKARM_CERTIFICATE, HALF_CERTIFICATES)?
+        || holds(h, PHOENIX_CERTIFICATE, HALF_CERTIFICATES)?
+    {
+        match stage {
+            START_DIALOGUE => {
+                me(
+                    h,
+                    &[
+                        "Your majesty, I have come to claim the reward for the",
+                        "return of the Shield of Arrav.",
+                    ],
+                )?;
+                next += 1;
+            }
+            1 => {
+                let id = if holds(h, BLACKARM_CERTIFICATE, HALF_CERTIFICATES)? {
+                    BLACKARM_CERTIFICATE
+                } else {
+                    PHOENIX_CERTIFICATE
+                };
+                h.item_message(p, id, &["You show the certificate to the king."])?;
+                next += 1;
+            }
+            2 => {
+                king(
+                    h,
+                    &[
+                        "I'm  afraid that's only half the reward certificate. You'll",
+                        "have to get the other half and join them together if you",
+                        "want to cliam the reward.",
+                    ],
+                )?;
+                next = END_DIALOGUE;
+            }
+            END_DIALOGUE => h.close(p)?,
+            _ => {}
+        }
+    } else if holds(h, CERTIFICATE, 1)? {
+        match stage {
+            START_DIALOGUE => {
+                me(
+                    h,
+                    &[
+                        "Your majesty, I have come to claim the reward for the",
+                        "return of the Shield of Arrav.",
+                    ],
+                )?;
+                next += 1;
+            }
+            1 => {
+                h.item_message(p, CERTIFICATE, &["You show the certificate to the king."])?;
+                next += 1;
+            }
+            2 => {
+                king(
+                    h,
+                    &[
+                        "My goodness! This claim is for the reward offered by",
+                        "my father many years ago!",
+                    ],
+                )?;
+                next += 1;
+            }
+            3 => {
+                king(
+                    h,
+                    &[
+                        "I never thought I would live to see the day when",
+                        "someone came forward to claim this reward!",
+                    ],
+                )?;
+                next += 1;
+            }
+            4 => {
+                king(
+                    h,
+                    &[
+                        "I heard that you found half the shield, so I will give",
+                        "you half of the bounty. That comes to exactly 600 gp!",
+                    ],
+                )?;
+                next += 1;
+            }
+            5 => {
+                h.item_message(
+                    p,
+                    CERTIFICATE,
+                    &["You hand over a certificate. The king gives you 600 gp."],
+                )?;
+                if h.remove(p, CERTIFICATE, 1)? {
+                    if !h.add(p, COINS, REWARD)? {
+                        h.ground_create(p, COINS, REWARD)?;
+                    }
+                    h.quest_finish(p, Quest::ShieldOfArrav)?;
+                    next = END_DIALOGUE;
+                }
+            }
+            _ => {}
+        }
+    } else {
+        // abandonFile(): the plugin's file cleared, then player("Huh. Nevermind.").
+        d.file = None;
+        me(h, &["Huh. Nevermind."])?;
+        return Ok(());
+    }
+    if let Some(File::Quest(QuestFile::Arrav, s)) = &mut d.file {
         *s = next;
     }
     Ok(())

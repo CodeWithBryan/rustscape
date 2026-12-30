@@ -312,4 +312,17 @@ def requests():
         [BOOT, talk(648)] + [handle()] * 12 + [talk(648), handle(), handle(), P()])
     add("roald pip 0 with arrav", state([player(quests={SHIELD_OF_ARRAV: 10})]),
         [BOOT, talk(648), handle(2), handle(), handle(), handle(), P()])
+    # KingRoaldArravDialogue: Shield of Arrav's reward (the only option with Priest in Peril and All Fired Up done,
+    # so sendChoices loads it at once): a shield half held, half certificates (two of a gang) held, the whole
+    # certificate handed over for 600 coins (dropped when the inventory is full), and nothing: the file abandoned.
+    done = {PRIEST_IN_PERIL: 100, ALL_FIRED_UP: 100}
+    for inv, steps in [({763: 1}, 6), ({765: 1}, 6), ({11173: 2}, 5), ({11174: 2}, 5), ({11173: 2, 11174: 2}, 5),
+                       ({769: 1}, 8), ({11173: 1, 769: 1}, 8), ({763: 1, 769: 1}, 6), ({11173: 1}, 2), ({}, 2)]:
+        add(f"roald arrav {sorted(inv.items())}", state([player(inventory=inv, quests=dict(done, **{str(SHIELD_OF_ARRAV): 70}))]),
+            [BOOT, talk(648)] + [handle()] * steps + [P()])
+    add("roald arrav reward, full", state([player(inventory={769: 1}, quests=dict(done, **{str(SHIELD_OF_ARRAV): 70}))],
+                                          inventory_full=True),
+        [BOOT, talk(648)] + [handle()] * 8 + [P()])
+    add("roald arrav with the others", state([player(inventory={769: 1}, quests={SHIELD_OF_ARRAV: 70})]),
+        [BOOT, talk(648), handle(3)] + [handle()] * 7 + [P()])
     return cases

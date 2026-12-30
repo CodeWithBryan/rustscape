@@ -140,6 +140,34 @@ impl Host for Afu<'_> {
         self.live.inner.drain(p);
         added.map_err(fail)
     }
+    fn ground_create(&mut self, p: &P, id: i32, amount: i32) -> Result<()> {
+        // GroundItemManager.create(Item(id, amount), player).
+        let item = Everyday(Ctx(self.live)).native(id, amount);
+        let dropped = self.live.content_drop(&item, &p.0).map_err(fail);
+        self.live.inner.drain(p);
+        dropped
+    }
+    fn item_message(&mut self, p: &P, id: i32, texts: &[&str]) -> Result<()> {
+        let interpreter = self.live.interpreter_of(p);
+        let sent = interpreter.send_item_message_id(self.live, id, &lines(texts));
+        self.live.inner.drain(p);
+        sent.map(drop).map_err(fail)
+    }
+    fn quest_finish(&mut self, p: &P, quest: Quest) -> Result<()> {
+        // questRepository.getQuest(quest).finish(player) over the world's registry.
+        let ordinal = Self::ordinal(quest)?;
+        let finished = self
+            .live
+            .inner
+            .quest_call(p, |h, me| {
+                let object = crate::world::quests::repository::get_quest(h, ordinal)
+                    .ok_or(crate::world::quests::Error::Null)?;
+                object.finish(h, me)
+            })
+            .map_err(fail);
+        self.live.inner.drain(p);
+        finished
+    }
     fn attribute_int(&mut self, p: &P, key: &str) -> Result<Option<i32>> {
         match self.live.inner.canonical(p).player.attributes().get(key) {
             None => Ok(None),
@@ -322,8 +350,9 @@ impl Host for Afu<'_> {
     fn quest_file_handle(&mut self, _: &P, file: QuestFile, _: i32, _: i32) -> Result<()> {
         refuse(match file {
             QuestFile::AllFiredUp(_) => "KingRoaldAFUDialogue (All Fired Up's quest dialogue)",
-            QuestFile::Arrav => "KingRoaldArravDialogue (Shield of Arrav's quest dialogue)",
-            // Ported in world::all_fired_up (`pip_handle`): never routed here.
+            // Ported in world::all_fired_up (`arrav_handle`, `pip_handle`):
+            // never routed here.
+            QuestFile::Arrav => "KingRoaldArravDialogue through the host (it is ported natively)",
             QuestFile::PriestInPeril(_) => {
                 "KingRoaldPIPDialogue through the host (it is ported natively)"
             }

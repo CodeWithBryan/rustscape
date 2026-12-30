@@ -113,6 +113,7 @@ public class Player extends Entity {
             W.emit("entityDialogue", name, entity == null ? null : entity.name, expression == null ? null : expression.name(), W.lines(messages));
             return null;
         }
+        public Component sendItemMessage(int id, String... messages) { W.emit("itemMessage", name, id, W.lines(messages)); return null; }
         public void close() { W.emit("close", name); current = null; }
         /** DialogueInterpreter.open(key, args): a new instance of the registered plugin, kept while its open answers true. */
         public boolean open(int key, Object... args) {
