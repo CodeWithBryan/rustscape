@@ -47,7 +47,8 @@ and `Direction`. Every class is registered live (`PORT.live`), and `LostTribe` i
   name.
 - `GoblinGeneralDialogue`: at stage 43 the legend of the Dorgeshuun and its three answers, then the goblin bow and
   the salute shown (`tlt-goblin-emotes`, both emotes unlocked, varbit 532 = 7, stage 44). After Goblin Diplomacy
-  they are bored. Goblin Diplomacy's own branches refuse by name (below).
+  they are bored. Goblin Diplomacy's own branches are docs/goblin-diplomacy.md's (`world::goblin_diplomacy`): the
+  content port refuses them by name, and the live world runs them through the Goblin Diplomacy binding.
 - `MistagDialogue` and `MistagLTDialogue`: Mistag panics at a surface dweller until the goblin bow greets him (the
   greeting file, stage 46, `mistag-greeted`). At 45 he tells the same story, and at 50 he takes the treaty and starts
   `LostTribeCutscene`. Otherwise he offers the rocks and the way out (`GoblinFollower.sendToLumbridge`).
@@ -95,14 +96,12 @@ Named deviations, all of them timings inside one tick or the next:
 - The SALUTE and GIVE_THANKS emotes' content overrides ("the SALUTE and GIVE_THANKS emotes (content)").
 - Reldo's Varrock diary statics (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
   `grantReplacement`: diary rewards are not ported).
-- The goblin generals' Goblin Diplomacy branches ("GoblinGeneralDialogue's Goblin Diplomacy branches ...: Goblin
-  Diplomacy is not ported").
 
 ## Not ported
 
 - `CaveGoblinMinerNPC`: the miners' random mining animation. Nothing in the quest reads it.
-- Goblin Diplomacy (its quest class, `GDiplomacyCutscene`'s own cutscene and the generals' Goblin Diplomacy
-  branches). The live scenario's character saves Goblin Diplomacy's stage 100.
+- Goblin Diplomacy is ported since (docs/goblin-diplomacy.md); the live scenario's character still saves its stage
+  100.
 - The Varrock Achievement Diary rewards behind Reldo's diary option.
 - An original gap, kept as it is: the cellar's tunnel mouth cannot be walked through. Walls 6901 and 6906 (3220 and
   3221, 9618, blockwalk 1) are clipped by the original's LandscapeParser whatever varbit 532 shows. The hole they

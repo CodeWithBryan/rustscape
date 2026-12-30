@@ -1424,6 +1424,8 @@ impl player_walk::Services for WalkHost<'_> {
                 super::scenery::SceneryPlugin::GertrudesCat => return Ok(None),
                 // RomeoQuestPlugin has no getDestination override.
                 super::scenery::SceneryPlugin::RomeoJuliet => return Ok(None),
+                // GoblinDiplomacyPlugin has no getDestination override.
+                super::scenery::SceneryPlugin::GoblinDiplomacy => return Ok(None),
                 // DragonSlayerPlugin.getDestination(node, n) of a scenery
                 // (super::items::dragon_slayer): the magic door's side by the
                 // mover's x, the Dwarven Mine chest's tile, null otherwise.

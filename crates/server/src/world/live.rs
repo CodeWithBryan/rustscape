@@ -64,6 +64,7 @@ pub mod fishing_spots;
 pub mod follow;
 pub mod fremennik_trials;
 pub mod furnish;
+pub mod gd_cutscene;
 pub mod ge;
 pub mod global;
 pub mod global_ui;

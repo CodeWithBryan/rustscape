@@ -126,6 +126,8 @@ pub struct Round {
     pub ds_cutscene: super::ds_cutscene::DsCutsceneWorld,
     /// Romeo & Juliet's cutscenes, dialogues and bushes (super::rj_cutscene).
     pub rj_cutscene: super::rj_cutscene::RjWorld,
+    /// Goblin Diplomacy's changing-room pulses (super::gd_cutscene).
+    pub gd_cutscene: super::gd_cutscene::GdWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
