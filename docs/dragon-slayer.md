@@ -209,7 +209,7 @@ attributes `quests::Host::dragon_slayer_attribute` (the player's saved quest dat
 
 ## Rules for changes
 
-- Run `suite::quests::` and `cargo xtask quests-oracle --check` (JDK 11). Preserve the quests corpus's 71,060 cases.
+- Run `suite::quests::` and `cargo xtask quests-oracle --check` (JDK 11). Preserve the quests corpus's 74,386 cases.
 - For the Duke's file, run `cargo xtask rune-mysteries-oracle --check` and
   `suite::content_dialogues::lumbridge::duke_horacio_dialogue` (docs/rune-mysteries.md's rules).
 - For Wormbrain and the chest, run `cargo xtask wormbrain-dialogue-oracle --check`,

@@ -44,7 +44,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 71,060 cases: 936 designed and 70,124 injected failures
+(fixtures/quests) has 74,386 cases: 958 designed and 73,428 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -100,7 +100,7 @@ are not. BlackKnightsFortress's (docs/black-knights-fortress.md) define its two 
 (compile-only stand-ins), draw its journal by the argument stage (the 12-point requirement crossed by the
 repository's points) and finish it (the dossier's model); TheKnightsSword's (docs/the-knights-sword.md) draw its
 journal by the argument stage (the sword held, worn or banked at 60) and finish it (the sword's model, 12,725
-Smithing experience); RomeoJuliet's (docs/romeo-juliet.md, a partial port) draw its journal by the repository's
+Smithing experience); RomeoJuliet's (docs/romeo-juliet.md) draw its journal by the repository's
 stage and finish it (at once when complete; the potion's model, the tab). That native varbit raises live_world's
 `QUEST_TAB_NATIVE` to 74 (73 with HorrorFromTheDeep's varbit 34). `cargo test -p rs09-server --test all
 suite::quests::` replays every case through the native library. It compares
@@ -143,11 +143,11 @@ What a `NotPorted` object does with a member its class overrides
 
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
-  them would refuse every login. Sixteen classes are skipped this way: five
-  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and eleven override `updateVarps` (DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
+  them would refuse every login. Fifteen classes are skipped this way: four
+  override `getConfig` (DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and eleven override `updateVarps` (DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine). Each
   skip is counted under its class's name (`Foo.getConfig (...)`,
-  `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
-  (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the
+  `Foo.updateVarps (...)`). WolfWhistle's and GoblinDiplomacy's `getConfig` are ported
+  (`live::quests::PORTED`): varps 1178 and 62 are sent natively at login, so the
   login-tick comparison keeps 62 quest tab entries.
 - Everything else (`drawJournal`, `finish`, `start`, `reset`, `hasRequirements`,
   `setStage`, `questCloseEvent`) is refused by name and logged. Clicking such a
@@ -234,7 +234,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 71,060 cases (936 designed, 70,124 injected failures). Keep every
+  Preserve the 74,386 cases (958 designed, 73,428 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

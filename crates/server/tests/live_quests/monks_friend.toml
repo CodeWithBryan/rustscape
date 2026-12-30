@@ -14,8 +14,10 @@ holds = [[563, 8]]
 [[step]]
 stage = 0
 
+# The monk (281) wanders from his spawn, 2604,3219. From y 3217/3218 the player never moved towards him while he
+# was at y 3220 or more, so Talk-to timed out when he stayed up there for 80 s. The goto is his spawn tile.
 [[step]]
-goto = [2604, 3218, 0]
+goto = [2604, 3219, 0]
 npc = 281
 
 [[step]]
@@ -107,7 +109,7 @@ stage = 10
 journal = ["Brother Omad"]
 
 [[step]]
-goto = [2604, 3217, 0]
+goto = [2604, 3219, 0]
 npc = 281
 
 [[step]]
@@ -464,7 +466,7 @@ points = 1
 close = true
 
 [[step]]
-goto = [2604, 3217, 0]
+goto = [2604, 3219, 0]
 npc = 281
 
 [[step]]

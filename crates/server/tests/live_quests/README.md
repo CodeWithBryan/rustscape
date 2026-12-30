@@ -42,7 +42,11 @@ press = "talk"               # a dialogue step as in tests/live_dialogues
                              # optional `holds`: the exact stacks after the step;
                              # a pick whose option closes the chatbox takes
                              # `message` (a game message it sends) in place of
-                             # `expect` and `chatbox`
+                             # `expect` and `chatbox`; for talk, next and pick
+                             # `expect` may be a list of alternatives with a
+                             # `chatbox` list beside it (each alternative's
+                             # interface): the step passes on any one, for
+                             # lines the original draws at random
 press = "next"               # with `reward`: the Continue that finishes the
 reward = ["1 Quest Point"]   # quest; the reward screen (277) opens with these texts;
                              # `reward` alone: the step before finished the quest
@@ -74,6 +78,8 @@ chatbox = 210                # or, with `message` in their place, a game message
                              # opens no dialogue)
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
+fresh = true                 # (optional) only a text sent since the step began: a
+                             # line a repeated cutscene sends again
 walk = [2884, 9814]          # a click on the ground: waits on that tile; with
 resend = true                # `resend`, clicked again every 3 s (a minute at most)
                              # while the player is not there (a cutscene's lock)

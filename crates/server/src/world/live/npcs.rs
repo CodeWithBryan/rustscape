@@ -713,6 +713,13 @@ impl npc_render::Context for Render<'_> {
                 player_render::Error::Binding(format!("Gertrude's Cat isHidden: {e:?}"))
             });
         }
+        // JulietNPC overrides isHidden(player) (super::rj_cutscene).
+        if let Some(p) = self.live.inner.by_render(viewer)
+            && let Some(hidden) = self.live.juliet_hidden(&p, node)
+        {
+            return hidden
+                .map_err(|e| player_render::Error::Binding(format!("JulietNPC.isHidden: {e:?}")));
+        }
         // RestlessGhostNPC overrides isHidden(player) (super::restless_ghost).
         if let Some(p) = self.live.inner.by_render(viewer)
             && let Some(hidden) = self.live.restless_ghost_hidden(&p, node)

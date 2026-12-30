@@ -277,6 +277,9 @@ pub mod global_items2;
 #[path = "../gnome_restaurant.rs"]
 pub mod gnome_restaurant;
 
+#[path = "../goblin_diplomacy.rs"]
+pub mod goblin_diplomacy;
+
 #[path = "../grand_exchange.rs"]
 pub mod grand_exchange;
 
@@ -561,6 +564,9 @@ pub mod rock_crab;
 
 #[path = "../rogues_den.rs"]
 pub mod rogues_den;
+
+#[path = "../romeo_juliet_cutscenes.rs"]
+pub mod romeo_juliet_cutscenes;
 
 #[path = "../runecrafting.rs"]
 pub mod runecrafting;

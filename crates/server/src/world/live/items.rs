@@ -1342,6 +1342,16 @@ impl item_option::Context for Ctx<'_> {
                 .gnome_option(class, &p, item, option)
                 .map_err(|e| Error::Binding(Some(format!("{e:?}"))));
         }
+        if super::gd_cutscene::is_gd_plugin(&h) {
+            // GoblinDiplomacyPlugin's "wear" of the goblin mails
+            // (super::gd_cutscene).
+            let p = self.player_of(player)?;
+            let id = Self::item(node)?.read().id();
+            return self
+                .0
+                .gd_item_option(&p, id, option)
+                .map_err(|e| Error::Binding(Some(e)));
+        }
         if super::items::dragon_slayer::is_ds_plugin(&h) {
             // DragonSlayerPlugin's "study" of the map pieces and the map
             // (super::dragon_slayer).

@@ -1,0 +1,529 @@
+# Goblin Diplomacy (docs/goblin-diplomacy.md) in the live world, every stage with real actions: in the
+# Goblin Village's hut General Wartface and General Bentnoze argue (one of GoblinGeneralDialogue's four
+# arguments, drawn at random: each of its first three lines is checked as one of the four) and are asked
+# to let the player pick a colour (start: 10); a crate's search finds goblin armour (GoblinDiplomacyPlugin),
+# red and yellow dye make orange and the armour is dyed (GoblinMailPlugin); the orange armour is shown and
+# the Goblin Diplomacy Cutscene (GDiplomacyCutscene in a copy of region 11830) has Grubfoot try it on (the
+# changing room's pulse) and the generals turn it down (20); the crate's armour again, 500 ticks on, is dyed blue, shown and
+# turned down (30); a third search, 500 ticks later still, is the brown they want: the gold bar, the reward
+# screen, five quest points and the journal. The dyes start in the pack (Aggie's, not this quest's).
+quest = "GOBLIN_DIPLOMACY"
+npc = 4494
+at = [2956, 3510, 0]
+character = "goblindip"
+inventory = [[0, 1763, 1], [1, 1765, 1], [2, 1767, 1]]
+holds = [[2357, 1]]
+configs = [[10, 62, 1], [20, 62, 4], [30, 62, 5], [100, 62, 6]]
+
+[[step]]
+journal = ["I can start this quest by speaking to"]
+
+[[step]]
+close = true
+
+# The argument drawn at random: one of four, three lines each.
+[[step]]
+press = "talk"
+expect = ["Green armour best.", "I tell all goblins in village", "All goblins should wear green armour!", "Red armour best."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["No it has to be red.", "They not listen to you!", "Not red! red make you look fat.", "No no green every time."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["Go away human, we busy.", "They listen to me not you!", "Everything make YOU look fat!"]
+chatbox = [241, 242, 241]
+
+[[step]]
+press = "next"
+expect = "Why are you arguing about the co"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Do you want me to pick an armour colour for you?"
+expect = "Do you want me to pick an armour"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes as long as you pick green."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No you have to pick red!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What about a different colour? N"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That would mean me wrong... but at least"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Me dunno what that look like. Ha"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Human! You bring us armour in ne"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What colour we try?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Orange armour might be good."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes bring us orange armour."
+chatbox = 241
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["Orange Goblin Armour"]
+
+[[step]]
+close = true
+
+# The crate west of the generals' hut, outside (::tele beside it: the hut's door is shut): goblin armour
+# (GoblinDiplomacyPlugin's search).
+[[step]]
+goto = [2951, 3509, 0]
+
+[[step]]
+scenery = [16560, 2951, 3508, 1]
+holds = [[1763, 1], [1765, 1], [1767, 1], [288, 1]]
+
+[[step]]
+press = "end"
+
+# Red and yellow dye make orange; the orange dye on the armour (GoblinMailPlugin).
+[[step]]
+combine = [1763, 0, 1765, 1]
+message = "You mix the two dyes and make an orange one."
+holds = [[1769, 1], [1767, 1], [288, 1]]
+
+[[step]]
+combine = [1769, 0, 288, 3]
+message = "You dye the goblin armour orange."
+holds = [[286, 1], [1767, 1]]
+
+[[step]]
+goto = [2956, 3510, 0]
+npc = 4494
+
+[[step]]
+journal = ["I have some", "Orange Goblin Armour"]
+
+[[step]]
+close = true
+
+# The argument drawn at random: one of four, three lines each.
+[[step]]
+press = "talk"
+expect = ["Green armour best.", "I tell all goblins in village", "All goblins should wear green armour!", "Red armour best."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["No it has to be red.", "They not listen to you!", "Not red! red make you look fat.", "No no green every time."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["Go away human, we busy.", "They listen to me not you!", "Everything make YOU look fat!"]
+chatbox = [241, 242, 241]
+
+[[step]]
+press = "next"
+expect = "Why are you arguing about the co"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have some orange armour here."
+expect = "I have some orange armour here."
+chatbox = 64
+
+# The Goblin Diplomacy Cutscene: Grubfoot tries the orange armour on.
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Grubfoot!"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "Yes General Wartface sir?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Put on this armour!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Grubfoot goes into the changing room..."
+chatbox = 210
+
+[[step]]
+wait = "...And emerges wearing orange armour."
+chatbox = 210
+
+[[step]]
+wait = "What do you think?"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "No I don't like that much."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It clashes with skin colour."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "We need darker colour, like blue."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeah blue might be good."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Human! Get us blue armour!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+pause = 12
+
+[[step]]
+journal = ["I brought the goblins some orange goblin armour", "Blue Goblin Armour"]
+
+[[step]]
+close = true
+
+# The first crate again once its 500 ticks are over (crate:16560): more armour, dyed blue.
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+goto = [2951, 3509, 0]
+
+[[step]]
+scenery = [16560, 2951, 3508, 1]
+holds = [[1767, 1], [288, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2956, 3510, 0]
+npc = 4494
+
+[[step]]
+combine = [1767, 2, 288, 0]
+message = "You dye the goblin armour blue."
+holds = [[287, 1]]
+
+# The argument drawn at random: one of four, three lines each.
+[[step]]
+press = "talk"
+expect = ["Green armour best.", "I tell all goblins in village", "All goblins should wear green armour!", "Red armour best."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["No it has to be red.", "They not listen to you!", "Not red! red make you look fat.", "No no green every time."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["Go away human, we busy.", "They listen to me not you!", "Everything make YOU look fat!"]
+chatbox = [241, 242, 241]
+
+[[step]]
+press = "next"
+expect = "Why are you arguing about the co"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have some blue armour here."
+expect = "I have some blue armour here."
+chatbox = 64
+
+# The Goblin Diplomacy Cutscene: Grubfoot tries the blue armour on.
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Grubfoot!"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "Yes General Wartface sir?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Put on this armour!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Grubfoot goes into the changing room..."
+chatbox = 210
+
+[[step]]
+wait = "...And emerges wearing blue armour."
+chatbox = 210
+
+[[step]]
+wait = "What do you think?"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "That not right. Not goblin colou"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Goblins wear dark earthy colours"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeah brown might be good."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Human! Get us brown armour!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I thought that was the armour yo"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+pause = 12
+
+[[step]]
+journal = ["I brought the goblins some blue goblin armour", "Brown Goblin Armour"]
+
+[[step]]
+close = true
+
+# The first crate again once its 500 ticks are over (crate:16560): plain goblin armour, the brown they want.
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+pause = 50
+
+[[step]]
+goto = [2951, 3509, 0]
+
+[[step]]
+scenery = [16560, 2951, 3508, 1]
+holds = [[288, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2956, 3510, 0]
+npc = 4494
+
+# The argument drawn at random: one of four, three lines each.
+[[step]]
+press = "talk"
+expect = ["Green armour best.", "I tell all goblins in village", "All goblins should wear green armour!", "Red armour best."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["No it has to be red.", "They not listen to you!", "Not red! red make you look fat.", "No no green every time."]
+chatbox = [241, 242, 241, 241]
+
+[[step]]
+press = "next"
+expect = ["Go away human, we busy.", "They listen to me not you!", "Everything make YOU look fat!"]
+chatbox = [241, 242, 241]
+
+[[step]]
+press = "next"
+expect = "Why are you arguing about the co"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have some brown armour here."
+expect = "I have some brown armour here."
+chatbox = 64
+
+# The Goblin Diplomacy Cutscene: Grubfoot tries the brown armour on.
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Grubfoot!"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "Yes General Wartface sir?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Put on this armour!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Grubfoot goes into the changing room..."
+chatbox = 210
+
+[[step]]
+wait = "...And emerges wearing brown armour."
+chatbox = 210
+
+[[step]]
+wait = "What do you think?"
+chatbox = 241
+fresh = true
+
+[[step]]
+press = "next"
+expect = "That colour quite nice. Me can s"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It a deal then. Brown armour it is."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thank you for sorting out our ar"
+chatbox = 242
+
+[[step]]
+press = "next"
+reward = ["5 Quests Points", "200 Crafting XP", "A gold bar"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 5
+
+[[step]]
+close = true
+
+[[step]]
+pause = 12
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
+
