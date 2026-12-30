@@ -30,3 +30,16 @@ fn replay(port: &content::listener::Port) {
 }
 
 include!(concat!(env!("OUT_DIR"), "/content_listener_tests.rs"));
+
+/// The dialogue files a live-only listener opens (content::dialogue_files), each replayed through the listener
+/// kit's `openFile` action.
+#[test]
+fn dialogue_files() {
+    for topic in content::dialogue_files::CORPORA {
+        replay(&content::listener::Port {
+            class: topic,
+            topic,
+            live: false,
+        });
+    }
+}

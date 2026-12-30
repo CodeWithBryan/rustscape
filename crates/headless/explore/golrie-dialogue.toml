@@ -1,0 +1,9 @@
+# Golrie locked in the gnome cave (GolrieDialogue, docs/golrie-dialogue.md): his talk-to ("init"), whose close
+# queues the search of the junk and the pebble's file (the live scenario waterfall_quest walks those and the gate's
+# labels).
+
+[[target]]
+npc = 306
+at = [2514, 9578, 0]
+label = "init"
+reach = ["No, of course not."]

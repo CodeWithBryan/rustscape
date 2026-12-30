@@ -976,6 +976,11 @@ mod quest_kit {
         rs09_server::world::content::lighthouse::horror_from_the_deep::CLASS;
     const SHEEP_SHEARER: &str = rs09_server::world::content::lumbridge::sheep_shearer::CLASS;
     const WITCHS_POTION: &str = rs09_server::world::content::rimmington::witchs_potion::CLASS;
+    const TREE_GNOME_VILLAGE: &str =
+        rs09_server::world::content::kandarin::tree_gnome_village::CLASS;
+    const CLOCK_TOWER: &str = rs09_server::world::content::ardougne::clock_tower::CLASS;
+    const MONKS_FRIEND: &str = rs09_server::world::content::ardougne::monks_friend::CLASS;
+    const WATERFALL_QUEST: &str = rs09_server::world::content::kandarin::waterfall_quest::CLASS;
     const DORICS_QUEST: &str = rs09_server::world::content::falador::dorics_quest::CLASS;
     const VAMPIRE_SLAYER: &str = rs09_server::world::content::draynor::vampire_slayer::CLASS;
     const THE_DIG_SITE: &str = rs09_server::world::content::digsite::the_dig_site::CLASS;
@@ -1066,6 +1071,10 @@ mod quest_kit {
                     Some(SHEEP_SHEARER) => Arc::new(
                         rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer::default(),
                     ),
+                    Some(WATERFALL_QUEST) => Arc::new(rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest::default()),
+                    Some(MONKS_FRIEND) => Arc::new(rs09_server::world::content::ardougne::monks_friend::MonksFriend::default()),
+                    Some(CLOCK_TOWER) => Arc::new(rs09_server::world::content::ardougne::clock_tower::ClockTower::default()),
+                    Some(TREE_GNOME_VILLAGE) => Arc::new(rs09_server::world::content::kandarin::tree_gnome_village::TreeGnomeVillage::default()),
                     Some(WITCHS_POTION) => Arc::new(
                         rs09_server::world::content::rimmington::witchs_potion::WitchsPotion::default(),
                     ),
@@ -1537,6 +1546,13 @@ mod quest_kit {
             let node = self.node();
             let bank = super::Container::Bank;
             content::Services::container_contains(self.m, &node, bank, id, amount).map_err(lift)
+        }
+        /// The overlay Player's `getLocation()` (recorded "location").
+        fn location(&mut self, _: Player) -> Result<[i32; 3]> {
+            let node = self.node();
+            let at = dsl::Host::location(self.m, &node).map_err(lift)?;
+            let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
+            Ok([l.0, l.1, l.2])
         }
         /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
         fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
@@ -3821,5 +3837,73 @@ impl content::lighthouse::jossik_dialogue::Host for Model {
         Ok(rs09_server::world::dialogue_dsl::text(&format!(
             "Item {id}"
         )))
+    }
+}
+
+/// GolrieDialogueFile's two `afterClose` scripts: the overlay's `queueScript` (recorded, never run: the player's
+/// oid, the delay, the strength's name and persist).
+impl content::kandarin::golrie_dialogue::Host for Model {
+    fn golrie_queue_script(
+        &mut self,
+        _: &NodeHandle,
+        script: content::kandarin::golrie_dialogue::GolrieScript,
+    ) -> Result<()> {
+        let args = vec![
+            json!(0),
+            json!(script.delay()),
+            json!("NORMAL"),
+            json!(false),
+        ];
+        self.emit("queueScript", args)
+    }
+}
+
+impl content::ardougne::brother_omad_dialogue::Host for Model {
+    /// The Kandarin quest kit's RegionManager.getNpc (oracle/kandarin-quests-kit/stand-ins): "getNpc" with the
+    /// tile, the id and the distance, answered null.
+    fn monks_friend_region_npc(
+        &mut self,
+        at: [i32; 3],
+        id: i32,
+        distance: i32,
+    ) -> Result<Option<usize>> {
+        self.emit("getNpc", vec![json!(at), json!(id), json!(distance)])?;
+        Ok(None)
+    }
+    /// The quest kit's GameWorld.Pulser.submit(pulse): "submitPulse" with the party pulse's delay 1, never run.
+    fn monks_friend_party(
+        &mut self,
+        _: &NodeHandle,
+        _: Option<usize>,
+        _: Option<usize>,
+        _: bool,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])
+    }
+}
+
+/// Tree Gnome Village's dialogue files (content::kandarin::tree_gnome_village_dialogues), as the Kandarin quest
+/// kit's stand-ins record them: teleport ("teleport", oracle/kandarin-quests-kit/stand-ins/core/api/
+/// ContentAPITreeGnome.kt), the NPC's attack ("attack", the kit's NPC), the player's location (the overlay Player's
+/// "location") and the quest kit's Pulser ("submitPulse"; King Bolren's pulse reads getScenery when built).
+impl content::kandarin::tree_gnome_village_dialogues::Host for Model {
+    fn tgv_teleport(&mut self, _: &NodeHandle, [x, y, z]: [i32; 3]) -> Result<bool> {
+        self.emit("teleport", vec![json!(0), json!([x, y, z])])?;
+        Ok(true)
+    }
+    fn tgv_attack(&mut self, npc: &usize, _: &NodeHandle) -> Result<()> {
+        self.emit("attack", vec![json!(["npc", npc]), json!(0)])
+    }
+    fn tgv_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?;
+        let (x, y, z) = at.ok_or(rs09_server::world::dialogue::Error::Null)?;
+        Ok([x, y, z])
+    }
+    fn tgv_submit_travel(&mut self, _: &NodeHandle, _: [i32; 3]) -> Result<()> {
+        self.emit("submitPulse", vec![json!(0)])
+    }
+    fn tgv_submit_ceremony(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("getScenery", vec![json!(2543), json!(3168), json!(0)])?;
+        self.emit("submitPulse", vec![json!(0)])
     }
 }

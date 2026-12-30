@@ -645,6 +645,9 @@ pub trait Host {
     /// ContentAPI `getVarbit(player, id)` (HorrorFromTheDeep's journal): the
     /// varbit's bits of its varp, 0 when unset.
     fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32>;
+    /// `player.getLocation()` as `[x, y, z]` (WaterfallQuest's journal reads
+    /// `.x` and `.y`, one call each).
+    fn location(&mut self, player: Player) -> Result<[i32; 3]>;
     /// ContentAPI `getAttribute(player, key, default)` with a Boolean
     /// default (`entity.getAttribute(key, default)`; `Cast` for another
     /// stored type): TheDigSite's journal.

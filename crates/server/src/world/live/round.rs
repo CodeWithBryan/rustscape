@@ -230,6 +230,8 @@ impl super::host::Live {
         self.harold_forget(node);
         self.desert_treasure_logout(node);
         self.horror_from_the_deep_logout(node);
+        self.waterfall_quest_logout(node);
+        self.tree_gnome_village_logout(node);
         self.gertrudes_cat_forget(node);
         self.vampire_slayer_logout(node);
         self.pirates_treasure_logout(node);

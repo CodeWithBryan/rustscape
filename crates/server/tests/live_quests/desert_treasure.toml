@@ -1448,8 +1448,12 @@ goto = [2739, 5090, 0]
 attack = 1974
 becomes = 1975
 
+# Damis's second form (200 lifepoints, defence 160 with +100 slash) takes about 60 whip swings, 145 s on
+# average, so the default 180 s bound timed out about one run in three (on main too). `within` waits up to
+# 290 s, inside the original's 500-tick (300 s) form (its revert is not ported: docs/desert-treasure.md).
 [[step]]
 attack = 1975
+within = 290
 
 [[step]]
 take = [4673]
