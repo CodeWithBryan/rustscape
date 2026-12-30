@@ -1,0 +1,146 @@
+# Waterfall Quest's end (docs/waterfall-quest.md) in the live world, from stage 30 with Glarial's amulet and urn
+# (waterfall_quest walks the quest up to them; the runes would fail the tombstone's frisk there). The ledge's door
+# takes the player into the waterfall's cave with the amulet held; the crate holds the cave's key, which opens the
+# two doors to the pedestal room. A water, an air and an earth rune on each of the six pedestals, then the amulet on
+# Glarial's statue raises the ground to the inner chamber, and the urn's ashes poured into the Chalice of Eternity
+# finish the quest (the reward: 1 quest point, 13,750 Strength and Attack experience, two diamonds, two gold bars
+# and forty mithril seeds).
+quest = "WATERFALL_QUEST"
+npc = 304
+at = [2520, 3494, 0]
+character = "wfcave"
+stages = [["WATERFALL_QUEST", 30]]
+inventory = [[0, 295, 1], [1, 296, 1], [2, 555, 6], [3, 556, 6], [4, 557, 6]]
+configs = [[30, 65, 3], [100, 65, 10]]
+holds = [[297, 1], [298, 1], [1601, 1], [1601, 1], [2357, 1], [2357, 1], [299, 40]]
+
+[[step]]
+stage = 30
+
+# Almera's house first (the scenario needs an NPC in view), then the ledge.
+[[step]]
+goto = [2511, 3463, 0]
+
+[[step]]
+scenery = [37247, 2511, 3464, 1]
+message = "You walk through the door."
+reach = [2575, 9861, 0]
+
+# The walk from the entrance stops at the cave's stream (2578, 9880): goto beside the crate.
+[[step]]
+goto = [2588, 9888, 0]
+
+[[step]]
+scenery = [1999, 2589, 9888, 1]
+message = "and find a large key"
+
+# Back across the stream (the walk stops at it): goto south of the first door.
+[[step]]
+goto = [2568, 9892, 0]
+
+[[step]]
+use = [298, 5, 2002, 2568, 9893]
+message = "You open the door and walk through."
+
+[[step]]
+pause = 3
+
+[[step]]
+use = [298, 5, 2002, 2566, 9901]
+message = "You open the door and walk through."
+
+# The autowalk door locks the player for 4 ticks (DoorActionHandler): a use made before is refused.
+[[step]]
+pause = 5
+
+[[step]]
+use = [555, 2, 2004, 2562, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2562, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2562, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [555, 2, 2004, 2562, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2562, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2562, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [555, 2, 2004, 2562, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2562, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2562, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [555, 2, 2004, 2569, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2569, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2569, 9914]
+message = "The rune stone disappears"
+
+[[step]]
+use = [555, 2, 2004, 2569, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2569, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2569, 9912]
+message = "The rune stone disappears"
+
+[[step]]
+use = [555, 2, 2004, 2569, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [556, 3, 2004, 2569, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [557, 4, 2004, 2569, 9910]
+message = "The rune stone disappears"
+
+[[step]]
+use = [295, 0, 2006, 2565, 9916]
+message = "The ground raises up before you!"
+
+[[step]]
+use = [296, 1, 2014, 2603, 9910]
+message = "You carefully pour the ashes into the chalice"
+
+[[step]]
+reward = ["1 Quest Point", "13,750 Strength XP", "2 diamonds", "40 Mithril seeds"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true

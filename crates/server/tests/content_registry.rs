@@ -131,6 +131,9 @@ fn every_corpus_and_fragment_belongs_to_a_port() {
     // module (world/content/tutisland declares no `PORT`), not a
     // content::PORTS entry.
     topics.insert("tutorial");
+    // The dialogue files a live-only listener opens (content::dialogue_files), replayed by
+    // suite::content_listeners::dialogue_files.
+    topics.extend(content::dialogue_files::CORPORA.iter().copied());
     let names = |dir: &str| -> Vec<(String, PathBuf)> {
         std::fs::read_dir(root().join(dir))
             .unwrap()

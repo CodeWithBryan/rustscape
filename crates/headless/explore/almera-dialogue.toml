@@ -1,0 +1,36 @@
+# Almera by the river (AlmeraDialogue, docs/almera-dialogue.md): the quest offered (stage 0, "How can I help?"
+# starts it), the boy not found (10), Hudon seen (20), the treasure hunt (30) and the thanks (100).
+
+[[target]]
+npc = 304
+at = [2520, 3494, 0]
+label = "stage 0"
+reach = ["Would you? You are kind."]
+
+[[target]]
+npc = 304
+at = [2520, 3494, 0]
+label = "stage 10"
+reach = ["I do hope so"]
+quests = [[65, 10]]
+
+[[target]]
+npc = 304
+at = [2520, 3494, 0]
+label = "stage 20"
+reach = ["Why don't you visit the tourist centre"]
+quests = [[65, 20]]
+
+[[target]]
+npc = 304
+at = [2520, 3494, 0]
+label = "stage 30"
+reach = ["Thanks Almera."]
+quests = [[65, 30]]
+
+[[target]]
+npc = 304
+at = [2520, 3494, 0]
+label = "stage 100"
+reach = ["On second thought"]
+quests = [[65, 100]]

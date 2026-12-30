@@ -79,6 +79,22 @@ def horror(when='before'):
     return dict(kind='horror', quest='HORROR_FROM_THE_DEEP', when=when)
 
 
+def waterfall(when='before'):
+    return dict(kind='waterfall', quest='WATERFALL_QUEST', when=when)
+
+
+def monks(when='before'):
+    return dict(kind='monks', quest='MONKS_FRIEND', when=when)
+
+
+def clock(when='before'):
+    return dict(kind='clock', quest='CLOCK_TOWER', when=when)
+
+
+def tree(when='before'):
+    return dict(kind='tree', quest='TREE_GNOME_VILLAGE', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -959,6 +975,154 @@ def digsite_cases():
                [player(stages=[(D, 4)])]), None
 
 
+def waterfall_cases():
+    # WaterfallQuest (the unchanged class): the journal reads the repository's stage (not the argument), the start
+    # (ContentAPI getQuestStage), the pebble held, the amulet held or worn and the two chambers (one getLocation per
+    # coordinate read, short-circuited), then draws: not started; 10, 20, 30 with each mix of pebble, amulet and
+    # chamber; 100. The finish (title, diamond model, six reward lines, Strength and Attack experience, the three
+    # stacks added or dropped) and its close; setStage's updateVarps (varp 65 at the stage over ten) through set_stage,
+    # setQuestStage and the tab's synchronisation; the config.
+    W = 65
+    WQ = 'WATERFALL_QUEST'
+    j = lambda stage: op('draw_journal', quest=WQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(W, stage)], **kw)
+    yield case([waterfall(), DORIC], [j(0)], [p(0)]), 0
+    yield case([waterfall(), DORIC], [j(10)], [p(0)]), None
+    for stage in [10, 20, 30, 100]:
+        yield case([waterfall(), DORIC], [j(stage)], [p(stage)]), 0
+    for stage in [5, 15, 25, 31, 99, 101, -1]:
+        yield case([waterfall(), DORIC], [j(0)], [p(stage)]), None
+    tomb, chamber = (2565, 9910, 0), (2604, 9905, 0)
+    for inv, eq, loc in [({294: 1}, None, None), ({295: 1}, None, None), (None, {295: 1}, None), (None, None, tomb),
+                         (None, None, chamber), ({294: 1, 295: 1}, None, chamber), (None, None, (2561, 9917, 0)),
+                         (None, None, (2570, 9901, 0)), (None, None, (2560, 9910, 0)), (None, None, (2599, 9916, 0)),
+                         (None, None, (2608, 9917, 0)), (None, None, (2609, 9905, 0)), ({294: 2}, None, None)]:
+        for stage in [20, 30]:
+            yield case([waterfall(), DORIC], [j(stage)], [p(stage, inventory=inv, equipment=eq, location=loc)]), \
+                0 if stage == 30 and loc == chamber and inv else None
+    yield case([waterfall(), DORIC], [j(100)], [p(100, inventory={294: 1, 295: 1}, location=chamber)]), None
+    finish = [op('finish', quest=WQ), op('close_reward'), j(100)]
+    for room, sweep in [(None, 0), (False, None)]:
+        yield case([waterfall(), DORIC], finish, [p(30, points=4, room=room)]), sweep
+    yield case([waterfall(), DORIC], [op('finish', quest=WQ), op('finish', quest=WQ)], [p(30)]), None
+    for stage in [0, 10, 20, 25, 30, 99, 100]:
+        yield case([waterfall(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage in (20, 100) else None
+    for stage in [10, 20, 30, 35, 100]:
+        yield case([waterfall(), DORIC], [op('set_stage', quest=WQ, stage=stage), op('api_stage', quest=WQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 20 else None
+        yield case([waterfall(), DORIC], [op('api_set_stage', quest=WQ, stage=stage)], [p(0)]), None
+    yield case([waterfall(), DORIC], [op('set_stage', quest=WQ, stage=10)], [p(30)]), None
+    yield case([waterfall(), DORIC], [op('start', quest=WQ), j(10), op('get_config', quest=WQ, stage=0),
+                                      op('get_config', quest=WQ, stage=10), op('get_config', quest=WQ, stage=100),
+                                      op('to_string', quest=WQ)]), 0
+    yield case([waterfall(), DORIC], [op('api_start', quest=WQ), op('api_finish', quest=WQ)], [p(0)]), None
+    yield case([waterfall(when='scan'), DORIC], [op('get_quest', quest=WQ), j(20)], [p(20)]), None
+    yield case([waterfall(), DORIC], [op('has_requirements', quest=WQ), op('is_started', quest=WQ), op('reset', quest=WQ)],
+               [p(20)]), None
+
+
+def monks_cases():
+    # MonksFriend (the unchanged class): the journal draws the argument's stage (0; 10; 20 to 49 the blanket struck;
+    # 30 Cedric's search; 50 to 99 and 100 the cart, the party and QUEST COMPLETE); the finish (the law rune's model,
+    # three reward lines, Woodcutting experience, eight law runes added, a full inventory adding nothing) and its
+    # close; setStage through set_stage, setQuestStage and the tab's synchronisation; the config.
+    M = 89
+    MQ = 'MONKS_FRIEND'
+    j = lambda stage: op('draw_journal', quest=MQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(M, stage)], **kw)
+    for stage in [0, 10, 20, 30, 40, 41, 42, 50, 99, 100]:
+        yield case([monks(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 30, 100) else None
+    for stage in [5, 101, -1]:
+        yield case([monks(), DORIC], [j(stage)], [p(stage)]), None
+    finish = [op('finish', quest=MQ), op('close_reward'), j(100)]
+    yield case([monks(), DORIC], finish, [p(50, points=4)]), 0
+    yield case([monks(), DORIC], finish, [p(50, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([monks(), DORIC], [op('finish', quest=MQ), op('finish', quest=MQ)], [p(50)]), None
+    for stage in [0, 10, 50, 100]:
+        yield case([monks(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 50 else None
+    for stage in [10, 20, 50, 100]:
+        yield case([monks(), DORIC], [op('set_stage', quest=MQ, stage=stage), op('api_stage', quest=MQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 20 else None
+    yield case([monks(), DORIC], [op('start', quest=MQ), j(10), op('get_config', quest=MQ, stage=0),
+                                  op('get_config', quest=MQ, stage=10), op('get_config', quest=MQ, stage=100),
+                                  op('to_string', quest=MQ)]), 0
+    yield case([monks(), DORIC], [op('api_start', quest=MQ), op('api_finish', quest=MQ)], [p(0)]), None
+    yield case([monks(when='scan'), DORIC], [op('get_quest', quest=MQ), j(20)], [p(20)]), None
+
+
+def clock_cases():
+    # ClockTower (the unchanged class): the journal draws the player's own stage (getStage shadows the argument: 0;
+    # 1 to 10 with each cog's attribute, placed or not; 100 QUEST COMPLETE; others nothing); the finish (the title,
+    # the coins' model, two reward lines, 500 coins added or dropped) and its close; setStage, the tab, the config.
+    C = 38
+    CQ = 'CLOCK_TOWER'
+    j = lambda stage: op('draw_journal', quest=CQ, stage=stage)
+    cog = lambda c: '/save:quest:clocktower-%scogplaced' % c
+
+    def p(stage, **kw):
+        return player(stages=[(C, stage)], **kw)
+    for stage in [0, 1, 2, 4, 5, 10, 11, 99, 100, -1]:
+        yield case([clock(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 1, 100) else None
+    yield case([clock(), DORIC], [j(0)], [p(3)]), None
+    for placed in [['blue'], ['black', 'red'], ['white'], ['blue', 'black', 'white', 'red']]:
+        yield case([clock(), DORIC], [j(len(placed) + 1)],
+                   [p(len(placed) + 1, attributes={cog(c): True for c in placed})]), 0 if len(placed) == 2 else None
+    yield case([clock(), DORIC], [j(2)], [p(2, attributes={cog('blue'): False})]), None
+    finish = [op('finish', quest=CQ), op('close_reward'), j(100)]
+    yield case([clock(), DORIC], finish, [p(5, points=4)]), 0
+    yield case([clock(), DORIC], finish, [p(5, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([clock(), DORIC], finish, [p(5, inventory={995: 100})]), None
+    yield case([clock(), DORIC], [op('finish', quest=CQ), op('finish', quest=CQ)], [p(5)]), None
+    for stage in [0, 1, 5, 100]:
+        yield case([clock(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 5 else None
+    for stage in [1, 2, 5, 100]:
+        yield case([clock(), DORIC], [op('set_stage', quest=CQ, stage=stage), op('api_stage', quest=CQ)],
+                   [p(1 if stage > 1 else 0)]), 0 if stage == 2 else None
+    yield case([clock(), DORIC], [op('start', quest=CQ), j(1), op('get_config', quest=CQ, stage=0),
+                                  op('get_config', quest=CQ, stage=1), op('get_config', quest=CQ, stage=100),
+                                  op('to_string', quest=CQ)]), 0
+    yield case([clock(), DORIC], [op('api_start', quest=CQ), op('api_finish', quest=CQ)], [p(0)]), None
+    yield case([clock(when='scan'), DORIC], [op('get_quest', quest=CQ), j(2)], [p(2)]), None
+
+
+def tree_cases():
+    # TreeGnomeVillage (the unchanged class): the journal by the argument's stage (0; 10; 20; 25; 30 with each
+    # tracker's attribute; 31; 40; 99; 100) and the orbs held; the finish (the amulet's model, three reward lines,
+    # Attack experience, the amulet added or dropped, the tab) and its close; setStage, the tab, the config.
+    T = 125
+    TQ = 'TREE_GNOME_VILLAGE'
+    j = lambda stage: op('draw_journal', quest=TQ, stage=stage)
+
+    def p(stage, **kw):
+        return player(stages=[(T, stage)], **kw)
+    for stage in [0, 10, 11, 20, 25, 30, 31, 32, 40, 41, 99, 100, -1]:
+        yield case([tree(), DORIC], [j(stage)], [p(stage)]), 0 if stage in (0, 25, 30, 100) else None
+    for found in [[1], [2, 3], [1, 2, 3]]:
+        yield case([tree(), DORIC], [j(30)],
+                   [p(30, attributes={'treegnome:tracker%d' % n: True for n in found})]), 0 if len(found) == 2 else None
+    yield case([tree(), DORIC], [j(31)], [p(31, inventory={587: 1})]), 0
+    yield case([tree(), DORIC], [j(40)], [p(40, inventory={588: 1})]), 0
+    yield case([tree(), DORIC], [j(10)], [p(10, inventory={587: 1, 588: 1})]), None
+    finish = [op('finish', quest=TQ), op('close_reward'), j(100)]
+    yield case([tree(), DORIC], finish, [p(99, points=4)]), 0
+    yield case([tree(), DORIC], finish, [p(99, inventory={i: 1 for i in range(1000, 1028)})]), None
+    yield case([tree(), DORIC], [op('finish', quest=TQ), op('finish', quest=TQ)], [p(99)]), None
+    for stage in [0, 10, 99, 100]:
+        yield case([tree(), DORIC], [op('sync_tab')], [p(stage)]), 0 if stage == 99 else None
+    for stage in [10, 30, 99, 100]:
+        yield case([tree(), DORIC], [op('set_stage', quest=TQ, stage=stage), op('api_stage', quest=TQ)],
+                   [p(10 if stage > 10 else 0)]), 0 if stage == 30 else None
+    yield case([tree(), DORIC], [op('start', quest=TQ), j(10), op('get_config', quest=TQ, stage=0),
+                                 op('get_config', quest=TQ, stage=10), op('get_config', quest=TQ, stage=100),
+                                 op('to_string', quest=TQ)]), 0
+    yield case([tree(), DORIC], [op('api_start', quest=TQ), op('api_finish', quest=TQ)], [p(0)]), None
+    yield case([tree(when='scan'), DORIC], [op('get_quest', quest=TQ), j(30)], [p(30)]), None
+
+
 def ghost_cases():
     # RestlessGhost (the unchanged class): newInstance defines OldCronDialogue (a compile-only stand-in, recorded by
     # definePlugin); the journal at each stage it draws (0, 10, 20, 30, 40, 100) and any other only the base body;
@@ -1077,6 +1241,6 @@ def romeo_cases():
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
-                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases, ernest_cases,
-                  bkf_cases, sword_cases, romeo_cases]:
+                  desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
+                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases]:
         yield from group()

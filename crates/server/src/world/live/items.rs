@@ -2038,6 +2038,18 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::horror_from_the_deep::HftdLambda>() {
             return self.0.horror_from_the_deep_on(lambda.0, p, n).map_err(lerr);
         }
+        // WaterfallListeners' and BaxtorianBook's (super::waterfall_quest).
+        if let Some(lambda) = f.value::<super::waterfall_quest::WaterfallLambda>() {
+            return self.0.waterfall_quest_on(lambda.0, p, n).map_err(lerr);
+        }
+        // TreeGnomeVillageListeners' (super::tree_gnome_village).
+        if let Some(lambda) = f.value::<super::tree_gnome_village::TgvLambda>() {
+            return self.0.tree_gnome_village_on(lambda.0, p, n).map_err(lerr);
+        }
+        // ClockTowerListener's (super::clock_tower).
+        if let Some(lambda) = f.value::<super::clock_tower::CtLambda>() {
+            return self.0.clock_tower_on(lambda.0, p, n).map_err(lerr);
+        }
         // PlagueCityListeners', SarahsBox's and MournerHQDoors' (super::plague_city).
         if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
             return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
@@ -2500,6 +2512,20 @@ impl listeners::Context for Ctx<'_> {
             return self
                 .0
                 .horror_from_the_deep_use(lambda.0, p, used, with)
+                .map_err(lerr);
+        }
+        // WaterfallListeners' use-with lambdas (super::waterfall_quest).
+        if let Some(lambda) = f.value::<super::waterfall_quest::WaterfallLambda>() {
+            return self
+                .0
+                .waterfall_quest_use(lambda.0, p, used, with)
+                .map_err(lerr);
+        }
+        // ClockTowerListener's use-with lambdas (super::clock_tower).
+        if let Some(lambda) = f.value::<super::clock_tower::CtLambda>() {
+            return self
+                .0
+                .clock_tower_use(lambda.0, p, used, with)
                 .map_err(lerr);
         }
         // PlagueCityListeners' use-with lambdas (super::plague_city).

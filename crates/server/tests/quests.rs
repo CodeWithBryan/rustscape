@@ -6,6 +6,8 @@
 //! compiled original reports (provenance `tables`).
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
+use rs09_server::world::content::ardougne::clock_tower::ClockTower;
+use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
@@ -16,6 +18,8 @@ use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
 use rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFortress;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
 use rs09_server::world::content::falador::the_knights_sword::TheKnightsSword;
+use rs09_server::world::content::kandarin::tree_gnome_village::TreeGnomeVillage;
+use rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -379,6 +383,10 @@ impl Host for World {
     fn api_add_item_or_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<()> {
         self.emit(json!(["add_item_or_bank", id, amount]))
     }
+    /// The quests oracle's Player.getLocation adapter ("location").
+    fn location(&mut self, _: Player) -> Result<[i32; 3]> {
+        druidic_ritual::ScriptHost::location(self)
+    }
     fn api_get_varbit(&mut self, _: Player, id: i32) -> Result<i32> {
         self.emit(json!(["get_varbit", id]))?;
         Ok(self.acting()["varbits"].get(id.to_string()).map_or(0, int))
@@ -607,6 +615,18 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "sheep" {
         return Arc::new(SheepShearer::default());
+    }
+    if spec["kind"] == "waterfall" {
+        return Arc::new(WaterfallQuest::default());
+    }
+    if spec["kind"] == "monks" {
+        return Arc::new(MonksFriend::default());
+    }
+    if spec["kind"] == "clock" {
+        return Arc::new(ClockTower::default());
+    }
+    if spec["kind"] == "tree" {
+        return Arc::new(TreeGnomeVillage::default());
     }
     if spec["kind"] == "witch" {
         return Arc::new(WitchsPotion::default());
@@ -910,7 +930,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 64234);
+    assert_eq!(provenance["caseCount"], 71060);
 }
 
 #[test]
