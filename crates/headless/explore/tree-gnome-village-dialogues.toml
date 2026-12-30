@@ -6,12 +6,12 @@
 [[target]]
 npc = 469
 label = "Bolren stage 0"
-reach = ["Thank you. The battlefield is to the north of the", "I understand, this isn't your battle."]
+reach = ["Thank you. The battlefield is to the north of the", "Ok then, travel safe."]
 
 [[target]]
 npc = 469
 label = "Bolren stage 10"
-reach = ["Please, we must have the orb if we are to survive."]
+reach = ["Ok, I'll try my best."]
 quests = [[125, 10]]
 
 [[target]]
@@ -73,7 +73,7 @@ quests = [[125, 30]]
 [[target]]
 npc = 477
 label = "warlord stage 40"
-reach = ["Ha, you really think you stand a chance? I'll crush"]
+reach = ["You're out of your depth traveller."]
 quests = [[125, 40]]
 
 [[target]]
