@@ -12,7 +12,7 @@ character = "wfcave"
 stages = [["WATERFALL_QUEST", 30]]
 inventory = [[0, 295, 1], [1, 296, 1], [2, 555, 6], [3, 556, 6], [4, 557, 6]]
 configs = [[30, 65, 3], [100, 65, 10]]
-holds = [[297, 1], [298, 1], [1601, 2], [2357, 2], [299, 40]]
+holds = [[297, 1], [298, 1], [1601, 1], [1601, 1], [2357, 1], [2357, 1], [299, 40]]
 
 [[step]]
 stage = 30
@@ -48,6 +48,10 @@ pause = 3
 [[step]]
 use = [298, 5, 2002, 2566, 9901]
 message = "You open the door and walk through."
+
+# The autowalk door locks the player for 4 ticks (DoorActionHandler): a use made before is refused.
+[[step]]
+pause = 5
 
 [[step]]
 use = [555, 2, 2004, 2562, 9914]

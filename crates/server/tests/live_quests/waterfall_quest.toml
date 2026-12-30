@@ -316,8 +316,10 @@ adds = 33047
 scenery = [33047, 2530, 9844, 1]
 message = "You search the chest and find a small amulet."
 
+# The walk from the chest to the coffin winds through the tomb (about 45 ticks): with the search's three ticks it
+# outlasts the step's 30 s wait, so a goto beside the coffin first.
 [[step]]
-pause = 3
+goto = [2543, 9812, 0]
 
 [[step]]
 scenery = [33066, 2542, 9811, 1]
