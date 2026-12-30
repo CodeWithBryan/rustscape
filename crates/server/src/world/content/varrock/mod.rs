@@ -20,6 +20,7 @@ pub mod oziach_dialogue;
 pub mod reldo_dialogue;
 pub mod romeo_juliet;
 pub mod sawmill_listener;
+pub mod shield_of_arrav;
 pub mod shilop_dialogue;
 pub mod smithing_apparentice_dialogue;
 pub mod wilough_dialogue;

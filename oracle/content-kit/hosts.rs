@@ -1096,6 +1096,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::romeo_juliet::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet::default())
                     }
+                    Some(rs09_server::world::content::varrock::shield_of_arrav::CLASS) => {
+                        Arc::new(rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use

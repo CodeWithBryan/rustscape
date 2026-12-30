@@ -53,6 +53,7 @@ use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
+use crate::world::content::varrock::shield_of_arrav::{self, ShieldofArrav};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -63,7 +64,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 26] = [
+pub const PORTED: [(&str, MakeQuest); 27] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -111,6 +112,9 @@ pub const PORTED: [(&str, MakeQuest); 26] = [
         Arc::new(TheKnightsSword::default())
     }),
     (romeo_juliet::CLASS, || Arc::new(RomeoJuliet::default())),
+    (shield_of_arrav::CLASS, || {
+        Arc::new(ShieldofArrav::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
