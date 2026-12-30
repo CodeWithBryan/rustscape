@@ -31,9 +31,7 @@ use crate::world::{
     content::{
         self, Container, SceneryRef,
         draynor::draynor_manor_plugin::Host as Manor,
-        falador::{
-            bk_fortress_plugin::Host as Ladders, fortress_guard_dialogue::Host as Guards,
-        },
+        falador::{bk_fortress_plugin::Host as Ladders, fortress_guard_dialogue::Host as Guards},
         goblinvillage::goblin_general_dialogue::Host as Find,
         lumbridge::restless_ghost_plugin::Host as Ghost,
         minigame::elnock_inquisitor_dialogue::Host as Interfaces,
@@ -167,7 +165,12 @@ fn find_shield<H: content::Host>(
 ) -> Result<()> {
     if !a::holds(host, player, shield, 1)? && !a::banks(host, player, shield, 1)? {
         a::add_or_drop(host, player, shield, 1)?;
-        item_message(host, player, shield, "You find half of a shield, which you take.")
+        item_message(
+            host,
+            player,
+            shield,
+            "You find half of a shield, which you take.",
+        )
     } else {
         sends_dialogue(host, player, &[empty])
     }
@@ -256,10 +259,7 @@ pub fn handle_scenery<H: content::Host>(
                 // getDialogueInterpreter() is read before findNPC, its argument.
                 let interpreter = interpreter(host, p)?;
                 let reldo = Find::general_find_npc(host, RELDO)?;
-                let args = [
-                    reldo.map_or(Arg::Null, Arg::Npc),
-                    Arg::Text(text("book")),
-                ];
+                let args = [reldo.map_or(Arg::Null, Arg::Npc), Arg::Text(text("book"))];
                 interpreter.open(host, RELDO, &args)?;
             } else {
                 a::dispatch_message(

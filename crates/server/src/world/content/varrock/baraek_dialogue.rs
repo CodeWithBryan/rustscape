@@ -43,14 +43,26 @@ const PHOENIX: &str = "Can you tell me where I can find the Phoenix Gang?";
 
 impl BaraekDialogue {
     /// `handleFurSelling(buttonId)`.
-    fn fur_selling<H: content::Host>(host: &mut H, this: &Plugin<H>, p: &NodeHandle, button: i32) -> Result<()> {
+    fn fur_selling<H: content::Host>(
+        host: &mut H,
+        this: &Plugin<H>,
+        p: &NodeHandle,
+        button: i32,
+    ) -> Result<()> {
         match this.stage() {
             20 => {
                 npc(host, this, &["Yeah, sure. They're 20 gold coins each."])?;
                 this.set_stage(21);
             }
             21 => {
-                options(host, this, &["Yeah, okay, here you go.", "20 gold coins? That's an outrade!"])?;
+                options(
+                    host,
+                    this,
+                    &[
+                        "Yeah, okay, here you go.",
+                        "20 gold coins? That's an outrade!",
+                    ],
+                )?;
                 this.set_stage(22);
             }
             22 => match button {
@@ -89,7 +101,12 @@ impl BaraekDialogue {
     }
 
     /// `handleFurBuy(buttonId)`.
-    fn fur_buy<H: content::Host>(host: &mut H, this: &Plugin<H>, p: &NodeHandle, button: i32) -> Result<()> {
+    fn fur_buy<H: content::Host>(
+        host: &mut H,
+        this: &Plugin<H>,
+        p: &NodeHandle,
+        button: i32,
+    ) -> Result<()> {
         match this.stage() {
             80 => {
                 say(host, this, &[BUY])?;
@@ -112,7 +129,14 @@ impl BaraekDialogue {
                 this.set_stage(84);
             }
             84 => {
-                options(host, this, &["Yeah, that'll do.", "I think I'll keep hold of it actually."])?;
+                options(
+                    host,
+                    this,
+                    &[
+                        "Yeah, that'll do.",
+                        "I think I'll keep hold of it actually.",
+                    ],
+                )?;
                 this.set_stage(85);
             }
             85 => match button {
@@ -143,13 +167,23 @@ impl BaraekDialogue {
         Ok(())
     }
 
-    fn defaults<H: content::Host>(host: &mut H, this: &Plugin<H>, p: &NodeHandle, button: i32) -> Result<()> {
+    fn defaults<H: content::Host>(
+        host: &mut H,
+        this: &Plugin<H>,
+        p: &NodeHandle,
+        button: i32,
+    ) -> Result<()> {
         Self::fur_buy(host, this, p, button)?;
         Self::fur_selling(host, this, p, button)
     }
 
     /// Quest stage 30's branch (and 40's after its own).
-    fn bribe<H: content::Host>(host: &mut H, this: &Plugin<H>, p: &NodeHandle, button: i32) -> Result<()> {
+    fn bribe<H: content::Host>(
+        host: &mut H,
+        this: &Plugin<H>,
+        p: &NodeHandle,
+        button: i32,
+    ) -> Result<()> {
         match this.stage() {
             0 => match button {
                 1 => {
@@ -167,7 +201,14 @@ impl BaraekDialogue {
                 _ => {}
             },
             10 => {
-                npc(host, this, &["Sh sh sh, not so loud! You don't want to get me in", "trouble!"])?;
+                npc(
+                    host,
+                    this,
+                    &[
+                        "Sh sh sh, not so loud! You don't want to get me in",
+                        "trouble!",
+                    ],
+                )?;
                 this.set_stage(11);
             }
             11 => {
@@ -179,7 +220,14 @@ impl BaraekDialogue {
                 this.set_stage(13);
             }
             13 => {
-                npc(host, this, &["But I don't to get in trouble for revealing their", "hideout."])?;
+                npc(
+                    host,
+                    this,
+                    &[
+                        "But I don't to get in trouble for revealing their",
+                        "hideout.",
+                    ],
+                )?;
                 this.set_stage(14);
             }
             14 => {
@@ -209,7 +257,11 @@ impl BaraekDialogue {
                     this.set_stage(120);
                 }
                 3 => {
-                    say(host, this, &["Yes. I'd like to be 20 gold coins richer too."])?;
+                    say(
+                        host,
+                        this,
+                        &["Yes. I'd like to be 20 gold coins richer too."],
+                    )?;
                     this.set_stage(130);
                 }
                 _ => {}
@@ -235,7 +287,11 @@ impl BaraekDialogue {
             }
             121 | 31 => this.end(host)?,
             30 => {
-                npc(host, this, &["Sorry kiddo, I'm a fur trader not a damsel in distress."])?;
+                npc(
+                    host,
+                    this,
+                    &["Sorry kiddo, I'm a fur trader not a damsel in distress."],
+                )?;
                 this.set_stage(31);
             }
             40 => match button {
@@ -345,7 +401,11 @@ impl<H: content::Host> PluginBody<H> for BaraekDialogue {
                     _ => {}
                 },
                 30 => {
-                    npc(host, this, &["Sorry kiddo, I'm a fur trader not a damsel in distress."])?;
+                    npc(
+                        host,
+                        this,
+                        &["Sorry kiddo, I'm a fur trader not a damsel in distress."],
+                    )?;
                     this.set_stage(31);
                 }
                 31 => this.end(host)?,

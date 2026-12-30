@@ -1782,9 +1782,8 @@ fn arrav_handle<H: Host + ?Sized>(h: &mut H, p: &H::P, d: &mut Roald, stage: i32
         h.entity_dialogue(p, Speaker::Npc(npc), Some(Expr::of_npc(npc)), lines)
     };
     let me = |h: &mut H, lines: &[&str]| h.entity_dialogue(p, Speaker::Player, None, lines);
-    let holds = |h: &mut H, id: i32, n: i32| -> Result<bool> {
-        Ok(h.amount(p, Held::Inventory, id)? >= n)
-    };
+    let holds =
+        |h: &mut H, id: i32, n: i32| -> Result<bool> { Ok(h.amount(p, Held::Inventory, id)? >= n) };
     if holds(h, PHOENIX_SHIELD, 1)? || holds(h, BLACKARM_SHIELD, 1)? {
         match stage {
             START_DIALOGUE => {

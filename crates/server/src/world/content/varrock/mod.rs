@@ -2,8 +2,8 @@
 pub mod apothecary_dialogue;
 pub mod arrav;
 pub mod asyff_dialogue;
-pub mod cabin_boy_jenkins;
 pub mod baraek_dialogue;
+pub mod cabin_boy_jenkins;
 pub mod charlie_the_tramp_dialogue;
 pub mod curator_haig_halen_dialogue;
 pub mod dr_harlow_dialogue;

@@ -101,7 +101,11 @@ impl KatrineDialogue {
         let to = |s: i32| this.set_stage(s);
         match this.stage() {
             0 => {
-                npc(host, this, &["It's a private business. Can I help you at all?"])?;
+                npc(
+                    host,
+                    this,
+                    &["It's a private business. Can I help you at all?"],
+                )?;
                 to(1);
             }
             1 => {
@@ -157,7 +161,10 @@ impl KatrineDialogue {
                 _ => {}
             },
             110 => {
-                let l = ["Yes, I can understand that. So what do you want with", "us?"];
+                let l = [
+                    "Yes, I can understand that. So what do you want with",
+                    "us?",
+                ];
                 npc(host, this, &l)?;
                 to(111);
             }
@@ -230,7 +237,11 @@ impl KatrineDialogue {
                 to(166);
             }
             166 => {
-                npc(host, this, &["Thinking about it... I may have a solution actually."])?;
+                npc(
+                    host,
+                    this,
+                    &["Thinking about it... I may have a solution actually."],
+                )?;
                 to(169);
             }
             167 => {
@@ -291,7 +302,11 @@ impl KatrineDialogue {
                 to(176);
             }
             176 => {
-                say(host, this, &["Yeah, brilliant. So who are you planning to murder?"])?;
+                say(
+                    host,
+                    this,
+                    &["Yeah, brilliant. So who are you planning to murder?"],
+                )?;
                 to(177);
             }
             177 => {
@@ -317,7 +332,10 @@ impl KatrineDialogue {
                 to(180);
             }
             180 => {
-                let l = ["Ok, no problem.", "Sounds a little tricky. Got anything easier?"];
+                let l = [
+                    "Ok, no problem.",
+                    "Sounds a little tricky. Got anything easier?",
+                ];
                 options(host, this, &l)?;
                 to(181);
             }
@@ -327,7 +345,11 @@ impl KatrineDialogue {
                     to(184);
                 }
                 2 => {
-                    say(host, this, &["Sounds a little tricky. Got anything easier?"])?;
+                    say(
+                        host,
+                        this,
+                        &["Sounds a little tricky. Got anything easier?"],
+                    )?;
                     to(182);
                 }
                 _ => {}
@@ -417,7 +439,10 @@ const BUSINESS: [&str; 2] = [
     "A small, family business. We give financial advice to",
     "other companies.",
 ];
-const RICHES: [&str; 2] = ["And you expect to find it up the back streets of", "Varrock?"];
+const RICHES: [&str; 2] = [
+    "And you expect to find it up the back streets of",
+    "Varrock?",
+];
 
 impl<H: content::Host> PluginBody<H> for KatrineDialogue {
     fn class_name(&self) -> &str {
@@ -440,7 +465,11 @@ impl<H: content::Host> PluginBody<H> for KatrineDialogue {
         a::quest(host, &p, QuestCall::Get)?;
         let member = |host: &mut H| -> Result<()> {
             if a::is_phoenix(host, &p)? {
-                npc(host, this, &["You've got some guts coming here, Phoenix guy!"])?;
+                npc(
+                    host,
+                    this,
+                    &["You've got some guts coming here, Phoenix guy!"],
+                )?;
                 this.set_stage(200);
             } else {
                 say(host, this, &["Hey."])?;
@@ -503,7 +532,11 @@ impl<H: content::Host> PluginBody<H> for KatrineDialogue {
             60 | 50 => Self::business(host, this, &p, button)?,
             _ => match this.stage() {
                 0 => {
-                    npc(host, this, &["It's a private business. Can I help you at all?"])?;
+                    npc(
+                        host,
+                        this,
+                        &["It's a private business. Can I help you at all?"],
+                    )?;
                     this.set_stage(1);
                 }
                 1 => {

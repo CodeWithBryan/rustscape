@@ -323,9 +323,18 @@ impl<H: content::Host> FileBody<H> for CuratorHaigHalenSOADialogue {
             interpreter.send_item_message(host, &item, &a::lines(&[line]))?;
             Ok(())
         };
-        if a::holds(host, &p, soa::PHOENIX_SHIELD, 1)? || a::holds(host, &p, soa::BLACKARM_SHIELD, 1)? {
+        if a::holds(host, &p, soa::PHOENIX_SHIELD, 1)?
+            || a::holds(host, &p, soa::BLACKARM_SHIELD, 1)?
+        {
             match this.stage(host)? {
-                0 => say(host, &["I have half the shield of Arrav here. Can I get a", "reward?"], 1)?,
+                0 => say(
+                    host,
+                    &[
+                        "I have half the shield of Arrav here. Can I get a",
+                        "reward?",
+                    ],
+                    1,
+                )?,
                 1 => npc(
                     host,
                     &[
@@ -343,7 +352,11 @@ impl<H: content::Host> FileBody<H> for CuratorHaigHalenSOADialogue {
                     this.set_stage(host, 5)?;
                 }
                 5 => npc(host, &["This is incredible!"], 6)?,
-                6 => npc(host, &["That shield has been missing for over twenty-five years!"], 7)?,
+                6 => npc(
+                    host,
+                    &["That shield has been missing for over twenty-five years!"],
+                    7,
+                )?,
                 7 => npc(
                     host,
                     &[

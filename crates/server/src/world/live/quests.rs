@@ -112,9 +112,10 @@ pub const PORTED: [(&str, MakeQuest); 27] = [
         Arc::new(TheKnightsSword::default())
     }),
     (romeo_juliet::CLASS, || Arc::new(RomeoJuliet::default())),
-    (shield_of_arrav::CLASS, || {
-        Arc::new(ShieldofArrav::default())
-    }),
+    (
+        shield_of_arrav::CLASS,
+        || Arc::new(ShieldofArrav::default()),
+    ),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

@@ -49,7 +49,12 @@ fn say<H: content::Host>(host: &mut H, this: &Plugin<H>, x: F, l: &[&str]) -> Re
 }
 
 impl CharlieTheTrampDialogue {
-    fn step<H: content::Host>(host: &mut H, this: &Plugin<H>, p: &NodeHandle, button: i32) -> Result<()> {
+    fn step<H: content::Host>(
+        host: &mut H,
+        this: &Plugin<H>,
+        p: &NodeHandle,
+        button: i32,
+    ) -> Result<()> {
         let to = |s: i32| this.set_stage(s);
         let next = || this.set_stage(this.stage() + 1);
         match this.stage() {
@@ -82,7 +87,12 @@ impl CharlieTheTrampDialogue {
                     to(200);
                 }
                 5 => {
-                    say(host, this, F::Annoyed, &["Is there anything down this alleyway?"])?;
+                    say(
+                        host,
+                        this,
+                        F::Annoyed,
+                        &["Is there anything down this alleyway?"],
+                    )?;
                     to(250);
                 }
                 _ => {}
@@ -97,7 +107,12 @@ impl CharlieTheTrampDialogue {
                 to(99);
             }
             150 => {
-                npc(host, this, F::Annoyed, &["You startin? I hope your nose falls off!"])?;
+                npc(
+                    host,
+                    this,
+                    F::Annoyed,
+                    &["You startin? I hope your nose falls off!"],
+                )?;
                 to(99);
             }
             200 => {
@@ -106,7 +121,10 @@ impl CharlieTheTrampDialogue {
                     content::Services::container_remove(host, p, Container::Inventory, &coin)?;
                     this.end(host)?;
                 } else {
-                    this.send_dialogue(host, Some(&a::lines(&["You need one coin to give away."])))?;
+                    this.send_dialogue(
+                        host,
+                        Some(&a::lines(&["You need one coin to give away."])),
+                    )?;
                     to(99);
                 }
             }
@@ -115,7 +133,10 @@ impl CharlieTheTrampDialogue {
                 next();
             }
             202 => {
-                let l = ["No problem.", "Don't I get some sort of quest hint or something now?"];
+                let l = [
+                    "No problem.",
+                    "Don't I get some sort of quest hint or something now?",
+                ];
                 a::options(host, this, &l)?;
                 next();
             }
@@ -146,7 +167,10 @@ impl CharlieTheTrampDialogue {
                 next();
             }
             251 => {
-                let l = ["Thank you for the warning!", "Do you think they would let me join?"];
+                let l = [
+                    "Thank you for the warning!",
+                    "Do you think they would let me join?",
+                ];
                 a::options(host, this, &l)?;
                 next();
             }
@@ -156,7 +180,12 @@ impl CharlieTheTrampDialogue {
                     to(270);
                 }
                 2 => {
-                    say(host, this, F::Asking, &["Do you think they would let me join?"])?;
+                    say(
+                        host,
+                        this,
+                        F::Asking,
+                        &["Do you think they would let me join?"],
+                    )?;
                     to(280);
                 }
                 _ => {}
@@ -181,11 +210,17 @@ impl CharlieTheTrampDialogue {
                 }
             }
             282 => {
-                npc(host, this, F::Afraid, &["But don't upset her, she's pretty dangerous."])?;
+                npc(
+                    host,
+                    this,
+                    F::Afraid,
+                    &["But don't upset her, she's pretty dangerous."],
+                )?;
                 next();
             }
             283 => {
-                let m = "I also heard that Reldo the librarian knows more about them, go talk to him.";
+                let m =
+                    "I also heard that Reldo the librarian knows more about them, go talk to him.";
                 npcl(host, this, F::Friendly, m)?;
                 next();
             }
@@ -208,7 +243,12 @@ impl CharlieTheTrampDialogue {
             }
             292 => match button {
                 1 => {
-                    say(host, this, F::Suspicious, &["How did you know I was in the Phoenix Gang?"])?;
+                    say(
+                        host,
+                        this,
+                        F::Suspicious,
+                        &["How did you know I was in the Phoenix Gang?"],
+                    )?;
                     to(300);
                 }
                 2 => to(290),
@@ -220,7 +260,12 @@ impl CharlieTheTrampDialogue {
                 next();
             }
             301 => {
-                say(host, this, F::Asking, &["Any ideas how I could get in there then?"])?;
+                say(
+                    host,
+                    this,
+                    F::Asking,
+                    &["Any ideas how I could get in there then?"],
+                )?;
                 next();
             }
             302 => {
