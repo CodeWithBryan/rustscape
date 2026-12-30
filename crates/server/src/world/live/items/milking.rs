@@ -331,6 +331,11 @@ impl Live {
                 self.bk_cabbage_use(player, event)
                     .map_err(|e| Error::Binding(format!("BKCabbagePlugin: {e:?}"))),
             ),
+            // CertificatePlugin.handle (super::super::shield_of_arrav).
+            super::super::shield_of_arrav::CERTIFICATE_HANDLER => Some(
+                self.arrav_certificate_use(player, event)
+                    .map_err(|e| Error::Binding(format!("CertificatePlugin: {e:?}"))),
+            ),
             // RestlessGhostSkull.handle (super::super::restless_ghost).
             super::super::restless_ghost::SKULL_HANDLER => Some(
                 self.restless_ghost_skull_use(player, event)

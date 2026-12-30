@@ -109,6 +109,7 @@ pub mod scenery;
 pub mod scripts;
 pub mod seats;
 pub mod servants;
+pub mod shield_of_arrav;
 pub mod server;
 pub mod shopping;
 pub mod skillcapes;

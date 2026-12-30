@@ -3586,6 +3586,63 @@ impl content::global::fishfood_plugin::Host for Model {
     }
 }
 
+/// Shield of Arrav's ShieldArravPlugin and CertificatePlugin (Black Knights'
+/// Fortress's overlay, oracle/weapons-master-dialogue/stand-ins): the
+/// crossbow's take casts the kit's Item to a GroundItem (a
+/// ClassCastException before PickupHandler.take), and CertificatePlugin's
+/// handler is kept for the useItem action.
+impl content::varrock::shield_arrav_plugin::Host for Model {
+    /// The static MESSAGE_COMPONENT is made when the class first loads in
+    /// a JVM: the generator runs the designed cases in one and the failure
+    /// cases in another, so the first case of each phase to register the
+    /// plugin lists it (as its second Component, ref 1).
+    fn arrav_load_class(&mut self) -> Result<()> {
+        thread_local! {
+            static LOADED: std::cell::Cell<[bool; 2]> = const { std::cell::Cell::new([false; 2]) };
+        }
+        let phase = usize::from(self.source["onlyLast"] == json!(true));
+        let mut loaded = LOADED.with(|l| l.get());
+        if !loaded[phase] {
+            loaded[phase] = true;
+            LOADED.with(|l| l.set(loaded));
+            self.new_component(content::varrock::shield_arrav_plugin::REPORT_INTERFACE);
+        }
+        Ok(())
+    }
+    /// The overlay NPC's isInvisible: a case NPC is made visible.
+    fn arrav_npc_invisible(&mut self, npc: &usize) -> Result<bool> {
+        let id = self.npc_ids()[*npc];
+        self.emit("npcInvisible", vec![json!(npc), json!(id)])?;
+        Ok(false)
+    }
+    fn arrav_open_report(&mut self, player: &NodeHandle) -> Result<()> {
+        d::Host::manager(self, player)?;
+        let id = content::varrock::shield_arrav_plugin::REPORT_INTERFACE;
+        self.emit(
+            "openComponent",
+            vec![json!(0), json!(id), json!(1), json!(false)],
+        )
+    }
+    fn arrav_take_crossbow(&mut self, _: &NodeHandle) -> Result<bool> {
+        Err(rs09_server::world::dialogue::Error::Cast)
+    }
+    fn arrav_add_certificate_handler(&mut self) -> Result<()> {
+        use content::varrock::{shield_arrav_plugin as sap, shield_of_arrav as soa};
+        let with = soa::BLACKARM_CERTIFICATE;
+        self.emit(
+            "addHandler",
+            vec![json!(with), json!(0), json!(sap::CERTIFICATE_CLASS)],
+        )?;
+        let key = format!("useItemHandler:{with}");
+        let mut list = self.kit.get(&key).cloned().unwrap_or(json!([]));
+        list.as_array_mut()
+            .unwrap()
+            .push(json!([sap::CERTIFICATE_CLASS, [soa::PHOENIX_CERTIFICATE]]));
+        self.kit.insert(key, list);
+        Ok(())
+    }
+}
+
 // content-scaffold: recording hosts
 
 /// The quest kit's RandomFunction (its nested Math), Container (isEmpty,
