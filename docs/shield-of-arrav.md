@@ -75,3 +75,6 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
 - What the corpora do not establish: packet bytes, real interfaces or definitions, the walks, a live session. The
   explorer files `straven-dialogue`, `katrine-dialogue`, `charlie-the-tramp-dialogue`, `jonny-the-beard-plugin`,
   `baraek-dialogue` and `weapons-master-dialogue` walk the dialogues live.
+  Baraek's bribe at stage 30 is not an explorer target: its "no" and "richer too" answers (stages 120 and 130) and
+  "Okay" without the coins send nothing in the original, a dead end the explorer reports as a hang; Jonny on the
+  Phoenix mission ends with a game message, no dialogue.
