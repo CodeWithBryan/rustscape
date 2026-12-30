@@ -38,6 +38,7 @@ use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::black_knights_fortress::{self, BlackKnightsFortress};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::falador::the_knights_sword::{self, TheKnightsSword};
+use crate::world::content::goblinvillage::goblin_diplomacy::{self, GoblinDiplomacy};
 use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
 use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
@@ -68,7 +69,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 31] = [
+pub const PORTED: [(&str, MakeQuest); 32] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -128,6 +129,9 @@ pub const PORTED: [(&str, MakeQuest); 31] = [
         shield_of_arrav::CLASS,
         || Arc::new(ShieldofArrav::default()),
     ),
+    (goblin_diplomacy::CLASS, || {
+        Arc::new(GoblinDiplomacy::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's

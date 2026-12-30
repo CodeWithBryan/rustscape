@@ -303,6 +303,17 @@ impl Live {
                 let used = used.read().id();
                 Some(self.tlt_rubble(player, used).map_err(Error::Binding))
             }
+            // GoblinMailPlugin.handle (super::super::gd_cutscene): the
+            // event's used and base items.
+            super::super::gd_cutscene::MAIL_HANDLER => {
+                let (Node::Item(used), Node::Item(with)) = (&event.used, &event.with) else {
+                    return Some(Err(Error::Binding(
+                        "GoblinMailPlugin: an event node that is not an item".into(),
+                    )));
+                };
+                let (used, with) = (used.read().id(), with.read().id());
+                Some(self.gd_mail_use(player, used, with).map_err(Error::Binding))
+            }
             // SeasonedSardinePlugin.handle (super::gertrudes_cat): the
             // event's used and base items.
             super::gertrudes_cat::SARDINE_HANDLER => {

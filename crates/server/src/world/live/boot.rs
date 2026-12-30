@@ -761,6 +761,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_prince_ali_rescue()?;
     live.install_gertrudes_cat()?;
     live.install_dragon_slayer()?;
+    // Romeo & Juliet's cutscenes, dialogues, bushes and JulietNPC (super::rj_cutscene).
+    live.install_romeo_juliet()?;
     live.install_plague_city()?;
     live.install_fremennik_trials()?;
     live.install_lost_tribe()?;
@@ -811,6 +813,10 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // of its own (48923, 2238, 3 << 16) and the other installs fill other
     // registries (listeners, use-with handlers, components).
     live.install_ported()?;
+    // Goblin Diplomacy's cutscene, the generals' dialogue (in place of the
+    // content port's registration, as GDiplomacyCutscene.register() replaces
+    // it) and GoblinDiplomacyPlugin (super::gd_cutscene).
+    live.install_goblin_diplomacy()?;
     // Ported listener content (world/content, the live content::LISTENERS):
     // ClassScanner registers InteractionListeners in the scan of
     // contentInterfaces, before the initializable plugins; their keys are

@@ -1,0 +1,67 @@
+# Romeo (RJCutscenePlugin's RomeoDialogue, 639) by Varrock's fountain (docs/romeo-juliet.md), by Romeo & Juliet's
+# stage (quest index 26): the start at 0, the message at 20 (held or lost), the topics at 30, 40 to 60 and 100.
+# Stage 70 starts the Romeo & Juliet Cutscene; the romeo_juliet quest scenario walks it. Juliet is
+# juliet-dialogue.toml.
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, not started"
+reach = ["Juliet. Juliet, where art thou", "If you do see her please tell me!", "Oh great! And tell her that I", "Sorry Romeo, I've got better"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 10"
+quests = [[26, 10]]
+reach = ["Go and speak with Juliet!"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 20, message lost"
+quests = [[26, 20]]
+reach = ["Oh great! That is great news!", "You've lost the message haven't"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 20, message held"
+quests = [[26, 20]]
+inventory = [[0, 755, 1]]
+reach = ["You hand over Juliet's message", "FATHER LAWRENCE!", "Not so good my friend", "Sadly not my friend!"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 30"
+quests = [[26, 30]]
+reach = ["Hey again Romeo!", "Lather Fawrence! Oh he's", "Juliet! I miss Juliet"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 40"
+quests = [[26, 40]]
+reach = ["Ooh did you manage to survive", "It is Wouth Sest of here"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 50"
+quests = [[26, 50]]
+reach = ["Oh hello, have you seen Lather", "Spoken like a true lover!"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, stage 60, potion held"
+quests = [[26, 60]]
+inventory = [[0, 756, 1]]
+reach = ["Romeo spots the Cadava potion.", "I'm not drinking it!"]
+
+[[target]]
+npc = 639
+at = [3211, 3422, 0]
+label = "romeo, completed"
+quests = [[26, 100]]
+reach = ["I heard Juliet had died.", "Her cousin and I are getting"]

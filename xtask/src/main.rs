@@ -321,6 +321,12 @@ fn main() -> Result<()> {
         Some("dragon-slayer-cutscene-oracle") => {
             profile_oracle::generate(root, &args, "dragon-slayer-cutscene")?
         }
+        Some("romeo-juliet-cutscenes-oracle") => {
+            profile_oracle::generate(root, &args, "romeo-juliet-cutscenes")?
+        }
+        Some("goblin-diplomacy-oracle") => {
+            profile_oracle::generate(root, &args, "goblin-diplomacy")?
+        }
         Some("bogrog-oracle") => profile_oracle::generate(root, &args, "bogrog")?,
         Some("familiar-specials-oracle") => {
             profile_oracle::generate(root, &args, "familiar-specials")?

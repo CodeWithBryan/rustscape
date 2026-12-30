@@ -1,0 +1,29 @@
+# Grubfoot (GrubfootDialogue, 4495) in the Goblin Village (docs/goblin-diplomacy.md), by Goblin Diplomacy's stage
+# (quest index 20): torn between the generals before the quest and at 10, orange at 20, blue at 30, lonely at 100.
+# The spawned Grubfoot is 4495 at every stage (his other forms are the cutscene's).
+[[target]]
+npc = 4495
+at = [2957, 3510, 0]
+label = "grubfoot, not started"
+reach = ["Grubfoot wear red armour!", "Why they not make up their", "Shut up Grubfoot!"]
+
+[[target]]
+npc = 4495
+at = [2957, 3510, 0]
+label = "grubfoot, stage 20"
+quests = [[20, 20]]
+reach = ["Me not like this orange armour.", "That fruit thing.", "Shut up Grubfoot!"]
+
+[[target]]
+npc = 4495
+at = [2957, 3510, 0]
+label = "grubfoot, stage 30"
+quests = [[20, 30]]
+reach = ["Me not like this blue colour.", "Makes me feel kinda of sad.", "Shut up Grubfoot!"]
+
+[[target]]
+npc = 4495
+at = [2957, 3510, 0]
+label = "grubfoot, completed"
+quests = [[20, 100]]
+reach = ["Me lonely.", "Other goblins in village follow", "Shut up Grubfoot!"]

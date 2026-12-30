@@ -716,6 +716,27 @@ ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasur
     '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
     '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("PiratesTreasurePlugin is not modelled"); }\n'
     '}\n')
+ADAPTERS['content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GDiplomacyCutscene.java'] = (
+    'package content.region.asgarnia.goblinvillage.quest.goblindiplomacy;\n'
+    '// Defined by GoblinDiplomacy.newInstance (recorded by definePlugins); never run here.\n'
+    'public class GDiplomacyCutscene implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("GDiplomacyCutscene is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("GDiplomacyCutscene is not modelled"); }\n'
+    '}\n')
+ADAPTERS['content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GoblinDiplomacyPlugin.java'] = (
+    'package content.region.asgarnia.goblinvillage.quest.goblindiplomacy;\n'
+    '// Defined by GoblinDiplomacy.newInstance (recorded by definePlugins); never run here.\n'
+    'public class GoblinDiplomacyPlugin implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("GoblinDiplomacyPlugin is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("GoblinDiplomacyPlugin is not modelled"); }\n'
+    '}\n')
+ADAPTERS['content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GrubfootDialogue.java'] = (
+    'package content.region.asgarnia.goblinvillage.quest.goblindiplomacy;\n'
+    '// Defined by GoblinDiplomacy.newInstance (recorded by definePlugins); never run here.\n'
+    'public class GrubfootDialogue implements core.plugin.Plugin<Object> {\n'
+    '    public core.plugin.Plugin<Object> newInstance(Object arg) { throw new IllegalStateException("GrubfootDialogue is not modelled"); }\n'
+    '    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("GrubfootDialogue is not modelled"); }\n'
+    '}\n')
 ADAPTERS['content/region/asgarnia/falador/quest/blackknightsfortress/BKCabbagePlugin.java'] = (
     'package content.region.asgarnia.falador.quest.blackknightsfortress;\n'
     '// Defined by BlackKnightsFortress.newInstance (recorded by definePlugins); never run here.\n'

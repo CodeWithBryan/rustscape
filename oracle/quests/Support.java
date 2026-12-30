@@ -32,6 +32,7 @@ import content.region.asgarnia.falador.quest.blackknightsfortress.BlackKnightsFo
 import content.region.asgarnia.falador.quest.TheKnightsSword;
 import content.region.misthalin.varrock.quest.romeo.RomeoJuliet;
 import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
+import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
@@ -202,6 +203,7 @@ public class Support {
         if ("sword".equals(kind)) return new TheKnightsSword();
         if ("romeo".equals(kind)) return new RomeoJuliet();
         if ("arrav".equals(kind)) return new ShieldofArrav();
+        if ("goblin".equals(kind)) return new GoblinDiplomacy();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();

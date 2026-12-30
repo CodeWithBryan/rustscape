@@ -9,7 +9,7 @@ them (see "The live binding"). What is left out is listed under "Not ported".
 
 | Original (`content/region/fremennik/lighthouse/`, except where named) | Module (`crates/server/src/world/content/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `quest/horror/HorrorFromTheDeep` | `lighthouse/horror_from_the_deep.rs` | `quests` (docs/quests.md), and run by every corpus below | 76,598 in all |
+| `quest/horror/HorrorFromTheDeep` | `lighthouse/horror_from_the_deep.rs` | `quests` (docs/quests.md), and run by every corpus below | 79,924 in all |
 | `dialogue/LarrissaDialogue` (1336, 1337) | `lighthouse/larrissa_dialogue.rs` | `larrissa-dialogue` (docs/larrissa-dialogue.md) | 831 |
 | `fremennik/barbarianoutpost/dialogue/GunnjornDialogue` (607) | `barbarianoutpost/gunnjorn_dialogue.rs` | `gunnjorn-dialogue` (docs/gunnjorn-dialogue.md) | 672 |
 | `quest/horror/JossikLighthouseDialogue` (1335, injured) | `lighthouse/jossik_lighthouse_dialogue.rs` | `jossik-lighthouse-dialogue` (docs/jossik-lighthouse-dialogue.md) | 664 |

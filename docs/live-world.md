@@ -1178,9 +1178,8 @@ answers the refusal and the seeds stay held), `world/live/waterfall_quest.rs`,
 docs/waterfall-quest.md;
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
-`grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`),
-the goblin generals' Goblin Diplomacy branches (Goblin Diplomacy is not
-ported, `content/goblinvillage/goblin_general_dialogue.rs`) and the SALUTE and
+`grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`)
+and the SALUTE and
 GIVE_THANKS emotes' content overrides (`tabs.rs`; GOBLIN_BOW's is ported). An
 original dead end kept as it is: the Lumbridge cellar's tunnel mouth (walls
 6901 and 6906 at 3220 and 3221, 9618) clips walking whatever varbit 532 shows,
