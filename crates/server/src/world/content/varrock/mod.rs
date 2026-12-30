@@ -17,6 +17,7 @@ pub mod gertrudes_cat_dialogue;
 pub mod grand_exchange_clerk;
 pub mod grand_exchange_tutor;
 pub mod guildmaster_dialogue;
+pub mod jonny_the_beard_plugin;
 pub mod katrine_dialogue;
 pub mod ned_dialogue;
 pub mod oziach_dialogue;
