@@ -1,5 +1,6 @@
 //! Ported content of `content/region/misthalin/varrock/dialogue`.
 pub mod apothecary_dialogue;
+pub mod arrav;
 pub mod asyff_dialogue;
 pub mod cabin_boy_jenkins;
 pub mod curator_haig_halen_dialogue;
@@ -15,6 +16,7 @@ pub mod gertrudes_cat_dialogue;
 pub mod grand_exchange_clerk;
 pub mod grand_exchange_tutor;
 pub mod guildmaster_dialogue;
+pub mod katrine_dialogue;
 pub mod ned_dialogue;
 pub mod oziach_dialogue;
 pub mod reldo_dialogue;
@@ -23,5 +25,6 @@ pub mod sawmill_listener;
 pub mod shield_of_arrav;
 pub mod shilop_dialogue;
 pub mod smithing_apparentice_dialogue;
+pub mod straven_dialogue;
 pub mod wilough_dialogue;
 pub mod wormbrain_dialogue;
