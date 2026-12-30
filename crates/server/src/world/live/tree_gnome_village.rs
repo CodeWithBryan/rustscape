@@ -379,11 +379,13 @@ impl Live {
                 Ok(false)
             }
             (Pulse::Ceremony, 2) => {
-                crate::world::dialogue_dsl::Host::face_location(
+                // player.faceLocation (the dialogue DSL's faceLocation is an NPC's only).
+                crate::world::activities::Host::face_location(
                     self,
-                    p,
+                    &p.0,
                     &Location::new(2543, 3170, 0),
-                )?;
+                )
+                .map_err(bind)?;
                 let spots = [
                     [2542, 3172, 0],
                     [2541, 3171, 0],
@@ -394,11 +396,12 @@ impl Live {
                     let gnome = self
                         .monks_friend_region_npc(spot, LOCAL_GNOME, 1)?
                         .ok_or(Error::Null)?;
-                    crate::world::dialogue_dsl::Host::face_location(
+                    crate::world::activities::Host::face_location(
                         self,
-                        &gnome,
+                        &gnome.0,
                         &Location::new(2543, 3169, 0),
-                    )?;
+                    )
+                    .map_err(bind)?;
                     self.api_animate(Actor::Npc(&gnome), Anim::new(197), false)?;
                     let chant = if i < 2 { "En tanai." } else { "Su tana." };
                     self.api_send_chat(Actor::Npc(&gnome), chant, -1)?;
