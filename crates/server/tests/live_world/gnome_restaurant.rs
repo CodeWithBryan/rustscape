@@ -137,15 +137,25 @@ pub(super) async fn gnome_restaurant_scenario(
         shown(c, from, "I need to deliver a ") && held(c, BOX) == 1
     })
     .await;
-    let order = one.texts[from..]
+    let line = from
+        + one.texts[from..]
+            .iter()
+            .position(|(_, _, t)| t.contains("I need to deliver a "))
+            .unwrap();
+    let order = one.texts[line].2.clone();
+    // The live line wrap (the owner's difference) can split a long order
+    // before the gnome's name ("... tangled toads' legs to king" / "Narnode
+    // ..."): the gnome is looked for in the order and the lines after it.
+    let lines: Vec<&str> = one.texts[line..]
         .iter()
-        .find(|(_, _, t)| t.contains("I need to deliver a "))
-        .map(|(_, _, t)| t.clone())
-        .unwrap();
+        .take(3)
+        .map(|(_, _, t)| t.as_str())
+        .collect();
+    let whole = lines.join(" ").to_lowercase();
     let (_, npc, at) = *EASY
         .iter()
-        .find(|(name, _, _)| order.contains(name))
-        .unwrap_or_else(|| panic!("an easy job's gnome in {order:?}"));
+        .find(|(name, _, _)| whole.contains(name))
+        .unwrap_or_else(|| panic!("an easy job's gnome in {whole:?}"));
     eprintln!("gcdeliver took an easy job: {order}");
 
     // The Aluft Aloft box's check repeats the order.
