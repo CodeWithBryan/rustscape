@@ -168,3 +168,12 @@ pub fn add_or_drop<H: content::Host>(
 pub fn quest_stage_again<H: content::Host>(host: &mut H, p: &NodeHandle, q: &str) -> Result<i32> {
     quest_value(host, p, q, QuestCall::Stage)
 }
+/// Kotlin's `npc = args[0] as NPC`: a null argument fails the cast.
+pub fn kotlin_npc_arg<H: content::Host>(this: &Plugin<H>, args: &[d::Arg<H>]) -> Result<()> {
+    match args.first().ok_or(Error::Index)? {
+        d::Arg::Npc(npc) => this.set_npc(Some(npc.clone())),
+        d::Arg::Null => return Err(Error::Null),
+        _ => return Err(Error::Cast),
+    }
+    Ok(())
+}
