@@ -22,3 +22,12 @@ label = "stage 2, lost"
 quests = [[47, 2]]
 reach = ["Yes, I saw you drop it as you"]
 gains = [[683, 1]]
+
+[[target]]
+npc = 646
+at = [3257, 3447, 0]
+label = "the Shield of Arrav (70)"
+quests = [[29, 70]]
+inventory = [[0, 763, 1]]
+reach = ["I have half the shield of Arrav here. Can I get a"]
+gains = [[763, -1], [11173, 2]]

@@ -1,0 +1,11 @@
+# Baraek the fur trader (BaraekDialogue, docs/shield-of-arrav.md): the furs, and the Phoenix Gang's whereabouts at 30.
+[[target]]
+npc = 547
+at = [3217, 3435, 0]
+label = "plain"
+
+[[target]]
+npc = 547
+at = [3217, 3435, 0]
+label = "the Phoenix Gang (30)"
+quests = [[29, 30]]

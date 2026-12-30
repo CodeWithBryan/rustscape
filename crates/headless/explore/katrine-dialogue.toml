@@ -1,0 +1,12 @@
+# Katrine of the Black Arm Gang (KatrineDialogue, docs/shield-of-arrav.md): plain, and the crossbows' mission at 60.
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "plain"
+
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "the crossbows (60)"
+quests = [[29, 60]]
+attributes = { "blackarm-mission" = true }

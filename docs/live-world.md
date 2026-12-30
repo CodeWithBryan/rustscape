@@ -1199,6 +1199,11 @@ Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
 ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
+Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
+"take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
+Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
+KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
+the book interface has no live binding) and JohnnyBeardNPC's report drop;
 The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
 (`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,

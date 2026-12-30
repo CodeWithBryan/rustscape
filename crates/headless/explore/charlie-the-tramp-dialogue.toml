@@ -1,0 +1,11 @@
+# Charlie the Tramp (CharlieTheTrampDialogue, docs/shield-of-arrav.md): the alleyway's lead to the Black Arm Gang.
+[[target]]
+npc = 641
+at = [3207, 3392, 0]
+label = "plain"
+
+[[target]]
+npc = 641
+at = [3207, 3392, 0]
+label = "stage 30"
+quests = [[29, 30]]

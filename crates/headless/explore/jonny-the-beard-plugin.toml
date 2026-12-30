@@ -1,0 +1,12 @@
+# Jonny the Beard (JonnytheBeardPlugin, docs/shield-of-arrav.md): the beer refused, or not talking on the mission.
+[[target]]
+npc = 645
+at = [3223, 3401, 0]
+label = "plain"
+reach = ["Will you buy me a beer?"]
+
+[[target]]
+npc = 645
+at = [3223, 3401, 0]
+label = "the Phoenix mission"
+attributes = { "phoenix-mission" = true }
