@@ -167,10 +167,12 @@ goto = [2591, 9661, 0]
 scenery = [33, 2591, 9661, 1]
 adds = 34
 
+# sendPlayerDialogue's sendDialogues(entity, expr, hide, ...) passes the player's getId() as an NPC id, so the
+# line goes to the NPC chatbox (242), as in the original.
 [[step]]
 scenery = [39, 2579, 9656, 1]
 expect = "It won't open. Maybe the monk knows"
-chatbox = 65
+chatbox = 242
 
 [[step]]
 press = "end"
@@ -214,6 +216,11 @@ goto = [2564, 9662, 0]
 [[step]]
 take = [24, 2564, 9662]
 
+# The trough is in the rats' pen behind the fence row y = 9660: the walk from the corridor stops at the fence
+# (2584, 9661), so a goto beside the trough first.
+[[step]]
+goto = [2586, 9655, 0]
+
 [[step]]
 use = [24, 1, 40, 2586, 9654]
 message = "The rats swarm towards the poisoned food..."
@@ -221,10 +228,11 @@ message = "The rats swarm towards the poisoned food..."
 [[step]]
 pause = 20
 
+# The first of the two lines is wider than the chatbox: the native line wrap (dialogue::wrap) sends three (212).
 [[step]]
 scenery = [39, 2579, 9656, 1]
 expect = "The death throws of the rats"
-chatbox = 211
+chatbox = 212
 
 [[step]]
 press = "end"
@@ -259,7 +267,7 @@ chatbox = 242
 
 [[step]]
 press = "next"
-expect = "The townsfolk will all be able to know the correct time now!"
+expect = "The townsfolk will all be able to know the correct"
 chatbox = 243
 
 [[step]]

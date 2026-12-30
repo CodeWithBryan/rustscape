@@ -427,6 +427,14 @@ modelled on Rasolo's) with `ClockTower` in the quests corpus: docs/clock-tower.m
 binding (`world/live/clock_tower.rs`, no corpus, its cogs' ground-item "take" listeners included);
 `live_quests/clock_tower.toml` walks the quest.
 
+## 21. Tree Gnome Village
+
+The eleven DialogueFiles in one corpus over the listener kit's `openFile` (`tree-gnome-village-dialogues`, with the
+Kandarin kit's `teleport` and `NPC.attack` stand-ins) with `TreeGnomeVillage` in the quests corpus:
+docs/tree-gnome-village.md and docs/tree-gnome-village-dialogues.md. TreeGnomeVillageListeners and
+KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, no corpus);
+`live_quests/tree_gnome_village.toml` walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -457,7 +465,7 @@ binding (`world/live/clock_tower.rs`, no corpus, its cogs' ground-item "take" li
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.
