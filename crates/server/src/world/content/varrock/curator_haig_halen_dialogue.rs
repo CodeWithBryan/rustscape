@@ -4,13 +4,16 @@
 //! ShieldofArrav's `newInstance`: his news and treasure small talk, the
 //! Varrock Achievement Diary task for 50 quest points (easy, index 12), and
 //! The Dig Site's letter of recommendation (stage 1: the unstamped letter
-//! stamped, stage 2; stage 2: a lost sealed letter replaced). The Shield of
-//! Arrav and The Golem topics (`CuratorHaigHalenSOADialogue`,
-//! `CuratorHaigHalenGolemDialogue`) are shown as the original shows them;
-//! choosing either is refused by name (neither file is ported).
+//! stamped, stage 2; stage 2: a lost sealed letter replaced), and the Shield
+//! of Arrav topic at stage 70 (`CuratorHaigHalenSOADialogue`,
+//! CuratorHaigHalenSOADialogue.java: a shield half held is handed over for
+//! the two half certificates of its gang). The Golem topic
+//! (`CuratorHaigHalenGolemDialogue`) is shown as the original shows it;
+//! choosing it is refused by name (the file is not ported).
 //!
 //! Checked against fixtures/curator-haig-halen-dialogue
-//! (oracle/curator-haig-halen-dialogue); docs/the-dig-site.md has the scope.
+//! (oracle/curator-haig-halen-dialogue); docs/the-dig-site.md and
+//! docs/shield-of-arrav.md have the scope.
 use crate::world::{
     content::{
         self,
@@ -55,20 +58,17 @@ fn player_of<H: content::Host>(this: &Plugin<H>) -> Result<NodeHandle> {
     this.player().ok_or(d::Error::Null)
 }
 
-/// One of the two quest files the topics name, not ported: built for its
-/// topic as the original builds it, refused when the interpreter runs it.
+/// The Golem's file the topic names, not ported: built for its topic as
+/// the original builds it, refused when the interpreter runs it.
 struct Unported(&'static str);
 impl<H: content::Host> FileBody<H> for Unported {
     fn class_name(&self) -> &str {
         self.0
     }
     fn handle(&self, _: &mut H, _: &File<H>, _: i32, _: i32) -> Result<()> {
-        Err(content::refused(match self.0 {
-            "CuratorHaigHalenSOADialogue" => {
-                "the Curator's Shield of Arrav topic (CuratorHaigHalenSOADialogue)"
-            }
-            _ => "the Curator's The Golem topic (CuratorHaigHalenGolemDialogue)",
-        }))
+        Err(content::refused(
+            "the Curator's The Golem topic (CuratorHaigHalenGolemDialogue)",
+        ))
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self
@@ -76,11 +76,11 @@ impl<H: content::Host> FileBody<H> for Unported {
 }
 
 /// `IfTopic(text, file, showCondition, false)`: ASKING.
-fn file_topic<H: content::Host>(text: &str, file: &'static str, show: bool) -> Topic<H> {
+fn file_topic<H: content::Host>(text: &str, file: File<H>, show: bool) -> Topic<H> {
     Topic::new(TopicData {
         expr: F::Asking,
         text: d::text(text),
-        to_stage: Target::File(File::new(Unported(file))),
+        to_stage: Target::File(file),
         skip_player: false,
         show_condition: Some(show),
     })
@@ -164,12 +164,12 @@ impl<H: content::Host> PluginBody<H> for CuratorHaigHalenDialogue {
                         lost_topic,
                         file_topic(
                             "I have the Shield of Arrav",
-                            "CuratorHaigHalenSOADialogue",
+                            File::new(CuratorHaigHalenSOADialogue),
                             soa,
                         ),
                         file_topic(
                             "I'm looking for a statuette recovered from the city of Uzer.",
-                            "CuratorHaigHalenGolemDialogue",
+                            File::new(Unported("CuratorHaigHalenGolemDialogue")),
                             golem,
                         ),
                     ],
@@ -281,6 +281,140 @@ impl<H: content::Host> PluginBody<H> for CuratorHaigHalenDialogue {
             _ => {}
         }
         Ok(true)
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// `CuratorHaigHalenSOADialogue`: the shield half held (either gang's), or
+/// the half certificate's catch.
+pub struct CuratorHaigHalenSOADialogue;
+
+/// `ShieldofArrav.getShield(player)`: the Black Arm's half for a Black
+/// Arm member, else the Phoenix's.
+fn shield_of<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<i32> {
+    use super::shield_of_arrav as soa;
+    Ok(if super::arrav::is_black_arm(host, p)? {
+        soa::BLACKARM_SHIELD
+    } else {
+        soa::PHOENIX_SHIELD
+    })
+}
+
+impl<H: content::Host> FileBody<H> for CuratorHaigHalenSOADialogue {
+    fn class_name(&self) -> &str {
+        "CuratorHaigHalenSOADialogue"
+    }
+    fn handle(&self, host: &mut H, this: &File<H>, _: i32, _: i32) -> Result<()> {
+        use super::{arrav as a, shield_of_arrav as soa};
+        let p = this.player().ok_or(d::Error::Null)?;
+        let say = |host: &mut H, l: &[&str], to: i32| -> Result<()> {
+            this.player_lines(host, &a::lines(l))?;
+            this.set_stage(host, to)
+        };
+        let npc = |host: &mut H, l: &[&str], to: i32| -> Result<()> {
+            this.npc_lines(host, &a::lines(l))?;
+            this.set_stage(host, to)
+        };
+        let item_message = |host: &mut H, id: i32, amount: i32, line: &str| -> Result<()> {
+            let item = a::constant(host, id, amount)?;
+            let interpreter = this.interpreter().ok_or(d::Error::Null)?;
+            interpreter.send_item_message(host, &item, &a::lines(&[line]))?;
+            Ok(())
+        };
+        if a::holds(host, &p, soa::PHOENIX_SHIELD, 1)? || a::holds(host, &p, soa::BLACKARM_SHIELD, 1)? {
+            match this.stage(host)? {
+                0 => say(host, &["I have half the shield of Arrav here. Can I get a", "reward?"], 1)?,
+                1 => npc(
+                    host,
+                    &[
+                        "The Shield of Arrav! Goodness, the Museum has been",
+                        "searching for that for years! The late King Roald II",
+                        "offered a reward for it years ago!",
+                    ],
+                    2,
+                )?,
+                2 => say(host, &["Well, I'm here to claim it."], 3)?,
+                3 => npc(host, &["Let me have a look at it first."], 4)?,
+                4 => {
+                    let shield = shield_of(host, &p)?;
+                    item_message(host, shield, 1, "The curator peers at the shield.")?;
+                    this.set_stage(host, 5)?;
+                }
+                5 => npc(host, &["This is incredible!"], 6)?,
+                6 => npc(host, &["That shield has been missing for over twenty-five years!"], 7)?,
+                7 => npc(
+                    host,
+                    &[
+                        "Leave the shield here with me and I'll write you out a",
+                        "certificate saying that you have returned the shield, so",
+                        "that you can claim your reward from the King.",
+                    ],
+                    8,
+                )?,
+                8 => say(host, &["Can I have two certificates please?"], 9)?,
+                9 => npc(host, &["Yes, certainly. Please hand over the shield."], 10)?,
+                10 => {
+                    let shield = shield_of(host, &p)?;
+                    item_message(host, shield, 1, "You hand over the shield half.")?;
+                    this.set_stage(host, 11)?;
+                }
+                11 => {
+                    let shield = shield_of(host, &p)?;
+                    let certificate = if shield == soa::BLACKARM_SHIELD {
+                        soa::BLACKARM_CERTIFICATE
+                    } else {
+                        soa::PHOENIX_CERTIFICATE
+                    };
+                    if a::remove(host, &p, shield, 1)? {
+                        a::add(host, &p, certificate, soa::CERTIFICATE_AMOUNT)?;
+                        item_message(
+                            host,
+                            certificate,
+                            soa::CERTIFICATE_AMOUNT,
+                            "The curator writes out two half-certificates.",
+                        )?;
+                        this.set_stage(host, 12)?;
+                    }
+                }
+                _ => {}
+            }
+            return Ok(());
+        }
+        match this.stage(host)? {
+            0 | 12 => npc(
+                host,
+                &[
+                    "Of course you won't actually be able to claim the",
+                    "reward with only half the reward certificate...",
+                ],
+                13,
+            )?,
+            13 => say(
+                host,
+                &[
+                    "What? I went through a lot of trouble to get that shield",
+                    "piece and now you tell me it was for nothing? That's",
+                    "not very fair!",
+                ],
+                14,
+            )?,
+            14 => npc(
+                host,
+                &[
+                    "Well, if you were to get me the other half of the shield,",
+                    "I could give you the other half of the reward certificate.",
+                    "It's rumoured to be in the possession of the infamous",
+                    "Blackarm Gang, beyond that I can't help you.",
+                ],
+                15,
+            )?,
+            15 => say(host, &["Okay, I'll see what I can do."], 16)?,
+            16 => this.end(host)?,
+            _ => {}
+        }
+        Ok(())
     }
     fn as_any(&self) -> &dyn std::any::Any {
         self

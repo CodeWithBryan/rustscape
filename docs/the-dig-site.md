@@ -20,7 +20,7 @@ checks them (see "The live binding"). What is left out is listed under "Not port
 | `DigsiteWorkmanDialogue` (613, 4564, 4565); its letter file | `digsite/digsite_workman_dialogue.rs` | `digsite-workman-dialogue` (the letter file: none) | 339 |
 | `ArchaeologicalExpertListener` and its item file (619) | `digsite/archaeological_expert_listener.rs` | `archaeological-expert-listener` | 684 |
 | `ArchaeologicalExpertDialogue` (619): Desert Treasure's stages and the small talk | `digsite/archaeological_expert_dialogue.rs` | `archaeological-expert-dialogue` (docs/desert-treasure.md) | 1,304 |
-| `varrock/quest/shieldofarrav/CuratorHaigHalenDialogue` (646) | `varrock/curator_haig_halen_dialogue.rs` | `curator-haig-halen-dialogue` | 804 |
+| `varrock/quest/shieldofarrav/CuratorHaigHalenDialogue` (646), with `CuratorHaigHalenSOADialogue` | `varrock/curator_haig_halen_dialogue.rs` | `curator-haig-halen-dialogue` | 1,810 |
 | `digsite/dialogue/ResearcherDialogue` (4568): an outside gate | `digsite/researcher_dialogue.rs` | `researcher-dialogue` | 736 |
 | `TheDigSiteListeners` (but "steal-from") and `DigsiteWorkmanDialogue`'s listener | `world/live/dig_site.rs` | none (live_world `the_dig_site`) | |
 | `TheDigSiteListeners`' "steal-from" on the workmen | `world/thieving_digsite.rs`, `world/live/items/digsite_pickpocket.rs` | `thieving` (docs/thieving-pickpocket.md) | |
@@ -76,8 +76,9 @@ names `TheDigSiteListeners` or `DigsiteWorkmanDialogue`:
 
 - The locked chest's "search" (2361, "The chest is locked."): the chest's definition offers "Open" only, so the
   listener is never reached; listed in docs/live-world.md's dead ends.
-- `CuratorHaigHalenDialogue`'s Shield of Arrav and Golem topics are shown as the original shows them; choosing either
-  is refused by name (`CuratorHaigHalenSOADialogue`, `CuratorHaigHalenGolemDialogue`: not ported).
+- `CuratorHaigHalenDialogue`'s Golem topic is shown as the original shows it; choosing it is refused by name
+  (`CuratorHaigHalenGolemDialogue`: not ported). Its Shield of Arrav topic (`CuratorHaigHalenSOADialogue`) is ported
+  with the dialogue (docs/shield-of-arrav.md).
 
 ## Not ported
 
@@ -113,8 +114,9 @@ after their name line.
   `examiner-dialogue`, `student-green-dialogue`, `student-purple-dialogue`, `student-brown-dialogue`,
   `doug-deeping-dialogue`, `panning-guide-dialogue`, `digsite-workman-dialogue`, `archaeological-expert-listener`,
   `curator-haig-halen-dialogue`, `researcher-dialogue` and `quests` with `--check` (JDK 11). Preserve the 3,236,
-  795, 1,215, 923, 618, 627, 339, 684, 804 and 736 cases and the quests corpus's 64,234.
-- A change to `oracle/dig-site/stand-ins` reruns every corpus built over it (the examiner, the students, Doug, the
+  795, 1,215, 923, 618, 627, 339, 684, 1,810 and 736 cases and the quests corpus's 64,234.
+- A change to `oracle/dig-site/stand-ins` reruns every corpus built over it (the curator's keeps its own copy,
+  `oracle/curator-haig-halen-dialogue/stand-ins`, with the five-argument item zoom; the examiner, the students, Doug, the
   panning guide, the expert listener); check each regeneration's exit.
 - A change to `world/live/dig_site.rs` (no corpus) runs the live_world `the_dig_site` scenario and keeps the
   original's messages, ids and check order; the registrations follow the scanned classes.

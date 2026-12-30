@@ -1199,9 +1199,8 @@ Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
 ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
-The Dig Site's (docs/the-dig-site.md): the curator's Shield of Arrav and
-Golem topics (`CuratorHaigHalenSOADialogue`, `CuratorHaigHalenGolemDialogue`
-are not ported: the dialogue closes), and an original dead end kept as it is:
+The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
+(`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,
 since the chest's definition offers "Open" only;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards

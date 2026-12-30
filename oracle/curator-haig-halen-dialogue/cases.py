@@ -10,7 +10,7 @@ ITEMS = {'unstamped': 682, 'sealed': 683}
 UNSTACKABLE = list(ITEMS.values())
 STACKABLE = []
 
-NEEDED_EVENTS = ['ContentAPI.removeItem', 'ContentAPI.addItemOrDrop', 'ContentAPI.inInventory', 'finishTask', 'diaryComplete', 'username']
+NEEDED_EVENTS = ['remove', 'add', 'ContentAPI.removeItem', 'ContentAPI.addItemOrDrop', 'ContentAPI.inInventory', 'finishTask', 'diaryComplete', 'username']
 
 CLASS = 'content.region.misthalin.varrock.quest.shieldofarrav.CuratorHaigHalenDialogue'
 QUEST = 'content.region.misthalin.digsite.quest.thedigsite.TheDigSite'
@@ -52,9 +52,10 @@ def case(name, actions, sweep=None, stage=0, registered=True, attrs=None, **worl
 def walk(name, depth, swept=(), actions=START, **kw):
     """`actions`, then Continue up to `depth` times: one case per prefix (the last a Continue past the end); the
     prefixes whose Continue count is in `swept` sweep their last action."""
+    make = cur if 'soa_stage' in kw else case
     for n in range(depth + 1):
         path = actions + C(n)
-        yield case(f'{name}: {n} continues', path, len(path) - 1 if n in swept else None, **kw)
+        yield make(f'{name}: {n} continues', path, len(path) - 1 if n in swept else None, **kw)
 
 
 def held(*names):
@@ -65,7 +66,8 @@ ARRAV = ['SHIELD_OF_ARRAV', 29, 28, 1, 145, 0, 1, 7]
 GOLEM = ['THE_GOLEM', 70, 69, 1, 437, 0, 1, 10]
 
 
-def cur(name, actions, sweep=None, soa=None, golem=None, **kw):
+def cur(name, actions, sweep=None, soa=None, golem=None, soa_stage=None, **kw):
+    soa = soa_stage if soa is None else soa
     defs, stages = [], {}
     if soa is not None:
         defs.append(ARRAV)
@@ -109,4 +111,18 @@ def cases():
     yield cur('Shield of Arrav at 60', START + C(1), None, soa=60)
     yield cur('The Golem at 3', START + C(1), 1, golem=3)
     yield cur('both, the letter lost', START + C(1) + [O(2)] + C(1), None, soa=70, golem=3, stage=2)
+    # CuratorHaigHalenSOADialogue (the topic at 70: its third option).
+    soa = START + C(1) + [O(3)]
+    SOA_ITEMS = UNSTACKABLE + [763, 765, 11173, 11174]
+    PSH = {'inventory': {'763': 1}, 'unstackable': SOA_ITEMS}
+    BSH = {'inventory': {'765': 1}, 'unstackable': SOA_ITEMS}
+    yield from walk('the Shield of Arrav: the Phoenix half', 13, tuple(range(14)), soa, soa_stage=70, **PSH)
+    yield from walk('the Shield of Arrav: the Black Arm half', 13, (5, 11, 12, 13), soa, soa_stage=70,
+                    attrs={'black-arm-gang': True}, **BSH)
+    yield cur('the Shield of Arrav: the removal refused', soa + C(12), len(soa) + 11, soa=70, remove=False, **PSH)
+    yield cur('the Shield of Arrav: full', soa + C(13), len(soa) + 11, soa=70, room=0, **PSH)
+    yield from walk('the Shield of Arrav: no half', 5, tuple(range(6)), soa, soa_stage=70)
+    yield cur('the Shield of Arrav: both halves', soa + C(2), None, soa=70, inventory={'763': 1, '765': 1},
+              unstackable=SOA_ITEMS)
+    yield cur('unregistered: the Shield of Arrav', START + C(1) + [O(3)] + C(1), None, soa=70, registered=False)
     yield case('unregistered: stage 1 with the letter', START + C(8), None, stage=1, registered=False, **LETTER)
