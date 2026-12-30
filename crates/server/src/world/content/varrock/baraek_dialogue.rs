@@ -7,6 +7,8 @@
 //! docs/shield-of-arrav.md has the scope. Every call is a shared service
 //! ([`super::arrav`]). As in the original, quest stage 40's branch falls
 //! through into stage 30's.
+// The matches mirror the original's switch cases: a guard would fall through to the default arm.
+#![allow(clippy::collapsible_match)]
 use super::arrav::{self as a, npc, options, say, select};
 use crate::world::{
     content::{self, lumbridge::rune_mysteries::QuestCall},

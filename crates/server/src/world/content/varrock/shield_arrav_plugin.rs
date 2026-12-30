@@ -19,6 +19,8 @@
 //! manor's and Black Knights' Fortress's, the doors Wydin's, the local NPCs
 //! the fortress guards', `Repository.findNPC` the goblin generals', the
 //! interfaces Elnock's; the rest is this module's [`Host`].
+// The matches mirror the original's switch cases: a guard would fall through to the default arm.
+#![allow(clippy::collapsible_match)]
 use super::{
     arrav as a,
     shield_of_arrav::{

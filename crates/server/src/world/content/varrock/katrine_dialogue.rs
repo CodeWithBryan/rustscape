@@ -10,6 +10,8 @@
 //! ([`super::arrav`]). At stage 100 a Black Arm member with Heroes' Quest
 //! under way is handed to Heroes' Quest's KatrineDialogueFile, which is not
 //! ported: refused by name.
+// The matches mirror the original's switch cases: a guard would fall through to the default arm.
+#![allow(clippy::collapsible_match)]
 use super::arrav::{self as a, npc, options, say};
 use super::shield_of_arrav::{BLACK_ARM_GANG, BLACKARM_MISSION, PHOENIX_CROSSBOW};
 use crate::world::{
