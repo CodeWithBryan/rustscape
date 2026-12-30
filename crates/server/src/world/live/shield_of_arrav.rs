@@ -17,7 +17,7 @@ use crate::world::{
 };
 
 /// The UseWithHandler id of CertificatePlugin (items::milking dispatches it).
-pub const CERTIFICATE_HANDLER: usize = 97;
+pub const CERTIFICATE_HANDLER: usize = 98;
 
 /// The named refusal of a Phoenix crossbow's take.
 pub const CROSSBOW_REFUSAL: &str = "not ported in the live world: ShieldArravPlugin's take of a Phoenix crossbow (767, the weapons master's guard)";

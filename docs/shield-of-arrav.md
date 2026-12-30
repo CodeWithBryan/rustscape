@@ -35,7 +35,7 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
   "read" (interfaces 222, 525, 526, 529) and a Phoenix crossbow's "take" (767: the weapons master stops anyone
   but a Phoenix; a Phoenix's take is PickupHandler's).
 - `CertificatePlugin`: the Phoenix half (11173) on the Black Arm half (11174), one of each removed, the whole
-  certificate (769) added (UseWithHandler 97 live).
+  certificate (769) added (UseWithHandler 98 live).
 - The curator's topic: a half held is handed over for two half certificates of its gang (11173 or 11174, two);
   without a half, the catch.
 - King Roald's file: the half held (to the curator), half certificates of two (only half), the whole certificate
