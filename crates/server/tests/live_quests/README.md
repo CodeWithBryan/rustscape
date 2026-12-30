@@ -92,7 +92,8 @@ attack = 655                 # Attack on the nearest NPC of the type (waited for
                              # until the player's varbit has the value (each attack waits for
                              # a hit; Desert Treasure's ice blocks); `within = <seconds>`
                              # bounds the wait for its death instead of three minutes (an
-                             # NPC hurt in one form only, the Dagannoth mother); with
+                             # NPC hurt in one form only, the Dagannoth mother; a fight that
+                             # can outlast three minutes, Damis's second form); with
                              # `forms = [<type>, ...]` (the attack's type among them), an NPC
                              # of any of those types is waited for and attacked (one that
                              # changes form on its own: the mother may have left her spawn
