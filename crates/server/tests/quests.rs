@@ -16,6 +16,7 @@ use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
 use rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFortress;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
 use rs09_server::world::content::falador::the_knights_sword::TheKnightsSword;
+use rs09_server::world::content::goblinvillage::goblin_diplomacy::GoblinDiplomacy;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -629,6 +630,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "romeo" {
         return Arc::new(RomeoJuliet::default());
     }
+    if spec["kind"] == "goblin" {
+        return Arc::new(GoblinDiplomacy::default());
+    }
     if spec["kind"] == "ernest" {
         return Arc::new(ErnestTheChicken::default());
     }
@@ -910,7 +914,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 64234);
+    assert_eq!(provenance["caseCount"], 67560);
 }
 
 #[test]

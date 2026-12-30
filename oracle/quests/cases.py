@@ -43,6 +43,9 @@ def bkf(when='before'):
     return dict(kind='bkf', quest='BLACK_KNIGHTS_FORTRESS', when=when)
 def sword(when='before'):
     return dict(kind='sword', quest='THE_KNIGHTS_SWORD', when=when)
+def goblin(when='before'):
+    return dict(kind='goblin', quest='GOBLIN_DIPLOMACY', when=when)
+
 def romeo(when='before'):
     return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
 def ernest(when='before'):
@@ -1052,6 +1055,31 @@ def sword_cases():
     yield case([sword(when='scan'), PT], [op('get_quest', quest=KS), j(10)]), None
     yield case([sword(), PT], [op('has_requirements', quest=KS), op('is_started', quest=KS)], [player(stages=[(K, 20)])]), None
 
+def goblin_cases():
+    # GoblinDiplomacy (the unchanged class): newInstance defines GDiplomacyCutscene, GoblinDiplomacyPlugin and
+    # GrubfootDialogue (compile-only stand-ins, recorded by definePlugins); the journal by the argument stage (0; 10,
+    # 20 and 30 with and without their armour held; 100; any other only the base body); getConfig by stage (varp 62);
+    # the finish (the reward lines, the model, the Crafting experience, the gold bar added or dropped).
+    G = 19
+    GD = 'GOBLIN_DIPLOMACY'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=GD, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (5, None), (-1, None), (40, None)]:
+        yield case([goblin(), PT], [j(stage)], [player(stages=[(G, stage)])]), sweep
+    for stage, item in [(10, 286), (20, 287), (30, 288), (10, 287), (30, 286)]:
+        yield case([goblin(), PT], [j(stage)], [player(stages=[(G, stage)], inventory={item: 1})]), 0
+    yield case([goblin(), PT], [j(30)], [player(stages=[(G, 10)])]), None
+    yield case([goblin(), PT], [op('get_config', quest=GD, stage=s) for s in [0, 10, 20, 30, 100, 5, 40, -1, 99]]), 0
+    yield case([goblin(), PT], [op('finish', quest=GD), op('close_reward'), j(100)], [player(stages=[(G, 30)], points=12)]), 0
+    yield case([goblin(), PT], [op('finish', quest=GD)], [player(stages=[(G, 30)], room=False)]), 0
+    yield case([goblin(), PT], [op('finish', quest=GD), op('finish', quest=GD)], [player(stages=[(G, 30)])]), None
+    yield case([goblin(), PT], [op('finish', quest=GD)], [player(stages=[(G, 100)], points=5)]), 0
+    yield case([goblin(), PT], [op('start', quest=GD), j(10), op('set_stage', quest=GD, stage=20), j(20),
+                                op('set_stage', quest=GD, stage=30), op('set_stage', quest=GD, stage=100),
+                                op('to_string', quest=GD)]), 0
+    yield case([goblin(when='scan'), PT], [op('get_quest', quest=GD), j(10)]), 0
+    yield case([goblin(), PT], [op('has_requirements', quest=GD), op('is_started', quest=GD)], [player(stages=[(G, 20)])]), None
+
 def romeo_cases():
     # RomeoJuliet (the unchanged class): the journal by the repository's stage, not the argument (0 to 70 by tens, 50
     # with and without the berries, 100; any other only the base body); the finish (nothing once completed; the
@@ -1078,5 +1106,5 @@ def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases, ernest_cases,
-                  bkf_cases, sword_cases, romeo_cases]:
+                  bkf_cases, sword_cases, romeo_cases, goblin_cases]:
         yield from group()
