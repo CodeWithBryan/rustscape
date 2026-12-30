@@ -1,0 +1,21 @@
+# A monastery monk (MonasteryMonkDialogue, docs/monastery-monk-dialogue.md): one line by Monk's Friend's stage.
+
+[[target]]
+npc = 281
+at = [2604, 3219, 0]
+label = "stage 0"
+reach = ["Peace brother."]
+
+[[target]]
+npc = 281
+at = [2604, 3219, 0]
+label = "started"
+reach = ["*yawn*"]
+quests = [[89, 10]]
+
+[[target]]
+npc = 281
+at = [2604, 3219, 0]
+label = "stage 100"
+reach = ["Can't wait for the party!"]
+quests = [[89, 100]]

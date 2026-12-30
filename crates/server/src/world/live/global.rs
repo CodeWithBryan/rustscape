@@ -2509,6 +2509,24 @@ impl Live {
                         .map_err(|e| Error::Binding(Some(format!("{e:?}")))),
                     None => Err(Error::Null),
                 },
+                // RomeoQuestPlugin.handle(player, node, option)
+                // (super::rj_cutscene).
+                super::scenery::SceneryPlugin::RomeoJuliet => match call.target.as_ref() {
+                    Some(object) => self
+                        .rj_bush(&p, object)
+                        .map_err(|e| Error::Binding(Some(e))),
+                    None => Err(Error::Null),
+                },
+                // GoblinDiplomacyPlugin.handle(player, node, option)
+                // (super::gd_cutscene): the crate's id.
+                super::scenery::SceneryPlugin::GoblinDiplomacy => match call.target.as_ref() {
+                    Some(object) => {
+                        let id = object.read().id;
+                        self.gd_scenery(&p, id, &call.option)
+                            .map_err(|e| Error::Binding(Some(e)))
+                    }
+                    None => Err(Error::Null),
+                },
                 // DragonSlayerPlugin.handle(player, node, option)
                 // (super::items::dragon_slayer).
                 super::scenery::SceneryPlugin::DragonSlayer => match call.target.as_ref() {

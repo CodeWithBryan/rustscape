@@ -1,0 +1,15 @@
+# Hadley at the tourist centre (HadleyDialogue, docs/hadley-dialogue.md): the tour (the elf king, the places worth
+# visiting, the treasure, the goodbye) and the line for a player holding the Book on Baxtorian.
+
+[[target]]
+npc = 302
+at = [2517, 3429, 0]
+label = "tour"
+reach = ["Enjoy your visit.", "only Glarial could enter", "It really is quite pretty.", "all to no avail."]
+
+[[target]]
+npc = 302
+at = [2517, 3429, 0]
+label = "the book held"
+reach = ["I hope you're enjoying your stay"]
+inventory = [[0, 292, 1]]

@@ -1,0 +1,752 @@
+# Tree Gnome Village (docs/tree-gnome-village.md) in the live world, from the start to the reward. King Bolren
+# asks for help (10) and Elkoy escorts the player out of the maze; Commander Montai wants six loads of logs (20, 25)
+# and the stronghold's coordinates (30); the three tracker gnomes (the third's x coordinate pinned by the saved
+# attribute, the original's draw); the ballista's hit (31); over the crumbled wall, the chest's orb on the
+# stronghold's first floor; Bolren's village was raided (40); the Khazard warlord's orbs (KhazardWarlordNPC's
+# finalizeDeath); the ceremony pulse (99) and Bolren's amulet (100).
+quest = "TREE_GNOME_VILLAGE"
+npc = 469
+at = [2540, 3169, 0]
+character = "treegnome"
+inventory = [[0, 1511, 1], [1, 1511, 1], [2, 1511, 1], [3, 1511, 1], [4, 1511, 1], [5, 1511, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+attributes = { "treegnome:xcoord" = 2 }
+holds = [[589, 1]]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well hello stranger. My name's Bolren, I'm the king of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm surprised you made it in, maybe I made the maze"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Maybe."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm afraid I have more serious concerns at the moment."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll leave you to it then."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can I help at all?"
+expect = "Can I help at all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm glad you asked."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The truth is my people are in grave danger. We have"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We are not a violent race, but we fight when we must."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We became desperate, so we took one orb of protection"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Khazard troops seized the orb. Now we are completely"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How can I help?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You would be a huge benefit on the battlefield. If you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I would be glad to help."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I would be glad to help."
+expect = "I would be glad to help."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you. The battlefield is to the north of the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That is if he's still alive."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "My assistant shall guide you out. Good luck friend,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "We're out of the maze now. Please hurry, we must have"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+goto = [2519, 3210, 0]
+npc = 470
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello traveller, are you here to help or just to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I've been sent by King Bolren to retrieve the orb of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Excellent we need all the help we can get."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm Commander Montai. The orb is in the Khazard"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What can I do?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Firstly we need to strengthen our own defences. We"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Ok, I'll gather some wood."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, I'll gather some wood."
+expect = "Ok, I'll gather some wood."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Please be as quick as you can, I don't know how much"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello again, we're still desperate for wood soldier."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have some here. (You give six loads of logs to the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That's excellent, now we can make more defensive"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 25
+
+[[step]]
+press = "talk"
+expect = "How are you doing Montai?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We're hanging in there soldier. For the next phase of"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The ballista can break through the stronghold wall,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So what's the problem?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "From this distance we can't get an accurate enough"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Have they returned?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm afraid not, and we're running out of time. I need"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Do you think you can do it?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "No, I've had enough of your battle."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll try my best."
+expect = "I'll try my best."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you, you're braver than most."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I don't know how long I will be able to hold out. Once"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "If you can retrieve the orb and bring safety back to"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+goto = [2499, 3264, 0]
+npc = 481
+
+[[step]]
+press = "talk"
+expect = "Do you know the coordinates of the Khazard stronghold?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I managed to get one, although it wasn't easy."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The gnome tells you the height coordinate."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Well done."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The other two tracker gnomes should have the other"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "OK, take care."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2524, 3255, 0]
+npc = 482
+
+[[step]]
+press = "talk"
+expect = "Are you OK?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They caught me spying on the stronghold. They beat and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But I didn't crack. I told them nothing. They can't"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm sorry little man."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Don't be. I have the position of the stronghold!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The gnome tells you the y coordinate."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Well done."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Now leave before they find you and all is lost."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hang in there."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Go!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2503, 3234, 0]
+npc = 483
+
+[[step]]
+press = "talk"
+expect = "Are you OK?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "OK? Who's OK? Not me! Hee hee!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What's wrong?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You can't see me, no one can. Monsters, demons,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What do you mean?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They're dancing, all of them, hee hee."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "He's clearly lost the plot."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Do you have the coordinate for the Khazard stronghold?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Who holds the stronghold?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "More than my head, less than my fingers."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You're mad"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Dance with me, and Khazard's men are beat."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The toll of war has affected his mind."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "I'll pray for you little man."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "All day we pray in the hay, hee hee."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2508, 3208, 0]
+
+[[step]]
+scenery = [2181, 2508, 3210, 2]
+expect = "That tracker gnome was a bit vague about the x"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "0001"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "0002"
+expect = "The huge spear flies through the air and screams down"
+chatbox = 213
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 31
+
+[[step]]
+goto = [2509, 3251, 0]
+
+[[step]]
+scenery = [12762, 2509, 3253, 1]
+expect = "The wall has been reduced to rubble."
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+pause = 8
+
+[[step]]
+goto = [2506, 3257, 1]
+
+[[step]]
+scenery = [2183, 2506, 3259, 1]
+adds = 2182
+
+[[step]]
+scenery = [2182, 2506, 3259, 1]
+expect = "You search the chest. Inside you find the gnomes'"
+chatbox = 211
+holds = [[587, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2540, 3169, 0]
+npc = 469
+
+[[step]]
+press = "talk"
+expect = "I have the orb."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh my... The misery, the horror!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "King Bolren, are you OK?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thank you traveller, but it's too late. We're all"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What happened?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They came in the night. I don't know how many, but"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Who?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Khazard troops. They slaughtered anyone who got in"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm sorry."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They took the other orbs, now we are defenceless."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Where did they take them?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They headed north of the stronghold. A warlord carries"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I will find the warlord and bring back the orbs."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I will find the warlord and bring back the orbs."
+expect = "I will find the warlord and bring back the orbs."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You are brave, but this task will be tough even for"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I will safeguard this orb and pray for your safe"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Good luck friend."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+goto = [2457, 3301, 0]
+npc = 477
+
+[[step]]
+press = "talk"
+expect = "You there, stop!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Go back to your pesky little green friends."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've come for the orbs."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You're out of your depth traveller. These orbs are"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "They're stolen goods, now give them here!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ha, you really think you stand a chance? I'll crush"
+chatbox = 242
+
+# The line's stage attacks the player (`npc.attack(player)`): the fight may close the chatbox before a Continue, so
+# the attack follows at once.
+[[step]]
+attack = 477
+
+[[step]]
+wait = "As the warlord falls to the ground"
+chatbox = 212
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2540, 3169, 0]
+npc = 469
+
+[[step]]
+press = "talk"
+expect = "Bolren, I have returned."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You made it back! Do you have the orbs?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have them here."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hooray, you're amazing. I didn't think it was possible"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Once the orbs are replaced we will be safe once more."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What does the ceremony involve?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The spirit tree has looked over us for centuries. Now"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The gnomes begin to chant. Meanwhile, King Bolren"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "The orbs of protection come to rest"
+chatbox = 211
+
+[[step]]
+stage = 99
+
+[[step]]
+press = "next"
+expect = "Now at last my people are safe once more. We can live"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm pleased I could help."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You are modest brave traveller."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Please, for your efforts take this amulet. It's made"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thank you King Bolren."
+chatbox = 64
+
+[[step]]
+press = "next"
+reward = ["2 Quest Points", "11,450 Attack XP", "Gnome Amulet of Protection"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 2
+
+[[step]]
+close = true

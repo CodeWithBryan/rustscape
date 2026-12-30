@@ -1,0 +1,52 @@
+# Brother Kojo at the clock tower (BrotherKojoDialogue, docs/brother-kojo-dialogue.md): the clock and the quest
+# started (stage 0), the hints (1), the cogs counted (2, 3, 4), the thanks with the reward (5), the rats (asked about
+# them, not yet poisoned) and the clock like new (100).
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 0"
+reach = ["Thank you again! And remember to be careful", "OK then. Come back and let me know"]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 1"
+reach = ["If I knew, I wouldn't ask you to find it.", "I'll carry on looking."]
+quests = [[38, 1]]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 2"
+reach = ["That's great."]
+quests = [[38, 2]]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 3"
+reach = ["Two to go."]
+quests = [[38, 3]]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 4"
+reach = ["One left."]
+quests = [[38, 4]]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "rats"
+reach = ["I guess I better go and deal with the rat problem..."]
+attributes = { "quest:clocktower-askkojoaboutrats" = true }
+quests = [[38, 3]]
+
+[[target]]
+npc = 223
+at = [2569, 3248, 0]
+label = "stage 100"
+reach = ["It's just like new."]
+quests = [[38, 100]]

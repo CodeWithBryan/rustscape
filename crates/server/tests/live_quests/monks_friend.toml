@@ -1,0 +1,490 @@
+# Monk's Friend (docs/monks-friend.md) in the live world, from the start to the party. A monastery monk's peace
+# (stage 0); Brother Omad's stolen blanket starts it (10, a monk now yawns); the child's blanket taken from the
+# thieves' cave floor and handed over (20); the party talk sends the player after Brother Cedric (30); Cedric found
+# drunk (40), the jug of water (41), the cart and the wood (42), the logs (50); back at Omad, the law runes promised
+# and the party, whose pulse finishes the quest (100: the reward screen), and the monk's and Cedric's last lines.
+quest = "MONKS_FRIEND"
+npc = 279
+at = [2604, 3207, 0]
+character = "monksfriend"
+inventory = [[0, 1937, 1], [1, 1511, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+holds = [[563, 8]]
+
+[[step]]
+stage = 0
+
+# The monk (281) wanders from his spawn, 2604,3219. From y 3217/3218 the player never moved towards him while he
+# was at y 3220 or more, so Talk-to timed out when he stayed up there for 80 s. The goto is his spawn tile.
+[[step]]
+goto = [2604, 3219, 0]
+npc = 281
+
+[[step]]
+press = "talk"
+expect = "Peace brother."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2604, 3207, 0]
+npc = 279
+
+[[step]]
+press = "talk"
+expect = "Hello there. What's wrong?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "*yawn*...oh, hello...*yawn* I'm sorry!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why can't you sleep, what's wrong?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Why can't you sleep, what's wrong?"
+expect = "Why can't you sleep, what's wrong?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's brother Androe's son!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I suppose that's what kids do."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He was fine, up until last week!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Now he won't rest until it's returned..."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can I help at all?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Can I help at all?"
+expect = "Can I help at all?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Please do. We won't be able to help you"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Where are they?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "They hide in a secret cave in the forest."
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["Brother Omad"]
+
+[[step]]
+goto = [2604, 3219, 0]
+npc = 281
+
+[[step]]
+press = "talk"
+expect = "*yawn*"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The thieves' cave under the ring of stones: the child's blanket on its floor.
+[[step]]
+goto = [2570, 9604, 0]
+
+[[step]]
+take = [90, 2570, 9604]
+
+[[step]]
+goto = [2604, 3207, 0]
+npc = 279
+
+[[step]]
+press = "talk"
+expect = "Hello."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "*yawn*...oh, hello again...*yawn*"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Please tell me you have the blanket."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes! I've recovered it from the clutches"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You hand the monk the childs blanket."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Really, that's excellent, well done!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "*yawn*..I'm off to bed!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "talk"
+expect = "Hello, how are you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Much better now I'm sleeping well!"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ooh! What party?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The son of Brother Androe's birthday party."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "That's sweet!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's also a great excuse for a drink!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "We just need Brother Cedric to return with the wine."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who's Brother Cedric?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Who's Brother Cedric?"
+expect = "Who's Brother Cedric?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Cedric is a member of the order too."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "He most probably got drunk and lost in the forest!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Where should I look?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Where should I look?"
+expect = "Where should I look?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, he won't be far. Probably out in the forest."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok, I'll go and find him."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+press = "talk"
+expect = "Hello brother Omad."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hello adventurer, have you found Brother Cedric?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Not yet."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, keep looking, we need that wine!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Brother Cedric in the forest north of the monastery.
+[[step]]
+goto = [2615, 3256, 0]
+npc = 280
+
+[[step]]
+press = "talk"
+expect = "Brother Cedric are you okay?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yeesshhh, I'm very, very drunk..hic..up.."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Brother Omad needs the wine for the party."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh dear, oh dear, I knew I had to do something!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+press = "talk"
+expect = "Are you okay?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hic up! Oh my head! I need a jug of water."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Cedric! Here, drink! I have some water."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good stuff, my head's spinning!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand the monk a jug of water."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Aah! That's better!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now I just need to fix this cart and we can go party."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Could you help?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, I'd be happy to!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I'd be happy to!"
+expect = "Yes, I'd be happy to!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent, I just need some wood."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok, I'll see what I can find."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 42
+
+[[step]]
+press = "talk"
+expect = "Did you manage to get some wood?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand Cedric some logs."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Here you go!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well done! Now I'll fix this cart."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok! I'll see you later!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+[[step]]
+press = "talk"
+expect = "Hello Cedric."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hi, I'm almost done here."
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# Back to Omad: the law runes promised, then the party; its pulse finishes the quest at its 25th count.
+[[step]]
+goto = [2604, 3207, 0]
+npc = 279
+
+[[step]]
+press = "talk"
+expect = "Hi Omad, Brother Cedric is on his way!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good! Good! Now we can party!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have little to repay you with"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Brother Omad gives you 8 Law Runes"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Thanks Brother Omad!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+reward = ["1 Quest Point", "8 Law Runes", "2000 Woodcutting XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+goto = [2604, 3219, 0]
+npc = 281
+
+[[step]]
+press = "talk"
+expect = "Can't wait for the party!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2615, 3256, 0]
+npc = 280
+
+[[step]]
+press = "talk"
+expect = "Brother Omad sends you his thanks!"
+chatbox = 242
+
+[[step]]
+press = "end"

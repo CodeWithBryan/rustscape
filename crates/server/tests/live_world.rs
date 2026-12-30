@@ -784,8 +784,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// getConfig, and the ported overrides' (WolfWhistle's varp 1178, LostTribe's
 /// varp 465, DesertTreasure's nine varbits: the cave entrance, the ring, the
 /// four obelisks, the troll family, the quest's and the mirrors';
-/// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766).
-const QUEST_TAB_NATIVE: usize = 74;
+/// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766;
+/// GoblinDiplomacy's varp 62; WaterfallQuest's varp 65).
+const QUEST_TAB_NATIVE: usize = 76;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -18366,6 +18367,52 @@ async fn converse(one: &mut Client, npc: i32, press: Press, expect: &str, chatbo
     assert_eq!(at >> 16, chatbox, "{}: {expect:?}'s chatbox", one.name);
 }
 
+/// [`converse`] with alternatives: the step passes when one of `alts`'
+/// texts (a substring) arrives in its chatbox (a dialogue whose lines the
+/// original draws at random, as the goblin generals' arguments).
+async fn converse_any(one: &mut Client, npc: i32, press: Press, alts: &[(String, i32)]) {
+    let what = format!("one of {:?}", alts.iter().map(|a| &a.0).collect::<Vec<_>>());
+    let found = |c: &Client, from: usize| {
+        c.texts[from..]
+            .iter()
+            .find(|(_, p, t)| {
+                alts.iter()
+                    .any(|(e, b)| t.contains(e.as_str()) && p >> 16 == *b)
+            })
+            .is_some()
+    };
+    let from = one.texts.len();
+    match press {
+        Press::Talk => {
+            npc_action_until(
+                one,
+                &format!("Talk-to's {what}"),
+                |_| Some(npc),
+                npc_option1,
+                |c| found(c, from),
+            )
+            .await;
+            return;
+        }
+        Press::Next => {
+            let last = one.texts.last().map_or(0, |(_, p, _)| *p);
+            one.send(continue_option(last >> 16, 5)).await;
+        }
+        Press::Pick(option) => {
+            let at = one
+                .texts
+                .iter()
+                .rev()
+                .find(|(_, _, t)| t == option)
+                .map(|(_, p, _)| *p)
+                .unwrap_or_else(|| panic!("{}: no option {option:?} shown", one.name));
+            one.send(continue_option(at >> 16, at & 0xffff)).await;
+        }
+    }
+    one.until_pinging(Duration::from_secs(20), &what, |c| found(c, from))
+        .await;
+}
+
 /// The texts last sent to `interface`'s children `children` since `from`.
 fn sent_lines(
     one: &Client,
@@ -25624,9 +25671,11 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["wait"] => {
-                known(step, &["wait", "chatbox"], &what);
+                known(step, &["wait", "chatbox", "fresh"], &what);
                 assert!(
-                    step["wait"].is_str() && step.contains_key("chatbox"),
+                    step["wait"].is_str()
+                        && step.contains_key("chatbox")
+                        && step.get("fresh").is_none_or(|f| f.as_bool() == Some(true)),
                     "{}: {what}: wait is the text of a dialogue (with its `chatbox`) sent without a press",
                     path.display()
                 );
@@ -26132,8 +26181,26 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 other => panic!("{what}: press {other:?} (talk, next, pick, wait or end)"),
             };
             let from = one.texts.len();
-            let expect = step["expect"].as_str().unwrap();
-            converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+            if let Some(alts) = step["expect"].as_array() {
+                // Alternatives: `chatbox` gives each one's interface.
+                let boxes = step["chatbox"]
+                    .as_array()
+                    .unwrap_or_else(|| panic!("{what}: an `expect` list takes a `chatbox` list"));
+                assert_eq!(
+                    alts.len(),
+                    boxes.len(),
+                    "{what}: `expect` and `chatbox` pair up"
+                );
+                let alts: Vec<(String, i32)> = alts
+                    .iter()
+                    .zip(boxes)
+                    .map(|(e, b)| (e.as_str().unwrap().to_owned(), int(b)))
+                    .collect();
+                converse_any(&mut one, npc, press, &alts).await;
+            } else {
+                let expect = step["expect"].as_str().unwrap();
+                converse(&mut one, npc, press, expect, int(&step["chatbox"])).await;
+            }
             if let Some(lines) = step.get("lines").and_then(|v| v.as_array()) {
                 let lines: Vec<String> = lines
                     .iter()
@@ -26425,13 +26492,18 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             }
         } else if let Some(text) = step.get("wait").and_then(|v| v.as_str()) {
             // A dialogue sent without a press (a cutscene's), within a minute
-            // of the step before (or already sent).
+            // of the step before (or already sent; with `fresh`, sent since
+            // this step began: a line a repeated cutscene sends again).
+            let from = if step.contains_key("fresh") {
+                one.texts.len()
+            } else {
+                0
+            };
             one.until_pinging(Duration::from_secs(60), &what, |c| {
-                c.texts.iter().any(|(_, _, t)| t.contains(text))
+                c.texts[from..].iter().any(|(_, _, t)| t.contains(text))
             })
             .await;
-            let at = one
-                .texts
+            let at = one.texts[from..]
                 .iter()
                 .rev()
                 .find(|(_, _, t)| t.contains(text))

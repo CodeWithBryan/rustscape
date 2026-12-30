@@ -124,6 +124,10 @@ pub struct Round {
     /// The activity and cutscene framework (super::activities).
     pub activities: super::activities::ActivityWorld,
     pub ds_cutscene: super::ds_cutscene::DsCutsceneWorld,
+    /// Romeo & Juliet's cutscenes, dialogues and bushes (super::rj_cutscene).
+    pub rj_cutscene: super::rj_cutscene::RjWorld,
+    /// Goblin Diplomacy's changing-room pulses (super::gd_cutscene).
+    pub gd_cutscene: super::gd_cutscene::GdWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
@@ -230,6 +234,8 @@ impl super::host::Live {
         self.harold_forget(node);
         self.desert_treasure_logout(node);
         self.horror_from_the_deep_logout(node);
+        self.waterfall_quest_logout(node);
+        self.tree_gnome_village_logout(node);
         self.gertrudes_cat_forget(node);
         self.vampire_slayer_logout(node);
         self.pirates_treasure_logout(node);

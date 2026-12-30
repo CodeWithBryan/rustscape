@@ -1,16 +1,52 @@
-# The goblin generals in Goblin Village (GDiplomacyCutscene.GoblinGeneralDialogue,
-# docs/lost-tribe.md): with The Lost Tribe at 43 (quest index 84) the Dorgeshuun legend and the
-# two greetings (stage 44); after Goblin Diplomacy (index 20) their boredom.
+# General Wartface (4494) and General Bentnoze (4493) in the Goblin Village's hut (GoblinGeneralDialogue, live
+# through world::goblin_diplomacy and the Goblin Diplomacy binding, docs/goblin-diplomacy.md), by Goblin
+# Diplomacy's stage (quest index 20). The opening argument is drawn at random; without goblin armour in the pack
+# the third option asks where to get it (the cutscene's branch is the live scenario's, live_quests/goblin_diplomacy.toml).
+# With The Lost Tribe at 43 (quest index 84, docs/lost-tribe.md) the Dorgeshuun legend and the two greetings
+# (stage 44); after Goblin Diplomacy their boredom.
+[[target]]
+npc = 4494
+at = [2956, 3510, 0]
+label = "wartface, not started"
+reach = ["Do you want me to pick an armour colour for you?", "What colour we try?"]
+
+[[target]]
+npc = 4493
+at = [2956, 3510, 0]
+label = "bentnoze, not started"
+reach = ["Do you want me to pick an armour colour for you?"]
+
+[[target]]
+npc = 4494
+at = [2956, 3510, 0]
+label = "wartface, stage 10"
+quests = [[20, 10]]
+reach = ["Where am I meant to get orange armour?"]
+
+[[target]]
+npc = 4494
+at = [2956, 3510, 0]
+label = "wartface, stage 20"
+quests = [[20, 20]]
+reach = ["Where am I meant to get blue armour?"]
+
+[[target]]
+npc = 4493
+at = [2956, 3510, 0]
+label = "bentnoze, stage 30"
+quests = [[20, 30]]
+reach = ["Where am I meant to get brown armour?"]
+
+[[target]]
+npc = 4494
+at = [2956, 3510, 0]
+label = "wartface, completed"
+quests = [[20, 100]]
+reach = ["Now you've solved out argument we gotta think of"]
+
 [[target]]
 npc = 4494
 at = [2958, 3511, 0]
 label = "Lost Tribe 43"
 quests = [[20, 100], [27, 100], [84, 43]]
 reach = ["Have you heard of the Dorgeshuun?", "The generals show you the goblin bow and"]
-
-[[target]]
-npc = 4494
-at = [2958, 3511, 0]
-label = "Goblin Diplomacy complete"
-quests = [[20, 100]]
-reach = ["Now you've solved out argument we gotta think of"]

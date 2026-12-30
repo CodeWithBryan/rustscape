@@ -1,0 +1,818 @@
+# Romeo & Juliet (docs/romeo-juliet.md) in the live world, every stage with real actions: Romeo by
+# Varrock's fountain (RJCutscenePlugin's RomeoDialogue) is asked about Juliet (start: 10); Juliet in her
+# house west of the square (JulietDialogue) hands over her message (20); Romeo reads it and sends the
+# player to Father Lawrence (30), whose plan in the church north-east of the square is the Cadava potion
+# (40); the Apothecary asks for the berries (50); a cadava bush south-east of Varrock is picked
+# (RomeoQuestPlugin); the Apothecary brews the potion (60); Juliet drinks it in the Juliet Cutscene
+# (JulietCutscenePlugin in a copy of region 12597: the pulses, Phillipa's acting, her father) and the
+# potion is taken (70); Romeo is told and, in the Romeo & Juliet Cutscene (a copy of region 9288), finds
+# Phillipa instead and the quest is finished: the reward screen, five quest points, the journal. The
+# walks between the places are `goto` (::tele). Long lines are as the live world wraps them
+# (docs/dialogue-line-wrap.md).
+quest = "ROMEO_JULIET"
+npc = 639
+at = [3211, 3422, 0]
+character = "romeojul"
+inventory = [[0, 995, 5]]
+holds = [[995, 5]]
+
+[[step]]
+journal = ["Romeo"]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Juliet. Juliet, where art thou Juliet?"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "No sorry. I haven't seen her."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Perhaps I could help to find her for you?"
+expect = "Perhaps I can help find her for"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh would you? That would be grea"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Hair...check.."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...and she these...great lips..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Lips...right."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh and she has these lovley shou"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Shoulders...right so she has hai"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh yes, Juliet Is very different"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What?"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Oh yeah...what you said...tell h"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes okay, I'll let her know."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes okay, I'll let her know."
+expect = "Yes, ok, I'll let her know."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh great! And tell her that I wa"
+chatbox = 241
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "next"
+expect = "You mean you want to give her a kiss!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh you're good...you are good!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I see I've picked a true profess"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok, thanks."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Juliet, upstairs in her house.
+[[step]]
+goto = [3158, 3425, 1]
+npc = 637
+
+[[step]]
+press = "talk"
+expect = "Juliet, I come from Romeo."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh how my heart soars to hear th"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, I hope it's good news...he"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "He's quite often upset...the poo"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Everything is explained in the l"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Certainly, I'll do so straight away."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Many thanks! Oh, I'm so very gra"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Juliet gives you a message."
+chatbox = 241
+
+[[step]]
+stage = 20
+
+[[step]]
+press = "end"
+
+# Romeo reads the message.
+[[step]]
+goto = [3211, 3422, 0]
+npc = 639
+
+[[step]]
+press = "talk"
+expect = "Romeo...great news...I've been i"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You hand over Juliet's message to Romeo."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, a message! A message! I've n"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Really?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No, no, not one!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, well, except for the occasio"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But they're not really 'nice' me"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well are you going to open it or not?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh yes, yes, of course!"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "'Affection?'"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ahh yes...'still hold affection"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Oh dear...that doesn't sound too good."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What? '...great affection for yo"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "'...marriage and will..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "...will kill you if he sees you again!'"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have to be honest, it's not ge"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "'Our only hope is that Father La"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Romeo folds the message away."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, that's it then...we haven'"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What about Father Lawrence?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...our love is over...the great"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "...or you could speak to Father"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, my aching, breaking, heart.."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "FATHER LAWRENCE!"
+chatbox = 64
+
+[[step]]
+stage = 30
+
+[[step]]
+press = "next"
+expect = "Father Lawrence?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh yes, Father Lawrence...he's o"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Where can I find Father Lawrence?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Lather Fawrence! Oh he's..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You know he's not my 'real' Fath"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I think I suspected that he wasn't."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well anyway...he tells these son"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How are you?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Ok, thanks."
+expect = "Ok, thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# Father Lawrence in the church.
+[[step]]
+goto = [3253, 3486, 0]
+npc = 640
+
+[[step]]
+press = "talk"
+expect = "\"...and let Saradomin light the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can't you see that I'm in the mi"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But Romeo sent me!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "But I'm busy delivering a sermon"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, well, it certainly seems li"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ok, ok...what do you want so I c"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Romeo sent me. He says you may b"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah Romeo, yes. A fine lad, but a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, very confused....Anyway, Ro"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "I agree, and I think I have an i"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Dead! Sounds a bit creepy to me."
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "The potion will only make Juliet"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Crypt! Again...very creepy! You"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Then Romeo can collect her from"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Apart from the strong overtones"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+# The Apothecary, south-west of the square.
+[[step]]
+goto = [3195, 3405, 0]
+npc = 638
+
+[[step]]
+press = "talk"
+expect = "Apothecary. Father Lawrence sent me."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I need a Cadava potion to help R"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Cadava potion. It's pretty nasty"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Wing of rat, tail of frog."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I have all that, but I need some"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You will have to find them while"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Bring them here when you have th"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, thanks."
+chatbox = 64
+
+[[step]]
+stage = 50
+
+[[step]]
+press = "end"
+
+# A cadava bush by the mine south-east of Varrock (RomeoQuestPlugin's pick-from).
+[[step]]
+goto = [3268, 3372, 0]
+
+[[step]]
+scenery = [23625, 3268, 3370, 1]
+holds = [[995, 5], [753, 1]]
+
+[[step]]
+goto = [3195, 3405, 0]
+npc = 638
+
+[[step]]
+press = "talk"
+expect = "Well done. You have the berries."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand over the berries."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Phew! Here is what you need."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The Apothecary gives you a Cadava"
+chatbox = 241
+holds = [[995, 5], [756, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 60
+
+# Juliet drinks the potion: the Juliet Cutscene.
+[[step]]
+goto = [3158, 3425, 1]
+npc = 637
+
+[[step]]
+press = "talk"
+expect = "Hi Juliet! I have an interesting"
+chatbox = 67
+
+[[step]]
+press = "next"
+expect = "Go on...."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have a Cadava potion here, sug"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Yes..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "And when you appear dead...your"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oooooh, a cold dark creepy crypt..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "...sounds just peachy!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Then...Romeo can steal into the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "...and this is the great idea fo"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "To be fair, I can't take all the"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Ok...if this is the best we can"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You pass the suspicious potion t"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Wonderful! I just hope Romeo can"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Please go to Romeo and make sure"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Before I swig this potion down,"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Oh, here's Phillipa, my cousin.."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "She's going to make it seem even"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, I'm quite the actress! Good"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Right...bottoms up!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Urk!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh no...Juliet has...died!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You might be more believable if"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Oh yeah...you might be right...o"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh no...Juliet has...died?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Perhaps a bit louder, like you'r"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Right...yes...Ok, ok, I think I'"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "OH NO...JULIET HAS...DIED?...."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What's all that screaming?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh no! My poor daughter...what h"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Poor Juliet...make preparations"
+chatbox = 242
+
+[[step]]
+press = "end"
+holds = [[995, 5]]
+
+[[step]]
+stage = 70
+
+[[step]]
+pause = 12
+
+# Romeo is told: the Romeo & Juliet Cutscene.
+[[step]]
+goto = [3211, 3422, 0]
+npc = 639
+
+[[step]]
+press = "talk"
+expect = "Romeo, it's all set. Juliet has"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Ah right, the potion! Great..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What potion would that be then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The Cadava potion...you know, th"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "But I'm scared...will you come with me?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, ok...come on! I think I saw"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "This is pretty scary..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, be quiet..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We're here. Look, Juliet is over there!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "You go over to her...and I'll go"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ohhh, ok then..."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Hey...Juliet..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Juliet....?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh dear...you seem to be dead."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Hi Romeo...I'm Phillipa!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Wow! You're a fox!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It's a shame about Juliet...but"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Who's Juliet?"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["5 Quest Points"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 5
+
+[[step]]
+close = true
+
+[[step]]
+pause = 12
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
+

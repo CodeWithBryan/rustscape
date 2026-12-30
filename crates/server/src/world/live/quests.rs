@@ -26,6 +26,8 @@ use super::{
 };
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
+use crate::world::content::ardougne::clock_tower::{self, ClockTower};
+use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
@@ -36,6 +38,9 @@ use crate::world::content::draynor::vampire_slayer::{self, VampireSlayer};
 use crate::world::content::falador::black_knights_fortress::{self, BlackKnightsFortress};
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::falador::the_knights_sword::{self, TheKnightsSword};
+use crate::world::content::goblinvillage::goblin_diplomacy::{self, GoblinDiplomacy};
+use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
+use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::restless_ghost::{self, RestlessGhost};
@@ -63,7 +68,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 26] = [
+pub const PORTED: [(&str, MakeQuest); 31] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -94,6 +99,14 @@ pub const PORTED: [(&str, MakeQuest); 26] = [
     }),
     (sheep_shearer::CLASS, || Arc::new(SheepShearer::default())),
     (witchs_potion::CLASS, || Arc::new(WitchsPotion::default())),
+    (tree_gnome_village::CLASS, || {
+        Arc::new(TreeGnomeVillage::default())
+    }),
+    (clock_tower::CLASS, || Arc::new(ClockTower::default())),
+    (monks_friend::CLASS, || Arc::new(MonksFriend::default())),
+    (waterfall_quest::CLASS, || {
+        Arc::new(WaterfallQuest::default())
+    }),
     (dorics_quest::CLASS, || Arc::new(DoricsQuest::default())),
     (vampire_slayer::CLASS, || Arc::new(VampireSlayer::default())),
     (pirates_treasure::CLASS, || {
@@ -111,6 +124,9 @@ pub const PORTED: [(&str, MakeQuest); 26] = [
         Arc::new(TheKnightsSword::default())
     }),
     (romeo_juliet::CLASS, || Arc::new(RomeoJuliet::default())),
+    (goblin_diplomacy::CLASS, || {
+        Arc::new(GoblinDiplomacy::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -851,6 +867,17 @@ impl quests::Host for QuestHost<'_> {
     /// inventory (the bank or the ground) is refused by name: the quest
     /// host holds neither the bank's item definitions nor the ground item
     /// manager.
+    /// `player.getLocation()`: the player's node location.
+    fn location(&mut self, player: Player) -> Result<[i32; 3]> {
+        let p = self.p(player)?;
+        let at = self
+            .inner
+            .state
+            .node_location(p.node())
+            .map_err(binding)?
+            .ok_or_else(|| Error::Binding("the player has no location".into()))?;
+        Ok(at.coordinates())
+    }
     fn api_get_varbit(&mut self, player: Player, id: i32) -> Result<i32> {
         let p = self.p(player)?;
         self.inner

@@ -422,6 +422,30 @@ fn interact(model: &mut Model, a: &J) -> Result<J> {
     Ok(json!((handler.run)(model, &player, &target)?))
 }
 
+/// The `openFile` action (listener-ops/openFile.java): the file of the class (content::dialogue_files) built from
+/// the arguments, opened with `DialogueLabeller.open(player, file, npc)` for a labeller, otherwise
+/// `openDialogue(player, file, npc)` (or without the NPC).
+fn open_file(model: &mut Model, a: &J) -> Result<J> {
+    use rs09_server::world::dialogue_dsl::{Arg, Dialogue, api, labeller};
+    let class = a["class"].as_str().unwrap();
+    let args: Vec<Option<String>> = a["args"]
+        .as_array()
+        .map(|l| l.iter().map(|v| v.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default();
+    let (file, is_labeller) = content::dialogue_files::file::<Model>(class, &args)
+        .unwrap_or_else(|| panic!("no native file {class}"));
+    let player = model.node.clone();
+    let npc = a["npc"].as_u64().map(|n| n as usize);
+    let dialogue = Dialogue::File(file);
+    if is_labeller {
+        labeller::open(model, &player, &dialogue, &npc.unwrap())?;
+    } else {
+        let args: Vec<Arg<Model>> = npc.map(Arg::Npc).into_iter().collect();
+        api::open_dialogue(model, &player, &dialogue, &args)?;
+    }
+    Ok(J::Null)
+}
+
 /// The handler `get(used, with, type)` finds (for ITEM, the flipped lookup
 /// next, the nodes swapped), invoked.
 fn use_with(model: &mut Model, a: &J) -> Result<J> {
@@ -589,6 +613,7 @@ pub fn evaluate(row: &J) -> J {
     native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
         "define" => Some(define(model, action)),
         "interact" => Some(interact(model, action)),
+        "openFile" => Some(open_file(model, action)),
         "use" => Some(use_with(model, action)),
         "equip" => Some(equip(model, action)),
         "dest" => Some(dest(model, action)),

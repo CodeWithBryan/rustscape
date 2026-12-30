@@ -1966,6 +1966,14 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.ds_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // The Romeo & Juliet cutscenes' dialogue pulses (super::rj_cutscene).
+            if let Some(result) = self.rj_cutscene_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
+            // Goblin Diplomacy's changing-room pulse (super::gd_cutscene).
+            if let Some(result) = self.gd_cutscene_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // Combat pulses, impact pulses and death tasks (super::combat).
             if let Some(result) = self.combat_pulse_body(pulse) {
                 return result.map_err(fail);

@@ -8,7 +8,10 @@
 //! Only these branches are ported: Goblin Diplomacy's own (its stages 0 to
 //! 30: `parseDialogue`'s random arguments, `handleStart`, `handleDefault`,
 //! `defaultOptions`, the cutscene's `setUpCutScene` and `sendGrubFoot`)
-//! refuse by name, as Goblin Diplomacy is not ported (docs/lost-tribe.md).
+//! refuse by name here: they are `world::goblin_diplomacy`'s (corpus
+//! `goblin-diplomacy`, docs/goblin-diplomacy.md), and the live world runs
+//! them through `world::live::gd_cutscene`, whose dialogue holds this one's
+//! fields for the branches ported here ([`GoblinGeneralDialogue::new`]).
 //! The class is not scanned: GoblinDiplomacy's `newInstance` defines
 //! GDiplomacyCutscene, whose `ActivityManager.register` calls its
 //! `register()`, `new GoblinGeneralDialogue().init()` ([`DEFINED_BY`]).
@@ -61,10 +64,14 @@ pub trait Host: content::Services {
 }
 
 /// This module's entry in the content registry (crates/server/build.rs).
+/// Not registered live by the registry: GDiplomacyCutscene's `register()`
+/// adds the generals' dialogue once (`world::live::gd_cutscene`, whose
+/// dialogue runs this one's branches), and a second registration of 4494
+/// would fail as `DialogueInterpreter.add` does.
 pub const PORT: content::Port = content::Port {
     class: "content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GDiplomacyCutscene$GoblinGeneralDialogue",
     topic: "goblin-general-dialogue",
-    live: true,
+    live: false,
 };
 /// The scanned class whose `newInstance` registers [`PORT`]'s class:
 /// GoblinDiplomacy's `definePlugins(new GDiplomacyCutscene(), ...)`, whose
@@ -79,7 +86,7 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
 
 fn not_ported() -> Error {
     content::refused(
-        "GoblinGeneralDialogue's Goblin Diplomacy branches (parseDialogue, handleStart, handleDefault, the cutscene): Goblin Diplomacy is not ported",
+        "GoblinGeneralDialogue's Goblin Diplomacy branches (parseDialogue, handleStart, handleDefault, the cutscene): world::goblin_diplomacy's, run by the live Goblin Diplomacy binding",
     )
 }
 
@@ -106,12 +113,41 @@ fn tribe<H: content::Host>(host: &mut H, this: &Plugin<H>, call: QuestCall) -> R
 pub struct GoblinGeneralDialogue<H: content::Host> {
     other: Mutex<Option<H::Npc>>,
 }
+impl<H: content::Host> Default for GoblinGeneralDialogue<H> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl<H: content::Host> GoblinGeneralDialogue<H> {
-    fn new() -> Self {
+    /// `new GoblinGeneralDialogue()`'s fields (the live Goblin Diplomacy
+    /// binding holds one for these branches, `world::live::gd_cutscene`).
+    pub fn new() -> Self {
         GoblinGeneralDialogue {
             other: Mutex::new(None),
         }
+    }
+    /// `other = ...`: the other general `open` found.
+    pub fn set_other(&self, other: Option<H::Npc>) -> Result<()> {
+        *self.other.lock().map_err(|_| Error::Null)? = other;
+        Ok(())
+    }
+    /// `open`'s Lost Tribe branch (The Lost Tribe at 43), after the common start.
+    pub fn open_tribe(&self, host: &mut H, this: &Plugin<H>) -> Result<bool> {
+        say(host, this, &["Have you heard of the Dorgeshuun?"])?;
+        this.set_stage(5000);
+        Ok(true)
+    }
+    /// `open`'s branch of Goblin Diplomacy complete, after the common start.
+    pub fn open_complete(&self, host: &mut H, this: &Plugin<H>) -> Result<bool> {
+        let l = [
+            "Now you've solved out argument we gotta think of",
+            "something else to do.",
+        ];
+        npc(host, this, &l)?;
+        this.set_stage(0);
+        this.set_stage(0);
+        Ok(true)
     }
     fn other(&self) -> Option<H::Npc> {
         self.other.lock().ok()?.clone()
@@ -433,23 +469,12 @@ impl<H: content::Host> PluginBody<H> for GoblinGeneralDialogue<H> {
             QuestCall::Get,
         )?;
         if tribe(host, this, QuestCall::Stage)? == 43 {
-            say(host, this, &["Have you heard of the Dorgeshuun?"])?;
-            this.set_stage(5000);
-            return Ok(true);
+            return self.open_tribe(host, this);
         }
         match quest_value(host, &p, GOBLIN_DIPLOMACY, QuestCall::Stage)? {
-            100 => {
-                let l = [
-                    "Now you've solved out argument we gotta think of",
-                    "something else to do.",
-                ];
-                npc(host, this, &l)?;
-                this.set_stage(0);
-            }
-            _ => return Err(not_ported()),
+            100 => self.open_complete(host, this),
+            _ => Err(not_ported()),
         }
-        this.set_stage(0);
-        Ok(true)
     }
     fn handle(&self, host: &mut H, this: &Plugin<H>, _: i32, button: i32) -> Result<bool> {
         if this.stage() >= 5000 {
