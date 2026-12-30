@@ -98,7 +98,12 @@ and fight, the mother's cutscene and fight, the finish, and the casket read as S
 with `goto` (the travel is not the quest's). A `pause` follows each cutscene's start, so the attack finds the fight's
 NPC, not the cutscene's. The mother is hurt only in her orange form (melee), drawn one time in six every 30 ticks,
 so her attack waits up to ten minutes (`within = 600`); the runner gained that, and a pick's `message` for the
-wall's "Yes", which closes the chatbox.
+wall's "Yes", which closes the chatbox. Her first draw can come before the attack step begins (the 15-tick pause
+and her first world tick divisible by 30), so the step names all six forms (`forms`) and attacks her in whichever
+she has: waiting for her spawn form (1351) alone timed out the step's 30 s view wait whenever she had left it (reproduced
+alone; roughly one run in three). About 2% of runs still draw too few orange forms in the ten minutes, with half of
+the swings missing (a miss's maximum hit is 0, so the original's `estimatedHit = maximumHit` stays 0); that is the
+original's own draw.
 
 Map facts the scenario and the explorer targets depend on (read from the pinned cache):
 
