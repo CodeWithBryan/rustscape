@@ -84,6 +84,7 @@ pub mod global_handlers;
 pub mod global_items;
 pub mod global_items2;
 pub mod gnome_restaurant;
+pub mod goblin_diplomacy;
 pub mod grand_exchange;
 pub mod ground_action;
 pub mod ground_item;

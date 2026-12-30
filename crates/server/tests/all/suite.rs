@@ -277,6 +277,9 @@ pub mod global_items2;
 #[path = "../gnome_restaurant.rs"]
 pub mod gnome_restaurant;
 
+#[path = "../goblin_diplomacy.rs"]
+pub mod goblin_diplomacy;
+
 #[path = "../grand_exchange.rs"]
 pub mod grand_exchange;
 

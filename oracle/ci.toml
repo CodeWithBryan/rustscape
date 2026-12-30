@@ -1410,6 +1410,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original GDiplomacyCutscene with GoblinGeneralDialogue, GoblinDiplomacyPlugin with GoblinMailPlugin and GrubFoot: Goblin Diplomacy (goblin-diplomacy)"
+xtask = ["goblin-diplomacy-oracle", "--check"]
+inputs = [
+  "oracle/goblin-diplomacy/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/goblin-diplomacy/**",
+]
+
+[[check]]
 name = "Reproduce original BogrogPlugin and BogrogPouchSwapper: Bogrog's pouch swap (bogrog)"
 xtask = ["bogrog-oracle", "--check"]
 inputs = [
