@@ -1,0 +1,61 @@
+# Brother Omad in the monastery (BrotherOmadDialogue, docs/brother-omad-dialogue.md): the stolen blanket and the
+# quest started (stage 0), the blanket asked for (10) and handed over, the party and Brother Cedric (20), the
+# waiting lines (30, 40, 41) and the law runes before the party (50). The party itself is the live scenario
+# monks_friend's.
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 0"
+reach = ["They hide in a secret cave in the forest."]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 10"
+reach = ["I need some sleep!"]
+quests = [[89, 10]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 10 blanket"
+inventory = [[0, 90, 1]]
+reach = ["*yawn*..I'm off to bed! Farewell brave traveller!"]
+gains = [[90, -1]]
+quests = [[89, 10]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 20"
+reach = ["Ok, I'll go and find him.", "Take care traveller.", "Okay traveller, take care.", "Of course, but we need the wine first."]
+quests = [[89, 20]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 30"
+reach = ["Well, keep looking, we need that wine!"]
+quests = [[89, 30]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 40"
+reach = ["Well, try your best to get him back here!"]
+quests = [[89, 40]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 41"
+reach = ["Hmmm! Maybe you could help?"]
+quests = [[89, 41]]
+
+[[target]]
+npc = 279
+at = [2604, 3207, 0]
+label = "stage 50"
+reach = ["Thanks Brother Omad!"]
+quests = [[89, 50]]

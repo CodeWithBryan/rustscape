@@ -33,6 +33,7 @@ pub mod burthorpe;
 pub mod canifis;
 pub mod catherby;
 pub mod desert;
+pub mod dialogue_files;
 pub mod digsite;
 pub mod dorgeshuun;
 pub mod draynor;

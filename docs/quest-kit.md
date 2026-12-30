@@ -402,6 +402,39 @@ fights are a live-only binding (`world/live/horror_from_the_deep.rs`, no corpus)
 `live_quests/horror_from_the_deep.toml` walks the quest. The runner gained a pick's `message` and an attack's
 `within`.
 
+## 18. Waterfall Quest
+
+Four dialogue ports (Almera, Hadley and Golrie as listener ports; HudonDialogueFile, which only the live-only
+WaterfallListeners opens, through the listener kit's new `openFile` action and `content::dialogue_files`) with
+`WaterfallQuest` in the quests corpus: docs/waterfall-quest.md. `quests::Host` gained `location` (an entity's
+`getLocation`, recorded as "location"; the journal reads the player's tile). The dialogue corpora build over the
+overlay and `oracle/kandarin-quests-kit`. The listeners, the book's read and Golrie's scripts are a live-only binding
+(`world/live/waterfall_quest.rs`, no corpus); `live_quests/waterfall_quest.toml` and `waterfall_quest_cave.toml`
+walk the quest.
+
+## 19. Monk's Friend
+
+Three listener ports (Brother Omad, Brother Cedric, a monastery monk), each opening its DialogueFile with `NPC(id)`,
+with `MonksFriend` in the quests corpus: docs/monks-friend.md. The Kandarin quest kit gained a RegionManager stand-in
+(the content kit's `getObject` plus `getNpc`, recorded and answered null). Omad's party is the module's Host: the
+corpus records the region reads and the pulse's submission; the live world runs the party
+(`world/live/monks_friend.rs`); `live_quests/monks_friend.toml` walks the quest.
+
+## 20. Clock Tower
+
+Brother Kojo's DialoguePlugin and the file it opens (a dialogue port over the listener kit's `register` and `openId`,
+modelled on Rasolo's) with `ClockTower` in the quests corpus: docs/clock-tower.md. ClockTowerListener is a live-only
+binding (`world/live/clock_tower.rs`, no corpus, its cogs' ground-item "take" listeners included);
+`live_quests/clock_tower.toml` walks the quest.
+
+## 21. Tree Gnome Village
+
+The eleven DialogueFiles in one corpus over the listener kit's `openFile` (`tree-gnome-village-dialogues`, with the
+Kandarin kit's `teleport` and `NPC.attack` stand-ins) with `TreeGnomeVillage` in the quests corpus:
+docs/tree-gnome-village.md and docs/tree-gnome-village-dialogues.md. TreeGnomeVillageListeners and
+KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, no corpus);
+`live_quests/tree_gnome_village.toml` walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -422,7 +455,7 @@ fights are a live-only binding (`world/live/horror_from_the_deep.rs`, no corpus)
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
   docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
-  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; The Fremennik Trials'
+  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
@@ -432,7 +465,7 @@ fights are a live-only binding (`world/live/horror_from_the_deep.rs`, no corpus)
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,vampire_slayer,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

@@ -785,8 +785,8 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// varp 465, DesertTreasure's nine varbits: the cave entrance, the ring, the
 /// four obelisks, the troll family, the quest's and the mirrors';
 /// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766;
-/// GoblinDiplomacy's varp 62).
-const QUEST_TAB_NATIVE: usize = 75;
+/// GoblinDiplomacy's varp 62; WaterfallQuest's varp 65).
+const QUEST_TAB_NATIVE: usize = 76;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
