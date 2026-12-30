@@ -84,8 +84,12 @@ tries each one on in a cutscene. The quest can be started and finished live (`li
 
 - `RS09_LIVE_SCENARIOS=goblin_diplomacy` (`crates/server/tests/live_quests/goblin_diplomacy.toml`): the whole
   quest with real actions: the generals' argument (each of its first three lines checked as one of the four
-  arguments' lines: the draw is random), the start, three crates searched, the dyes mixed and the mail dyed
-  orange and blue, the three cutscenes with the changing room's pulse, the reward screen, five quest points and
-  the journal.
+  arguments' lines: the draw is random), the start, crate 16560 searched three times 500 ticks apart (from
+  outside the hut at 2951,3509: the hut's door is shut and crate 16559 answers "I can't reach that." from the
+  generals' side), the dyes mixed and the mail dyed orange and blue, the three cutscenes with the changing room's
+  pulse (their repeated lines waited for with `fresh`), the reward screen, five quest points and the journal.
+  Passes, with `lost_tribe`, in about 15 minutes (the two 500-tick waits).
+- The explorer (`RS09_EXPLORE=goblin-general-dialogue`): `crates/headless/explore/goblin-general-dialogue.toml`
+  walks the generals before the quest, at 10, 20, 30 and 100 and at The Lost Tribe's 43: every path ok.
 - The explorer (`RS09_EXPLORE=grubfoot-dialogue`): `crates/headless/explore/grubfoot-dialogue.toml` walks Grubfoot
   before the quest and at 20, 30 and 100.
