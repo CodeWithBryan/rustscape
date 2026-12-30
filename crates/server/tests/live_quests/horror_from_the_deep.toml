@@ -532,7 +532,10 @@ press = "end"
 pause = 15
 
 [[step]]
+# The mother changes colour every thirtieth world tick from her spawn on: by now she may be any of her six
+# forms (`forms`).
 attack = 1351
+forms = [1351, 1352, 1353, 1354, 1355, 1356]
 within = 600
 
 [[step]]
