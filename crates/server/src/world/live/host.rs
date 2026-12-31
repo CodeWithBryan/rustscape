@@ -2364,6 +2364,8 @@ impl driver::Host<P> for Live {
         self.ernest_the_chicken_tick().map_err(fail)?;
         // Wizard Mizgog's finishing pulse (super::imp_catcher).
         self.imp_catcher_tick().map_err(fail)?;
+        // Traiborn's closet pulse (super::demon_slayer).
+        self.demon_slayer_tick().map_err(fail)?;
         // Draynor Manor's pulses (super::draynor_manor).
         self.draynor_manor_tick().map_err(fail)?;
         // Black Knights' Fortress's pulses (super::black_knights_fortress).

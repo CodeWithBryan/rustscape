@@ -15,7 +15,6 @@ use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
 use rs09_server::world::content::draynor::ernest_the_chicken::ErnestTheChicken;
 use rs09_server::world::content::draynor::vampire_slayer::VampireSlayer;
-use rs09_server::world::content::wiztower::imp_catcher::ImpCatcher;
 use rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFortress;
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
 use rs09_server::world::content::falador::the_knights_sword::TheKnightsSword;
@@ -34,10 +33,12 @@ use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
+use rs09_server::world::content::varrock::demon_slayer::DemonSlayer;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
 use rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav;
+use rs09_server::world::content::wiztower::imp_catcher::ImpCatcher;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -51,11 +52,12 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 4] = [
+const CORPUS: [&str; 5] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),
     include_str!("../../../fixtures/quests/oracle-4.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-5.jsonl"),
 ];
 
 fn corpus_lines() -> impl Iterator<Item = &'static str> {
@@ -647,6 +649,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "imp" {
         return Arc::new(ImpCatcher::default());
     }
+    if spec["kind"] == "demon" {
+        return Arc::new(DemonSlayer::default());
+    }
     if spec["kind"] == "vampire" {
         return Arc::new(VampireSlayer::default());
     }
@@ -949,7 +954,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 81362);
+    assert_eq!(provenance["caseCount"], 84996);
 }
 
 #[test]

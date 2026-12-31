@@ -1,0 +1,22 @@
+# Wizard Traiborn (TraibornDialogue, 881, docs/demon-slayer.md) in the Wizards' Tower, first floor. The dialogue reads
+# Demon Slayer's stage (quest index 16): the thingummywut and the wizard (0), the key and the bones (20; no bones held
+# here), and the greeting that leads nowhere at the other stages.
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, not started"
+reach = ["Ello young thingummywut.", "A thingummywut? Where? Where?", "Oh ok, have a good time, and watch out for sheep!", "Cheerio then. It was nice chatting to you.", "How dare you? Of course I'm a wizard. Now don't be"]
+
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, stage 20"
+quests = [[16, 20]]
+reach = ["Ello young thingummywut.", "Sir Prysin? Who's that? What would I want his key", "Ah well, sorry I couldn't be any more help.", "Ooh that would be very good of you."]
+
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, stage 30"
+quests = [[16, 30]]
+reach = ["Ello young thingummywut."]

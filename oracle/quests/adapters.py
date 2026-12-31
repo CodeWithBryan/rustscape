@@ -128,6 +128,8 @@ public class Container {
         oracle.Support.emit("inventory_add_item", item.getId(), item.getAmount());
         return oracle.Support.room();
     }
+    // freeSlots() (DemonSlayer's CaptainRovinDialogue; never reached here).
+    public int freeSlots() { throw new IllegalStateException("Container.freeSlots is not modelled"); }
 }
 '''
 
@@ -822,3 +824,49 @@ public class FamiliarManager {
     }
 }
 '''
+
+# DemonSlayer's nested CaptainRovinDialogue (defined by its newInstance, recorded by definePlugins; never opened here)
+# compiles over a compile-only DialoguePlugin, DialogueInterpreter and FacialExpression.
+ADAPTERS['core/game/dialogue/DialoguePlugin.java'] = '''package core.game.dialogue;
+import core.game.node.entity.npc.NPC;
+import core.game.node.entity.player.Player;
+// Compile-only: the members DemonSlayer's CaptainRovinDialogue names (never opened here).
+public abstract class DialoguePlugin implements core.plugin.Plugin<Player> {
+    protected Player player;
+    protected DialogueInterpreter interpreter;
+    protected NPC npc;
+    protected int stage;
+    public DialoguePlugin() { }
+    public DialoguePlugin(Player player) { this.player = player; }
+    public DialoguePlugin newInstance(Player player) { throw new IllegalStateException("DialoguePlugin is not modelled"); }
+    public Object fireEvent(String identifier, Object... args) { throw new IllegalStateException("DialoguePlugin is not modelled"); }
+    public abstract boolean open(Object... args);
+    public abstract boolean handle(int interfaceId, int buttonId);
+    public abstract int[] getIds();
+    public void end() { throw new IllegalStateException("DialoguePlugin is not modelled"); }
+    public core.game.component.Component npc(String... messages) { throw new IllegalStateException("DialoguePlugin is not modelled"); }
+    public core.game.component.Component player(String... messages) { throw new IllegalStateException("DialoguePlugin is not modelled"); }
+}
+'''
+ADAPTERS['core/game/dialogue/DialogueInterpreter.java'] = '''package core.game.dialogue;
+// Compile-only (CaptainRovinDialogue's calls; never reached here).
+public class DialogueInterpreter {
+    public core.game.component.Component sendDialogues(core.game.node.entity.Entity entity, FacialExpression expression, String... messages) { throw new IllegalStateException("DialogueInterpreter is not modelled"); }
+    public core.game.component.Component sendOptions(Object title, String... options) { throw new IllegalStateException("DialogueInterpreter is not modelled"); }
+    public core.game.component.Component sendItemMessage(int id, String... messages) { throw new IllegalStateException("DialogueInterpreter is not modelled"); }
+}
+'''
+ADAPTERS['core/game/dialogue/FacialExpression.java'] = '''package core.game.dialogue;
+// Compile-only (the one constant CaptainRovinDialogue names).
+public enum FacialExpression { HALF_GUILTY }
+'''
+# The plugins DemonSlayer.newInstance defines besides its nested dialogue (recorded by definePlugins; never run here).
+for _name in ['DemonSlayerPlugin', 'DSlayerDrainPlugin', 'DemonSlayerCutscene', 'WallyCutscenePlugin', 'GypsyArisDialogue',
+              'SirPyrsinDialogue', 'TraibornDialogue']:
+    ADAPTERS[f'content/region/misthalin/varrock/quest/demonslayer/{_name}.java'] = (
+        f'package content.region.misthalin.varrock.quest.demonslayer;\n'
+        f'// Defined by DemonSlayer.newInstance (recorded by definePlugins); never run here.\n'
+        f'public class {_name} implements core.plugin.Plugin<Object> {{\n'
+        f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'}}\n')

@@ -35,6 +35,7 @@ import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
 import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import content.region.misthalin.wiztower.quest.ImpCatcher;
+import content.region.misthalin.varrock.quest.demonslayer.DemonSlayer;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -215,6 +216,7 @@ public class Support {
         if ("digsite".equals(kind)) return new TheDigSite();
         if ("tribe".equals(kind)) return new LostTribe();
         if ("imp".equals(kind)) return new ImpCatcher();
+        if ("demon".equals(kind)) return new DemonSlayer();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

@@ -47,7 +47,7 @@ recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInve
 ClassScanner's QUEST branch are inserted as original text. The corpus
 (fixtures/quests) has 79,924 cases: 986 designed and 78,938 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
-consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
+consecutive shards (`oracle-1.jsonl` to `oracle-5.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and

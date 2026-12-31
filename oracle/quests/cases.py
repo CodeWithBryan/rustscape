@@ -1331,9 +1331,45 @@ def imp_cases():
     yield case([imp(), PT], [op('has_requirements', quest=IC), op('is_started', quest=IC)], [player(stages=[(I, 10)])]), None
 
 
+def demon(when='before'):
+    return dict(kind='demon', quest='DEMON_SLAYER', when=when)
+
+
+def demon_cases():
+    # DemonSlayer (the unchanged class): newInstance defines its seven plugins (compile-only stand-ins) and its nested
+    # CaptainRovinDialogue (compiled, never opened), recorded by definePlugins; the journal by getStage(player) (0:
+    # three PacketDispatch strings; 10; 20: all three keys in the inventory, or each key through Player.hasItem (the
+    # inventory, the bank, the equipment) with Traiborn's bones attribute; 30; 100; any other only the base body); the
+    # finish (the reward lines, Silverlight's model, the four attributes removed, the tab synchronised).
+    D = 16
+    DS = 'DEMON_SLAYER'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=DS, stage=stage)
+    keys = [2401, 2400, 2399]
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (5, None), (-1, None), (40, None)]:
+        yield case([demon(), PT], [j(stage)], [player(stages=[(D, stage)])]), sweep
+    yield case([demon(), PT], [j(20)], [player(stages=[(D, 20)], inventory={k: 1 for k in keys})]), 0
+    for kw, sweep in [(dict(inventory={2401: 1}), 0), (dict(bank={2400: 1}), 0), (dict(equipment={2399: 1}), 0),
+                      (dict(inventory={2401: 1, 2400: 1}), None), (dict(inventory={2401: 1, 2400: 1}, bank={2399: 1}), 0),
+                      (dict(attributes={'demon-slayer:traiborn': True}), 0),
+                      (dict(attributes={'demon-slayer:traiborn': False}), None),
+                      (dict(inventory={2401: 1, 2400: 1, 2399: 1}, attributes={'demon-slayer:traiborn': True}), None)]:
+        yield case([demon(), PT], [j(20)], [player(stages=[(D, 20)], **kw)]), sweep
+    yield case([demon(), PT], [j(0)], [player(stages=[(D, 30)])]), None
+    attrs = {'demon-slayer:traiborn': True, 'demon-slayer:incantation': 'Aber... Gabindo... Purchai... Carlem... Camerinthum'}
+    yield case([demon(), PT], [op('finish', quest=DS), op('close_reward'), j(100)],
+               [player(stages=[(D, 30)], points=4, attributes=attrs)]), 0
+    yield case([demon(), PT], [op('finish', quest=DS), op('finish', quest=DS)], [player(stages=[(D, 30)])]), None
+    yield case([demon(), PT], [op('start', quest=DS), j(10), op('set_stage', quest=DS, stage=20), j(20),
+                               op('get_config', quest=DS, stage=10), op('get_config', quest=DS, stage=100),
+                               op('to_string', quest=DS)]), 0
+    yield case([demon(when='scan'), PT], [op('get_quest', quest=DS), j(10)]), 0
+    yield case([demon(), PT], [op('has_requirements', quest=DS), op('is_started', quest=DS)], [player(stages=[(D, 10)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
-                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases, imp_cases]:
+                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases, imp_cases, demon_cases]:
         yield from group()

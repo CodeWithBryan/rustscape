@@ -575,6 +575,12 @@ impl Model {
     pub fn last_item(&self) -> Option<usize> {
         self.items.len().checked_sub(1)
     }
+    /// `npc.transform(id)` (a content kit overlay's NPC): the id `getId`
+    /// answers from then on.
+    #[allow(dead_code)] // only the content tests call it
+    pub fn set_npc_id(&mut self, npc: usize, id: i32) {
+        self.npcs[npc].id = id;
+    }
     /// How many NPCs the case has (its `npcs` and those built since):
     /// Harness.java's `npcs.size()`, for the content kit's `openArgs`.
     #[allow(dead_code)] // only the content tests call it

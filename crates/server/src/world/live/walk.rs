@@ -1153,6 +1153,19 @@ impl player_walk::Services for WalkHost<'_> {
                         .map(|[x, y, z]| Location::new(x, y, z)),
                     );
                 }
+                // DemonSlayerPlugin.getDestination: the castle drain's tile
+                // (content::varrock::demon_slayer_plugin), null otherwise.
+                super::scenery::SceneryPlugin::Content(
+                    crate::world::content::varrock::demon_slayer_plugin::CLASS,
+                ) => {
+                    let id = object.read().id;
+                    return Ok(
+                        crate::world::content::varrock::demon_slayer_plugin::scenery_destination(
+                            id,
+                        )
+                        .map(|[x, y, z]| Location::new(x, y, z)),
+                    );
+                }
                 super::scenery::SceneryPlugin::Content(_) => return Ok(None),
                 super::scenery::SceneryPlugin::CowMilking => return Ok(None),
                 // PCObjectHandler has no getDestination override.
@@ -1657,6 +1670,23 @@ impl player_walk::Services for WalkHost<'_> {
                 crate::world::content::falador::falador_node_plugin::npc_destination(row.id)
                     .map(|[x, y, z]| Location::new(x, y, z)),
             );
+        }
+        // DemonSlayerPlugin.getDestination of an NPC: two tiles east of it
+        // (content::varrock::demon_slayer_plugin).
+        if let (crate::world::movement::DestinationService::Option(id), Some(target)) =
+            (&service, target)
+            && self.npcs.rows.contains_key(&target)
+            && let Ok(handler) = self.walk.ground.options.handler(*id)
+            && super::host::Live::content_npc_handler_class(&handler)
+                == Some(crate::world::content::varrock::demon_slayer_plugin::CLASS)
+        {
+            let at = state
+                .node_location(target)?
+                .ok_or(player_walk::Error::Null)?
+                .coordinates();
+            let [x, y, z] =
+                crate::world::content::varrock::demon_slayer_plugin::npc_destination(at);
+            return Ok(Some(Location::new(x, y, z)));
         }
         // An NPC option handler's getDestination: OptionHandler's null.
         // FamiliarNPCOptionPlugin (super::familiars) and the ported content

@@ -242,6 +242,7 @@ impl super::host::Live {
         self.restless_ghost_logout(node);
         self.ernest_the_chicken_logout(node);
         self.imp_catcher_logout(node);
+        self.demon_slayer_logout(node);
         self.draynor_manor_logout(node);
         self.black_knights_fortress_logout(node);
         // DigSpadeHandler's pending dig pulses of the player (Pulse(1,

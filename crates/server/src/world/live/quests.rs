@@ -55,6 +55,7 @@ use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
+use crate::world::content::varrock::demon_slayer::{self, DemonSlayer};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
@@ -70,7 +71,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 33] = [
+pub const PORTED: [(&str, MakeQuest); 34] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -134,6 +135,7 @@ pub const PORTED: [(&str, MakeQuest); 33] = [
         Arc::new(GoblinDiplomacy::default())
     }),
     (imp_catcher::CLASS, || Arc::new(ImpCatcher::default())),
+    (demon_slayer::CLASS, || Arc::new(DemonSlayer::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -1064,10 +1066,11 @@ impl super::host::Live {
         let pending = std::mem::take(&mut self.inner.quest_scenery);
         for ([x, y, z], id, ticks) in pending {
             let walk = &mut self.walk;
-            let object = walk
-                .scene
-                .context(&mut walk.maps)
-                .object(crate::world::doors::Location::new(x, y, z), -1, -1);
+            let object = walk.scene.context(&mut walk.maps).object(
+                crate::world::doors::Location::new(x, y, z),
+                -1,
+                -1,
+            );
             let done = match object {
                 Ok(Some(object)) => crate::world::content::listener::ListenerHost::replace_scenery(
                     self, &object, id, ticks, None,

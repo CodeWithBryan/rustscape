@@ -88,6 +88,8 @@ pub struct ContentWorld {
     pub ernest: super::ernest_the_chicken::ErnestWorld,
     /// Imp Catcher's pulses (super::imp_catcher).
     pub imp_catcher: super::imp_catcher::ImpWorld,
+    /// Demon Slayer's closets and pulses (super::demon_slayer).
+    pub demon_slayer: super::demon_slayer::DemonSlayerWorld,
     /// Draynor Manor's handlers, pulses and lever extensions (super::draynor_manor).
     pub manor: super::draynor_manor::ManorWorld,
     /// Black Knights' Fortress's pulses (super::black_knights_fortress).
@@ -129,6 +131,7 @@ impl ContentWorld {
             restless_ghost: Default::default(),
             ernest: Default::default(),
             imp_catcher: Default::default(),
+            demon_slayer: Default::default(),
             manor: Default::default(),
             fortress: Default::default(),
             dig_site_tables: None,

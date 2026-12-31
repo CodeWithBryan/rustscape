@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original Demon Slayer: SirPyrsinDialogue, DemonSlayerPlugin and DSlayerDrainPlugin (sir-prysin-dialogue)"
+xtask = ["sir-prysin-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
