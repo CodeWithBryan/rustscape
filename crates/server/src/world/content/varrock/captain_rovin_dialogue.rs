@@ -141,7 +141,11 @@ fn default_dialogue<H: content::Host>(
                 to(10);
             }
             2 => {
-                half_player(host, this, &["What about the King? Surely you'd let him up here."])?;
+                half_player(
+                    host,
+                    this,
+                    &["What about the King? Surely you'd let him up here."],
+                )?;
                 to(20);
             }
             3 => {
@@ -151,12 +155,20 @@ fn default_dialogue<H: content::Host>(
             _ => {}
         },
         30 => {
-            half_npc(host, this, &["Ok, I'm listening. Tell me what's so important."])?;
+            half_npc(
+                host,
+                this,
+                &["Ok, I'm listening. Tell me what's so important."],
+            )?;
             to(31);
         }
         31 => {
             if quest(host, p, QuestCall::Stage)? == 20 {
-                say(host, this, &["There's a demon who wants to invade the city."])?;
+                say(
+                    host,
+                    this,
+                    &["There's a demon who wants to invade the city."],
+                )?;
                 to(600);
                 return Ok(());
             }
@@ -177,12 +189,20 @@ fn default_dialogue<H: content::Host>(
             to(21);
         }
         10 => {
-            half_npc(host, this, &["No, you're not! I know all the palace guards."])?;
+            half_npc(
+                host,
+                this,
+                &["No, you're not! I know all the palace guards."],
+            )?;
             to(11);
         }
         600 => {
             if holds(host, p, Container::Inventory)? || holds(host, p, Container::Bank)? {
-                npc(host, this, &["Yes, you said before, haven't you killed it yet?"])?;
+                npc(
+                    host,
+                    this,
+                    &["Yes, you said before, haven't you killed it yet?"],
+                )?;
                 to(620);
                 return Ok(());
             }
@@ -205,11 +225,19 @@ fn default_dialogue<H: content::Host>(
             to(603);
         }
         603 => {
-            say(host, this, &["It's not them who are going to fight the demon, it's me."])?;
+            say(
+                host,
+                this,
+                &["It's not them who are going to fight the demon, it's me."],
+            )?;
             to(604);
         }
         604 => {
-            npc(host, this, &["What, all by yourself? How are you going to do that?"])?;
+            npc(
+                host,
+                this,
+                &["What, all by yourself? How are you going to do that?"],
+            )?;
             to(605);
         }
         605 => {
@@ -304,7 +332,11 @@ fn default_dialogue<H: content::Host>(
         }
         616 => {
             if content::Services::container_free_slots(host, p, Container::Inventory)? == 0 {
-                npc(host, this, &["Talk to me again when you have free inventory space."])?;
+                npc(
+                    host,
+                    this,
+                    &["Talk to me again when you have free inventory space."],
+                )?;
                 to(617);
                 return Ok(());
             }
@@ -326,7 +358,11 @@ fn default_dialogue<H: content::Host>(
             to(621);
         }
         621 => {
-            npc(host, this, &["I already gave you my key. Check your pockets."])?;
+            npc(
+                host,
+                this,
+                &["I already gave you my key. Check your pockets."],
+            )?;
             to(622);
         }
         _ => {}

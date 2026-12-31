@@ -509,7 +509,13 @@ impl Host for World {
     }
     fn path_walk(&mut self, e: &Node, location: Loc) -> Result<()> {
         let l = self.label(*e);
-        self.emit(json!(["pathFind", l, location[0], location[1], location[2]]));
+        self.emit(json!([
+            "pathFind",
+            l,
+            location[0],
+            location[1],
+            location[2]
+        ]));
         self.emit(json!(["pathWalk", l]));
         Ok(())
     }

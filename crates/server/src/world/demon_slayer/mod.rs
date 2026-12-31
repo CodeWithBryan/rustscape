@@ -221,8 +221,12 @@ impl PulseKind {
             Self::Summoning => {
                 "content.region.misthalin.varrock.quest.demonslayer.DemonSlayerCutscene$DenathDialogue$1"
             }
-            Self::WallySwing => "content.region.misthalin.varrock.quest.demonslayer.GypsyArisDialogue$1",
-            Self::WallyFight => "content.region.misthalin.varrock.quest.demonslayer.GypsyArisDialogue$2",
+            Self::WallySwing => {
+                "content.region.misthalin.varrock.quest.demonslayer.GypsyArisDialogue$1"
+            }
+            Self::WallyFight => {
+                "content.region.misthalin.varrock.quest.demonslayer.GypsyArisDialogue$2"
+            }
             Self::Banish => {
                 "content.region.misthalin.varrock.quest.demonslayer.DemonSlayerCutscene$DelrithDialoguePlugin$1"
             }
@@ -424,8 +428,7 @@ pub trait Host {
     fn send_options(&mut self, d: &Self::Dialogue, title: &str, options: &[&str]) -> Result<()>;
     /// `interpreter.sendDialogue(messages)`.
     fn send_dialogue(&mut self, d: &Self::Dialogue, lines: &[&str]) -> Result<()>;
-    fn send_plain_message(&mut self, d: &Self::Dialogue, hide: bool, lines: &[&str])
-    -> Result<()>;
+    fn send_plain_message(&mut self, d: &Self::Dialogue, hide: bool, lines: &[&str]) -> Result<()>;
     /// `DialoguePlugin.close()`.
     fn close(&mut self, d: &Self::Dialogue) -> Result<()>;
     /// `interpreter.close()` (DialoguePlugin.end's body).
@@ -494,17 +497,20 @@ pub fn wally_open<H: Host + ?Sized>(h: &mut H, c: &H::Cutscene) -> Result<()> {
     let player = h.cutscene_player(c)?.ok_or(Error::Null)?;
     h.lock(&player)?;
     let [x, y, _] = h.location(&player)?;
-    h.camera(&player, View::new(Camera::Position, x + 2, y + 3, 305, 1, 35))?;
+    h.camera(
+        &player,
+        View::new(Camera::Position, x + 2, y + 3, 305, 1, 35),
+    )?;
     let [x, y, _] = h.location(&player)?;
-    h.camera(&player, View::new(Camera::Rotation, x + 10, y + 12, 305, 1, 35))?;
+    h.camera(
+        &player,
+        View::new(Camera::Rotation, x + 10, y + 12, 305, 1, 35),
+    )?;
     open_gypsy(h, &player, c)
 }
 fn open_gypsy<H: Host + ?Sized>(h: &mut H, player: &H::Node, c: &H::Cutscene) -> Result<()> {
     let gypsy = h.find_npc(GYPSY_ARIS)?;
-    let args = [
-        gypsy.map_or(Arg::Null, Arg::Npc),
-        Arg::Cutscene(c.clone()),
-    ];
+    let args = [gypsy.map_or(Arg::Null, Arg::Npc), Arg::Cutscene(c.clone())];
     h.interpreter_open(player, GYPSY_ARIS, &args)?;
     Ok(())
 }
@@ -568,7 +574,11 @@ pub fn start<H: Host + ?Sized>(
 /// cutscene.
 pub fn open<H: Host + ?Sized>(h: &mut H, c: &H::Cutscene) -> Result<()> {
     let player = h.cutscene_player(c)?.ok_or(Error::Null)?;
-    h.set_attribute(&player, "cutscene:original-loc", Value::Loc([3221, 3373, 0]))?;
+    h.set_attribute(
+        &player,
+        "cutscene:original-loc",
+        Value::Loc([3221, 3373, 0]),
+    )?;
     h.set_attribute(&player, "real-end", Value::Loc([3221, 3373, 0]))?;
     for n in h.npcs(c)? {
         h.animate(&n, WIZARD_ANIM)?;
@@ -576,11 +586,18 @@ pub fn open<H: Host + ?Sized>(h: &mut H, c: &H::Cutscene) -> Result<()> {
     let [x, y, _] = h.location(&player)?;
     h.camera(&player, View::new(Camera::Position, x, y, 450, 1, 100))?;
     let [x, y, _] = h.location(&player)?;
-    h.camera(&player, View::new(Camera::Rotation, x - 15, y - 55, 450, 1, 100))?;
+    h.camera(
+        &player,
+        View::new(Camera::Rotation, x - 15, y - 55, 450, 1, 100),
+    )?;
     h.lock(&player)?;
     let npcs = h.npcs(c)?;
     let fourth = npcs.get(3).ok_or(Error::Index)?.clone();
-    h.interpreter_open(&player, DENATH, &[Arg::Npc(fourth), Arg::Cutscene(c.clone())])?;
+    h.interpreter_open(
+        &player,
+        DENATH,
+        &[Arg::Npc(fourth), Arg::Cutscene(c.clone())],
+    )?;
     Ok(())
 }
 /// `end()`: `super.end()`, then the player unlocked.
@@ -978,7 +995,10 @@ pub fn delrith_handle<H: Host + ?Sized>(h: &mut H, d: &H::Dialogue, button: i32)
             h.re_transform(&delrith)?;
             h.animate(&delrith, 4620)?;
             h.unlock(&delrith)?;
-            h.send_dialogue(d, &["The vortex collapses. That was the wrong incantation."])?;
+            h.send_dialogue(
+                d,
+                &["The vortex collapses. That was the wrong incantation."],
+            )?;
             ctx.to(h, 3)?;
         }
         3 => ctx.end(h)?,
@@ -1053,9 +1073,15 @@ fn summoning<H: Host + ?Sized>(h: &mut H, p: &mut Pulse<H>) -> Result<bool> {
     let base = h.base(&c)?.ok_or(Error::Null)?;
     h.set_location(&player, transform(base, 26, 48, 0))?;
     let [x, y, _] = h.location(&player)?;
-    h.camera(&player, View::new(Camera::Position, x - 1, y - 3, 390, 1, 100))?;
+    h.camera(
+        &player,
+        View::new(Camera::Position, x - 1, y - 3, 390, 1, 100),
+    )?;
     let [x, y, _] = h.location(&player)?;
-    h.camera(&player, View::new(Camera::Rotation, x + 30, y - 55, 390, 1, 100))?;
+    h.camera(
+        &player,
+        View::new(Camera::Rotation, x + 30, y - 55, 390, 1, 100),
+    )?;
     h.set_varp(&player, VARP, SUMMONED, true)?;
     let table = h.stone_table(&c)?.ok_or(Error::Null)?;
     h.scenery_replace(&table, BROKEN_TABLE)?;
