@@ -12,7 +12,7 @@ npc = 706
 at = [3104, 3161, 2]
 label = "Mizgog, stage 10"
 quests = [[21, 10]]
-reach = ["So how are you doing finding my beads?", "I've not found any yet.", "Well get on with it. I've lost a white bead, a read bead, a"]
+reach = ["So how are you doing finding my beads?", "I've not found any yet.", "Well get on with it."]
 
 [[target]]
 npc = 706
