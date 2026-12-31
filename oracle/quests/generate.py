@@ -25,7 +25,7 @@ SERVER = ROOT / 'reference/server/Server/src/main'
 FIXTURES = ROOT / 'fixtures/quests'
 # The corpus is written in SHARDS files of consecutive rows (oracle-1.jsonl ...), each under GitHub's 100 MB file
 # limit; their concatenation, in order, is the corpus (fixtureSha256 hashes it). tests/quests.rs includes each.
-SHARDS = 4
+SHARDS = 6
 
 
 def load(name, path):
@@ -80,6 +80,11 @@ UNCHANGED = [
     'content/region/misthalin/varrock/quest/romeo/RomeoJuliet.java',
     'content/region/misthalin/varrock/quest/shieldofarrav/ShieldofArrav.java',
     'content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GoblinDiplomacy.java',
+    'content/region/morytania/quest/naturespirit/NatureSpiritQuest.kt',
+    'content/region/morytania/quest/creatureoffenkenstrain/CreatureOfFenkenstrain.kt',
+    'content/region/morytania/quest/hauntedmine/HauntedMine.kt',
+    'content/region/morytania/quest/lairoftarn/LairOfTarn.kt',
+    'core/game/world/map/path/ClipMaskSupplier.java',
     'content/region/asgarnia/taverley/quest/witchshouse/WitchsHouse.java',
     'content/region/kandarin/quest/scorpioncatcher/ScorpionCatcher.kt',
     'content/region/karamja/quest/junglepotion/JunglePotion.kt',
@@ -111,10 +116,10 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy, ShieldofArrav, WitchsHouse, ScorpionCatcher and JunglePotion on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy, ShieldofArrav, WitchsHouse, ScorpionCatcher, JunglePotion, NatureSpiritQuest, CreatureOfFenkenstrain and HauntedMine (with LairOfTarn.kt, its companion of constants, and ClipMaskSupplier.java, the interface of its GhostClipper) on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
-    'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat, sendString and sendItemZoomOnInterface; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
+    'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat, sendString and sendItemZoomOnInterface; NSUtils\' hasPlacedFungus, hasPlacedCard and cleanupAttributes (an NSUtils object of those three only: NatureSpiritQuest\'s journal and finish call no other); ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
     'Everything else is a recording adapter answering from the case: varps (set and getVarp), varbits, jingles, logging, getStatLevel, ContentAPI '
     'sendMessage/openInterface/closeInterface/setInterfaceText, PacketDispatch strings/messages/run scripts/item zoom, '
     'InterfaceManager.open/openInfoBars/closeChatbox, Player.sendMessage/getLocation/unlock, Entity.hook/unhook (the event class and the hook\'s class; DragonSlayer\'s hooks and LostCity\'s DramenTreeHook bodies are never run, and TreeSpiritNPC is an empty stand-in), the bank\'s contains (DragonSlayer, Player.hasItem) and the equipment\'s (Player.hasItem), SavedData getDragonSlayerAttribute (DragonSlayer), NPC.create, ContentAPI queueScript (the script kept for run_queued), ContentAPI inEquipment (DesertTreasure\'s updateVarps, answered from the case\'s "equipment"), a compile-only ContentAPI setAttribute (DesertTreasure\'s companion, never reached by the quest\'s members), stopExecuting, openDialogue and addItemOrDrop, attributes (the Entity\'s and the GameAttributes object\'s; a whole number of the case is an Integer), the inventory (contains, add(item, player), add(item)), GroundItemManager.create(item, player) and create(item, location, player), ClassScanner.definePlugins (its loop original, each definePlugin recorded) with compile-only stand-ins for the four plugins PrinceAliRescue defines, the eighteen DragonSlayer defines and ErnestTheChicken\'s nested AbstractNPCs over a compile-only AbstractNPC (never run) the three plugins BlackKnightsFortress defines and the ten ShieldofArrav defines, the five-argument PacketDispatch sendItemZoomOnInterface, PacketDispatch sendModelOnInterface and sendAngleOnInterface (TheDigSite\'s reward screen), PacketDispatch sendSceneryAnimation (not modelled), Skills.addExperience/getLevel/getStaticLevel, FamiliarManager hasFamiliar (from the case) and summon, ContentAPI addItemOrBank (GertrudesCat), ContentAPI getVarbit (HorrorFromTheDeep\'s journal, answered from the case\'s "varbits"), Repository.getPlayerByName and '
@@ -145,6 +150,7 @@ def markers():
     container = read('core/game/container/Container.java')
     player = read('core/game/node/entity/player/Player.java')
     random = read('core/tools/RandomFunction.java')
+    nsutils = read('content/region/morytania/quest/naturespirit/NSUtils.kt')
     return {
         'ORIGINAL_CONTAINS_ITEM': c.method(container, 'public boolean containsItem(Item item)').replace('(Item item)', '(core.game.node.item.Item item)'),
         'ORIGINAL_HAS_LEVEL': c.method(skills, 'public boolean hasLevel(int skillId, int i)'),
@@ -157,6 +163,7 @@ def markers():
         'ORIGINAL_QUEUE_STRENGTH': c.method(script, 'enum class QueueStrength {'),
         'ORIGINAL_RANDOM_RANGE': c.method(random, 'public static final int random(int a, int b)'),
         'ORIGINAL_RANDOM_MAX': c.method(random, 'public static final int random(int maxValue)'),
+        'ORIGINAL_NS_UTILS': '\n\n    '.join(c.method(nsutils, s) for s in ['fun hasPlacedFungus(player: Player): Boolean {', 'fun hasPlacedCard(player: Player): Boolean {', 'fun cleanupAttributes(player: Player){']),
     }
 
 

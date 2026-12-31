@@ -167,6 +167,15 @@ pub fn npc_finalize_death(
     if let Some(result) = live.ds_npc_finalize_death(&n, &k) {
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
+    // MortMyreGhastNPC.finalizeDeath: super, then the ghast count (super::nature_spirit).
+    if live.inner.npcs.rows.get(&n.node()).map(|r| r.id) == Some(super::nature_spirit::GHAST_AWAKE)
+    {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        if let Some(result) = live.nature_spirit_ghast_death(&n, &k) {
+            result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?;
+        }
+        return Ok(());
+    }
     // KhazardWarlordNPC.finalizeDeath: the orbs, then super (super::tree_gnome_village).
     if let Some(result) = live.tgv_warlord_death(&n, &k) {
         result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?;

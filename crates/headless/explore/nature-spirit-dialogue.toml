@@ -1,0 +1,47 @@
+# The nature spirit in Filliman's grotto (NatureSpiritDialogue, 1051, docs/nature-spirit.md). The dialogue reads
+# Nature Spirit's stage (quest index 95): the silver sickle asked for (60, stage 65 after), the sickle blessed
+# (65 with the silver sickle: SickleBlessPulse), the druid pouch (70, 75 after), the ghasts counted (75, none
+# killed and three) and the greeting after the quest (100).
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 60"
+quests = [[95, 60]]
+reach = ["A silver sickle? What's that?", "Why, I will give it my blessings"]
+
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 65, the sickle"
+quests = [[95, 65]]
+inventory = [[0, 2961, 1]]
+reach = ["- The Nature Spirit casts a spell on the player. -"]
+
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 70"
+quests = [[95, 70]]
+reach = ["The nature spirit gives you an empty pouch."]
+
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 75, no ghasts"
+quests = [[95, 75]]
+reach = ["Well, when you do, please come to me"]
+
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 75, three ghasts"
+quests = [[95, 75]]
+attributes = { "ns:ghasts_killed" = 3 }
+reach = ["Many thanks my friend, you have completed your quest!"]
+
+[[target]]
+npc = 1051
+at = [3441, 9738, 1]
+label = "stage 100"
+quests = [[95, 100]]
+reach = ["Welcome to my grotto, friend. Enjoy your visit."]

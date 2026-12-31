@@ -1,0 +1,20 @@
+# Lord Rologarth, the creature, in the castle tower (LordRologarthDialogue, docs/creature-of-fenkenstrain.md). The
+# live spawn is 1671 (an id the plugin claims) at 3547, 3555, plane 2. The dialogue reads Creature of Fenkenstrain's
+# stage (quest index 41): the truth (6), the Ring of Charos (7) and after (8).
+[[target]]
+npc = 1671
+at = [3547, 3555, 2]
+label = "stage 6"
+quests = [[41, 6]]
+reach = ["I am commanded to destroy you, creature!", "Only one - please stop Fenkenstrain"]
+
+[[target]]
+npc = 1671
+at = [3547, 3555, 2]
+label = "stage 7"
+quests = [[41, 7]]
+reach = ["Take the Ring of Charos from him."]
+
+# Stage 8 (and 100) is not explored: from stage 8 CreatureOfFenkenstrain.updateVarps sets varp 399 to 8, and the
+# varp-controlled 1671 then opens no dialogue on Talk-to (an explorer run: "Talk-to opened no dialogue"). Its
+# branch ("How goes it, friend?") is checked by the rologarth-dialogue corpus only.

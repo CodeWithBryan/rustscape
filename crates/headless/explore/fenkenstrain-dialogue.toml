@@ -1,0 +1,47 @@
+# Dr Fenkenstrain in his castle (DrFenkenstrainDialogue, docs/creature-of-fenkenstrain.md). The live spawn is 1668
+# (a werewolf id the plugin also claims) at 3551, 3550. The dialogue reads Creature of Fenkenstrain's stage (quest
+# index 41): the job (0), the interview (1), the body parts (2, all four held), the needle and thread (3), the
+# conductor (4), the tower key (5), the creature (6, 7) and after (8).
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 0"
+quests = [[41, 0]]
+reach = ["What job?"]
+
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 1"
+quests = [[41, 1]]
+reach = ["I'll have to ask you some questions first.", "Looks like you're just the"]
+
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 2, the parts"
+quests = [[41, 2]]
+inventory = [[0, 4195, 1], [1, 4196, 1], [2, 4194, 1], [3, 4198, 1]]
+reach = ["Great, you've brought me some arms.", "Superb! Those are all the parts I need."]
+
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 3, the needle and thread"
+quests = [[41, 3]]
+inventory = [[0, 1733, 1], [1, 1734, 5]]
+reach = ["Ah, a needle. Wonderful.", "Repair the conductor and BEGONE!!"]
+
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 5"
+quests = [[41, 5]]
+reach = ["Destroy it!!!"]
+
+[[target]]
+npc = 1668
+at = [3551, 3550, 0]
+label = "stage 7"
+quests = [[41, 7]]
+reach = ["Never, now that he has told me the truth!"]

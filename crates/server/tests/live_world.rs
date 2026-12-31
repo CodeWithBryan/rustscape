@@ -786,7 +786,7 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// four obelisks, the troll family, the quest's and the mirrors';
 /// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766;
 /// GoblinDiplomacy's varp 62; WaterfallQuest's varp 65; JunglePotion's varp
-/// 175).
+/// 175; CreatureOfFenkenstrain's updateVarps writes nothing at stage 0).
 const QUEST_TAB_NATIVE: usize = 77;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
@@ -6782,6 +6782,31 @@ async fn cast_on_nearest(one: &mut Client, ids: &[i32], spot: i32, what: &str) -
 
 /// `attack_nearest`, passing over the NPC indices in `skip`.
 async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], what: &str) -> usize {
+    if let Some(index) = try_attack_nearest_except(one, ids, skip, what).await {
+        return index;
+    }
+    let base = one.base.unwrap();
+    panic!(
+        "{}: no hit mark on a {what} (at {:?}, NPCs in view {:?}, last messages {:?})",
+        one.name,
+        one.position(),
+        one.npcs
+            .actors
+            .iter()
+            .map(|(i, n)| (*i, n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1]]))
+            .collect::<Vec<_>>(),
+        &one.messages[one.messages.len().saturating_sub(6)..]
+    );
+}
+
+/// `attack_nearest_except` that answers None when none of the four nearest
+/// takes a hit.
+async fn try_attack_nearest_except(
+    one: &mut Client,
+    ids: &[i32],
+    skip: &[usize],
+    what: &str,
+) -> Option<usize> {
     let base = one.base.unwrap();
     let here = one.position();
     let mut found: Vec<(usize, [i32; 3])> = one
@@ -6817,25 +6842,14 @@ async fn attack_nearest_except(one: &mut Client, ids: &[i32], skip: &[usize], wh
                 .await;
         }
         if hit(one) && !refused(one) {
-            return index;
+            return Some(index);
         }
         if refused(one) {
             eprintln!("{}: {what} {index} is someone else's fight", one.name);
         }
         one.send(frame(93, &[])).await;
     }
-    let base = one.base.unwrap();
-    panic!(
-        "{}: no hit mark on a {what} (at {:?}, NPCs in view {:?}, last messages {:?})",
-        one.name,
-        one.position(),
-        one.npcs
-            .actors
-            .iter()
-            .map(|(i, n)| (*i, n.type_id, [base[0] + n.tile[0], base[1] + n.tile[1]]))
-            .collect::<Vec<_>>(),
-        &one.messages[one.messages.len().saturating_sub(6)..]
-    );
+    None
 }
 
 /// NPC subclasses: `ratone` kills a rat (47) west of Draynor, a `RatNPC`
@@ -25610,7 +25624,9 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             [kind @ ("use" | "click")] => {
                 known(
                     step,
-                    &[kind, "message", "holds", "expect", "chatbox", "npc"],
+                    &[
+                        kind, "message", "holds", "expect", "chatbox", "adds", "has", "npc",
+                    ],
                     &what,
                 );
                 assert_eq!(
@@ -25627,10 +25643,10 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    ["message", "expect", "holds"]
+                    ["message", "expect", "holds", "adds", "has"]
                         .iter()
                         .any(|k| step.contains_key(*k)),
-                    "{}: {what}: a `{kind}` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
+                    "{}: {what}: a `{kind}` step waits for a `message`, a dialogue (`expect`), the stacks it `holds` (or `has` among others) or a scenery it `adds`",
                     path.display()
                 );
             }
@@ -25696,6 +25712,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     step,
                     &[
                         "attack", "becomes", "expect", "chatbox", "varbit", "within", "forms",
+                        "wake",
                     ],
                     &what,
                 );
@@ -25814,7 +25831,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["useon"] => {
                 known(
                     step,
-                    &["useon", "expect", "chatbox", "message", "holds"],
+                    &["useon", "expect", "chatbox", "message", "holds", "sees"],
                     &what,
                 );
                 let v = step["useon"].as_array();
@@ -25824,10 +25841,18 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    (step.contains_key("expect") && step.contains_key("chatbox"))
-                        != (step.contains_key("message") || step.contains_key("holds"))
-                        && !(step.contains_key("message") && step.contains_key("holds")),
-                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`), the game `message` or the stacks (`holds`) it waits for",
+                    [
+                        step.contains_key("expect") && step.contains_key("chatbox"),
+                        step.contains_key("message"),
+                        step.contains_key("holds"),
+                        step.contains_key("sees"),
+                    ]
+                    .iter()
+                    .filter(|b| **b)
+                    .count()
+                        == 1
+                        && step.contains_key("expect") == step.contains_key("chatbox"),
+                    "{}: {what}: a `useon` step names the dialogue (`expect`, `chatbox`), the game `message`, the stacks (`holds`) or the NPC type in view (`sees`) it waits for",
                     path.display()
                 );
             }
@@ -25964,7 +25989,8 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 .extend(attributes.iter().cloned());
         }
         // [skill, level, experience]: the static and dynamic level (and the
-        // lifepoints of Hitpoints) and the experience of a skill.
+        // lifepoints of Hitpoints, the prayer points of Prayer) and the
+        // experience of a skill.
         for s in &skills {
             let skill = &mut save["skills"][s[0] as usize];
             skill["static"] = Value::String(s[1].to_string());
@@ -25972,6 +25998,9 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             skill["experience"] = Value::String(format!("{}.0", s[2]));
             if s[0] == 3 {
                 skill["lifepoints"] = Value::String(s[1].to_string());
+            }
+            if s[0] == 5 {
+                skill["prayerPoints"] = Value::String(format!("{}.0", s[1]));
             }
         }
         if !equipment.is_empty() {
@@ -26300,6 +26329,7 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let a: Vec<i32> = act.iter().map(int).collect();
             let from = one.messages.len();
             let texts = one.texts.len();
+            let locs = one.loc_changes.len();
             if a.len() == 5 {
                 one.send(use_with_scenery(a[0], a[1], a[2], a[3], a[4]))
                     .await;
@@ -26320,6 +26350,35 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             }
             if let Some(expect) = step.get("expect").and_then(|v| v.as_str()) {
                 step_dialogue(&mut one, &what, texts, expect, int(&step["chatbox"])).await;
+            }
+            // A scenery id the action adds in a chunk update (a spell that
+            // makes the swamp bloom).
+            if let Some(id) = step.get("adds").map(int) {
+                one.until_pinging(Duration::from_secs(15), &what, |c| {
+                    c.loc_changes[locs..]
+                        .iter()
+                        .any(|(_, _, added)| *added == Some(id))
+                })
+                .await;
+            }
+            // Stacks the inventory holds among others (other items the
+            // world may change meanwhile: a ghast rotting food).
+            if let Some(has) = step.get("has").and_then(|v| v.as_array()) {
+                let wanted: Vec<(i32, i32)> = has
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    let held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    wanted.iter().all(|w| held.contains(w))
+                })
+                .await;
             }
             if let Some(holds) = step.get("holds").and_then(|v| v.as_array()) {
                 let mut expected: Vec<(i32, i32)> = holds
@@ -26611,11 +26670,76 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 step_dialogue(&mut one, &what, from, expect, int(&step["chatbox"])).await;
                 continue;
             }
-            let index = attack_nearest(&mut one, &forms, &what).await;
             let becomes = step.get("becomes").map(int);
             // `within`: a longer bound in seconds (a fight whose NPC takes
             // damage only in one of its forms, as the Dagannoth mother's).
             let within = step.get("within").map_or(180, |v| int(v) as u64);
+            // With `wake = [item, slot, type]`, an NPC that takes no hit
+            // (none of the nearest four), or that leaves the attack's types
+            // before its death, is no kill: the item is used on the nearest
+            // NPC of that type until one of the attack's types is in view,
+            // which is attacked in turn, four times at most (Mort Myre's
+            // ghasts: a ghast's own life siphon activates the druid pouch on
+            // it as the pouch used on it does, and the second
+            // NSUtils.activatePouch pulse turns the woken 1053 into 1054,
+            // Ulizius, whose death MortMyreGhastNPC does not count).
+            if let Some(wake) = step.get("wake").and_then(|v| v.as_array()) {
+                let w: Vec<i32> = wake.iter().map(int).collect();
+                let (item, slot, sleeping) = (w[0], w[1], w[2]);
+                let mut killed = false;
+                for round in 0..4 {
+                    if round > 0 {
+                        let nearest = |c: &Client| {
+                            let (base, here) = (c.base?, c.position());
+                            c.npcs
+                                .actors
+                                .iter()
+                                .filter(|(_, n)| n.type_id == sleeping)
+                                .min_by_key(|(_, n)| {
+                                    (base[0] + n.tile[0] - here[0]).abs()
+                                        + (base[1] + n.tile[1] - here[1]).abs()
+                                })
+                                .map(|(i, _)| *i as i32)
+                        };
+                        let awake = forms.clone();
+                        npc_action_until(
+                            &mut one,
+                            &what,
+                            nearest,
+                            move |index| use_with_npc(item, slot, index),
+                            move |c| c.npcs.actors.values().any(|n| awake.contains(&n.type_id)),
+                        )
+                        .await;
+                    }
+                    let Some(index) = try_attack_nearest_except(&mut one, &forms, &[], &what).await
+                    else {
+                        eprintln!("{}: {what}: no hit; another is woken", one.name);
+                        continue;
+                    };
+                    let kept = forms.clone();
+                    one.until_pinging(Duration::from_secs(within), &what, |c| {
+                        c.npcs
+                            .actors
+                            .get(&index)
+                            .is_none_or(|n| !kept.contains(&n.type_id))
+                    })
+                    .await;
+                    // Gone is a death in one of the attack's types (a change
+                    // of type ends the wait first, the NPC still in view):
+                    // still in view is no kill.
+                    if !one.npcs.actors.contains_key(&index) {
+                        killed = true;
+                        break;
+                    }
+                    eprintln!(
+                        "{}: {what}: {index} left the attack's types; another is woken",
+                        one.name
+                    );
+                }
+                assert!(killed, "{what}: no NPC of {forms:?} killed in four rounds");
+                continue;
+            }
+            let index = attack_nearest(&mut one, &forms, &what).await;
             one.until_pinging(Duration::from_secs(within), &what, |c| match becomes {
                 Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),
                 None => !c.npcs.actors.contains_key(&index),
@@ -26731,6 +26855,19 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             // the dialogue it opens.
             let a: Vec<i32> = useon.iter().map(int).collect();
             let (item, slot) = (a[0], a[1]);
+            // With `sees`, an NPC of that type in view (the NPC the use
+            // transforms: a ghast the druid pouch wakes).
+            if let Some(id) = step.get("sees").map(int) {
+                npc_action_until(
+                    &mut one,
+                    &what,
+                    |_| Some(npc),
+                    move |index| use_with_npc(item, slot, index),
+                    move |c| c.npcs.actors.values().any(|n| n.type_id == id),
+                )
+                .await;
+                continue;
+            }
             // With `message`, the game message it sends instead.
             if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
                 let said = one.messages.len();

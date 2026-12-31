@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original Nature Spirit's dialogue files content (nature-spirit-files)"
+xtask = ["nature-spirit-files-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

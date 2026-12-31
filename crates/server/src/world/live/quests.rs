@@ -52,6 +52,8 @@ use crate::world::content::lumbridge::{
     rune_mysteries::{self, RuneMysteries},
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
+use crate::world::content::morytania::creature_of_fenkenstrain::{self, CreatureOfFenkenstrain};
+use crate::world::content::morytania::nature_spirit::{self, NatureSpiritQuest};
 use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
@@ -72,7 +74,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 35] = [
+pub const PORTED: [(&str, MakeQuest); 37] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -134,6 +136,12 @@ pub const PORTED: [(&str, MakeQuest); 35] = [
     ),
     (goblin_diplomacy::CLASS, || {
         Arc::new(GoblinDiplomacy::default())
+    }),
+    (nature_spirit::CLASS, || {
+        Arc::new(NatureSpiritQuest::default())
+    }),
+    (creature_of_fenkenstrain::CLASS, || {
+        Arc::new(CreatureOfFenkenstrain::default())
     }),
     (witchs_house::CLASS, || Arc::new(WitchsHouse::default())),
     (scorpion_catcher::CLASS, || {

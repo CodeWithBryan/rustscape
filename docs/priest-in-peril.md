@@ -76,8 +76,6 @@ The dialogue and listener kits' services, plus:
 
 ## Refused by name in the live world
 
-- Nature Spirit's `NSDrezelDialogue`, which DrezelMonumentDialogue opens for Nature Spirit's stages 6 to 99 and from
-  the greeting's second option: Nature Spirit is not ported.
 - `GroundItemManager.create` from the finish when the inventory is full (the dagger on the ground): the quest
   host holds no ground item manager.
 
@@ -102,13 +100,14 @@ The dialogue and listener kits' services, plus:
 - `drezel-dialogue` (`suite::content_dialogues::misthalin::drezel_dialogue`): 479 cases, 29 designed and 450
   injected failures; 8,086 actions. Each stage, the long and the short story, the "No" answer, the water blessed or
   missing.
-- `drezel-monument-dialogue` (`suite::content_dialogues::misthalin::drezel_monument_dialogue`): 820 cases, 42
-  designed and 778 injected failures; 3,889 actions. Stage 17's explanation, plain and pure essence in several
+- `drezel-monument-dialogue` (`suite::content_dialogues::misthalin::drezel_monument_dialogue`): 990 cases, 49
+  designed and 941 injected failures; 4,422 actions. Stage 17's explanation, plain and pure essence in several
   amounts (the count's arithmetic), the finish (with room and without), `talkedDrezel`, and the Nature Spirit stages
-  (NSDrezelDialogue's construction refused).
+  (into NSDrezelDialogue, ported with Nature Spirit: docs/nature-spirit.md; the corpus runs on the nature-spirit
+  kit, oracle/nature-spirit-kit).
 - `priest-in-peril-use-listener` (`suite::content_listeners::misthalin::priest_in_peril_use_listener`): 167 cases,
   47 designed and 120 injected failures; 328 actions.
-- `quests` (docs/quests.md): PriestInPeril's journal at every stage band and its finish (87,489 cases in all).
+- `quests` (docs/quests.md): PriestInPeril's journal at every stage band and its finish (102,230 cases in all).
 - `all-fired-up` (docs/all-fired-up.md): the KingRoaldPIPDialogue cases (271 in all).
 - `npc-classes` (docs/npc-classes.md): the two classes' registration, construction, tick and death, with the NPC
   killer, the null killer and the missing quest (881 in all).

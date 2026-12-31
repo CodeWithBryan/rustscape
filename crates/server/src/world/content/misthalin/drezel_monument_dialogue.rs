@@ -10,9 +10,9 @@
 //! PriestInPeril quest class under the quest kit's overlay;
 //! docs/priest-in-peril.md). Quest calls are the quest framework's
 //! (`rune_mysteries::Host::rune_quest`); the attributes and the saved flag
-//! are `priest_in_peril_option_plugin::Host`. Not ported: Nature Spirit's
-//! NSDrezelDialogue, which Nature Spirit's stages 6 to 99 and the greeting's
-//! second option open: refused by name.
+//! are `priest_in_peril_option_plugin::Host`. Nature Spirit's stages 6 to 99
+//! and the greeting's second option open Nature Spirit's NSDrezelDialogue
+//! (world::content::morytania::nature_spirit_files, its own corpus).
 use crate::world::{
     content::{
         self, Container,
@@ -47,12 +47,6 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
     Plugin::prototype(DrezelMonumentDialogue)
 }
 
-/// Nature Spirit's NSDrezelDialogue: not ported (docs/priest-in-peril.md).
-fn nature_spirit() -> Error {
-    Error::Binding(
-        "NSDrezelDialogue (Nature Spirit's Drezel) is not ported: DrezelMonumentDialogue cannot open it".into(),
-    )
-}
 fn lines(l: &[&str]) -> d::Lines {
     content::java_plugin::lines(l)
 }
@@ -148,7 +142,9 @@ impl<H: content::Host> PluginBody<H> for DrezelMonumentDialogue {
             this.set_stage(420);
         } else if quest_value(host, &p, NATURE_SPIRIT, QuestCall::Stage)? < 100 {
             // openDialogue(player, new NSDrezelDialogue(), npc).
-            return Err(nature_spirit());
+            let npc = this.npc().ok_or(Error::Null)?;
+            let file = content::morytania::nature_spirit_files::drezel();
+            dsl::api::open_dialogue(host, &p, &dsl::Dialogue::File(file), &[d::Arg::Npc(npc)])?;
         } else {
             let line = d::text("I heard you finished your quest with Filliman! Great work!");
             this.npcl(host, Some(F::Neutral), Some(&line))?;
@@ -300,7 +296,12 @@ impl<H: content::Host> PluginBody<H> for DrezelMonumentDialogue {
             426 => {
                 this.end(host)?;
                 // player.getDialogueInterpreter().open(new NSDrezelDialogue(), npc), then handle(0, 0).
-                return Err(nature_spirit());
+                let npc = this.npc().ok_or(Error::Null)?;
+                let interpreter = d::Host::interpreter(host, &p)?.ok_or(Error::Null)?;
+                let file = content::morytania::nature_spirit_files::drezel();
+                interpreter.open_file(host, Some(&file), &[d::Arg::Npc(npc)])?;
+                let interpreter = d::Host::interpreter(host, &p)?.ok_or(Error::Null)?;
+                interpreter.handle(host, 0, 0)?;
             }
             120 => {
                 let runes = Names::pip_game_attribute_int(host, &p, RUNE, 50)?;
