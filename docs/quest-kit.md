@@ -435,6 +435,14 @@ docs/tree-gnome-village.md and docs/tree-gnome-village-dialogues.md. TreeGnomeVi
 KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, no corpus);
 `live_quests/tree_gnome_village.toml` walks the quest.
 
+## 23. Scorpion Catcher
+
+Thormac's, the Seer's and Peksa's DialoguePlugins with the files they open (`thormac-dialogue`, `seer-dialogue`,
+`peksa-dialogue`, over the quest kit's overlay and oracle/scorpion-catcher-kit's Skills and InterfaceManager) with
+`ScorpionCatcher` in the quests corpus: docs/scorpion-catcher.md. `quests::Host` gained `static_levels` (the Kotlin
+`skills.staticLevels`, recorded as "static_levels"). SCWallListener and ScorpionCatcherUseListener are a live-only
+binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_catcher.toml` walks the quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -465,7 +473,7 @@ KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, n
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,waterfall_quest,waterfall_quest_cave,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,waterfall_quest,scorpion_catcher,waterfall_quest_cave,witchs_house,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

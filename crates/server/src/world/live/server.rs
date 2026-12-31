@@ -767,6 +767,7 @@ fn tick(live: &mut Live) {
     live.fremennik_trials_pulses();
     live.monks_friend_pulses();
     live.clock_tower_tasks();
+    live.scorpion_catcher_tick();
     live.tree_gnome_village_pulses();
     live.lost_tribe_pulses();
     live.harold_tasks();

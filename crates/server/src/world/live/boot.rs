@@ -800,6 +800,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_horror_from_the_deep()?;
     live.install_waterfall_quest()?;
     live.install_clock_tower()?;
+    live.install_scorpion_catcher()?;
     live.install_tree_gnome_village()?;
     live.install_dig_site()?;
     live.install_jobs()?;

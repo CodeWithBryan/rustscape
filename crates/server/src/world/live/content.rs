@@ -57,6 +57,8 @@ pub struct ContentWorld {
     pub monks_friend: super::monks_friend::MonksFriendWorld,
     /// Waterfall Quest's rope crossing (super::waterfall_quest).
     pub waterfall_quest: super::waterfall_quest::WaterfallWorld,
+    /// Scorpion Catcher's scorpion tasks (super::scorpion_catcher).
+    pub scorpion_catcher: super::scorpion_catcher::ScorpionCatcherWorld,
     /// The Book on Baxtorian's book tables (super::waterfall_quest).
     pub waterfall_books: crate::world::books::Tables,
     /// `RockCrabNPC` is the class of its ids (the class scan names it).
@@ -120,6 +122,7 @@ impl ContentWorld {
             tree_gnome_village: Default::default(),
             monks_friend: Default::default(),
             waterfall_quest: Default::default(),
+            scorpion_catcher: Default::default(),
             waterfall_books: Default::default(),
             gertrudes_cat: Default::default(),
             vampire_slayer: Default::default(),
