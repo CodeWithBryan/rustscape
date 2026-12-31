@@ -138,7 +138,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
