@@ -33,6 +33,7 @@ use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher;
+use rs09_server::world::content::karamja::jungle_potion::JunglePotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -669,6 +670,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "scorpion" {
         return Arc::new(ScorpionCatcher::default());
     }
+    if spec["kind"] == "jungle" {
+        return Arc::new(JunglePotion::default());
+    }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
     }
@@ -956,7 +960,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 83295);
+    assert_eq!(provenance["caseCount"], 87489);
 }
 
 #[test]

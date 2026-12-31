@@ -54,6 +54,10 @@ def scorpion(when='before'):
     return dict(kind='scorpion', quest='SCORPION_CATCHER', when=when)
 
 
+def jungle(when='before'):
+    return dict(kind='jungle', quest='JUNGLE_POTION', when=when)
+
+
 def arrav(when='before'):
     return dict(kind='arrav', quest='SHIELD_OF_ARRAV', when=when)
 def ernest(when='before'):
@@ -1357,10 +1361,41 @@ def scorpion_cases():
                [player(stages=[(S, 10)])]), None
 
 
+def jungle_cases():
+    # JunglePotion (the unchanged Kotlin class): the journal by the repository stage (the argument is shadowed) and the
+    # api stage (0 the start; 1 to 11 each herb's lines; 100 the summary; stages between 12 and 99 only the two struck
+    # lines); updateVarps through setStage and the tab's sync (varp 175 by the stage, 12 from stage 12, and
+    # the villagers' varbit once complete); reset (the varbit cleared, then the tab synced); the finish.
+    J = 81
+    JP = 'JUNGLE_POTION'
+    j = lambda stage: op('draw_journal', quest=JP, stage=stage)
+    for stage in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100]:
+        yield case([jungle(), DORIC], [j(stage)], [player(stages=[(J, stage)])]), 0
+    for stage in [12, 50, 99, 101, -1]:
+        yield case([jungle(), DORIC], [j(stage)], [player(stages=[(J, stage)])]), None
+    yield case([jungle(), DORIC], [j(5)], [player(stages=[(J, 0)])]), None
+    yield case([jungle(), DORIC], [j(0)], [player(stages=[(J, 7)])]), None
+    for stage in [0, 1, 11, 12, 50, 100, -1]:
+        yield case([jungle(), DORIC], [op('sync_tab')], [player(stages=[(J, stage)])]), 0 if stage == 100 else None
+    for stage in [0, 100]:
+        yield case([jungle(), DORIC], [op('reset', quest=JP)], [player(stages=[(J, stage)])]), 0 if stage == 100 else None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(J, 11)], points=3, room=room)
+        yield case([jungle(), DORIC], [op('finish', quest=JP), op('close_reward'), j(100)], [p]), sweep
+    yield case([jungle(), DORIC], [op('finish', quest=JP), op('finish', quest=JP)], [player(stages=[(J, 11)])]), None
+    yield case([jungle(), DORIC], [op('start', quest=JP), j(1), op('set_stage', quest=JP, stage=4), j(4),
+                                   op('set_stage', quest=JP, stage=100), op('get_config', quest=JP, stage=0),
+                                   op('get_config', quest=JP, stage=5), op('get_config', quest=JP, stage=100),
+                                   op('to_string', quest=JP)]), 0
+    yield case([jungle(when='scan'), DORIC], [op('get_quest', quest=JP), j(1)]), None
+    yield case([jungle(), DORIC], [op('has_requirements', quest=JP), op('is_started', quest=JP)],
+               [player(stages=[(J, 3)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases]:
         yield from group()
