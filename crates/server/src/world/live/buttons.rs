@@ -459,6 +459,17 @@ impl interface_packets::Context for Buttons<'_> {
                 .fur_clothing_button(&Self::p(p), b.opcode, b.slot)
                 .map_err(ui);
         }
+        // BookInterface's listener on 49 for the Witches' Diary
+        // (super::witchs_house).
+        if plugin
+            .value::<super::witchs_house::DiaryBookPlugin>()
+            .is_some()
+        {
+            return self
+                .live
+                .witchs_house_book_button(&Self::p(p), b.button)
+                .map_err(interfaces::Error::Binding);
+        }
         // HistoryOfTheGoblinRace on 183 (super::lost_tribe).
         if plugin.value::<super::lost_tribe::BookPlugin>().is_some() {
             return self

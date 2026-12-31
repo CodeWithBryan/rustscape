@@ -1,0 +1,300 @@
+# Witch's House (docs/witchs-house.md) in the live world, from the start to the reward. The boy north of Taverley
+# starts it (10). The door key under the flower pot opens the front door; the Witches' Diary on the floor is read
+# to its last page (the fountain's secret compartment). Down the ladder, the boxes give a needle and the leather
+# gloves, the gloves let the player through the shocking gates, and the cupboard behind them holds the magnet. Up
+# again, the cheese on the mouse hole brings out the mouse, the magnet on its harness opens the back door. In the
+# garden the fountain gives the shed key (a `goto` to it and to the shed: Nora T. Hagg's patrol in the maze is
+# the original's, and a player she spots loses the keys); the shed door opens with it, the ball's "take" brings
+# out the shapeshifter, fought through its four forms (`forms`); the ball is taken and given back to the boy
+# (100: four quest points, 6,325 Hitpoints experience).
+quest = "WITCHS_HOUSE"
+npc = 895
+at = [2928, 3455, 0]
+character = "witchhouse"
+inventory = [[0, 1985, 1]]
+equipment = [[0, 1163, 1], [3, 4151, 1], [4, 1127, 1], [5, 1201, 1], [7, 1079, 1]]
+skills = [
+    [0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [4, 99, 13034431],
+    [6, 99, 13034431],
+]
+holds = [[2409, 1], [2408, 1], [1733, 1], [2411, 1]]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello young man."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The boy sobs."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "What's the matter?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What's the matter?"
+expect = "What's the matter?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've kicked my ball over that hedge, into that garden!"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Ok, I'll see what I can do."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, I'll see what I can do."
+expect = "Ok, I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Thanks mister!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["garden"]
+
+# The front door: locked without the key under the flower pot.
+[[step]]
+goto = [2899, 3473, 0]
+
+[[step]]
+scenery = [2861, 2900, 3473, 1]
+message = "The door is locked."
+
+[[step]]
+scenery = [2867, 2900, 3474, 1]
+expect = "You find a key hidden under the flower pot."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2861, 2900, 3473, 1]
+reach = [2901, 3473]
+
+# The diary, read to its last page.
+[[step]]
+pause = 5
+
+[[step]]
+take = [2408, 2903, 3471]
+
+[[step]]
+click = [2408, 2]
+expect = "2nd of Pentember"
+chatbox = 49
+
+[[step]]
+button = [49, 53]
+expect = "4th of Pentember"
+chatbox = 49
+
+[[step]]
+button = [49, 53]
+expect = "7th of Pentember"
+chatbox = 49
+
+[[step]]
+button = [49, 53]
+expect = "As an added precaution I"
+chatbox = 49
+
+[[step]]
+close = true
+
+# The basement: the gloves from the boxes, the gates, the magnet in the cupboard.
+# The ladder room's door (an ordinary door).
+[[step]]
+scenery = [24686, 2902, 3474, 1]
+adds = 24685
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [24718, 2907, 3476, 1]
+reach = [2907, 9875, 0]
+
+[[step]]
+pause = 5
+
+[[step]]
+scenery = [24692, 2905, 9872, 1]
+message = "You find a sewing needle in the bottom of one of the boxes!"
+
+[[step]]
+scenery = [2865, 2902, 9874, 1]
+expect = "As your bare hands touch the gate you feel a shock."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [24692, 2905, 9872, 1]
+message = "You find a pair of leather gloves in the bottom of one of the boxes!"
+
+[[step]]
+click = [1059, 4, 2]
+holds = [[1985, 1], [2409, 1], [2408, 1], [1733, 1]]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2865, 2902, 9874, 1]
+reach = [2902, 9874]
+
+[[step]]
+pause = 5
+
+[[step]]
+scenery = [2868, 2898, 9873, 1]
+adds = 2869
+
+[[step]]
+scenery = [2869, 2898, 9873, 1]
+expect = "You find a magnet in the cupboard."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2865, 2902, 9874, 1]
+reach = [2903, 9874]
+
+[[step]]
+pause = 5
+
+[[step]]
+scenery = [24717, 2907, 9876, 1]
+reach = [2907, 3475, 0]
+
+# The back door: no handle until the mouse carries the magnet.
+[[step]]
+pause = 5
+
+# The back hall's door (an ordinary door).
+[[step]]
+scenery = [24686, 2902, 3467, 1]
+adds = 24685
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2862, 2901, 3465, 1]
+expect = "Strange... I can't see any kind of lock or handle to"
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [1985, 0, 2870, 2903, 3466]
+expect = "A mouse runs out of the hole."
+chatbox = 210
+npc = 901
+
+[[step]]
+useon = [2410, 4]
+expect = "You attach a magnet to the mouse's harness."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [2862, 2901, 3465, 1]
+reach = [2901, 3465]
+
+# The fountain's key, then the shed.
+[[step]]
+pause = 5
+
+[[step]]
+goto = [2910, 3471, 0]
+
+[[step]]
+scenery = [2864, 2909, 3470, 2]
+expect = "You search for the secret compartment mentioned in the"
+chatbox = 212
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2933, 3463, 0]
+
+[[step]]
+scenery = [2863, 2934, 3463, 1]
+reach = [2934, 3463]
+
+[[step]]
+pause = 5
+
+[[step]]
+take = [2407, 2935, 3460]
+message = "The experiment glares at you, and you feel yourself weaken."
+
+[[step]]
+attack = 897
+forms = [897, 898, 899, 900]
+within = 600
+
+[[step]]
+take = [2407, 2935, 3460]
+
+[[step]]
+goto = [2928, 3455, 0]
+npc = 895
+
+[[step]]
+press = "talk"
+expect = "Hi, I have got your ball back. It was MUCH harder"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You give the ball back."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Thank you so much!"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["4 Quest Points", "6325 Hitpoints XP"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 4

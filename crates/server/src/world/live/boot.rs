@@ -561,6 +561,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             fog_ladders: false,
             fog_climbs: Vec::new(),
             gnome_ladders: false,
+            witchs_ball: None,
             npc_option_handlers: BTreeMap::new(),
             npc_definition_handlers: BTreeMap::new(),
             npc_dispatch: false,
@@ -800,6 +801,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_horror_from_the_deep()?;
     live.install_waterfall_quest()?;
     live.install_clock_tower()?;
+    live.install_witchs_house()?;
+    live.install_scorpion_catcher()?;
     live.install_tree_gnome_village()?;
     live.install_dig_site()?;
     live.install_jobs()?;

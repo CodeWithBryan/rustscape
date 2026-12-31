@@ -2056,6 +2056,14 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::tree_gnome_village::TgvLambda>() {
             return self.0.tree_gnome_village_on(lambda.0, p, n).map_err(lerr);
         }
+        // WitchsHousePlugin's and WitchesDiaryBook's (super::witchs_house).
+        if let Some(lambda) = f.value::<super::witchs_house::WhLambda>() {
+            return self.0.witchs_house_on(lambda.0, p, n).map_err(lerr);
+        }
+        // SCWallListener's (super::scorpion_catcher).
+        if let Some(lambda) = f.value::<super::scorpion_catcher::ScLambda>() {
+            return self.0.scorpion_catcher_on(lambda.0, p, n).map_err(lerr);
+        }
         // ClockTowerListener's (super::clock_tower).
         if let Some(lambda) = f.value::<super::clock_tower::CtLambda>() {
             return self.0.clock_tower_on(lambda.0, p, n).map_err(lerr);
@@ -2529,6 +2537,17 @@ impl listeners::Context for Ctx<'_> {
             return self
                 .0
                 .waterfall_quest_use(lambda.0, p, used, with)
+                .map_err(lerr);
+        }
+        // WitchsHouseUseWithHandler's (super::witchs_house).
+        if let Some(lambda) = f.value::<super::witchs_house::WhLambda>() {
+            return self.0.witchs_house_use(lambda.0, p, with).map_err(lerr);
+        }
+        // ScorpionCatcherUseListener's (super::scorpion_catcher).
+        if let Some(lambda) = f.value::<super::scorpion_catcher::ScLambda>() {
+            return self
+                .0
+                .scorpion_catcher_use(lambda.0, p, used, with)
                 .map_err(lerr);
         }
         // ClockTowerListener's use-with lambdas (super::clock_tower).

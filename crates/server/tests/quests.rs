@@ -19,8 +19,10 @@ use rs09_server::world::content::falador::black_knights_fortress::BlackKnightsFo
 use rs09_server::world::content::falador::dorics_quest::DoricsQuest;
 use rs09_server::world::content::falador::the_knights_sword::TheKnightsSword;
 use rs09_server::world::content::goblinvillage::goblin_diplomacy::GoblinDiplomacy;
+use rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher;
 use rs09_server::world::content::kandarin::tree_gnome_village::TreeGnomeVillage;
 use rs09_server::world::content::kandarin::waterfall_quest::WaterfallQuest;
+use rs09_server::world::content::karamja::jungle_potion::JunglePotion;
 use rs09_server::world::content::lighthouse::horror_from_the_deep::HorrorFromTheDeep;
 use rs09_server::world::content::lumbridge::cooks_assistant::CooksAssistant;
 use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
@@ -32,6 +34,7 @@ use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
+use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
@@ -461,6 +464,16 @@ impl Host for World {
             .get(skill.to_string())
             .map_or(1, int))
     }
+    fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
+        self.emit(json!(["static_levels"]))?;
+        Ok((0..24)
+            .map(|skill| {
+                self.acting()["levels"]
+                    .get(skill.to_string())
+                    .map_or(1, int)
+            })
+            .collect())
+    }
     fn inventory_add(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_add", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
@@ -650,6 +663,15 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "romeo" {
         return Arc::new(RomeoJuliet::default());
+    }
+    if spec["kind"] == "witchhouse" {
+        return Arc::new(WitchsHouse::default());
+    }
+    if spec["kind"] == "scorpion" {
+        return Arc::new(ScorpionCatcher::default());
+    }
+    if spec["kind"] == "jungle" {
+        return Arc::new(JunglePotion::default());
     }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
@@ -938,7 +960,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 79924);
+    assert_eq!(provenance["caseCount"], 87489);
 }
 
 #[test]

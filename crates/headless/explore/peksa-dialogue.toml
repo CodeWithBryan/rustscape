@@ -1,0 +1,14 @@
+# Peksa in Barbarian Village (PeksaDialogue and SCPeksaDialogue, docs/scorpion-catcher.md; Scorpion Catcher index
+# 108): the helmet seller, and at 30 his brother Ivor's scorpion.
+[[target]]
+npc = 538
+at = [3076, 3428, 0]
+label = "the helmets"
+reach = ["Well, come back if you change your mind."]
+
+[[target]]
+npc = 538
+at = [3076, 3428, 0]
+label = "the scorpion (30)"
+quests = [[108, 30]]
+reach = ["No problems! Tell Ivor I said hi!", "Its a fair old trek to the west"]

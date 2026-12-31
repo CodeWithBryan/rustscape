@@ -1,0 +1,30 @@
+# The boy north of Taverley (BoyDialoguePlugin, docs/witchs-house.md): the start (Witch's House index 124), the
+# ball asked for during the quest, the ball given back (the reward), and the busy boy after the quest.
+[[target]]
+npc = 895
+at = [2928, 3455, 0]
+label = "the start"
+reach = ["Thanks mister!", "You're a meany.", "The boy sniffs slightly."]
+
+[[target]]
+npc = 895
+at = [2928, 3455, 0]
+label = "during the quest (10)"
+quests = [[124, 10]]
+reach = ["Well it's in the shed in that garden."]
+
+[[target]]
+npc = 895
+at = [2928, 3455, 0]
+label = "the ball (10)"
+quests = [[124, 10]]
+inventory = [[0, 2407, 1]]
+reach = ["You give the ball back.", "Thank you so much!"]
+gains = [[2407, -1]]
+
+[[target]]
+npc = 895
+at = [2928, 3455, 0]
+label = "done (100)"
+quests = [[124, 100]]
+reach = ["The boy is too busy playing with his ball to talk."]
