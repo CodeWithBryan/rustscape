@@ -34,6 +34,7 @@ pub mod sir_prysin_dialogue;
 pub mod smithing_apparentice_dialogue;
 pub mod straven_dialogue;
 pub mod traiborn_dialogue;
+pub mod captain_rovin_dialogue;
 pub mod weapons_master_dialogue;
 pub mod wilough_dialogue;
 pub mod wormbrain_dialogue;

@@ -1,0 +1,1 @@
+   case"registerInner":{Class<?> c=Class.forName((String)a.get("class"));Object outer=c.getDeclaringClass().getDeclaredConstructor().newInstance();java.lang.reflect.Constructor<?> k=c.getDeclaredConstructor(c.getDeclaringClass());k.setAccessible(true);Object p=k.newInstance(outer);((DialoguePlugin)p).init();return null;}

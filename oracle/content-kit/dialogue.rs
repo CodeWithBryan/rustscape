@@ -46,6 +46,10 @@ pub fn evaluate_extended(row: &J, prototype: Prototype, extra: Extra) -> J {
 fn kit_action(model: &mut Model, action: &J, prototype: Prototype) -> Option<Result<J>> {
     match action["op"].as_str()? {
         "register" => Some(register(model, action, prototype)),
+        // An inner dialogue class (ops/registerInner.java: built on a new
+        // instance of its declaring class, then `init()`): the same
+        // registration of the port.
+        "registerInner" => Some(register(model, action, prototype)),
         "openId" => Some(open_id(model, action)),
         "openArgs" => Some(open_args(model, action)),
         "registerOption" => Some(register_option(model, action)),
