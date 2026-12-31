@@ -215,7 +215,7 @@
     "oracle/scorpion-catcher-kit/stand-ins/core/game/node/entity/player/link/InterfaceManager.java": "00716a1a85ca49d8567d2d40bc04f180ca6b04c8fe584169a328cd36192865fd",
     "oracle/scorpion-catcher-kit/stand-ins/core/game/node/entity/skill/Skills.java": "4fe854a5ca145d86f9916a4793f01281b96b05b64f0ef4f82664da756de32d2c",
     "oracle/thormac-dialogue/cases.py": "b39899815913978a2925d0a419d260cfe5905754f6e232dbd34228db0fb16f1b",
-    "oracle/thormac-dialogue/generate.py": "40919a3cfc0d789191ab782c2543c676a5d1e65b191140f60b00a7c3aaf2baf7",
+    "oracle/thormac-dialogue/generate.py": "4c08cdd0233e9bae868ac262fd68b5c7f27cdab30946f33bf11c8fe779e54bf2",
     "reference/server/Server/src/main/content/data/Quests.kt": "20cc6078a5456cb36433518a2b9f0e7a0a37588040b5e1e151bc6fe6bfe12554",
     "reference/server/Server/src/main/content/global/handlers/npc/BankerNPC.kt": "997e873d2b6a8fc227569dc8e8972e4339fe90de00cd41aaf6bccd802d6698ef",
     "reference/server/Server/src/main/content/region/kandarin/ardougne/quest/plaguecity/PlagueCityListeners.kt": "3cbdca71cff0b1b8db86a70bfd5ae8a2e9d3241914bbe001881d15c01acce8bb",
