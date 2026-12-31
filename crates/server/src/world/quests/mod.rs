@@ -673,6 +673,13 @@ pub trait Host {
         pitch: i32,
         yaw: i32,
     ) -> Result<()>;
+    /// `RegionManager.getObject(Location.create(x, y, z))`: the id of the
+    /// scenery there, `None` for null (ImpCatcher's table).
+    fn scenery_at(&mut self, location: [i32; 3]) -> Result<Option<i32>>;
+    /// `SceneryBuilder.replace(scenery, scenery.transform(id), ticks)` of
+    /// the scenery `from` at `location`.
+    fn scenery_replace(&mut self, location: [i32; 3], from: i32, id: i32, ticks: i32)
+    -> Result<()>;
 }
 
 /// The quest classes' event hooks.

@@ -117,6 +117,7 @@ public class Container {
     }
     // The original body.
     /* ORIGINAL_CONTAINS_ITEM */
+    /* ORIGINAL_CONTAIN_ITEMS */
     public boolean add(core.game.node.item.Item item, core.game.node.entity.player.Player player) {
         oracle.Support.emit("inventory_add", item.getId(), item.getAmount());
         return oracle.Support.room();
@@ -667,15 +668,38 @@ object GameWorld {
 
 ADAPTERS['core/game/world/map/RegionManager.kt'] = '''package core.game.world.map
 import core.game.node.scenery.Scenery
-// Only handleMagicDoor looks a scenery up.
+// getObject (ImpCatcher's table; DragonSlayer's handleMagicDoor, which no case reaches) is recorded "scenery_at" with
+// the location and answered from the case's "scenery" (an id; absent: null).
 object RegionManager {
-    @JvmStatic fun getObject(l: Location): Scenery? { throw IllegalStateException("RegionManager is not modelled") }
+    @JvmStatic fun getObject(l: Location): Scenery? {
+        oracle.Support.emit("scenery_at", java.util.Arrays.asList(l.getX(), l.getY(), l.getZ()))
+        val id = oracle.Support.scenery() ?: return null
+        return Scenery(id, l)
+    }
 }
 '''
 
 ADAPTERS['core/game/node/scenery/Scenery.java'] = '''package core.game.node.scenery;
+// A scenery of the case: its id and location (RegionManager.getObject); transform(id) the same location with another id.
 public class Scenery {
-    public core.game.world.map.Location getLocation() { throw new IllegalStateException("Scenery is not modelled"); }
+    private final int id;
+    private final core.game.world.map.Location location;
+    public Scenery(int id, core.game.world.map.Location location) { this.id = id; this.location = location; }
+    public int getId() { return id; }
+    public core.game.world.map.Location getLocation() { return location; }
+    public Scenery transform(int id) { return new Scenery(id, location); }
+}
+'''
+
+ADAPTERS['core/game/node/scenery/SceneryBuilder.java'] = '''package core.game.node.scenery;
+// replace(remove, construct, restoreTicks) (ImpCatcher's table) is recorded "scenery_replace" with the removed id, the
+// location, the new id and the ticks; true.
+public class SceneryBuilder {
+    public static boolean replace(Scenery remove, Scenery construct, int restoreTicks) {
+        core.game.world.map.Location l = remove.getLocation();
+        oracle.Support.emit("scenery_replace", remove.getId(), java.util.Arrays.asList(l.getX(), l.getY(), l.getZ()), construct.getId(), restoreTicks);
+        return true;
+    }
 }
 '''
 

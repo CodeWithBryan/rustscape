@@ -1108,6 +1108,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::shield_of_arrav::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav::default())
                     }
+                    Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
+                        Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1663,6 +1666,28 @@ mod quest_kit {
             let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
             d::Host::send_angle_on_interface(self.m, dispatch, interface, child, zoom, pitch, yaw)
                 .map_err(lift)
+        }
+        /// The kit's RegionManager `getObject`: recorded "getObject" and
+        /// answered from the case's "objects".
+        fn scenery_at(&mut self, at: [i32; 3]) -> Result<Option<i32>> {
+            self.emit("getObject", vec![json!(at)])?;
+            let objects = self.m.source["objects"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            Ok(objects.iter().find_map(|o| {
+                let n = |i: usize| o[i].as_i64().unwrap() as i32;
+                ([n(1), n(2), n(3)] == at).then(|| n(0))
+            }))
+        }
+        /// The overlay's SceneryBuilder `replace(remove, construct, ticks)`:
+        /// recorded "sceneryReplace" with the removed id and location, the
+        /// new id and the ticks.
+        fn scenery_replace(&mut self, at: [i32; 3], from: i32, id: i32, ticks: i32) -> Result<()> {
+            self.emit(
+                "sceneryReplace",
+                vec![json!(from), json!(at), json!(id), json!(ticks)],
+            )
         }
         /// The kit's ClassScanner `definePlugin`: recorded, at the case's
         /// registration only (the overlay registers once a case).
@@ -3341,6 +3366,24 @@ impl content::portsarim::wydin_dialogue::Host for Model {
 /// from the case's "npcAt", setAttribute "npcSetAttribute"), its Projectile
 /// ("projectileCreate"), Player.lock() ("lockForever") and the quest kit's
 /// Pulser ("submitPulse", the pulse kept for the pulse action).
+impl content::wiztower::wizard_mizgog_dialogue::Host for Model {
+    fn mz_npc_face_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
+        self.emit("faceLocation", vec![json!(npc), json!(at)])
+    }
+    fn mz_submit_finish_pulse(&mut self, player: &NodeHandle) -> Result<()> {
+        self.emit(
+            "submitPulse",
+            vec![json!(content::wiztower::wizard_mizgog_dialogue::FINISH_DELAY)],
+        )?;
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::wiztower::wizard_mizgog_dialogue::finish_pulse(m, &player)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+}
+
 impl content::draynor::professor_oddenstein_dialogue::Host for Model {
     fn od_npc_face_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
         self.emit("faceLocation", vec![json!(npc), json!(at)])

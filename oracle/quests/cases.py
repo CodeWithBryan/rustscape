@@ -66,6 +66,8 @@ def lost(when='before'):
     return dict(kind='lost', quest='LOST_CITY', when=when)
 def plague(when='before'):
     return dict(kind='plague', quest='PLAGUE_CITY', when=when)
+def imp(when='before'):
+    return dict(kind='imp', quest='IMP_CATCHER', when=when)
 def tribe(when='before'):
     return dict(kind='tribe', quest='THE_LOST_TRIBE', when=when)
 def fremennik(when='before'):
@@ -105,8 +107,10 @@ def rune(when='before'):
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, equipment=None, ds=None):
+           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if scenery is not None:
+        out['scenery'] = scenery
     if bank:
         out['bank'] = {str(k): v for k, v in bank.items()}
     if equipment:
@@ -1299,9 +1303,37 @@ def arrav_cases():
     yield case([arrav(), PT], [op('has_requirements', quest=SA), op('is_started', quest=SA)], [player(stages=[(S, 20)])]), None
 
 
+def imp_cases():
+    # ImpCatcher (the unchanged class): the journal by getStage(player) (0: three PacketDispatch strings; 10: all four
+    # beads held through containItems, or each bead crossed out when held; anything else the completed lines); the
+    # finish (unlocked, the message, the reward lines and the amulet's model, the Magic experience, Mizgog's table read
+    # through RegionManager.getObject and replaced by 16170 for 80 ticks unless it is 16170, no scenery failing, the
+    # amulet added or dropped where the player stands).
+    I = 21
+    IC = 'IMP_CATCHER'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=IC, stage=stage)
+    beads = [1474, 1470, 1472, 1476]
+    for stage, sweep in [(0, 0), (10, 0), (100, 0), (5, None), (-1, None), (20, None)]:
+        yield case([imp(), PT], [j(stage)], [player(stages=[(I, stage)])]), sweep
+    yield case([imp(), PT], [j(10)], [player(stages=[(I, 10)], inventory={b: 1 for b in beads})]), 0
+    for held in [[1474], [1470], [1476], [1472], [1474, 1470, 1472]]:
+        yield case([imp(), PT], [j(10)], [player(stages=[(I, 10)], inventory={b: 1 for b in held})]), None
+    yield case([imp(), PT], [j(0)], [player(stages=[(I, 10)])]), None
+    for scenery, room, sweep in [(16171, None, 0), (16170, None, 0), (16171, False, 0), (None, None, 0)]:
+        p = player(stages=[(I, 10)], points=4, scenery=scenery, room=room, location=(3103, 3163, 2))
+        yield case([imp(), PT], [op('finish', quest=IC), op('close_reward'), j(100)], [p]), sweep
+    yield case([imp(), PT], [op('finish', quest=IC), op('finish', quest=IC)], [player(stages=[(I, 10)], scenery=16170)]), None
+    yield case([imp(), PT], [op('start', quest=IC), j(10), op('set_stage', quest=IC, stage=100),
+                             op('get_config', quest=IC, stage=10), op('get_config', quest=IC, stage=100),
+                             op('to_string', quest=IC)]), 0
+    yield case([imp(when='scan'), PT], [op('get_quest', quest=IC), j(10)]), 0
+    yield case([imp(), PT], [op('has_requirements', quest=IC), op('is_started', quest=IC)], [player(stages=[(I, 10)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
-                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases]:
+                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases, imp_cases]:
         yield from group()

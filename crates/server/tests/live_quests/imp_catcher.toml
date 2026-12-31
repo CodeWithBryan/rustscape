@@ -1,0 +1,149 @@
+# Imp Catcher (docs/imp-catcher.md) in the live world, every stage with real actions: a character carrying the four
+# beads Grayzag's imps drop (the imps' drop tables, not this port) asks Wizard Mizgog on the Wizards' Tower's top floor
+# for a quest, accepts it (quest.start: stage 10), reads the journal (all four beads held), tells him the beads are
+# found, hands them over (WizardMizgogDialogue's remove of the four, the lock, his animation and the 3-tick pulse) and
+# the pulse finishes the quest (ImpCatcher.finish: the reward screen, 875 Magic experience, the table checked, the
+# amulet of accuracy added). After it he answers the two questions.
+quest = "IMP_CATCHER"
+npc = 706
+at = [3104, 3161, 2]
+character = "impcatch"
+inventory = [[0, 1474, 1], [1, 1470, 1], [2, 1476, 1], [3, 1472, 1]]
+holds = [[1478, 1]]
+
+[[step]]
+journal = ["I can start this quest by speaking to", "There are no requirements for this quest."]
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Give me a quest!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Give me a quest what?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Give me a quest please."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Give me a quest please."
+expect = "Give me a quest please."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well seeing as you asked nicely... I could do with some"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The wizard Grayzag next door decided he didn't like"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The imps stole all sorts of my things."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "But they stole my four magical beads."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "These imps have now spread out all over the kingdom."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll try"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll try"
+expect = "I'll try."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's great, thank you."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["I have spoken to Wizard Mizgog.", "I have collected all the missing beads and need to return"]
+
+[[step]]
+press = "talk"
+expect = "So how are you doing finding my beads?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've got all four beads. It was hard work I can tell you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Give them here and I'll check that they really are MY"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You give four coloured beads to Wizard Mizgog."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+reward = ["You have completed the Imp Catcher Quest!", "875 Magic XP", "Amulet of Accuracy"]
+
+[[step]]
+stage = 100
+
+[[step]]
+xp = [6, 175]
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["I have collected all the beads.", "QUEST COMPLETE!"]
+
+[[step]]
+press = "talk"
+expect = "Got any more quests?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Do you know any interesting spells you could teach me?"
+expect = "Do you know any interesting spells you could teach me?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't think so, the type of magic I study involves"
+chatbox = 242
+
+[[step]]
+press = "end"

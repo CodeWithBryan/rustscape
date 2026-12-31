@@ -244,6 +244,10 @@ pub struct Inner {
     /// familiar binding: the player, the item, pet and deleteItem
     /// (super::quests, `Live::summon_quest_pets`).
     pub quest_summons: Vec<(P, i32, bool, bool)>,
+    /// `SceneryBuilder.replace(scenery, scenery.transform(id), ticks)` a
+    /// quest class asked for (ImpCatcher's table): the location, the id and
+    /// the ticks (super::quests, `Live::replace_quest_scenery`).
+    pub quest_scenery: Vec<([i32; 3], i32, i32)>,
     /// The shops' tables, configuration and open-shop attributes
     /// (super::shopping).
     pub shops: super::shopping::ShopState,

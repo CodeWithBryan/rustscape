@@ -435,6 +435,15 @@ docs/tree-gnome-village.md and docs/tree-gnome-village-dialogues.md. TreeGnomeVi
 KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, no corpus);
 `live_quests/tree_gnome_village.toml` walks the quest.
 
+## 22. Imp Catcher
+
+`WizardTowerPlugin.WizardMizgogDialogue` (`wizard-mizgog-dialogue`) with `ImpCatcher` in the quests corpus:
+docs/imp-catcher.md. Its overlay is a copy of the quest kit's (oracle/wizard-mizgog-dialogue/stand-ins) with
+Scenery's `transform`, SceneryBuilder's three-argument `replace` and a recorded `Player.unlock`, so no other corpus's
+provenance changed. `quests::Host` gained `scenery_at` and `scenery_replace` (the finish's table); the finishing pulse
+is the kit's kept pulse (`pulse` op) and, live, `world/live/imp_catcher.rs`. `live_quests/imp_catcher.toml` walks the
+quest.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's

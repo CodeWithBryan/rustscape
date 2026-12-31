@@ -761,6 +761,7 @@ fn tick(live: &mut Live) {
     live.inserted = 0;
     live.queue_quest_scripts();
     live.summon_quest_pets();
+    live.replace_quest_scenery();
     live.barcrawl_pulses();
     live.lost_city_pulses();
     live.desert_treasure_tick();

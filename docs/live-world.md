@@ -1201,6 +1201,9 @@ Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
 ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
+Imp Catcher's `finish` with a full inventory (`GroundItemManager.create` of the amulet where the player stands, as
+Gertrude's Cat's) and a quest class's `RegionManager.getObject` from a quest call whose caller holds no scene (every
+dialogue quest call holds it: `QuestHost::run_in_world`), `world/live/quests.rs`, docs/imp-catcher.md;
 Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
 "take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
 Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,

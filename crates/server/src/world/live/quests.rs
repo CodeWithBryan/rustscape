@@ -59,6 +59,7 @@ use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
 use crate::world::content::varrock::shield_of_arrav::{self, ShieldofArrav};
+use crate::world::content::wiztower::imp_catcher::{self, ImpCatcher};
 use crate::world::interfaces;
 use crate::world::quests::{self, Error, Level, Player, Quest, Registry, Result, RewardClose};
 use rs09_game_core::random::JavaRandom;
@@ -69,7 +70,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 32] = [
+pub const PORTED: [(&str, MakeQuest); 33] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -132,6 +133,7 @@ pub const PORTED: [(&str, MakeQuest); 32] = [
     (goblin_diplomacy::CLASS, || {
         Arc::new(GoblinDiplomacy::default())
     }),
+    (imp_catcher::CLASS, || Arc::new(ImpCatcher::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -190,6 +192,9 @@ pub struct QuestHost<'a> {
     /// `Repository.getPlayerByName` answered before the body runs (a pure
     /// read of the name map): the name and what it found.
     lookup: Option<(String, Option<P>)>,
+    /// The world's scene, when the caller holds it (`run_in_world`): the
+    /// scenery lookups of a quest class (ImpCatcher's table).
+    walk: Option<&'a mut super::walk::Walk>,
 }
 
 impl<'a> QuestHost<'a> {
@@ -213,11 +218,22 @@ impl<'a> QuestHost<'a> {
         lookup: Option<(String, Option<P>)>,
         f: impl FnOnce(&mut QuestHost<'_>, Player) -> Result<T>,
     ) -> Result<T> {
+        Self::run_in_world(inner, None, p, lookup, f)
+    }
+    /// [`QuestHost::run`] with the world's scene for the scenery lookups.
+    pub fn run_in_world<T>(
+        inner: &'a mut Inner,
+        walk: Option<&'a mut super::walk::Walk>,
+        p: &P,
+        lookup: Option<(String, Option<P>)>,
+        f: impl FnOnce(&mut QuestHost<'_>, Player) -> Result<T>,
+    ) -> Result<T> {
         let mut host = QuestHost {
             inner,
             players: vec![p.clone()],
             copies: vec![None],
             lookup,
+            walk,
         };
         let result = f(&mut host, Player(0));
         let flushed = host.flush();
@@ -943,6 +959,30 @@ impl quests::Host for QuestHost<'_> {
         self.inner.queue_native(&p, frame);
         Ok(())
     }
+    fn scenery_at(&mut self, [x, y, z]: [i32; 3]) -> Result<Option<i32>> {
+        let Some(walk) = self.walk.as_deref_mut() else {
+            let why = format!(
+                "not ported in the live world: RegionManager.getObject({x}, {y}, {z}) from a \
+                 quest call that holds no scene"
+            );
+            self.inner.log_line(format!("Refused: {why}"));
+            return Err(Error::Binding(why));
+        };
+        let object = walk
+            .scene
+            .context(&mut walk.maps)
+            .object(crate::world::doors::Location::new(x, y, z), -1, -1)
+            .map_err(binding)?;
+        Ok(object.map(|o| o.read().id))
+    }
+    /// SceneryBuilder.replace needs the world's restore pulse: the request
+    /// waits in `Inner::quest_scenery` for `Live::replace_quest_scenery`,
+    /// run as soon as the quest call returns (the dialogue's host) or as the
+    /// next tick starts.
+    fn scenery_replace(&mut self, location: [i32; 3], _: i32, id: i32, ticks: i32) -> Result<()> {
+        self.inner.quest_scenery.push((location, id, ticks));
+        Ok(())
+    }
 }
 
 impl Inner {
@@ -1017,6 +1057,32 @@ pub const DRUIDIC_RITUAL_LAMBDA: &str =
     "content.region.asgarnia.taverley.quest.DruidicRitual$questCloseEvent$1";
 
 impl super::host::Live {
+    /// Runs the familiar summons a quest class asked the quest host for
+    /// (`Inner::quest_summons`): `familiarManager.summon(item, pet,
+    /// deleteItem)` for each player still in the world.
+    pub fn replace_quest_scenery(&mut self) {
+        let pending = std::mem::take(&mut self.inner.quest_scenery);
+        for ([x, y, z], id, ticks) in pending {
+            let walk = &mut self.walk;
+            let object = walk
+                .scene
+                .context(&mut walk.maps)
+                .object(crate::world::doors::Location::new(x, y, z), -1, -1);
+            let done = match object {
+                Ok(Some(object)) => crate::world::content::listener::ListenerHost::replace_scenery(
+                    self, &object, id, ticks, None,
+                )
+                .map_err(|e| format!("{e:?}")),
+                Ok(None) => Err("no scenery".into()),
+                Err(e) => Err(format!("{e:?}")),
+            };
+            if let Err(error) = done {
+                self.inner.log_line(format!(
+                    "SceneryBuilder.replace at ({x}, {y}, {z}) to {id} failed: {error}"
+                ));
+            }
+        }
+    }
     /// Runs the familiar summons a quest class asked the quest host for
     /// (`Inner::quest_summons`): `familiarManager.summon(item, pet,
     /// deleteItem)` for each player still in the world.

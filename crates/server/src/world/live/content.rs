@@ -86,6 +86,8 @@ pub struct ContentWorld {
     pub restless_ghost: super::restless_ghost::GhostWorld,
     /// Ernest the Chicken's pulses (super::ernest_the_chicken).
     pub ernest: super::ernest_the_chicken::ErnestWorld,
+    /// Imp Catcher's pulses (super::imp_catcher).
+    pub imp_catcher: super::imp_catcher::ImpWorld,
     /// Draynor Manor's handlers, pulses and lever extensions (super::draynor_manor).
     pub manor: super::draynor_manor::ManorWorld,
     /// Black Knights' Fortress's pulses (super::black_knights_fortress).
@@ -126,6 +128,7 @@ impl ContentWorld {
             pirates_treasure: Default::default(),
             restless_ghost: Default::default(),
             ernest: Default::default(),
+            imp_catcher: Default::default(),
             manor: Default::default(),
             fortress: Default::default(),
             dig_site_tables: None,

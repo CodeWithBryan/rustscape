@@ -57,6 +57,7 @@ pub mod eating;
 pub mod ectophial;
 pub mod equipment;
 pub mod ernest_the_chicken;
+pub mod imp_catcher;
 pub mod events;
 pub mod familiars;
 pub mod farming;

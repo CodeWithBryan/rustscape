@@ -1,0 +1,22 @@
+# Wizard Mizgog (WizardTowerPlugin.WizardMizgogDialogue, 706, docs/imp-catcher.md) on the Wizards' Tower's top floor.
+# The dialogue reads Imp Catcher's stage (quest index 21): the three demands (0), the beads (10: none held here) and
+# his two answers after the quest (100).
+[[target]]
+npc = 706
+at = [3104, 3161, 2]
+label = "Mizgog, not started"
+reach = ["Give me a quest!", "Give me a quest what?", "Or else what? You'll attack me?", "Ah now you're assuming I have one to give."]
+
+[[target]]
+npc = 706
+at = [3104, 3161, 2]
+label = "Mizgog, stage 10"
+quests = [[21, 10]]
+reach = ["So how are you doing finding my beads?", "I've not found any yet.", "Well get on with it. I've lost a white bead, a read bead, a"]
+
+[[target]]
+npc = 706
+at = [3104, 3161, 2]
+label = "Mizgog, complete"
+quests = [[21, 100]]
+reach = ["No, everything is good with the world today.", "I don't think so, the type of magic I study involves"]
