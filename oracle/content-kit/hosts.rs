@@ -1409,6 +1409,10 @@ mod quest_kit {
             let node = self.node();
             self.m.static_level(&node, skill).map_err(lift)
         }
+        /// `player.skills.staticLevels`: only ScorpionCatcher's journal reads it, which no kit dialogue draws.
+        fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
+            Err(Error::Binding("staticLevels is not modelled by the kit".into()))
+        }
         /// The overlay Container's `add(item, player)` of a new Item: the
         /// recorded add, then `GroundItemManager.create(item, player)` when
         /// it fails.

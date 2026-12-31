@@ -26,6 +26,7 @@ import content.region.kandarin.ardougne.quest.monksfriend.MonksFriend;
 import content.region.kandarin.quest.waterfall.WaterfallQuest;
 import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.taverley.quest.witchshouse.WitchsHouse;
+import content.region.kandarin.quest.scorpioncatcher.ScorpionCatcher;
 import content.region.asgarnia.portsarim.quest.piratestreasure.PiratesTreasure;
 import content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhost;
 import content.region.misthalin.draynor.quest.ernest.ErnestTheChicken;
@@ -206,6 +207,7 @@ public class Support {
         if ("arrav".equals(kind)) return new ShieldofArrav();
         if ("goblin".equals(kind)) return new GoblinDiplomacy();
         if ("witchhouse".equals(kind)) return new WitchsHouse();
+        if ("scorpion".equals(kind)) return new ScorpionCatcher();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();

@@ -50,6 +50,8 @@ def romeo(when='before'):
     return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
 def witchhouse(when='before'):
     return dict(kind='witchhouse', quest='WITCHS_HOUSE', when=when)
+def scorpion(when='before'):
+    return dict(kind='scorpion', quest='SCORPION_CATCHER', when=when)
 
 
 def arrav(when='before'):
@@ -1325,10 +1327,40 @@ def witchhouse_cases():
                [player(stages=[(W, 10)])]), None
 
 
+def scorpion_cases():
+    # ScorpionCatcher (the unchanged Kotlin class): the journal by the argument stage and the three caught attributes
+    # (0 with the Prayer requirement read through skills.staticLevels, met or not; 10 the Seers' line; 20 with and
+    # without the first scorpion; 30 and 40 by the barbarian and monk scorpions; all three caught; 100); the finish.
+    S = 108
+    SC = 'SCORPION_CATCHER'
+    T, B, M = 'scorpion_catcher:caught_taverly', 'scorpion_catcher:caught_barb', 'scorpion_catcher:caught_monk'
+    j = lambda stage: op('draw_journal', quest=SC, stage=stage)
+    for levels, sweep in [(None, 0), ({5: 31}, 0), ({5: 30}, None), ({5: 99}, None)]:
+        yield case([scorpion(), DORIC], [j(0)], [player(levels=levels)]), sweep
+    for stage, sweep in [(10, 0), (20, 0), (30, 0), (40, 0), (100, 0), (1, None), (25, None), (35, None),
+                         (99, None), (101, None), (-1, None)]:
+        yield case([scorpion(), DORIC], [j(stage)], [player(stages=[(S, stage)])]), sweep
+    combos = [{}, {T: True}, {B: True}, {M: True}, {T: True, B: True}, {T: True, M: True}, {B: True, M: True},
+              {T: True, B: True, M: True}, {T: False, B: False, M: False}]
+    for stage in [0, 10, 20, 30, 40, 100]:
+        for attrs in combos:
+            yield case([scorpion(), DORIC], [j(stage)], [player(stages=[(S, stage)], attributes=attrs)]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(S, 40)], points=3, room=room, attributes={T: True, B: True, M: True})
+        yield case([scorpion(), DORIC], [op('finish', quest=SC), op('close_reward'), j(100)], [p]), sweep
+    yield case([scorpion(), DORIC], [op('finish', quest=SC), op('finish', quest=SC)], [player(stages=[(S, 40)])]), None
+    yield case([scorpion(), DORIC], [op('start', quest=SC), j(10), op('set_stage', quest=SC, stage=100),
+                                     op('get_config', quest=SC, stage=0), op('get_config', quest=SC, stage=10),
+                                     op('get_config', quest=SC, stage=100), op('to_string', quest=SC)]), 0
+    yield case([scorpion(when='scan'), DORIC], [op('get_quest', quest=SC), j(10)]), None
+    yield case([scorpion(), DORIC], [op('has_requirements', quest=SC), op('is_started', quest=SC)],
+               [player(stages=[(S, 10)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases]:
+                  witchhouse_cases, scorpion_cases]:
         yield from group()
