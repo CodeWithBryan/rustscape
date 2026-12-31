@@ -48,6 +48,12 @@ def goblin(when='before'):
 
 def romeo(when='before'):
     return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
+def nature(when='before'):
+    return dict(kind='nature', quest='NATURE_SPIRIT', when=when)
+def fenk(when='before'):
+    return dict(kind='fenk', quest='CREATURE_OF_FENKENSTRAIN', when=when)
+def haunted(when='before'):
+    return dict(kind='haunted', quest='HAUNTED_MINE', when=when)
 def witchhouse(when='before'):
     return dict(kind='witchhouse', quest='WITCHS_HOUSE', when=when)
 def scorpion(when='before'):
@@ -1377,6 +1383,131 @@ def demon_cases():
     yield case([demon(), PT], [op('has_requirements', quest=DS), op('is_started', quest=DS)], [player(stages=[(D, 10)])]), None
 
 
+def nature_cases():
+    # NatureSpiritQuest (the unchanged class): the journal by the argument stage. Stage 0 reads The Restless Ghost and
+    # Priest in Peril (base quests here) complete or not and the Crafting level (18 met or not) in every mix; 5 to 99
+    # each band the stage reads (10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75 and stages between), 45 and 50
+    # with the fungus placed, held or neither and the card placed or not; 100 the summary; the finish (the sickle's
+    # model, the reward lines, the three skills' experience, NSUtils.cleanupAttributes' two removals) and its close.
+    N = 95
+    NS = 'NATURE_SPIRIT'
+    G, P = 25, 99
+    PIP = quest('PRIEST_IN_PERIL', 99, 98, 1, [302, 0, 1, 100])
+    Q = [nature(), GHOST, PIP]
+    j = lambda stage: op('draw_journal', quest=NS, stage=stage)
+    FP, CP, FUNGUS = 'ns:fungus_placed', 'ns:card_placed', 2970
+    for ghost_done in [False, True]:
+        for pip_done in [False, True]:
+            for craft in [17, 18]:
+                stages = [(N, 0), (G, 100 if ghost_done else 40), (P, 100 if pip_done else 60)]
+                sweep = 0 if (ghost_done and pip_done and craft == 18) or not (ghost_done or pip_done or craft == 18) else None
+                yield case(Q, [j(0)], [player(stages=stages, levels={12: craft})]), sweep
+    for stage in [5, 10, 14, 15, 19, 20, 24, 25, 29, 30, 34, 35, 39, 40, 44, 55, 59, 60, 64, 65, 69, 70, 74, 75, 99, 100]:
+        yield case(Q, [j(stage)], [player(stages=[(N, stage)])]), 0 if stage % 5 == 0 else None
+    for stage in [45, 50, 54]:
+        for attrs, inventory in [(None, None), ({FP: True}, None), (None, {FUNGUS: 1}), ({FP: True, CP: True}, {FUNGUS: 1}),
+                                 ({CP: True}, None), ({FP: False, CP: False}, {FUNGUS: 2})]:
+            yield case(Q, [j(stage)], [player(stages=[(N, stage)], attributes=attrs, inventory=inventory)]), \
+                0 if stage == 45 else None
+    for stage in [-1, 101, 150]:
+        yield case(Q, [j(stage)], [player(stages=[(N, stage)])]), None
+    yield case(Q, [j(100)], [player(stages=[(N, 45)])]), None
+    every = {FP: True, CP: True, 'ns:ghasts_killed': 3}
+    yield case(Q, [op('finish', quest=NS), op('close_reward'), j(100)], [player(stages=[(N, 75)], points=5, attributes=every)]), 0
+    yield case(Q, [op('finish', quest=NS), op('finish', quest=NS)], [player(stages=[(N, 75)])]), None
+    yield case(Q, [op('start', quest=NS), j(10), op('set_stage', quest=NS, stage=20), j(20),
+                   op('get_config', quest=NS, stage=10), op('get_config', quest=NS, stage=100), op('to_string', quest=NS)]), 0
+    yield case([nature(when='scan'), GHOST, PIP], [op('get_quest', quest=NS), j(10)]), 0
+    yield case(Q, [op('has_requirements', quest=NS), op('is_started', quest=NS)], [player(stages=[(N, 20)])]), None
+
+
+def fenk_cases():
+    # CreatureOfFenkenstrain (the unchanged class): the journal reads the repository's stage (getStage, the argument
+    # shadowed) and ContentAPI getQuestStage for the start. Stage 0 reads the Crafting and Thieving static levels and
+    # Priest in Peril and The Restless Ghost in every mix; 1 to 9 each band, 100 the summary, an argument that differs
+    # from the stage; hasRequirements in every mix (all four read); reset (varp 399 and the eight attributes);
+    # setStage and sync_tab through updateVarps (399 at 3 for stage 4, at 8 from 8); the finish and its close.
+    F = 41
+    CF = 'CREATURE_OF_FENKENSTRAIN'
+    G, P = 25, 99
+    PIP = quest('PRIEST_IN_PERIL', 99, 98, 1, [302, 0, 1, 100])
+    Q = [fenk(), GHOST, PIP]
+    j = lambda stage: op('draw_journal', quest=CF, stage=stage)
+    for craft in [19, 20]:
+        for thief in [24, 25]:
+            for ghost_done in [False, True]:
+                for pip_done in [False, True]:
+                    stages = [(F, 0), (G, 100 if ghost_done else 4), (P, 100 if pip_done else 60)]
+                    every = craft == 20 and thief == 25 and ghost_done and pip_done
+                    none = craft == 19 and thief == 24 and not ghost_done and not pip_done
+                    yield case(Q, [j(0), op('has_requirements', quest=CF)],
+                               [player(stages=stages, levels={12: craft, 17: thief})]), 0 if every or none else None
+    for stage in [1, 2, 3, 4, 5, 6, 7, 8, 9, 99, 100, 150, -1]:
+        yield case(Q, [j(stage)], [player(stages=[(F, stage)])]), 0 if stage in (1, 2, 3, 4, 5, 6, 7, 8, 100) else None
+    yield case(Q, [j(100)], [player(stages=[(F, 3)])]), None
+    yield case(Q, [j(0)], [player(stages=[(F, 6)])]), None
+    yield case(Q, [j(5)], [player(stages=[(F, 0)], levels={12: 20, 17: 25})]), None
+    attrs = {k: True for k in ['quest:creatureoffenkenstrain-arms', 'quest:creatureoffenkenstrain-legs',
+                               'quest:creatureoffenkenstrain-torso', 'quest:creatureoffenkenstrain-decaphead',
+                               'quest:creatureoffenkenstrain-amuletonmemorial', 'quest:creatureoffenkenstrain-keyonsheddoor',
+                               'quest:creatureoffenkenstrain-needle', 'quest:creatureoffenkenstrain-thread']}
+    yield case(Q, [op('reset', quest=CF)], [player(stages=[(F, 5)], attributes=attrs)]), 0
+    yield case(Q, [op('reset', quest=CF)], [player(stages=[(F, 0)])]), None
+    for stage in [3, 4, 5, 7, 8, 9, 100]:
+        yield case(Q, [op('set_stage', quest=CF, stage=stage), j(stage)], [player(stages=[(F, 1)])]), 0 if stage in (4, 8) else None
+    for stage in [0, 3, 4, 5, 8, 100]:
+        yield case(Q, [op('sync_tab')], [player(stages=[(F, stage)])]), 0 if stage in (4, 8) else None
+    yield case(Q, [op('finish', quest=CF), op('close_reward'), j(100)], [player(stages=[(F, 8)], points=4)]), 0
+    yield case(Q, [op('finish', quest=CF), op('finish', quest=CF)], [player(stages=[(F, 8)])]), None
+    yield case(Q, [op('start', quest=CF), j(1), op('set_stage', quest=CF, stage=2), j(2),
+                   op('get_config', quest=CF, stage=1), op('get_config', quest=CF, stage=9), op('get_config', quest=CF, stage=100),
+                   op('to_string', quest=CF)]), 0
+    yield case([fenk(when='scan'), GHOST, PIP], [op('get_quest', quest=CF), j(1)]), 0
+    yield case(Q, [op('is_started', quest=CF)], [player(stages=[(F, 2)])]), None
+
+
+def haunted_cases():
+    # HauntedMine (the unchanged class): the journal by ContentAPI getQuestStage (the argument shadowed). Stage 0 reads
+    # the Agility and Crafting static levels and Priest in Peril in every mix (and draws the later bands' scrolling
+    # twice); 1 to 8 each band, 100 the summary, stages between and an argument that differs from the stage; reset
+    # (three attributes, varbit 382 and Lair of Tarn's kill); setStage and sync_tab through updateVarps (varbit 382
+    # written for every test the stage passes); the finish and its close.
+    M = 73
+    HM = 'HAUNTED_MINE'
+    P = 99
+    PIP = quest('PRIEST_IN_PERIL', 99, 98, 1, [302, 0, 1, 100])
+    Q = [haunted(), PIP]
+    j = lambda stage: op('draw_journal', quest=HM, stage=stage)
+    for agility in [14, 15]:
+        for craft in [34, 35]:
+            for pip_done in [False, True]:
+                stages = [(M, 0), (P, 100 if pip_done else 60)]
+                every = agility == 15 and craft == 35 and pip_done
+                none = agility == 14 and craft == 34 and not pip_done
+                yield case(Q, [j(0)], [player(stages=stages, levels={16: agility, 12: craft})]), 0 if every or none else None
+    for stage in [1, 2, 3, 4, 5, 6, 7, 8, 9, 50, 99, 100, 150, -1]:
+        yield case(Q, [j(stage)], [player(stages=[(M, stage)])]), 0 if stage in (1, 2, 3, 4, 5, 6, 7, 8, 100) else None
+    yield case(Q, [j(100)], [player(stages=[(M, 3)])]), None
+    yield case(Q, [j(4)], [player(stages=[(M, 0)])]), None
+    attrs = {'quest:hauntedmine-fungusplaced': True, 'quest:hauntedmine-cartsent': True,
+             'quest:hauntedmine-keymentioned': True, 'miniquest:lairoftarn-killedtarn': True,
+             'quest:hauntedmine-zealotkeyreturned': True}
+    yield case(Q, [op('reset', quest=HM)], [player(stages=[(M, 100)], attributes=attrs)]), 0
+    yield case(Q, [op('reset', quest=HM)], [player(stages=[(M, 0)])]), None
+    for stage in [0, 1, 2, 3, 4, 5, 6, 7, 8, 100]:
+        yield case(Q, [op('set_stage', quest=HM, stage=stage), j(stage)], [player(stages=[(M, 1)])]), \
+            0 if stage in (0, 4, 100) else None
+    for stage in [0, 2, 5, 7, 8, 100]:
+        yield case(Q, [op('sync_tab')], [player(stages=[(M, stage)])]), 0 if stage in (0, 100) else None
+    yield case(Q, [op('finish', quest=HM), op('close_reward'), j(100)], [player(stages=[(M, 8)], points=4)]), 0
+    yield case(Q, [op('finish', quest=HM), op('finish', quest=HM)], [player(stages=[(M, 8)])]), None
+    yield case(Q, [op('start', quest=HM), j(1), op('set_stage', quest=HM, stage=2), j(2),
+                   op('get_config', quest=HM, stage=1), op('get_config', quest=HM, stage=11), op('get_config', quest=HM, stage=100),
+                   op('to_string', quest=HM)]), 0
+    yield case([haunted(when='scan'), PIP], [op('get_quest', quest=HM), j(1)]), 0
+    yield case(Q, [op('has_requirements', quest=HM), op('is_started', quest=HM)], [player(stages=[(M, 2)])]), None
+
+
 def witchhouse_cases():
     # WitchsHouse (the unchanged class): the journal by the argument stage (0; any other the two struck lines, 10 the
     # garden line, 100 or more the struck ending and QUEST COMPLETE); the finish (the two reward lines through
@@ -1465,5 +1596,5 @@ def cases():
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, imp_cases, demon_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases]:
         yield from group()

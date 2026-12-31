@@ -9,6 +9,8 @@ an option is its button).
 
 CLASS = 'content.region.misthalin.quest.priestinperil.DrezelMonumentDialogue'
 QUEST = 'content.region.misthalin.quest.priestinperil.PriestInPeril'
+# Nature Spirit's quest class, for the cases that walk NSDrezelDialogue to its start (the definition alone cannot start).
+NATURE_QUEST = 'content.region.morytania.quest.naturespirit.NatureSpiritQuest'
 NPC = 7707
 INDEX = 99
 NATURE = 95
@@ -34,13 +36,15 @@ def C(n):
     return [H(1)] * n
 
 
-def case(name, actions, sweep=None, stage=0, nature=0, registered=True, nature_registered=True, **world):
+def case(name, actions, sweep=None, stage=0, nature=0, registered=True, nature_registered=True, nature_class=False,
+         **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
-    out.setdefault('unstackable', [PLAIN, PURE, 2952])
-    out['questClasses'] = [QUEST] if registered else []
-    out['questDefinitions'] = [['NATURE_SPIRIT', NATURE, 94, 2, 307, 0, 1, 110]] if nature_registered else []
+    out.setdefault('unstackable', [PLAIN, PURE, 2952, 2327, 2323])
+    out['questClasses'] = ([QUEST] if registered else []) + ([NATURE_QUEST] if nature_class else [])
+    out['questDefinitions'] = ([['NATURE_SPIRIT', NATURE, 94, 2, 307, 0, 1, 110]]
+                               if nature_registered and not nature_class else [])
     out['questStages'] = {str(INDEX): stage, str(NATURE): nature}
     # Quest.finish's jingle draw, which the native host answers from the case (the oracle's draw is unseeded and
     # unrecorded).
@@ -81,7 +85,7 @@ def cases():
     yield case('stage 100: the warning', START, 1, stage=100)
     warn = START + C(8)
     yield case('stage 100: warned', warn, len(warn) - 1, stage=100)
-    # Warned: the Nature Spirit bands reached without NSDrezelDialogue.
+    # Warned: the Nature Spirit bands at or below 5.
     for nature in [0, 5]:
         talk = START + C(1)
         yield case(f'nature {nature}: options', talk, 2 if nature == 0 else None, stage=100, nature=nature,
@@ -92,6 +96,16 @@ def cases():
                    nature=nature, talkedDrezel=True)
         yield case(f'nature {nature}: no button', talk + [H(5)], None, stage=100, nature=nature,
                    talkedDrezel=True)
+    # The greeting's second option to its end: NSDrezelDialogue opened and handled (its options), walked to the quest
+    # started.
+    into = START + C(1) + [O(2)] + C(2)
+    yield case('nature 0: into NSDrezelDialogue', into, len(into) - 1, stage=100, talkedDrezel=True)
+    accept = into + [O(2)] + C(2) + [O(4)] + C(2) + [O(1)] + C(5)
+    yield case('nature 0: NSDrezelDialogue accepted', accept, None, stage=100, talkedDrezel=True, nature_class=True)
+    # Nature Spirit's stages 6 to 99: NSDrezelDialogue opened from the open.
+    for nature in [6, 15, 35, 40, 99]:
+        yield case(f'nature {nature}: NSDrezelDialogue', START + C(5), 1 if nature in (6, 35) else None, stage=100,
+                   nature=nature, talkedDrezel=True)
     yield case('nature 100', START, 1, stage=100, nature=100, talkedDrezel=True)
     yield case('nature 100: the end', START + C(1), None, stage=100, nature=100, talkedDrezel=True)
     yield case('stage 0: nature 0', START, None, stage=0)

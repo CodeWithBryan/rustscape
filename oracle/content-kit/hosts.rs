@@ -1114,6 +1114,15 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::demon_slayer::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::demon_slayer::DemonSlayer::default())
                     }
+                    Some(rs09_server::world::content::morytania::nature_spirit::CLASS) => {
+                        Arc::new(rs09_server::world::content::morytania::nature_spirit::NatureSpiritQuest::default())
+                    }
+                    Some(rs09_server::world::content::morytania::creature_of_fenkenstrain::CLASS) => {
+                        Arc::new(rs09_server::world::content::morytania::creature_of_fenkenstrain::CreatureOfFenkenstrain::default())
+                    }
+                    Some(rs09_server::world::content::morytania::haunted_mine::CLASS) => {
+                        Arc::new(rs09_server::world::content::morytania::haunted_mine::HauntedMine::default())
+                    }
                     Some(rs09_server::world::content::taverley::witchs_house::CLASS) => {
                         Arc::new(rs09_server::world::content::taverley::witchs_house::WitchsHouse::default())
                     }
@@ -4117,5 +4126,40 @@ impl content::kandarin::tree_gnome_village_dialogues::Host for Model {
     fn tgv_submit_ceremony(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("getScenery", vec![json!(2543), json!(3168), json!(0)])?;
         self.emit("submitPulse", vec![json!(0)])
+    }
+}
+
+/// Nature Spirit's dialogue services, as oracle/nature-spirit-kit records them (the player's oid is 0): the overlay
+/// Player's `lock(ticks)` ("lock") and `lock()` ("lockAll"), the kit's two-location `spawnProjectile`
+/// ("spawnProjectileAt"), and the pulses: SickleBlessPulse reads the player's location when built, then the quest
+/// kit's Pulser records "submitPulse" (delay 1), as it does CompleteSpellPulse's `Pulse(2)`; BlessingPulse and
+/// Tarlock's `Pulse(4)` go to the kit's PulseManager ("pulseRun" with the delay). None is run.
+impl content::morytania::nature_spirit::Host for Model {
+    fn ns_lock(&mut self, _: &NodeHandle, ticks: i32) -> Result<()> {
+        self.emit("lock", vec![json!(0), json!(ticks)])
+    }
+    fn ns_lock_all(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("lockAll", vec![json!(0)])
+    }
+    fn ns_projectile_at(&mut self, from: [i32; 3], to: [i32; 3], args: [i32; 6]) -> Result<()> {
+        let mut l = vec![json!(from), json!(to)];
+        l.extend(args.iter().map(|a| json!(a)));
+        self.emit("spawnProjectileAt", l)
+    }
+    fn ns_submit(
+        &mut self,
+        player: &NodeHandle,
+        pulse: content::morytania::nature_spirit::NsPulse<usize>,
+    ) -> Result<()> {
+        use content::morytania::nature_spirit::NsPulse as P;
+        match pulse {
+            P::SickleBless { .. } => {
+                rs09_server::world::dialogue_dsl::Host::location(self, player)?;
+                self.emit("submitPulse", vec![json!(1)])
+            }
+            P::CompleteSpell => self.emit("submitPulse", vec![json!(2)]),
+            P::Blessing { .. } => self.emit("pulseRun", vec![json!(0), json!(1)]),
+            P::TarlockSpell { .. } => self.emit("pulseRun", vec![json!(0), json!(4)]),
+        }
     }
 }

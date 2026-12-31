@@ -35,6 +35,9 @@ import content.region.asgarnia.falador.quest.blackknightsfortress.BlackKnightsFo
 import content.region.asgarnia.falador.quest.TheKnightsSword;
 import content.region.misthalin.varrock.quest.romeo.RomeoJuliet;
 import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
+import content.region.morytania.quest.naturespirit.NatureSpiritQuest;
+import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstrain;
+import content.region.morytania.quest.hauntedmine.HauntedMine;
 import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import content.region.misthalin.wiztower.quest.ImpCatcher;
@@ -213,6 +216,9 @@ public class Support {
         if ("sword".equals(kind)) return new TheKnightsSword();
         if ("romeo".equals(kind)) return new RomeoJuliet();
         if ("arrav".equals(kind)) return new ShieldofArrav();
+        if ("nature".equals(kind)) return new NatureSpiritQuest();
+        if ("fenk".equals(kind)) return new CreatureOfFenkenstrain();
+        if ("haunted".equals(kind)) return new HauntedMine();
         if ("goblin".equals(kind)) return new GoblinDiplomacy();
         if ("witchhouse".equals(kind)) return new WitchsHouse();
         if ("scorpion".equals(kind)) return new ScorpionCatcher();

@@ -2056,6 +2056,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::tree_gnome_village::TgvLambda>() {
             return self.0.tree_gnome_village_on(lambda.0, p, n).map_err(lerr);
         }
+        // NSListeners', MorytaniaListeners' and SilverSicklePlugin's (super::nature_spirit).
+        if let Some(lambda) = f.value::<super::nature_spirit::NsLambda>() {
+            return self.0.nature_spirit_on(lambda.0, p, n).map_err(lerr);
+        }
         // WitchsHousePlugin's and WitchesDiaryBook's (super::witchs_house).
         if let Some(lambda) = f.value::<super::witchs_house::WhLambda>() {
             return self.0.witchs_house_on(lambda.0, p, n).map_err(lerr);
@@ -2517,6 +2521,13 @@ impl listeners::Context for Ctx<'_> {
         // (super::dig_site).
         if let Some(lambda) = f.value::<super::dig_site::DigLambda>() {
             return self.0.dig_site_use(lambda.0, p, used, with).map_err(lerr);
+        }
+        // NSListeners' use-with lambdas (super::nature_spirit).
+        if let Some(lambda) = f.value::<super::nature_spirit::NsLambda>() {
+            return self
+                .0
+                .nature_spirit_use(lambda.0, p, used, with)
+                .map_err(lerr);
         }
         // Desert Treasure's use-with lambdas (super::desert_treasure).
         if let Some(lambda) = f.value::<super::desert_treasure::DtLambda>() {
