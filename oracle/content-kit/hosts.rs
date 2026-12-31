@@ -1111,6 +1111,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::taverley::witchs_house::CLASS) => {
                         Arc::new(rs09_server::world::content::taverley::witchs_house::WitchsHouse::default())
                     }
+                    Some(rs09_server::world::content::kandarin::scorpion_catcher::CLASS) => {
+                        Arc::new(rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
