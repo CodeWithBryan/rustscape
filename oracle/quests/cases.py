@@ -48,6 +48,8 @@ def goblin(when='before'):
 
 def romeo(when='before'):
     return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
+def arrav(when='before'):
+    return dict(kind='arrav', quest='SHIELD_OF_ARRAV', when=when)
 def ernest(when='before'):
     return dict(kind='ernest', quest='ERNEST_THE_CHICKEN', when=when)
 def gertrude(when='before'):
@@ -1266,9 +1268,40 @@ def romeo_cases():
     yield case([romeo(), PT], [op('has_requirements', quest=RJ), op('is_started', quest=RJ)], [player(stages=[(R, 20)])]), None
 
 
+
+def arrav_cases():
+    # ShieldofArrav (the unchanged class): newInstance defines its ten plugins (compile-only stand-ins, recorded by
+    # definePlugins); the journal by the argument stage (0 to 70 by tens, 100; any other only the base body) with the
+    # gang and mission attributes each branch reads (60: no mission, either, both; 70: Phoenix with the shield half
+    # held, banked or not, Black Arm; 100: either gang); the finish (both mission attributes removed, the reward lines,
+    # the crossbow's model).
+    S = 29
+    SA = 'SHIELD_OF_ARRAV'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=SA, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (40, 0), (50, 0), (60, 0), (70, 0), (100, 0), (5, None), (80, None)]:
+        yield case([arrav(), PT], [j(stage)], [player(stages=[(S, stage)])]), sweep
+    PM, BM, PG, BG = 'phoenix-mission', 'blackarm-mission', 'phoenix-gang', 'black-arm-gang'
+    for attrs, sweep in [({PM: True}, 0), ({BM: True}, 0), ({PM: True, BM: True}, 0), ({PM: False, BM: True}, None)]:
+        yield case([arrav(), PT], [j(60)], [player(stages=[(S, 60)], attributes=attrs)]), sweep
+    for kw, sweep in [({}, 0), ({'inventory': {763: 1}}, 0), ({'bank': {763: 1}}, None), ({'inventory': {765: 1}}, None)]:
+        yield case([arrav(), PT], [j(70)], [player(stages=[(S, 70)], attributes={PG: True}, **kw)]), sweep
+    yield case([arrav(), PT], [j(70)], [player(stages=[(S, 70)], attributes={BG: True})]), None
+    for attrs in [{PG: True}, {BG: True}, {PG: False, BG: True}]:
+        yield case([arrav(), PT], [j(100)], [player(stages=[(S, 100)], attributes=attrs)]), 0
+    p = player(stages=[(S, 70)], points=3, attributes={PG: True, PM: True, BM: True})
+    yield case([arrav(), PT], [op('finish', quest=SA), op('close_reward'), j(100)], [p]), 0
+    yield case([arrav(), PT], [op('finish', quest=SA), op('finish', quest=SA)], [player(stages=[(S, 70)])]), None
+    yield case([arrav(), PT], [op('start', quest=SA), j(10), op('set_stage', quest=SA, stage=20), j(20),
+                               op('get_config', quest=SA, stage=10), op('get_config', quest=SA, stage=100),
+                               op('to_string', quest=SA)]), 0
+    yield case([arrav(when='scan'), PT], [op('get_quest', quest=SA), j(10)]), 0
+    yield case([arrav(), PT], [op('has_requirements', quest=SA), op('is_started', quest=SA)], [player(stages=[(S, 20)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
-                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases]:
+                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases]:
         yield from group()

@@ -1,0 +1,8 @@
+# Jonny the Beard (JonnytheBeardPlugin, docs/shield-of-arrav.md): the beer refused.
+# On the Phoenix mission ("phoenix-mission") the talk ends at once with a game message
+# ("Johnny the beard is not interested in talking."), no dialogue to explore, so it is not a target.
+[[target]]
+npc = 645
+at = [3223, 3401, 0]
+label = "plain"
+reach = ["Will you buy me a beer?"]

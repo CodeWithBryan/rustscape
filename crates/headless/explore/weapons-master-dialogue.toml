@@ -1,0 +1,8 @@
+# The Phoenix Gang's weapons master (WeaponsMasterDialogue, docs/shield-of-arrav.md): a Phoenix's two topics.
+[[target]]
+npc = 643
+at = [3246, 3383, 1]
+label = "a Phoenix"
+quests = [[29, 70]]
+attributes = { "phoenix-gang" = true }
+reach = ["Hello fellow Phoenix! What are you after?"]

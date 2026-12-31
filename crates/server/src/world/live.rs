@@ -114,6 +114,7 @@ pub mod scripts;
 pub mod seats;
 pub mod servants;
 pub mod server;
+pub mod shield_of_arrav;
 pub mod shopping;
 pub mod skillcapes;
 pub mod slayer;

@@ -696,6 +696,19 @@ for _name in ['CrandorMapPlugin', 'DragonSlayerPlugin', 'DSMagicDoorPlugin', 'Dr
         f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'}}\n')
+# The plugins ShieldofArrav.newInstance defines (definePlugins records each class name; none is run here).
+for _pkg, _name in [('quest.shieldofarrav', 'CertificatePlugin'), ('quest.shieldofarrav', 'CuratorHaigHalenDialogue'),
+                    ('quest.shieldofarrav', 'JohnnyBeardNPC'), ('quest.shieldofarrav', 'JonnytheBeardPlugin'),
+                    ('quest.shieldofarrav', 'KatrineDialogue'), ('dialogue', 'KingRoaldDialogue'),
+                    ('quest.shieldofarrav', 'ReldoDialogue'), ('quest.shieldofarrav', 'ShieldArravPlugin'),
+                    ('quest.shieldofarrav', 'StravenDialogue'), ('quest.shieldofarrav', 'WeaponsMasterDialogue')]:
+    ADAPTERS[f'content/region/misthalin/varrock/{_pkg.replace(".", "/")}/{_name}.java'] = (
+        f'package content.region.misthalin.varrock.{_pkg};\n'
+        f'// Defined by ShieldofArrav.newInstance (recorded by definePlugins); never run here.\n'
+        f'public class {_name} implements core.plugin.Plugin<Object> {{\n'
+        f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'}}\n')
 ADAPTERS['content/region/asgarnia/portsarim/quest/piratestreasure/PiratesTreasurePlugin.java'] = (
     'package content.region.asgarnia.portsarim.quest.piratestreasure;\n'
     '// Defined by PiratesTreasure.newInstance (recorded by definePlugin); never run here.\n'

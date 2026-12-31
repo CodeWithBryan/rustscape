@@ -725,6 +725,22 @@ impl WalkHost<'_> {
             .is_ok_and(|h| Live::is_mta_plugin(&h))
     }
     fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
+        let content = self.walk.ground.options.handler(id).ok().and_then(|h| {
+            h.read()
+                .value::<super::pirates_treasure::ContentItemOption>()
+                .copied()
+        });
+        if content
+            == Some(super::pirates_treasure::ContentItemOption(
+                crate::world::content::varrock::shield_arrav_plugin::CLASS,
+            ))
+        {
+            // ShieldArravPlugin's "take" of a Phoenix crossbow, refused by
+            // name (super::shield_of_arrav).
+            return Err(legacy::Error::Binding(Some(
+                super::shield_of_arrav::CROSSBOW_REFUSAL.into(),
+            )));
+        }
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
                 "not ported in the live world: option handler {id} (only PickupPlugin is installed)"

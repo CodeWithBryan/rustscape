@@ -1,0 +1,10 @@
+# Baraek the fur trader (BaraekDialogue, docs/shield-of-arrav.md): the furs.
+# The Phoenix Gang's whereabouts at stage 30 is not a target: in the original's stage-30 branch,
+# "No, I don't like things like bribery." (stage 120) and "Yes. I'd like to be 20 gold coins richer
+# too." (stage 130) have no case, and "Okay. Have 20 gold coins." without the coins breaks without
+# sending anything (BaraekDialogue.java), so the chatbox stays open with nothing to continue: the
+# original's own dead end, which the explorer reports as a hang. The corpus covers those stages.
+[[target]]
+npc = 547
+at = [3217, 3435, 0]
+label = "plain"

@@ -545,6 +545,8 @@ pub const LIVE_QUEST_OPTION_HANDLERS: &[&str] = &[
     portsarim::pirates_treasure_plugin::CLASS,
     falador::bk_fortress_plugin::CABBAGE_CLASS,
     falador::bk_fortress_plugin::CLASS,
+    varrock::shield_arrav_plugin::CLASS,
+    varrock::shield_arrav_plugin::CERTIFICATE_CLASS,
 ];
 
 /// A ported NPC option handler plugin (an OptionHandler whose
@@ -599,6 +601,16 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
             new_instance: falador::bk_fortress_plugin::new_instance::<H>,
             handle: falador::bk_fortress_plugin::handle_npc::<H>,
+        }),
+        varrock::shield_arrav_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: varrock::shield_arrav_plugin::SIMPLE_NAME,
+            new_instance: varrock::shield_arrav_plugin::new_instance::<H>,
+            handle: varrock::shield_arrav_plugin::handle_npc::<H>,
+        }),
+        varrock::shield_arrav_plugin::CERTIFICATE_CLASS => Some(NpcOptionHandler {
+            simple_name: varrock::shield_arrav_plugin::CERTIFICATE_SIMPLE_NAME,
+            new_instance: varrock::shield_arrav_plugin::certificate_new_instance::<H>,
+            handle: varrock::shield_arrav_plugin::certificate_handle_npc::<H>,
         }),
         falador::bk_fortress_plugin::CABBAGE_CLASS => Some(NpcOptionHandler {
             simple_name: falador::bk_fortress_plugin::CABBAGE_SIMPLE_NAME,
@@ -689,6 +701,10 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: falador::falador_node_plugin::SIMPLE_NAME,
             handle: falador::falador_node_plugin::handle_scenery::<H>,
         }),
+        varrock::shield_arrav_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: varrock::shield_arrav_plugin::SIMPLE_NAME,
+            handle: varrock::shield_arrav_plugin::handle_scenery::<H>,
+        }),
         falador::bk_fortress_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
             handle: falador::bk_fortress_plugin::handle_scenery::<H>,
@@ -724,6 +740,10 @@ pub fn item_option_handler<H: Host>(class: &str) -> Option<ItemOptionHandler<H>>
         portsarim::pirates_treasure_plugin::CLASS => Some(ItemOptionHandler {
             simple_name: portsarim::pirates_treasure_plugin::SIMPLE_NAME,
             handle: portsarim::pirates_treasure_plugin::handle_item::<H>,
+        }),
+        varrock::shield_arrav_plugin::CLASS => Some(ItemOptionHandler {
+            simple_name: varrock::shield_arrav_plugin::SIMPLE_NAME,
+            handle: varrock::shield_arrav_plugin::handle_item::<H>,
         }),
         falador::bk_fortress_plugin::CLASS => Some(ItemOptionHandler {
             simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
@@ -763,6 +783,9 @@ pub type UseWithItem<H> = fn(&mut H, &dialogue::NodeHandle, i32, i32) -> dialogu
 pub fn use_item_handler<H: Host>(class: &str) -> Option<UseWithItem<H>> {
     match class {
         global::fishfood_plugin::CLASS => Some(global::fishfood_plugin::handle::<H>),
+        varrock::shield_arrav_plugin::CERTIFICATE_CLASS => {
+            Some(varrock::shield_arrav_plugin::certificate_handle::<H>)
+        }
         _ => None,
     }
 }

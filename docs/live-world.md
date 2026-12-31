@@ -1201,9 +1201,13 @@ Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
 ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
-The Dig Site's (docs/the-dig-site.md): the curator's Shield of Arrav and
-Golem topics (`CuratorHaigHalenSOADialogue`, `CuratorHaigHalenGolemDialogue`
-are not ported: the dialogue closes), and an original dead end kept as it is:
+Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
+"take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
+Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
+KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
+the book interface has no live binding) and JohnnyBeardNPC's report drop;
+The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
+(`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,
 since the chest's definition offers "Open" only;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
@@ -2206,9 +2210,9 @@ reach with `dev = false`.
   the beacons' "add-logs" and "light" with their queued scripts, the
   AFUTimer (`timers::content::Kind::AfuTimer`), the windbreaks' "repair",
   the rocks' "climb", BeaconTenderDialogue and KingRoaldDialogue with
-  KingRoaldAFUMiniDialogue. Refused by name: the quest files King Roald
-  opens (KingRoaldAFUDialogue, KingRoaldArravDialogue,
-  KingRoaldPIPDialogue) (live_world `allfiredup`).
+  KingRoaldAFUMiniDialogue. Refused by name: All Fired Up's quest file King
+  Roald opens (KingRoaldAFUDialogue); KingRoaldPIPDialogue and
+  KingRoaldArravDialogue are ported (live_world `allfiredup`).
   Fist of Guthix's ladders and rewards are installed
   (`items/fist_of_guthix.rs` over `world/fist_of_guthix.rs`,
   docs/fist-of-guthix.md "Live world"; the library is replayed against

@@ -1,0 +1,21 @@
+# Straven of the Phoenix Gang (StravenDialogue, docs/shield-of-arrav.md): the brush-off before the lead, the mission
+# offered at 40 (Shield of Arrav index 29), and the report handed over for the key at 60.
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "plain"
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "the mission (40)"
+quests = [[29, 40]]
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "the report (60)"
+quests = [[29, 60]]
+attributes = { "phoenix-mission" = true }
+inventory = [[0, 761, 1]]
+reach = ["I have the intelligence report!"]

@@ -36,6 +36,7 @@ use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
+use rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -650,6 +651,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "romeo" {
         return Arc::new(RomeoJuliet::default());
     }
+    if spec["kind"] == "arrav" {
+        return Arc::new(ShieldofArrav::default());
+    }
     if spec["kind"] == "goblin" {
         return Arc::new(GoblinDiplomacy::default());
     }
@@ -934,7 +938,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 74386);
+    assert_eq!(provenance["caseCount"], 79924);
 }
 
 #[test]
