@@ -1,0 +1,40 @@
+# Thormac on the Sorcerer's Tower's top floor (ThormacDialogue and SCThormacDialogue, docs/scorpion-catcher.md;
+# Scorpion Catcher index 108): the offer and the cage, a lost cage replaced, the scorpions taken back, and the thanks.
+[[target]]
+npc = 389
+at = [2703, 3406, 3]
+label = "the offer"
+skills = [[5, 31]]
+reach = ["Thormac gives you a cage.", "I'm a little busy.", "I'm not interested then."]
+
+[[target]]
+npc = 389
+at = [2703, 3406, 3]
+label = "a lost cage (10)"
+quests = [[108, 10]]
+reach = ["Ok, here's another cage."]
+gains = [[456, 1]]
+
+[[target]]
+npc = 389
+at = [2703, 3406, 3]
+label = "still looking (20)"
+quests = [[108, 20]]
+inventory = [[0, 457, 1]]
+reach = ["Well remember to go speak to the Seers"]
+
+[[target]]
+npc = 389
+at = [2703, 3406, 3]
+label = "all three (40)"
+quests = [[108, 40]]
+inventory = [[0, 463, 1]]
+reach = ["Aha, my little scorpions home at last!"]
+gains = [[463, -1]]
+
+[[target]]
+npc = 389
+at = [2703, 3406, 3]
+label = "done (100)"
+quests = [[108, 100]]
+reach = ["Thank you for rescuing my scorpions.", "You said you'd enchant my battlestaff for me"]

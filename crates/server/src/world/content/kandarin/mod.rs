@@ -10,6 +10,7 @@ pub mod golrie_dialogue;
 pub mod hadley_dialogue;
 pub mod hudon_dialogue_file;
 pub mod scorpion_catcher;
+pub mod thormac_dialogue;
 pub mod tree_gnome_village;
 pub mod tree_gnome_village_dialogues;
 pub mod waterfall_quest;
