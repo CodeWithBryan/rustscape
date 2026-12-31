@@ -986,7 +986,7 @@ impl dsl::Host for Live {
     fn set_attribute(&mut self, e: &P, key: &str, value: Value<'_, CutRef>) -> Result<()> {
         let value = match value {
             Value::Bool(b) => AttributeValue::Bool(b),
-            Value::Loc(l) => AttributeValue::Location(location(l).into()),
+            Value::Loc(l) => AttributeValue::Location(location(l)),
             Value::Text(t) => AttributeValue::Text(t.to_owned()),
             Value::Cutscene(c) => AttributeValue::Object(Arc::new(CutAttr(c.clone()))),
         };
