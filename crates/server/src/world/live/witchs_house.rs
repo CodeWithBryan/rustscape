@@ -30,8 +30,7 @@
 use super::{P, host::Live};
 use crate::player::attributes::AttributeValue;
 use crate::world::{
-    action_locks, books,
-    combat_pulse as cp,
+    action_locks, books, combat_pulse as cp,
     content::{
         ApiContainer, Attr, ItemArg, Services,
         burthorpe::files as f,
@@ -53,7 +52,8 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 type R<T> = std::result::Result<T, String>;
 
 /// The scanned classes this module installs.
-pub const PLUGIN_CLASS: &str = "content.region.asgarnia.taverley.quest.witchshouse.WitchsHousePlugin";
+pub const PLUGIN_CLASS: &str =
+    "content.region.asgarnia.taverley.quest.witchshouse.WitchsHousePlugin";
 pub const BALL_CLASS: &str = "content.region.asgarnia.taverley.quest.witchshouse.BallInteraction";
 pub const NORA_CLASS: &str = "content.region.asgarnia.taverley.quest.witchshouse.NoraTHaggNPC";
 pub const DIARY_CLASS: &str = "content.region.asgarnia.taverley.quest.witchshouse.WitchesDiaryBook";
@@ -70,7 +70,10 @@ const DIARY: i32 = 2408;
 /// The boxes' finds, in the loop's order: the needle, the gloves, the boots,
 /// the cabbage, the thread.
 const BOX_ITEMS: [(i32, &str); 5] = [
-    (1733, "You find a sewing needle in the bottom of one of the boxes!"),
+    (
+        1733,
+        "You find a sewing needle in the bottom of one of the boxes!",
+    ),
     (
         1059,
         "You find a pair of leather gloves in the bottom of one of the boxes!",
@@ -79,8 +82,14 @@ const BOX_ITEMS: [(i32, &str); 5] = [
         1061,
         "You find a pair of leather boots in the bottom of one of the boxes!",
     ),
-    (1965, "You find an old cabbage in the bottom of one of the boxes!"),
-    (1734, "You find some sewing thread in the bottom of one of the boxes!"),
+    (
+        1965,
+        "You find an old cabbage in the bottom of one of the boxes!",
+    ),
+    (
+        1734,
+        "You find some sewing thread in the bottom of one of the boxes!",
+    ),
 ];
 // NPCs.
 pub const MOUSE: i32 = 901;
@@ -438,7 +447,9 @@ impl Live {
                 super::items::Node::Npc(n) => self.wh_magnet(&p, &P(n.clone())),
                 _ => Err(Error::Null),
             },
-            _ => Err(Error::Binding(format!("{lambda:?} is not a use-with lambda"))),
+            _ => Err(Error::Binding(format!(
+                "{lambda:?} is not a use-with lambda"
+            ))),
         };
         self.inner.drain(&p);
         result.map_err(|e| format!("Witch's House {lambda:?}: {e:?}"))
@@ -485,8 +496,7 @@ impl Live {
                     )?;
                     return Ok(true);
                 }
-                if self.api_in_inventory(&p.0, DOOR_KEY, 1)? || self.wh_location(p)?[0] >= 2901
-                {
+                if self.api_in_inventory(&p.0, DOOR_KEY, 1)? || self.wh_location(p)?[0] >= 2901 {
                     ListenerHost::handle_autowalk_door(self, &p.0, Some(object))?;
                 } else {
                     self.wh_msg(p, "The door is locked.")?;
@@ -514,14 +524,8 @@ impl Live {
                         .generators
                         .shared_next_int(1)
                         .ok_or(Error::Index)?;
-                    cp::impact::manual_hit(
-                        self,
-                        p,
-                        Some(p),
-                        hit,
-                        Some(cp::HitsplatType::Normal),
-                    )
-                    .map_err(bind)?;
+                    cp::impact::manual_hit(self, p, Some(p), hit, Some(cp::HitsplatType::Normal))
+                        .map_err(bind)?;
                     f::send_dialogue(
                         self,
                         &p.0,
@@ -639,7 +643,8 @@ impl Live {
         item: &crate::world::ground_item::Handle,
         branch: BallBranch,
     ) -> Result<()> {
-        let debug = |live: &mut Live, text: &str| dialogue_dsl::Host::debug(live, &p.0, d::text(text));
+        let debug =
+            |live: &mut Live, text: &str| dialogue_dsl::Host::debug(live, &p.0, d::text(text));
         debug(self, "Trying to handle ball...")?;
         debug(self, "Take option used...")?;
         // MovementPulse(player, item.getLocation().transform(0, -1, 0)),
@@ -839,8 +844,10 @@ impl Live {
             .map_err(bind)?;
         cp::Host::pulse_manager_clear(self, npc).map_err(bind)?;
         let node = npc.node();
-        self.with_walk(|world| crate::world::movement::Context::walk_reset(world, None, node, None))
-            .map_err(bind)?;
+        self.with_walk(|world| {
+            crate::world::movement::Context::walk_reset(world, None, node, None)
+        })
+        .map_err(bind)?;
         self.api_set_attribute(
             &p.0,
             &format!("/save:{EXPERIMENT_ID}"),
@@ -960,7 +967,11 @@ impl Live {
                             cp::Host::face(self, &nora, Some(&player)).map_err(bind)?;
                         }
                         for id in [BALL, KEY, DOOR_KEY] {
-                            self.api_remove_item(&player.0, ItemArg::Id(id), ApiContainer::Inventory)?;
+                            self.api_remove_item(
+                                &player.0,
+                                ItemArg::Id(id),
+                                ApiContainer::Inventory,
+                            )?;
                         }
                         if nora_here {
                             self.npc_chat(nora.node(), "Stop! Thief!".into())
@@ -1064,8 +1075,7 @@ impl Live {
             if locked
                 || crate::world::npc_death::is_dead(self, &p.0).map_err(bind)?
                 || !self.wh_can_teleport(nora, &p, at[0])?
-                || !cp::handler::is_projectile_clipped(self, nora, Some(&p), false)
-                    .map_err(bind)?
+                || !cp::handler::is_projectile_clipped(self, nora, Some(&p), false).map_err(bind)?
             {
                 continue;
             }
@@ -1091,10 +1101,7 @@ impl Live {
                 },
             ));
             let [x, y, z] = at;
-            self.wh_msg(
-                &p,
-                &format!("[{x}, {y}, {z}] matches? {}", x == 2904),
-            )?;
+            self.wh_msg(&p, &format!("[{x}, {y}, {z}] matches? {}", x == 2904))?;
             self.inner.drain(&p);
         }
         let x = if at[0] != 2930 && self.content.witchs_house.walkdir {
@@ -1247,11 +1254,10 @@ impl Live {
             _ => 0,
         };
         let page = page.wrapping_add(increment);
-        self.inner
-            .canonical(p)
-            .player
-            .attributes()
-            .set_value(books::CURRENT_PAGE_ATTRIBUTE, Some(AttributeValue::Int(page)));
+        self.inner.canonical(p).player.attributes().set_value(
+            books::CURRENT_PAGE_ATTRIBUTE,
+            Some(AttributeValue::Int(page)),
+        );
         let shown = self.wh_display(p, page);
         self.inner.drain(p);
         shown.map_err(|e| format!("WitchesDiaryBook.display: {e:?}"))?;
@@ -1280,9 +1286,7 @@ impl Live {
         w.cleared_mice.remove(&node);
         w.experiments.retain(|_, e| e.player.node() != node);
         w.tasks.retain(|(_, t)| match t {
-            Task::Transform { player, .. } | Task::Teleport { player, .. } => {
-                player.node() != node
-            }
+            Task::Transform { player, .. } | Task::Teleport { player, .. } => player.node() != node,
         });
         for npc in npcs {
             let _ = self.npc_clear(&npc.0);

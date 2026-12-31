@@ -192,7 +192,11 @@ impl<H: content::Host> FileBody<H> for SCThormacDialogue {
                 host,
                 this,
                 &[
-                    topic(F::Happy, "What do you need assistance with?", ASK_FOR_HELP + 1),
+                    topic(
+                        F::Happy,
+                        "What do you need assistance with?",
+                        ASK_FOR_HELP + 1,
+                    ),
                     topic(F::Neutral, "I'm a little busy.", END_DIALOGUE),
                 ],
             )?,

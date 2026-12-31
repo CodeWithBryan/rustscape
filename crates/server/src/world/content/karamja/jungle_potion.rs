@@ -5,7 +5,9 @@
 //!
 //! Replayed against the quests corpus (fixtures/quests), which compiles the unchanged class over the framework's
 //! recording adapters. docs/jungle-potion.md has the scope.
-use crate::world::quests::{self, Definition, Host as QuestHost, Player, Quest, Result, api, quest, repository};
+use crate::world::quests::{
+    self, Definition, Host as QuestHost, Player, Quest, Result, api, quest, repository,
+};
 use std::sync::Arc;
 
 /// The class name.
@@ -64,7 +66,10 @@ const STEPS: [(i32, &[&str], &str); 10] = [
     ),
     (
         7,
-        &["I've given Snakeweed, Ardrigal and Sito Foil", "to Trufitus."],
+        &[
+            "I've given Snakeweed, Ardrigal and Sito Foil",
+            "to Trufitus.",
+        ],
         "I need to pick some fresh !!Volencia Moss?? for !!Trufitus??.",
     ),
     (
@@ -123,12 +128,28 @@ impl Quest for JunglePotion {
             }
         };
         if !started {
-            put(h, Some("I can start this quest by speaking to !!Trufitus Shakaya??"), false)?;
-            put(h, Some("who lives in the main hut in !!Tai Bwo Wannai??."), false)?;
+            put(
+                h,
+                Some("I can start this quest by speaking to !!Trufitus Shakaya??"),
+                false,
+            )?;
+            put(
+                h,
+                Some("who lives in the main hut in !!Tai Bwo Wannai??."),
+                false,
+            )?;
             put(h, Some("village on the island of !!Karamja??."), false)?;
         } else if stage <= 11 {
-            put(h, Some("I spoke to Trufitus, he needs to commune with the"), true)?;
-            put(h, Some("gods, he's asked me to help him by collecting herbs."), true)?;
+            put(
+                h,
+                Some("I spoke to Trufitus, he needs to commune with the"),
+                true,
+            )?;
+            put(
+                h,
+                Some("gods, he's asked me to help him by collecting herbs."),
+                true,
+            )?;
             if stage >= 11 {
                 put(h, None, false)?;
                 put(h, Some("I've given Snakeweed, Ardrigal, Sito Foil,"), true)?;
@@ -192,7 +213,12 @@ impl Quest for JunglePotion {
     fn finish(self: Arc<Self>, h: &mut dyn QuestHost, player: Player) -> Result<()> {
         let ln = 10;
         quest::finish(h, self.clone(), player)?;
-        h.send_string(player, "You have completed the Jungle Potion Quest!", 277, 4)?;
+        h.send_string(
+            player,
+            "You have completed the Jungle Potion Quest!",
+            277,
+            4,
+        )?;
         h.item_zoom(player, CLEAN_VOLENCIA_MOSS, 230, 277, 5)?;
         quest::draw_reward(h, player, "1 Quest Point", ln)?;
         quest::draw_reward(h, player, "775 Herblore XP", ln + 1)?;

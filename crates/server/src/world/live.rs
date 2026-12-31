@@ -110,6 +110,7 @@ pub mod rooms;
 pub mod round;
 pub mod runtime_npcs;
 pub mod scenery;
+pub mod scorpion_catcher;
 pub mod scripts;
 pub mod seats;
 pub mod servants;
@@ -137,7 +138,6 @@ pub mod walk;
 pub mod wall_beast;
 pub mod waterfall_quest;
 pub mod witchs_house;
-pub mod scorpion_catcher;
 pub mod workshop;
 
 use super::player_walk::NodeHandle;

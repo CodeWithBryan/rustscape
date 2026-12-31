@@ -1219,7 +1219,10 @@ impl ground_runtime::Bindings for WalkHost<'_> {
         // the packet's kernel.
         let id = crate::world::ground_item::as_item(item).read().id();
         if id == crate::world::content::taverley::witchs_house::BALL
-            && option.read().name().is_some_and(|n| n.to_lowercase() == "take")
+            && option
+                .read()
+                .name()
+                .is_some_and(|n| n.to_lowercase() == "take")
             && let Some(mut handled) = self.walk.witchs_ball
             && let Some(slot) = self.players.get(&player.node)
         {

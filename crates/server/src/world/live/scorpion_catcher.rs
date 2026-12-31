@@ -28,7 +28,8 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 
 /// The listeners' class names.
 pub const WALL_CLASS: &str = "content.region.kandarin.quest.scorpioncatcher.SCWallListener";
-pub const USE_CLASS: &str = "content.region.kandarin.quest.scorpioncatcher.ScorpionCatcherUseListener";
+pub const USE_CLASS: &str =
+    "content.region.kandarin.quest.scorpioncatcher.ScorpionCatcherUseListener";
 /// `Scenery.OLD_WALL_2117`.
 pub const OLD_WALL: i32 = 2117;
 /// The wall's outer tile.
@@ -109,7 +110,11 @@ impl Live {
                             npc,
                             cage,
                             &[scorpion],
-                            Function::new(FunctionKind::UseWith, USE_CLASS, ScLambda(Lambda::Catch)),
+                            Function::new(
+                                FunctionKind::UseWith,
+                                USE_CLASS,
+                                ScLambda(Lambda::Catch),
+                            ),
                         )
                         .map_err(s)?;
                 }
@@ -156,7 +161,9 @@ impl Live {
                 self.sc_catch(&p, cage, &P(n.clone()))
             }
             (Lambda::Catch, _, _) => Err(Error::Null),
-            _ => Err(Error::Binding(format!("{lambda:?} is not a use-with lambda"))),
+            _ => Err(Error::Binding(format!(
+                "{lambda:?} is not a use-with lambda"
+            ))),
         };
         self.inner.drain(&p);
         result.map_err(|e| format!("Scorpion Catcher {lambda:?}: {e:?}"))
@@ -215,7 +222,9 @@ impl Live {
         if self.api_remove_item(&p.0, ItemArg::Item(&item), ApiContainer::Inventory)?
             && self.api_add_item(&p.0, new_item, 1, ApiContainer::Inventory)?
         {
-            self.inner.message(p, "You catch a scorpion!").map_err(bind)?;
+            self.inner
+                .message(p, "You catch a scorpion!")
+                .map_err(bind)?;
             self.api_set_attribute(&p.0, &format!("/save:{attribute}"), Attr::Bool(true))?;
             let due = self.inner.ticks + 2;
             self.content

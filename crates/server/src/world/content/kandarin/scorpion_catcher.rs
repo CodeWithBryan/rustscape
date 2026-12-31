@@ -136,11 +136,18 @@ impl Quest for ScorpionCatcher {
                 "I need to go to the !!Seers' Village?? and talk to the !!Seer??",
                 None,
             )?;
-            put(h, player, &mut ln, "about the lost !!Kharid Scorpions??.", None)?;
+            put(
+                h,
+                player,
+                &mut ln,
+                "about the lost !!Kharid Scorpions??.",
+                None,
+            )?;
         }
 
         // 20 -> 20 + 1st Scorpion
-        if stage >= QUEST_STATE_DARK_PLACE && caught_taverly || stage >= QUEST_STATE_OTHER_SCORPIONS {
+        if stage >= QUEST_STATE_DARK_PLACE && caught_taverly || stage >= QUEST_STATE_OTHER_SCORPIONS
+        {
             skip(&mut ln);
             put(
                 h,
@@ -217,7 +224,13 @@ impl Quest for ScorpionCatcher {
                 "!!uncivilised-looking warriors in the east??. It's been picked up",
                 Some(barb),
             )?;
-            put(h, player, &mut ln, "by some sort of !!merchant??.", Some(barb))?;
+            put(
+                h,
+                player,
+                &mut ln,
+                "by some sort of !!merchant??.",
+                Some(barb),
+            )?;
             if stage == QUEST_STATE_PEKSA_HELP {
                 skip(&mut ln);
                 put(
