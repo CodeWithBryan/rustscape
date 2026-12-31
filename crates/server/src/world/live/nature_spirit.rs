@@ -1044,7 +1044,16 @@ impl Live {
             return Some(Ok(()));
         }
         let id = self.inner.npcs.rows.get(&node).map(|r| r.id)?;
-        if id != GHAST && id != GHAST_AWAKE {
+        // The class is the spawn's (MortMyreGhastNPC for 1052), whatever id it has been transformed to: a
+        // double transformation (1052 -> 1053 -> Ulizius 1054, the pouch race) still ticks and returns to sleep.
+        let original = self
+            .content
+            .spawning
+            .original
+            .get(&node)
+            .copied()
+            .unwrap_or(id);
+        if original != GHAST && id != GHAST && id != GHAST_AWAKE {
             return None;
         }
         let result = self.ns_ghast_tick(npc, id);

@@ -56,7 +56,7 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 4] = [
+const CORPUS: [&str; 6] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),

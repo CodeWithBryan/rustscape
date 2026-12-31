@@ -63,7 +63,9 @@ Named deviations:
   only: the original adds no pouch, and neither does the port. The scenario's save holds the empty pouch.
 - MortMyreGhastNPC.attemptLifeSiphon runs NSUtils.activatePouch first, so a ghast that siphons within the three
   ticks after the pouch is used on it is transformed twice (`transform(id + 1)`: 1054, Ulizius), as in the
-  original. The scenario's attacks wake another ghast then (`wake`, tests/live_quests/README.md).
+  original. The scenario's attacks wake another ghast then (`wake`, tests/live_quests/README.md). The transformed
+  NPC is still a MortMyreGhastNPC (the tick is dispatched by its original id, 1052), so Ulizius returns to sleep
+  out of combat after 10 ticks as the original's handleTickActions does.
 
 ## Explorer targets
 
