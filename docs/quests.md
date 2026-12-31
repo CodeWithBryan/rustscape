@@ -29,6 +29,9 @@ journals and reward screens); their dialogues are content ports
 | `content/region/kandarin/quest/waterfall/WaterfallQuest.kt` | `world::content::kandarin::waterfall_quest` (docs/waterfall-quest.md) |
 | `content/region/kandarin/ardougne/quest/monksfriend/MonksFriend.kt` | `world::content::ardougne::monks_friend` (docs/monks-friend.md) |
 | `content/region/kandarin/ardougne/quest/clocktower/ClockTower.kt` | `world::content::ardougne::clock_tower` (docs/clock-tower.md) |
+| `content/region/asgarnia/taverley/quest/witchshouse/WitchsHouse.java` | `world::content::taverley::witchs_house` (docs/witchs-house.md) |
+| `content/region/kandarin/quest/scorpioncatcher/ScorpionCatcher.kt` | `world::content::kandarin::scorpion_catcher` (docs/scorpion-catcher.md; `quests::Host::static_levels` for `skills.staticLevels`) |
+| `content/region/karamja/quest/junglepotion/JunglePotion.kt` | `world::content::karamja::jungle_potion` (docs/jungle-potion.md; overrides `updateVarps` and `reset`) |
 | `content/region/kandarin/quest/tree/TreeGnomeVillage.kt` | `world::content::kandarin::tree_gnome_village` (docs/tree-gnome-village.md) |
 | `content/region/misthalin/wiztower/quest/ImpCatcher.java` | `world::content::wiztower::imp_catcher` (docs/imp-catcher.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
@@ -45,7 +48,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure and ImpCatcher (with the others the generator lists) over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 84,996 cases: 1,030 designed and 83,966 injected failures
+(fixtures/quests) has 92,561 cases: 1,154 designed and 91,407 injected failures
 (every recorded call of a marked operation fails once in turn), written as five
 consecutive shards (`oracle-1.jsonl` to `oracle-5.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -133,7 +136,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Imp Catcher). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Imp Catcher). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -235,7 +238,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 84,996 cases (1,030 designed, 83,966 injected failures). Keep every
+  Preserve the 92,561 cases (1,154 designed, 91,407 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

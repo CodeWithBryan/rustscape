@@ -543,6 +543,8 @@ pub trait Host {
     fn skill_level(&mut self, player: Player, skill: i32) -> Result<i32>;
     /// `player.getSkills().getStaticLevel(skill)`.
     fn static_level(&mut self, player: Player, skill: i32) -> Result<i32>;
+    /// `player.skills.staticLevels` (ScorpionCatcher's journal): the 24 static levels.
+    fn static_levels(&mut self, player: Player) -> Result<Vec<i32>>;
     /// `player.getInventory().add(new Item(id, amount), player)`: the item
     /// added, or dropped where the player stands
     /// (`GroundItemManager.create(item, player)`) and false.

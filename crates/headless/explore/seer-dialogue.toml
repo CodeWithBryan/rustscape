@@ -1,0 +1,30 @@
+# A Seer in Seers' Village (SeerDialogue and SCSeerDialogue, docs/scorpion-catcher.md; Scorpion Catcher index 108):
+# the sayings outside the quest, the first scorpion's place (10), the other two (20, the first caught), and the
+# good luck after.
+[[target]]
+npc = 388
+at = [2709, 3484, 0]
+label = "outside the quest"
+reach = ["Remember, whenever you set out to do something", "Knowledge comes from experience"]
+
+[[target]]
+npc = 388
+at = [2709, 3484, 0]
+label = "the first scorpion (10)"
+quests = [[108, 10]]
+reach = ["The Seer smooths his hair with his hand.", "Well see if you can find the scorpion then"]
+
+[[target]]
+npc = 388
+at = [2709, 3484, 0]
+label = "the other two (20)"
+quests = [[108, 20]]
+attributes = { "scorpion_catcher:caught_taverly" = true }
+reach = ["It seems to be in some sort of upstairs room."]
+
+[[target]]
+npc = 388
+at = [2709, 3484, 0]
+label = "good luck (30)"
+quests = [[108, 30]]
+reach = ["Good luck finding those scorpions."]

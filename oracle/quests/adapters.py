@@ -185,6 +185,7 @@ public class Skills {
     public void addExperience(int slot, double experience) { oracle.Support.emit("add_experience", slot, experience); }
     public int getLevel(int slot) { oracle.Support.emit("skill_level", slot); return oracle.Support.dynamic(slot); }
     public int getStaticLevel(int slot) { oracle.Support.emit("static_level", slot); return oracle.Support.level(slot); }
+    public int[] getStaticLevels() { oracle.Support.emit("static_levels"); int[] l = new int[24]; for (int i = 0; i < 24; i++) l[i] = oracle.Support.level(i); return l; }
     // The original body.
     /* ORIGINAL_HAS_LEVEL */
 }
