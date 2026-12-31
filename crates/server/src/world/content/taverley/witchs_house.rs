@@ -101,7 +101,6 @@ impl Quest for WitchsHouse {
                 "the child's ball to him, and he thanked me for my help.",
                 true,
             )?;
-            drop(put);
             ln = ln.wrapping_add(1);
             quest::line(h, player, "<col=FF0000>QUEST COMPLETE!</col>", ln)?;
         }
