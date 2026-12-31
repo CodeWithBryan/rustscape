@@ -47,7 +47,7 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer and PiratesTreasure over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 79,924 cases: 986 designed and 78,938 injected failures
+(fixtures/quests) has 87,489 cases: 1,110 designed and 86,379 injected failures
 (every recorded call of a marked operation fails once in turn), written as four
 consecutive shards (`oracle-1.jsonl` to `oracle-4.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
@@ -237,7 +237,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 79,924 cases (986 designed, 78,938 injected failures). Keep every
+  Preserve the 87,489 cases (1,110 designed, 86,379 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

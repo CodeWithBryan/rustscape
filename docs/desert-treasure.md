@@ -11,7 +11,7 @@ before, in `world/live/lunar_spells.rs`.
 
 | Original (`content/region/desert/quest/deserttreasure/`, except where named) | Module (`crates/server/src/world/content/`) | Corpus | Cases |
 | --- | --- | --- | --- |
-| `DesertTreasure` | `desert/desert_treasure.rs` | `quests` (docs/quests.md), and run by every corpus below | 79,924 in all |
+| `DesertTreasure` | `desert/desert_treasure.rs` | `quests` (docs/quests.md), and run by every corpus below | 87,489 in all |
 | `ArchaeologistDialogue` with its file (1918) | `desert/archaeologist_dialogue.rs` | `archaeologist-dialogue` | 1,552 |
 | `misthalin/digsite/quest/thedigsite/ArchaeologicalExpertDialogue`'s Desert Treasure stages (Terry Balando, 619) | `digsite/archaeological_expert_dialogue.rs` | `archaeological-expert-dialogue` | 1,304 |
 | `BartenderDialogue` (1921) | `desert/bartender_dialogue.rs` | `bartender-dialogue` | 1,327 |
