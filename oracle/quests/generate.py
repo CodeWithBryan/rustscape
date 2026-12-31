@@ -80,6 +80,7 @@ UNCHANGED = [
     'content/region/misthalin/varrock/quest/romeo/RomeoJuliet.java',
     'content/region/misthalin/varrock/quest/shieldofarrav/ShieldofArrav.java',
     'content/region/asgarnia/goblinvillage/quest/goblindiplomacy/GoblinDiplomacy.java',
+    'content/region/asgarnia/taverley/quest/witchshouse/WitchsHouse.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -108,7 +109,7 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy and ShieldofArrav on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy, ShieldofArrav and WitchsHouse on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
     'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat, sendString and sendItemZoomOnInterface; ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '

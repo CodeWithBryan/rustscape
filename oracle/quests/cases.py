@@ -48,6 +48,10 @@ def goblin(when='before'):
 
 def romeo(when='before'):
     return dict(kind='romeo', quest='ROMEO_JULIET', when=when)
+def witchhouse(when='before'):
+    return dict(kind='witchhouse', quest='WITCHS_HOUSE', when=when)
+
+
 def arrav(when='before'):
     return dict(kind='arrav', quest='SHIELD_OF_ARRAV', when=when)
 def ernest(when='before'):
@@ -1299,9 +1303,32 @@ def arrav_cases():
     yield case([arrav(), PT], [op('has_requirements', quest=SA), op('is_started', quest=SA)], [player(stages=[(S, 20)])]), None
 
 
+def witchhouse_cases():
+    # WitchsHouse (the unchanged class): the journal by the argument stage (0; any other the two struck lines, 10 the
+    # garden line, 100 or more the struck ending and QUEST COMPLETE); the finish (the two reward lines through
+    # PacketDispatch, the Hitpoints experience through getSkills().addExperience, closeChatbox, the ball's model).
+    W = 124
+    WH = 'WITCHS_HOUSE'
+    j = lambda stage: op('draw_journal', quest=WH, stage=stage)
+    for stage, sweep in [(0, 0), (10, 0), (100, 0), (1, None), (50, None), (101, None), (-1, None)]:
+        yield case([witchhouse(), DORIC], [j(stage)], [player(stages=[(W, stage)])]), sweep
+    yield case([witchhouse(), DORIC], [j(100)], [player(stages=[(W, 10)])]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(W, 10)], points=3, room=room)
+        yield case([witchhouse(), DORIC], [op('finish', quest=WH), op('close_reward'), j(100)], [p]), sweep
+    yield case([witchhouse(), DORIC], [op('finish', quest=WH), op('finish', quest=WH)], [player(stages=[(W, 10)])]), None
+    yield case([witchhouse(), DORIC], [op('start', quest=WH), j(10), op('set_stage', quest=WH, stage=100),
+                                       op('get_config', quest=WH, stage=0), op('get_config', quest=WH, stage=10),
+                                       op('get_config', quest=WH, stage=100), op('to_string', quest=WH)]), 0
+    yield case([witchhouse(when='scan'), DORIC], [op('get_quest', quest=WH), j(10)]), None
+    yield case([witchhouse(), DORIC], [op('has_requirements', quest=WH), op('is_started', quest=WH)],
+               [player(stages=[(W, 10)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
-                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases]:
+                  ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
+                  witchhouse_cases]:
         yield from group()
