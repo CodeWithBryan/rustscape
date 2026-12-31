@@ -87,7 +87,8 @@ resend = true                # `resend`, clicked again every 3 s (a minute at mo
 attack = 655                 # Attack on the nearest NPC of the type (waited for in view up
                              # to 30 s), until it is hit; waits (three minutes at most) for
                              # it to leave view: its death; with `becomes = <type>`, for it
-                             # to turn into that type instead (an NPC that transforms); with
+                             # to turn into that type instead (an NPC that transforms; it is
+                             # then the current NPC, for an `npcop` on its new form); with
                              # `expect` and `chatbox`, for the dialogue a hit opens (an NPC
                              # that never dies); with `varbit = [id, value]`, attacked again
                              # until the player's varbit has the value (each attack waits for
