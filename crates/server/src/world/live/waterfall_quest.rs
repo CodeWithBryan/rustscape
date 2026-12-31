@@ -209,8 +209,8 @@ impl golrie_dialogue::Host for Live {
 }
 
 /// BookInterface's services for the Book on Baxtorian's first page.
-struct BookHost<'a> {
-    live: &'a mut Live,
+pub(super) struct BookHost<'a> {
+    pub(super) live: &'a mut Live,
 }
 fn berr(e: impl std::fmt::Debug) -> books::Error {
     books::Error::Binding(format!("{e:?}"))

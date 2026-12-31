@@ -35,7 +35,7 @@ Quest calls go through the quest framework (world::live::quests). The dialogues 
 
 - Run `cargo xtask quests-oracle --check` and `cargo xtask fred-the-farmer-dialogue-oracle --check` (JDK 11), and
   `cargo test -p rs09-server --test all -- suite::quests:: suite::content_dialogues::lumbridge::fred_the_farmer_dialogue
-  suite::equipment_registers::`. Preserve the 84,996 `quests` cases and the 1,371 `fred-the-farmer-dialogue` cases.
+  suite::equipment_registers::`. Preserve the 92,561 `quests` cases and the 1,371 `fred-the-farmer-dialogue` cases.
 - The live binding runs live_world's `sheep_shearer` quest scenario (`RS09_LIVE_SCENARIOS=sheep_shearer`) and the
   explorer's targets (`RS09_EXPLORE=fred-the-farmer-dialogue`).
 - Keep the original's quirks:
@@ -72,7 +72,7 @@ Named deviations:
 
 - `quests` (docs/quests.md): `SheepShearer`'s journal at every stage band (0, 5, 10 and 90 with the delivered count
   and the balls held in each combination, 99, 100, 101), its finish (with and without room), a second finish,
-  `start`, `setStage`, `getConfig`, `toString`, the scan and the requirement checks; 84,996 cases with the other
+  `start`, `setStage`, `getConfig`, `toString`, the scan and the requirement checks; 92,561 cases with the other
   ported quests.
 - `fred-the-farmer-dialogue` (`suite::content_dialogues::lumbridge::fred_the_farmer_dialogue`): 1,371 cases (53
   designed, 1,318 injected failures). Both classes are compiled unchanged with `SheepShearer.kt` over the dialogue

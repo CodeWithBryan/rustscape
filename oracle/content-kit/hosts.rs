@@ -1114,6 +1114,12 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::demon_slayer::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::demon_slayer::DemonSlayer::default())
                     }
+                    Some(rs09_server::world::content::taverley::witchs_house::CLASS) => {
+                        Arc::new(rs09_server::world::content::taverley::witchs_house::WitchsHouse::default())
+                    }
+                    Some(rs09_server::world::content::kandarin::scorpion_catcher::CLASS) => {
+                        Arc::new(rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1411,6 +1417,12 @@ mod quest_kit {
             use rs09_server::world::content::lumbridge::tutors::Host as _;
             let node = self.node();
             self.m.static_level(&node, skill).map_err(lift)
+        }
+        /// `player.skills.staticLevels`: only ScorpionCatcher's journal reads it, which no kit dialogue draws.
+        fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
+            Err(Error::Binding(
+                "staticLevels is not modelled by the kit".into(),
+            ))
         }
         /// The overlay Container's `add(item, player)` of a new Item: the
         /// recorded add, then `GroundItemManager.create(item, player)` when

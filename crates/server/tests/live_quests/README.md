@@ -68,7 +68,10 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # with `chatbox`, as for useon) or the stacks it
                              # `holds` (up to 20 s): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
-                             # second, Wear or Wield; 3: its third); waits as use does
+                             # second, Wear or Wield; 3: its third); waits as use does;
+                             # for both, optional `npc`: the NPC type the next steps
+                             # use items on or talk to, waited for in view (one the
+                             # use brings out)
 combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
                              # a game message containing `message`, the dialogue it opens
                              # (`expect`, `chatbox`) or the stacks it `holds`: at least one
@@ -118,7 +121,9 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # other plane)
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
                              # the id in the inventory; `[id]` alone takes it where the
-                             # client sees it (an NPC's drop where it died)
+                             # client sees it (an NPC's drop where it died); with
+                             # `message`, waits for a game message containing it instead
+                             # (a take a content plugin answers, the item left)
 input = 250                  # an input prompt's number: waits for the dialogue
 expect = "Right...er..."     # (`expect`, `chatbox`) its callback opens
 chatbox = 241

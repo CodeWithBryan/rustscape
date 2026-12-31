@@ -39,8 +39,10 @@ use crate::world::content::falador::black_knights_fortress::{self, BlackKnightsF
 use crate::world::content::falador::dorics_quest::{self, DoricsQuest};
 use crate::world::content::falador::the_knights_sword::{self, TheKnightsSword};
 use crate::world::content::goblinvillage::goblin_diplomacy::{self, GoblinDiplomacy};
+use crate::world::content::kandarin::scorpion_catcher::{self, ScorpionCatcher};
 use crate::world::content::kandarin::tree_gnome_village::{self, TreeGnomeVillage};
 use crate::world::content::kandarin::waterfall_quest::{self, WaterfallQuest};
+use crate::world::content::karamja::jungle_potion::{self, JunglePotion};
 use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTheDeep};
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::restless_ghost::{self, RestlessGhost};
@@ -54,6 +56,7 @@ use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
+use crate::world::content::taverley::witchs_house::{self, WitchsHouse};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::demon_slayer::{self, DemonSlayer};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
@@ -71,7 +74,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 34] = [
+pub const PORTED: [(&str, MakeQuest); 37] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -136,6 +139,11 @@ pub const PORTED: [(&str, MakeQuest); 34] = [
     }),
     (imp_catcher::CLASS, || Arc::new(ImpCatcher::default())),
     (demon_slayer::CLASS, || Arc::new(DemonSlayer::default())),
+    (witchs_house::CLASS, || Arc::new(WitchsHouse::default())),
+    (scorpion_catcher::CLASS, || {
+        Arc::new(ScorpionCatcher::default())
+    }),
+    (jungle_potion::CLASS, || Arc::new(JunglePotion::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -589,6 +597,12 @@ impl quests::Host for QuestHost<'_> {
     }
     fn static_level(&mut self, player: Player, skill: i32) -> Result<i32> {
         self.stat_level(player, skill)
+    }
+    fn static_levels(&mut self, player: Player) -> Result<Vec<i32>> {
+        let p = self.p(player)?;
+        self.inner
+            .with_profile(&p, |profile| profile.skills.static_levels.to_vec())
+            .map_err(binding)
     }
     fn inventory_add(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // Container.add(item, player): add(item, true, -1), else

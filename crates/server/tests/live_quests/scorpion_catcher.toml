@@ -1,0 +1,368 @@
+# Scorpion Catcher (docs/scorpion-catcher.md) in the live world, from the start to the reward. Thormac on the top
+# floor of the Sorcerer's Tower starts it and gives the cage (10). A Seer in Seers' Village names the first scorpion's
+# place (20): the old wall in the Taverley Dungeon's spider room, searched open, and the scorpion behind it caught in
+# the cage. The Seer again names the other two (30); Peksa in Barbarian Village sends the second to the Barbarian
+# Outpost (40). The cage used on the outpost's and the monastery's scorpions holds all three; Thormac takes them back
+# (100: one quest point, 6,625 Strength experience). `goto`s join the far-apart places.
+quest = "SCORPION_CATCHER"
+npc = 389
+at = [2703, 3406, 3]
+character = "scorpcatch"
+skills = [[5, 31, 14833]]
+holds = []
+
+[[step]]
+stage = 0
+
+[[step]]
+press = "talk"
+expect = "Hello I am Thormac the So"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What do you need assistance with?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "What do you need assistance with?"
+expect = "What do you need assistan"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I've lost my pet scorpion"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I left their cage door op"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There's three of them, an"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So how would I go about catching them then?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "So how would I go about catching them then?"
+expect = "So how would I go about c"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well I have a scorpion ca"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thormac gives you a cage."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "If you go up to the villa"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, I will do it then."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, I will do it then."
+expect = "Ok, I will do it then."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+journal = ["Seers' Village"]
+
+[[step]]
+goto = [2709, 3484, 0]
+npc = 388
+
+[[step]]
+press = "talk"
+expect = "Uh, what was that dark fo"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Anyway, sorry about that."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Talk about Scorpion Catcher."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Talk about Scorpion Catcher."
+expect = "I need to locate some scorpions."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I need to locate some scorpions."
+expect = "I need to locate some sco"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well you have come to the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Do you need to locate any"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm looking for some less"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Let me look into my looki"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The Seer produces a small mirror."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "The Seer gazes into the mirror."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "The Seer smooths his hair with his hand."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "I can see a scorpion that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The scorpion seems to be "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well see if you can find "
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+goto = [2875, 9799, 0]
+
+[[step]]
+scenery = [2117, 2875, 9798, 1]
+message = "You've found a secret door"
+reach = [2875, 9798]
+npc = 386
+
+[[step]]
+pause = 5
+
+[[step]]
+useon = [456, 0]
+message = "You catch a scorpion!"
+
+[[step]]
+journal = ["I should go back to the Seer"]
+
+[[step]]
+goto = [2709, 3484, 0]
+npc = 388
+
+[[step]]
+press = "talk"
+expect = "Uh, what was that dark fo"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Anyway, sorry about that."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Talk about Scorpion Catcher."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Talk about Scorpion Catcher."
+expect = "Hi, I have retrieved the scorpion"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well, I've checked my looking glass."
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "That's all I can tell abo"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Any more scorpions?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's good that you should"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It seems to be in some so"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+goto = [3076, 3428, 0]
+npc = 538
+
+[[step]]
+press = "talk"
+expect = "Are you interested in buy"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've heard you have a small scorpion in your possession."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I've heard you have a small scorpion in your possession."
+expect = "I've heard you have a sma"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Now how could you know about that"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I gave it as a present to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, actually I hid it i"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So where is this outpost?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Thanks for the information"
+expect = "Thanks for the information"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No problems! Tell Ivor I "
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+[[step]]
+journal = ["Barbarian outpost"]
+
+[[step]]
+goto = [2552, 3571, 0]
+npc = 385
+
+[[step]]
+useon = [457, 0]
+message = "You catch a scorpion!"
+
+[[step]]
+goto = [3058, 3489, 1]
+npc = 387
+
+[[step]]
+useon = [458, 0]
+message = "You catch a scorpion!"
+
+[[step]]
+journal = ["I need to take the"]
+
+[[step]]
+goto = [2703, 3406, 3]
+npc = 389
+
+[[step]]
+press = "talk"
+expect = "How goes your quest?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have retrieved all your"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Aha, my little scorpions "
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "6625 Strength XP"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

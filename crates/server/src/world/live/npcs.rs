@@ -507,6 +507,15 @@ impl Live {
                 return Ok(());
             }
         }
+        // MouseNPC's and WitchsExperimentNPC's handleTickActions own parts
+        // (super::witchs_house); an NPC it cleared moves no further.
+        if reaches_entity_tick && self.is_witchs_house_npc(node) {
+            self.witchs_house_npc_tick(p)
+                .map_err(|e| npc::Error::Binding(format!("Witch's House NPC tick: {e:?}")))?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // Horror from the Deep's fights' handleTickActions own part
         // (super::horror_from_the_deep); an NPC it cleared moves no further.
         if reaches_entity_tick && self.is_horror_from_the_deep_boss(node) {
