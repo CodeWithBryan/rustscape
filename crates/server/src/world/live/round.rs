@@ -235,6 +235,7 @@ impl super::host::Live {
         self.desert_treasure_logout(node);
         self.horror_from_the_deep_logout(node);
         self.waterfall_quest_logout(node);
+        self.witchs_house_logout(node);
         self.scorpion_catcher_logout(node);
         self.tree_gnome_village_logout(node);
         self.gertrudes_cat_forget(node);

@@ -435,6 +435,14 @@ docs/tree-gnome-village.md and docs/tree-gnome-village-dialogues.md. TreeGnomeVi
 KhazardWarlordNPC are a live-only binding (`world/live/tree_gnome_village.rs`, no corpus);
 `live_quests/tree_gnome_village.toml` walks the quest.
 
+## 22. Witch's House
+
+The boy's DialoguePlugin (`boy-dialogue-plugin`, over the quest kit's overlay) with `WitchsHouse` in the quests
+corpus: docs/witchs-house.md. WitchsHousePlugin, its use handlers, BallInteraction (the first ground item plugin the
+live world answers), the mouse, the shapeshifter, Nora T. Hagg and the diary are a live-only binding
+(`world/live/witchs_house.rs`, no corpus); `live_quests/witchs_house.toml` walks the quest. The runner's `take`
+gained `message` and `use`/`click` gained `npc`.
+
 ## 23. Scorpion Catcher
 
 Thormac's, the Seer's and Peksa's DialoguePlugins with the files they open (`thormac-dialogue`, `seer-dialogue`,
@@ -463,7 +471,7 @@ binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_cat
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
   docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
-  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; The Fremennik Trials'
+  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; Witch's House's `boy-dialogue-plugin`, docs/witchs-house.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,

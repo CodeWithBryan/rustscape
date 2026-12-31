@@ -373,6 +373,14 @@ impl Live {
                     self.scenery_listener_run(player, id, &option, object)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),
                 ),
+                Deferred::WitchsBall {
+                    player,
+                    item,
+                    branch,
+                } => Some(
+                    self.witchs_house_ball(&player, &item, branch)
+                        .map_err(interfaces::Error::Binding),
+                ),
                 Deferred::GroundListener {
                     player,
                     id,

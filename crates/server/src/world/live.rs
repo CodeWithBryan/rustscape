@@ -136,6 +136,7 @@ pub mod vampire_slayer;
 pub mod walk;
 pub mod wall_beast;
 pub mod waterfall_quest;
+pub mod witchs_house;
 pub mod scorpion_catcher;
 pub mod workshop;
 

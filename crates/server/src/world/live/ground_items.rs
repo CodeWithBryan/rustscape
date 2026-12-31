@@ -1209,11 +1209,40 @@ impl ground_runtime::Bindings for WalkHost<'_> {
     }
     fn ground_plugin(
         &mut self,
-        _: &mut State,
-        _: &NodeHandle,
-        _: &Ground,
-        _: &OptionHandle,
+        state: &mut State,
+        player: &NodeHandle,
+        item: &Ground,
+        option: &OptionHandle,
     ) -> Result<bool> {
+        // BallInteraction (super::witchs_house), the one ground item plugin
+        // ported: its answer here, its effects with the whole world after
+        // the packet's kernel.
+        let id = crate::world::ground_item::as_item(item).read().id();
+        if id == crate::world::content::taverley::witchs_house::BALL
+            && option.read().name().is_some_and(|n| n.to_lowercase() == "take")
+            && let Some(mut handled) = self.walk.witchs_ball
+            && let Some(slot) = self.players.get(&player.node)
+        {
+            let p = &slot.canonical.player;
+            let flag = |key: &str| {
+                matches!(
+                    p.attributes().get(key),
+                    Some(crate::player::attributes::AttributeValue::Bool(true))
+                )
+            };
+            let killed = flag("witchs_house:experiment_killed");
+            let spawned = flag("witchs-experiment:npc_spawned");
+            let held = p.inventory().contains(id, 1);
+            let branch = super::witchs_house::ball_answer(&mut handled, killed, held, spawned);
+            self.walk.witchs_ball = Some(handled);
+            let owner = state.retain_node(player.node).map_err(binding)?;
+            self.deferred.push(super::walk::Deferred::WitchsBall {
+                player: owner,
+                item: item.clone(),
+                branch,
+            });
+            return Ok(handled);
+        }
         self.not_ported.default_answer(
             "PluginInteractionManager for ground items (content plugins not ported: false)",
         );

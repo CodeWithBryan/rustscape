@@ -25610,7 +25610,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             [kind @ ("use" | "click")] => {
                 known(
                     step,
-                    &[kind, "message", "holds", "expect", "chatbox"],
+                    &[kind, "message", "holds", "expect", "chatbox", "npc"],
                     &what,
                 );
                 assert_eq!(
@@ -25635,7 +25635,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                 );
             }
             ["take"] => {
-                known(step, &["take"], &what);
+                known(step, &["take", "message"], &what);
                 let v = step["take"].as_array();
                 assert!(
                     v.is_some_and(|g| [1, 3].contains(&g.len()) && g.iter().all(|v| v.is_integer())),
@@ -26343,6 +26343,20 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 one.until_pinging(Duration::from_secs(20), &what, |c| held(c) == expected)
                     .await;
             }
+            if let Some(id) = step.get("npc").map(int) {
+                // The NPC type the next steps talk to or use items on (one
+                // the use brings out: Witch's House's mouse), waited for in view.
+                let find = move |c: &Client| {
+                    c.npcs
+                        .actors
+                        .iter()
+                        .find(|(_, n)| n.type_id == id)
+                        .map(|(i, _)| *i as i32)
+                };
+                one.until_pinging(Duration::from_secs(15), &what, |c| find(c).is_some())
+                    .await;
+                npc = find(&one).unwrap();
+            }
         } else if let Some(take_at) = step.get("take").and_then(|v| v.as_array()) {
             // Take on a ground item (walked to), waited for in the inventory.
             let mut a: Vec<i32> = take_at.iter().map(int).collect();
@@ -26369,13 +26383,23 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 let [x, y] = find(&one).unwrap();
                 a = vec![id, x, y];
             }
+            let from = one.messages.len();
             one.send(take(a[0], a[1], a[2])).await;
-            one.until_pinging(Duration::from_secs(20), &what, |c| {
-                c.containers
-                    .get(&93)
-                    .is_some_and(|inv| inv.values().any(|(id, _)| *id == a[0]))
-            })
-            .await;
+            if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
+                // A take a content plugin answers (the item stays): its
+                // game message.
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.messages[from..].iter().any(|(_, m)| m.contains(message))
+                })
+                .await;
+            } else {
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    c.containers
+                        .get(&93)
+                        .is_some_and(|inv| inv.values().any(|(id, _)| *id == a[0]))
+                })
+                .await;
+            }
         } else if let Some(value) = step.get("input").map(int) {
             // An input prompt's number (RESUME_P_COUNTDIALOG, 23), waiting
             // for the dialogue its callback opens.

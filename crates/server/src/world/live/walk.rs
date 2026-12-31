@@ -90,6 +90,9 @@ pub struct Walk {
     /// GnomeStrongholdLadderListener is registered with
     /// PluginInteractionManager (super::items::region_access).
     pub gnome_ladders: bool,
+    /// BallInteraction is installed (super::witchs_house): its shared
+    /// `handled` field.
+    pub witchs_ball: Option<bool>,
     /// `NPCDefinition.setOptionHandler`'s global handlers by option name
     /// (FamiliarNPCOptionPlugin's five, super::familiars).
     pub npc_option_handlers: BTreeMap<String, crate::definitions::option_handler::Handle>,
@@ -319,6 +322,13 @@ pub enum Deferred {
     /// `InteractionListeners.run(id, GROUNDITEM, option, player, node)` of
     /// an `on` listener reached by a ground item option packet
     /// (super::ground_items).
+    /// BallInteraction's take answered by the packet (super::witchs_house):
+    /// its effects, run with the whole world.
+    WitchsBall {
+        player: NodeHandle,
+        item: crate::world::ground_item::Handle,
+        branch: super::witchs_house::BallBranch,
+    },
     GroundListener {
         player: NodeHandle,
         id: i32,
