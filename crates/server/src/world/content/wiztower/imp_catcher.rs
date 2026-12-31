@@ -79,9 +79,16 @@ impl Quest for ImpCatcher {
         let line = |h: &mut dyn QuestHost, text: &str, n: i32| quest::line(h, player, text, n + 7);
         let current = quest::get_stage(h, &self.definition, player)?;
         if current == 0 {
-            let s = format!("{BLUE}I can start this quest by speaking to {RED}Wizard Mizgog {BLUE}who is");
+            let s = format!(
+                "{BLUE}I can start this quest by speaking to {RED}Wizard Mizgog {BLUE}who is"
+            );
             h.send_string(player, &s, 275, 4 + 7)?;
-            h.send_string(player, &format!("{BLUE}in the {RED}Wizard's Tower"), 275, 5 + 7)?;
+            h.send_string(
+                player,
+                &format!("{BLUE}in the {RED}Wizard's Tower"),
+                275,
+                5 + 7,
+            )?;
             let s = format!("{BLUE}There are no requirements for this quest.");
             h.send_string(player, &s, 275, 7 + 7)?;
         } else if quest::get_stage(h, &self.definition, player)? == 10 {
@@ -137,7 +144,12 @@ impl Quest for ImpCatcher {
         h.send_string(player, "1 Quest Point", 277, 8 + 2)?;
         h.send_string(player, "875 Magic XP", 277, 9 + 2)?;
         h.send_string(player, "Amulet of Accuracy", 277, 10 + 2)?;
-        h.send_string(player, "You have completed the Imp Catcher Quest!", 277, 2 + 2)?;
+        h.send_string(
+            player,
+            "You have completed the Imp Catcher Quest!",
+            277,
+            2 + 2,
+        )?;
         h.item_zoom(player, AMULET, 230, 277, 3 + 2)?;
         h.add_experience(player, MAGIC, 875.0)?;
         let table = h.scenery_at(TABLE)?.ok_or(quests::Error::Null)?;

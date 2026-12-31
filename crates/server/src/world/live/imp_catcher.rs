@@ -27,7 +27,10 @@ fn bind(e: impl std::fmt::Debug) -> Error {
 impl Live {
     /// A player left the world: its pulse stops.
     pub fn imp_catcher_logout(&mut self, node: Node) {
-        self.content.imp_catcher.pulses.retain(|(p, _)| p.node() != node);
+        self.content
+            .imp_catcher
+            .pulses
+            .retain(|(p, _)| p.node() != node);
     }
     /// The finishing pulses due this tick.
     pub fn imp_catcher_tick(&mut self) -> std::result::Result<(), String> {
@@ -63,7 +66,10 @@ impl mz::Host for Live {
     }
     fn mz_submit_finish_pulse(&mut self, player: &NodeHandle) -> Result<()> {
         let at = self.inner.ticks + FINISH_DELAY;
-        self.content.imp_catcher.pulses.push((P(player.clone()), at));
+        self.content
+            .imp_catcher
+            .pulses
+            .push((P(player.clone()), at));
         Ok(())
     }
 }

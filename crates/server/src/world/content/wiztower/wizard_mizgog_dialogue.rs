@@ -351,7 +351,11 @@ impl<H: content::Host> PluginBody<H> for WizardMizgogDialogue {
                     _ => {}
                 },
                 10 => {
-                    npc(host, this, &["No, everything is good with the world today."])?;
+                    npc(
+                        host,
+                        this,
+                        &["No, everything is good with the world today."],
+                    )?;
                     to(11);
                 }
                 11 => this.end(host)?,

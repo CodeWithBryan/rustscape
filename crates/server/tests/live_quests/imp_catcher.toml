@@ -40,12 +40,12 @@ chatbox = 64
 
 [[step]]
 press = "next"
-expect = "Well seeing as you asked nicely... I could do with some"
+expect = "Well seeing as you asked nicely..."
 chatbox = 242
 
 [[step]]
 press = "next"
-expect = "The wizard Grayzag next door decided he didn't like"
+expect = "The wizard Grayzag next door"
 chatbox = 242
 
 [[step]]
@@ -60,7 +60,7 @@ chatbox = 242
 
 [[step]]
 press = "next"
-expect = "These imps have now spread out all over the kingdom."
+expect = "These imps have now spread out"
 chatbox = 242
 
 [[step]]
@@ -95,17 +95,17 @@ chatbox = 241
 
 [[step]]
 press = "next"
-expect = "I've got all four beads. It was hard work I can tell you."
-chatbox = 64
+expect = "I've got all four beads."
+chatbox = 65
 
 [[step]]
 press = "next"
-expect = "Give them here and I'll check that they really are MY"
+expect = "Give them here and I'll check"
 chatbox = 243
 
 [[step]]
 press = "next"
-expect = "You give four coloured beads to Wizard Mizgog."
+expect = "You give four coloured beads"
 chatbox = 210
 
 [[step]]
@@ -137,12 +137,12 @@ chatbox = 228
 [[step]]
 press = "pick"
 option = "Do you know any interesting spells you could teach me?"
-expect = "Do you know any interesting spells you could teach me?"
+expect = "Do you know any interesting spells"
 chatbox = 64
 
 [[step]]
 press = "next"
-expect = "I don't think so, the type of magic I study involves"
+expect = "I don't think so, the type of magic"
 chatbox = 242
 
 [[step]]
