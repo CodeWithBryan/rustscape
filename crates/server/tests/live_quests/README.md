@@ -21,8 +21,9 @@ stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
 items = 0                    # optional: the inventory's stack count after the steps
 holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
 absent = ["quest:attr"]      # optional: attribute keys the logout's save must not hold
-attributes = { "q:attr" = 1 }  # optional: saved attributes (a bool or an int), as an
-                             # explorer target's: a state no real action can reach
+attributes = { "q:attr" = 1 }  # optional: saved attributes (a bool, an int or a string),
+                             # as an explorer target's: a state no real action can reach,
+                             # or a value a real action draws at random
 configs = [[10, 1178, 5]]    # optional, for a class overriding getConfig: [stage, varp,
                              # value] the `stage` steps and the save check expect; for a
                              # varbit config whose updateVarps sets the varbit by stage:

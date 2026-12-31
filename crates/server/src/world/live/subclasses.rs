@@ -98,6 +98,10 @@ fn npc_class(live: &Live, node: usize) -> Option<Class> {
 impl Live {
     /// `NPC.tick()` with a subclass's override (CowNPC, DuckNPC).
     pub fn npc_class_tick(&mut self, npc: &P) -> crate::world::npc::Result<()> {
+        // DemonSlayerCutscene's DarkWizardNPC.tick (super::dsl_cutscene).
+        if let Some(result) = self.dsl_npc_tick(npc) {
+            return result;
+        }
         // SorceressElementalNPC.tick (super::items::sorceress_garden).
         if let Some(result) = self.elemental_tick(npc) {
             return result;
@@ -161,6 +165,10 @@ pub fn npc_finalize_death(
         return live
             .pyre_spirit_death(&n, &k)
             .map_err(npc_death::Error::Binding);
+    }
+    // DemonSlayerCutscene's DelrithNPC.finalizeDeath (super::dsl_cutscene).
+    if let Some(result) = live.dsl_npc_finalize_death(&n, &k) {
+        return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
     // The Dragon Slayer NPC classes' finalizeDeath (each calls super first,
     // super::items::dragon_slayer).

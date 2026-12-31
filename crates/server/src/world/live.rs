@@ -54,6 +54,7 @@ pub mod dig_site;
 pub mod dragons;
 pub mod draynor_manor;
 pub mod ds_cutscene;
+pub mod dsl_cutscene;
 pub mod eating;
 pub mod ectophial;
 pub mod equipment;

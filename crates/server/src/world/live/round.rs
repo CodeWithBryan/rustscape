@@ -128,6 +128,9 @@ pub struct Round {
     pub rj_cutscene: super::rj_cutscene::RjWorld,
     /// Goblin Diplomacy's changing-room pulses (super::gd_cutscene).
     pub gd_cutscene: super::gd_cutscene::GdWorld,
+    /// Demon Slayer's cutscene fields, NPC classes and pulses
+    /// (super::dsl_cutscene).
+    pub dsl_cutscene: super::dsl_cutscene::DslWorld,
     /// ObeliskOptionPlugin and CreatePulse (super::items::summoning).
     pub summoning: super::items::summoning::SummoningWorld,
     /// JewelleryPulse (super::items::crafting_jewellery).
@@ -243,6 +246,7 @@ impl super::host::Live {
         self.ernest_the_chicken_logout(node);
         self.imp_catcher_logout(node);
         self.demon_slayer_logout(node);
+        self.dsl_logout(node);
         self.draynor_manor_logout(node);
         self.black_knights_fortress_logout(node);
         // DigSpadeHandler's pending dig pulses of the player (Pulse(1,

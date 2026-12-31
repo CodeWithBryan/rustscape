@@ -69,6 +69,17 @@ pub trait Content<H: Host>: Send + Sync + 'static {
     ) -> Result<bool> {
         leave_base(host, plugin, entity, logout)
     }
+    /// `locationUpdate(entity, last)`: MapZone's does nothing
+    /// (DemonSlayerCutscene overrides it).
+    fn location_update(
+        &self,
+        _host: &mut H,
+        _plugin: &Zone<H>,
+        _entity: &NodeHandle,
+        _last: Option<&Location>,
+    ) -> Result<()> {
+        Ok(())
+    }
     /// `fireEvent(identifier, args)`: both classes answer null.
     fn fire_event(
         &self,
@@ -265,6 +276,18 @@ impl<H: Host> zones::Behavior<H> for Activity<H> {
     }
     fn configure(&self, zone: &Zone<H>, host: &mut H) -> zones::Result<()> {
         Ok(self.core.content.configure(host, zone)?)
+    }
+    fn location_update(
+        &self,
+        zone: &Zone<H>,
+        host: &mut H,
+        entity: &NodeHandle,
+        last: Option<&Location>,
+    ) -> zones::Result<()> {
+        Ok(self
+            .core
+            .content
+            .location_update(host, zone, entity, last)?)
     }
 }
 

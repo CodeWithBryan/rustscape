@@ -25933,8 +25933,8 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             });
     let equipment: Vec<Vec<i32>> = stacks("equipment");
     let skills: Vec<Vec<i32>> = stacks("skills");
-    // `attributes`: saved attributes ({ key = true } or { key = 1 }), as an
-    // explorer target's.
+    // `attributes`: saved attributes ({ key = true }, { key = 1 } or
+    // { key = "text" }), as an explorer target's.
     let attributes: Vec<Value> =
         spec.get("attributes")
             .and_then(|v| v.as_table())
@@ -25947,7 +25947,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                         toml::Value::Integer(n) => {
                             serde_json::json!({"key": key, "type": "int", "value": n.to_string()})
                         }
-                        _ => panic!("{name}: attribute {key:?} is a bool or an int"),
+                        toml::Value::String(t) => {
+                            serde_json::json!({"key": key, "type": "str", "value": t})
+                        }
+                        _ => panic!("{name}: attribute {key:?} is a bool, an int or a string"),
                     })
                     .collect()
             });

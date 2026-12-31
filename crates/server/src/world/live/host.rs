@@ -1974,6 +1974,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.gd_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // Demon Slayer's dialogue pulses (super::dsl_cutscene).
+            if let Some(result) = self.dsl_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // Combat pulses, impact pulses and death tasks (super::combat).
             if let Some(result) = self.combat_pulse_body(pulse) {
                 return result.map_err(fail);
