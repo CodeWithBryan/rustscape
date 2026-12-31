@@ -70,3 +70,22 @@ fortune and the Wally cutscene (10), Sir Prysin's story (20), the drain searched
 the sewer, Rovin's and Traiborn's keys (25 bones), Silverlight for the three keys (30), the stone circle's
 cutscene, Delrith fought until he weakens (879 becomes 880), banished with the incantation (a saved attribute: the
 original draws it at random) and the quest finished (the reward screen, stage 100, 3 quest points, the journal).
+
+## Rules for changes
+
+- Run `suite::quests::` and `cargo xtask quests-oracle --check`; `suite::content_dialogues::varrock::traiborn_dialogue`,
+  `suite::content_dialogues::varrock::sir_prysin_dialogue`, `suite::content_dialogues::varrock::captain_rovin_dialogue`
+  with `cargo xtask traiborn-dialogue-oracle --check`, `sir-prysin-dialogue-oracle --check` and
+  `captain-rovin-dialogue-oracle --check`; `suite::demon_slayer_cutscene` and `cargo xtask demon-slayer-cutscene-oracle
+  --check` (all JDK 11); `suite::activities::`; the explorer (`RS09_EXPLORE=gypsy-aris-dialogue,traiborn-dialogue,
+  sir-prysin-dialogue,captain-rovin-dialogue`) and the live_world `demon_slayer` scenario. Preserve the 1,394, 7,321,
+  3,118 and 1,608 cases (28,343 operations).
+- Keep the original's quirks: WallyCutscenePlugin's pulse falls from case 3 into case 4 (Wally's last line is sent
+  twice); `quest.setStage` does not resend the tab config, so stage 30 shows varp 222's Silverlight value
+  (5653570); Denath opens with the fourth wizard's id; the first dark wizard attacks as Denath leaves.
+- The incantation is shuffled with `Collections.shuffle` over the world's generator the first time it is asked for
+  and saved; the corpus seeds the shuffle, the scenario saves one.
+- The cutscenes' `delrith` and `stoneTable` fields and the anonymous pulses live in `world/live/dsl_cutscene.rs`
+  (`DslWorld`); a departed player's pulses end without running, are dropped at logout, and the entries of cutscenes that ended are swept then.
+- A live NPC's option table is rebuilt after a transform (`interact_default`): the weakened Delrith's Banish
+  depends on it.

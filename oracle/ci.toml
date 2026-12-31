@@ -1422,6 +1422,18 @@ inputs = [
 ]
 
 [[check]]
+name = "Reproduce original DemonSlayerCutscene with DarkWizardNPC, DelrithNPC, DelrithDialoguePlugin and DenathDialogue, WallyCutscenePlugin and GypsyArisDialogue: Demon Slayer (demon-slayer-cutscene)"
+xtask = ["demon-slayer-cutscene-oracle", "--check"]
+inputs = [
+  "oracle/demon-slayer-cutscene/**",
+  "oracle/summoning/generate.py",
+  "oracle/summoning/cases.py",
+  "oracle/login/generate.py",
+  "oracle/auth/json.lock.json",
+  "fixtures/demon-slayer-cutscene/**",
+]
+
+[[check]]
 name = "Reproduce original BogrogPlugin and BogrogPouchSwapper: Bogrog's pouch swap (bogrog)"
 xtask = ["bogrog-oracle", "--check"]
 inputs = [

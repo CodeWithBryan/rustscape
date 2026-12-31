@@ -178,6 +178,12 @@ impl Live {
             .dsl_cutscene
             .pulses
             .retain(|(_, p)| p.dialogue.player().is_none_or(|player| player.node != node));
+        // A cutscene the logout ended (its plugin object gone) drops its
+        // fields: Delrith's and the stone table's handles.
+        self.round
+            .dsl_cutscene
+            .cutscenes
+            .retain(|e| e.core.strong_count() > 0);
     }
     /// The anonymous pulses' bodies, by identity.
     pub fn dsl_pulse_body(

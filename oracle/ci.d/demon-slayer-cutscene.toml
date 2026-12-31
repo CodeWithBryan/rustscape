@@ -1,4 +1,0 @@
-[[check]]
-name = "Reproduce original DemonSlayerCutscene with DarkWizardNPC, DelrithNPC, DelrithDialoguePlugin and DenathDialogue, WallyCutscenePlugin and GypsyArisDialogue: Demon Slayer (demon-slayer-cutscene)"
-xtask = ["demon-slayer-cutscene-oracle", "--check"]
-always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"
