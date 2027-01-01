@@ -1,0 +1,15 @@
+# Charlie the cook in the Shrimp and Parrot's kitchen (CharlieTheCookDialogue, docs/heroes-quest.md): the
+# brush-off, and a Phoenix Gang member's gherkin from stage 3 (stage 4).
+[[target]]
+npc = 794
+at = [2792, 3191, 0]
+label = "plain"
+reach = ["Just exploring."]
+
+[[target]]
+npc = 794
+at = [2792, 3191, 0]
+label = "a Phoenix at 3"
+quests = [[75, 3]]
+attributes = { "phoenix-gang" = true }
+reach = ["Mind if I check it out for myself?"]

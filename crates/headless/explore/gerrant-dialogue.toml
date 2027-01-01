@@ -1,0 +1,23 @@
+# Gerrant's fishing shop in Port Sarim (GerrantDialogue, docs/heroes-quest.md): the shop, and the lava eel's
+# advice from stage 1, without the blamish snail slime (he hands a jar over) and with it.
+[[target]]
+npc = 558
+at = [3013, 3224, 0]
+label = "plain"
+reach = ["Sorry, I'm not interested."]
+
+[[target]]
+npc = 558
+at = [3013, 3224, 0]
+label = "stage 1"
+quests = [[75, 1]]
+reach = ["Gerrant searches around a bit."]
+gains = [[1581, 1]]
+
+[[target]]
+npc = 558
+at = [3013, 3224, 0]
+label = "stage 1, the slime"
+quests = [[75, 1]]
+inventory = [[0, 1581, 1]]
+reach = ["Of course, you knew that already."]

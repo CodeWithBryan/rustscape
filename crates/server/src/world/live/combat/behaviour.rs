@@ -61,6 +61,8 @@ impl Live {
                 .or_else(|| super::super::wall_beast::behaviour_for(id))
                 // Desert Treasure's bosses and ice blocks (super::super::desert_treasure).
                 .or_else(|| super::super::desert_treasure::behaviour_for(id))
+                // GripBehavior (super::super::heroes_quest).
+                .or_else(|| super::super::heroes_quest::behaviour_for(id))
                 // Horror from the Deep's fights (super::super::horror_from_the_deep).
                 .or_else(|| super::super::horror_from_the_deep::behaviour_for(id))
                 .or_else(|| {

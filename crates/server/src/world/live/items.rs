@@ -2072,6 +2072,10 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::clock_tower::CtLambda>() {
             return self.0.clock_tower_on(lambda.0, p, n).map_err(lerr);
         }
+        // HeroesQuestListener's (super::heroes_quest).
+        if let Some(lambda) = f.value::<super::heroes_quest::HqLambda>() {
+            return self.0.heroes_quest_on(lambda.0, p, n).map_err(lerr);
+        }
         // PlagueCityListeners', SarahsBox's and MournerHQDoors' (super::plague_city).
         if let Some(lambda) = f.value::<super::plague_city::PcLambda>() {
             return self.0.plague_city_on(lambda.0, p, n).map_err(lerr);
@@ -2566,6 +2570,13 @@ impl listeners::Context for Ctx<'_> {
             return self
                 .0
                 .clock_tower_use(lambda.0, p, used, with)
+                .map_err(lerr);
+        }
+        // HeroesQuestListener's use-with lambdas (super::heroes_quest).
+        if let Some(lambda) = f.value::<super::heroes_quest::HqLambda>() {
+            return self
+                .0
+                .heroes_quest_use(lambda.0, p, used, with)
                 .map_err(lerr);
         }
         // PlagueCityListeners' use-with lambdas (super::plague_city).

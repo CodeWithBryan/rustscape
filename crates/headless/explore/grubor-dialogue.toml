@@ -1,0 +1,23 @@
+# Grubor at the Black Arm Gang's Brimhaven door (GruborDialogue, docs/heroes-quest.md): the brush-off, the password
+# for a Black Arm member from stage 2, and busy once he let one in.
+[[target]]
+npc = 789
+at = [2811, 3168, 0]
+label = "plain"
+reach = ["Would you like your hedges trimming?"]
+
+[[target]]
+npc = 789
+at = [2811, 3168, 0]
+label = "a Black Arm at 2"
+quests = [[75, 2]]
+attributes = { "black-arm-gang" = true }
+reach = ["You hear the door being unbarred from inside."]
+
+[[target]]
+npc = 789
+at = [2811, 3168, 0]
+label = "let in"
+quests = [[75, 2]]
+attributes = { "black-arm-gang" = true, "quest:heroesquest-gruborletsyouin" = true }
+reach = ["Hi, I'm a little busy right now."]

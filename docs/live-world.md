@@ -1216,6 +1216,8 @@ The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
 (`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,
 since the chest's definition offers "Open" only;
+Heroes' Quest's drinks cabinet (2636: placed nowhere in the pinned cache's map, its lambda installed but never
+reached), `world/live/heroes_quest.rs`, docs/heroes-quest.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

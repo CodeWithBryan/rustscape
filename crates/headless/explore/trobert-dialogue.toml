@@ -1,0 +1,38 @@
+# Trobert in the Black Arm Gang's Brimhaven office (TrobertDialogue, docs/heroes-quest.md): before the errand
+# (0), the ID papers handed out (2: stage 3), the papers held or lost (3) and after (6).
+[[target]]
+npc = 1884
+at = [2811, 3174, 0]
+label = "stage 0"
+reach = ["Pleased to meet you."]
+
+[[target]]
+npc = 1884
+at = [2811, 3174, 0]
+label = "stage 2"
+quests = [[75, 2]]
+reach = ["I volunteer to undertake that mission!"]
+gains = [[1584, 1]]
+
+[[target]]
+npc = 1884
+at = [2811, 3174, 0]
+label = "stage 3, the papers lost"
+quests = [[75, 3]]
+reach = ["I have lost Hartigen's ID papers."]
+gains = [[1584, 1]]
+
+[[target]]
+npc = 1884
+at = [2811, 3174, 0]
+label = "stage 3, the papers held"
+quests = [[75, 3]]
+inventory = [[0, 1584, 1]]
+reach = ["Fine, thanks."]
+
+[[target]]
+npc = 1884
+at = [2811, 3174, 0]
+label = "stage 6"
+quests = [[75, 6]]
+reach = ["Fine, thanks."]

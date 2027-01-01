@@ -1,0 +1,30 @@
+# Grip in Scarface Pete's mansion (GripDialogue, docs/heroes-quest.md): without and with the ID papers, then after
+# he took them: his duties, the miscellaneous key.
+[[target]]
+npc = 792
+at = [2774, 3196, 0]
+label = "no papers"
+reach = ["Oh, dear. I don't have that with me any more."]
+
+[[target]]
+npc = 792
+at = [2774, 3196, 0]
+label = "the papers"
+inventory = [[0, 1584, 1]]
+reach = ["You hand the ID papers over to Grip."]
+gains = [[1584, -1]]
+
+[[target]]
+npc = 792
+at = [2774, 3196, 0]
+label = "papers taken, duties told"
+attributes = { "quest:heroesquest-griptookpapers" = true, "quest:heroesquest-gripsaidduties" = true }
+reach = ["Grip hands you a key."]
+gains = [[1586, 1]]
+
+[[target]]
+npc = 792
+at = [2774, 3196, 0]
+label = "papers taken"
+attributes = { "quest:heroesquest-griptookpapers" = true }
+reach = ["Grip laughs to himself at the thought."]

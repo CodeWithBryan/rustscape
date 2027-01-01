@@ -76,6 +76,7 @@ pub mod graves;
 pub mod ground;
 pub mod ground_items;
 pub mod halls;
+pub mod heroes_quest;
 pub mod horror_from_the_deep;
 pub mod host;
 pub mod house;
