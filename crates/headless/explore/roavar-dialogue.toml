@@ -1,0 +1,33 @@
+# Roavar, the bartender of The Hair Of The Dog in Canifis (RoavarDialogue, docs/roavar-dialogue.md), spawned at
+# 3495, 3469. The topics read Creature of Fenkenstrain's stage (quest index 41): at 2 the food topic opens
+# RoavarDialogueFile(1), the pickled brain for 50 coins. The beer is 5 coins.
+[[target]]
+npc = 1042
+at = [3494, 3470, 0]
+label = "no coins"
+reach = ["You need 5 gold coins to buy a pint of beer.", "I am not one to gossip!", "anything then..."]
+
+[[target]]
+npc = 1042
+at = [3494, 3470, 0]
+label = "5 coins"
+inventory = [[0, 995, 5]]
+reach = ["Here ya go pal. Enjoy!"]
+gains = [[2955, 1], [995, -5]]
+
+[[target]]
+npc = 1042
+at = [3494, 3470, 0]
+label = "stage 2, 50 coins"
+quests = [[41, 2]]
+inventory = [[0, 995, 50]]
+reach = ["If you've got the money, I've got a real treat for you.", "A very wise choice."]
+gains = [[4199, 1], [995, -50]]
+
+[[target]]
+npc = 1042
+at = [3494, 3470, 0]
+label = "stage 2, 49 coins"
+quests = [[41, 2]]
+inventory = [[0, 995, 49]]
+reach = ["You do not have enough coins.", "I'm afraid I'm not really hungry at the moment."]
