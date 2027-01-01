@@ -11,8 +11,8 @@
 //! dialogue library are this module's [`Host`] (shared with world::content::lumbridge::tears_of_guthix_listeners).
 use super::rune_mysteries::{QuestCall, quest_value};
 use super::tears_of_guthix::{
-    ATTRIBUTE_PREVIOUS_DATE, ATTRIBUTE_PREVIOUS_QUEST_POINTS, ATTRIBUTE_PREVIOUS_XP_AMOUNT, CRAFTING,
-    FIREMAKING, MINING, STONE_BOWL, TEARS_OF_GUTHIX,
+    ATTRIBUTE_PREVIOUS_DATE, ATTRIBUTE_PREVIOUS_QUEST_POINTS, ATTRIBUTE_PREVIOUS_XP_AMOUNT,
+    CRAFTING, FIREMAKING, MINING, STONE_BOWL, TEARS_OF_GUTHIX,
 };
 use crate::world::{
     content::{
@@ -58,7 +58,12 @@ pub trait Host: content::Services {
     fn tog_start_game(&mut self, player: &NodeHandle) -> Result<()>;
     /// `ForceMovement.run(player, start, destination, Animation(1148), Animation(1148), Direction.WEST, 13)
     /// .endAnimation = Animation.RESET` (the rocks' climb).
-    fn tog_climb(&mut self, player: &NodeHandle, start: [i32; 3], destination: [i32; 3]) -> Result<()>;
+    fn tog_climb(
+        &mut self,
+        player: &NodeHandle,
+        start: [i32; 3],
+        destination: [i32; 3],
+    ) -> Result<()>;
     /// `LightCreatureBehavior.moveLightCreature(npc, location)`.
     fn tog_move_light_creature(&mut self, npc: &Self::Npc, location: [i32; 3]) -> Result<()>;
     /// ContentAPI `forceMove(player, start, dest, startArrive, destArrive, null, anim)` (no callback).
@@ -84,8 +89,22 @@ pub fn listener<H: ListenerHost>() -> Listener<H> {
 
 /// `defineListeners()`: both sceneries' talk-to (two lambdas, one each).
 fn define_listeners<H: ListenerHost>(host: &mut H) -> Result<()> {
-    l::on(host, CLASS, JUNA, l::SCENERY, &["talk-to"], On::new("defineListeners$1", talk::<H>))?;
-    l::on(host, CLASS, JUNA_ALT, l::SCENERY, &["talk-to"], On::new("defineListeners$2", talk::<H>))
+    l::on(
+        host,
+        CLASS,
+        JUNA,
+        l::SCENERY,
+        &["talk-to"],
+        On::new("defineListeners$1", talk::<H>),
+    )?;
+    l::on(
+        host,
+        CLASS,
+        JUNA_ALT,
+        l::SCENERY,
+        &["talk-to"],
+        On::new("defineListeners$2", talk::<H>),
+    )
 }
 
 /// `openDialogue(player, JunaDialogueFile(), NPC(NPCs.JUNA_2023))`, then true.
@@ -112,11 +131,15 @@ fn attr_int<H: content::Host>(host: &mut H, p: &NodeHandle, key: &str) -> Result
 /// The companion's `daysLeft(player)`: `6 - ((now - getAttribute<Long>(previous date, 0)) / 86400000L).toInt()`.
 pub fn days_left<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<i32> {
     let now = Host::tog_current_time_millis(host)?;
-    let previous =
-        match content::Services::api_get_attribute(host, p, ATTRIBUTE_PREVIOUS_DATE, Some(Attr::Long(0)))? {
-            Some(Attr::Long(v)) => v,
-            _ => return Err(d::Error::Cast),
-        };
+    let previous = match content::Services::api_get_attribute(
+        host,
+        p,
+        ATTRIBUTE_PREVIOUS_DATE,
+        Some(Attr::Long(0)),
+    )? {
+        Some(Attr::Long(v)) => v,
+        _ => return Err(d::Error::Cast),
+    };
     Ok(6i32.wrapping_sub((now.wrapping_sub(previous) / DAY_MILLIS) as i32))
 }
 
@@ -145,11 +168,13 @@ pub fn has_requirements<H: content::Host>(host: &mut H, p: &NodeHandle) -> Resul
 
 /// The companion's `isHandsFree(player)`: no weapon, then (only then) no shield.
 pub fn is_hands_free<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<bool> {
-    let weapon = content::Services::container_get(host, p, content::Container::Equipment, WEAPON_SLOT)?;
+    let weapon =
+        content::Services::container_get(host, p, content::Container::Equipment, WEAPON_SLOT)?;
     if weapon.is_some() {
         return Ok(false);
     }
-    let shield = content::Services::container_get(host, p, content::Container::Equipment, SHIELD_SLOT)?;
+    let shield =
+        content::Services::container_get(host, p, content::Container::Equipment, SHIELD_SLOT)?;
     Ok(shield.is_none())
 }
 
@@ -186,14 +211,18 @@ fn tell<H: content::Host>(b: Builder<H>) -> Result<Builder<H>> {
 /// `npcl(OLD_NORMAL, "... Come back in <daysLeft> days.")` of a manual stage.
 fn come_back<H: content::Host>(host: &mut H, df: &d::File<H>, p: &NodeHandle) -> Result<()> {
     let days = days_left(host, p)?;
-    let m = format!("Your stories have entertained me. But I will not permit any adventurer to access the tears more than once a week. Come back in {days} days.");
+    let m = format!(
+        "Your stories have entertained me. But I will not permit any adventurer to access the tears more than once a week. Come back in {days} days."
+    );
     f::npcl(host, df, O, &m)
 }
 
 /// `sendDialogue(player, "You cannot enter the cave again until ... <xpLeft> total XP</col>.")` of a manual stage.
 fn more_adventures<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<()> {
     let xp = xp_left(host, p)?;
-    let m = format!("You cannot enter the cave again until you have gained either <col=8A0808>one quest point</col> or <col=8A0808>{xp} total XP</col>.");
+    let m = format!(
+        "You cannot enter the cave again until you have gained either <col=8A0808>one quest point</col> or <col=8A0808>{xp} total XP</col>."
+    );
     f::send_dialogue(host, p, &m)
 }
 
@@ -201,7 +230,8 @@ fn more_adventures<H: content::Host>(host: &mut H, p: &NodeHandle) -> Result<()>
 pub fn file<H: content::Host>() -> Result<d::File<H>> {
     builder::file("JunaDialogueFile", |b: &mut Builder<H>| {
         // Stage 0.
-        let branch = on_stages(b, &[0]).branch(|host, player| Ok(i32::from(has_requirements(host, player)?)))?;
+        let branch = on_stages(b, &[0])
+            .branch(|host, player| Ok(i32::from(has_requirements(host, player)?)))?;
         branch
             .on_value(0)?
             .nlx(O, "You are not strong enough of an adventurer to partake this quest. Come back when you are stronger.")?
@@ -236,7 +266,14 @@ pub fn file<H: content::Host>() -> Result<d::File<H>> {
 
         // Stage 1.
         let branch = on_stages(b, &[1])
-            .nx(O, &["Before you can collect the Tears of Guthix you must", "make a bowl out of the stone in the cave on the south", "of the chasm."])?
+            .nx(
+                O,
+                &[
+                    "Before you can collect the Tears of Guthix you must",
+                    "make a bowl out of the stone in the cave on the south",
+                    "of the chasm.",
+                ],
+            )?
             .branch(|host, player| Ok(i32::from(f::held(host, player, STONE_BOWL, 1)?)))?;
         let menu = branch.on_value(0)?.options()?;
         menu.option_playerl("But I don't know how to reach the cave!")?
@@ -294,7 +331,15 @@ pub fn file<H: content::Host>() -> Result<d::File<H>> {
             .end()?;
         judged
             .on_value(2)?
-            .nx(O, &["Your story has entertained me. But it is a poor sort", "of adventurer who only tells stories of the past and", "does not find new stories to tell. I will not let you", "into the cave again until you have had more adventures."])?
+            .nx(
+                O,
+                &[
+                    "Your story has entertained me. But it is a poor sort",
+                    "of adventurer who only tells stories of the past and",
+                    "does not find new stories to tell. I will not let you",
+                    "into the cave again until you have had more adventures.",
+                ],
+            )?
             .manual_stage(|host, _, player, _, _| more_adventures(host, player))?
             .end()?;
         judged
@@ -303,15 +348,32 @@ pub fn file<H: content::Host>() -> Result<d::File<H>> {
             .end()?;
         let hands = judged
             .on_value(0)?
-            .nlx(O, "Your stories have entertained me. I will let you into the cave for a short time.")?
+            .nlx(
+                O,
+                "Your stories have entertained me. I will let you into the cave for a short time.",
+            )?
             .branch(|host, player| Ok(i32::from(is_hands_free(host, player)?)))?;
         hands
             .on_value(0)?
-            .nx(O, &["But you must have both hands free to carry the bowl.", "Speak to me again when your hands are free."])?
+            .nx(
+                O,
+                &[
+                    "But you must have both hands free to carry the bowl.",
+                    "Speak to me again when your hands are free.",
+                ],
+            )?
             .end()?;
         hands
             .on_value(1)?
-            .nx(O, &["Collect as much as you can from the blue streams. If", "you let in water from the green streams, it will take", "away from the blue. For Guthix is god of balance, and", "balance lies in the juxtaposition of opposites."])?
+            .nx(
+                O,
+                &[
+                    "Collect as much as you can from the blue streams. If",
+                    "you let in water from the green streams, it will take",
+                    "away from the blue. For Guthix is god of balance, and",
+                    "balance lies in the juxtaposition of opposites.",
+                ],
+            )?
             .end_with(|host, _, player| Host::tog_start_game(host, player))?;
         menu.option_playerl("Not now.")?.end()?;
         path.goto(&join)?;

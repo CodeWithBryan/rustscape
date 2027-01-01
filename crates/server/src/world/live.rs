@@ -131,8 +131,8 @@ pub mod study;
 pub mod subclasses;
 pub mod system;
 pub mod tabs;
-pub mod tears_of_guthix;
 pub mod talk;
+pub mod tears_of_guthix;
 #[cfg(feature = "test-hooks")]
 pub mod test_hooks;
 pub mod timers;

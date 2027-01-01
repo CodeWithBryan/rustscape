@@ -21,7 +21,8 @@ use crate::world::{
 };
 
 /// The scanned class name.
-pub const CLASS: &str = "content.region.misthalin.lumbridge.quest.tearsofguthix.TearsOfGuthixListeners";
+pub const CLASS: &str =
+    "content.region.misthalin.lumbridge.quest.tearsofguthix.TearsOfGuthixListeners";
 
 pub const LISTENER: l::Port = l::Port {
     class: CLASS,
@@ -57,14 +58,63 @@ pub fn listener<H: ListenerHost>() -> Listener<H> {
 
 /// `defineListeners()`.
 fn define_listeners<H: ListenerHost>(host: &mut H) -> Result<()> {
-    l::on(host, CLASS, ROCKS_BOTH_WAYS, l::SCENERY, &["climb"], On::new("defineListeners$1", rocks_both::<H>))?;
-    l::on(host, CLASS, ROCKS_DOWN_ONLY, l::SCENERY, &["climb"], On::new("defineListeners$2", rocks_down::<H>))?;
+    l::on(
+        host,
+        CLASS,
+        ROCKS_BOTH_WAYS,
+        l::SCENERY,
+        &["climb"],
+        On::new("defineListeners$1", rocks_both::<H>),
+    )?;
+    l::on(
+        host,
+        CLASS,
+        ROCKS_DOWN_ONLY,
+        l::SCENERY,
+        &["climb"],
+        On::new("defineListeners$2", rocks_down::<H>),
+    )?;
     let item = l::ITEM;
-    l::on_use_with(host, CLASS, item, BULLSEYE_LANTERN, &[SAPPHIRE], Use::new("defineListeners$3", to_sapphire::<H>))?;
-    l::on_use_with(host, CLASS, item, SAPPHIRE_LANTERN, &[LANTERN_LENS], Use::new("defineListeners$4", to_lens::<H>))?;
-    l::on_use_with(host, CLASS, item, BULLSEYE_LANTERN_LIT, &[SAPPHIRE], Use::new("defineListeners$5", too_hot::<H>))?;
-    l::on_use_with(host, CLASS, item, SAPPHIRE_LANTERN_LIT, &[LANTERN_LENS], Use::new("defineListeners$6", too_hot::<H>))?;
-    l::on_use_with(host, CLASS, item, MAGIC_STONE, &[CHISEL], Use::new("defineListeners$7", carve::<H>))?;
+    l::on_use_with(
+        host,
+        CLASS,
+        item,
+        BULLSEYE_LANTERN,
+        &[SAPPHIRE],
+        Use::new("defineListeners$3", to_sapphire::<H>),
+    )?;
+    l::on_use_with(
+        host,
+        CLASS,
+        item,
+        SAPPHIRE_LANTERN,
+        &[LANTERN_LENS],
+        Use::new("defineListeners$4", to_lens::<H>),
+    )?;
+    l::on_use_with(
+        host,
+        CLASS,
+        item,
+        BULLSEYE_LANTERN_LIT,
+        &[SAPPHIRE],
+        Use::new("defineListeners$5", too_hot::<H>),
+    )?;
+    l::on_use_with(
+        host,
+        CLASS,
+        item,
+        SAPPHIRE_LANTERN_LIT,
+        &[LANTERN_LENS],
+        Use::new("defineListeners$6", too_hot::<H>),
+    )?;
+    l::on_use_with(
+        host,
+        CLASS,
+        item,
+        MAGIC_STONE,
+        &[CHISEL],
+        Use::new("defineListeners$7", carve::<H>),
+    )?;
     l::on_use_with(
         host,
         CLASS,
@@ -107,14 +157,22 @@ fn climb<H: ListenerHost>(host: &mut H, player: &NodeHandle, dx: i32) -> Result<
 
 /// Rocks 6673: west (-2) from east of x 3240, otherwise east (+2).
 fn rocks_both<H: ListenerHost>(host: &mut H, player: &NodeHandle, _: &Node<H>) -> Result<bool> {
-    let dx = if location(host, player)?[0] > 3240 { -2 } else { 2 };
+    let dx = if location(host, player)?[0] > 3240 {
+        -2
+    } else {
+        2
+    };
     climb(host, player, dx)
 }
 
 /// Rocks 6672: too uneven to climb up from east of x 3239, otherwise east (+2).
 fn rocks_down<H: ListenerHost>(host: &mut H, player: &NodeHandle, _: &Node<H>) -> Result<bool> {
     if location(host, player)?[0] > 3239 {
-        message(host, player, "You could climb down here, but it is too uneven to climb up.")?;
+        message(
+            host,
+            player,
+            "You could climb down here, but it is too uneven to climb up.",
+        )?;
         return Ok(true);
     }
     climb(host, player, 2)
@@ -142,13 +200,23 @@ fn swap<H: ListenerHost>(
     Ok(())
 }
 
-fn to_sapphire<H: ListenerHost>(h: &mut H, p: &NodeHandle, used: &Node<H>, with: &Node<H>) -> Result<bool> {
+fn to_sapphire<H: ListenerHost>(
+    h: &mut H,
+    p: &NodeHandle,
+    used: &Node<H>,
+    with: &Node<H>,
+) -> Result<bool> {
     message(h, p, "You swap the lantern's lens for a sapphire.")?;
     swap(h, p, used, with, [SAPPHIRE_LANTERN, LANTERN_LENS])?;
     Ok(true)
 }
 
-fn to_lens<H: ListenerHost>(h: &mut H, p: &NodeHandle, used: &Node<H>, with: &Node<H>) -> Result<bool> {
+fn to_lens<H: ListenerHost>(
+    h: &mut H,
+    p: &NodeHandle,
+    used: &Node<H>,
+    with: &Node<H>,
+) -> Result<bool> {
     message(h, p, "You swap the lantern's sapphire for a lens.")?;
     swap(h, p, used, with, [BULLSEYE_LANTERN, SAPPHIRE])?;
     Ok(true)
@@ -169,19 +237,36 @@ fn carve<H: ListenerHost>(h: &mut H, p: &NodeHandle, used: &Node<H>, _: &Node<H>
 }
 
 /// The companion's `crossTheChasm(player, with)`.
-pub fn cross_the_chasm<H: ListenerHost>(host: &mut H, player: &NodeHandle, npc: &H::Npc) -> Result<()> {
-    message(host, player, "The light-creature is attracted to your beam and comes towards you...")?;
+pub fn cross_the_chasm<H: ListenerHost>(
+    host: &mut H,
+    player: &NodeHandle,
+    npc: &H::Npc,
+) -> Result<()> {
+    message(
+        host,
+        player,
+        "The light-creature is attracted to your beam and comes towards you...",
+    )?;
     let at = location(host, player)?;
     TogHost::tog_move_light_creature(host, npc, at)?;
     let y = location(host, player)?[1];
     let start = location(host, player)?;
-    let destination = if y > 9516 { [3229, 9504, 2] } else { [3228, 9527, 2] };
+    let destination = if y > 9516 {
+        [3229, 9504, 2]
+    } else {
+        [3228, 9527, 2]
+    };
     TogHost::tog_force_move(host, player, start, destination, 0, 400, 2048)
 }
 
 /// The sapphire lantern on a light creature: `hasRequirement(player, Quests.WHILE_GUTHIX_SLEEPS)` (its messages on)
 /// opens the menu, otherwise the chasm is crossed.
-fn light_creature<H: ListenerHost>(h: &mut H, p: &NodeHandle, _: &Node<H>, with: &Node<H>) -> Result<bool> {
+fn light_creature<H: ListenerHost>(
+    h: &mut H,
+    p: &NodeHandle,
+    _: &Node<H>,
+    with: &Node<H>,
+) -> Result<bool> {
     let npc = with.as_npc()?.clone();
     if quest_value(h, p, WHILE_GUTHIX_SLEEPS, QuestCall::ApiHasRequirement)? != 0 {
         let file = File::new(ChasmFile { npc });
@@ -215,7 +300,8 @@ impl<H: ListenerHost> FileBody<H> for ChasmFile<H::Npc> {
             0 => {
                 // The file's `interpreter!!` field (no recorded getter).
                 let interpreter = this.interpreter().ok_or(d::Error::Null)?;
-                let options = content::java_plugin::lines(&["Across the Chasm.", "Into the Chasm."]);
+                let options =
+                    content::java_plugin::lines(&["Across the Chasm.", "Into the Chasm."]);
                 interpreter.send_options(host, Some(d::text("Select an Option")), &options)?;
                 this.set_stage(host, 1)?;
             }

@@ -55,25 +55,23 @@ impl juna::Host for Live {
             "not ported in the live world: TearsOfGuthixMinigame.startGame (the Tears of Guthix minigame)".into(),
         ))
     }
-    fn tog_climb(&mut self, player: &NodeHandle, start: [i32; 3], destination: [i32; 3]) -> Result<()> {
+    fn tog_climb(
+        &mut self,
+        player: &NodeHandle,
+        start: [i32; 3],
+        destination: [i32; 3],
+    ) -> Result<()> {
         use crate::world::force_movement as fm;
         let p = P(player.clone());
         let movement = self
-            .force_movement_anims(
-                &p,
-                start,
-                destination,
-                1148,
-                1148,
-                fm::Direction::West,
-                13,
-            )
+            .force_movement_anims(&p, start, destination, 1148, 1148, fm::Direction::West, 13)
             .map_err(bind)?;
         // `.endAnimation = Animation.RESET`: (-1, VERY_HIGH).
-        movement.write().end_animation = Some(crate::definitions::item::Shared::new(fm::Animation {
-            id: -1,
-            priority: fm::Priority::VeryHigh,
-        }));
+        movement.write().end_animation =
+            Some(crate::definitions::item::Shared::new(fm::Animation {
+                id: -1,
+                priority: fm::Priority::VeryHigh,
+            }));
         Ok(())
     }
     fn tog_move_light_creature(&mut self, npc: &P, location: [i32; 3]) -> Result<()> {
@@ -97,7 +95,8 @@ impl juna::Host for Live {
             move_near: path.move_near,
             points: path.points.iter().map(|p| [p.x, p.y]).collect(),
         };
-        self.with_walk(|world| world.walk_path(node, path)).map_err(bind)
+        self.with_walk(|world| world.walk_path(node, path))
+            .map_err(bind)
     }
     fn tog_force_move(
         &mut self,
