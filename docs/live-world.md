@@ -1213,6 +1213,8 @@ Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
 Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
 KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
 the book interface has no live binding) and JohnnyBeardNPC's report drop;
+Tears of Guthix's (docs/tears-of-guthix.md): `TearsOfGuthixMinigame.startGame` (Juna's last line with both hands
+free: the Tears cave's minigame);
 The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
 (`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,

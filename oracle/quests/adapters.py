@@ -57,13 +57,14 @@ public class Component {
 
 ADAPTERS['core/game/node/entity/Entity.java'] = '''package core.game.node.entity;
 // Attribute reads and removals are recorded and answered from the case (a whole number of the case is an Integer, as
-// the original stores one).
+// the original stores one, or a Long for a Long default: TearsOfGuthix's saved date).
 public class Entity {
     @SuppressWarnings("unchecked")
     public <T> T getAttribute(String key, T fail) {
         oracle.Support.emit("attribute", key, fail);
         Object v = oracle.Support.attribute(key, fail);
-        if (v instanceof Long) v = ((Long) v).intValue();
+        if (v instanceof Long && !(fail instanceof Long)) v = ((Long) v).intValue();
+        else if (v instanceof Integer && fail instanceof Long) v = Long.valueOf((Integer) v);
         return (T) v;
     }
     public void removeAttribute(String key) { oracle.Support.emit("remove_attribute", key); }
@@ -186,6 +187,8 @@ public class Skills {
     public int getLevel(int slot) { oracle.Support.emit("skill_level", slot); return oracle.Support.dynamic(slot); }
     public int getStaticLevel(int slot) { oracle.Support.emit("static_level", slot); return oracle.Support.level(slot); }
     public int[] getStaticLevels() { oracle.Support.emit("static_levels"); int[] l = new int[24]; for (int i = 0; i < 24; i++) l[i] = oracle.Support.level(i); return l; }
+    // TearsOfGuthix's xpLeft: recorded and answered from the case's "totalXp".
+    public int getTotalXp() { oracle.Support.emit("total_xp"); return oracle.Support.totalXp(); }
     // The original body.
     /* ORIGINAL_HAS_LEVEL */
 }
@@ -477,6 +480,8 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
 // DesertTreasure's companion setSubStage; no quest member calls it.
 fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
 // LostCity imports it and never calls it.
+// getItemFromEquipment (TearsOfGuthix's isHandsFree, JunaDialogue's; no quest member reaches it): compile-only.
+fun getItemFromEquipment(player: Player, slot: EquipmentSlot): core.game.node.item.Item? { throw IllegalStateException("getItemFromEquipment is not modelled") }
 // removeItem (SheepShearer's deliverBallsOfWool, the dialogue's; no quest member reaches it): compile-only.
 fun removeItem(player: Player, item: Any): Boolean { throw IllegalStateException("removeItem is not modelled") }
 fun clearScripts(entity: Entity): Boolean { throw IllegalStateException("clearScripts is not modelled") }

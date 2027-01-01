@@ -478,6 +478,13 @@ content kit, as the Archaeologist's: `fenkenstrain-dialogue` and `rologarth-dial
 overlay: the bookcases', Roavar's and the gardener ghost's files, each opened with `openFileArgs`). Creature of
 Fenkenstrain is ported whole and walked by its live scenario; Haunted Mine is a partial port (docs/haunted-mine.md).
 
+## 27. Tears of Guthix
+
+`TearsOfGuthix` in the quests corpus (its companion's clock through oracle/quests/Rewrite.java, the total experience
+and the saved date from the case), and two corpora on this overlay with the listener kit, built by one generator:
+`tears-of-guthix-files` (JunaDialogue and JunaDialogueFile) and `tears-of-guthix-listeners` (TearsOfGuthixListeners),
+docs/tears-of-guthix.md. The quest is walked by its live scenario; the minigame is not ported.
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's

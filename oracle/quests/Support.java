@@ -38,6 +38,7 @@ import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
 import content.region.morytania.quest.naturespirit.NatureSpiritQuest;
 import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstrain;
 import content.region.morytania.quest.hauntedmine.HauntedMine;
+import content.region.misthalin.lumbridge.quest.tearsofguthix.TearsOfGuthix;
 import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import content.region.misthalin.wiztower.quest.ImpCatcher;
@@ -163,6 +164,19 @@ public class Support {
     /** The last script queueScript queued, for run_queued. */
     public static void queued(kotlin.jvm.functions.Function1<Integer, Boolean> script) { queued = script; }
     /** The seed of a `new Random()` in Quest.class (redirected by Rewrite.java): 1, 2, ... per case, recorded. */
+    // TearsOfGuthix.daysLeft's System.currentTimeMillis(), redirected in the compiled class file (Rewrite.java):
+    // recorded and answered from the acting player's "now" (a fixed instant when unset).
+    public static long currentTimeMillis() {
+        emit("current_time_millis");
+        Object v = acting().get("now");
+        return v == null ? 1700000000000L : ((Number) v).longValue();
+    }
+    // Skills.getTotalXp (TearsOfGuthix's xpLeft): recorded and answered from the acting player's "totalXp".
+    public static int totalXp() {
+        Object v = acting().get("totalXp");
+        return v == null ? 0 : n(v);
+    }
+
     public static long nextSeed() {
         long seed = ++seeds;
         emit("new_random", seed);
@@ -219,6 +233,7 @@ public class Support {
         if ("nature".equals(kind)) return new NatureSpiritQuest();
         if ("fenk".equals(kind)) return new CreatureOfFenkenstrain();
         if ("haunted".equals(kind)) return new HauntedMine();
+        if ("tears".equals(kind)) return new TearsOfGuthix();
         if ("goblin".equals(kind)) return new GoblinDiplomacy();
         if ("witchhouse".equals(kind)) return new WitchsHouse();
         if ("scorpion".equals(kind)) return new ScorpionCatcher();
