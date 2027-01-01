@@ -76,6 +76,12 @@ ContentAPI.getServerConfig accessor:
 - `world.wrap_long_dialogue_lines` (default `true`): an intentional
   difference, the wrap of dialogue lines too wide for the chatbox; `false`
   restores the original (docs/dialogue-line-wrap.md).
+- `world.login_debug_mode` (default `false`): an intentional difference (the
+  owner's request of 2027-01-01). The original's LoginValidationPlugin turns a
+  player's debug mode on at every login while `world.dev` is true, which fills
+  the chat with `[NPC INTERACT]` and similar blocks; here that needs `true`.
+  Development mode is otherwise unchanged, and `::debug` still toggles the
+  messages for one player.
 
 ## Reproduce checks
 

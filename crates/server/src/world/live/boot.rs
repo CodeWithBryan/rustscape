@@ -185,6 +185,14 @@ fn wrap_long_dialogue_lines(config: &Configuration) -> Result<bool, String> {
         .boolean("world.wrap_long_dialogue_lines", true)
         .map_err(|e| format!("world.wrap_long_dialogue_lines: {e}"))
 }
+/// `world.login_debug_mode`: native-only like the setting above. Absent means
+/// off, the owner's default: no debug messages in chat unless a player asks
+/// for them with `::debug`.
+fn login_debug_mode(config: &Configuration) -> Result<bool, String> {
+    config
+        .boolean("world.login_debug_mode", false)
+        .map_err(|e| format!("world.login_debug_mode: {e}"))
+}
 fn constant_location(config: &Configuration, key: &str) -> Result<Location, String> {
     let v: Vec<i32> = serde_json::from_value(config.constants()[key].clone())
         .map_err(|e| format!("{key}: {e}"))?;
@@ -459,6 +467,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         quest_scripts: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
+        login_debug_mode: login_debug_mode(&configuration)?,
         shops: super::shopping::ShopState {
             personalized: values.get("personalized_shops").and_then(|v| v.as_bool()),
             config_path: Some(config_path.clone()),

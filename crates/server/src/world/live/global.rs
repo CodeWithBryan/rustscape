@@ -1035,7 +1035,13 @@ impl gh::Host for GHost<'_> {
     }
     fn toggle_debug(&mut self, player: &Self::Node) -> Result<()> {
         // Player.toggleDebug: the debug attribute flipped, then the message.
+        // Only LoginValidationPlugin in development mode comes here; unless
+        // `world.login_debug_mode` is set the login leaves debug mode off, an
+        // intentional difference (docs/configuration.md). `::debug` still works.
         let p = self.player(player)?;
+        if !self.live.inner.login_debug_mode {
+            return Ok(());
+        }
         let attributes = self.live.inner.canonical(&p).player.attributes();
         let debug = attributes.boolean("debug", false).map_err(bind)?;
         attributes.set_value(

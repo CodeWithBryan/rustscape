@@ -227,6 +227,10 @@ pub struct Inner {
     /// wrap every dialogue interpreter of this world gets, or `None` for the
     /// original's unwrapped lines (world/dialogue/wrap.rs).
     pub line_wrap: Option<std::sync::Arc<crate::world::dialogue::wrap::LineWrap>>,
+    /// `world.login_debug_mode` (native-only, default off): whether a login
+    /// in development mode turns the player's debug messages on, as the
+    /// original's LoginValidationPlugin does.
+    pub login_debug_mode: bool,
 }
 
 pub fn native<E: std::fmt::Debug>(e: E) -> crate::world::login::Error {

@@ -687,6 +687,17 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     };
     let saves = std::env::temp_dir().join(format!("rs09-live-world-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&saves);
+    // The login is compared with the original's, whose development mode turns
+    // debug mode on: `world.login_debug_mode` restores that.
+    let template = data;
+    let data = std::env::temp_dir().join(format!("rs09-live-world-data-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    copy_world(&template, &data, &|text| {
+        let text = text.replacen("[world]", "[world]\nlogin_debug_mode = true", 1);
+        assert!(text.contains("\nlogin_debug_mode = true"));
+        text
+    });
     let booted = Instant::now();
     let running = server::start(Options {
         data,
@@ -1030,6 +1041,14 @@ wrap_long_dialogue_lines = false
             c.base.is_some() && !c.updates.is_empty()
         })
         .await;
+        // The default: a development-mode login leaves debug mode off.
+        base.pump(Duration::from_secs(1)).await;
+        assert!(
+            !base.messages.is_empty()
+                && !base.messages.iter().any(|(_, m)| m.contains("debug mode")),
+            "the login's messages: {:?}",
+            base.messages
+        );
         base.writer.close(1000, "logout").await.unwrap();
         let end = Instant::now() + Duration::from_secs(15);
         while !players.join("traceone.json").exists() {
