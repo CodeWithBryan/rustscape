@@ -31,7 +31,7 @@ pub const CLASS: &str = "content.region.karamja.handlers.TrufitusHandler";
 pub const LISTENER: l::Port = l::Port {
     class: CLASS,
     topic: "trufitus-handler",
-    live: false,
+    live: true,
 };
 
 /// `NPCs.TRUFITUS_740`.

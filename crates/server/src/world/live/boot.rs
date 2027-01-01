@@ -809,6 +809,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_clock_tower()?;
     live.install_witchs_house()?;
     live.install_scorpion_catcher()?;
+    live.install_jungle_potion()?;
     live.install_tree_gnome_village()?;
     live.install_nature_spirit()?;
     live.install_dig_site()?;

@@ -1,0 +1,475 @@
+# Jungle Potion (docs/jungle-potion.md) in the live world, from the start to the reward. Trufitus in Tai Bwo Wannai
+# starts it (1) and asks for five herbs in turn: each is searched from its scenery (the marshy jungle vine and the
+# cavern wall by chance, `tries`; the palm, the scorched earth and the rock at once), cleaned (Herblore 3, Druidic
+# Ritual done) and handed to him (3, 5, 7, 9, 11); the Rogue's Purse is in the cave behind the northern rocks, left
+# by the hand holds. The last herb finishes the quest (one quest point, 775 Herblore experience).
+quest = "JUNGLE_POTION"
+npc = 740
+at = [2808, 3088, 0]
+character = "junglepot"
+skills = [[15, 3, 175]]
+stages = [["DRUIDIC_RITUAL", 100]]
+holds = []
+configs = [[0, 175, 0], [1, 175, 1], [2, 175, 2], [3, 175, 3], [4, 175, 4], [5, 175, 5], [6, 175, 6], [7, 175, 7], [8, 175, 8], [9, 175, 9], [10, 175, 10], [11, 175, 11], [100, 175, 12]]
+
+[[step]]
+points = 4
+
+[[step]]
+stage = 0
+
+[[step]]
+journal = ["Trufitus Shakaya"]
+
+[[step]]
+press = "talk"
+expect = "Greetings Bwana! I am Tru"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Welcome to our humble vil"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What does Bwana mean?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "It's a nice village, but where is everyone?"
+expect = "It's a nice village, but "
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My people are afraid to s"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "You may be able to help w"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Me? How Can I help?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Me? How Can I help?"
+expect = "Me? How Can I help?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I need to make a special "
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I can only guide you so f"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "In return for this great "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Hmmm, sounds difficult, I don't know if I am ready for the challenge."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "It sounds like just the challenge for me."
+expect = "It sounds like just the c"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "That is excellent Bwana! "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Snake Weed."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "It grows near vines in an"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "the ground turns soft and"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+goto = [2757, 3042, 0]
+
+[[step]]
+scenery = [2575, 2757, 3041, 2]
+tries = 40
+settle = 7800
+expect = "You find a grimy herb."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 2
+
+[[step]]
+click = [1525, 0]
+holds = [[1526, 1]]
+
+[[step]]
+goto = [2808, 3088, 0]
+npc = 740
+
+[[step]]
+press = "talk"
+expect = "Hello Bwana, do you have "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the Snake Weed t"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Great, you have the Snake"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "To the east you will find"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+goto = [2864, 3119, 0]
+
+[[step]]
+scenery = [2577, 2864, 3118, 2]
+expect = "You find a grimy herb."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 4
+
+[[step]]
+click = [1527, 0]
+holds = [[1528, 1]]
+
+[[step]]
+goto = [2808, 3088, 0]
+npc = 740
+
+[[step]]
+press = "talk"
+expect = "Hello Bwana, do you have "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the Ardrigal to "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Great, you have the Ardri"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You are doing well Bwana."
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 5
+
+[[step]]
+goto = [2784, 3068, 0]
+
+[[step]]
+scenery = [2579, 2784, 3067, 2]
+expect = "You find a grimy herb."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 6
+
+[[step]]
+click = [1529, 0]
+holds = [[1530, 1]]
+
+[[step]]
+goto = [2808, 3088, 0]
+npc = 740
+
+[[step]]
+press = "talk"
+expect = "Hello Bwana, do you have "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the Sito Foil to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well done Bwana, just two"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The next herb is called V"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It prefers rocks of high "
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 7
+
+[[step]]
+goto = [2850, 3036, 0]
+
+[[step]]
+scenery = [2581, 2850, 3035, 2]
+expect = "You find a grimy herb."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 8
+
+[[step]]
+click = [1531, 0]
+holds = [[1532, 1]]
+
+[[step]]
+goto = [2808, 3088, 0]
+npc = 740
+
+[[step]]
+press = "talk"
+expect = "Hello Bwana, do you have "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the Volencia Mos"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah Volencia Moss, beautif"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "This is the most difficul"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "in the northern part of t"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 9
+
+# The cave: the rocks north of the village, then the cavern wall.
+[[step]]
+goto = [2824, 3119, 0]
+
+[[step]]
+scenery = [2584, 2824, 3118, 2]
+expect = "You search the rocks and find an entrance into some caves."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Yes, I'll enter the cave."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I'll enter the cave."
+expect = "You decide to enter the c"
+chatbox = 211
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2831, 9491, 0]
+
+[[step]]
+scenery = [32106, 2831, 9490, 2]
+tries = 40
+settle = 7800
+expect = "You find a grimy herb."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+[[step]]
+click = [1533, 0]
+holds = [[1534, 1]]
+
+# Out by the hand holds.
+[[step]]
+goto = [2827, 9523, 0]
+
+[[step]]
+scenery = [2585, 2827, 9522, 1]
+expect = "You climb the rocks and get back out."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+goto = [2808, 3088, 0]
+npc = 740
+
+[[step]]
+press = "talk"
+expect = "Hello Bwana, do you have "
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Of course!"
+expect = "Of course!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the Rogue's Purs"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Most excellent Bwana! You"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Many blessings on you! I "
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Trufitus shows you some t"
+chatbox = 211
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "775 Herblore XP"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 5
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

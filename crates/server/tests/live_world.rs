@@ -25598,7 +25598,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     step,
                     &[
                         "scenery", "message", "reach", "sees", "adds", "holds", "expect",
-                        "chatbox", "tries", "npc",
+                        "chatbox", "tries", "settle", "npc",
                     ],
                     &what,
                 );
@@ -25629,6 +25629,16 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                                 .and_then(|v| v.as_integer())
                                 .is_some_and(|n| n > 0)),
                     "{}: {what}: `tries` (a positive count) goes with an `expect`",
+                    path.display()
+                );
+                assert!(
+                    !step.contains_key("settle")
+                        || (step.contains_key("tries")
+                            && step
+                                .get("settle")
+                                .and_then(|v| v.as_integer())
+                                .is_some_and(|n| n > 0)),
+                    "{}: {what}: `settle` (milliseconds) goes with `tries`",
                     path.display()
                 );
             }
@@ -27009,9 +27019,18 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                         attempt < tries,
                         "{what}: {expect:?} not after {tries} tries"
                     );
-                    // The rest of the tick's messages, then the option again.
-                    one.pump_pinging(&mut Instant::now(), Duration::from_millis(1200))
+                    // The rest of the tick's messages (or `settle` milliseconds:
+                    // a draw made after a delay, as Jungle Potion's searches
+                    // roll once the animation ends, ten ticks), then the option again.
+                    let settle = step.get("settle").map_or(1200, int) as u64;
+                    one.pump_pinging(&mut Instant::now(), Duration::from_millis(settle))
                         .await;
+                    if one.texts[texts..]
+                        .iter()
+                        .any(|(_, _, t)| t.contains(expect))
+                    {
+                        break;
+                    }
                     said = one.messages.len();
                     one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
                 }
