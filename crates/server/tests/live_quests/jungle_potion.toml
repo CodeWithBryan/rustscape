@@ -355,7 +355,7 @@ chatbox = 243
 [[step]]
 press = "next"
 expect = "in the northern part of t"
-chatbox = 243
+chatbox = 244
 
 [[step]]
 press = "end"
@@ -369,8 +369,8 @@ goto = [2824, 3119, 0]
 
 [[step]]
 scenery = [2584, 2824, 3118, 2]
-expect = "You search the rocks and find an entrance into some caves."
-chatbox = 210
+expect = "You search the rocks and find an entrance into some"
+chatbox = 211
 
 [[step]]
 press = "next"
