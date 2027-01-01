@@ -4138,11 +4138,20 @@ impl content::morytania::fenkenstrain_files::Host for Model {
         use content::morytania::fenkenstrain_files::{CHIMNEY_BOOK_TITLE, FANCY_BOOK_3_49};
         self.emit(
             "BookInterface.pageSetup",
-            vec![json!(0), json!(FANCY_BOOK_3_49), json!(CHIMNEY_BOOK_TITLE), json!(1), json!(true)],
+            vec![
+                json!(0),
+                json!(FANCY_BOOK_3_49),
+                json!(CHIMNEY_BOOK_TITLE),
+                json!(1),
+                json!(true),
+            ],
         )
     }
     fn cof_equipment_contains(&mut self, _: &NodeHandle, id: i32) -> Result<bool> {
-        self.emit("containsAtLeastOneItem", vec![json!("equipment"), json!(id)])?;
+        self.emit(
+            "containsAtLeastOneItem",
+            vec![json!("equipment"), json!(id)],
+        )?;
         Ok(amount_of(self, "equipment", id) > 0)
     }
     fn cof_start_following(&mut self, _: &usize, _: &NodeHandle) -> Result<()> {
