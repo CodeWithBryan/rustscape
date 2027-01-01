@@ -25,7 +25,7 @@ SERVER = ROOT / 'reference/server/Server/src/main'
 FIXTURES = ROOT / 'fixtures/quests'
 # The corpus is written in SHARDS files of consecutive rows (oracle-1.jsonl ...), each under GitHub's 100 MB file
 # limit; their concatenation, in order, is the corpus (fixtureSha256 hashes it). tests/quests.rs includes each.
-SHARDS = 6
+SHARDS = 7
 
 
 def load(name, path):
@@ -92,6 +92,10 @@ UNCHANGED = [
     'content/region/karamja/quest/junglepotion/JunglePotion.kt',
     'content/region/misthalin/lumbridge/quest/tearsofguthix/TearsOfGuthix.kt',
     'core/api/EquipmentSlot.kt',
+    'content/region/kandarin/seers/quest/merlinsquest/MerlinCrystal.java',
+    'content/region/kandarin/ardougne/quest/hazeelcult/HazeelCult.kt',
+    'content/region/kandarin/ardougne/quest/arena/FightArena.kt',
+    'content/region/kandarin/ardougne/quest/sheepherder/SheepHerder.java',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',
@@ -120,7 +124,7 @@ API = [
 VARS = {'VARP_QUEST_CHOMPY': 293}
 SCOPE = (
     'Unchanged Quest, QuestRepository, Quests, Requirement.kt (SkillReq, QuestReq, QPReq, QPCumulative, QuestRequirements), '
-    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy, ShieldofArrav, WitchsHouse, ScorpionCatcher, JunglePotion, TearsOfGuthix (with core/api/EquipmentSlot.kt; a compile-only ContentAPI getItemFromEquipment, reached only by the companion\'s isHandsFree), NatureSpiritQuest, CreatureOfFenkenstrain, HauntedMine (with LairOfTarn.kt, its companion of constants, and ClipMaskSupplier.java, the interface of its GhostClipper), ImpCatcher and DemonSlayer (its nested CaptainRovinDialogue over a compile-only DialoguePlugin, never opened) on JDK 11 with Kotlin 1.8.20 and the '
+    'QuestTabUtils, Globals.kt (colorize), CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle, DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, LostCity, DeathPlateau, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure, HorrorFromTheDeep, RestlessGhost, ErnestTheChicken, BlackKnightsFortress, TheKnightsSword, RomeoJuliet, WaterfallQuest, MonksFriend, ClockTower, TreeGnomeVillage, GoblinDiplomacy, ShieldofArrav, WitchsHouse, ScorpionCatcher, JunglePotion, MerlinCrystal (its fifteen defined plugins compile-only stand-ins), HazeelCult (with HazeelCultListeners\' companion constants, original lines), FightArena (Properties.getCombatLevel recorded, answered from the case\'s "combat"), SheepHerder (the public NPC constructor, setWalks, setRespawn, init and setDirection recorded; HerderSheepNPC a stand-in of its super call; a Direction of the constants), TearsOfGuthix (with core/api/EquipmentSlot.kt; a compile-only ContentAPI getItemFromEquipment, reached only by the companion\'s isHandsFree), NatureSpiritQuest, CreatureOfFenkenstrain, HauntedMine (with LairOfTarn.kt, its companion of constants, and ClipMaskSupplier.java, the interface of its GhostClipper), ImpCatcher and DemonSlayer (its nested CaptainRovinDialogue over a compile-only DialoguePlugin, never opened) on JDK 11 with Kotlin 1.8.20 and the '
     'published ConstLib 1.4.28. Original text inserted into adapters at generation time: Container.containsItem and containItems, Skills.hasLevel, Player.hasItem and RandomFunction\'s random(a, b) and random(maxValue) (over a recorded RANDOM.nextInt answered from the case\'s draw); the ContentAPI functions getQuestPoints, '
     'getQuestStage, setQuestStage, isQuestInProgress, isQuestStarted, isQuestComplete, getQuest, startQuest, finishQuest, both '
     'hasRequirement overloads, requireQuest, inInventory, rewardXP, getAttribute, removeAttribute, removeAttributes, hasLevelStat, sendString and sendItemZoomOnInterface; NSUtils\' hasPlacedFungus, hasPlacedCard and cleanupAttributes (an NSUtils object of those three only: NatureSpiritQuest\'s journal and finish call no other); ClassScanner\'s QUEST branch; Script.kt\'s QueueStrength; the Log enum; the Skills constants and SKILL_NAME. '
@@ -156,6 +160,7 @@ def markers():
     player = read('core/game/node/entity/player/Player.java')
     random = read('core/tools/RandomFunction.java')
     nsutils = read('content/region/morytania/quest/naturespirit/NSUtils.kt')
+    hazeel = read('content/region/kandarin/ardougne/quest/hazeelcult/HazeelCultListeners.kt')
     return {
         'ORIGINAL_CONTAINS_ITEM': c.method(container, 'public boolean containsItem(Item item)').replace('(Item item)', '(core.game.node.item.Item item)'),
         'ORIGINAL_CONTAIN_ITEMS': c.method(container, 'public boolean containItems(int... itemIds)'),
@@ -169,6 +174,7 @@ def markers():
         'ORIGINAL_QUEUE_STRENGTH': c.method(script, 'enum class QueueStrength {'),
         'ORIGINAL_RANDOM_RANGE': c.method(random, 'public static final int random(int a, int b)'),
         'ORIGINAL_RANDOM_MAX': c.method(random, 'public static final int random(int maxValue)'),
+        'ORIGINAL_HAZEEL_CONSTANTS': '\n        '.join(lines(hazeel, p) for p in ['const val HAZEEL_CULT_VARP', 'const val attrSewer', 'const val attrHazeel', 'const val attrCarnillean']),
         'ORIGINAL_NS_UTILS': '\n\n    '.join(c.method(nsutils, s) for s in ['fun hasPlacedFungus(player: Player): Boolean {', 'fun hasPlacedCard(player: Player): Boolean {', 'fun cleanupAttributes(player: Player){']),
     }
 

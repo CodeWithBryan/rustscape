@@ -689,6 +689,20 @@ pub trait Host {
     /// ContentAPI `getAttribute<Long>(player, key, default)` (`Cast` for
     /// another stored type): TearsOfGuthix's saved date.
     fn api_attribute_long(&mut self, player: Player, key: &str, default: i64) -> Result<i64>;
+    /// `player.getProperties().getCombatLevel()` (FightArena's journal).
+    fn combat_level(&mut self, player: Player) -> Result<i32>;
+    /// `new <class>(id, Location.create(x, y, z))` of an NPC (SheepHerder's
+    /// newInstance: its sixteen `HerderSheepNPC`s and Farmer Brumty, a
+    /// plain `NPC`); the answer names the NPC for the calls below.
+    fn npc_new(&mut self, class: &str, id: i32, location: [i32; 3]) -> Result<i32>;
+    /// `npc.setWalks(walks)`.
+    fn npc_set_walks(&mut self, npc: i32, walks: bool) -> Result<()>;
+    /// `npc.setRespawn(respawn)`.
+    fn npc_set_respawn(&mut self, npc: i32, respawn: bool) -> Result<()>;
+    /// `npc.init()`.
+    fn npc_init(&mut self, npc: i32) -> Result<()>;
+    /// `npc.setDirection(Direction.<name>)`.
+    fn npc_set_direction(&mut self, npc: i32, direction: &str) -> Result<()>;
 }
 
 /// The quest classes' event hooks.

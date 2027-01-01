@@ -28,6 +28,10 @@ import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.taverley.quest.witchshouse.WitchsHouse;
 import content.region.kandarin.quest.scorpioncatcher.ScorpionCatcher;
 import content.region.karamja.quest.junglepotion.JunglePotion;
+import content.region.kandarin.seers.quest.merlinsquest.MerlinCrystal;
+import content.region.kandarin.ardougne.quest.hazeelcult.HazeelCult;
+import content.region.kandarin.ardougne.quest.arena.FightArena;
+import content.region.kandarin.ardougne.quest.sheepherder.SheepHerder;
 import content.region.asgarnia.portsarim.quest.piratestreasure.PiratesTreasure;
 import content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhost;
 import content.region.misthalin.draynor.quest.ernest.ErnestTheChicken;
@@ -147,6 +151,11 @@ public class Support {
         return v == null ? null : n(v);
     }
     public static boolean familiar() { return Boolean.TRUE.equals(acting().get("familiar")); }
+    /** Properties.getCombatLevel's answer: the case's "combat" (default 3). */
+    public static int combat() {
+        Object v = acting().get("combat");
+        return v == null ? 3 : ((Number) v).intValue();
+    }
     public static boolean room() {
         Object v = acting().get("room");
         return v == null || Boolean.TRUE.equals(v);
@@ -238,6 +247,10 @@ public class Support {
         if ("witchhouse".equals(kind)) return new WitchsHouse();
         if ("scorpion".equals(kind)) return new ScorpionCatcher();
         if ("jungle".equals(kind)) return new JunglePotion();
+        if ("merlin".equals(kind)) return new MerlinCrystal();
+        if ("hazeel".equals(kind)) return new HazeelCult();
+        if ("arena".equals(kind)) return new FightArena();
+        if ("herder".equals(kind)) return new SheepHerder();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();

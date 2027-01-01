@@ -32,6 +32,10 @@ journals and reward screens); their dialogues are content ports
 | `content/region/asgarnia/taverley/quest/witchshouse/WitchsHouse.java` | `world::content::taverley::witchs_house` (docs/witchs-house.md) |
 | `content/region/kandarin/quest/scorpioncatcher/ScorpionCatcher.kt` | `world::content::kandarin::scorpion_catcher` (docs/scorpion-catcher.md; `quests::Host::static_levels` for `skills.staticLevels`) |
 | `content/region/karamja/quest/junglepotion/JunglePotion.kt` | `world::content::karamja::jungle_potion` (docs/jungle-potion.md; overrides `updateVarps` and `reset`) |
+| `content/region/kandarin/seers/quest/merlinsquest/MerlinCrystal.java` | `world::content::seers::merlin_crystal` (docs/merlins-crystal.md; its fifteen defined plugins are compile-only stand-ins in the corpus) |
+| `content/region/kandarin/ardougne/quest/hazeelcult/HazeelCult.kt` | `world::content::ardougne::hazeel_cult` (docs/hazeel-cult.md; HazeelCultListeners' companion constants are original text in the corpus) |
+| `content/region/kandarin/ardougne/quest/arena/FightArena.kt` | `world::content::ardougne::fight_arena` (docs/fight-arena.md; `quests::Host::combat_level` for `properties.combatLevel`) |
+| `content/region/kandarin/ardougne/quest/sheepherder/SheepHerder.java` | `world::content::ardougne::sheep_herder` (docs/sheep-herder.md; `quests::Host::npc_new` and the NPC calls of its `newInstance`) |
 | `content/region/kandarin/quest/tree/TreeGnomeVillage.kt` | `world::content::kandarin::tree_gnome_village` (docs/tree-gnome-village.md) |
 | `content/region/morytania/quest/naturespirit/NatureSpiritQuest.kt` | `world::content::morytania::nature_spirit` (docs/nature-spirit.md) |
 | `content/region/morytania/quest/creatureoffenkenstrain/CreatureOfFenkenstrain.kt` | `world::content::morytania::creature_of_fenkenstrain` (docs/creature-of-fenkenstrain.md) |
@@ -52,9 +56,9 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure and ImpCatcher (with the others the generator lists) over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 107,302 cases: 1,314 designed and 105,988 injected failures
-(every recorded call of a marked operation fails once in turn), written as six
-consecutive shards (`oracle-1.jsonl` to `oracle-6.jsonl`, each under GitHub's
+(fixtures/quests) has 122,909 cases: 1,475 designed and 121,434 injected failures
+(every recorded call of a marked operation fails once in turn), written as seven
+consecutive shards (`oracle-1.jsonl` to `oracle-7.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
@@ -140,7 +144,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine, Tears of Guthix, Imp Catcher, Demon Slayer). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine, Tears of Guthix, Imp Catcher, Demon Slayer, Merlin's Crystal, Hazeel Cult, Fight Arena, Sheep Herder). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -242,7 +246,7 @@ others:
   player_state, canonical_player, global_handlers and dialogue_dsl suites and the
   live_world `quests` scenario. A change to the live binding also needs the full
   live_world once: its login-tick comparison pins the quest tab's entries.
-  Preserve the 107,302 cases (1,314 designed, 105,988 injected failures). Keep every
+  Preserve the 122,909 cases (1,475 designed, 121,434 injected failures). Keep every
   shard under 100 MB: raise `SHARDS` in oracle/quests/generate.py and the
   `CORPUS` array in tests/quests.rs together.
 - Keep the original's order and quirks:

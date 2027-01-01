@@ -262,6 +262,9 @@ public class Player extends core.game.node.entity.Entity {
     // unlock() (ErnestTheChicken's finish).
     public void unlock() { oracle.Support.emit("unlock"); }
     public core.game.world.map.Location getLocation() { oracle.Support.emit("location"); return oracle.Support.location(); }
+    // getProperties() (FightArena's journal reads its combatLevel).
+    private final core.game.node.entity.impl.Properties properties = new core.game.node.entity.impl.Properties();
+    public core.game.node.entity.impl.Properties getProperties() { return properties; }
 }
 '''
 
@@ -279,17 +282,27 @@ public class Location {
 
 ADAPTERS['core/game/node/entity/npc/NPC.java'] = '''package core.game.node.entity.npc;
 import core.game.world.map.Location;
-// NPC.create is recorded with the id and the location; the NPC is its id.
+// NPC.create is recorded with the id and the location; the NPC is its id. The public constructor (SheepHerder's
+// Farmer Brumty and, through super, its HerderSheepNPCs) is recorded as npc_new with the class, the id and the
+// location; setWalks, setRespawn, init and setDirection are recorded with the id.
 public class NPC extends core.game.node.entity.Entity {
     private final int id;
     private NPC(int id) { this.id = id; }
-    // AbstractNPC's (compile-only).
-    protected NPC(int id, Location location) { this.id = id; }
+    // AbstractNPC's (compile-only; ErnestTheChicken's nested NPCs pass no location): not recorded.
+    protected NPC(int id, Location location, boolean unrecorded) { this.id = id; }
+    public NPC(int id, Location location) {
+        this.id = id;
+        oracle.Support.emit("npc_new", getClass().getName(), id, java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
+    }
     public static NPC create(int id, Location location) {
         oracle.Support.emit("npc_create", id, java.util.Arrays.asList(location.getX(), location.getY(), location.getZ()));
         return new NPC(id);
     }
     public int getId() { return id; }
+    public void setWalks(boolean walks) { oracle.Support.emit("npc_walks", id, walks); }
+    public void setRespawn(boolean respawn) { oracle.Support.emit("npc_respawn", id, respawn); }
+    public void init() { oracle.Support.emit("npc_init", id); }
+    public void setDirection(core.game.world.map.Direction direction) { oracle.Support.emit("npc_direction", id, direction.name()); }
 }
 '''
 
@@ -298,7 +311,7 @@ public class NPC extends core.game.node.entity.Entity {
 ADAPTERS['core/game/node/entity/npc/AbstractNPC.java'] = '''package core.game.node.entity.npc;
 import core.game.world.map.Location;
 public abstract class AbstractNPC extends NPC implements core.plugin.Plugin<Object> {
-    public AbstractNPC(int id, Location location, boolean autowalk) { super(id, location); }
+    public AbstractNPC(int id, Location location, boolean autowalk) { super(id, location, true); }
     public abstract AbstractNPC construct(int id, Location location, Object... objects);
     public abstract int[] getIds();
     public boolean isHidden(core.game.node.entity.player.Player player) { throw new IllegalStateException("AbstractNPC.isHidden is not modelled"); }
@@ -882,6 +895,43 @@ for _name in ['DemonSlayerPlugin', 'DSlayerDrainPlugin', 'DemonSlayerCutscene', 
     ADAPTERS[f'content/region/misthalin/varrock/quest/demonslayer/{_name}.java'] = (
         f'package content.region.misthalin.varrock.quest.demonslayer;\n'
         f'// Defined by DemonSlayer.newInstance (recorded by definePlugins); never run here.\n'
+        f'public class {_name} implements core.plugin.Plugin<Object> {{\n'
+        f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
+        f'}}\n')
+
+ADAPTERS['core/game/node/entity/impl/Properties.java'] = '''package core.game.node.entity.impl;
+// getCombatLevel() (FightArena's journal) is recorded and answered from the case's "combat" (default 3).
+public class Properties {
+    public int getCombatLevel() { oracle.Support.emit("combat_level"); return oracle.Support.combat(); }
+}
+'''
+ADAPTERS['core/game/world/map/Direction.java'] = '''package core.game.world.map;
+// The constants (SheepHerder's setDirection(NORTH) is recorded by name).
+public enum Direction { NORTH_WEST, NORTH, NORTH_EAST, WEST, EAST, SOUTH_WEST, SOUTH, SOUTH_EAST }
+'''
+# SheepHerder's herder sheep: the constructor's super call only (its own body and its ticks are the live NPC's).
+ADAPTERS['content/region/kandarin/ardougne/quest/sheepherder/HerderSheepNPC.java'] = '''package content.region.kandarin.ardougne.quest.sheepherder;
+// Constructed and init by SheepHerder.newInstance (recorded through NPC); its body is not run here.
+public class HerderSheepNPC extends core.game.node.entity.npc.NPC {
+    public HerderSheepNPC(int id, core.game.world.map.Location location) { super(id, location); }
+}
+'''
+# HazeelCultListeners' companion constants the quest class imports (original lines); fakeFinish is not reached.
+ADAPTERS['content/region/kandarin/ardougne/quest/hazeelcult/HazeelCultListeners.kt'] = '''package content.region.kandarin.ardougne.quest.hazeelcult
+class HazeelCultListeners {
+    companion object {
+        /* ORIGINAL_HAZEEL_CONSTANTS */
+    }
+}
+'''
+# The plugins MerlinCrystal.newInstance defines (recorded by definePlugins; never run here).
+for _name in ['CrateCutscenePlugin', 'MerlinCrystalPlugin', 'BeggarDialogue', 'CandleMakerDialogue', 'KingArthurDialogue',
+              'MerlinCrystalOptionPlugin', 'SirKayDialogue', 'SirLancelotDialogue', 'SirLucan', 'SirMordredNPC', 'SirPalomedes',
+              'SirGawainDialogue', 'TheLadyOfTheLake', 'ThrantaxDialogue', 'RenegadeKnightDialogue']:
+    ADAPTERS[f'content/region/kandarin/seers/quest/merlinsquest/{_name}.java'] = (
+        f'package content.region.kandarin.seers.quest.merlinsquest;\n'
+        f'// Defined by MerlinCrystal.newInstance (recorded by definePlugins); never run here.\n'
         f'public class {_name} implements core.plugin.Plugin<Object> {{\n'
         f'    public core.plugin.Plugin<Object> newInstance(Object arg) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'
         f'    public Object fireEvent(String identifier, Object... args) {{ throw new IllegalStateException("{_name} is not modelled"); }}\n'

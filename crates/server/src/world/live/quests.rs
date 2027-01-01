@@ -27,8 +27,11 @@ use super::{
 use crate::player::persisted::quests::Repository;
 use crate::world::content::alkharid::prince_ali_rescue::{self, PrinceAliRescue};
 use crate::world::content::ardougne::clock_tower::{self, ClockTower};
+use crate::world::content::ardougne::fight_arena::{self, FightArena};
+use crate::world::content::ardougne::hazeel_cult::{self, HazeelCult};
 use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
+use crate::world::content::ardougne::sheep_herder::{self, SheepHerder};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
@@ -59,6 +62,7 @@ use crate::world::content::morytania::nature_spirit::{self, NatureSpiritQuest};
 use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
 use crate::world::content::rimmington::witchs_potion::{self, WitchsPotion};
+use crate::world::content::seers::merlin_crystal::{self, MerlinCrystal};
 use crate::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use crate::world::content::taverley::witchs_house::{self, WitchsHouse};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
@@ -78,7 +82,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 41] = [
+pub const PORTED: [(&str, MakeQuest); 45] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -159,6 +163,10 @@ pub const PORTED: [(&str, MakeQuest); 41] = [
         tears_of_guthix::CLASS,
         || Arc::new(TearsOfGuthix::default()),
     ),
+    (merlin_crystal::CLASS, || Arc::new(MerlinCrystal::default())),
+    (hazeel_cult::CLASS, || Arc::new(HazeelCult::default())),
+    (fight_arena::CLASS, || Arc::new(FightArena::default())),
+    (sheep_herder::CLASS, || Arc::new(SheepHerder::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -612,6 +620,41 @@ impl quests::Host for QuestHost<'_> {
     }
     fn static_level(&mut self, player: Player, skill: i32) -> Result<i32> {
         self.stat_level(player, skill)
+    }
+    fn combat_level(&mut self, player: Player) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .with_profile(&p, |profile| profile.properties.combat_level)
+            .map_err(binding)
+    }
+    /// A quest class's `newInstance` runs only in the class scan, which the
+    /// live world does not run (the quests of `PORTED` are registered
+    /// directly): SheepHerder's NPCs are spawned by
+    /// `Live::install_sheep_herder` instead, so these are never reached.
+    fn npc_new(&mut self, _: &str, _: i32, _: [i32; 3]) -> Result<i32> {
+        Err(Error::Binding(
+            "a quest's newInstance NPCs (the live world spawns them at boot)".into(),
+        ))
+    }
+    fn npc_set_walks(&mut self, _: i32, _: bool) -> Result<()> {
+        Err(Error::Binding(
+            "a quest's newInstance NPCs (the live world spawns them at boot)".into(),
+        ))
+    }
+    fn npc_set_respawn(&mut self, _: i32, _: bool) -> Result<()> {
+        Err(Error::Binding(
+            "a quest's newInstance NPCs (the live world spawns them at boot)".into(),
+        ))
+    }
+    fn npc_init(&mut self, _: i32) -> Result<()> {
+        Err(Error::Binding(
+            "a quest's newInstance NPCs (the live world spawns them at boot)".into(),
+        ))
+    }
+    fn npc_set_direction(&mut self, _: i32, _: &str) -> Result<()> {
+        Err(Error::Binding(
+            "a quest's newInstance NPCs (the live world spawns them at boot)".into(),
+        ))
     }
     fn static_levels(&mut self, player: Player) -> Result<Vec<i32>> {
         let p = self.p(player)?;

@@ -4,4 +4,5 @@
 //! (docs/content-porting.md); created ahead so ports never edit
 //! world/content/mod.rs.
 
+pub mod merlin_crystal;
 pub mod seer_dialogue;

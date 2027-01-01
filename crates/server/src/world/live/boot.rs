@@ -810,6 +810,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_witchs_house()?;
     live.install_shield_of_arrav()?;
     live.install_scorpion_catcher()?;
+    live.install_jungle_potion()?;
     live.install_tree_gnome_village()?;
     live.install_nature_spirit()?;
     live.install_creature_of_fenkenstrain()?;

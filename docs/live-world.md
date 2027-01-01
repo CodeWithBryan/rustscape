@@ -1143,6 +1143,10 @@ option runs. The list of zones and ids is docs/live-world-zones.md.
 Refused (an error the caller logs; never a success). A content dialogue
 that reaches a refusal is closed there with `DialogueInterpreter.close()`
 (`Live::end_refused_dialogue`, the dead-end rule of docs/content-porting.md):
+the quest host's `npc_new`, `npc_set_walks`, `npc_set_respawn`, `npc_init` and
+`npc_set_direction` (a quest class's `newInstance` NPCs, SheepHerder's: `newInstance`
+runs only in the class scan, which the live world does not run, so they are never
+reached; docs/sheep-herder.md);
 the Lumbridge Guide's `ModeratorZone.teleport` (the P-Mod room is not ported:
 the dialogue has ended, no teleport) and its `Graphics.send` at a location
 (the de-iron spell: no native GraphicUpdateFlag, so a de-iron stops before

@@ -165,6 +165,8 @@ pub enum Queued {
     DigSite(super::dig_site::Script),
     /// A Waterfall Quest script (super::waterfall_quest).
     Waterfall(super::waterfall_quest::Script),
+    /// JunglePotionListeners' findHerb script (super::jungle_potion).
+    JunglePotion(super::jungle_potion::Script),
 }
 impl NativeObject for Queued {}
 
@@ -591,6 +593,7 @@ impl Live {
                 }
                 Some(Queued::DigSite(script)) => self.dig_site_queued(&p, *script, stage),
                 Some(Queued::Waterfall(script)) => self.waterfall_quest_queued(&p, *script, stage),
+                Some(Queued::JunglePotion(script)) => self.jungle_potion_queued(&p, script, stage),
                 None => Err(refused("a queued script this world did not queue")),
             },
             Arguments::UseWith { .. } => Err(refused("use-with interaction scripts")),

@@ -2077,6 +2077,10 @@ impl listeners::Context for Ctx<'_> {
         {
             return self.0.arrav_book_on(p).map_err(lerr);
         }
+        // JunglePotionListeners' (super::jungle_potion).
+        if let Some(lambda) = f.value::<super::jungle_potion::JpLambda>() {
+            return self.0.jungle_potion_on(lambda.0, p, n).map_err(lerr);
+        }
         // SCWallListener's (super::scorpion_catcher).
         if let Some(lambda) = f.value::<super::scorpion_catcher::ScLambda>() {
             return self.0.scorpion_catcher_on(lambda.0, p, n).map_err(lerr);
