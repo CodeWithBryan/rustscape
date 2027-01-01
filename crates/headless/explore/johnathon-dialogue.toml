@@ -1,0 +1,37 @@
+# Johnathon upstairs in the Jolly Boar Inn (JohnathonDialogue, docs/family-crest.md): ill before Family Crest's
+# (quest index 59) stage 16, poisoned at 17, cured at 18, Chronozon at 19, the gauntlet swap once done.
+[[target]]
+npc = 668
+label = "ill"
+reach = ["I don't feel so well... maybe we can talk later"]
+
+[[target]]
+npc = 668
+label = "at 16"
+quests = [[59, 16]]
+reach = ["Greetings. Would you happen to be Johnathon"]
+
+[[target]]
+npc = 668
+label = "poisoned"
+quests = [[59, 17]]
+reach = ["What... what did that spider... DO to me? "]
+
+[[target]]
+npc = 668
+label = "Chronozon"
+quests = [[59, 19]]
+reach = ["I'm trying to kill this demon Chronozon that you"]
+
+[[target]]
+npc = 668
+label = "done"
+quests = [[59, 100]]
+inventory = [[0, 775, 1], [1, 995, 25000]]
+reach = ["Yes certainly, though it will cost you 25,000 coins"]
+
+[[target]]
+npc = 668
+label = "cured"
+quests = [[59, 18]]
+reach = ["You use the potion on Johnathon"]

@@ -1,0 +1,12 @@
+# Boot in the Dwarven Mine (BootDialogue, docs/family-crest.md): his life story, and the perfect gold's
+# Witchaven dungeon at Family Crest's (quest index 59) stage 14.
+[[target]]
+npc = 665
+label = "plain"
+reach = ["Hello tall person.", "I'm called Boot, because when I was very young, "]
+
+[[target]]
+npc = 665
+label = "at 14"
+quests = [[59, 14]]
+reach = ["Hello. I'm in search of very high quality gold."]

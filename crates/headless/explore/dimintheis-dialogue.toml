@@ -1,0 +1,39 @@
+# Dimintheis in south-east Varrock (DimintheisDialogue, docs/family-crest.md): the quest's start with its
+# requirements, the reminders by Family Crest's (quest index 59) stage, the crest's return and the lost gauntlets.
+[[target]]
+npc = 8171
+label = "start"
+skills = [[12, 40], [13, 40], [14, 40], [6, 59]]
+reach = ["Hello. My name is Dimintheis, ", "This dates back to the times when there was much in-fighting "]
+
+[[target]]
+npc = 8171
+label = "at 10"
+quests = [[59, 10]]
+reach = ["Where did you say I could find your son Caleb again?"]
+
+[[target]]
+npc = 8171
+label = "at 15"
+quests = [[59, 15]]
+reach = ["Have you found my crest yet?"]
+
+[[target]]
+npc = 8171
+label = "the crest"
+quests = [[59, 20]]
+inventory = [[0, 782, 1]]
+reach = ["I have retrieved your crest."]
+
+[[target]]
+npc = 8171
+label = "done, gauntlets held"
+quests = [[59, 100]]
+inventory = [[0, 775, 1]]
+reach = ["Thank you for saving our family honour"]
+
+[[target]]
+npc = 8171
+label = "done, gauntlets lost"
+quests = [[59, 100]]
+reach = ["I've lost the gauntlets you gave me"]
