@@ -749,6 +749,9 @@ impl repository::Host<P> for Live {
         // (super::items::region_access).
         self.carpet_logout_listener(p)
             .map_err(repository::Error::Exception)?;
+        // A Demon Slayer cutscene object in the "cutscene" attribute
+        // (super::dsl_cutscene).
+        self.dsl_logout_listener(p);
         // A Kotlin Cutscene's "cutscene" listener (super::activities).
         self.cutscene_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("cutscene logout listener: {e}")))?;
@@ -1982,6 +1985,10 @@ impl driver::Host<P> for Live {
             if let Some(result) = self.gd_cutscene_pulse_body(pulse) {
                 return result.map_err(fail);
             }
+            // Demon Slayer's dialogue pulses (super::dsl_cutscene).
+            if let Some(result) = self.dsl_pulse_body(pulse) {
+                return result.map_err(fail);
+            }
             // Combat pulses, impact pulses and death tasks (super::combat).
             if let Some(result) = self.combat_pulse_body(pulse) {
                 return result.map_err(fail);
@@ -2370,6 +2377,10 @@ impl driver::Host<P> for Live {
         self.restless_ghost_tick().map_err(fail)?;
         // Professor Oddenstein's machine (super::ernest_the_chicken).
         self.ernest_the_chicken_tick().map_err(fail)?;
+        // Wizard Mizgog's finishing pulse (super::imp_catcher).
+        self.imp_catcher_tick().map_err(fail)?;
+        // Traiborn's closet pulse (super::demon_slayer).
+        self.demon_slayer_tick().map_err(fail)?;
         // Draynor Manor's pulses (super::draynor_manor).
         self.draynor_manor_tick().map_err(fail)?;
         // Black Knights' Fortress's pulses (super::black_knights_fortress).

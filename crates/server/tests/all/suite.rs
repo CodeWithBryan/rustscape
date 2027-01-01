@@ -178,6 +178,9 @@ pub mod crafting_weaving;
 #[path = "../defence_animation.rs"]
 pub mod defence_animation;
 
+#[path = "../demon_slayer_cutscene.rs"]
+pub mod demon_slayer_cutscene;
+
 #[path = "../desert_zone.rs"]
 pub mod desert_zone;
 

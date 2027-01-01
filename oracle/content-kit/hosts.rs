@@ -1108,6 +1108,12 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::shield_of_arrav::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav::default())
                     }
+                    Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
+                        Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
+                    }
+                    Some(rs09_server::world::content::varrock::demon_slayer::CLASS) => {
+                        Arc::new(rs09_server::world::content::varrock::demon_slayer::DemonSlayer::default())
+                    }
                     Some(rs09_server::world::content::morytania::nature_spirit::CLASS) => {
                         Arc::new(rs09_server::world::content::morytania::nature_spirit::NatureSpiritQuest::default())
                     }
@@ -1684,6 +1690,28 @@ mod quest_kit {
             let dispatch = d::Host::dispatch(self.m, &node).map_err(lift)?;
             d::Host::send_angle_on_interface(self.m, dispatch, interface, child, zoom, pitch, yaw)
                 .map_err(lift)
+        }
+        /// The kit's RegionManager `getObject`: recorded "getObject" and
+        /// answered from the case's "objects".
+        fn scenery_at(&mut self, at: [i32; 3]) -> Result<Option<i32>> {
+            self.emit("getObject", vec![json!(at)])?;
+            let objects = self.m.source["objects"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            Ok(objects.iter().find_map(|o| {
+                let n = |i: usize| o[i].as_i64().unwrap() as i32;
+                ([n(1), n(2), n(3)] == at).then(|| n(0))
+            }))
+        }
+        /// The overlay's SceneryBuilder `replace(remove, construct, ticks)`:
+        /// recorded "sceneryReplace" with the removed id and location, the
+        /// new id and the ticks.
+        fn scenery_replace(&mut self, at: [i32; 3], from: i32, id: i32, ticks: i32) -> Result<()> {
+            self.emit(
+                "sceneryReplace",
+                vec![json!(from), json!(at), json!(id), json!(ticks)],
+            )
         }
         /// The kit's ClassScanner `definePlugin`: recorded, at the case's
         /// registration only (the overlay registers once a case).
@@ -3362,6 +3390,178 @@ impl content::portsarim::wydin_dialogue::Host for Model {
 /// from the case's "npcAt", setAttribute "npcSetAttribute"), its Projectile
 /// ("projectileCreate"), Player.lock() ("lockForever") and the quest kit's
 /// Pulser ("submitPulse", the pulse kept for the pulse action).
+impl content::wiztower::wizard_mizgog_dialogue::Host for Model {
+    fn mz_npc_face_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
+        self.emit("faceLocation", vec![json!(npc), json!(at)])
+    }
+    fn mz_submit_finish_pulse(&mut self, player: &NodeHandle) -> Result<()> {
+        self.emit(
+            "submitPulse",
+            vec![json!(
+                content::wiztower::wizard_mizgog_dialogue::FINISH_DELAY
+            )],
+        )?;
+        let player = player.clone();
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            content::wiztower::wizard_mizgog_dialogue::finish_pulse(m, &player)
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+}
+
+/// Traiborn's closet: SceneryBuilder.add recorded "sceneryAdd" with the id,
+/// location, type and rotation, remove "sceneryRemove" with the id and
+/// location; the closet pulse kept for the pulse action ("submitPulse" with
+/// its delay, 1).
+impl content::varrock::traiborn_dialogue::Host for Model {
+    fn tb_scenery_add(&mut self, o: content::varrock::traiborn_dialogue::Closet) -> Result<()> {
+        self.emit(
+            "sceneryAdd",
+            vec![json!(o.id), json!(o.at), json!(o.kind), json!(o.rotation)],
+        )
+    }
+    fn tb_scenery_remove(&mut self, o: content::varrock::traiborn_dialogue::Closet) -> Result<()> {
+        self.emit("sceneryRemove", vec![json!(o.id), json!(o.at)])
+    }
+    fn tb_submit_pulse(
+        &mut self,
+        pulse: content::varrock::traiborn_dialogue::ClosetPulse<usize>,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let state = std::sync::Mutex::new(pulse);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = state.lock().unwrap().clone();
+            let done = content::varrock::traiborn_dialogue::closet_pulse(m, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+}
+
+/// Sir Prysin's Silverlight pulse over the sir-prysin-dialogue overlay
+/// (the Properties' "teleportLocation", the NPC's "npcLocation" answered
+/// from "npcAt", lock/unlock recorded "lockForever"/"unlock" for the player
+/// and "npcLock"/"npcUnlock" for the NPC, the walking queue's and pulse
+/// manager's resets, Entity.face's "face" and the NPC's "npcTransform"),
+/// the pulse kept for the pulse action.
+impl content::varrock::sir_prysin_dialogue::Host for Model {
+    fn sp_teleport(&mut self, entity: content::Actor<'_, usize>, at: [i32; 3]) -> Result<()> {
+        match entity {
+            content::Actor::Player(_) => self.emit("teleportLocation", vec![json!(0), json!(at)]),
+            content::Actor::Npc(n) => {
+                let id = self.npc_ids()[*n];
+                self.emit("npcProperties", vec![json!(n), json!(id)])?;
+                self.emit("teleportLocation", vec![json!(n), json!(at)])
+            }
+        }
+    }
+    fn sp_npc_location(&mut self, npc: &usize) -> Result<[i32; 3]> {
+        content::draynor::professor_oddenstein_dialogue::Host::od_npc_location(self, npc)
+    }
+    fn sp_player_location(&mut self, player: &NodeHandle) -> Result<[i32; 3]> {
+        let at = rs09_server::world::dialogue_dsl::Host::location(self, player)?
+            .ok_or(rs09_server::world::dialogue::Error::Null)?;
+        Ok([at.0, at.1, at.2])
+    }
+    fn sp_lock(&mut self, entity: content::Actor<'_, usize>) -> Result<()> {
+        match entity {
+            content::Actor::Player(_) => self.emit("lockForever", vec![json!(0)]),
+            content::Actor::Npc(n) => self.emit("npcLock", vec![json!(n)]),
+        }
+    }
+    fn sp_unlock(&mut self, entity: content::Actor<'_, usize>) -> Result<()> {
+        match entity {
+            content::Actor::Player(_) => self.emit("unlock", vec![json!(0)]),
+            content::Actor::Npc(n) => self.emit("npcUnlock", vec![json!(n)]),
+        }
+    }
+    fn sp_npc_walk_reset(&mut self, npc: &usize) -> Result<()> {
+        self.emit("walkingQueue", vec![json!(npc)])?;
+        self.emit("walkReset", vec![json!(npc)])
+    }
+    fn sp_npc_pulse_clear(&mut self, npc: &usize) -> Result<()> {
+        self.emit("pulseManager", vec![json!(npc)])?;
+        self.emit("pulseClear", vec![json!(npc)])
+    }
+    fn sp_player_face(&mut self, _: &NodeHandle, _: &usize) -> Result<()> {
+        self.emit("face", vec![json!(0)])
+    }
+    fn sp_npc_transform(&mut self, npc: &usize, id: i32) -> Result<()> {
+        self.emit("npcTransform", vec![json!(npc), json!(id)])?;
+        self.set_npc_id(*npc, id);
+        Ok(())
+    }
+    fn sp_submit_pulse(
+        &mut self,
+        _: &NodeHandle,
+        pulse: content::varrock::sir_prysin_dialogue::SilverlightPulse<Self>,
+    ) -> Result<()> {
+        self.emit("submitPulse", vec![json!(1)])?;
+        let state = std::sync::Mutex::new(pulse);
+        let f: KeptPulse = std::sync::Arc::new(move |m: &mut Model| {
+            let mut p = state.lock().unwrap().clone();
+            let done = content::varrock::sir_prysin_dialogue::silverlight_pulse(m, &mut p);
+            *state.lock().unwrap() = p;
+            done
+        });
+        kept(self, |k| k.pulses.push(f));
+        Ok(())
+    }
+}
+
+/// DemonSlayerPlugin's attack (the overlay's Properties' "combatAttack"),
+/// DSlayerDrainPlugin's handler (the overlay's UseWithHandler.addHandler,
+/// OBJECT_TYPE 2, kept for the useWith action with the bucket of water) and
+/// the saved poured flag (the overlay's QuestData.getDemonSlayer: the case's
+/// "demonSlayer", else both false, written in place).
+impl content::varrock::demon_slayer_plugin::Host for Model {
+    fn dp_attack(&mut self, _: &NodeHandle, npc: &usize) -> Result<()> {
+        self.emit("combatAttack", vec![json!(0), json!(["npc", npc])])
+    }
+    fn dp_add_drain_handler(&mut self) -> Result<()> {
+        use content::varrock::demon_slayer_plugin::{BUCKET_OF_WATER, DRAIN_CLASS, DRAIN_ID};
+        self.emit(
+            "addHandler",
+            vec![json!(DRAIN_ID), json!(2), json!(DRAIN_CLASS)],
+        )?;
+        self.kit.insert(
+            format!("useHandler:{DRAIN_ID}"),
+            json!([DRAIN_CLASS, [BUCKET_OF_WATER]]),
+        );
+        Ok(())
+    }
+    fn dp_poured(&mut self, _: &NodeHandle) -> Result<bool> {
+        self.emit("demonSlayer", vec![json!(0)])?;
+        Ok(self.demon_slayer_flags()[0])
+    }
+    fn dp_set_poured(&mut self, _: &NodeHandle, value: bool) -> Result<()> {
+        self.emit("demonSlayer", vec![json!(0)])?;
+        let mut flags = self.demon_slayer_flags();
+        flags[0] = value;
+        self.kit.insert("demonSlayer".into(), json!(flags));
+        Ok(())
+    }
+}
+
+impl Model {
+    /// The overlay QuestData's `getDemonSlayer()` array of the case world.
+    fn demon_slayer_flags(&self) -> [bool; 2] {
+        if let Some(v) = self.kit.get("demonSlayer") {
+            return serde_json::from_value(v.clone()).unwrap();
+        }
+        let mut flags = [false; 2];
+        if let Some(v) = self.source["demonSlayer"].as_array() {
+            for (f, b) in flags.iter_mut().zip(v) {
+                *f = b == &json!(true);
+            }
+        }
+        flags
+    }
+}
+
 impl content::draynor::professor_oddenstein_dialogue::Host for Model {
     fn od_npc_face_location(&mut self, npc: &usize, at: [i32; 3]) -> Result<()> {
         self.emit("faceLocation", vec![json!(npc), json!(at)])

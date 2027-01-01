@@ -1,0 +1,993 @@
+# Demon Slayer (docs/demon-slayer.md) in the live world, every stage with real actions: the Gypsy Aris tells the
+# player's fortune for a coin (GypsyArisDialogue), the questions lead to "So how did Wally kill Delrith?" and the
+# Wally cutscene (WallyCutscenePlugin, a copy of region 12852: Wally's lines, his incantation, the 4-tick pulse), whose
+# fade starts the quest (10); Sir Prysin (SirPyrsinDialogue) tells of the three keys (20); the drain's search, a
+# bucket of water poured down it (DSlayerDrainPlugin) and the rusty key taken in the sewer (DemonSlayerPlugin);
+# Captain Rovin's key (CaptainRovinDialogue); Wizard Traiborn's 25 bones and key (TraibornDialogue); Sir Prysin's
+# 13-tick pulse hands over Silverlight for the three keys (30); wielded, the stone circle's trigger starts the
+# Demon Slayer Cutscene (Denath's lines, the dark wizards' spell, Delrith summoned), Delrith is fought until he weakens
+# (879 becomes 880), banished with the five words of the incantation (DelrithDialoguePlugin) and the 10-tick pulse
+# finishes the quest. The incantation is drawn at random (Collections.shuffle) the first time it is asked for: the
+# save holds one, so the lines that say it are fixed. The 25 bones and the bucket of water start in the pack.
+quest = "DEMON_SLAYER"
+npc = 882
+at = [3204, 3423, 0]
+character = "demonslay"
+inventory = [[0, 995, 1], [1, 1929, 1], [2, 526, 1], [3, 526, 1], [4, 526, 1], [5, 526, 1], [6, 526, 1], [7, 526, 1], [8, 526, 1], [9, 526, 1], [10, 526, 1], [11, 526, 1], [12, 526, 1], [13, 526, 1], [14, 526, 1], [15, 526, 1], [16, 526, 1], [17, 526, 1], [18, 526, 1], [19, 526, 1], [20, 526, 1], [21, 526, 1], [22, 526, 1], [23, 526, 1], [24, 526, 1], [25, 526, 1], [26, 526, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431]]
+attributes = { "demon-slayer:incantation" = "Carlem... Aber... Purchai... Camerinthum... Gabindo" }
+absent = ["demon-slayer:incantation", "demon-slayer:traiborn"]
+holds = [[1925, 1]]
+# varp 222 is also the quest's own: Sir Prysin's pulse sets 5653570 before its setStage(30), which sends no tab config
+# (only start and finish synchronise the tab), so stage 30 shows the Silverlight value.
+configs = [[0, 222, 0], [10, 222, 1], [20, 222, 1], [30, 222, 5653570], [100, 222, 3]]
+
+[[step]]
+journal = ["I can start this quest by speaking to the", "I must be able to defeat a level 27"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 0
+
+# The fortune: one coin crosses her palm.
+
+[[step]]
+press = "talk"
+expect = "Hello young one."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Cross my palm with silver and the future will be"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Ok, here you go."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Ok, here you go."
+expect = "Ok, here you go."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Come closer, and listen carefully to what the future"
+chatbox = 243
+holds = [[1929, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1], [526, 1]]
+
+[[step]]
+press = "next"
+expect = "I can see images forming. I can see you."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You are holding a very impressive looking sword. I'm"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There is a big dark shadow appearing now."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Aargh!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you all right?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's Delrith! Delrith is coming!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who's Delrith?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Delrith..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Delrith is a powerful demon."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh! I really hope he didn't see me looking at him"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "He tried to destroy this city 150 years ago. He was"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Using his magic sword Silverlight, Wally managed to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ye gods! Silverlight was the sword you were holding in"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Wally doesn't sound like a very heroic name."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "How am I meant to fight a demon who can destroy cities?"
+expect = "How am I meant to fight a demon who can destroy"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "If you face Delrith while he is still weak from being"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Do not fear. If you follow the path of the great hero"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So how did Wally kill Delrith?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Wally doesn't sound like a very heroic name."
+expect = "Wally doesn't sound like a very heroic name."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes I know. Maybe this is why history doesn't"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Who knows how much pain and suffering Delrith would"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It looks like you are going to need to perform similar"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay, where is he? I'll kill him for you!"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Okay, where is he? I'll kill him for you!"
+expect = "Okay, where is he? I'll kill him for you!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, the overconfidence of the young!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Delrith can't be harmed by ordinary weapons. You"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So how did wally kill Delrith?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "So how did wally kill Delrith?"
+expect = "So how did Wally kill Delrith?"
+chatbox = 64
+
+# The Wally cutscene: its start fades, open() reopens the Gypsy's dialogue in the region's copy.
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "wait"
+expect = "Wally managed to arrive at the stone circle just as"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Die, foul demon!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Now, what was that incantation again?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Carlem... Aber... Purchai... Camerinthum... Gabindo!"
+chatbox = 241
+
+# The overlay and the pulse: Wally's line four ticks on.
+
+[[step]]
+press = "next"
+expect = "I am the greatest demon slayer EVER!"
+chatbox = 241
+
+# The pulse's case 3 falls through into case 4: the line is sent at counters 3 and 4; the Continue waits for both.
+
+[[step]]
+pause = 3
+
+[[step]]
+press = "next"
+expect = "By reciting the correct magical incantation, and"
+chatbox = 244
+
+# cutscene.stop(true): the fade starts the quest and the Gypsy speaks again.
+
+[[step]]
+press = "next"
+expect = "Delrith will come forth from the stone circle again."
+chatbox = 241
+
+[[step]]
+stage = 10
+
+[[step]]
+press = "next"
+expect = "I would imagine an evil sorcerer is already starting"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Where can I find Silverlight?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "What is the magical incantation?"
+expect = "What is the magical incantation?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh yes, let me think a second..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Alright, I think I've got it now, it goes..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Carlem... Aber... Purchai... Camerinthum... Gabindo."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I think so, yes."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["I spoke to the Gypsy in Varrock Square who saw my future.", "Silverlight."]
+
+[[step]]
+close = true
+
+# Sir Prysin in the palace: the three keys.
+
+[[step]]
+goto = [3204, 3471, 0]
+npc = 883
+
+[[step]]
+press = "talk"
+expect = "Hello, who are you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Gypsy Aris said I should come and talk to you."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Gypsy Aris said I should come and talk to you."
+expect = "Gypsy Aris said I should come and talk to you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Gypsy Aris? Is she still alive? I remember her from"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Yes, she is still alive."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I need to find the Silverlight."
+expect = "I need to find the Silverlight."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "What do you need to find that for?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I need it to fight Delrith."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Delrith? I thought the world was rid of him, thanks to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "He's back and unfortunately I've got to deal with him."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Well, the gypsy's crystal ball seems to think otherwise."
+expect = "Well the gypsy's crystal ball seems to think"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Well if the ball says so, I'd better help you."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The problem is getting Silverlight."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You mean you don't have it?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh I do have it, but it is so powerful that the king"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "And why is this a problem?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I kept one of the keys. I gave the other two to other"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "One I gave to Rovin, the captain of the palace guard."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I gave the other to the wizard Traiborn."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Can you give me your key?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Um.... ah...."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well there's a problem there as well."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I managed to drop the key in the drain just outside"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "So what does the drain lead to?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It is the drain for the drainpipe running from the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Where does the wizard live?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Where does the wizard live?"
+expect = "Where does the wizard live?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wizard Traiborn?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "He is one of the wizards who lives in the tower on the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Where can I find Captain Rovin?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Where can I find Captain Rovin?"
+expect = "Where can I find Captain Rovin?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Captain Rovin lives at the top of the guards' quarters"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well I'd better go key hunting."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Well I'd better go key hunting."
+expect = "Well I'd better go key hunting."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ok, goodbye."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+[[step]]
+journal = ["needs ", "was dropped down the palace kitchen drains.", "is with Captain Rovin in Varrock Palace."]
+
+[[step]]
+close = true
+
+# The drain outside the kitchen (31759, varp 222's Drain 17424): its search, then the bucket of water.
+
+[[step]]
+goto = [3226, 3496, 0]
+
+[[step]]
+scenery = [31759, 3225, 3496, 1]
+expect = "That must be the key Sir Prysin dropped."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I don't seem to be able to reach it. I wonder if I can"
+chatbox = 66
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [1929, 1, 31759, 3225, 3496]
+expect = "OK, I think I've washed the key down into the sewer."
+chatbox = 65
+
+[[step]]
+press = "end"
+
+# The rusty key in the sewer below (17431's Rusty key 17429 once poured).
+
+[[step]]
+goto = [3225, 9898, 0]
+
+[[step]]
+scenery = [17431, 3225, 9897, 1]
+expect = "You pick up an old rusty key."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Captain Rovin at the top of the guards' quarters.
+
+[[step]]
+goto = [3204, 3496, 2]
+npc = 884
+
+[[step]]
+press = "talk"
+expect = "What are you doing up here? Only the palace guards"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I am one of the palace guards."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Yes I know, but this is important."
+expect = "Yes, I know but this is important."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ok, I'm listening. Tell me what's so important."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "There's a demon who wants to invade the city."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Is it a powerful demon?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, very."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "As good as the palace guards are, I don't know if"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "It's not them who are going to fight the demon, it's"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "What, all by yourself? How are you going to do that?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm going to use the powerful sword Silverlight, which"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Yes, I do. But why should I give it to you?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sir Prysin said you would give me the key."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, he did, did he? Well I don't report to Sir Prysin,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I didn't work my way up through the ranks of the"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Why did he give you one of the keys then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Only because the king ordered him to! The king"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I got one key and I think some wizard got another."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sir Prysin dropped it down a drain!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ha ha ha! The idiot!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay, I'll give you the key, just so that it's you"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Captain Rovin hands you a key."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Wizard Traiborn in the Wizards' Tower: the ritual's 25 bones.
+
+[[step]]
+goto = [3111, 3162, 1]
+npc = 881
+
+[[step]]
+press = "talk"
+expect = "Ello young thingummywut."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I need to get a key given to you by Sir Prysin."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I need to get a key given to you by Sir Prysin."
+expect = "I need to get a key given to you by Sir Prysin."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sir Prysin? Who's that? What would I want his key"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, have you got any keys knocking around?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Now you come to mention it, yes I do have a key. It's"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I sealed it using one of my magic rituals. So it would"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So do you know what ritual to use?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Let me think a second."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes a simple drazier style ritual should suffice. Hmm,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'll get the bones for you."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll get the bones for you."
+expect = "I'll get the bones for you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ooh that would be very good of you."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok I'll speak to you when I've got some bones."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["more ", "bones."]
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "How are you doing finding bones?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have some bones."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Give 'em here then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You give Traiborn 25 sets of bones."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Hurrah! That's all 25 sets of bones."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Wings of dark and colour too,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Traiborn hands you a key."
+chatbox = 241
+holds = [[2401, 1], [1925, 1], [2400, 1], [2399, 1]]
+
+[[step]]
+press = "next"
+expect = "Thank you very much."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Not a problem for a friend of Sir What's-his-face."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+journal = ["Now I have ", "all 3 keys "]
+
+[[step]]
+close = true
+
+# Sir Prysin again: the three keys for Silverlight (his 13-tick pulse).
+
+[[step]]
+goto = [3204, 3471, 0]
+npc = 883
+
+[[step]]
+press = "talk"
+expect = "So how are you doing with getting the keys?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've got all three keys!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent! Now I can give you Silverlight."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sir Prysin hands you a very shiny sword."
+chatbox = 241
+holds = [[2402, 1], [1925, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+[[step]]
+journal = ["I reclaimed the magical sword Silverlight from Sir Prysin."]
+
+[[step]]
+close = true
+
+[[step]]
+click = [2402, 1, 2]
+holds = [[1925, 1]]
+
+# The stone circle south of Varrock (DSCutsceneTrigger's borders): the Demon Slayer Cutscene. Denath (4662) opens
+# with the fourth wizard's id (4660, npcs.get(3)); "Arise, Delrith!" is the first wizard's.
+
+[[step]]
+goto = [3228, 3369, 0]
+
+[[step]]
+press = "wait"
+expect = "Arise, O mighty Delrith! Bring destruction to this"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Arise, Delrith!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The wizards cast an evil spell..."
+chatbox = 210
+
+# The spell's pulse: Delrith rises five ticks on (varp 222 summoned, the stone table replaced).
+
+[[step]]
+press = "wait"
+expect = "Ha ha ha! At last you are free, my demonic brother!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Who's that?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Noo! Not Silverlight! Delrith is not ready yet!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've got to get out of here..."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Delrith's fight: his death (DelrithNPC.finalizeDeath) turns him into the weakened Delrith, whose Banish opens
+# the incantation; the three dark wizards attack too.
+
+# The first dark wizard attacks as Denath leaves: in the single-combat circle Delrith refuses the player ("You're
+# already under attack!") until that fight is over, so the wizard is fought first.
+
+[[step]]
+attack = 4658
+
+[[step]]
+pause = 10
+
+[[step]]
+attack = 879
+becomes = 880
+within = 150
+
+[[step]]
+npcop = 1
+expect = "Now what was that incantation again?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Camerinthum"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Carlem"
+expect = "Carlem..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Camerinthum"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Aber"
+expect = "Aber..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Camerinthum"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Purchai"
+expect = "Purchai..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Camerinthum"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Camerinthum"
+expect = "Camerinthum..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Camerinthum"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Gabindo"
+expect = "Gabindo!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Delrith is sucked into the vortex..."
+chatbox = 210
+
+# The 10-tick pulse: back into the dark dimension, the quest finished.
+
+[[step]]
+pause = 12
+
+[[step]]
+reward = ["3 Quests Points", "Silverlight"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 3
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["Using its power I managed to destroy the demon Delrith", "QUEST COMPLETE!"]

@@ -342,6 +342,11 @@ impl Live {
                 self.bk_cabbage_use(player, event)
                     .map_err(|e| Error::Binding(format!("BKCabbagePlugin: {e:?}"))),
             ),
+            // DSlayerDrainPlugin.handle (super::super::demon_slayer).
+            super::super::demon_slayer::DRAIN_HANDLER => Some(
+                self.ds_drain_use(player, event)
+                    .map_err(|e| Error::Binding(format!("DSlayerDrainPlugin: {e:?}"))),
+            ),
             // CertificatePlugin.handle (super::super::shield_of_arrav).
             super::super::shield_of_arrav::CERTIFICATE_HANDLER => Some(
                 self.arrav_certificate_use(player, event)

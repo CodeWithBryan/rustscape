@@ -40,6 +40,8 @@ import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstr
 import content.region.morytania.quest.hauntedmine.HauntedMine;
 import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
+import content.region.misthalin.wiztower.quest.ImpCatcher;
+import content.region.misthalin.varrock.quest.demonslayer.DemonSlayer;
 import core.api.ContentAPIKt;
 import core.game.component.Component;
 import core.game.node.entity.player.Player;
@@ -138,6 +140,11 @@ public class Support {
         return v == null ? 0 : n(v);
     }
     /** FamiliarManager.hasFamiliar's answer: the case's "familiar" (default false). */
+    /** RegionManager.getObject's answer: the case's "scenery" id, else null. */
+    public static Integer scenery() {
+        Object v = acting().get("scenery");
+        return v == null ? null : n(v);
+    }
     public static boolean familiar() { return Boolean.TRUE.equals(acting().get("familiar")); }
     public static boolean room() {
         Object v = acting().get("room");
@@ -220,6 +227,8 @@ public class Support {
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();
         if ("tribe".equals(kind)) return new LostTribe();
+        if ("imp".equals(kind)) return new ImpCatcher();
+        if ("demon".equals(kind)) return new DemonSlayer();
         List configs = (List) q.get("configs");
         int[] values = new int[configs.size()];
         for (int i = 0; i < values.length; i++) values[i] = n(configs.get(i));

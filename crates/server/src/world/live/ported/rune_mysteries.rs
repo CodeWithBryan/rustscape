@@ -54,12 +54,18 @@ impl rm::Host for Live {
         call: QuestCall,
     ) -> Result<Option<i32>> {
         let p = self.rune_player(player)?;
-        let result = self
-            .inner
-            .quest_call(&p, |h, me| rm::quest_call(h, me, quest, call))
-            .map_err(dialogue_error);
-        // A finish that summoned a pet (GertrudesCat's kitten).
+        let result = crate::world::live::quests::QuestHost::run_in_world(
+            &mut self.inner,
+            Some(&mut self.walk),
+            &p,
+            None,
+            |h, me| rm::quest_call(h, me, quest, call),
+        )
+        .map_err(dialogue_error);
+        // A finish that summoned a pet (GertrudesCat's kitten) or replaced
+        // a scenery (ImpCatcher's table).
         self.summon_quest_pets();
+        self.replace_quest_scenery();
         result
     }
     fn ground_create(

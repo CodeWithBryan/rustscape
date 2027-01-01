@@ -6822,11 +6822,21 @@ async fn try_attack_nearest_except(
     // NPC (Player.allowRemoval), and MapZone.checkMulti refuses this player
     // that NPC ("Someone else is already fighting this.", full run 16: the
     // autocast mage's chicken). Such a refusal moves on to the next NPC.
-    const REFUSED: &str = "Someone else is already fighting this.";
+    // In a single-combat area an NPC fighting this player refuses its
+    // attack on any other ("You're already under attack!", Demon Slayer's
+    // dark wizard while Delrith waits): the next NPC is tried as well.
+    const REFUSED: [&str; 2] = [
+        "Someone else is already fighting this.",
+        "You're already under attack!",
+    ];
     for (index, tile) in found.into_iter().take(4) {
         eprintln!("{}: attacks {what} {index} at {tile:?}", one.name);
         let (hits_from, said, ticks) = (one.npc_hits.len(), one.messages.len(), one.updates.len());
-        let refused = |c: &Client| c.messages[said..].iter().any(|(_, m)| m == REFUSED);
+        let refused = |c: &Client| {
+            c.messages[said..]
+                .iter()
+                .any(|(_, m)| REFUSED.contains(&m.as_str()))
+        };
         // The refusal comes as the click is handled, a tick or two after it,
         // and can follow another fight's hit mark: a hit counts from the
         // third tick after the click (no swing of this player lands sooner).
@@ -6845,7 +6855,7 @@ async fn try_attack_nearest_except(
             return Some(index);
         }
         if refused(one) {
-            eprintln!("{}: {what} {index} is someone else's fight", one.name);
+            eprintln!("{}: {what} {index} refused the attack", one.name);
         }
         one.send(frame(93, &[])).await;
     }
@@ -17404,9 +17414,10 @@ async fn npc_action_until(
         }
     }
     panic!(
-        "{}: {what} not done in {NPC_ACTION_BUDGET:?} of tries (last texts {:?})",
+        "{}: {what} not done in {NPC_ACTION_BUDGET:?} of tries (last texts {:?}, last messages {:?})",
         one.name,
-        one.texts.iter().rev().take(8).collect::<Vec<_>>()
+        one.texts.iter().rev().take(8).collect::<Vec<_>>(),
+        one.messages.iter().rev().take(8).collect::<Vec<_>>()
     );
 }
 
@@ -25959,8 +25970,8 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             });
     let equipment: Vec<Vec<i32>> = stacks("equipment");
     let skills: Vec<Vec<i32>> = stacks("skills");
-    // `attributes`: saved attributes ({ key = true } or { key = 1 }), as an
-    // explorer target's.
+    // `attributes`: saved attributes ({ key = true }, { key = 1 } or
+    // { key = "text" }), as an explorer target's.
     let attributes: Vec<Value> =
         spec.get("attributes")
             .and_then(|v| v.as_table())
@@ -25973,7 +25984,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                         toml::Value::Integer(n) => {
                             serde_json::json!({"key": key, "type": "int", "value": n.to_string()})
                         }
-                        _ => panic!("{name}: attribute {key:?} is a bool or an int"),
+                        toml::Value::String(t) => {
+                            serde_json::json!({"key": key, "type": "str", "value": t})
+                        }
+                        _ => panic!("{name}: attribute {key:?} is a bool, an int or a string"),
                     })
                     .collect()
             });
@@ -26149,12 +26163,14 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                         .map(|f| f.opcode)
                         .collect::<Vec<_>>()
                 );
-                // The music list (187), the quest list (274) and the
-                // equipment tab's weight (667) are not said: a track
-                // unlocked, a stage set or an item given resends them.
+                // The music list (187), the quest list (274), the
+                // equipment tab's weight (667) and the attack tab's weapon
+                // name (81) are not said: a track unlocked, a stage set, an
+                // item given or the tabs restored (a cutscene's end) resend
+                // them.
                 let said: Vec<_> = one.texts[texts..]
                     .iter()
-                    .filter(|(_, at, _)| ![187, 274, 667].contains(&(at >> 16)))
+                    .filter(|(_, at, _)| ![81, 187, 274, 667].contains(&(at >> 16)))
                     .collect();
                 assert!(
                     said.is_empty(),
@@ -26745,6 +26761,11 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 None => !c.npcs.actors.contains_key(&index),
             })
             .await;
+            if becomes.is_some() && one.npcs.actors.contains_key(&index) {
+                // The transformed NPC is the current one: an `npcop` on its
+                // new form (the weakened Delrith's Banish).
+                npc = index as i32;
+            }
         } else if let Some(act) = step.get("seek").and_then(|v| v.as_array()) {
             // An item's option [item, slot, option] tried at each spot in turn
             // (`::tele`, then the option), until the dialogue `expect` comes;

@@ -237,7 +237,7 @@ pub struct ItemActions {
     /// Inventory and equipment items' option tables, by item identity.
     tables: HashMap<usize, (WeakShared<inventory::item::Item>, options::Handle)>,
     /// NPCs' option tables, by node.
-    npc_tables: HashMap<usize, options::Handle>,
+    pub(in crate::world::live) npc_tables: HashMap<usize, options::Handle>,
     /// `InteractPlugin$1` pulses submitted to `GameWorld.Pulser`.
     pub pulses: Vec<(pulses::Handle, item_option::Task<Node>)>,
     /// `DropListener`'s soft queued scripts: due tick and captures.

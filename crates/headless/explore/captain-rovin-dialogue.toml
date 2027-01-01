@@ -1,0 +1,14 @@
+# Captain Rovin (DemonSlayer.CaptainRovinDialogue, 884, docs/demon-slayer.md) at the top of Varrock Palace. The
+# dialogue reads Demon Slayer's stage (quest index 16): the guard topics at any stage, the demon and his key at 20.
+[[target]]
+npc = 884
+at = [3204, 3496, 2]
+label = "Captain Rovin, not started"
+reach = ["What are you doing up here? Only the palace guards", "No, you're not! I know all the palace guards.", "Well, yes I suppose we'd let him up, He doesn't", "Ok, I'm listening. Tell me what's so important."]
+
+[[target]]
+npc = 884
+at = [3204, 3496, 2]
+label = "Captain Rovin, stage 20"
+quests = [[16, 20]]
+reach = ["What are you doing up here? Only the palace guards", "Is it a powerful demon?", "Ha ha ha! The idiot!", "Captain Rovin hands you a key."]

@@ -39,10 +39,12 @@ use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
+use rs09_server::world::content::varrock::demon_slayer::DemonSlayer;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
 use rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav;
+use rs09_server::world::content::wiztower::imp_catcher::ImpCatcher;
 use rs09_server::world::quests::{
     self, Definition, Error, Host, Level, Player, Quest, Registry, Result, RewardClose, api,
     commands, quest, repository,
@@ -426,6 +428,13 @@ impl Host for World {
     ) -> Result<()> {
         self.emit(json!(["angle", interface, child, zoom, pitch, yaw]))
     }
+    fn scenery_at(&mut self, at: [i32; 3]) -> Result<Option<i32>> {
+        self.emit(json!(["scenery_at", at]))?;
+        Ok(self.acting().get("scenery").map(int))
+    }
+    fn scenery_replace(&mut self, at: [i32; 3], from: i32, id: i32, ticks: i32) -> Result<()> {
+        self.emit(json!(["scenery_replace", from, at, id, ticks]))
+    }
     fn define_plugin(&mut self, class: &str) -> Result<()> {
         self.emit(json!(["define_plugin", class]))
     }
@@ -653,6 +662,12 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "doric" {
         return Arc::new(DoricsQuest::default());
+    }
+    if spec["kind"] == "imp" {
+        return Arc::new(ImpCatcher::default());
+    }
+    if spec["kind"] == "demon" {
+        return Arc::new(DemonSlayer::default());
     }
     if spec["kind"] == "vampire" {
         return Arc::new(VampireSlayer::default());
@@ -974,7 +989,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 102230);
+    assert_eq!(provenance["caseCount"], 107302);
 }
 
 #[test]

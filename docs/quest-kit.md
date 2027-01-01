@@ -451,7 +451,16 @@ Thormac's, the Seer's and Peksa's DialoguePlugins with the files they open (`tho
 `skills.staticLevels`, recorded as "static_levels"). SCWallListener and ScorpionCatcherUseListener are a live-only
 binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_catcher.toml` walks the quest.
 
-## 24. Nature Spirit
+## 24. Imp Catcher
+
+`WizardTowerPlugin.WizardMizgogDialogue` (`wizard-mizgog-dialogue`) with `ImpCatcher` in the quests corpus:
+docs/imp-catcher.md. Its overlay is a copy of the quest kit's (oracle/wizard-mizgog-dialogue/stand-ins) with
+Scenery's `transform`, SceneryBuilder's three-argument `replace` and a recorded `Player.unlock`, so no other corpus's
+provenance changed. `quests::Host` gained `scenery_at` and `scenery_replace` (the finish's table); the finishing pulse
+is the kit's kept pulse (`pulse` op) and, live, `world/live/imp_catcher.rs`. `live_quests/imp_catcher.toml` walks the
+quest.
+
+## 25. Nature Spirit
 
 `NatureSpiritQuest` in the quests corpus, and three corpora on the nature-spirit kit (`oracle/nature-spirit-kit`:
 this overlay with Nature Spirit's patches and stand-ins): `nature-spirit-dialogue`, `nstarlock-dialogue` and
@@ -460,7 +469,7 @@ this overlay with Nature Spirit's patches and stand-ins): `nature-spirit-dialogu
 NSListeners, MorytaniaListeners, the sickle's bloom and the ghasts are a live-only binding
 (`world/live/nature_spirit.rs`, no corpus); `live_quests/nature_spirit.toml` walks the quest.
 
-## 25. Creature of Fenkenstrain and Haunted Mine
+## 26. Creature of Fenkenstrain and Haunted Mine
 
 `CreatureOfFenkenstrain` and `HauntedMine` in the quests corpus, and two corpora on this overlay with the dialogue
 content kit, as the Archaeologist's: `fenkenstrain-dialogue` and `rologarth-dialogue`

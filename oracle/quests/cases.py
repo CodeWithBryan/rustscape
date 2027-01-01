@@ -82,6 +82,8 @@ def lost(when='before'):
     return dict(kind='lost', quest='LOST_CITY', when=when)
 def plague(when='before'):
     return dict(kind='plague', quest='PLAGUE_CITY', when=when)
+def imp(when='before'):
+    return dict(kind='imp', quest='IMP_CATCHER', when=when)
 def tribe(when='before'):
     return dict(kind='tribe', quest='THE_LOST_TRIBE', when=when)
 def fremennik(when='before'):
@@ -121,8 +123,10 @@ def rune(when='before'):
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, equipment=None, ds=None):
+           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if scenery is not None:
+        out['scenery'] = scenery
     if bank:
         out['bank'] = {str(k): v for k, v in bank.items()}
     if equipment:
@@ -1315,6 +1319,70 @@ def arrav_cases():
     yield case([arrav(), PT], [op('has_requirements', quest=SA), op('is_started', quest=SA)], [player(stages=[(S, 20)])]), None
 
 
+def imp_cases():
+    # ImpCatcher (the unchanged class): the journal by getStage(player) (0: three PacketDispatch strings; 10: all four
+    # beads held through containItems, or each bead crossed out when held; anything else the completed lines); the
+    # finish (unlocked, the message, the reward lines and the amulet's model, the Magic experience, Mizgog's table read
+    # through RegionManager.getObject and replaced by 16170 for 80 ticks unless it is 16170, no scenery failing, the
+    # amulet added or dropped where the player stands).
+    I = 21
+    IC = 'IMP_CATCHER'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=IC, stage=stage)
+    beads = [1474, 1470, 1472, 1476]
+    for stage, sweep in [(0, 0), (10, 0), (100, 0), (5, None), (-1, None), (20, None)]:
+        yield case([imp(), PT], [j(stage)], [player(stages=[(I, stage)])]), sweep
+    yield case([imp(), PT], [j(10)], [player(stages=[(I, 10)], inventory={b: 1 for b in beads})]), 0
+    for held in [[1474], [1470], [1476], [1472], [1474, 1470, 1472]]:
+        yield case([imp(), PT], [j(10)], [player(stages=[(I, 10)], inventory={b: 1 for b in held})]), None
+    yield case([imp(), PT], [j(0)], [player(stages=[(I, 10)])]), None
+    for scenery, room, sweep in [(16171, None, 0), (16170, None, 0), (16171, False, 0), (None, None, 0)]:
+        p = player(stages=[(I, 10)], points=4, scenery=scenery, room=room, location=(3103, 3163, 2))
+        yield case([imp(), PT], [op('finish', quest=IC), op('close_reward'), j(100)], [p]), sweep
+    yield case([imp(), PT], [op('finish', quest=IC), op('finish', quest=IC)], [player(stages=[(I, 10)], scenery=16170)]), None
+    yield case([imp(), PT], [op('start', quest=IC), j(10), op('set_stage', quest=IC, stage=100),
+                             op('get_config', quest=IC, stage=10), op('get_config', quest=IC, stage=100),
+                             op('to_string', quest=IC)]), 0
+    yield case([imp(when='scan'), PT], [op('get_quest', quest=IC), j(10)]), 0
+    yield case([imp(), PT], [op('has_requirements', quest=IC), op('is_started', quest=IC)], [player(stages=[(I, 10)])]), None
+
+
+def demon(when='before'):
+    return dict(kind='demon', quest='DEMON_SLAYER', when=when)
+
+
+def demon_cases():
+    # DemonSlayer (the unchanged class): newInstance defines its seven plugins (compile-only stand-ins) and its nested
+    # CaptainRovinDialogue (compiled, never opened), recorded by definePlugins; the journal by getStage(player) (0:
+    # three PacketDispatch strings; 10; 20: all three keys in the inventory, or each key through Player.hasItem (the
+    # inventory, the bank, the equipment) with Traiborn's bones attribute; 30; 100; any other only the base body); the
+    # finish (the reward lines, Silverlight's model, the four attributes removed, the tab synchronised).
+    D = 16
+    DS = 'DEMON_SLAYER'
+    PT = quest('PIRATES_TREASURE', 23, 22, 2, [71, 0, 1, 4])
+    j = lambda stage: op('draw_journal', quest=DS, stage=stage)
+    keys = [2401, 2400, 2399]
+    for stage, sweep in [(0, 0), (10, 0), (20, 0), (30, 0), (100, 0), (5, None), (-1, None), (40, None)]:
+        yield case([demon(), PT], [j(stage)], [player(stages=[(D, stage)])]), sweep
+    yield case([demon(), PT], [j(20)], [player(stages=[(D, 20)], inventory={k: 1 for k in keys})]), 0
+    for kw, sweep in [(dict(inventory={2401: 1}), 0), (dict(bank={2400: 1}), 0), (dict(equipment={2399: 1}), 0),
+                      (dict(inventory={2401: 1, 2400: 1}), None), (dict(inventory={2401: 1, 2400: 1}, bank={2399: 1}), 0),
+                      (dict(attributes={'demon-slayer:traiborn': True}), 0),
+                      (dict(attributes={'demon-slayer:traiborn': False}), None),
+                      (dict(inventory={2401: 1, 2400: 1, 2399: 1}, attributes={'demon-slayer:traiborn': True}), None)]:
+        yield case([demon(), PT], [j(20)], [player(stages=[(D, 20)], **kw)]), sweep
+    yield case([demon(), PT], [j(0)], [player(stages=[(D, 30)])]), None
+    attrs = {'demon-slayer:traiborn': True, 'demon-slayer:incantation': 'Aber... Gabindo... Purchai... Carlem... Camerinthum'}
+    yield case([demon(), PT], [op('finish', quest=DS), op('close_reward'), j(100)],
+               [player(stages=[(D, 30)], points=4, attributes=attrs)]), 0
+    yield case([demon(), PT], [op('finish', quest=DS), op('finish', quest=DS)], [player(stages=[(D, 30)])]), None
+    yield case([demon(), PT], [op('start', quest=DS), j(10), op('set_stage', quest=DS, stage=20), j(20),
+                               op('get_config', quest=DS, stage=10), op('get_config', quest=DS, stage=100),
+                               op('to_string', quest=DS)]), 0
+    yield case([demon(when='scan'), PT], [op('get_quest', quest=DS), j(10)]), 0
+    yield case([demon(), PT], [op('has_requirements', quest=DS), op('is_started', quest=DS)], [player(stages=[(D, 10)])]), None
+
+
 def nature_cases():
     # NatureSpiritQuest (the unchanged class): the journal by the argument stage. Stage 0 reads The Restless Ghost and
     # Priest in Peril (base quests here) complete or not and the Crafting level (18 met or not) in every mix; 5 to 99
@@ -1528,5 +1596,5 @@ def cases():
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases]:
         yield from group()

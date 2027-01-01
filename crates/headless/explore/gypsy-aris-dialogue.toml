@@ -1,0 +1,49 @@
+# Gypsy Aris (GypsyArisDialogue, 882, docs/demon-slayer.md) in her tent in Varrock Square. The dialogue reads Demon
+# Slayer's stage (quest index 16): the fortune and its questions (0; with no coin "Ok, here you go." ends, with one the
+# fortune is told and "So how did Wally kill Delrith?" starts the Wally cutscene, whose dialogue is the live scenario's,
+# live_quests/demon_slayer.toml), the quest's questions (10, 20 and 30, the incantation a saved attribute: drawn at
+# random when absent) and the hero's greeting (100).
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, not started"
+reach = ["Hello young one.", "Cross my palm with silver and the future will be", "You have been on this world a relatively short time.", "Ok suit yourself.", "Oh, sorry, I forgot. With gold, I mean. They haven't"]
+
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, the fortune"
+inventory = [[0, 995, 1]]
+reach = ["Come closer, and listen carefully to what the future", "Ye gods! Silverlight was the sword you were holding in", "Yes I know. Maybe this is why history doesn't", "Ah, the overconfidence of the young!"]
+gains = [[995, -1]]
+
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, stage 10"
+quests = [[16, 10]]
+attributes = { "demon-slayer:incantation" = "Carlem... Aber... Purchai... Camerinthum... Gabindo" }
+reach = ["Greetings. How goes the quest?", "Well if you need any advice I'm always here, young", "Carlem... Aber... Purchai... Camerinthum... Gabindo.", "Silverlight has been passed down through Wally's", "In the scheme of things you are very young.", "See you anon."]
+
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, stage 20"
+quests = [[16, 20]]
+attributes = { "demon-slayer:incantation" = "Carlem... Aber... Purchai... Camerinthum... Gabindo" }
+reach = ["Greetings. How goes the quest?", "Ok, hurry, we haven't much time.", "Carlem... Aber... Purchai... Camerinthum... Gabindo.", "See you anon."]
+
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, stage 30"
+quests = [[16, 30]]
+attributes = { "demon-slayer:incantation" = "Carlem... Aber... Purchai... Camerinthum... Gabindo" }
+reach = ["Greetings. How goes the quest?", "I have the sword now. I just need to kill the demon, I", "Carlem... Aber... Purchai... Camerinthum... Gabindo.", "See you anon.", "Just head south and you should find the stone circle"]
+
+[[target]]
+npc = 882
+at = [3204, 3423, 0]
+label = "Gypsy Aris, after the quest"
+quests = [[16, 100]]
+reach = ["Greetings young one.", "You're a hero now. That was a good bit of", "Thanks."]

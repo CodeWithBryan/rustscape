@@ -1,0 +1,30 @@
+# Wizard Traiborn (TraibornDialogue, 881, docs/demon-slayer.md) in the Wizards' Tower, first floor. The dialogue reads
+# Demon Slayer's stage (quest index 16): the thingummywut and the wizard (0) and the bones once asked for (20, with and
+# without bones). Not targets: at stage 20 before the bones are asked for, "What's a thingummywut?" and "Teach me to
+# be a mighty powerful wizard." go to handleDefault's stages, which the stage-20 switch has no case for, and at stage
+# 30 the greeting's continue has no case at all (TraibornDialogue.java), so the chatbox stays open with nothing to
+# continue: the original's own dead ends, which the explorer reports as hangs. The corpus covers those stages and the
+# live scenario walks the key branch.
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, not started"
+reach = ["Ello young thingummywut.", "A thingummywut? Where? Where?", "Oh ok, have a good time, and watch out for sheep!", "Cheerio then. It was nice chatting to you.", "How dare you? Of course I'm a wizard. Now don't be"]
+
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, bones asked"
+quests = [[16, 20]]
+attributes = { "demon-slayer:traiborn" = true }
+reach = ["How are you doing finding bones?", "I don't have all the bones yet."]
+
+[[target]]
+npc = 881
+at = [3111, 3162, 1]
+label = "Traiborn, bones held"
+quests = [[16, 20]]
+attributes = { "demon-slayer:traiborn" = true }
+inventory = [[0, 526, 1], [1, 526, 1], [2, 526, 1], [3, 526, 1], [4, 526, 1], [5, 526, 1], [6, 526, 1], [7, 526, 1], [8, 526, 1], [9, 526, 1], [10, 526, 1], [11, 526, 1], [12, 526, 1], [13, 526, 1], [14, 526, 1], [15, 526, 1], [16, 526, 1], [17, 526, 1], [18, 526, 1], [19, 526, 1], [20, 526, 1], [21, 526, 1], [22, 526, 1], [23, 526, 1], [24, 526, 1]]
+reach = ["I have some bones.", "Hurrah! That's all 25 sets of bones.", "Not a problem for a friend of Sir What's-his-face."]
+gains = [[2399, 1], [526, -25]]

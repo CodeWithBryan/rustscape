@@ -603,8 +603,11 @@ impl npc_init::Context for Runtime<'_> {
     }
     fn interact_default(&mut self, node: Node) -> npc_init::Result<()> {
         // interactPlugin.setDefault(): the live world makes an NPC's
-        // InteractPlugin over its definition's options when first asked.
+        // InteractPlugin over its definition's options when first asked; a
+        // table made for an earlier definition (before a transform) is
+        // dropped, so the next ask reads the current one's options.
         self.row(node)?;
+        self.live.item_actions.npc_tables.remove(&node);
         Ok(())
     }
     fn configure(&mut self, node: Node) -> npc_init::Result<()> {

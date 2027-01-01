@@ -1,0 +1,36 @@
+# Sir Prysin (SirPyrsinDialogue, 883, docs/demon-slayer.md) in Varrock Palace. The dialogue reads Demon Slayer's stage
+# (quest index 16): his name and the stranger (0), the story to key hunting (10), the keys missing (20), Silverlight
+# lost (30) and another Silverlight sold (100; no coins here).
+[[target]]
+npc = 883
+at = [3204, 3471, 0]
+label = "Sir Prysin, not started"
+reach = ["Hello, who are you?", "I am Sir Prysin. A bold and famous knight of the", "Well I've never met you before."]
+
+[[target]]
+npc = 883
+at = [3204, 3471, 0]
+label = "Sir Prysin, stage 10"
+quests = [[16, 10]]
+reach = ["Hello, who are you?", "Gypsy Aris? Is she still alive? I remember her from", "What do you need to find that for?", "Ok, goodbye."]
+
+[[target]]
+npc = 883
+at = [3204, 3471, 0]
+label = "Sir Prysin, stage 20"
+quests = [[16, 20]]
+reach = ["So how are you doing with getting the keys?", "I kept one of the keys. I gave the other two to other", "Ok, tell me when you've got them all."]
+
+[[target]]
+npc = 883
+at = [3204, 3471, 0]
+label = "Sir Prysin, stage 30"
+quests = [[16, 30]]
+reach = ["Have you sorted that demon out yet?", "Yes, I know, someone returned it to me. Take better"]
+
+[[target]]
+npc = 883
+at = [3204, 3471, 0]
+label = "Sir Prysin, after the quest"
+quests = [[16, 100]]
+reach = ["Hello, who are you?", "I can sell you another one for 500GP", "Come back when you have 500GP to buy another one."]

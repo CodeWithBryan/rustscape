@@ -547,6 +547,8 @@ pub const LIVE_QUEST_OPTION_HANDLERS: &[&str] = &[
     falador::bk_fortress_plugin::CLASS,
     varrock::shield_arrav_plugin::CLASS,
     varrock::shield_arrav_plugin::CERTIFICATE_CLASS,
+    varrock::demon_slayer_plugin::CLASS,
+    varrock::demon_slayer_plugin::DRAIN_CLASS,
 ];
 
 /// A ported NPC option handler plugin (an OptionHandler whose
@@ -611,6 +613,17 @@ pub fn npc_option_handler<H: Host>(class: &str) -> Option<NpcOptionHandler<H>> {
             simple_name: varrock::shield_arrav_plugin::CERTIFICATE_SIMPLE_NAME,
             new_instance: varrock::shield_arrav_plugin::certificate_new_instance::<H>,
             handle: varrock::shield_arrav_plugin::certificate_handle_npc::<H>,
+        }),
+        varrock::demon_slayer_plugin::CLASS => Some(NpcOptionHandler {
+            simple_name: varrock::demon_slayer_plugin::SIMPLE_NAME,
+            new_instance: varrock::demon_slayer_plugin::new_instance::<H>,
+            handle: varrock::demon_slayer_plugin::handle_npc::<H>,
+        }),
+        // A UseWithHandler: its newInstance adds its use handler.
+        varrock::demon_slayer_plugin::DRAIN_CLASS => Some(NpcOptionHandler {
+            simple_name: varrock::demon_slayer_plugin::DRAIN_SIMPLE_NAME,
+            new_instance: varrock::demon_slayer_plugin::drain_new_instance::<H>,
+            handle: varrock::demon_slayer_plugin::drain_handle_npc::<H>,
         }),
         falador::bk_fortress_plugin::CABBAGE_CLASS => Some(NpcOptionHandler {
             simple_name: falador::bk_fortress_plugin::CABBAGE_SIMPLE_NAME,
@@ -705,6 +718,10 @@ pub fn scenery_option_handler<H: Host>(class: &str) -> Option<SceneryOptionHandl
             simple_name: varrock::shield_arrav_plugin::SIMPLE_NAME,
             handle: varrock::shield_arrav_plugin::handle_scenery::<H>,
         }),
+        varrock::demon_slayer_plugin::CLASS => Some(SceneryOptionHandler {
+            simple_name: varrock::demon_slayer_plugin::SIMPLE_NAME,
+            handle: varrock::demon_slayer_plugin::handle_scenery::<H>,
+        }),
         falador::bk_fortress_plugin::CLASS => Some(SceneryOptionHandler {
             simple_name: falador::bk_fortress_plugin::SIMPLE_NAME,
             handle: falador::bk_fortress_plugin::handle_scenery::<H>,
@@ -770,6 +787,9 @@ pub fn use_with_handler<H: Host>(class: &str) -> Option<UseWithScenery<H>> {
         }
         falador::bk_fortress_plugin::CABBAGE_CLASS => {
             Some(falador::bk_fortress_plugin::cabbage_handle::<H>)
+        }
+        varrock::demon_slayer_plugin::DRAIN_CLASS => {
+            Some(|h, p, _, with| varrock::demon_slayer_plugin::drain_handle::<H>(h, p, with))
         }
         _ => None,
     }

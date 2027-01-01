@@ -169,6 +169,14 @@ impl use_with::Context for Ctx<'_> {
                 };
                 Some(self.0.magic_door_destination_token(p.node))
             }
+            // DSlayerDrainPlugin's getDestination: (3225, 3495)
+            // (super::super::demon_slayer).
+            Some(h) if h.read().handler == super::super::demon_slayer::DRAIN_HANDLER => {
+                let Node::Player(p) = player else {
+                    return Err(Error::Cast);
+                };
+                Some(self.0.drain_destination_token(p.node))
+            }
             _ => None,
         };
         if let Some(handler) = handler

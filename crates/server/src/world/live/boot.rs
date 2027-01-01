@@ -498,6 +498,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         lost_tribe: Default::default(),
         quest_scripts: Vec::new(),
         quest_summons: Vec::new(),
+        quest_scenery: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
         shops: super::shopping::ShopState {
@@ -680,6 +681,11 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         live.inner
             .log_line(format!("Error loading content WallBeastNTrigger: {e}"));
     }
+    // DSCutsceneTrigger's MapArea (super::dsl_cutscene).
+    if let Err(e) = live.install_ds_trigger() {
+        live.inner
+            .log_line(format!("Error loading content DSCutsceneTrigger: {e}"));
+    }
     live.install_crafting_armour()?;
     live.install_tanning()?;
     live.install_slayer_handlers()?;
@@ -821,6 +827,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     // content port's registration, as GDiplomacyCutscene.register() replaces
     // it) and GoblinDiplomacyPlugin (super::gd_cutscene).
     live.install_goblin_diplomacy()?;
+    live.install_demon_slayer()?;
     // Ported listener content (world/content, the live content::LISTENERS):
     // ClassScanner registers InteractionListeners in the scan of
     // contentInterfaces, before the initializable plugins; their keys are

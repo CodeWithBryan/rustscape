@@ -123,6 +123,12 @@ npc = 43
 npcop = 1
 message = "You get some wool."
 
+# The sheared sheep is now 5153 (SheepBehavior's transform), whose options are its own definition's (no Shear:
+# "Nothing interesting happens."), so the second wool comes from another sheep.
+[[step]]
+goto = [3202, 3266, 0]
+npc = 43
+
 [[step]]
 npcop = 1
 message = "You get some wool."
