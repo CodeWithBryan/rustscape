@@ -7,3 +7,4 @@
 pub mod banana_crate_dialogue;
 pub mod jungle_potion;
 pub mod luthas_dialogue;
+pub mod trufitus_handler;

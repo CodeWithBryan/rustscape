@@ -1,0 +1,30 @@
+# Trufitus Shakaya in Tai Bwo Wannai (TrufitusHandler with TrufitusJPDialogue, docs/jungle-potion.md): the greeting
+# tree and the offer (stage 0), each herb asked for with its clue (stages 1, 3, 5, 7, 9) and the after-quest lines
+# (100). The herbs' hand-ins are the live scenario jungle_potion's.
+
+[[target]]
+npc = 740
+at = [2808, 3088, 0]
+label = "stage 0"
+reach = ["the ground turns soft and the water kisses your feet.", "But for now, fare thee well.", "attend to the plight of my people. Please excuse me..."]
+
+[[target]]
+npc = 740
+at = [2808, 3088, 0]
+label = "stage 3"
+reach = ["I really need that Ardrigal"]
+quests = [[81, 3]]
+
+[[target]]
+npc = 740
+at = [2808, 3088, 0]
+label = "stage 7"
+reach = ["I really need that Volencia Moss"]
+quests = [[81, 7]]
+
+[[target]]
+npc = 740
+at = [2808, 3088, 0]
+label = "stage 100"
+reach = ["Chief of Tai Bwo Wannai. He lives in a raised hut not"]
+quests = [[81, 100]]

@@ -85,6 +85,7 @@ pub mod imp_catcher;
 pub mod inner;
 pub mod interface_container;
 pub mod items;
+pub mod jungle_potion;
 pub mod kitchen;
 pub mod log_tap;
 pub mod lost_city;

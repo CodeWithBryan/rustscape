@@ -1129,6 +1129,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::kandarin::scorpion_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher::default())
                     }
+                    Some(rs09_server::world::content::karamja::jungle_potion::CLASS) => {
+                        Arc::new(rs09_server::world::content::karamja::jungle_potion::JunglePotion::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1428,6 +1431,36 @@ mod quest_kit {
             self.m.static_level(&node, skill).map_err(lift)
         }
         /// `player.skills.staticLevels`: only ScorpionCatcher's journal reads it, which no kit dialogue draws.
+        fn combat_level(&mut self, _: Player) -> Result<i32> {
+            Err(Error::Binding(
+                "getCombatLevel is not modelled by the kit".into(),
+            ))
+        }
+        fn npc_new(&mut self, _: &str, _: i32, _: [i32; 3]) -> Result<i32> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_walks(&mut self, _: i32, _: bool) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_respawn(&mut self, _: i32, _: bool) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_init(&mut self, _: i32) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_direction(&mut self, _: i32, _: &str) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
         fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
             Err(Error::Binding(
                 "staticLevels is not modelled by the kit".into(),

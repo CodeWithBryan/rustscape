@@ -7,8 +7,11 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::ardougne::clock_tower::ClockTower;
+use rs09_server::world::content::ardougne::fight_arena::FightArena;
+use rs09_server::world::content::ardougne::hazeel_cult::HazeelCult;
 use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
+use rs09_server::world::content::ardougne::sheep_herder::SheepHerder;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
@@ -36,6 +39,7 @@ use rs09_server::world::content::morytania::nature_spirit::NatureSpiritQuest;
 use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
+use rs09_server::world::content::seers::merlin_crystal::MerlinCrystal;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
@@ -58,13 +62,14 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 6] = [
+const CORPUS: [&str; 7] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),
     include_str!("../../../fixtures/quests/oracle-4.jsonl"),
     include_str!("../../../fixtures/quests/oracle-5.jsonl"),
     include_str!("../../../fixtures/quests/oracle-6.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-7.jsonl"),
 ];
 
 fn corpus_lines() -> impl Iterator<Item = &'static str> {
@@ -478,6 +483,26 @@ impl Host for World {
             .get(skill.to_string())
             .map_or(1, int))
     }
+    fn combat_level(&mut self, _: Player) -> Result<i32> {
+        self.emit(json!(["combat_level"]))?;
+        Ok(self.acting().get("combat").map_or(3, int))
+    }
+    fn npc_new(&mut self, class: &str, id: i32, at: [i32; 3]) -> Result<i32> {
+        self.emit(json!(["npc_new", class, id, at]))?;
+        Ok(id)
+    }
+    fn npc_set_walks(&mut self, npc: i32, walks: bool) -> Result<()> {
+        self.emit(json!(["npc_walks", npc, walks]))
+    }
+    fn npc_set_respawn(&mut self, npc: i32, respawn: bool) -> Result<()> {
+        self.emit(json!(["npc_respawn", npc, respawn]))
+    }
+    fn npc_init(&mut self, npc: i32) -> Result<()> {
+        self.emit(json!(["npc_init", npc]))
+    }
+    fn npc_set_direction(&mut self, npc: i32, direction: &str) -> Result<()> {
+        self.emit(json!(["npc_direction", npc, direction]))
+    }
     fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
         self.emit(json!(["static_levels"]))?;
         Ok((0..24)
@@ -692,6 +717,18 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "jungle" {
         return Arc::new(JunglePotion::default());
+    }
+    if spec["kind"] == "merlin" {
+        return Arc::new(MerlinCrystal::default());
+    }
+    if spec["kind"] == "hazeel" {
+        return Arc::new(HazeelCult::default());
+    }
+    if spec["kind"] == "arena" {
+        return Arc::new(FightArena::default());
+    }
+    if spec["kind"] == "herder" {
+        return Arc::new(SheepHerder::default());
     }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
@@ -989,7 +1026,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 107302);
+    assert_eq!(provenance["caseCount"], 122909);
 }
 
 #[test]
