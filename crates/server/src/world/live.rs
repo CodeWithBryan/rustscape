@@ -61,6 +61,7 @@ pub mod equipment;
 pub mod ernest_the_chicken;
 pub mod events;
 pub mod familiars;
+pub mod family_crest;
 pub mod farming;
 pub mod faults;
 pub mod fishing_spots;

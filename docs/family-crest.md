@@ -49,7 +49,7 @@ Reldo's overlay (`oracle/reldo-dialogue/stand-ins`: the quest kit plus the Conta
   the vial given back), stage 18 and Johnathon's dialogue; else "Nothing interesting happens.";
 - WitchavenLeverInteraction: the levers' "pull" (the player's attribute flipped, the messages, the down or up
   animation) and the doors' "open" (the RSC formulae over the three levers; the door walked one step with
-  `force_movement_run`, or "The door won't open.");
+  `force_movement_run`, or "The door is locked.");
 - ChronozonCaveZone (3079, 9927 to 3095, 9944, plane 0): a player entering at stages 19 to 99 without Johnathon's
   piece spawns Chronozon (667) at 3086, 9936 for them, unless he is already there; he is cleared when no player is
   within 5 of his spawn after a player leaves;

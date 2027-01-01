@@ -105,6 +105,11 @@ impl Live {
         player: &P,
         event: &Event<Node>,
     ) -> Option<Result<bool>> {
+        // CrestCombiningInteraction, PerfectGoldSmeltingHandler and
+        // PerfectJewelryOnUseHandler (super::super::family_crest).
+        if let Some(result) = self.family_crest_handle(handler, player, event) {
+            return Some(result.map_err(|e| Error::Binding(format!("{e:?}"))));
+        }
         match handler {
             // BucketHandler.handle: `(Scenery) event.getUsedWith()` holds,
             // the handler is keyed by OBJECT_TYPE.

@@ -90,6 +90,9 @@ impl Live {
                 } else if self.is_troll_stronghold_npc(npc) {
                     // DadNpc's, TwigNpc's and BerryNpc's (super::super::troll_stronghold).
                     Arc::new(super::super::troll_stronghold::TrollStrongholdClass)
+                } else if self.is_family_crest_npc(npc) {
+                    // ChronozonNPC's (super::super::family_crest).
+                    Arc::new(super::super::family_crest::ChronozonClass)
                 } else if self.is_horror_from_the_deep_boss(node) {
                     // DagonnothBabyNPC's and DagannothMotherNPC's (super::super::horror_from_the_deep).
                     Arc::new(super::super::horror_from_the_deep::HftdClass)

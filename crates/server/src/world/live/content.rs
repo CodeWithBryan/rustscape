@@ -63,6 +63,8 @@ pub struct ContentWorld {
     pub witchs_house: super::witchs_house::WitchsHouseWorld,
     /// Troll Stronghold's pulses and classes (super::troll_stronghold).
     pub troll_stronghold: super::troll_stronghold::TrollStrongholdWorld,
+    /// Family Crest's pulses, zone and Chronozon (super::family_crest).
+    pub family_crest: super::family_crest::FamilyCrestWorld,
     /// Scorpion Catcher's scorpion tasks (super::scorpion_catcher).
     pub scorpion_catcher: super::scorpion_catcher::ScorpionCatcherWorld,
     /// The Book on Baxtorian's book tables (super::waterfall_quest).
@@ -135,6 +137,7 @@ impl ContentWorld {
             waterfall_quest: Default::default(),
             witchs_house: Default::default(),
             troll_stronghold: Default::default(),
+            family_crest: Default::default(),
             scorpion_catcher: Default::default(),
             waterfall_books: Default::default(),
             gertrudes_cat: Default::default(),

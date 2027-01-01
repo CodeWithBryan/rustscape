@@ -1222,6 +1222,10 @@ reached), `world/live/heroes_quest.rs`, docs/heroes-quest.md;
 Troll Stronghold's climb (TrollheimPlugin, not ported: the rocks between Death Plateau and the arena, the
 stronghold's entrances and stairs; the `troll_stronghold` scenario moves there with `goto`),
 `world/live/troll_stronghold.rs`, docs/troll-stronghold.md;
+Family Crest's Witchaven levers' per-player ConstructScenery/ClearScenery (not sent: the lever's attribute and
+the doors' formulae work), ChronozonCaveZone's borders (tick-detected from the player's location, a new
+Chronozon per spawn) and ChronozonNPC's `player.debug` lines, `world/live/family_crest.rs`,
+docs/family-crest.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and
