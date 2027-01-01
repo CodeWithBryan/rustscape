@@ -549,7 +549,9 @@ live session they need `--workbench-keys`, and then F9 first:
 With the interface shown, Escape and the letter and number keys belong to the
 interface's scripts. Shift-click (a 2009scape addition) starts on, as in the
 pinned client: with shift held and more than two entries in the menu, a left
-click runs the entry below the top one. `::shiftclick` toggles it.
+click runs the entry below the top one. Over an inventory item it runs the
+item's Drop (or Destroy) instead, an intentional difference (the owner's
+request of 2027-01-01). `::shiftclick` toggles both.
 
 Offline, local routes feed one validated tile at a time into the
 default-player movement controller, ticking every 20 ms; the ground-click

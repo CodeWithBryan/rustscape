@@ -885,8 +885,8 @@ impl Game {
         } else {
             let size = hover_menu.entries.len();
             // MiniMenu.processClick: with Cheat.shiftClick, Shift runs the
-            // option below the top one.
-            let top = rs09_client::context_menu::top_entry(size, shift_click)
+            // option below the top one, or an inventory item's Drop.
+            let top = rs09_client::context_menu::top_entry(&hover_menu.entries, shift_click)
                 .map(|index| hover_menu.entries[index].clone());
             let drag = button == 1
                 && show_ui
