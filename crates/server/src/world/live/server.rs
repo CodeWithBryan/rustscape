@@ -771,6 +771,7 @@ fn tick(live: &mut Live) {
     live.nature_spirit_ghast_pulses();
     live.clock_tower_tasks();
     live.witchs_house_tick();
+    live.troll_stronghold_tick();
     live.scorpion_catcher_tick();
     live.tree_gnome_village_pulses();
     live.lost_tribe_pulses();

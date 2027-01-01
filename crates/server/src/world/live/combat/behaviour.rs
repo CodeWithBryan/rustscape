@@ -87,6 +87,9 @@ impl Live {
                 } else if self.is_witchs_house_experiment(node) {
                     // WitchsExperimentNPC's (super::super::witchs_house).
                     Arc::new(super::super::witchs_house::ExperimentClass)
+                } else if self.is_troll_stronghold_npc(npc) {
+                    // DadNpc's, TwigNpc's and BerryNpc's (super::super::troll_stronghold).
+                    Arc::new(super::super::troll_stronghold::TrollStrongholdClass)
                 } else if self.is_horror_from_the_deep_boss(node) {
                     // DagonnothBabyNPC's and DagannothMotherNPC's (super::super::horror_from_the_deep).
                     Arc::new(super::super::horror_from_the_deep::HftdClass)

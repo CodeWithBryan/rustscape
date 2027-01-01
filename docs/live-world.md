@@ -1200,7 +1200,8 @@ Ernest the Chicken's FishfoodPlugin message of a pair no `FishFoodUses` names (`
 `world/live/draynor_manor.rs`, docs/ernest-the-chicken.md;
 the original's own open-chatbox ends kept as they are: Professor Oddenstein's house option at Ernest the
 Chicken's stage 10 (dialogue stage 20, no case) and the squire's quest start (dialogue stage 999 after the
-stage becomes 10, no case), docs/ernest-the-chicken.md, docs/the-knights-sword.md;
+stage becomes 10, no case) and Troll Stronghold's Dunstan file after the spiked boots (stage 42, no case),
+docs/ernest-the-chicken.md, docs/the-knights-sword.md, docs/troll-stronghold.md;
 Gertrude's Cat's `finish` with a full inventory (`addItemOrBank` beyond the
 inventory, the kitten with a familiar out; `GroundItemManager.create` of the
 cake or the stew: the quest host holds neither the bank's definitions nor the
@@ -1218,6 +1219,9 @@ the locked chest's "search" (2361, "The chest is locked.") is never reached,
 since the chest's definition offers "Open" only;
 Heroes' Quest's drinks cabinet (2636: placed nowhere in the pinned cache's map, its lambda installed but never
 reached), `world/live/heroes_quest.rs`, docs/heroes-quest.md;
+Troll Stronghold's climb (TrollheimPlugin, not ported: the rocks between Death Plateau and the arena, the
+stronghold's entrances and stairs; the `troll_stronghold` scenario moves there with `goto`),
+`world/live/troll_stronghold.rs`, docs/troll-stronghold.md;
 Ned's (743) "I'd like to ask about my Achievement Diary." topic, which opens `NedDiaryDialogue` (the Lumbridge diary's rewards
 are not ported: Ned's dialogue closes there), and Dragon Slayer's
 `MeldarMadNPC` `init` (its levels: Melzar keeps his definition's) and

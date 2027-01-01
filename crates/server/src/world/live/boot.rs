@@ -808,6 +808,7 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_waterfall_quest()?;
     live.install_clock_tower()?;
     live.install_heroes_quest()?;
+    live.install_troll_stronghold()?;
     live.install_witchs_house()?;
     live.install_scorpion_catcher()?;
     live.install_tree_gnome_village()?;

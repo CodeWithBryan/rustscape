@@ -597,6 +597,14 @@ impl Live {
         {
             crab.map_err(|e| npc::Error::Binding(format!("RockCrabNPC.handleTickActions: {e:?}")))?;
         }
+        // DadNpc's, TwigNpc's and BerryNpc's handleTickActions own part,
+        // after the kernel's (super::troll_stronghold).
+        if result.is_ok()
+            && reaches_entity_tick
+            && let Some(own) = self.ts_npc_tick(p)
+        {
+            own.map_err(npc::Error::Binding)?;
+        }
         if result.is_ok()
             && reaches_entity_tick
             && let Some(foreman) = self.blast_foreman_tick(node)
