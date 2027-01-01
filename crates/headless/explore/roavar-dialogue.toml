@@ -5,7 +5,7 @@
 npc = 1042
 at = [3494, 3470, 0]
 label = "no coins"
-reach = ["You need 5 gold coins to buy a pint of beer.", "I am not one to gossip!", "anything then..."]
+reach = ["I am not one to gossip!", "anything then..."]
 
 [[target]]
 npc = 1042
@@ -21,7 +21,7 @@ at = [3494, 3470, 0]
 label = "stage 2, 50 coins"
 quests = [[41, 2]]
 inventory = [[0, 995, 50]]
-reach = ["If you've got the money, I've got a real treat for you.", "A very wise choice."]
+reach = ["Pickled brain, my friend. Only 50 gold to you.", "A very wise choice."]
 gains = [[4199, 1], [995, -50]]
 
 [[target]]
