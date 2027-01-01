@@ -1129,6 +1129,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::kandarin::scorpion_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher::default())
                     }
+                    Some(rs09_server::world::content::karamja::jungle_potion::CLASS) => {
+                        Arc::new(rs09_server::world::content::karamja::jungle_potion::JunglePotion::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
