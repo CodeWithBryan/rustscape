@@ -720,7 +720,7 @@ persists, and `::shutdown`/`::update` were refused.
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
   `getConfig` and `updateVarps` are named skips, counted per class (five
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain (ported, docs/creature-of-fenkenstrain.md) and HauntedMine (its class is ported but not in the live registry: docs/haunted-mine.md)), and every
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain (ported, docs/creature-of-fenkenstrain.md) and HauntedMine (ported, docs/haunted-mine.md)), and every
   other overridden member of a class without a port is refused by name.
 - The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
   which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's
@@ -1458,8 +1458,8 @@ the client-side player and NPC update decoders):
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
   counter); `reinitVarps`' 105 native varps are all among the original's
-  116 except two a skipped quest override changes (The Golem's 437, and 442, which
-  Haunted Mine's skipped updateVarps sets after Desert Treasure's native one); nothing
+  116 except one a skipped quest override changes (The Golem's 437; 442, which
+  Haunted Mine's updateVarps sets after Desert Treasure's, is native since Haunted Mine is ported); nothing
   else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.

@@ -786,8 +786,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// four obelisks, the troll family, the quest's and the mirrors';
 /// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766;
 /// GoblinDiplomacy's varp 62; WaterfallQuest's varp 65; JunglePotion's varp
-/// 175; CreatureOfFenkenstrain's updateVarps writes nothing at stage 0).
-const QUEST_TAB_NATIVE: usize = 77;
+/// 175; CreatureOfFenkenstrain's updateVarps writes nothing at stage 0;
+/// HauntedMine's updateVarps writes varbit 382 seven times at stage 0).
+const QUEST_TAB_NATIVE: usize = 84;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -1843,10 +1844,9 @@ async fn drive(
         .collect();
     // A varp a skipped content override set in the original holds the
     // native base config's value instead: The Golem's 437 (written as
-    // p2add, 01 35), which TheGolemQuest's updateVarps changes, and 442
-    // (01 3a), which DesertTreasure's native updateVarps writes as 0
-    // (varbits 378, 380-382) and HauntedMine's skipped updateVarps then
-    // sets to 0x400000 in the original.
+    // p2add, 01 35), which TheGolemQuest's updateVarps changes. (Varp 442,
+    // 01 3a, which DesertTreasure's and then HauntedMine's updateVarps
+    // write, is native since HauntedMine is ported.)
     let mut differ = Vec::new();
     for varp in &native_varps {
         if original_varps.contains(varp) {
@@ -1860,8 +1860,8 @@ async fn drive(
     }
     assert_eq!(
         differ,
-        ["0135", "013a"],
-        "reinitVarps: the varps a skipped quest override changes (The Golem's 437, Haunted Mine's 442)"
+        ["0135"],
+        "reinitVarps: the varps a skipped quest override changes (The Golem's 437)"
     );
     // After reinitVarps the login tick has nothing the native world writes.
     assert_eq!(

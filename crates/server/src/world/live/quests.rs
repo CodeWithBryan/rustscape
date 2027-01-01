@@ -54,6 +54,7 @@ use crate::world::content::lumbridge::{
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
 use crate::world::content::morytania::creature_of_fenkenstrain::{self, CreatureOfFenkenstrain};
+use crate::world::content::morytania::haunted_mine::{self, HauntedMine};
 use crate::world::content::morytania::nature_spirit::{self, NatureSpiritQuest};
 use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
@@ -77,7 +78,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 40] = [
+pub const PORTED: [(&str, MakeQuest); 41] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -153,6 +154,7 @@ pub const PORTED: [(&str, MakeQuest); 40] = [
         Arc::new(ScorpionCatcher::default())
     }),
     (jungle_potion::CLASS, || Arc::new(JunglePotion::default())),
+    (haunted_mine::CLASS, || Arc::new(HauntedMine::default())),
     (
         tears_of_guthix::CLASS,
         || Arc::new(TearsOfGuthix::default()),

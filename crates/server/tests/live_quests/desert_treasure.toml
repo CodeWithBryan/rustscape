@@ -16,6 +16,10 @@
 # Set by the save, not by a real action: the shadow sub-stage 2 (the secure chest's three 50 % lock rolls at
 # Thieving 99, about one success in eight, cannot be walked deterministically: desert_treasure_lockpick.toml
 # makes the attempt), and the six prerequisite quests complete.
+# Haunted Mine at stage 8: its updateVarps writes varbit 382 (the troll child's morph, Desert Treasure's
+# varbitChildReunite) at every quest tab sync after Desert Treasure's, 8 at stages 0 to 7 and 11 at 100, and at
+# either value the troll child shows its base NPC 1932, which has no options, so it cannot be talked to (the
+# original's collision, docs/haunted-mine.md). At stage 8 Haunted Mine writes nothing.
 quest = "DESERT_TREASURE"
 npc = 1918
 at = [3180, 3042, 0]
@@ -32,7 +36,7 @@ skills = [
 ]
 stages = [
     ["THE_DIG_SITE", 100], ["THE_TOURIST_TRAP", 100], ["TEMPLE_OF_IKOV", 100], ["PRIEST_IN_PERIL", 100],
-    ["WATERFALL_QUEST", 100], ["TROLL_STRONGHOLD", 100],
+    ["WATERFALL_QUEST", 100], ["TROLL_STRONGHOLD", 100], ["HAUNTED_MINE", 8],
 ]
 attributes = { "quest:deserttreasure-shadowstage" = 2 }
 configs = [

@@ -476,7 +476,8 @@ content kit, as the Archaeologist's: `fenkenstrain-dialogue` and `rologarth-dial
 (docs/creature-of-fenkenstrain.md, docs/haunted-mine.md), and for Creature of Fenkenstrain also `roavar-dialogue`
 (RoavarDialogue with the RoavarDialogueFile its food topic opens) and `fenkenstrain-files` (the listener kit with this
 overlay: the bookcases', Roavar's and the gardener ghost's files, each opened with `openFileArgs`). Creature of
-Fenkenstrain is ported whole and walked by its live scenario; Haunted Mine is a partial port (docs/haunted-mine.md).
+Fenkenstrain is ported whole and walked by its live scenario; Haunted Mine is a partial port (docs/haunted-mine.md),
+its class registered live.
 
 ## 27. Tears of Guthix
 
