@@ -14,7 +14,7 @@ character = "tsquest"
 equipment = [[3, 4151, 1], [4, 1127, 1], [7, 1079, 1], [0, 1163, 1]]
 skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [16, 50, 101400], [17, 99, 13034431]]
 stages = [["DEATH_PLATEAU", 100]]
-holds = [[3136, 1], [3137, 1], [13227, 2]]
+holds = [[3136, 1], [3137, 1], [13227, 1], [13227, 1]]
 
 [[step]]
 stage = 0
@@ -186,8 +186,8 @@ press = "end"
 stage = 4
 
 [[step]]
-attack = 1125
-expect = "Stop! You win. Not hurt Dad."
+# Dad attacks (DadDialogue stage 4) and the player's auto-retaliate fights him below 30 life points.
+wait = "Stop! You win. Not hurt Dad."
 chatbox = 241
 
 [[step]]
@@ -223,6 +223,10 @@ goto = [2851, 10107, 1]
 [[step]]
 scenery = [3780, 2848, 10107, 1]
 message = "You unlock the prison door."
+
+[[step]]
+# the door's autowalk ends before the teleport (a teleport in its middle leaves the walk's lock)
+pause = 4
 
 [[step]]
 stage = 8
