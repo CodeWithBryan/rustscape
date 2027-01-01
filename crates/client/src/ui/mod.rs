@@ -19,6 +19,7 @@ pub mod inventory_render;
 pub mod inventory_scroll;
 pub mod item;
 pub mod legacy_buttons;
+pub mod middle_drag;
 pub mod modal_backdrop;
 pub mod model;
 pub mod model_animation;

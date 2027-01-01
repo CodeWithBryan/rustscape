@@ -1777,8 +1777,8 @@ real cull, a diagonal decoration on the camera's own tile, is reproduced.
 
 ### Camera and display
 
-- (b)(d) The mouse wheel and middle-drag move the camera only in the
-  workbench with the interface hidden. The reference core has neither; wheel
+- (b)(d) The mouse wheel and middle-drag move the camera over the world
+  (owner's differences of 2027-01-01: `--no-wheel-zoom`, `--no-middle-drag`). The reference core has neither; wheel
   zoom is a plugin feature there.
 - (b) Offline, moving the workbench's origin does not rebase the destination
   flag or release the camera; only a live rebuild does.

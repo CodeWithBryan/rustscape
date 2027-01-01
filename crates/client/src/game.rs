@@ -75,6 +75,9 @@ pub(super) struct Game {
     pub(super) wheel_zoom: bool,
     /// Whether the last frame's pointer was where the wheel zooms.
     pub(super) wheel_over_world: bool,
+    /// None under `--no-middle-drag`: rs09_client::ui::middle_drag, an
+    /// intentional difference.
+    pub(super) middle_drag: Option<rs09_client::ui::middle_drag::Drag>,
     pub(super) ui_models: ui_model_render::Renderer,
     pub(super) ground_renderer: ground_render::Renderer,
     pub(super) world_picker: world_pick::Picker,

@@ -175,6 +175,7 @@ Window and view:
 | `--cpu-static-mesh` | Draw static scenery through the streaming path instead of persistent GPU buffers. |
 | `--full-window-backdrop` | An intentional difference from RT4, off by default (the owner's decision of 2026-11-29). In the resizable frame (746), a modal interface's translucent full-size backdrop is drawn over the whole scene viewport instead of only the centred 512 x 334 modal slot. See "Full-window modal backdrop". |
 | `--no-compass-north` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2026-11-30): clicking the minimap compass faces the camera north ("Face North"). With it off the compass does nothing, as in RT4. See "Compass faces the camera north". |
+| `--no-middle-drag` | Turns off an intentional difference from RT4 that is on by default (the owner's request of 2027-01-01): dragging with the middle mouse button turns the camera (ui/middle_drag.rs). |
 | `--no-wheel-zoom` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2027-01-01): the mouse wheel zooms the camera over the world. With it off the wheel only scrolls interfaces, as in RT4. See "Mouse wheel zooms the camera". |
 | `--no-frustum-culling` | Submit every static chunk. |
 
@@ -532,7 +533,7 @@ live session they need `--workbench-keys`, and then F9 first:
 | F10 | Show queued action bytes and script and asset diagnostics |
 | F5 / F6 / F7 / F8 | Offline only: load the inventory, bank, shop or equipment preview fixture |
 | WASD | Offline only: walk in world coordinates, respecting static collision |
-| Middle mouse drag | Turn and tilt the camera (the original ignores the button) |
+| Middle mouse drag | A drag that begins over the world turns and tilts the camera, a 2048th of a turn a pixel (the original ignores the button; `--no-middle-drag`) |
 | Mouse wheel | Over the world, step `Camera.ZOOM` by 50 per notch, up for closer (a plugin feature in the reference, not the core client's; `--no-wheel-zoom`); over a panel that scrolls, scroll it |
 | 1 / 2 / 3 / 4 / 5 | Offline only: request idle / walking / running / wave / dance using the original action clock |
 | T | Toggle tweening; enabled by default, matching the pinned client |

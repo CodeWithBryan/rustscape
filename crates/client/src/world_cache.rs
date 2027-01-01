@@ -1007,6 +1007,16 @@ pub struct WorldMap {
     last_work: &'static str,
     last_work_ms: f64,
     slow_samples: Vec<serde_json::Value>,
+    wait: Option<Wait>,
+}
+
+/// The player stands where no scene is installed: since when, and when the
+/// scene's data was ready to be installed. Logged when it is.
+struct Wait {
+    since: Instant,
+    built: Option<f64>,
+    frames: u32,
+    builds: u32,
 }
 
 impl WorldMap {
@@ -1053,6 +1063,7 @@ impl WorldMap {
             last_work: "idle",
             last_work_ms: 0.0,
             slow_samples: vec![],
+            wait: None,
         })
     }
 
@@ -1077,6 +1088,15 @@ impl WorldMap {
     /// the region `center`.
     pub fn title_installed(&self, center: Tile) -> bool {
         self.stream.title.is_some() && self.active == Some(center) && self.staged.is_none()
+    }
+    /// The scene the player on `tile` stands in is installed: the regions in
+    /// place hold their region and were built for the present scene, not for
+    /// the title screen or an instance just left (whose regions may cover the
+    /// same ground, unread). A scene that cannot be built keeps what there is.
+    pub fn installed(&self, regions: &[Region], tile: Tile) -> bool {
+        let region = tile.map(|v| v >> 6);
+        regions.iter().any(|r| [r.x, r.z] == region)
+            && (self.active.is_some() || self.failed == Some(self.stream.region(tile)))
     }
     /// The build around the region `center` failed and is not asked for
     /// again.
@@ -1155,6 +1175,16 @@ impl WorldMap {
         if !covered {
             self.uncovered_frames = self.uncovered_frames.saturating_add(1);
         }
+        if !covered || self.active.is_none() {
+            let wait = self.wait.get_or_insert_with(|| Wait {
+                since: Instant::now(),
+                built: None,
+                frames: 0,
+                builds: 0,
+            });
+            // Steps repeated within a frame pass no frame time.
+            wait.frames += u32::from(frame_time > 0.0);
+        }
         let previous = self.previous.replace(tile);
         if let Some(last) = previous.filter(|last| last.map(|v| v >> 6) != here)
             && self.crossings.len() < 128
@@ -1177,6 +1207,10 @@ impl WorldMap {
             anticipated
         };
         if let Some(prepared) = self.stream.poll() {
+            if let Some(wait) = &mut self.wait {
+                wait.builds += 1;
+                wait.built = Some(wait.since.elapsed().as_secs_f64());
+            }
             match prepared {
                 Ok(data) => {
                     if (data.center == target || data.center == here) && self.staged.is_none() {
@@ -1259,6 +1293,16 @@ impl WorldMap {
                     self.activate(world, staged, materials, corrected_lights, ui)?;
                     self.last_switch_ms = start.elapsed().as_secs_f64() * 1000.0;
                     self.last_work = "install";
+                    if let Some(wait) = self.wait.take() {
+                        eprintln!(
+                            "Scene around region {:?}: installed after {:.2} s (built at {:.2} s, {} builds, {} frames)",
+                            self.active.unwrap_or(here),
+                            wait.since.elapsed().as_secs_f64(),
+                            wait.built.unwrap_or_default(),
+                            wait.builds,
+                            wait.frames
+                        );
+                    }
                 }
             }
         }

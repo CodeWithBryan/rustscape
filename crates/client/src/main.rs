@@ -4028,6 +4028,10 @@ async fn main() {
     // Likewise (the owner's decision of 2027-01-01): the wheel zooms the
     // camera over the world, rs09_client::ui::wheel_zoom.
     let wheel_zoom = !std::env::args().any(|arg| arg == "--no-wheel-zoom");
+    // The same for dragging with the middle button to turn the camera,
+    // rs09_client::ui::middle_drag.
+    let middle_drag = (!std::env::args().any(|arg| arg == "--no-middle-drag"))
+        .then(rs09_client::ui::middle_drag::Drag::default);
     let mut ui_models =
         ui_model_render::Renderer::new(&workbench.textures).expect("UI model shader");
     let ground_renderer = ground_render::Renderer::default();
@@ -4649,6 +4653,7 @@ async fn main() {
         compass_north,
         wheel_zoom,
         wheel_over_world: false,
+        middle_drag,
         ui_models,
         ground_renderer,
         world_picker,
