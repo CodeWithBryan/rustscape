@@ -899,8 +899,10 @@ minimap, world map, music) are in the status document.
   over a multi-tile footprint (up to 4 x 4 tiles), the tile across a wall piece
   on the camera's side, and the camera tests of diagonal walls. Actors are lit
   on the level they are drawn on. Terrain is lit by the original's light
-  meshes (`light_mesh.rs`), drawn as a multiplying pass after every level's
-  floors and before any scenery, as the original orders them. The selection state
+  meshes (`light_mesh.rs`), drawn as a multiplying pass before any scenery. The
+  original draws them after every level's floors; here each level's come before
+  the floors above it, so a furnace does not glow through a flat roof (an
+  intentional difference, the owner's request of 2027-01-01). The selection state
   machine, the meshes and floor shadows are compared with the JVM
   (`cargo xtask lighting-oracle --check`); the shader's copy of the rule is not,
   and the two history-dependent cases named in `light_select.rs` are not

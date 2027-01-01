@@ -435,16 +435,20 @@ void main(){
     /// its span profile exists and is visible, which here means roof removal
     /// has left one standing (`tile.visible` also covers the view frustum,
     /// which the pass leaves to clipping). `Light.onBridge` is not applied.
+    ///
+    /// Draws one level's lights: the caller draws them between that level's
+    /// floors and the next level's (`game::redraw`).
     pub fn draw(
         &mut self,
+        level: usize,
         world: &Workbench,
         params: rs09_client::atmosphere::Parameters,
         camera: &super::SceneCamera,
         position: Vec2,
     ) {
-        if self.lights == 0 {
+        let Some(batches) = self.levels.get_mut(level).filter(|b| !b.is_empty()) else {
             return;
-        }
+        };
         self.material.set_uniform("CameraPosition", camera.position);
         self.material.set_uniform(
             "CameraForward",
@@ -455,10 +459,7 @@ void main(){
             Vec2::from_array(params.fog_range(56 * 128, 512.0)) / 128.0,
         );
         gl_use_material(&self.material);
-        for (level, batches) in self.levels.iter_mut().enumerate() {
-            if batches.is_empty() {
-                continue;
-            }
+        {
             self.material.set_uniform(
                 "DepthBias",
                 Vec2::from(rs09_client::depth_layers::coefficients(
