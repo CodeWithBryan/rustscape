@@ -1,0 +1,15 @@
+# Dad, the troll champion in the arena (DadDialogue, docs/troll-stronghold.md): his challenge at Troll
+# Stronghold's (quest index 128) stages 3 and 4, refused and asked about; past stage 5 he only sends a message.
+[[target]]
+npc = 1125
+at = [2910, 3614, 0]
+label = "challenge"
+quests = [[44, 100], [128, 3]]
+reach = ["Troll named after first thing try to eat!"]
+
+[[target]]
+npc = 1125
+at = [2910, 3614, 0]
+label = "challenge refused"
+quests = [[44, 100], [128, 4]]
+reach = ["Eek! No thanks."]

@@ -30,4 +30,5 @@ pub mod penda_dialogue;
 pub mod secret_way_location;
 pub mod trobert_dialogue;
 pub mod troll_stronghold;
+pub mod troll_stronghold_files;
 pub mod villagers;

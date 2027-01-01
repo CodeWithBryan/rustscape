@@ -27,17 +27,18 @@ SOURCES = [
     'content/region/asgarnia/burthorpe/quest/deathplateau/DenulthDialogueFile.kt',
     'content/region/asgarnia/burthorpe/quest/trollstronghold/DenulthDialogueFile.kt',
     'content/region/asgarnia/burthorpe/quest/deathplateau/DeathPlateau.kt',
+    'content/region/asgarnia/burthorpe/quest/trollstronghold/TrollStronghold.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
     'core/game/node/entity/player/link/quest/QuestRepository.java',
     'core/game/requirement/Requirement.kt',
 ]
 SCOPE = (
-    'content/region/asgarnia/burthorpe/dialogue/DenulthDialogue.kt and burthorpe/quest/deathplateau/DenulthDialogueFile.kt (with Troll Stronghold\'s DenulthDialogueFile, compiled and not reached) '
-    '(with DeathPlateau.kt, Quest.java and QuestRepository.java) compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
+    'content/region/asgarnia/burthorpe/dialogue/DenulthDialogue.kt and burthorpe/quest/deathplateau/DenulthDialogueFile.kt and Troll Stronghold\'s DenulthDialogueFile '
+    '(with DeathPlateau.kt, TrollStronghold.kt, Quest.java and QuestRepository.java) compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the dialogue content kit: '
     'the dialogue-dsl build (its unchanged dialogue core and DSLs, inserted original text and recording stand-ins) '
     'with the kit stand-ins and the quest kit\'s overlay (oracle/quest-kit/stand-ins). Registration is ClassScanner\'s DIALOGUE branch (the no-argument constructor, init()); '
-    'talking is DialogueInterpreter.open(id, npc). The cases cover the quest offered (stages 0 to 4: stage 5), the reminder topics (5 to 21), the certificate (22: stage 23; 23: held or lost), the map and the combination (24 to 26: each missing, both handed over and finishQuest), the completed quest\'s Godric topics (Troll Stronghold\'s setQuestStage failing, as no Troll Stronghold class is registered), an unregistered quest and a null NPC, with every recorded call of chosen actions failing once in turn. '
+    'talking is DialogueInterpreter.open(id, npc). The cases cover the quest offered (stages 0 to 4: stage 5), the reminder topics (5 to 21), the certificate (22: stage 23; 23: held or lost), the map and the combination (24 to 26: each missing, both handed over and finishQuest), the completed quest\'s Godric topics (Troll Stronghold\'s setQuestStage failing, as no Troll Stronghold class is registered), Troll Stronghold registered (started at stage 1, its file at stages 1 to 7 with the climbing boots owned or not, 8 to 10, 11 and 12, its completed topics), an unregistered quest and a null NPC, with every recorded call of chosen actions failing once in turn. '
     'Not packet bytes, real interfaces or definitions, or a live session.'
 )
 
