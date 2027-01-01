@@ -749,6 +749,9 @@ impl repository::Host<P> for Live {
         // (super::items::region_access).
         self.carpet_logout_listener(p)
             .map_err(repository::Error::Exception)?;
+        // A Demon Slayer cutscene object in the "cutscene" attribute
+        // (super::dsl_cutscene).
+        self.dsl_logout_listener(p);
         // A Kotlin Cutscene's "cutscene" listener (super::activities).
         self.cutscene_logout_listener(p)
             .map_err(|e| repository::Error::Exception(format!("cutscene logout listener: {e}")))?;

@@ -171,6 +171,30 @@ impl Live {
         zone.set_uid(zones::string_hash(TRIGGER_ZONE));
         Ok(())
     }
+    /// The logout listeners' turn, while the departing player's canonical
+    /// actor is still reachable: a Demon Slayer cutscene object in the
+    /// player's "cutscene" attribute (DenathDialogue stores it) holds the
+    /// cutscene core and so the player's handle. The JVM collects it with
+    /// the Player object; it is not saved and nothing reads it after the
+    /// logout, so it goes here (else that handle would keep the departed
+    /// actor alive). A Kotlin Cutscene's value is left to
+    /// `cutscene_logout_listener`.
+    pub fn dsl_logout_listener(&mut self, p: &P) {
+        if !self.inner.players.contains_key(&p.node()) {
+            return;
+        }
+        let ours = matches!(
+            act::Host::get_attribute(self, &p.0, "cutscene"),
+            Ok(Some(AttributeValue::Object(o))) if o.as_any().downcast_ref::<CutAttr>().is_some()
+        );
+        if ours {
+            self.inner
+                .canonical(p)
+                .player
+                .attributes()
+                .remove("cutscene");
+        }
+    }
     /// A player left: nothing of theirs is kept here but the pulses, which
     /// end without running once their player is gone.
     pub fn dsl_logout(&mut self, node: crate::world::player_walk::Node) {
