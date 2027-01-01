@@ -65,7 +65,9 @@ Named deviations:
   ticks after the pouch is used on it is transformed twice (`transform(id + 1)`: 1054, Ulizius), as in the
   original. The scenario's attacks wake another ghast then (`wake`, tests/live_quests/README.md). The transformed
   NPC is still a MortMyreGhastNPC (the tick is dispatched by its original id, 1052), so Ulizius returns to sleep
-  out of combat after 10 ticks as the original's handleTickActions does.
+  out of combat after 10 ticks as the original's handleTickActions does. Every siphon spends a pouch charge, so
+  the scenario blooms the swamp six times and fills the pouch to 18 before it wakes the three ghasts (nine charges
+  ran out once in a full live_world run).
 
 ## Explorer targets
 

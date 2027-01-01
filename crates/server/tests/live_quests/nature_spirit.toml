@@ -706,7 +706,7 @@ press = "end"
 [[step]]
 stage = 75
 
-# Out of the grotto; the blessed sickle's bloom on a log and a branch, three times.
+# Out of the grotto; the blessed sickle's bloom on a log and a branch, six times (see below).
 [[step]]
 scenery = [3526, 3442, 9733, 1]
 reach = [3439, 3337, 0]
@@ -750,14 +750,60 @@ message = "You pick a mort myre fungus."
 scenery = [3511, 3427, 3330, 2]
 message = "You pick a mort myre stem."
 
-# The pouch filled with the stems (6), then the fungi (3 more).
+# Three more blooms: the ghasts' life siphons spend the pouch's charges too (attemptLifeSiphon calls
+# activatePouch first), and the swamp's ghasts siphon the player often while three are woken and killed, so
+# nine charges can run out first. The pouch filled with the stems twice (6, 12), then the fungi twice (15, 18).
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
 [[step]]
 click = [2957, 27]
 has = [[2958, 6]]
 
 [[step]]
 click = [2958, 10]
-has = [[2958, 9]]
+has = [[2958, 12]]
+
+[[step]]
+click = [2958, 10]
+has = [[2958, 15]]
+
+[[step]]
+click = [2958, 10]
+has = [[2958, 18]]
 
 # Three ghasts woken by the pouch and killed (MortMyreGhastNPC.finalizeDeath counts them).
 # A ghast's own life siphon activates the pouch too (attemptLifeSiphon calls activatePouch first): one that
