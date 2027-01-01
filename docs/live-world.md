@@ -1208,11 +1208,8 @@ ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
 Imp Catcher's `finish` with a full inventory (`GroundItemManager.create` of the amulet where the player stands, as
 Gertrude's Cat's) and a quest class's `RegionManager.getObject` from a quest call whose caller holds no scene (every
 dialogue quest call holds it: `QuestHost::run_in_world`), `world/live/quests.rs`, docs/imp-catcher.md;
-Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
-"take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
-Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
-KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
-the book interface has no live binding) and JohnnyBeardNPC's report drop;
+Shield of Arrav's (docs/shield-of-arrav.md): Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
+KatrineDialogueFile);
 Tears of Guthix's (docs/tears-of-guthix.md): `TearsOfGuthixMinigame.startGame` (Juna's last line with both hands
 free: the Tears cave's minigame);
 The Dig Site's (docs/the-dig-site.md): the curator's Golem topic

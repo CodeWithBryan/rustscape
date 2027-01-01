@@ -57,6 +57,9 @@ pub struct ContentWorld {
     pub nature_spirit: super::nature_spirit::NatureSpiritWorld,
     /// Creature of Fenkenstrain's pulses and ghosts (super::creature_of_fenkenstrain).
     pub fenkenstrain: super::creature_of_fenkenstrain::FenkenstrainWorld,
+    /// The Phoenix crossbow a ShieldArravPlugin "take" is on, while it runs
+    /// (super::shield_of_arrav).
+    pub arrav_crossbow: Option<crate::world::ground_item::Handle>,
     /// Monk's Friend's parties (super::monks_friend).
     pub monks_friend: super::monks_friend::MonksFriendWorld,
     /// Waterfall Quest's rope crossing (super::waterfall_quest).
@@ -132,6 +135,7 @@ impl ContentWorld {
             tree_gnome_village: Default::default(),
             nature_spirit: Default::default(),
             fenkenstrain: Default::default(),
+            arrav_crossbow: None,
             monks_friend: Default::default(),
             waterfall_quest: Default::default(),
             witchs_house: Default::default(),

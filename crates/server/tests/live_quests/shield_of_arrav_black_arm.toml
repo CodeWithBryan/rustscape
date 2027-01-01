@@ -1,0 +1,463 @@
+# Shield of Arrav (docs/shield-of-arrav.md) in the live world, the Black Arm Gang's way: the second of the two
+# characters the quest needs (shield_of_arrav.toml is the Phoenix's). Its save holds what the Phoenix character
+# hands over: the two Phoenix crossbows from the Phoenix weapon store and one Phoenix half certificate. Charlie the
+# Tramp starts it and names Katrine (50); Katrine sets the crossbow mission (60) and takes the crossbows (70: a
+# Black Arm). The gang house's door and stairs lead to the cupboard with the Black Arm half, the curator writes two
+# half certificates, one is joined with the Phoenix half, and King Roald pays the reward (100).
+#
+# Travel between the places is by goto; every quest action is a real one.
+quest = "SHIELD_OF_ARRAV"
+npc = 641
+at = [3207, 3394, 0]
+character = "arravblack"
+inventory = [[0, 995, 10], [1, 767, 1], [2, 767, 1], [3, 11173, 1]]
+
+[[step]]
+stage = 0
+
+# Charlie the Tramp in the alley.
+[[step]]
+press = "talk"
+expect = "Spare some change guv?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who are you?"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Is there anything down this alleyway?"
+expect = "Is there anything down this"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The ruthless and notorious"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Thank you for the warning!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Do you think they would let me join?"
+expect = "Do you think they would let"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You never know. You'll find a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But don't upset her, she's"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I also heard that Reldo the"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+# Katrine in the gang house.
+[[step]]
+goto = [3186, 3386, 0]
+npc = 642
+
+[[step]]
+press = "talk"
+expect = "What is this place?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It's a private business. Can"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I've heard you're the Black Arm Gang."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I've heard you're the Black Arm Gang."
+expect = "I've heard you're the Black"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Who told you that?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'd rather not reveal my sources."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'd rather not reveal my sources."
+expect = "I'd rather not reveal my"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, I can understand that."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I want to become a member of your gang."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I want to become a member of your gang."
+expect = "I want to become a member of"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How unusual."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Normally we recruit for our"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "How can I be sure you can be"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, you can give me a try can't you?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Well, you can give me a try can't you?"
+expect = "Well, you can give me a try"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm not so sure."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Thinking about it... I may"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Our rival gang - the Phoenix"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "We're fresh out of crossbows,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Then I'll be happy to call"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sounds simple enough. Any"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "I have an idea for framing a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "hide in the merchant's house"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "thieves gang in Varrock!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yeah, brilliant. So who are"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I haven't decided yet, but"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "No, no! Just curious."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You'd better just keep your"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ok, no problem."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Ok, no problem."
+expect = "Ok, no problem."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Great! You'll find the"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 60
+
+# The crossbows (the Phoenix character's, in the save) for Katrine.
+[[step]]
+press = "talk"
+expect = "Have you got those crossbows"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, I have."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You give the crossbows to"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Ok. You can join our gang"
+chatbox = 242
+holds = [[995, 10], [11173, 1]]
+
+[[step]]
+stage = 70
+
+[[step]]
+press = "end"
+
+# The gang house's door opens for a Black Arm; the stairs up, the cupboard holds the Black Arm half.
+[[step]]
+scenery = [2399, 3185, 3388, 1]
+reach = [3185, 3388, 0]
+
+[[step]]
+pause = 4
+
+[[step]]
+scenery = [24356, 3188, 3389, 1]
+reach = [3188, 3392, 1]
+
+[[step]]
+scenery = [2400, 3189, 3385, 1]
+adds = 2401
+
+[[step]]
+scenery = [2401, 3189, 3385, 2]
+expect = "You find half of a shield"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The Varrock Museum: Curator Haig Halen takes the half for two half certificates.
+[[step]]
+goto = [3257, 3449, 0]
+npc = 646
+
+[[step]]
+press = "talk"
+expect = "Welcome to Varrock Museum!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Have you any interesting news?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have the Shield of Arrav"
+expect = "I have the Shield of Arrav"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have half the shield of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "The Shield of Arrav!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I'm here to claim it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Let me have a look at it"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The curator peers at the"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This is incredible!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That shield has been missing"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Leave the shield here with me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can I have two certificates"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, certainly. Please hand"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand over the shield half."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The curator writes out two"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course you won't actually"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What? I went through a lot of"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well, if you were to get me"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Okay, I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The two halves joined (CertificatePlugin).
+[[step]]
+combine = [11173, 3, 11174, 1]
+holds = [[995, 10], [11174, 1], [769, 1]]
+
+# King Roald in the palace pays the reward.
+[[step]]
+goto = [3221, 3473, 0]
+npc = 648
+
+[[step]]
+press = "talk"
+expect = "Priest in Peril"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Talk about Shield of Arrav"
+expect = "Greetings, your Majesty."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Your majesty, I have come to"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You show the certificate to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "My goodness! This claim is"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I never thought I would live"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I heard that you found half"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You hand over a certificate."
+chatbox = 242
+
+[[step]]
+reward = ["1 Quests Points", "600 Coins"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

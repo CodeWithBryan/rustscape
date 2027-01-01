@@ -2071,6 +2071,12 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::witchs_house::WhLambda>() {
             return self.0.witchs_house_on(lambda.0, p, n).map_err(lerr);
         }
+        // ShieldofArravBook's (super::shield_of_arrav).
+        if f.value::<super::shield_of_arrav::ArravBookLambda>()
+            .is_some()
+        {
+            return self.0.arrav_book_on(p).map_err(lerr);
+        }
         // SCWallListener's (super::scorpion_catcher).
         if let Some(lambda) = f.value::<super::scorpion_catcher::ScLambda>() {
             return self.0.scorpion_catcher_on(lambda.0, p, n).map_err(lerr);

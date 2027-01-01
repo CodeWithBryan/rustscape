@@ -339,6 +339,14 @@ impl Live {
                     self.mage_arena_ground_option(player, item, &option);
                     None
                 }
+                Deferred::ArravCrossbow {
+                    player,
+                    item,
+                    option,
+                } => {
+                    self.arrav_crossbow_option(player, item, &option);
+                    None
+                }
                 Deferred::RegionMove(node, from, to) => Some(
                     self.region_move(&node, from, to)
                         .map_err(|e| interfaces::Error::Binding(format!("{e:?}"))),

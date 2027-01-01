@@ -189,6 +189,14 @@ pub fn npc_finalize_death(
         result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")))?;
         return npc_death::npc_finalize_death(live, npc, killer);
     }
+    // JohnnyBeardNPC.finalizeDeath: super, then the intelligence report
+    // (super::shield_of_arrav).
+    if live.inner.npcs.rows.get(&n.node()).map(|r| r.id) == Some(super::shield_of_arrav::JONNY) {
+        npc_death::npc_finalize_death(live, npc, killer)?;
+        return live
+            .johnny_beard_death(&n, &k)
+            .map_err(npc_death::Error::Binding);
+    }
     // TreeSpiritNPC.finalizeDeath: super, then stage 21 for a player at
     // stage 20 (super::lost_city).
     if live.is_tree_spirit(&n) {
