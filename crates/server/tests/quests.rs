@@ -43,6 +43,7 @@ use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::demon_slayer::DemonSlayer;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use rs09_server::world::content::varrock::family_crest::FamilyCrest;
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
 use rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav;
@@ -552,6 +553,9 @@ impl Host for World {
     fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
         self.emit(json!(["set_attribute", key, value]))
     }
+    fn api_set_attribute_int(&mut self, _: Player, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["set_attribute", key, value]))
+    }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }
@@ -709,6 +713,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "heroes" {
         return Arc::new(HeroesQuest::default());
+    }
+    if spec["kind"] == "crest" {
+        return Arc::new(FamilyCrest::default());
     }
     if spec["kind"] == "troll" {
         return Arc::new(TrollStronghold::default());
@@ -1006,7 +1013,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 110682);
+    assert_eq!(provenance["caseCount"], 114720);
 }
 
 #[test]

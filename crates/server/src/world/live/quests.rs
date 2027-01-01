@@ -64,6 +64,7 @@ use crate::world::content::taverley::witchs_house::{self, WitchsHouse};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::demon_slayer::{self, DemonSlayer};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use crate::world::content::varrock::family_crest::{self, FamilyCrest};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
 use crate::world::content::varrock::shield_of_arrav::{self, ShieldofArrav};
@@ -78,7 +79,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 41] = [
+pub const PORTED: [(&str, MakeQuest); 42] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -158,6 +159,7 @@ pub const PORTED: [(&str, MakeQuest); 41] = [
     (troll_stronghold::CLASS, || {
         Arc::new(TrollStronghold::default())
     }),
+    (family_crest::CLASS, || Arc::new(FamilyCrest::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -690,6 +692,14 @@ impl quests::Host for QuestHost<'_> {
         self.inner.canonical(&p).player.attributes().set_value(
             key,
             Some(crate::player::attributes::AttributeValue::Bool(value)),
+        );
+        Ok(())
+    }
+    fn api_set_attribute_int(&mut self, player: Player, key: &str, value: i32) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Int(value)),
         );
         Ok(())
     }

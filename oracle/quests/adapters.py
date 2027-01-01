@@ -87,7 +87,7 @@ public class Entity {
     // A Boolean value (HeroesQuest.reset's ShieldofArrav.swapGang) is recorded with its key as given; DramenTreeHook's
     // body (never run here) sets no other.
     public void setAttribute(String key, Object value) {
-        if (!(value instanceof Boolean)) throw new IllegalStateException("Entity.setAttribute is not modelled");
+        if (!(value instanceof Boolean) && !(value instanceof Integer)) throw new IllegalStateException("Entity.setAttribute is not modelled");
         oracle.Support.emit("set_attribute", key, value);
     }
 }
@@ -483,8 +483,11 @@ fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
     oracle.Support.emit("in_equipment", id, amount)
     return oracle.Support.held("equipment", id) >= amount
 }
-// DesertTreasure's companion setSubStage; no quest member calls it.
-fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
+// FamilyCrest's finish: the inventory's add(item) (recorded "inventory_add_item", answered by the case's "room").
+@JvmOverloads
+fun addItem(player: Player, id: Int, amount: Int = 1): Boolean {
+    return player.inventory.add(core.game.node.item.Item(id, amount))
+}
 // LostCity imports it and never calls it.
 // removeItem (SheepShearer's deliverBallsOfWool, the dialogue's; no quest member reaches it): compile-only.
 fun removeItem(player: Player, item: Any): Boolean { throw IllegalStateException("removeItem is not modelled") }

@@ -38,6 +38,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/morytania/quest/hauntedmine/HauntedMine.kt` | `world::content::morytania::haunted_mine` (docs/haunted-mine.md) |
 | `content/region/asgarnia/burthorpe/quest/heroesquest/HeroesQuest.kt` | `world::content::burthorpe::heroes_quest` (docs/heroes-quest.md) |
 | `content/region/asgarnia/burthorpe/quest/trollstronghold/TrollStronghold.kt` | `world::content::burthorpe::troll_stronghold` (docs/troll-stronghold.md; `quests::Host::api_in_bank` for `inBank`) |
+| `content/region/misthalin/varrock/quest/familycrest/FamilyCrest.kt` | `world::content::varrock::family_crest` (docs/family-crest.md; `quests::Host::api_set_attribute_int` for the gauntlets' attribute) |
 | `content/region/misthalin/wiztower/quest/ImpCatcher.java` | `world::content::wiztower::imp_catcher` (docs/imp-catcher.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
@@ -141,7 +142,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Imp Catcher, Demon Slayer, Heroes' Quest, Troll Stronghold). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Imp Catcher, Demon Slayer, Heroes' Quest, Troll Stronghold, Family Crest). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's

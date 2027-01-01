@@ -591,6 +591,9 @@ pub trait Host {
     /// `player.setAttribute(key, value)` of a Boolean (HeroesQuest's reset, through
     /// `ShieldofArrav.swapGang`): GameAttributes' "/save:" prefix marks it saved.
     fn set_attribute_bool(&mut self, player: Player, key: &str, value: bool) -> Result<()>;
+    /// ContentAPI `setAttribute(entity, key, value)` of an Int (FamilyCrest's finish):
+    /// `entity.setAttribute(key, value)`, the "/save:" prefix marking it saved.
+    fn api_set_attribute_int(&mut self, player: Player, key: &str, value: i32) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).

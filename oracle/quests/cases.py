@@ -126,6 +126,10 @@ def troll(when='before'):
     return dict(kind='troll', quest='TROLL_STRONGHOLD', when=when)
 
 
+def crest(when='before'):
+    return dict(kind='crest', quest='FAMILY_CREST', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -1680,10 +1684,40 @@ def troll_cases():
     yield case(Q, [op('has_requirements', quest=TS), op('is_started', quest=TS)], [player(stages=[(T, 1)])]), None
 
 
+def crest_cases():
+    # FamilyCrest (the unchanged class): the journal at stage 0 (each of the four current levels met or not), each
+    # stage's lines from 10 to 20 (crossed past their own stage) and 100; hasRequirements (each level short in turn,
+    # all met); the finish (the cooking gauntlets' model, four reward lines, the gauntlets added or refused with the
+    # error logged, the attribute) and its close; setStage, the config.
+    F = 59
+    FC = 'FAMILY_CREST'
+    Q = [crest(), DORIC]
+    j = lambda stage: op('draw_journal', quest=FC, stage=stage)
+    MET = {12: 40, 13: 40, 14: 40, 6: 59}
+    yield case(Q, [j(0)], [player()]), 0
+    yield case(Q, [j(0)], [player(dynamic=MET)]), 0
+    for skill in MET:
+        short = dict(MET)
+        short[skill] -= 1
+        yield case(Q, [j(0), op('has_requirements', quest=FC)], [player(dynamic=short)]), None
+    yield case(Q, [op('has_requirements', quest=FC)], [player(dynamic=MET)]), 0
+    yield case(Q, [op('has_requirements', quest=FC)], [player(dynamic={12: 99, 13: 99, 14: 99, 6: 99})]), None
+    for stage in [1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 99, 100]:
+        yield case(Q, [j(stage)], [player(stages=[(F, stage)])]), 0 if stage in (10, 15, 20, 100) else None
+    yield case(Q, [op('finish', quest=FC), op('close_reward'), j(100)], [player(stages=[(F, 20)], points=20)]), 0
+    yield case(Q, [op('finish', quest=FC)], [player(stages=[(F, 20)], room=False)]), 0
+    yield case(Q, [op('finish', quest=FC), op('finish', quest=FC)], [player(stages=[(F, 20)])]), None
+    yield case(Q, [op('start', quest=FC), j(10), op('set_stage', quest=FC, stage=17),
+                   op('get_config', quest=FC, stage=1), op('get_config', quest=FC, stage=100),
+                   op('to_string', quest=FC)], [player(dynamic=MET)]), 0
+    yield case([crest(when='scan'), DORIC], [op('get_quest', quest=FC), j(10)]), None
+    yield case(Q, [op('is_started', quest=FC), op('has_requirements', quest=FC)], [player(stages=[(F, 10)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases, troll_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases, troll_cases, crest_cases]:
         yield from group()

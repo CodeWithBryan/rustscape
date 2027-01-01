@@ -13,6 +13,7 @@ pub mod dr_harlow_dialogue;
 pub mod dragon_slayer;
 pub mod ds_data;
 pub mod dschest_dialogue;
+pub mod family_crest;
 pub mod father_lawrence_dialogue;
 pub mod gc;
 pub mod gertrude_dialogue;

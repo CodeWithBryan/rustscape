@@ -37,6 +37,7 @@ import content.region.misthalin.varrock.quest.romeo.RomeoJuliet;
 import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
 import content.region.asgarnia.burthorpe.quest.heroesquest.HeroesQuest;
 import content.region.asgarnia.burthorpe.quest.trollstronghold.TrollStronghold;
+import content.region.misthalin.varrock.quest.familycrest.FamilyCrest;
 import content.region.morytania.quest.naturespirit.NatureSpiritQuest;
 import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstrain;
 import content.region.morytania.quest.hauntedmine.HauntedMine;
@@ -220,6 +221,7 @@ public class Support {
         if ("arrav".equals(kind)) return new ShieldofArrav();
         if ("heroes".equals(kind)) return new HeroesQuest();
         if ("troll".equals(kind)) return new TrollStronghold();
+        if ("crest".equals(kind)) return new FamilyCrest();
         if ("nature".equals(kind)) return new NatureSpiritQuest();
         if ("fenk".equals(kind)) return new CreatureOfFenkenstrain();
         if ("haunted".equals(kind)) return new HauntedMine();

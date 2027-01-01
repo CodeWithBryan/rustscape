@@ -1114,6 +1114,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::burthorpe::troll_stronghold::CLASS) => {
                         Arc::new(rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold::default())
                     }
+                    Some(rs09_server::world::content::varrock::family_crest::CLASS) => {
+                        Arc::new(rs09_server::world::content::varrock::family_crest::FamilyCrest::default())
+                    }
                     Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
                     }
@@ -1390,6 +1393,11 @@ mod quest_kit {
         fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
             let node = self.node();
             dsl::Host::set_value(self.m, &node, key, dsl::Value::Bool(value)).map_err(lift)
+        }
+        /// ContentAPI `setAttribute(entity, key, value)` of an Int: the overlay Player's (recorded "setAttribute").
+        fn api_set_attribute_int(&mut self, _: Player, key: &str, value: i32) -> Result<()> {
+            let node = self.node();
+            dsl::Host::set_value(self.m, &node, key, dsl::Value::Int(value)).map_err(lift)
         }
         /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
         fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
