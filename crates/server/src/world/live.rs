@@ -95,6 +95,7 @@ pub mod magic_plugins;
 pub mod modern_spells;
 pub mod monks_friend;
 pub mod nature_spirit;
+pub mod creature_of_fenkenstrain;
 pub mod nechryael;
 pub mod not_ported;
 pub mod npc_contact;

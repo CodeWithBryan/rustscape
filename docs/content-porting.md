@@ -519,6 +519,10 @@ compiles the unchanged InteractionListener.kt, IntType.kt and ContentInterface.k
     by class name; each such file's corpus is listed in `content::dialogue_files::CORPORA` and replayed by
     `suite::content_listeners::dialogue_files` (HudonDialogueFile, docs/hudon-dialogue-file.md; Tree Gnome Village's
     eleven files, docs/tree-gnome-village-dialogues.md).
+  - `openFileArgs` (class, args, npc): as `openFile` (never a labeller), each argument read as `openArgs` reads one
+    (an integer, a string, true/false, null, an NPC or an item), for a file whose constructor takes an `Int`
+    (RoavarDialogueFile, docs/creature-of-fenkenstrain.md). Natively the same `content::dialogue_files::file`, an
+    integer passed as its decimal text.
   - `iface` (op `open`, `close` or `button`; iface, button, slot, item): an InterfaceListener's registration found
     through the JVM's `InterfaceListeners` (`runOpen`, `runClose`, `run`), as the interface manager and the button
     packet reach it; natively `content::listener::interface_listener(class)` lists a port's `InterfaceListener`

@@ -430,7 +430,15 @@ fn open_file(model: &mut Model, a: &J) -> Result<J> {
     let class = a["class"].as_str().unwrap();
     let args: Vec<Option<String>> = a["args"]
         .as_array()
-        .map(|l| l.iter().map(|v| v.as_str().map(str::to_owned)).collect())
+        .map(|l| {
+            l.iter()
+                .map(|v| match v {
+                    // openFileArgs: an integer argument, as its decimal text (content::dialogue_files::Args).
+                    J::Number(n) => Some(n.to_string()),
+                    _ => v.as_str().map(str::to_owned),
+                })
+                .collect()
+        })
         .unwrap_or_default();
     let (file, is_labeller) = content::dialogue_files::file::<Model>(class, &args)
         .unwrap_or_else(|| panic!("no native file {class}"));
@@ -613,7 +621,7 @@ pub fn evaluate(row: &J) -> J {
     native::evaluate_with(row, &mut |model, action| match action["op"].as_str()? {
         "define" => Some(define(model, action)),
         "interact" => Some(interact(model, action)),
-        "openFile" => Some(open_file(model, action)),
+        "openFile" | "openFileArgs" => Some(open_file(model, action)),
         "use" => Some(use_with(model, action)),
         "equip" => Some(equip(model, action)),
         "dest" => Some(dest(model, action)),

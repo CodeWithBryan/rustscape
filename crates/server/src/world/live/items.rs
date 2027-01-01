@@ -2060,6 +2060,13 @@ impl listeners::Context for Ctx<'_> {
         if let Some(lambda) = f.value::<super::nature_spirit::NsLambda>() {
             return self.0.nature_spirit_on(lambda.0, p, n).map_err(lerr);
         }
+        // CreatureOfFenkenstrainListeners' and GardenerGhostDialogue's (super::creature_of_fenkenstrain).
+        if let Some(lambda) = f.value::<super::creature_of_fenkenstrain::CofLambda>() {
+            return self
+                .0
+                .creature_of_fenkenstrain_on(lambda.0, p, n)
+                .map_err(lerr);
+        }
         // WitchsHousePlugin's and WitchesDiaryBook's (super::witchs_house).
         if let Some(lambda) = f.value::<super::witchs_house::WhLambda>() {
             return self.0.witchs_house_on(lambda.0, p, n).map_err(lerr);
@@ -2521,6 +2528,13 @@ impl listeners::Context for Ctx<'_> {
         // (super::dig_site).
         if let Some(lambda) = f.value::<super::dig_site::DigLambda>() {
             return self.0.dig_site_use(lambda.0, p, used, with).map_err(lerr);
+        }
+        // CreatureOfFenkenstrainListeners' use-with lambdas (super::creature_of_fenkenstrain).
+        if let Some(lambda) = f.value::<super::creature_of_fenkenstrain::CofLambda>() {
+            return self
+                .0
+                .creature_of_fenkenstrain_use(lambda.0, p, used, with)
+                .map_err(lerr);
         }
         // NSListeners' use-with lambdas (super::nature_spirit).
         if let Some(lambda) = f.value::<super::nature_spirit::NsLambda>() {

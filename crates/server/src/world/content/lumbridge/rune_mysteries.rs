@@ -195,6 +195,8 @@ pub enum QuestCall {
     IsStarted,
     /// `getQuest(quest).isCompleted(player)`: 1 or 0.
     IsCompleted,
+    /// `getQuest(quest).hasRequirements(player)` (the class's override): 1 or 0.
+    HasRequirements,
     /// `questRepository.getStage(quest)`: 0 for an unregistered quest.
     RepositoryStage,
     /// `questRepository.isComplete(quest)`: 1 or 0 (an unregistered quest
@@ -318,6 +320,7 @@ pub fn quest_call(
         QuestCall::SetStage(stage) => object.set_stage(h, me, stage).map(|()| Some(0)),
         QuestCall::Start => object.start(h, me).map(|()| Some(0)),
         QuestCall::Finish => object.finish(h, me).map(|()| Some(0)),
+        QuestCall::HasRequirements => object.has_requirements(h, me).map(|b| Some(i32::from(b))),
         QuestCall::RepositoryStage
         | QuestCall::RepositoryIsComplete
         | QuestCall::RepositoryHasStarted

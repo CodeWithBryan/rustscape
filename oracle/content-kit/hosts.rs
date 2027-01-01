@@ -4129,6 +4129,27 @@ impl content::kandarin::tree_gnome_village_dialogues::Host for Model {
     }
 }
 
+/// Creature of Fenkenstrain's file services, as oracle/fenkenstrain-files records them (the player's oid is 0): the
+/// topic's BookInterface stand-in's `pageSetup` ("BookInterface.pageSetup": the player, the component, the title,
+/// the page sets, the pagination), the overlay Container's `containsAtLeastOneItem(id)` (with the kind; the held
+/// amount), and the GardenerGhostNPC cast, which fails for the kit's plain NPCs.
+impl content::morytania::fenkenstrain_files::Host for Model {
+    fn cof_chimney_book(&mut self, _: &NodeHandle) -> Result<()> {
+        use content::morytania::fenkenstrain_files::{CHIMNEY_BOOK_TITLE, FANCY_BOOK_3_49};
+        self.emit(
+            "BookInterface.pageSetup",
+            vec![json!(0), json!(FANCY_BOOK_3_49), json!(CHIMNEY_BOOK_TITLE), json!(1), json!(true)],
+        )
+    }
+    fn cof_equipment_contains(&mut self, _: &NodeHandle, id: i32) -> Result<bool> {
+        self.emit("containsAtLeastOneItem", vec![json!("equipment"), json!(id)])?;
+        Ok(amount_of(self, "equipment", id) > 0)
+    }
+    fn cof_start_following(&mut self, _: &usize, _: &NodeHandle) -> Result<()> {
+        Err(d::Error::Cast)
+    }
+}
+
 /// Nature Spirit's dialogue services, as oracle/nature-spirit-kit records them (the player's oid is 0): the overlay
 /// Player's `lock(ticks)` ("lock") and `lock()` ("lockAll"), the kit's two-location `spawnProjectile`
 /// ("spawnProjectileAt"), and the pulses: SickleBlessPulse reads the player's location when built, then the quest

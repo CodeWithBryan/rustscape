@@ -574,6 +574,14 @@ impl Live {
                 return Ok(());
             }
         }
+        // GardenerGhostNPC's handleTickActions own part while it follows a player
+        // (super::creature_of_fenkenstrain).
+        if reaches_entity_tick && let Some(result) = self.creature_of_fenkenstrain_npc_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // PyramidPlunderNPC.handleTickActions (super::items::plunder_npc)
         // in place of NPC's, as the ferocious spirit's.
         if reaches_entity_tick && let Some(result) = self.plunder_npc_tick(p) {

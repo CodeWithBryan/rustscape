@@ -55,6 +55,8 @@ pub struct ContentWorld {
     pub tree_gnome_village: super::tree_gnome_village::TreeGnomeWorld,
     /// Nature Spirit's pulses (super::nature_spirit).
     pub nature_spirit: super::nature_spirit::NatureSpiritWorld,
+    /// Creature of Fenkenstrain's pulses and ghosts (super::creature_of_fenkenstrain).
+    pub fenkenstrain: super::creature_of_fenkenstrain::FenkenstrainWorld,
     /// Monk's Friend's parties (super::monks_friend).
     pub monks_friend: super::monks_friend::MonksFriendWorld,
     /// Waterfall Quest's rope crossing (super::waterfall_quest).
@@ -129,6 +131,7 @@ impl ContentWorld {
             clock_tower: Default::default(),
             tree_gnome_village: Default::default(),
             nature_spirit: Default::default(),
+            fenkenstrain: Default::default(),
             monks_friend: Default::default(),
             waterfall_quest: Default::default(),
             witchs_house: Default::default(),

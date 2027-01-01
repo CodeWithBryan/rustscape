@@ -9,12 +9,14 @@ use crate::world::dialogue_dsl::{File, labeller};
 /// The corpora of these files (`oracle/<topic>`, `fixtures/<topic>`), replayed by
 /// `suite::content_listeners::dialogue_files` and checked by `cargo xtask <topic>-oracle --check`.
 pub const CORPORA: &[&str] = &[
+    "fenkenstrain-files",
     "hudon-dialogue-file",
     "nature-spirit-files",
     "tree-gnome-village-dialogues",
 ];
 
-/// A file's constructor arguments: each a String or null (no port takes another kind yet).
+/// A file's constructor arguments: each a String or null; an integer (the listener kit's `openFileArgs`) as its
+/// decimal text.
 pub type Args<'a> = &'a [Option<String>];
 
 /// The file of this simple or full class name built from `args`, and whether it is a DialogueLabeller (opened
@@ -28,6 +30,10 @@ pub fn file<H: Host>(class: &str, args: Args<'_>) -> Option<(File<H>, bool)> {
         "content.region.kandarin.quest.waterfall.GolrieDialogueFile" => {
             let start = args.first().cloned().flatten();
             (labeller::file(GolrieDialogueFile { start }), true)
+        }
+        _ if class.starts_with(super::morytania::fenkenstrain_files::PACKAGE) => {
+            // Creature of Fenkenstrain's files (the bookcases' search, the brain's take, the gardener's talk-to).
+            (super::morytania::fenkenstrain_files::file(class, args)?, false)
         }
         _ if class.starts_with(super::morytania::nature_spirit_files::PACKAGE) => {
             // Nature Spirit's files (DrezelMonumentDialogue, the journal's read, the grotto altar's search).
