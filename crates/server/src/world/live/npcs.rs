@@ -566,6 +566,14 @@ impl Live {
                 return Ok(());
             }
         }
+        // FillimanTarlockNPC's and MortMyreGhastNPC's handleTickActions own part
+        // (super::nature_spirit): the kernel's tick below is their super call.
+        if reaches_entity_tick && let Some(result) = self.nature_spirit_npc_tick(p) {
+            result?;
+            if !self.inner.node_active(node) {
+                return Ok(());
+            }
+        }
         // PyramidPlunderNPC.handleTickActions (super::items::plunder_npc)
         // in place of NPC's, as the ferocious spirit's.
         if reaches_entity_tick && let Some(result) = self.plunder_npc_tick(p) {

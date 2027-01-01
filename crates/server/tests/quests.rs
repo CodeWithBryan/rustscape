@@ -30,6 +30,9 @@ use rs09_server::world::content::lumbridge::restless_ghost::RestlessGhost;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
+use rs09_server::world::content::morytania::creature_of_fenkenstrain::CreatureOfFenkenstrain;
+use rs09_server::world::content::morytania::haunted_mine::HauntedMine;
+use rs09_server::world::content::morytania::nature_spirit::NatureSpiritQuest;
 use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
@@ -55,12 +58,13 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 5] = [
+const CORPUS: [&str; 6] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),
     include_str!("../../../fixtures/quests/oracle-4.jsonl"),
     include_str!("../../../fixtures/quests/oracle-5.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-6.jsonl"),
 ];
 
 fn corpus_lines() -> impl Iterator<Item = &'static str> {
@@ -692,6 +696,15 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
     }
+    if spec["kind"] == "nature" {
+        return Arc::new(NatureSpiritQuest::default());
+    }
+    if spec["kind"] == "fenk" {
+        return Arc::new(CreatureOfFenkenstrain::default());
+    }
+    if spec["kind"] == "haunted" {
+        return Arc::new(HauntedMine::default());
+    }
     if spec["kind"] == "goblin" {
         return Arc::new(GoblinDiplomacy::default());
     }
@@ -976,7 +989,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 92561);
+    assert_eq!(provenance["caseCount"], 107302);
 }
 
 #[test]

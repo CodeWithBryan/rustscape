@@ -94,6 +94,7 @@ pub mod magic;
 pub mod magic_plugins;
 pub mod modern_spells;
 pub mod monks_friend;
+pub mod nature_spirit;
 pub mod nechryael;
 pub mod not_ported;
 pub mod npc_contact;

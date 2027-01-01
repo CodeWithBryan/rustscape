@@ -720,7 +720,7 @@ persists, and `::shutdown`/`::update` were refused.
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
   `getConfig` and `updateVarps` are named skips, counted per class (five
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain and HauntedMine), and every
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain (ported, docs/creature-of-fenkenstrain.md) and HauntedMine (its class is ported but not in the live registry: docs/haunted-mine.md)), and every
   other overridden member of a class without a port is refused by name.
 - The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
   which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's
@@ -1176,6 +1176,10 @@ docs/horror-from-the-deep.md;
 Waterfall Quest's mithril seeds' "plant" (`MithrilSeedsListener`: the listener
 answers the refusal and the seeds stay held), `world/live/waterfall_quest.rs`,
 docs/waterfall-quest.md;
+Nature Spirit's grotto bridge "jump" (`MorytaniaListeners`: AgilityHandler's jump
+and fall) and the secateurs on the nature spirit (`NSListeners`: Fairytale I's
+requirement and the magic secateurs): the listeners answer the refusal,
+`world/live/nature_spirit.rs`, docs/nature-spirit.md;
 The Lost Tribe's (docs/lost-tribe.md): Reldo's Varrock diary option
 (`AchievementDiary.canClaimLevelRewards`, `canReplaceReward`, `flagRewarded`,
 `grantReplacement`: diary rewards are not ported, `ported/reldo_dialogue.rs`)

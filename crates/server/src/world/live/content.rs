@@ -53,6 +53,8 @@ pub struct ContentWorld {
     pub clock_tower: super::clock_tower::ClockTowerWorld,
     /// Tree Gnome Village's pulses (super::tree_gnome_village).
     pub tree_gnome_village: super::tree_gnome_village::TreeGnomeWorld,
+    /// Nature Spirit's pulses (super::nature_spirit).
+    pub nature_spirit: super::nature_spirit::NatureSpiritWorld,
     /// Monk's Friend's parties (super::monks_friend).
     pub monks_friend: super::monks_friend::MonksFriendWorld,
     /// Waterfall Quest's rope crossing (super::waterfall_quest).
@@ -126,6 +128,7 @@ impl ContentWorld {
             horror_from_the_deep: Default::default(),
             clock_tower: Default::default(),
             tree_gnome_village: Default::default(),
+            nature_spirit: Default::default(),
             monks_friend: Default::default(),
             waterfall_quest: Default::default(),
             witchs_house: Default::default(),

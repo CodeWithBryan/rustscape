@@ -16,7 +16,8 @@ character = "cookquest"      # optional, at most 12 characters; default: the fil
 inventory = [[0, 1927, 1]]   # optional: [slot, id, amount] stacks in the save
 equipment = [[3, 772, 1]]    # optional: [slot, id, amount] worn stacks in the save
 skills = [[0, 99, 13034431]] # optional: [skill, level, experience] in the save (the static
-                             # and dynamic level; Hitpoints' lifepoints too)
+                             # and dynamic level; Hitpoints' lifepoints and Prayer's
+                             # points too)
 stages = [["COOKS_ASSISTANT", 10]]  # optional: saved [Quests constant, stage]s
 items = 0                    # optional: the inventory's stack count after the steps
 holds = [[33, 1]]            # optional: exactly these [id, amount] stacks after the steps
@@ -66,7 +67,11 @@ use = [2132, 0, 2142, 2893, 9831]  # an item [id, slot] used on a scenery [id, x
 message = "You dip the"      # (the player walks to it): waits for a game message
                              # containing `message`, a dialogue it opens (`expect`
                              # with `chatbox`, as for useon) or the stacks it
-                             # `holds` (up to 20 s): at least one
+                             # `holds` (up to 20 s), the stacks it `has` among any
+                             # others (`has = [[2958, 3]]`: an inventory the world
+                             # changes meanwhile, a ghast rotting food), or a scenery
+                             # id it `adds` in a chunk update (`adds = 3509`, a spell
+                             # that blooms the swamp): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
                              # second, Wear or Wield; 3: its third); waits as use does;
                              # for both, optional `npc`: the NPC type the next steps
@@ -79,7 +84,8 @@ useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`),
 chatbox = 210                # or, with `message` in their place, a game message containing
                              # it, or with `holds`, for exactly those stacks (a use that
-                             # opens no dialogue)
+                             # opens no dialogue), or with `sees = <type>`, for an NPC of
+                             # that type in view (the NPC the use transforms)
 wait = "Alright, thanks"     # a dialogue sent without a press (a cutscene's),
 chatbox = 64                 # waited for up to a minute, in its `chatbox`
 fresh = true                 # (optional) only a text sent since the step began: a
@@ -103,6 +109,12 @@ attack = 655                 # Attack on the nearest NPC of the type (waited for
                              # of any of those types is waited for and attacked (one that
                              # changes form on its own: the mother may have left her spawn
                              # form before the step begins)
+                             # `wake = [item, slot, type]`: an NPC that takes no hit (none of
+                             # the nearest four) or leaves the attack's type before its death
+                             # is no kill: the item is used on the nearest NPC of that type
+                             # until one of the attack's type is in view, which is attacked
+                             # in turn, four rounds at most (a ghast the druid pouch woke
+                             # twice, turned into 1054, whose death is not counted)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message
