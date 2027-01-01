@@ -27015,13 +27015,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     {
                         break;
                     }
-                    assert!(
-                        attempt < tries,
-                        "{what}: {expect:?} not after {tries} tries"
-                    );
                     // The rest of the tick's messages (or `settle` milliseconds:
                     // a draw made after a delay, as Jungle Potion's searches
                     // roll once the animation ends, ten ticks), then the option again.
+                    // The last attempt settles and checks too before giving up.
                     let settle = step.get("settle").map_or(1200, int) as u64;
                     one.pump_pinging(&mut Instant::now(), Duration::from_millis(settle))
                         .await;
@@ -27031,6 +27028,10 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     {
                         break;
                     }
+                    assert!(
+                        attempt < tries,
+                        "{what}: {expect:?} not after {tries} tries"
+                    );
                     said = one.messages.len();
                     one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
                 }

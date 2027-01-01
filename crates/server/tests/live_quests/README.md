@@ -129,7 +129,8 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # option is made again after each game message it answers
                              # until the dialogue comes, at most n times (a random draw,
                              # as a crate's search; `settle = <ms>`, default 1200, the
-                             # wait after each answer before the next try, for a draw
+                             # wait after each answer, the last one too, before the next
+                             # try or the failure, for a draw
                              # made after a delay); with `npc = <type>` the NPC the next
                              # dialogue steps talk to, waited for in view (a ladder's
                              # other plane)
