@@ -91,6 +91,7 @@ UNCHANGED = [
     'content/region/kandarin/quest/scorpioncatcher/ScorpionCatcher.kt',
     'content/region/karamja/quest/junglepotion/JunglePotion.kt',
     'content/region/asgarnia/burthorpe/quest/heroesquest/HeroesQuest.kt',
+    'content/region/asgarnia/burthorpe/quest/trollstronghold/TrollStronghold.kt',
 ]
 API = [
     'fun getQuestPoints(player: Player): Int',

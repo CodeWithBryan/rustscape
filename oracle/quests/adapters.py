@@ -473,6 +473,11 @@ fun addItemOrBank(player: Player, id: Int, amount: Int = 1) {
 fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     oracle.Support.emit("add_item_or_drop", id, amount)
 }
+// TrollStronghold's journal: recorded with the id and the amount, answered from the case's "bank" and "bankSecondary".
+fun inBank(player: Player, id: Int, amount: Int = 1): Boolean {
+    oracle.Support.emit("in_bank", id, amount)
+    return oracle.Support.held("bank", id) + oracle.Support.held("bankSecondary", id) >= amount
+}
 // DesertTreasure's updateVarps: recorded with the id and the amount, answered from the case's "equipment".
 fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
     oracle.Support.emit("in_equipment", id, amount)

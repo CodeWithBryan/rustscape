@@ -1111,6 +1111,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::burthorpe::heroes_quest::CLASS) => {
                         Arc::new(rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest::default())
                     }
+                    Some(rs09_server::world::content::burthorpe::troll_stronghold::CLASS) => {
+                        Arc::new(rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold::default())
+                    }
                     Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
                     }
@@ -1588,6 +1591,11 @@ mod quest_kit {
             let at = dsl::Host::location(self.m, &node).map_err(lift)?;
             let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
             Ok([l.0, l.1, l.2])
+        }
+        /// The kit's ContentAPI `inBank` (recorded "ContentAPI.inBank").
+        fn api_in_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            content::Services::api_in_bank(self.m, &node, id, amount).map_err(lift)
         }
         /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
         fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {

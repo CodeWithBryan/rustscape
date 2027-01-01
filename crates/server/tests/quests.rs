@@ -11,6 +11,7 @@ use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest;
+use rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
@@ -571,6 +572,12 @@ impl Host for World {
         self.queued = Some(script);
         Ok(())
     }
+    fn api_in_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["in_bank", id, amount]))?;
+        let acting = self.acting();
+        let held = |bank: &str| acting[bank].get(id.to_string()).map_or(0, int);
+        Ok(held("bank").wrapping_add(held("bankSecondary")) >= amount)
+    }
     fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["in_equipment", id, amount]))?;
         let held = self.acting()["equipment"]
@@ -702,6 +709,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "heroes" {
         return Arc::new(HeroesQuest::default());
+    }
+    if spec["kind"] == "troll" {
+        return Arc::new(TrollStronghold::default());
     }
     if spec["kind"] == "nature" {
         return Arc::new(NatureSpiritQuest::default());

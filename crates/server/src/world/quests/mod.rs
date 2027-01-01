@@ -624,6 +624,10 @@ pub trait Host {
     ) -> Result<()>;
     /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
     fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `inBank(player, id, amount)` (TrollStronghold's journal):
+    /// `amountInBank(player, id) >= amount`, the first stack of the id in the
+    /// primary bank plus the first in the secondary bank.
+    fn api_in_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// ContentAPI `inEquipment(player, id, amount)` (DesertTreasure's

@@ -31,6 +31,7 @@ use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
 use crate::world::content::burthorpe::heroes_quest::{self, HeroesQuest};
+use crate::world::content::burthorpe::troll_stronghold::{self, TrollStronghold};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
@@ -77,7 +78,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 40] = [
+pub const PORTED: [(&str, MakeQuest); 41] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -154,6 +155,9 @@ pub const PORTED: [(&str, MakeQuest); 40] = [
     }),
     (jungle_potion::CLASS, || Arc::new(JunglePotion::default())),
     (heroes_quest::CLASS, || Arc::new(HeroesQuest::default())),
+    (troll_stronghold::CLASS, || {
+        Arc::new(TrollStronghold::default())
+    }),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -817,6 +821,24 @@ impl quests::Host for QuestHost<'_> {
             .bank()
             .container()
             .contains(id, amount))
+    }
+    fn api_in_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.inBank: getAmountInBank of each bank, the first slot
+        // holding the id (a bank always stacks).
+        let p = self.p(player)?;
+        let player = &self.inner.canonical(&p).player;
+        let first = |bank: crate::inventory::bank::Bank| {
+            let items = bank.container().items();
+            let items = items.read();
+            items
+                .iter()
+                .flatten()
+                .map(|item| item.read())
+                .find(|item| item.id() == id)
+                .map_or(0, |item| item.amount())
+        };
+        let held = first(player.bank_primary()).wrapping_add(first(player.bank_secondary()));
+        Ok(held >= amount)
     }
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         let p = self.p(player)?;

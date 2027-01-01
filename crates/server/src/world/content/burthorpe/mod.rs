@@ -29,4 +29,5 @@ pub mod ocga_dialogue;
 pub mod penda_dialogue;
 pub mod secret_way_location;
 pub mod trobert_dialogue;
+pub mod troll_stronghold;
 pub mod villagers;

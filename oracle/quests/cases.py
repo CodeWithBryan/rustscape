@@ -122,13 +122,19 @@ def heroes(when='before'):
     return dict(kind='heroes', quest='HEROES_QUEST', when=when)
 
 
+def troll(when='before'):
+    return dict(kind='troll', quest='TROLL_STRONGHOLD', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None):
+           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None, bank2=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if bank2:
+        out['bankSecondary'] = {str(k): v for k, v in bank2.items()}
     if scenery is not None:
         out['scenery'] = scenery
     if bank:
@@ -173,7 +179,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'set_attribute']
+                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'set_attribute', 'in_bank']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -1644,10 +1650,40 @@ def heroes_cases():
     yield case(Q, [op('has_requirements', quest=HQ), op('is_started', quest=HQ)], [player(stages=[(H, 1)])]), None
 
 
+def troll_cases():
+    # TrollStronghold (the unchanged class): the journal before it starts (Death Plateau complete or not, the two
+    # levels met or not, the all-met line), by getStage(player) while under way (the climbing boots from stage 5 or in
+    # either bank, the inventory or the equipment, each `||` stopping at the first that holds; each stage's lines from
+    # 1 to 11, 100); the finish (the line at 277:4, the lamp's model, three reward lines, two lamps) and its close;
+    # setStage, the config.
+    T = 128
+    TS = 'TROLL_STRONGHOLD'
+    Q = [troll(), deathplateau(), DORIC]
+    j = lambda stage: op('draw_journal', quest=TS, stage=stage)
+    DP = 44
+    for stages, lv, sweep in [([], None, 0), ([(DP, 100)], {16: 15, 17: 30}, 0), ([(DP, 100)], {16: 14, 17: 30}, None),
+                              ([(DP, 100)], {16: 15, 17: 29}, None), ([(DP, 50)], {16: 99, 17: 99}, None)]:
+        yield case(Q, [j(0)], [player(stages=stages, levels=lv)]), sweep
+    for stage in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99, 100]:
+        yield case(Q, [j(stage)], [player(stages=[(T, stage)])]), 0 if stage in (1, 8, 11) else None
+    for where in [dict(bank={3105: 1}), dict(bank2={3105: 1}), dict(inventory={3105: 1}), dict(equipment={3105: 1}),
+                  dict(bank={3105: 1}, inventory={3105: 1}), dict(bank={3106: 1})]:
+        yield case(Q, [j(2)], [player(stages=[(T, 2)], **where)]), 0 if 'equipment' in where else None
+    yield case(Q, [j(2)], [player(stages=[(T, 0)])]), None
+    yield case(Q, [j(0)], [player(stages=[(T, 6)])]), None
+    yield case(Q, [op('finish', quest=TS), op('close_reward'), j(100)], [player(stages=[(T, 11)], points=20)]), 0
+    yield case(Q, [op('finish', quest=TS), op('finish', quest=TS)], [player(stages=[(T, 11)])]), None
+    yield case(Q, [op('start', quest=TS), j(1), op('set_stage', quest=TS, stage=8),
+                   op('get_config', quest=TS, stage=1), op('get_config', quest=TS, stage=100),
+                   op('to_string', quest=TS)]), 0
+    yield case([troll(when='scan'), deathplateau(), DORIC], [op('get_quest', quest=TS), j(1)]), None
+    yield case(Q, [op('has_requirements', quest=TS), op('is_started', quest=TS)], [player(stages=[(T, 1)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases, troll_cases]:
         yield from group()
