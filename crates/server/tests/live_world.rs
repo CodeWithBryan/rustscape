@@ -25771,7 +25771,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     step,
                     &[
                         "attack", "becomes", "expect", "chatbox", "varbit", "within", "forms",
-                        "wake",
+                        "wake", "from", "zone",
                     ],
                     &what,
                 );
@@ -26932,7 +26932,51 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 assert!(killed, "{what}: no NPC of {forms:?} killed in four rounds");
                 continue;
             }
-            let index = attack_nearest(&mut one, &forms, &what).await;
+            // With `from = [x, y]`, the attack is made from that tile, walked
+            // to before each try, until a hit lands, ten tries at most (a
+            // wandering NPC hit only across scenery that lets projectiles
+            // through: Grip, shot through the back room's window).
+            let index = if let Some(from) = step.get("from").and_then(|v| v.as_array()) {
+                let to: Vec<i32> = from.iter().map(int).collect();
+                // `zone = [x0, y0, x1, y1]`: each try waits (two minutes at
+                // most) for an NPC of the types inside it (the tiles the
+                // scenery's gap sees).
+                let zone: Option<Vec<i32>> = step
+                    .get("zone")
+                    .and_then(|v| v.as_array())
+                    .map(|z| z.iter().map(int).collect());
+                let mut hit = None;
+                for _ in 0..10 {
+                    one.send(actions::worldspace_walk(to[0], to[1], false))
+                        .await;
+                    one.until_pinging(Duration::from_secs(30), &what, |c| {
+                        c.position()[..2] == to[..]
+                    })
+                    .await;
+                    if let Some(z) = &zone {
+                        let (z, kinds) = (z.clone(), forms.clone());
+                        one.until_pinging(Duration::from_secs(120), &what, move |c| {
+                            let Some(base) = c.base else { return false };
+                            c.npcs.actors.values().any(|n| {
+                                let (x, y) = (base[0] + n.tile[0], base[1] + n.tile[1]);
+                                kinds.contains(&n.type_id)
+                                    && (z[0]..=z[2]).contains(&x)
+                                    && (z[1]..=z[3]).contains(&y)
+                            })
+                        })
+                        .await;
+                    }
+                    hit = try_attack_nearest_except(&mut one, &forms, &[], &what).await;
+                    if hit.is_some() {
+                        break;
+                    }
+                    let mut ping = Instant::now();
+                    one.pump_pinging(&mut ping, Duration::from_secs(3)).await;
+                }
+                hit.unwrap_or_else(|| panic!("{what}: no hit from {to:?} in ten tries"))
+            } else {
+                attack_nearest(&mut one, &forms, &what).await
+            };
             one.until_pinging(Duration::from_secs(within), &what, |c| match becomes {
                 Some(next) => c.npcs.actors.get(&index).is_none_or(|n| n.type_id == next),
                 None => !c.npcs.actors.contains_key(&index),

@@ -125,6 +125,12 @@ attack = 655                 # Attack on the nearest NPC of the type (waited for
                              # until one of the attack's type is in view, which is attacked
                              # in turn, four rounds at most (a ghast the druid pouch woke
                              # twice, turned into 1054, whose death is not counted)
+from = [2780, 3198]          # (attack, optional) the tile the attack is made from, walked
+                             # to before each try, ten tries at most, until a hit lands (a
+                             # wandering NPC hit only across scenery that lets projectiles
+                             # through: Heroes' Quest's Grip through the back room's window)
+zone = [2775, 3197, 2779, 3199] # (with `from`) each try waits for an NPC of the type inside
+                             # [x0, y0, x1, y1] (the tiles seen through the gap)
 seek = [3696, 1, 1]          # an item [id, slot, option] tried at each of `spots`
 spots = [[2625, 3608, 0]]    # ([x, y, z], `::tele` to each in turn) until the dialogue
                              # `expect` (with `chatbox`) comes; elsewhere a game message
