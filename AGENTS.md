@@ -112,6 +112,9 @@ that every index row's doc, paths and suites exist.
 - A login in development mode leaves the player's debug messages off: an
   intentional difference (the owner's request of 2027-01-01):
   `world.login_debug_mode`, world/live/boot.rs, docs/configuration.md.
+- The world can multiply every experience gain, 1 by default (the owner's
+  request of 2027-01-01): `world.experience_rate`, player/skills.rs,
+  world/live/boot.rs, docs/configuration.md.
 - Wrapping of dialogue lines too wide for the chatbox is an intentional
   difference, on by default (the owner's decision of 2026-11-30):
   `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs,

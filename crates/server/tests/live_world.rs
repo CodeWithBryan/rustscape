@@ -946,7 +946,8 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
 /// goes out unsplit on the one-line item message 241, as in the original
 /// (the shared world runs with the wrap on, its default: the `woodsman`
 /// scenario). A world of its own, booted from a copy of the template with
-/// the setting added under `[world]`.
+/// the setting added under `[world]`, and with `experience_rate = 10`: a
+/// buried bone is worth 45 experience, kept as it is by the next login.
 #[test]
 fn live_world_dialogue_line_wrap_off_sends_the_original_lines() {
     let Some((cache, data)) = inputs() else {
@@ -972,6 +973,7 @@ fn live_world_dialogue_line_wrap_off_sends_the_original_lines() {
                     format!(
                         "{line}
 wrap_long_dialogue_lines = false
+experience_rate = 10
 "
                     )
                 } else {
@@ -1075,6 +1077,24 @@ wrap_long_dialogue_lines = false
         )
         .await;
         one.writer.close(1000, "logout").await.unwrap();
+        // world.experience_rate: 4.5 for the bones, ten times.
+        let at = [3231, 3244, 0];
+        write_save(&players, "traceone", "ratebones", at, &[(0, 526, 1)]);
+        let mut bury = enter(address, "ratebones").await;
+        bury.send(item_option1(526, 0)).await;
+        bury.until_pinging(Duration::from_secs(20), "45 prayer experience", |c| {
+            c.skills.get(&5).is_some_and(|s| s.1 == 45)
+        })
+        .await;
+        bury.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let mut again = enter(address, "ratebones").await;
+        again
+            .until_pinging(Duration::from_secs(10), "the saved experience", |c| {
+                c.skills.get(&5).is_some_and(|s| s.1 == 45)
+            })
+            .await;
+        again.writer.close(1000, "logout").await.unwrap();
         tokio::time::sleep(Duration::from_secs(2)).await;
         server.shutdown().await.unwrap();
     });

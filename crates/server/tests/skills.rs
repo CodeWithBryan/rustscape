@@ -180,6 +180,9 @@ impl Context for Env {
             .as_object()
             .is_some_and(|config| config.contains_key("permadeath"))
     }
+    fn world_experience_rate(&self) -> f64 {
+        self.config["worldRate"].as_f64().unwrap_or(1.0)
+    }
     fn effect(&mut self, s: &mut Skills, effect: Effect) -> Result<()> {
         match effect {
             Effect::Combat(level) => {
@@ -408,6 +411,27 @@ fn skill_state_effect_order_and_profile_sections_match_original() {
             );
         }
     }
+}
+/// The native-only `world.experience_rate`: gains are multiplied on top of
+/// the player's own multiplier, which is saved as it was, so a later load
+/// does not run into the original's correction of a multiplier of 10.
+#[test]
+fn a_world_experience_rate_multiplies_gains_and_is_never_saved() {
+    let mut env = Env::new(&json!({"worldRate": 10.0}));
+    let mut s = Skills::new(&mut env).unwrap();
+    s.add_experience(5, 4.5, false, &mut env).unwrap();
+    assert_eq!(s.experience[5], 45.0);
+    assert_eq!(s.experience_multiplier, 1.0);
+    s.experience_multiplier = 5.0;
+    s.add_experience(5, 1.0, false, &mut env).unwrap();
+    assert_eq!(s.experience[5], 95.0);
+    s.experience_multiplier = 1.0;
+    let mut root = serde_json::Map::new();
+    s.save_profile(&mut root);
+    let mut again = Skills::new(&mut env).unwrap();
+    again.parse_profile(&Value::Object(root), &mut env).unwrap();
+    assert_eq!(again.experience[5], 95.0);
+    assert_eq!(again.experience_multiplier, 1.0);
 }
 #[test]
 fn cached_experience_curve_and_name_lookup_match_original() {

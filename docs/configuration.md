@@ -82,6 +82,13 @@ ContentAPI.getServerConfig accessor:
   the chat with `[NPC INTERACT]` and similar blocks; here that needs `true`.
   Development mode is otherwise unchanged, and `::debug` still toggles the
   messages for one player.
+- `world.experience_rate` (default `1`, the original's gains): a number above
+  0 and up to 1000 that every experience gain is multiplied by, for every
+  player (the owner's request of 2027-01-01). It is applied on top of the
+  player's own `exp_multiplier` and never saved, so changing it needs only a
+  restart and leaves experience already earned alone. The saved multiplier
+  cannot do this: a profile loaded with 10 or more is cut back to 5 and its
+  experience divided, as in the original.
 
 ## Reproduce checks
 

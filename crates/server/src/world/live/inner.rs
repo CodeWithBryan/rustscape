@@ -231,6 +231,9 @@ pub struct Inner {
     /// in development mode turns the player's debug messages on, as the
     /// original's LoginValidationPlugin does.
     pub login_debug_mode: bool,
+    /// `world.experience_rate` (native-only, default 1): what every
+    /// experience gain of this world is multiplied by.
+    pub experience_rate: f64,
 }
 
 pub fn native<E: std::fmt::Debug>(e: E) -> crate::world::login::Error {
@@ -1338,6 +1341,9 @@ pub struct SkillsContext<'a> {
     pub p: P,
 }
 impl skills::Context for SkillsContext<'_> {
+    fn world_experience_rate(&self) -> f64 {
+        self.inner.experience_rate
+    }
     fn kind(&self) -> EntityKind {
         EntityKind::Player
     }
