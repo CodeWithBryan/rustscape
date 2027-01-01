@@ -14,11 +14,13 @@ use crate::world::{
         burthorpe::files as f,
         java_plugin::{self as j, lines},
         lumbridge::rune_mysteries::{QuestCall, quest_value},
-        morytania::{creature_of_fenkenstrain::CREATURE_OF_FENKENSTRAIN, fenkenstrain_files::CofFile},
+        morytania::{
+            creature_of_fenkenstrain::CREATURE_OF_FENKENSTRAIN, fenkenstrain_files::CofFile,
+        },
     },
     dialogue::{
-        self as d, Arg, FacialExpression as F, File, NodeHandle, Plugin, PluginBody, Result, Target,
-        Topic, TopicData, text,
+        self as d, Arg, FacialExpression as F, File, NodeHandle, Plugin, PluginBody, Result,
+        Target, Topic, TopicData, text,
     },
 };
 
@@ -43,12 +45,14 @@ pub fn prototype<H: content::Host>() -> Plugin<H> {
 
 /// `npc(FacialExpression.HALF_GUILTY, lines...)`.
 fn npc<H: content::Host>(host: &mut H, this: &Plugin<H>, l: &[&str]) -> Result<()> {
-    this.npc_expr(host, Some(F::HalfGuilty), &lines(l)).map(drop)
+    this.npc_expr(host, Some(F::HalfGuilty), &lines(l))
+        .map(drop)
 }
 
 /// `player(FacialExpression.HALF_GUILTY, lines...)`.
 fn player<H: content::Host>(host: &mut H, this: &Plugin<H>, l: &[&str]) -> Result<()> {
-    this.player_expr(host, Some(F::HalfGuilty), &lines(l)).map(drop)
+    this.player_expr(host, Some(F::HalfGuilty), &lines(l))
+        .map(drop)
 }
 
 /// `Topic(HALF_GUILTY, text, to, false)` / `IfTopic(..., show, false)`.
@@ -125,7 +129,12 @@ impl<H: content::Host> PluginBody<H> for RoavarDialogue {
                 this.set_stage(11);
             }
             11 => {
-                j::options(host, this, "Select an Option", &["Yes please.", "Actually, no thanks."])?;
+                j::options(
+                    host,
+                    this,
+                    "Select an Option",
+                    &["Yes please.", "Actually, no thanks."],
+                )?;
                 this.set_stage(12);
             }
             12 => match button {
@@ -168,7 +177,10 @@ impl<H: content::Host> PluginBody<H> for RoavarDialogue {
                     npc(host, this, &l)?;
                     this.set_stage(31);
                 } else {
-                    let l = ["Ah, well I do have one lying around.", "I suppose you could have it."];
+                    let l = [
+                        "Ah, well I do have one lying around.",
+                        "I suppose you could have it.",
+                    ];
                     npc(host, this, &l)?;
                     this.set_stage(42);
                 }
@@ -184,7 +196,11 @@ impl<H: content::Host> PluginBody<H> for RoavarDialogue {
             42 => {
                 let p = p()?;
                 if content::Services::api_free_slots(host, &p)? < 1 {
-                    npc(host, this, &["Oh, nevermind. It seems your backpack is full."])?;
+                    npc(
+                        host,
+                        this,
+                        &["Oh, nevermind. It seems your backpack is full."],
+                    )?;
                 } else {
                     f::send_dialogue(host, &p, "The bartender hands you a silver sickle.")?;
                     content::Services::api_add_item_or_drop(host, &p, SILVER_SICKLE_B, 1)?;

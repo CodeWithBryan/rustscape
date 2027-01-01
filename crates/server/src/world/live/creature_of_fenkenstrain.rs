@@ -91,8 +91,10 @@ const BRAIN_TABLE: [i32; 3] = [3492, 3474, 0];
 /// GardenerGhostNPC's `graveLocation`.
 const GHOST_GRAVE: [i32; 3] = [3608, 3490, 0];
 
+/// A grave: its tile, the name read, and the body part dug up (with its message).
+type Grave = ([i32; 2], &'static str, Option<(i32, &'static str)>);
 /// The Graves enum: each grave's location, its name, and the item it gives (with its text).
-const GRAVES_TABLE: [([i32; 2], &str, Option<(i32, &str)>); 23] = [
+const GRAVES_TABLE: [Grave; 23] = [
     ([3541, 3541], "Anton Hayes", None),
     ([3542, 3486], "Callum Elding", None),
     ([3585, 3497], "Domin O'Raleigh", None),
@@ -135,7 +137,7 @@ const GRAVES_TABLE: [([i32; 2], &str, Option<(i32, &str)>); 23] = [
 ];
 
 /// `Graves.locationMap[node.location]`: the map is keyed by `Location(x, y)` (plane 0).
-fn grave_at(at: [i32; 3]) -> Option<&'static ([i32; 2], &'static str, Option<(i32, &'static str)>)> {
+fn grave_at(at: [i32; 3]) -> Option<&'static Grave> {
     if at[2] != 0 {
         return None;
     }
@@ -251,10 +253,22 @@ impl Live {
                 Lambda::AmuletsCombine,
             )?;
             use_with(scenery, STAR_AMULET, &[MEMORIAL], Lambda::AmuletOnMemorial)?;
-            on(c, &[CAVERN_ENTRANCE], scenery, &["open"], Lambda::CavernOpen)?;
+            on(
+                c,
+                &[CAVERN_ENTRANCE],
+                scenery,
+                &["open"],
+                Lambda::CavernOpen,
+            )?;
             use_with(scenery, CAVERN_KEY, &[CAVERN_ENTRANCE], Lambda::CavernKey)?;
             on(c, &[CHEST], scenery, &["search"], Lambda::Chest)?;
-            on(c, &[files::PICKLED_BRAIN], ground, &["take"], Lambda::BrainTake)?;
+            on(
+                c,
+                &[files::PICKLED_BRAIN],
+                ground,
+                &["take"],
+                Lambda::BrainTake,
+            )?;
             use_with(
                 item,
                 files::PICKLED_BRAIN,
@@ -270,14 +284,26 @@ impl Live {
             for used in [GARDEN_BRUSH, EXTENDED_BRUSHES[0], EXTENDED_BRUSHES[1]] {
                 use_with(item, used, &[GARDEN_CANE], Lambda::BrushExtend)?;
             }
-            on(c, &[FIREPLACE], scenery, &["examine"], Lambda::FireplaceExamine)?;
+            on(
+                c,
+                &[FIREPLACE],
+                scenery,
+                &["examine"],
+                Lambda::FireplaceExamine,
+            )?;
             use_with(
                 scenery,
                 EXTENDED_BRUSHES[2],
                 &[FIREPLACE],
                 Lambda::BrushOnFireplace,
             )?;
-            on(c, &[LIGHTNING_CONDUCTOR], scenery, &["repair"], Lambda::Repair)?;
+            on(
+                c,
+                &[LIGHTNING_CONDUCTOR],
+                scenery,
+                &["repair"],
+                Lambda::Repair,
+            )?;
             on(c, &[TOWER_DOOR], scenery, &["open"], Lambda::TowerOpen)?;
             use_with(scenery, TOWER_KEY, &[TOWER_DOOR], Lambda::TowerKey)?;
             on(c, &[FENKENSTRAIN], npc, &["pickpocket"], Lambda::Pickpocket)?;
@@ -302,7 +328,9 @@ impl Live {
         node: &super::items::Node,
     ) -> R<bool> {
         let super::items::Node::Player(player) = player else {
-            return Err("Creature of Fenkenstrain: a listener of a node that is not a player".into());
+            return Err(
+                "Creature of Fenkenstrain: a listener of a node that is not a player".into(),
+            );
         };
         let p = P(player.clone());
         let result = self.cof_on(lambda, &p, node);
@@ -319,7 +347,9 @@ impl Live {
         with: &super::items::Node,
     ) -> R<bool> {
         let super::items::Node::Player(player) = player else {
-            return Err("Creature of Fenkenstrain: a listener of a node that is not a player".into());
+            return Err(
+                "Creature of Fenkenstrain: a listener of a node that is not a player".into(),
+            );
         };
         let p = P(player.clone());
         let result = self.cof_use(lambda, &p, used, with);
@@ -528,14 +558,20 @@ impl Live {
                         self.cof_run(p, Pulse::Memorial(dest), 3);
                     }
                 } else if lambda == Lambda::MemorialPush {
-                    self.api_send_message(pl, "The coffin is incredibly heavy, and does not budge.")?;
+                    self.api_send_message(
+                        pl,
+                        "The coffin is incredibly heavy, and does not budge.",
+                    )?;
                 } else if at == [3505, 3571, 0] {
                     self.api_send_message(
                         pl,
                         "You find a depression in the memorial stone in the shape of a six-pointed star.",
                     )?;
                 } else {
-                    self.api_send_message(pl, "You find nothing remarkable about the memorial stone.")?;
+                    self.api_send_message(
+                        pl,
+                        "You find nothing remarkable about the memorial stone.",
+                    )?;
                 }
                 Ok(true)
             }
@@ -870,14 +906,14 @@ impl Live {
         if following {
             let at = self.cof_location(ghost.node())?;
             if within(at, GHOST_GRAVE, 5) {
-                self.api_send_chat(Actor::Npc(ghost), "Here is the place where I met me' maker.", -1)?;
-            } else {
-                let direction = derive_direction(at, GHOST_GRAVE);
                 self.api_send_chat(
                     Actor::Npc(ghost),
-                    &format!("Go {direction}, mate"),
+                    "Here is the place where I met me' maker.",
                     -1,
                 )?;
+            } else {
+                let direction = derive_direction(at, GHOST_GRAVE);
+                self.api_send_chat(Actor::Npc(ghost), &format!("Go {direction}, mate"), -1)?;
                 self.cof_ghost_move(ghost, p)?;
             }
         } else {
@@ -900,7 +936,10 @@ impl Live {
         let node = npc.node();
         let target = self.content.fenkenstrain.ghosts.get(&node)?.target;
         let result = self.cof_ghost_tick(npc, target);
-        Some(result.map_err(|e| crate::world::npc::Error::Binding(format!("GardenerGhostNPC: {e:?}"))))
+        Some(
+            result
+                .map_err(|e| crate::world::npc::Error::Binding(format!("GardenerGhostNPC: {e:?}"))),
+        )
     }
 
     fn cof_ghost_tick(&mut self, npc: &P, target: Node) -> Result<()> {
@@ -923,19 +962,41 @@ impl Live {
         let four = seconds_to_ticks(4);
         if within(at, GHOST_GRAVE, 5) && ghost.ticks_left > five {
             ghost.ticks_left = four;
-            self.api_send_chat(Actor::Npc(npc), "Here is the place where I met me' maker.", -1)?;
+            self.api_send_chat(
+                Actor::Npc(npc),
+                "Here is the place where I met me' maker.",
+                -1,
+            )?;
         }
         let spawn = self.cof_spawn(node);
-        let ticks_left = self.content.fenkenstrain.ghosts.get(&node).map_or(0, |g| g.ticks_left);
+        let ticks_left = self
+            .content
+            .fenkenstrain
+            .ghosts
+            .get(&node)
+            .map_or(0, |g| g.ticks_left);
         if spawn.is_some_and(|s| !within(s, there, 160)) && ticks_left > five {
             if let Some(g) = self.content.fenkenstrain.ghosts.get_mut(&node) {
                 g.ticks_left = four;
             }
-            self.api_send_chat(Actor::Npc(npc), "Fare thee well - oi must return to me' garden.", -1)?;
+            self.api_send_chat(
+                Actor::Npc(npc),
+                "Fare thee well - oi must return to me' garden.",
+                -1,
+            )?;
         }
-        let ticks_left = self.content.fenkenstrain.ghosts.get(&node).map_or(0, |g| g.ticks_left);
+        let ticks_left = self
+            .content
+            .fenkenstrain
+            .ghosts
+            .get(&node)
+            .map_or(0, |g| g.ticks_left);
         if ticks_left == five {
-            self.api_send_chat(Actor::Npc(npc), "Fare thee well - oi must return to me' garden.", -1)?;
+            self.api_send_chat(
+                Actor::Npc(npc),
+                "Fare thee well - oi must return to me' garden.",
+                -1,
+            )?;
         }
         if ticks_left == 0 {
             self.cof_ghost_reset(node)?;
@@ -956,7 +1017,8 @@ impl Live {
     fn cof_ghost_reset(&mut self, node: Node) -> Result<()> {
         self.content.fenkenstrain.ghosts.remove(&node);
         self.walk.familiar_follows.retain(|(_, n)| *n != node);
-        self.with_walk(|world| world.clear_pulses(node)).map_err(bind)?;
+        self.with_walk(|world| world.clear_pulses(node))
+            .map_err(bind)?;
         if let Some(spawn) = self.cof_spawn(node) {
             self.set_teleport_location_of(node, spawn)
                 .map_err(Error::Binding)?;

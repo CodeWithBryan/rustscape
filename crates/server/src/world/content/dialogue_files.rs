@@ -33,7 +33,10 @@ pub fn file<H: Host>(class: &str, args: Args<'_>) -> Option<(File<H>, bool)> {
         }
         _ if class.starts_with(super::morytania::fenkenstrain_files::PACKAGE) => {
             // Creature of Fenkenstrain's files (the bookcases' search, the brain's take, the gardener's talk-to).
-            (super::morytania::fenkenstrain_files::file(class, args)?, false)
+            (
+                super::morytania::fenkenstrain_files::file(class, args)?,
+                false,
+            )
         }
         _ if class.starts_with(super::morytania::nature_spirit_files::PACKAGE) => {
             // Nature Spirit's files (DrezelMonumentDialogue, the journal's read, the grotto altar's search).

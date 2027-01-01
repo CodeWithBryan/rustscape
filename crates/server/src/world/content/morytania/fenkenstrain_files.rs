@@ -101,14 +101,24 @@ impl<H: content::Host> FileBody<H> for CofFile {
 }
 
 /// ContentAPI `sendDialogueOptions(player, title, vararg options)`: `dialogueInterpreter.sendOptions(title, options)`.
-fn send_options<H: content::Host>(host: &mut H, this: &File<H>, title: &str, l: &[&str]) -> Result<()> {
+fn send_options<H: content::Host>(
+    host: &mut H,
+    this: &File<H>,
+    title: &str,
+    l: &[&str],
+) -> Result<()> {
     let p = f::player_of(this)?;
     let interpreter = d::Host::interpreter(host, &p)?.ok_or(Error::Null)?;
     interpreter.send_options(host, Some(d::text(title)), &content::java_plugin::lines(l))?;
     Ok(())
 }
 /// ContentAPI `setComponentVisibility(player, iface, child, hide)`.
-fn visibility<H: content::Host>(host: &mut H, p: &NodeHandle, child: i32, hide: bool) -> Result<()> {
+fn visibility<H: content::Host>(
+    host: &mut H,
+    p: &NodeHandle,
+    child: i32,
+    hide: bool,
+) -> Result<()> {
     let dispatch = d::Host::dispatch(host, p)?;
     d::Host::send_interface_config(host, dispatch, 232, child, hide)?;
     Ok(())
@@ -268,7 +278,10 @@ fn roavar<H: content::Host>(host: &mut H, this: &File<H>, n: i32, _: i32) -> Res
     match this.stage(host)? {
         0 => match n {
             1 => {
-                npcl(host, "If you've got the money, I've got a real treat for you.")?;
+                npcl(
+                    host,
+                    "If you've got the money, I've got a real treat for you.",
+                )?;
                 f::goto(host, this, 1)?;
             }
             2 => {
@@ -340,10 +353,7 @@ fn roavar<H: content::Host>(host: &mut H, this: &File<H>, n: i32, _: i32) -> Res
             f::goto(host, this, END_DIALOGUE)?;
         }
         20 => {
-            playerl(
-                host,
-                "I'm afraid I'm not really hungry at the moment.",
-            )?;
+            playerl(host, "I'm afraid I'm not really hungry at the moment.")?;
             f::goto(host, this, END_DIALOGUE)?;
         }
         _ => {}
@@ -376,15 +386,13 @@ fn stage_is<H: content::Host>(host: &mut H, p: &NodeHandle, f: fn(i32) -> bool) 
 /// `GardenerGhostDialogueFile()`: `create(DialogueBuilder(this))`.
 pub fn gardener_file<H: content::Host>() -> Result<File<H>> {
     builder::file("GardenerGhostDialogueFile", |b| {
-        b.on_predicate(|host, player| {
-            Ok(!Host::cof_equipment_contains(host, player, GHOSTSPEAK)?)
-        })
-        .nl("Wooo wooo wooooo.")?
-        .end()?;
+        b.on_predicate(|host, player| Ok(!Host::cof_equipment_contains(host, player, GHOSTSPEAK)?))
+            .nl("Wooo wooo wooooo.")?
+            .end()?;
         let menu = on_stages(b, &GARDENER_STAGES).options()?;
-        let fenky = menu.option("Tell me about Fenkenstrain.")?.pl(
-            "Can you tell me anything about Fenkenstrain?",
-        )?;
+        let fenky = menu
+            .option("Tell me about Fenkenstrain.")?
+            .pl("Can you tell me anything about Fenkenstrain?")?;
         ghostspeak(fenky)?
             .nl("Oi could tell you a few things about old Fenky, yeah.")?
             .pl("Go on.")?
@@ -397,9 +405,10 @@ pub fn gardener_file<H: content::Host>() -> Result<File<H>> {
             .nl("Don't worry yerself. I'm not worried about bein' dead. Worse things could happen, I suppose.")?
             .nl("One thing I do know is, there ain't no lord of the castle anymore, 'cept for old Fenky. Makes ya think a bit, don't it?")?
             .end()?;
-        let key = menu.option_if("Do you know where the key to the shed is?", |host, player| {
-            stage_is(host, player, |s| s == 4)
-        })?;
+        let key = menu.option_if(
+            "Do you know where the key to the shed is?",
+            |host, player| stage_is(host, player, |s| s == 4),
+        )?;
         ghostspeak(key)?
             .nl("Got it right 'ere in my pocket. Here you go.")?
             .iteml(SHED_KEY, "The headless gardener hands you a rusty key.")?
