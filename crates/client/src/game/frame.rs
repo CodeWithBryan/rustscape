@@ -817,6 +817,7 @@ impl Game {
     }
 
     pub(super) fn frame_prepare(&mut self) {
+        let staff_keys = self.staff_keys();
         let workbench = &mut self.workbench;
         let mut ui = &mut self.ui;
         let mut ui_models = &mut self.ui_models;
@@ -899,11 +900,13 @@ impl Game {
             0
         };
         // Nothing in the original client reads the wheel for the camera (its
-        // `mouseWheelZoom` setting is for plugins); the workbench with its
-        // interface hidden steps `Camera.ZOOM` as `API.UpdateCameraZoom` does.
-        if !show_ui && wheel_rotation != 0 {
-            let step = if wheel_rotation >= 0 { 50 } else { -50 };
-            follow.zoom = (follow.zoom + step).clamp(1, 2000);
+        // `mouseWheelZoom` setting is for plugins). Stepping `Camera.ZOOM` as
+        // `API.UpdateCameraZoom` does is an intentional difference, on by
+        // default: rs09_client::ui::wheel_zoom. The staff's Ctrl+Shift wheel
+        // changes plane instead. The workbench with its interface hidden
+        // always zooms.
+        if !show_ui || (self.wheel_zoom && self.wheel_over_world && !staff_keys) {
+            follow.zoom = rs09_client::ui::wheel_zoom::step(follow.zoom, wheel_rotation);
         }
         let mut direction = [0, 0];
         if !live_mode && !show_ui && is_key_down(KeyCode::W) {
@@ -1521,6 +1524,11 @@ impl Game {
             .entries
             .iter()
             .position(|e| e.action == world_pick::ENTRIES);
+        self.wheel_over_world = world_entries.is_some()
+            && !context_menu.menu.open
+            && !ui.as_ref().is_some_and(|ui| {
+                rs09_client::ui::wheel_zoom::taken(ui, &ui_nodes, [mouse.0 as i32, mouse.1 as i32])
+            });
         let mut ui_menu = std::mem::take(&mut hover_menu);
         if world_entries.is_some() || (viewport.is_none() && !ui_hit && !at_title) {
             for step in &world_steps {

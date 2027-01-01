@@ -70,6 +70,11 @@ pub(super) struct Game {
     /// `--no-compass-north` clears it: rs09_client::ui::compass_north, an
     /// intentional difference from RT4, on by default.
     pub(super) compass_north: bool,
+    /// `--no-wheel-zoom` clears it: rs09_client::ui::wheel_zoom, an
+    /// intentional difference from RT4, on by default.
+    pub(super) wheel_zoom: bool,
+    /// Whether the last frame's pointer was where the wheel zooms.
+    pub(super) wheel_over_world: bool,
     pub(super) ui_models: ui_model_render::Renderer,
     pub(super) ground_renderer: ground_render::Renderer,
     pub(super) world_picker: world_pick::Picker,

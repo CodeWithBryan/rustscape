@@ -115,6 +115,9 @@ that every index row's doc, paths and suites exist.
 - The world can multiply every experience gain, 1 by default (the owner's
   request of 2027-01-01): `world.experience_rate`, player/skills.rs,
   world/live/boot.rs, docs/configuration.md.
+- Mouse wheel zooms the camera over the world: an intentional difference, on by
+  default (the owner's decision of 2027-01-01): `--no-wheel-zoom`,
+  ui/wheel_zoom.rs, docs/visual-client.md.
 - Wrapping of dialogue lines too wide for the chatbox is an intentional
   difference, on by default (the owner's decision of 2026-11-30):
   `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs,

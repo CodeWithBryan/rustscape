@@ -40,6 +40,7 @@ mod text_order;
 pub mod varps;
 pub mod viewport;
 pub mod vm;
+pub mod wheel_zoom;
 pub mod widget_legacy;
 pub mod widget_sprite;
 pub mod widget_style;

@@ -4025,6 +4025,9 @@ async fn main() {
     // of 2026-11-30): clicking the compass faces the camera north,
     // rs09_client::ui::compass_north.
     let compass_north = !std::env::args().any(|arg| arg == "--no-compass-north");
+    // Likewise (the owner's decision of 2027-01-01): the wheel zooms the
+    // camera over the world, rs09_client::ui::wheel_zoom.
+    let wheel_zoom = !std::env::args().any(|arg| arg == "--no-wheel-zoom");
     let mut ui_models =
         ui_model_render::Renderer::new(&workbench.textures).expect("UI model shader");
     let ground_renderer = ground_render::Renderer::default();
@@ -4644,6 +4647,8 @@ async fn main() {
         ui,
         ui_renderer,
         compass_north,
+        wheel_zoom,
+        wheel_over_world: false,
         ui_models,
         ground_renderer,
         world_picker,

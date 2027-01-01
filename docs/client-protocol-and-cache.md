@@ -2019,8 +2019,9 @@ Collected from every stream. None blocks the others. An entry marked
 
 1. **Shift-click.** **Decided 2026-11-26: on by default**, as the pinned
    client has it (a 2009scape addition; `::shiftclick` toggles it).
-2. **Wheel zoom in live play.** Leave it to the workbench (the reference core
-   has none), or adopt the plugin's `UpdateCameraZoom` step.
+2. **Wheel zoom in live play.** **Decided 2027-01-01: on by default**, with the
+   plugin's `UpdateCameraZoom` step (the reference core has none);
+   `--no-wheel-zoom` turns it off.
 3. **Offline workbench camera.** Keep the fixed starting view without login
    randomisation or drift, so captures repeat; or give it the camera drift,
    which shifts every offline capture.

@@ -175,6 +175,7 @@ Window and view:
 | `--cpu-static-mesh` | Draw static scenery through the streaming path instead of persistent GPU buffers. |
 | `--full-window-backdrop` | An intentional difference from RT4, off by default (the owner's decision of 2026-11-29). In the resizable frame (746), a modal interface's translucent full-size backdrop is drawn over the whole scene viewport instead of only the centred 512 x 334 modal slot. See "Full-window modal backdrop". |
 | `--no-compass-north` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2026-11-30): clicking the minimap compass faces the camera north ("Face North"). With it off the compass does nothing, as in RT4. See "Compass faces the camera north". |
+| `--no-wheel-zoom` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2027-01-01): the mouse wheel zooms the camera over the world. With it off the wheel only scrolls interfaces, as in RT4. See "Mouse wheel zooms the camera". |
 | `--no-frustum-culling` | Submit every static chunk. |
 
 Offline inputs and diagnostics (none has an original counterpart):
@@ -532,7 +533,7 @@ live session they need `--workbench-keys`, and then F9 first:
 | F5 / F6 / F7 / F8 | Offline only: load the inventory, bank, shop or equipment preview fixture |
 | WASD | Offline only: walk in world coordinates, respecting static collision |
 | Middle mouse drag | Turn and tilt the camera (the original ignores the button) |
-| Mouse wheel | Step `Camera.ZOOM` by 50 (a plugin feature in the reference, not the core client's) |
+| Mouse wheel | Over the world, step `Camera.ZOOM` by 50 per notch, up for closer (a plugin feature in the reference, not the core client's; `--no-wheel-zoom`); over a panel that scrolls, scroll it |
 | 1 / 2 / 3 / 4 / 5 | Offline only: request idle / walking / running / wave / dance using the original action clock |
 | T | Toggle tweening; enabled by default, matching the pinned client |
 | R | Turn roof removal off (every level drawn whole) or back on |
@@ -1170,7 +1171,8 @@ priority; the explicit fallback sensitivity is 100 pixels, three lines or one pa
 per detent. These constants are a platform policy, not original hardware parity:
 [WheelEvent units and physical-device mapping vary by environment](https://www.w3.org/TR/pointerevents4/#interface-wheelevent).
 The bridge suppresses the vendor canvas handler to prevent duplicate raw input.
-Native input retains Miniquad's detents with the original down-positive sign.
+Native input takes the original down-positive sign; Windows' raw wheel delta
+(120 per notch, which Miniquad passes on) is divided into detents.
 Input stays pending through render frames without a logical UI cycle, and each
 logical catch-up consumes it only once. Hidden interfaces receive no wheel input.
 
@@ -2235,6 +2237,23 @@ Only those opened in the modal slot change. The skill guide (499), the
 skill advance guide (741) and the quest journal scroll (275) are opened
 there. The darkness overlays (96 to 98) open in the overlay slot 746:5 and
 do not change.
+
+### Mouse wheel zooms the camera
+
+The wheel moves the follow camera closer (up) or further away (down). This is
+an intentional difference from the original client, on by default (the owner's
+decision of 2027-01-01). `--no-wheel-zoom` turns it off.
+
+Nothing in the pinned client reads the wheel for the camera; only its plugin
+API changes `Camera.ZOOM` (`API.UpdateCameraZoom`, API.java:190). With the
+option on (`rs09_client::ui::wheel_zoom`):
+- each detent moves `Camera.ZOOM` by that method's 50, within its limits of 1
+  and 2000 (a session starts at 600);
+- it zooms only where the world could be clicked, and not while the
+  right-click menu is open or over a component that scrolls itself (an IF3
+  onScroll hook or an IF1 scrollbar);
+- staff holding Ctrl and Shift still change plane with the wheel instead;
+- nothing is sent to the server.
 
 ### Compass faces the camera north
 

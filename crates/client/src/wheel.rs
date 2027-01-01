@@ -61,10 +61,17 @@ impl Wheel {
     }
 }
 thread_local! {static INPUT:RefCell<Wheel>=RefCell::new(Wheel::default());}
+/// What Miniquad reports for one detent: Windows passes WM_MOUSEWHEEL's raw
+/// delta on, in units of WHEEL_DELTA.
+const NATIVE_DETENT: f64 = if cfg!(target_os = "windows") {
+    120.0
+} else {
+    1.0
+};
 pub fn sample_native(up: f32) {
     #[cfg(not(target_arch = "wasm32"))]
     INPUT.with(|input| {
-        let _ = input.borrow_mut().native(f64::from(up));
+        let _ = input.borrow_mut().native(f64::from(up) / NATIVE_DETENT);
     });
     #[cfg(target_arch = "wasm32")]
     let _ = up;
@@ -76,4 +83,22 @@ pub fn poll() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs09_wheel_event(delta_y: f64, mode: i32, legacy_y: f64) -> i32 {
     INPUT.with(|input| i32::from(input.borrow_mut().browser(delta_y, mode, legacy_y).is_ok()))
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_native_notch_is_one_detent() {
+        sample_native(NATIVE_DETENT as f32);
+        assert_eq!(poll(), -1);
+        sample_native(-2.0 * NATIVE_DETENT as f32);
+        assert_eq!(poll(), 2);
+        // A precision wheel's part notches add up.
+        sample_native(NATIVE_DETENT as f32 / 2.0);
+        assert_eq!(poll(), 0);
+        sample_native(NATIVE_DETENT as f32 / 2.0);
+        assert_eq!(poll(), -1);
+    }
 }
