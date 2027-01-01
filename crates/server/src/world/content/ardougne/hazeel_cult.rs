@@ -9,6 +9,9 @@
 use crate::world::quests::{self, Definition, Host as QuestHost, Player, Quest, Result, quest};
 use std::sync::Arc;
 
+/// The journal's line writer: one call per line, `None` for the blank line.
+type Put<'a> = dyn FnMut(&mut dyn QuestHost, Option<(&str, bool)>) -> Result<()> + 'a;
+
 /// The class name.
 pub const CLASS: &str = "content.region.kandarin.ardougne.quest.hazeelcult.HazeelCult";
 /// `Quests.HAZEEL_CULT`.
@@ -82,17 +85,16 @@ impl Quest for HazeelCult {
                 None => Ok(()),
             }
         };
-        let block =
-            |h: &mut dyn QuestHost,
-             put: &mut dyn FnMut(&mut dyn QuestHost, Option<(&str, bool)>) -> Result<()>,
-             texts: &[&str],
-             crossed: bool|
-             -> Result<()> {
-                for text in texts {
-                    put(h, Some((text, crossed)))?;
-                }
-                put(h, None)
-            };
+        let block = |h: &mut dyn QuestHost,
+                     put: &mut Put<'_>,
+                     texts: &[&str],
+                     crossed: bool|
+         -> Result<()> {
+            for text in texts {
+                put(h, Some((text, crossed)))?;
+            }
+            put(h, None)
+        };
         if stage >= 0 {
             block(
                 h,
