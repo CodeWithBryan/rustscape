@@ -101,7 +101,6 @@ stage = 1
 
 [[step]]
 goto = [2895, 3618, 0]
-npc = 1125
 
 [[step]]
 scenery = [3782, 2897, 3618, 1]
@@ -115,14 +114,33 @@ press = "end"
 stage = 3
 
 [[step]]
-scenery = [3782, 2897, 3618, 1]
-reach = [2898, 3618]
-
-[[step]]
 pause = 3
 
 [[step]]
 walk = [2909, 3612]
+
+[[step]]
+goto = [2909, 3612, 0]
+npc = 1125
+
+[[step]]
+press = "talk"
+expect = "What tiny human do in troll arena? Dad"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Eek! No thanks."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Eek! No thanks."
+expect = "Eek! No thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
 
 [[step]]
 press = "talk"
