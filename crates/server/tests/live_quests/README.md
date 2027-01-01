@@ -25,12 +25,20 @@ absent = ["quest:attr"]      # optional: attribute keys the logout's save must n
 attributes = { "q:attr" = 1 }  # optional: saved attributes (a bool, an int or a string),
                              # as an explorer target's: a state no real action can reach,
                              # or a value a real action draws at random
+second = { character = "hqblack", at = [2811, 3166, 0], npc = 789 }
+                             # optional: a second character (a quest two players walk
+                             # together), made as the first is from its own `inventory`,
+                             # `equipment`, `skills`, `stages` and `attributes` (and `npc`,
+                             # default the scenario's); its steps carry `who = 2`, and the
+                             # character not acting waits, its pings kept up; the save
+                             # checks after the steps are the first character's
 configs = [[10, 1178, 5]]    # optional, for a class overriding getConfig: [stage, varp,
                              # value] the `stage` steps and the save check expect; for a
                              # varbit config whose updateVarps sets the varbit by stage:
                              # [stage, varbit, value]
 
-[[step]]                     # each step is exactly one of:
+[[step]]                     # each step is exactly one of (and optional `who = 2`:
+                             # the second character's step):
 journal = ["..."]            # the quest's quest-tab button: each a substring of
                              # a text sent to the journal (275)
 press = "talk"               # a dialogue step as in tests/live_dialogues
@@ -73,13 +81,15 @@ message = "You dip the"      # (the player walks to it): waits for a game messag
                              # id it `adds` in a chunk update (`adds = 3509`, a spell
                              # that blooms the swamp): at least one
 click = [199, 4]             # an item [id, slot]'s first option ([id, slot, 2]: its
-                             # second, Wear or Wield; 3: its third); waits as use does;
+                             # second, Wear or Wield; 3: its third; 4 its fourth; 5 its
+                             # fifth, Drop); waits as use does;
                              # for both, optional `npc`: the NPC type the next steps
                              # use items on or talk to, waited for in view (one the
                              # use brings out)
 combine = [1535, 9, 1536, 6] # an item [id, slot] used on another [id, slot]: waits for
                              # a game message containing `message`, the dialogue it opens
-                             # (`expect`, `chatbox`) or the stacks it `holds`: at least one
+                             # (`expect`, `chatbox`), the stacks it `holds` or the stacks
+                             # it `has` among others: at least one
 useon = [954, 4]             # an item [id, slot] used on the current NPC (`npc`, walked
 expect = "You overpower"     # to): waits for the dialogue it opens (`expect`, `chatbox`),
 chatbox = 210                # or, with `message` in their place, a game message containing
@@ -128,9 +138,13 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # optional `holds`; with `tries = <n>` (and `expect`) the
                              # option is made again after each game message it answers
                              # until the dialogue comes, at most n times (a random draw,
-                             # as a crate's search); with `npc = <type>` the NPC the next
-                             # dialogue steps talk to, waited for in view (a ladder's
-                             # other plane)
+                             # as a crate's search); `has = [[id, n]]`: stacks held among
+                             # others; with `again = <seconds>` (and `has` or `holds`) the
+                             # option made again after each such wait without them (a
+                             # skill's pulse an attacker's retaliation stops; two
+                             # minutes at most); with
+                             # `npc = <type>` the NPC the next dialogue steps talk
+                             # to, waited for in view (a ladder's other plane)
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
                              # the id in the inventory; `[id]` alone takes it where the
                              # client sees it (an NPC's drop where it died); with
@@ -149,6 +163,11 @@ pause = 7                    # lets the world run that many ticks (a task due la
 npcop = 3                    # the current NPC's option (1 to 5; walked to): waits for
                              # each of `message`, a dialogue (`expect` with `chatbox`)
                              # and the stacks it `holds`: at least one
+cast = [24, 667]             # a modern spell (192, the button) cast on the nearest NPC of
+message = "weakens"          # the type, again after each cast's runes and delay: until a
+                             # game message containing `message`, or without it until the
+                             # NPC leaves view (its death); `within` bounds it (seconds,
+                             # default 180)
 ```
 
 Stages advance only as a player advances them (dialogue, items); `set` is

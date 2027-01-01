@@ -25449,10 +25449,10 @@ fn quest_row(constant: &str) -> &'static rs09_server::world::quests::Original {
 
 /// The kinds of a quest scenario step: exactly one of these keys leads it
 /// (press with reward is the Continue that finishes).
-const QUEST_STEP_KINDS: [&str; 23] = [
+const QUEST_STEP_KINDS: [&str; 24] = [
     "journal", "press", "stage", "points", "set", "close", "reward", "xp", "goto", "use", "click",
     "walk", "scenery", "useon", "wait", "attack", "combine", "take", "input", "button", "pause",
-    "seek", "npcop",
+    "seek", "npcop", "cast",
 ];
 
 /// Reads tests/live_quests/<name>.toml, refusing unknown keys (a typo must
@@ -25488,6 +25488,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             "absent",
             "configs",
             "attributes",
+            "second",
             "step",
         ],
         "the scenario",
@@ -25496,14 +25497,51 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
         assert!(spec.contains_key(key), "{}: no `{key}`", path.display());
     }
     quest_row(spec["quest"].as_str().expect("quest is a Quests constant"));
+    // `second`: a second character (a quest two players walk together), its
+    // steps marked `who = 2`.
+    if let Some(second) = spec.get("second") {
+        let second = second
+            .as_table()
+            .unwrap_or_else(|| panic!("{}: `second` is not a table", path.display()));
+        known(
+            second,
+            &[
+                "character",
+                "at",
+                "npc",
+                "inventory",
+                "equipment",
+                "skills",
+                "stages",
+                "attributes",
+            ],
+            "the second character",
+        );
+        for key in ["character", "at"] {
+            assert!(
+                second.contains_key(key),
+                "{}: `second` has no `{key}`",
+                path.display()
+            );
+        }
+    }
     let steps = spec["step"]
         .as_array()
         .unwrap_or_else(|| panic!("{}: no [[step]] tables", path.display()));
     let mut staged = false;
     for (i, step) in steps.iter().enumerate() {
-        let step = step
+        let mut step = step
             .as_table()
-            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()));
+            .unwrap_or_else(|| panic!("{}: step {i} is not a table", path.display()))
+            .clone();
+        if let Some(who) = step.remove("who") {
+            assert!(
+                matches!(who.as_integer(), Some(1 | 2)) && spec.contains_key("second"),
+                "{}: step {i}: `who` is 1 or 2, and 2 needs a `second` character",
+                path.display()
+            );
+        }
+        let step = &step;
         let kinds: Vec<&str> = QUEST_STEP_KINDS
             .iter()
             .copied()
@@ -25598,7 +25636,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     step,
                     &[
                         "scenery", "message", "reach", "sees", "adds", "holds", "expect",
-                        "chatbox", "tries", "npc",
+                        "chatbox", "tries", "npc", "has", "again",
                     ],
                     &what,
                 );
@@ -25615,10 +25653,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    ["message", "reach", "sees", "adds", "holds", "expect"]
+                    ["message", "reach", "sees", "adds", "holds", "expect", "has"]
                         .iter()
                         .any(|k| step.contains_key(*k)),
-                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds`, `holds` or an `expect`",
+                    "{}: {what}: a `scenery` step waits for a `message`, a `reach`, a `sees`, an `adds`, `holds`, `has` or an `expect`",
+                    path.display()
+                );
+                assert!(
+                    !step.contains_key("again")
+                        || ((step.contains_key("has") || step.contains_key("holds"))
+                            && step
+                                .get("again")
+                                .and_then(|v| v.as_integer())
+                                .is_some_and(|n| n > 0)),
+                    "{}: {what}: `again` (seconds) goes with a `has` or `holds`",
                     path.display()
                 );
                 assert!(
@@ -25766,7 +25814,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
             ["combine"] => {
                 known(
                     step,
-                    &["combine", "expect", "chatbox", "message", "holds"],
+                    &["combine", "expect", "chatbox", "message", "holds", "has"],
                     &what,
                 );
                 let v = step["combine"].as_array();
@@ -25782,10 +25830,20 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     path.display()
                 );
                 assert!(
-                    ["message", "expect", "holds"]
+                    ["message", "expect", "holds", "has"]
                         .iter()
                         .any(|k| step.contains_key(*k)),
-                    "{}: {what}: a `combine` step waits for a `message`, a dialogue (`expect`) or the stacks it `holds`",
+                    "{}: {what}: a `combine` step waits for a `message`, a dialogue (`expect`), the stacks it `holds` or `has`",
+                    path.display()
+                );
+            }
+            ["cast"] => {
+                known(step, &["cast", "message", "within"], &what);
+                assert!(
+                    step["cast"]
+                        .as_array()
+                        .is_some_and(|a| a.len() == 2 && a.iter().all(|v| v.is_integer())),
+                    "{}: {what}: cast is [the modern spell's button, an NPC type]",
                     path.display()
                 );
             }
@@ -25926,23 +25984,10 @@ fn quest_scenario_files_are_well_formed() {
 /// dialogue sent without a press). Then `items`/`holds` as in a dialogue scenario, the logout's
 /// save (the last `stage` and `points` kept) and a returning login with the
 /// same points and tab config.
-async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
-    const JOURNAL: i32 = 275;
-    const REWARD: i32 = 277;
-    const POINTS_VARP: i32 = 101;
-    let (_, spec) = quest_spec(name);
+/// A quest scenario character's save edit (its `attributes`, `skills`,
+/// `equipment` and `stages`): the scenario's own or its `second`'s.
+fn quest_character_edit(name: &str, spec: &toml::Table) -> impl FnOnce(&mut Value) + use<> {
     let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
-    let row = quest_row(spec["quest"].as_str().unwrap());
-    let character = spec
-        .get("character")
-        .and_then(|v| v.as_str())
-        .unwrap_or(name)
-        .to_owned();
-    assert!(
-        character.len() <= 12,
-        "{name}: the character name {character:?} is longer than 12"
-    );
-    let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
     let stacks = |key: &str| -> Vec<Vec<i32>> {
         spec.get(key)
             .and_then(|v| v.as_array())
@@ -25953,10 +25998,6 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     .collect()
             })
     };
-    let inventory: Vec<(i32, i32, i32)> = stacks("inventory")
-        .iter()
-        .map(|i| (i[0], i[1], i[2]))
-        .collect();
     let stages: Vec<(i32, i32)> =
         spec.get("stages")
             .and_then(|v| v.as_array())
@@ -26040,6 +26081,73 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             );
         }
     };
+    edit
+}
+
+/// A client left waiting while the other character of a two-character
+/// quest scenario acts: a task reads its frames and pings every five
+/// seconds, so the server's 20-second ping timeout does not log it out.
+struct ParkedClient {
+    stop: tokio::sync::oneshot::Sender<()>,
+    task: tokio::task::JoinHandle<Client>,
+}
+impl ParkedClient {
+    fn park(mut client: Client) -> Self {
+        let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
+        let task = tokio::spawn(async move {
+            let mut ping = Instant::now();
+            while matches!(
+                stopped.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+            ) {
+                client
+                    .pump_pinging(&mut ping, Duration::from_millis(200))
+                    .await;
+            }
+            client
+        });
+        Self { stop, task }
+    }
+    async fn resume(self) -> Client {
+        let _ = self.stop.send(());
+        self.task.await.unwrap()
+    }
+}
+
+async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, name: &str) {
+    const JOURNAL: i32 = 275;
+    const REWARD: i32 = 277;
+    const POINTS_VARP: i32 = 101;
+    let (_, spec) = quest_spec(name);
+    let int = |v: &toml::Value| v.as_integer().unwrap() as i32;
+    let row = quest_row(spec["quest"].as_str().unwrap());
+    let character = spec
+        .get("character")
+        .and_then(|v| v.as_str())
+        .unwrap_or(name)
+        .to_owned();
+    assert!(
+        character.len() <= 12,
+        "{name}: the character name {character:?} is longer than 12"
+    );
+    let at: Vec<i32> = spec["at"].as_array().unwrap().iter().map(int).collect();
+    let stacks = |key: &str| -> Vec<Vec<i32>> {
+        spec.get(key)
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| i.as_array().unwrap().iter().map(int).collect())
+                    .collect()
+            })
+    };
+    let inventory: Vec<(i32, i32, i32)> = stacks("inventory")
+        .iter()
+        .map(|i| (i[0], i[1], i[2]))
+        .collect();
+    let edit = quest_character_edit(name, &spec);
+    // The second character (`second`): logged in while the first waits
+    // parked (its pings kept up), then parked itself until a `who = 2` step.
     let (mut one, mut npc) = near_npc(
         address,
         saves,
@@ -26050,6 +26158,41 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
         int(&spec["npc"]),
     )
     .await;
+    let mut other: Option<(ParkedClient, i32)> = None;
+    if let Some(second) = spec.get("second").and_then(|v| v.as_table()) {
+        let name2 = second["character"].as_str().unwrap().to_owned();
+        assert!(
+            name2.len() <= 12 && name2 != character,
+            "{name}: the second character {name2:?}: at most 12 characters, not the first's name"
+        );
+        let at2: Vec<i32> = second["at"].as_array().unwrap().iter().map(int).collect();
+        let inventory2: Vec<(i32, i32, i32)> = second
+            .get("inventory")
+            .and_then(|v| v.as_array())
+            .map_or(Vec::new(), |items| {
+                items
+                    .iter()
+                    .map(|i| {
+                        let i: Vec<i32> = i.as_array().unwrap().iter().map(int).collect();
+                        (i[0], i[1], i[2])
+                    })
+                    .collect()
+            });
+        let parked = ParkedClient::park(one);
+        let (two, npc2) = near_npc(
+            address,
+            saves,
+            &name2,
+            [at2[0], at2[1], at2[2]],
+            &inventory2,
+            quest_character_edit(name, second),
+            int(second.get("npc").unwrap_or(&spec["npc"])),
+        )
+        .await;
+        one = parked.resume().await;
+        other = Some((ParkedClient::park(two), npc2));
+    }
+    let mut current = 1;
     let last_varp = |c: &Client, id: i32| {
         varps(c)
             .iter()
@@ -26093,6 +26236,16 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
     let steps = spec["step"].as_array().unwrap();
     for (i, step) in steps.iter().enumerate() {
         let step = step.as_table().unwrap();
+        // `who = 2`: the second character acts; the other one waits parked.
+        let who = step.get("who").map_or(1, int);
+        if who != current {
+            let (parked, npc2) = other.take().unwrap();
+            let back = parked.resume().await;
+            let left = std::mem::replace(&mut one, back);
+            let left_npc = std::mem::replace(&mut npc, npc2);
+            other = Some((ParkedClient::park(left), left_npc));
+            current = who;
+        }
         let what = format!("{name} step {i}");
         if let Some(lines) = step.get("journal").and_then(|v| v.as_array()) {
             let from = one.texts.len();
@@ -26293,14 +26446,18 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let shown = config(stage);
             one.until_pinging(Duration::from_secs(20), &what, |c| config_shown(c, shown))
                 .await;
-            final_stage = Some(stage);
+            if current == 1 {
+                final_stage = Some(stage);
+            }
         } else if let Some(points) = step.get("points") {
             let points = int(points);
             one.until(Duration::from_secs(5), &what, |c| {
                 last_varp(c, POINTS_VARP) == Some(points)
             })
             .await;
-            final_points = points;
+            if current == 1 {
+                final_points = points;
+            }
         } else if let Some(stage) = step.get("set") {
             let stage = int(stage);
             let said = one.messages.len();
@@ -26354,7 +26511,9 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     1 => item_option1(a[0], a[1]),
                     2 => item_option2(a[0], a[1]),
                     3 => item_option3(a[0], a[1]),
-                    other => panic!("{what}: click's option {other} (1 to 3)"),
+                    4 => item_option4(a[0], a[1]),
+                    5 => item_option5(a[0], a[1]),
+                    other => panic!("{what}: click's option {other} (1 to 5)"),
                 };
                 one.send(frame).await;
             }
@@ -26561,6 +26720,24 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let from = one.texts.len();
             let said = one.messages.len();
             one.send(use_item_on_item(a[0], a[1], a[2], a[3])).await;
+            // `has`: stacks held among others (runes a fight spent).
+            if let Some(has) = step.get("has").and_then(|v| v.as_array()) {
+                let wanted: Vec<(i32, i32)> = has
+                    .iter()
+                    .map(|h| {
+                        let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                        (h[0], h[1])
+                    })
+                    .collect();
+                one.until_pinging(Duration::from_secs(20), &what, |c| {
+                    let held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    wanted.iter().all(|w| held.contains(w))
+                })
+                .await;
+            }
             if let Some(message) = step.get("message").and_then(|v| v.as_str()) {
                 one.until_pinging(Duration::from_secs(20), &what, |c| {
                     c.messages[said..].iter().any(|(_, m)| m.contains(message))
@@ -26806,6 +26983,61 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                 }
             }
             assert!(found, "{what}: {expect:?} at none of the spots");
+        } else if let Some(cast) = step.get("cast").and_then(|v| v.as_array()) {
+            // A modern spell (192, `button`) cast on the nearest NPC of the
+            // type, again after each cast's runes and delay: until a game
+            // message containing `message` comes, or without one until the
+            // NPC leaves view (its death), within `within` seconds (180).
+            let (button, id) = (int(&cast[0]), int(&cast[1]));
+            let within = step.get("within").map_or(180, |v| int(v) as u64);
+            let message = step
+                .get("message")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned);
+            one.until_pinging(Duration::from_secs(30), &what, move |c| {
+                c.npcs.actors.values().any(|n| n.type_id == id)
+            })
+            .await;
+            let index = nearest_npcs(&one, &[id])[0].0;
+            let from = one.messages.len();
+            let done = |c: &Client| match &message {
+                Some(m) => c.messages[from..]
+                    .iter()
+                    .any(|(_, t)| t.contains(m.as_str())),
+                None => !c.npcs.actors.contains_key(&index),
+            };
+            let end = Instant::now() + Duration::from_secs(within);
+            let mut ping = Instant::now();
+            while !done(&one) {
+                assert!(
+                    Instant::now() < end,
+                    "{}: {what}: timed out casting (messages {:?})",
+                    one.name,
+                    one.messages.iter().rev().take(8).collect::<Vec<_>>()
+                );
+                let runes: Vec<i32> = [556, 555, 557, 554, 560]
+                    .iter()
+                    .map(|r| inventory_amount(&one, *r))
+                    .collect();
+                one.send(spell_on_npc(192, button, index)).await;
+                let cast = Instant::now() + Duration::from_secs(6);
+                while Instant::now() < cast
+                    && !done(&one)
+                    && [556, 555, 557, 554, 560]
+                        .iter()
+                        .map(|r| inventory_amount(&one, *r))
+                        .collect::<Vec<_>>()
+                        == runes
+                {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+                let wait = Instant::now() + Duration::from_millis(3000);
+                while Instant::now() < wait && !done(&one) {
+                    one.pump_pinging(&mut ping, Duration::from_millis(200))
+                        .await;
+                }
+            }
         } else if let Some(option) = step.get("npcop").map(int) {
             // An option of the current NPC (NPC_ACTION_1..5, walked to as
             // the original walks, resent where the NPC now stands), waiting
@@ -26987,6 +27219,60 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             let texts = one.texts.len();
             let locs = one.loc_changes.len();
             one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+            // `has`: stacks the inventory holds among others; with `again`,
+            // the option is made again after each `again` seconds without
+            // them (or without exactly the stacks it `holds`: a skill's pulse
+            // an attacker's retaliation stops), for two minutes at most.
+            let stacks_of = |key: &str| -> Option<Vec<(i32, i32)>> {
+                step.get(key).and_then(|v| v.as_array()).map(|a| {
+                    let mut v: Vec<(i32, i32)> = a
+                        .iter()
+                        .map(|h| {
+                            let h: Vec<i32> = h.as_array().unwrap().iter().map(int).collect();
+                            (h[0], h[1])
+                        })
+                        .collect();
+                    v.sort_unstable();
+                    v
+                })
+            };
+            let (wanted, exact) = (stacks_of("has"), stacks_of("holds"));
+            let again = step.get("again").map(|v| int(v) as u64);
+            if wanted.is_some() || again.is_some() {
+                let got = |c: &Client| {
+                    let mut held: Vec<(i32, i32)> = c
+                        .containers
+                        .get(&93)
+                        .map_or(Vec::new(), |c| c.values().copied().collect());
+                    held.sort_unstable();
+                    wanted
+                        .as_ref()
+                        .is_none_or(|w| w.iter().all(|w| held.contains(w)))
+                        && (again.is_none() || exact.as_ref().is_none_or(|e| *e == held))
+                };
+                let end = Instant::now() + Duration::from_secs(120);
+                let mut ping = Instant::now();
+                while !got(&one) {
+                    let Some(every) = again else {
+                        one.until_pinging(Duration::from_secs(30), &what, got).await;
+                        break;
+                    };
+                    assert!(
+                        Instant::now() < end,
+                        "{}: {what}: {wanted:?} / {exact:?} not held (messages {:?})",
+                        one.name,
+                        one.messages.iter().rev().take(8).collect::<Vec<_>>()
+                    );
+                    let next = Instant::now() + Duration::from_secs(every);
+                    while Instant::now() < next && !got(&one) {
+                        one.pump_pinging(&mut ping, Duration::from_millis(200))
+                            .await;
+                    }
+                    if !got(&one) {
+                        one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
+                    }
+                }
+            }
             if let Some(tries) = step.get("tries").map(int) {
                 // An option whose answer is drawn at random (a crate's
                 // search): made again, after each game message it answers,
@@ -27117,6 +27403,16 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
             "{name}: the inventory's stacks"
         );
     }
+    // The first character again; the second one logs out.
+    if let Some((parked, npc2)) = other.take() {
+        let mut back = parked.resume().await;
+        if current == 2 {
+            std::mem::swap(&mut one, &mut back);
+            npc = npc2;
+        }
+        back.writer.close(1000, "logout").await.unwrap();
+    }
+    let _ = npc;
     if spec.contains_key("holds") {
         let mut expected: Vec<(i32, i32)> = stacks("holds").iter().map(|h| (h[0], h[1])).collect();
         let mut held: Vec<(i32, i32)> = one
