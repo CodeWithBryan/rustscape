@@ -102,7 +102,9 @@ that every index row's doc, paths and suites exist.
 ## The owner's intentional differences
 
 - Shift-click (`Cheat.shiftClick`, a 2009scape addition) is ported and starts
-  on, as in the pinned client (the owner's decision of 2026-11-26).
+  on, as in the pinned client (the owner's decision of 2026-11-26). Over an
+  inventory item it runs Drop or Destroy instead, an intentional difference
+  (the owner's request of 2027-01-01): context_menu.rs, docs/visual-client.md.
 - Full-window modal backdrop is an opt-in difference, default off (the
   owner's decision of 2026-11-29): `--full-window-backdrop`,
   ui/modal_backdrop.rs, docs/visual-client.md.
@@ -118,6 +120,12 @@ that every index row's doc, paths and suites exist.
 - Mouse wheel zooms the camera over the world: an intentional difference, on by
   default (the owner's decision of 2027-01-01): `--no-wheel-zoom`,
   ui/wheel_zoom.rs, docs/visual-client.md.
+- Dragging with the middle mouse button turns the camera: an intentional
+  difference, on by default (the owner's request of 2027-01-01):
+  `--no-middle-drag`, ui/middle_drag.rs, docs/visual-client.md.
+- Light meshes are drawn level by level, so a light does not shine through a
+  flat roof above it: an intentional difference (the owner's request of
+  2027-01-01): game/redraw.rs, scene_lights.rs, docs/visual-client.md.
 - Wrapping of dialogue lines too wide for the chatbox is an intentional
   difference, on by default (the owner's decision of 2026-11-30):
   `world.wrap_long_dialogue_lines`, world/dialogue/wrap.rs,
