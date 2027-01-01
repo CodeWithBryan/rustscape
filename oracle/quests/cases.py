@@ -118,6 +118,10 @@ def tree(when='before'):
     return dict(kind='tree', quest='TREE_GNOME_VILLAGE', when=when)
 
 
+def heroes(when='before'):
+    return dict(kind='heroes', quest='HEROES_QUEST', when=when)
+
+
 def rune(when='before'):
     return dict(kind='rune', quest='RUNE_MYSTERIES', when=when)
 
@@ -169,7 +173,7 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle']
+                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'set_attribute']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -1591,10 +1595,59 @@ def jungle_cases():
                [player(stages=[(J, 3)])]), None
 
 
+def heroes_cases():
+    # HeroesQuest (the unchanged class; ShieldofArrav is registered for its gang functions, the other required
+    # quests base-only): the journal before it starts (the four quests and 55 points met or not, the four levels),
+    # by getStage(player) while under way (the feather, the eel and the armband held or not; each gang's lines at
+    # stages 1 to 6, both gangs, neither; all three items) and at 100; the finish (the line at 277:4, the battleaxe's
+    # model, four reward lines, the twelve skills' experience) and its close; reset at stage 0 (five attributes removed
+    # and swapGang for a Phoenix, a Black Arm and neither) and above 0; setStage, the config.
+    H = 75
+    HQ = 'HEROES_QUEST'
+    LC = quest('LOST_CITY', 83, 82, 3, [147, 0, 1, 6])
+    MC = quest('MERLINS_CRYSTAL', 87, 86, 6, [14, 0, 1, 7])
+    DS = quest('DRAGON_SLAYER', 18, 17, 2, [176, 0, 1, 10])
+    Q = [heroes(), arrav(), LC, MC, DS, DORIC]
+    j = lambda stage: op('draw_journal', quest=HQ, stage=stage)
+    done = [(29, 100), (83, 100), (87, 100), (18, 100)]
+    levels = {15: 25, 14: 50, 10: 53, 7: 53}
+    PG, BG = 'phoenix-gang', 'black-arm-gang'
+    for stages, points, lv, sweep in [([], 0, None, 0), (done, 55, None, 0), (done, 54, levels, 0), (done[:2], 60, levels, None),
+                                      (done[1:], 55, {15: 24, 14: 50, 10: 52, 7: 99}, None)]:
+        yield case(Q, [j(0)], [player(stages=stages, points=points, levels=lv)]), sweep
+    items = {1583: 1, 2149: 1, 1579: 1}
+    for stage in [1, 2, 3, 4, 5, 6, 7, 99]:
+        for attrs in [{PG: True}, {BG: True}]:
+            yield case(Q, [j(stage)], [player(stages=[(H, stage)], attributes=attrs)]), 0 if stage in (4, 6) else None
+    for attrs in [{}, {PG: True, BG: True}, {PG: False, BG: False}]:
+        yield case(Q, [j(3)], [player(stages=[(H, 3)], attributes=attrs)]), None
+    for inv in [{1583: 1}, {2149: 1}, {1579: 1}, items, {1583: 1, 2149: 1}]:
+        for attrs in [{PG: True}, {BG: True}]:
+            yield case(Q, [j(6)], [player(stages=[(H, 6)], attributes=attrs, inventory=inv)]), 0 if inv == items else None
+    yield case(Q, [j(2)], [player(stages=[(H, 0)])]), None
+    yield case(Q, [j(0)], [player(stages=[(H, 4)], attributes={PG: True})]), None
+    yield case(Q, [j(100)], [player(stages=[(H, 100)])]), 0
+    yield case(Q, [op('finish', quest=HQ), op('close_reward'), j(100)], [player(stages=[(H, 6)], points=55)]), 0
+    yield case(Q, [op('finish', quest=HQ), op('finish', quest=HQ)], [player(stages=[(H, 6)])]), None
+    every = {k: True for k in ['quest:heroesquest-gruborletsyouin', 'quest:heroesquest-griptookpapers',
+                               'quest:heroesquest-gripsaidduties', 'quest:heroesquest-hasopenedbackdoor',
+                               'quest:heroesquest-hasopenedchestdoor']}
+    for attrs in [{PG: True}, {BG: True}, {}, {PG: False, BG: True}]:
+        a = dict(every)
+        a.update(attrs)
+        yield case(Q, [op('reset', quest=HQ)], [player(stages=[(H, 0)], attributes=a)]), 0 if attrs == {PG: True} else None
+    yield case(Q, [op('reset', quest=HQ)], [player(stages=[(H, 4)], attributes=every)]), None
+    yield case(Q, [op('start', quest=HQ), j(1), op('set_stage', quest=HQ, stage=6),
+                   op('get_config', quest=HQ, stage=1), op('get_config', quest=HQ, stage=100),
+                   op('to_string', quest=HQ)]), 0
+    yield case([heroes(when='scan'), arrav(), LC, MC, DS, DORIC], [op('get_quest', quest=HQ), j(1)]), None
+    yield case(Q, [op('has_requirements', quest=HQ), op('is_started', quest=HQ)], [player(stages=[(H, 1)])]), None
+
+
 def cases():
     for group in [base_cases, repository_cases, requirement_cases, api_cases, tab_cases, command_cases, scan_cases, cooks_cases,
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases]:
         yield from group()

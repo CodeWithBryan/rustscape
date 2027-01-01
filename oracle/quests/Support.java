@@ -35,6 +35,7 @@ import content.region.asgarnia.falador.quest.blackknightsfortress.BlackKnightsFo
 import content.region.asgarnia.falador.quest.TheKnightsSword;
 import content.region.misthalin.varrock.quest.romeo.RomeoJuliet;
 import content.region.misthalin.varrock.quest.shieldofarrav.ShieldofArrav;
+import content.region.asgarnia.burthorpe.quest.heroesquest.HeroesQuest;
 import content.region.morytania.quest.naturespirit.NatureSpiritQuest;
 import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstrain;
 import content.region.morytania.quest.hauntedmine.HauntedMine;
@@ -216,6 +217,7 @@ public class Support {
         if ("sword".equals(kind)) return new TheKnightsSword();
         if ("romeo".equals(kind)) return new RomeoJuliet();
         if ("arrav".equals(kind)) return new ShieldofArrav();
+        if ("heroes".equals(kind)) return new HeroesQuest();
         if ("nature".equals(kind)) return new NatureSpiritQuest();
         if ("fenk".equals(kind)) return new CreatureOfFenkenstrain();
         if ("haunted".equals(kind)) return new HauntedMine();
@@ -428,6 +430,10 @@ public class Support {
             System.out.flush();
             return;
         }
+        // Standard output (HeroesQuest.reset's println) is not modelled: it is discarded while the cases run, and the
+        // rows are written to the real stream.
+        java.io.PrintStream stdout = System.out;
+        System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
         new QuestCommandSet().newInstance(null);
         events = new ArrayList<>();
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -472,7 +478,7 @@ public class Support {
             row.put("initial", initial);
             out.append(JSONValue.toJSONString(row)).append('\n');
         }
-        System.out.write(out.toString().getBytes(StandardCharsets.UTF_8));
-        System.out.flush();
+        stdout.write(out.toString().getBytes(StandardCharsets.UTF_8));
+        stdout.flush();
     }
 }

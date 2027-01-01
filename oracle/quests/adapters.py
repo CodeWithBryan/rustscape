@@ -84,8 +84,12 @@ public class Entity {
     }
     public void unhook(core.game.event.EventHook<?> hook) { oracle.Support.emit("unhook", hook.getClass().getName()); }
     public String getName() { throw new IllegalStateException("Entity.getName is not modelled"); }
-    // Only DramenTreeHook's body (never run here) sets an attribute.
-    public void setAttribute(String key, Object value) { throw new IllegalStateException("Entity.setAttribute is not modelled"); }
+    // A Boolean value (HeroesQuest.reset's ShieldofArrav.swapGang) is recorded with its key as given; DramenTreeHook's
+    // body (never run here) sets no other.
+    public void setAttribute(String key, Object value) {
+        if (!(value instanceof Boolean)) throw new IllegalStateException("Entity.setAttribute is not modelled");
+        oracle.Support.emit("set_attribute", key, value);
+    }
 }
 '''
 

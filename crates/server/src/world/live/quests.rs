@@ -30,6 +30,7 @@ use crate::world::content::ardougne::clock_tower::{self, ClockTower};
 use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
+use crate::world::content::burthorpe::heroes_quest::{self, HeroesQuest};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
@@ -76,7 +77,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 39] = [
+pub const PORTED: [(&str, MakeQuest); 40] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -152,6 +153,7 @@ pub const PORTED: [(&str, MakeQuest); 39] = [
         Arc::new(ScorpionCatcher::default())
     }),
     (jungle_potion::CLASS, || Arc::new(JunglePotion::default())),
+    (heroes_quest::CLASS, || Arc::new(HeroesQuest::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -678,6 +680,14 @@ impl quests::Host for QuestHost<'_> {
     /// `removeAttribute` of the key without its "/save:" prefix.
     fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         self.remove_attribute(player, &key.replace("/save:", ""))
+    }
+    fn set_attribute_bool(&mut self, player: Player, key: &str, value: bool) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Bool(value)),
+        );
+        Ok(())
     }
     fn unlock(&mut self, player: Player) -> Result<()> {
         // Entity.unlock(): the action locks cleared.

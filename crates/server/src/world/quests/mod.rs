@@ -588,6 +588,9 @@ pub trait Host {
     /// ContentAPI `removeAttribute(entity, key)` (PlagueCity's finish):
     /// `entity.removeAttribute(key.replace("/save:", ""))`.
     fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.setAttribute(key, value)` of a Boolean (HeroesQuest's reset, through
+    /// `ShieldofArrav.swapGang`): GameAttributes' "/save:" prefix marks it saved.
+    fn set_attribute_bool(&mut self, player: Player, key: &str, value: bool) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).

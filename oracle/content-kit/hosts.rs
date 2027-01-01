@@ -1108,6 +1108,9 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::shield_of_arrav::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav::default())
                     }
+                    Some(rs09_server::world::content::burthorpe::heroes_quest::CLASS) => {
+                        Arc::new(rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest::default())
+                    }
                     Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
                     }
@@ -1379,6 +1382,11 @@ mod quest_kit {
             self.emit("removeAttribute", vec![json!(0), json!(key)])?;
             self.m.remove_attr(key);
             Ok(())
+        }
+        /// `player.setAttribute(key, value)` of a Boolean: the overlay Player's (recorded "setAttribute").
+        fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
+            let node = self.node();
+            dsl::Host::set_value(self.m, &node, key, dsl::Value::Bool(value)).map_err(lift)
         }
         /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
         fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {

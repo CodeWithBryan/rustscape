@@ -10,6 +10,7 @@ use rs09_server::world::content::ardougne::clock_tower::ClockTower;
 use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
+use rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
@@ -547,6 +548,9 @@ impl Host for World {
     fn unlock(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["unlock"]))
     }
+    fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
+        self.emit(json!(["set_attribute", key, value]))
+    }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }
@@ -695,6 +699,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
+    }
+    if spec["kind"] == "heroes" {
+        return Arc::new(HeroesQuest::default());
     }
     if spec["kind"] == "nature" {
         return Arc::new(NatureSpiritQuest::default());
@@ -989,7 +996,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 107302);
+    assert_eq!(provenance["caseCount"], 110682);
 }
 
 #[test]
