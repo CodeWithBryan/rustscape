@@ -8,8 +8,8 @@
 //! Checked against fixtures/katrine-dialogue (oracle/katrine-dialogue);
 //! docs/shield-of-arrav.md has the scope. Every call is a shared service
 //! ([`super::arrav`]). At stage 100 a Black Arm member with Heroes' Quest
-//! under way is handed to Heroes' Quest's KatrineDialogueFile, which is not
-//! ported: refused by name.
+//! under way is handed to Heroes' Quest's KatrineDialogueFile
+//! ([`crate::world::content::burthorpe::heroes_gang_files`]).
 // The matches mirror the original's switch cases: a guard would fall through to the default arm.
 #![allow(clippy::collapsible_match)]
 use super::arrav::{self as a, npc, options, say};
@@ -484,9 +484,14 @@ impl<H: content::Host> PluginBody<H> for KatrineDialogue {
                 if a::is_black_arm(host, &p)? {
                     let heroes = a::heroes_stage(host, &p)?;
                     if 0 < heroes && a::quest_stage_again(host, &p, a::HEROES_QUEST)? < 100 {
-                        return Err(content::refused(
-                            "openDialogue(player, new KatrineDialogueFile(), npc) (Heroes' Quest is not ported)",
-                        ));
+                        // `openDialogue(player, new KatrineDialogueFile(), npc)`, then `break`.
+                        let file =
+                            crate::world::content::burthorpe::heroes_gang_files::katrine_file::<H>(
+                            )?;
+                        crate::world::content::burthorpe::heroes_gang_files::open(
+                            host, this, file,
+                        )?;
+                        return Ok(true);
                     }
                 }
                 member(host)?;

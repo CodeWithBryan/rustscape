@@ -1210,8 +1210,7 @@ Gertrude's Cat's) and a quest class's `RegionManager.getObject` from a quest cal
 dialogue quest call holds it: `QuestHost::run_in_world`), `world/live/quests.rs`, docs/imp-catcher.md;
 Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
 "take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
-Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
-KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
+and, not ported, the book's "read" (ShieldofArravBook:
 the book interface has no live binding) and JohnnyBeardNPC's report drop;
 The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
 (`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:

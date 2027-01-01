@@ -39,7 +39,7 @@ def case(name, actions, sweep=None, soa=0, hq=0, attrs=None, registered=True, **
     out['attrs'] = dict(attrs or {})
     out['questDefinitions'] = [ARRAV, HEROES] if registered else []
     out['questStages'] = {str(SOA): soa, str(HQ): hq}
-    out.setdefault('unstackable', [REPORT, KEY])
+    out.setdefault('unstackable', [REPORT, KEY, 1579])
     return out, sweep
 
 
@@ -93,5 +93,20 @@ def cases():
     # 100, a Phoenix member with Heroes' Quest done or not started: the member's lines.
     for hq in (0, 100):
         yield from walk(f'stage 100, heroes {hq}', start, C(1), soa=100, hq=hq, attrs=PG)
+    # 100, a Phoenix member with Heroes' Quest under way: StravenDialogueFile.
+    candle = {'1577': 1}
+    yield from walk('heroes 1: the errand', start, C(7), soa=100, hq=1, attrs=PG)
+    for hq in (2, 3, 4):
+        yield from walk(f'heroes {hq}: again', start, C(7), hq == 2, soa=100, hq=hq, attrs=PG)
+    yield from walk('heroes 5: no candlestick', start, C(7), soa=100, hq=5, attrs=PG)
+    yield from walk('heroes 5: the candlestick', start, C(7), soa=100, hq=5, attrs=PG, inventory=candle)
+    yield case('heroes 5: the candlestick, not removed', start + C(5), 5, soa=100, hq=5, attrs=PG,
+               inventory=candle, remove=False)
+    yield case('heroes 5: the candlestick, full', start + C(5), 5, soa=100, hq=5, attrs=PG, inventory=candle,
+               room=0)
+    yield from walk('heroes 6: a spare', start, C(3), soa=100, hq=6, attrs=PG)
+    yield from walk('heroes 99', start, C(2), soa=100, hq=99, attrs=PG)
+    yield case('heroes 2: null npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], 1, soa=100, hq=2,
+               attrs=PG)
     yield case('unregistered', start, 1, registered=False)
     yield case('null npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], 1)

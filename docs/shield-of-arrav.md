@@ -63,7 +63,7 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
   book interface (world/books) has no live binding, so the stage cannot be reached by reading live.
 - `JohnnyBeardNPC` (645's finalizeDeath: the intelligence report dropped at stage 60 on the Phoenix mission).
 - A Phoenix crossbow's ground "take" live (see the rules).
-- Heroes' Quest's `StravenDialogueFile` and `KatrineDialogueFile` (refused by name).
+- (Heroes' Quest's `StravenDialogueFile` and `KatrineDialogueFile` are ported with that quest: docs/heroes-quest.md.)
 - The quest needs two players (one per gang) for the whole certificate; no live_world scenario walks it yet.
 
 ## The corpora

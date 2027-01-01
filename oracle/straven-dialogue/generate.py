@@ -25,6 +25,7 @@ cases = load('straven_dialogue_cases', HERE / 'cases.py')
 SOURCES = [
     'content/region/misthalin/varrock/quest/shieldofarrav/StravenDialogue.java',
     'content/region/misthalin/varrock/quest/shieldofarrav/ShieldofArrav.java',
+    'content/region/asgarnia/burthorpe/quest/heroesquest/StravenDialogueFile.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
     'core/game/node/entity/player/link/quest/QuestRepository.java',
@@ -34,7 +35,7 @@ SCOPE = (
     "StravenDialogue with ShieldofArrav (its statics and items; the class is not registered), Quests, Quest, "
     "QuestRepository and Requirement.kt compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the "
     "dialogue content kit with Reldo's overlay (oracle/reldo-dialogue/stand-ins: the quest kit's with the five-argument item zoom ShieldofArrav.finish calls; the kit's compile-only stand-ins "
-    "for the plugins ShieldofArrav.newInstance names and Heroes' Quest's StravenDialogueFile). Shield "
+    "for the plugins ShieldofArrav.newInstance names). Shield "
     "of Arrav and Heroes' Quest are base-only quests by their constructor values (questDefinitions). Registration of "
     "the dialogue is ClassScanner's DIALOGUE branch; talking is DialogueInterpreter.open(id, npc). The cases cover "
     "Straven before the Phoenix lead (the brush-off), at 40, 50 and 60 (the menu's three topics, the mission given: "
@@ -42,7 +43,7 @@ SCOPE = (
     "added or dropped, setStage 70 and phoenix-gang; the report not removed) and without it (the door, then nothing), "
     "at 70 and 100 (not a member; the key lost and replaced, held or banked; the three topics), at 100 with Heroes' "
     "Quest not started or done, unknown buttons, Continues past the ends, the quests unregistered and a null NPC, with "
-    "failure sweeps. Not covered: stage 100 with Heroes' Quest under way (StravenDialogueFile, not ported). Not packet "
+    "failure sweeps. At 100 with Heroes' Quest under way, Heroes' Quest's StravenDialogueFile (compiled unchanged, the DialogueBuilderFile) at stages 1 to 6 and 99: every clause, the candlestick traded (removed or not, the armband added or dropped, setStage 6) and a null NPC. Not packet "
     "bytes, real interfaces or definitions, or a live session."
 )
 
