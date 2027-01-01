@@ -778,6 +778,16 @@ ADAPTERS['content/region/misthalin/lumbridge/dialogue/DukeHoracioDialogue.java']
 # GertrudesCat (content/region/misthalin/varrock/quest/gertrude/GertrudesCat.java): its kitten is RandomFunction's
 # random(1555, 1560), the original text over a recorded RANDOM.nextInt; the familiar manager's hasFamiliar is answered
 # from the case and summon is recorded.
+ADAPTERS['content/region/morytania/quest/naturespirit/NSUtils.kt'] = '''package content.region.morytania.quest.naturespirit
+import core.api.*
+import core.game.node.entity.player.Player
+// NatureSpiritQuest's helpers: the three members its journal and finish call, as original text. No other member of
+// the original NSUtils is reached by the quest class.
+object NSUtils {
+    /* ORIGINAL_NS_UTILS */
+}
+'''
+
 ADAPTERS['core/tools/RandomFunction.java'] = '''package core.tools;
 public class RandomFunction {
     public static final class Generator {

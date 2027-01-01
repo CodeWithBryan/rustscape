@@ -1,0 +1,883 @@
+# Nature Spirit (docs/nature-spirit.md) in the live world, from the start to the reward. Drezel at the
+# Paterdomus monument (DrezelMonumentDialogue, then NSDrezelDialogue) first gives Priest in Peril's warning
+# (the save's talkedDrezel is unset), then sends the player to find Filliman with six pies (stage 10). Ulizius's
+# gate (MorytaniaListeners, warningInterface) lets the player into Mort Myre. At the grotto (NSListeners) the
+# tree gives Filliman's journal, read (NSJournalDialogue), the washing bowl leaves the mirror behind, and the
+# entrance makes Filliman's spirit appear (FillimanTarlockNPC). With the ghostspeak amulet worn he talks
+# (NSTarlockDialogue: 20), takes the mirror and the journal (30) and gives the bloom spell (35). Drezel blesses
+# the player (BlessingPulse, 40, then 45). The spell cast by a rotting log (NSUtils.castBloom) makes it bloom,
+# the fungus is picked and shown to Filliman (50); the used spell and the fungus go on their stones and the
+# player stands on the faith stone, so Filliman's spell works (his Pulse(4), 55). In the grotto the altar's
+# search (FillimanCompletionDialogue, CompleteSpellPulse) turns him into the nature spirit (60). The nature
+# spirit asks for a silver sickle (65) and blesses it (SickleBlessPulse, 70) and gives the druid pouch (75).
+# The blessed sickle's "cast bloom" (SilverSicklePlugin) makes a log and a branch bloom, the pouch is filled
+# with the stems and the fungi, and three ghasts woken with it (NSUtils.activatePouch, MortMyreGhastNPC)
+# are killed. The nature spirit finishes the quest (100).
+#
+# Stage 15 is the original's step back from 20 or later (Filliman spoken to without the amulet), not on the way;
+# its dialogues are in the nstarlock-dialogue and nature-spirit-files corpora. The grotto bridge's "jump" is not
+# ported (a named refusal, docs/live-world.md), so the scenario moves between the grotto and the swamp by goto.
+# NatureSpiritDialogue's "The nature spirit gives you an empty pouch." adds none (the original's item dialogue
+# only), so the save holds the empty druid pouch in the last slot; the stems' fill makes it the stack of six in
+# the first free slot (10).
+# The pies Drezel gives stay in the inventory, where a ghast may rot them (MortMyreGhastNPC's life siphon), so
+# the steps in the swamp wait for the stacks they `has`, never for the whole inventory.
+quest = "NATURE_SPIRIT"
+npc = 7707
+at = [3440, 9895, 0]
+character = "naturespirit"
+inventory = [[0, 2961, 1], [27, 2957, 1]]
+equipment = [[2, 552, 1], [3, 1333, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [5, 99, 13034431], [12, 18, 2411]]
+stages = [["PRIEST_IN_PERIL", 100], ["THE_RESTLESS_GHOST", 100]]
+
+# Drezel at the monument: Priest in Peril's warning first.
+[[step]]
+press = "talk"
+expect = "So can I pass through that"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "For all the assistance you"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Morytania is an evil land"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "you should take some basic"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "In many ways Werewolves are"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "and it is a holy relic that"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "wolf form is incredibly"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay, I will keep it equipped"
+chatbox = 65
+
+[[step]]
+press = "end"
+
+[[step]]
+points = 2
+
+# NSDrezelDialogue (stage 0 to 10).
+[[step]]
+press = "talk"
+expect = "Greetings again adventurer,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Well, I'm going to look around"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Is there anything else interesting to do around here?"
+expect = "Is there anything else"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, not a great deal... but"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Sorry, not interested..."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Well, what is it, I may be able to help?"
+expect = "Well, what is it, I may be"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "There's a man called Filliman"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Who is this Filliman?"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Yes, I'll go and look for him."
+expect = "Yes, I'll go and look for him."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's great, but it is very"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I'm sure."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes, I'm sure."
+expect = "Yes, I'm sure."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's great! Many thanks!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Just run from them if you can."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The cleric hands you some"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Please take this food to"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'll do my very best, don't"
+chatbox = 65
+holds = [[2961, 1], [2327, 1], [2327, 1], [2327, 1], [2323, 1], [2323, 1], [2323, 1], [2957, 1]]
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+# Ulizius's gate into Mort Myre (MorytaniaListeners' "open", warningInterface's button 17).
+[[step]]
+goto = [3444, 3460, 0]
+
+[[step]]
+scenery = [3506, 3444, 3458, 1]
+reach = [3444, 3459, 0]
+
+[[step]]
+button = [580, 17]
+holds = [[2961, 1], [2327, 1], [2327, 1], [2327, 1], [2323, 1], [2323, 1], [2323, 1], [2957, 1]]
+
+# The autowalk (DoorActionHandler's end location for this gate) leaves the player on the gate's tile; the walk on
+# into the swamp is by goto.
+[[step]]
+goto = [3444, 3456, 0]
+
+# The grotto: the tree's journal, read; the washing bowl and the mirror under it.
+[[step]]
+goto = [3441, 3339, 0]
+
+[[step]]
+scenery = [3517, 3439, 3338, 1]
+message = "It looks like a tree on a large rock"
+
+[[step]]
+scenery = [3517, 3439, 3338, 2]
+expect = "You search the strange rock."
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+click = [2967, 7]
+expect = "Most of the writing is pretty"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "'Something from nature',"
+chatbox = 212
+
+[[step]]
+press = "end"
+
+[[step]]
+take = [2964, 3437, 3337]
+
+[[step]]
+take = [2966, 3437, 3337]
+
+# The grotto's entrance makes Filliman's spirit appear (stage 10, below 55).
+[[step]]
+scenery = [3516, 3440, 3337, 1]
+sees = 1050
+npc = 1050
+
+[[step]]
+press = "talk"
+expect = "A shifting apparition appears"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Hello?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh, I understand you! At last,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm wearing an amulet of ghost"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I'm wearing an amulet of ghost speak!"
+expect = "I'm wearing an amulet of ghost"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Why you poor fellow, have you"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Err.. Not exactly..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You have come to haunt my"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Ermm, you don't understand..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well please don't be upset or"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Don't be silly now! That in no"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How long have you been a"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Ok, thanks."
+expect = "Ok, thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 20
+
+# The mirror and the journal (20, 30), then the bloom spell (35).
+[[step]]
+press = "talk"
+expect = "Oh, hello there, do you still"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "You use the mirror on the"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Here take a look at this,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "The spirit of Filliman reaches"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "Well, that is the most"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "That's because you're dead!"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "I think you might be right my"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "It must be a sign... Yes a"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You give the journal to"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Here, I found this, maybe you"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My journal! That should help"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "~ The spirit starts leafing"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "It's all coming back to me"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Being dead, what options do"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "How can I help?"
+expect = "How can I help?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Will you help me to become a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I might be interested, what's"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well, the book says, that I"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Well, that does seem a bit"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmm, it does and I could"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The druid produces a small"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "This spell needs to be cast in"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Blessed, what does that do?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "It is required if you're to"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 35
+
+# Drezel's blessing (BlessingPulse: 40, then his line moves to 45).
+[[step]]
+goto = [3440, 9893, 0]
+npc = 7707
+
+[[step]]
+press = "talk"
+expect = "Hello again! I'm helping"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "But you haven't sneezed!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You're so funny! But can you"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Very well my friend, prepare"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "There you go my friend, you're now blessed."
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 45
+
+# The bloom spell by a rotting log, the fungus picked and shown to Filliman (50).
+[[step]]
+goto = [3440, 3347, 0]
+
+[[step]]
+click = [2968, 7]
+has = [[2969, 1]]
+
+[[step]]
+scenery = [3509, 3439, 3348, 2]
+message = "You pick a mort myre fungus."
+
+# The grotto's entrance is reached from its west, the tile the bowl and the mirror are taken from.
+[[step]]
+goto = [3437, 3337, 0]
+
+[[step]]
+scenery = [3516, 3440, 3337, 1]
+sees = 1050
+npc = 1050
+
+[[step]]
+press = "talk"
+expect = "Did you manage to get"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You show the fungus to"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Yes, I have a fungus here that"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Wonderful, the mushroom"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "What are the things that are"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "Ok, thanks."
+expect = "Ok, thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 50
+
+# The used spell on the spirit stone, the fungus on the nature stone, the player on the faith stone (55).
+[[step]]
+use = [2969, 7, 3529, 3441, 3336]
+expect = "Aha, yes, that seems right"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+use = [2970, 10, 3527, 3439, 3336]
+expect = "Aha, yes, that seems right"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+walk = [3440, 3335]
+
+[[step]]
+press = "talk"
+expect = "Hello again! I don't suppose"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I think I've solved the"
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "I think I've solved the puzzle!"
+expect = "I think I've solved the"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh really.. Have you placed"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "~ The druid attempts to cast a"
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Aha, everything seems to be in place!"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 55
+
+# The grotto: the altar's search, Filliman's transformation (60), the sickle asked for (65).
+# The grotto's entrance is reached from its west, the tile the bowl and the mirror are taken from.
+[[step]]
+goto = [3437, 3337, 0]
+
+[[step]]
+scenery = [3516, 3440, 3337, 1]
+reach = [3442, 9734, 0]
+
+[[step]]
+scenery = [3520, 3441, 9740, 1]
+expect = "Well, hello there again. I was"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I must complete the"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Hmm, good, the transformation is complete."
+chatbox = 244
+
+[[step]]
+stage = 60
+
+[[step]]
+press = "next"
+expect = "A silver sickle? What's that?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The sickle is the symbol and"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Where would I get a silver"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Ok, thanks."
+expect = "Ok, thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 65
+
+# The sickle blessed (SickleBlessPulse: 70), the druid pouch given (75).
+[[step]]
+goto = [3441, 9738, 1]
+npc = 1051
+
+[[step]]
+press = "talk"
+expect = "Have you brought me a silver"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes, here it is. What are you"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "My friend, I will bless it for"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "- The Nature Spirit casts a"
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+wait = "Now you can go forth and make the swamp bloom."
+chatbox = 244
+
+[[step]]
+stage = 70
+
+[[step]]
+press = "next"
+expect = "Go forth into Mort Myre and"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "The nature spirit gives you an"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You'll need this in order to"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 75
+
+# Out of the grotto; the blessed sickle's bloom on a log and a branch, six times (see below).
+[[step]]
+scenery = [3526, 3442, 9733, 1]
+reach = [3439, 3337, 0]
+
+[[step]]
+goto = [3428, 3331, 0]
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+# Three more blooms: the ghasts' life siphons spend the pouch's charges too (attemptLifeSiphon calls
+# activatePouch first), and the swamp's ghasts siphon the player often while three are woken and killed, so
+# nine charges can run out first. The pouch filled with the stems twice (6, 12), then the fungi twice (15, 18).
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2963, 0, 3]
+adds = 3509
+
+[[step]]
+scenery = [3509, 3429, 3331, 2]
+message = "You pick a mort myre fungus."
+
+[[step]]
+scenery = [3511, 3427, 3330, 2]
+message = "You pick a mort myre stem."
+
+[[step]]
+click = [2957, 27]
+has = [[2958, 6]]
+
+[[step]]
+click = [2958, 10]
+has = [[2958, 12]]
+
+[[step]]
+click = [2958, 10]
+has = [[2958, 15]]
+
+[[step]]
+click = [2958, 10]
+has = [[2958, 18]]
+
+# Three ghasts woken by the pouch and killed (MortMyreGhastNPC.finalizeDeath counts them).
+# A ghast's own life siphon activates the pouch too (attemptLifeSiphon calls activatePouch first): one that
+# siphons within the three ticks after the pouch is used on it is transformed twice, to 1054 (Ulizius), which
+# takes no hit or dies uncounted; the attack's `wake` then uses the pouch on another ghast (the original's race,
+# kept).
+[[step]]
+goto = [3424, 3336, 0]
+npc = 1052
+
+[[step]]
+useon = [2958, 10]
+sees = 1053
+
+[[step]]
+attack = 1053
+within = 90
+wake = [2958, 10, 1052]
+
+[[step]]
+goto = [3426, 3352, 0]
+npc = 1052
+
+[[step]]
+useon = [2958, 10]
+sees = 1053
+
+[[step]]
+attack = 1053
+within = 90
+wake = [2958, 10, 1052]
+
+[[step]]
+goto = [3435, 3349, 0]
+npc = 1052
+
+[[step]]
+useon = [2958, 10]
+sees = 1053
+
+[[step]]
+attack = 1053
+within = 90
+wake = [2958, 10, 1052]
+
+# The nature spirit finishes the quest.
+[[step]]
+goto = [3441, 9738, 1]
+npc = 1051
+
+[[step]]
+press = "talk"
+expect = "Hello again, my friend. Have"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes, I've killed all three and"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Many thanks my friend, you"
+chatbox = 241
+
+[[step]]
+press = "next"
+reward = ["2 Quest Points", "3,000 Crafting XP", "2,000 Hitpoints XP", "2,000 Defence XP"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 4

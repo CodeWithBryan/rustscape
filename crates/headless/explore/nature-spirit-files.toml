@@ -1,0 +1,13 @@
+# Drezel at the Paterdomus monument opening NSDrezelDialogue (DrezelMonumentDialogue, 7707, docs/nature-spirit.md;
+# the other files of the topic, NSJournalDialogue and FillimanCompletionDialogue, open from an item and a
+# scenery). Priest in Peril (quest index 99) is complete. The save's talkedDrezel cannot be set by a target, so
+# every session first walks Priest in Peril's warning (DrezelMonumentDialogue's 400s, which sets it and ends):
+# NSDrezelDialogue's branches are behind a second talk the explorer does not make. The live_world scenario
+# `nature_spirit` walks them (stage 0 to 10, the blessing at 35 and 40); the nature-spirit-files corpus checks
+# every branch.
+[[target]]
+npc = 7707
+at = [3440, 9895, 0]
+label = "nature stage 0"
+quests = [[99, 100]]
+reach = ["Okay, I will keep it equipped whenever I fight"]

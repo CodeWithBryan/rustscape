@@ -451,6 +451,22 @@ Thormac's, the Seer's and Peksa's DialoguePlugins with the files they open (`tho
 `skills.staticLevels`, recorded as "static_levels"). SCWallListener and ScorpionCatcherUseListener are a live-only
 binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_catcher.toml` walks the quest.
 
+## 24. Nature Spirit
+
+`NatureSpiritQuest` in the quests corpus, and three corpora on the nature-spirit kit (`oracle/nature-spirit-kit`:
+this overlay with Nature Spirit's patches and stand-ins): `nature-spirit-dialogue`, `nstarlock-dialogue` and
+`nature-spirit-files` (NSDrezelDialogue, NSJournalDialogue and FillimanCompletionDialogue over `openFile`);
+`drezel-monument-dialogue` moved to the same kit to open NSDrezelDialogue: docs/nature-spirit.md. The pulses,
+NSListeners, MorytaniaListeners, the sickle's bloom and the ghasts are a live-only binding
+(`world/live/nature_spirit.rs`, no corpus); `live_quests/nature_spirit.toml` walks the quest.
+
+## 25. Creature of Fenkenstrain and Haunted Mine
+
+`CreatureOfFenkenstrain` and `HauntedMine` in the quests corpus, and two corpora on this overlay with the dialogue
+content kit, as the Archaeologist's: `fenkenstrain-dialogue` and `rologarth-dialogue`
+(docs/creature-of-fenkenstrain.md, docs/haunted-mine.md). Both quests are partial ports (no listeners, no live
+scenario).
+
 ## Rules for changes
 
 - For the overlay (oracle/quest-kit/stand-ins), the recording host's
@@ -471,7 +487,7 @@ binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_cat
   `cave-monk`, docs/lost-city.md; Death
   Plateau's, docs/death-plateau.md; Plague City's eleven,
   docs/plague-city.md; Desert Treasure's sixteen, docs/desert-treasure.md; The Dig Site's eleven,
-  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; Witch's House's `boy-dialogue-plugin`, docs/witchs-house.md; The Fremennik Trials'
+  docs/the-dig-site.md; Horror from the Deep's four, docs/horror-from-the-deep.md; Waterfall Quest's four, docs/waterfall-quest.md; Monk's Friend's three, docs/monks-friend.md; Clock Tower's Kojo, docs/clock-tower.md; Witch's House's `boy-dialogue-plugin`, docs/witchs-house.md; Creature of Fenkenstrain's `fenkenstrain-dialogue` and `rologarth-dialogue`, docs/creature-of-fenkenstrain.md; The Fremennik Trials'
   `chieftan-brundt`, `sailor-dialogue`, `fisherman-dialogue`, `yrsa-dialogue`,
   `skulgrimen-dialogue`, `sigmund-dialogue`, `askeladden-dialogue` and
   `talk-to-chief-dialogue`, `manni-dialogue`, `sigli-the-huntsman`, `olaf-the-bard`, `swensen-the-navigator`,
@@ -481,7 +497,7 @@ binding (`world/live/scorpion_catcher.rs`, no corpus); `live_quests/scorpion_cat
   `dr-harlow-dialogue`, docs/vampire-slayer.md), the kit
   self-test (`suite::content_dialogues::kit_selftest`), `suite::quests::` and
   `cargo xtask quests-oracle --check`, and the live_world quest scenarios
-  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,waterfall_quest,scorpion_catcher,waterfall_quest_cave,witchs_house,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
+  (`RS09_LIVE_SCENARIOS=clock_tower,cooks_assistant,death_plateau,desert_treasure,desert_treasure_lockpick,dorics_quest,dragon_slayer,dragon_slayer_door,druidic_ritual,fremennik_trials,fremennik_trials_councillors,fremennik_trials_votes,horror_from_the_deep,lost_city,plague_city,priest_in_peril,prince_ali_rescue,prince_ali_rescue_jail,rune_mysteries,sheep_shearer,the_dig_site,tree_gnome_village,vampire_slayer,monks_friend,nature_spirit,waterfall_quest,scorpion_catcher,waterfall_quest_cave,witchs_house,witchs_potion,wolf_whistle,wolf_whistle_shop`; the full live_world
   once for a runner change). Dialogue ports' builds do not use the overlay: their provenance must
   not change.
 - The overlay's recorded names are the recording host's: change both together.

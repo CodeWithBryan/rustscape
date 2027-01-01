@@ -167,6 +167,13 @@ impl interface_listeners::Context for Buttons<'_> {
         if let Some(result) = self.live.blast_button(&callback, player, button.button) {
             return result.map_err(ui);
         }
+        // warningInterface's on(580) (super::nature_spirit).
+        if let Some(result) =
+            self.live
+                .nature_spirit_warning_button(&callback, player, button.button)
+        {
+            return result.map_err(ui);
+        }
         // SeerLockInterfaceListener's on(298) (super::fremennik_trials).
         if let Some(result) = self.live.seer_lock_button(&callback, player, button.button) {
             return result.map_err(ui);
