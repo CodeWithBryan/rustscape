@@ -26081,7 +26081,7 @@ fn quest_character_edit(name: &str, spec: &toml::Table) -> impl FnOnce(&mut Valu
                     })
                     .collect()
             });
-    let edit = move |save: &mut Value| {
+    move |save: &mut Value| {
         if !attributes.is_empty() {
             let list = save
                 .as_object_mut()
@@ -26129,8 +26129,7 @@ fn quest_character_edit(name: &str, spec: &toml::Table) -> impl FnOnce(&mut Valu
                     .collect(),
             );
         }
-    };
-    edit
+    }
 }
 
 /// A client left waiting while the other character of a two-character
