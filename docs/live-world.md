@@ -720,7 +720,7 @@ persists, and `::shutdown`/`::update` were refused.
   the 59 classes that do not override `getConfig` and WolfWhistle's ported
   override (varp 1178, docs/wolf-whistle.md); the other content overrides of
   `getConfig` and `updateVarps` are named skips, counted per class (five
-  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain (ported, docs/creature-of-fenkenstrain.md) and HauntedMine (its class is ported but not in the live registry: docs/haunted-mine.md)), and every
+  `getConfig` overrides: GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow; eleven `updateVarps` overrides: DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken (ported, docs/quests.md), CreatureOfFenkenstrain (ported, docs/creature-of-fenkenstrain.md) and HauntedMine (ported, docs/haunted-mine.md)), and every
   other overridden member of a class without a port is refused by name.
 - The Cook's Lost Tribe branch (docs/cooks-assistant.md) reaches LostTribe,
   which is ported (`live::quests::PORTED`, docs/lost-tribe.md): its stage 4's
@@ -1212,11 +1212,10 @@ ground item manager), `world/live/quests.rs`, docs/gertrudes-cat.md;
 Imp Catcher's `finish` with a full inventory (`GroundItemManager.create` of the amulet where the player stands, as
 Gertrude's Cat's) and a quest class's `RegionManager.getObject` from a quest call whose caller holds no scene (every
 dialogue quest call holds it: `QuestHost::run_in_world`), `world/live/quests.rs`, docs/imp-catcher.md;
-Shield of Arrav's (docs/shield-of-arrav.md): a Phoenix crossbow's ground
-"take" (ShieldArravPlugin, 767: `CROSSBOW_REFUSAL`, world/live/shield_of_arrav.rs),
-Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
-KatrineDialogueFile), and, not ported, the book's "read" (ShieldofArravBook:
-the book interface has no live binding) and JohnnyBeardNPC's report drop;
+Shield of Arrav's (docs/shield-of-arrav.md): Straven's and Katrine's Heroes' Quest files (StravenDialogueFile,
+KatrineDialogueFile);
+Tears of Guthix's (docs/tears-of-guthix.md): `TearsOfGuthixMinigame.startGame` (Juna's last line with both hands
+free: the Tears cave's minigame);
 The Dig Site's (docs/the-dig-site.md): the curator's Golem topic
 (`CuratorHaigHalenGolemDialogue` is not ported: the dialogue closes), and an original dead end kept as it is:
 the locked chest's "search" (2361, "The chest is locked.") is never reached,
@@ -1460,8 +1459,8 @@ the client-side player and NPC update decoders):
   native) and 46 counter-carrying interface packets by opcode and length
   (the skipped calls' packets advance the original's interface packet
   counter); `reinitVarps`' 105 native varps are all among the original's
-  116 except two a skipped quest override changes (The Golem's 437, and 442, which
-  Haunted Mine's skipped updateVarps sets after Desert Treasure's native one); nothing
+  116 except one a skipped quest override changes (The Golem's 437; 442, which
+  Haunted Mine's updateVarps sets after Desert Treasure's, is native since Haunted Mine is ported); nothing
   else follows. The weapon tab (24 entries), the
   flashing icons, the emote refresh, the music player and the region move
   with its music zone are now in the compared entries.

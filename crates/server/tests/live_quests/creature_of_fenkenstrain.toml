@@ -1,0 +1,875 @@
+# Creature of Fenkenstrain (docs/creature-of-fenkenstrain.md) in the live world, from the signpost to the reward.
+# The signpost in Canifis (CreatureOfFenkenstrainListeners) starts it (1). Dr Fenkenstrain (the morphing 1668 that
+# shows 1670) interviews the player (DrFenkenstrainDialogue: Braindead, Grave-digging: 2). The bookcases' files give
+# the marble and obsidian amulets, snapped into the star amulet, fitted on the Haunted Woods memorial, whose push
+# leads into the caverns; the chest gives the cavern key, which opens the entrance to the ladder up to the
+# mausoleum island, where three graves are dug for the torso, arms and legs. Ed Lestwit's grave gives the head,
+# Roavar (RoavarDialogue, RoavarDialogueFile) sells the pickled brain, squeezed into the head. The parts (3), the
+# needle and thread (4) go to Fenkenstrain. The gardener ghost (GardenerGhostDialogue, with the Amulet of
+# Ghostspeak worn) gives the shed key; in the shed three canes, the cupboard's brush and three bronze wires make the
+# extended brush, whose sweep of the chimney drops the conductor mould; a silver bar cast with it at Port
+# Phasmatys's furnace (SilverCraftingListener) makes the conductor, repaired on the balcony (5). Fenkenstrain gives
+# the tower key (6), the tower door and ladder lead to Lord Rologarth (LordRologarthDialogue: 7), and the Ring of
+# Charos is pickpocketed from Fenkenstrain (100).
+#
+# Travel between the places is by goto; every quest action is a real one. The varp 399 the class's updateVarps
+# sets (3 at stage 4, 8 from 8) is the tab config the `configs` rows give.
+quest = "CREATURE_OF_FENKENSTRAIN"
+npc = 1042
+at = [3494, 3471, 0]
+character = "fenkenstrain"
+inventory = [[0, 952, 1], [1, 995, 200], [2, 1733, 1], [3, 1734, 5], [4, 2355, 1], [5, 1794, 1], [6, 1794, 1], [7, 1794, 1]]
+equipment = [[2, 552, 1]]
+skills = [[12, 20, 4470], [17, 25, 7842]]
+stages = [["PRIEST_IN_PERIL", 100], ["THE_RESTLESS_GHOST", 100]]
+configs = [[0, 399, 0], [1, 399, 1], [2, 399, 1], [3, 399, 1], [4, 399, 3], [5, 399, 1], [6, 399, 1], [7, 399, 1], [100, 399, 8]]
+
+# Priest in Peril and The Restless Ghost, completed in the save.
+[[step]]
+points = 2
+
+[[step]]
+stage = 0
+
+# The signpost in Canifis starts the quest.
+[[step]]
+goto = [3489, 3484, 0]
+
+[[step]]
+scenery = [5164, 3488, 3485, 1]
+expect = "The signpost has a note pinned"
+chatbox = 213
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+journal = ["I should go up to the castle and speak to"]
+
+# Dr Fenkenstrain, in the castle north-east of Canifis.
+[[step]]
+goto = [3551, 3548, 0]
+npc = 1668
+
+[[step]]
+press = "talk"
+expect = "Have you come to apply for"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Yes"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Yes"
+expect = "Yes, if it pays well."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'll have to ask you some"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How would you describe"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Stunning."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Braindead."
+expect = "Braindead."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Mmmm, I see."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Just one more question. What"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Combat."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Grave-digging."
+expect = "Grave-digging."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Mmmm, I see."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Looks like you're just the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Is there anything you'd like"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, there is. You're highly"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Err...yes, that's what I said."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Excellent. Now listen"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Stuff?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "That's what I said...stuff."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What kind of stuff?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well...dead stuff."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Go on..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I need you to get me enough"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Right...okay...if you insist."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 2
+
+[[step]]
+journal = ["I need to find these body parts for"]
+
+# The west bookcase's fourth book: the marble amulet.
+[[step]]
+goto = [3542, 3557, 1]
+
+[[step]]
+scenery = [5166, 3542, 3558, 1]
+expect = "Which book would you like to read?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "The Joy of Gravedigging"
+expect = "As you pull the book a hidden"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "You find a marble amulet in"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The east bookcase's third book: the obsidian amulet (at stage 2).
+[[step]]
+goto = [3555, 3557, 1]
+
+[[step]]
+scenery = [5166, 3555, 3558, 1]
+expect = "Which book would you like to read?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Handy Maggot Avoidance Techniques"
+expect = "As you pull the book a hidden"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "You find an obsidian amulet"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The two amulets snap together.
+[[step]]
+combine = [4187, 8, 4188, 9]
+expect = "The marble and obsidian"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The mausoleum island west of the castle: its memorial has a star-shaped depression; three graves are dug.
+[[step]]
+goto = [3505, 3573, 0]
+
+[[step]]
+scenery = [5167, 3505, 3571, 2]
+message = "You find a depression in the memorial stone"
+
+[[step]]
+scenery = [5168, 3502, 3576, 2]
+expect = "...and you unearth a torso."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [5168, 3504, 3577, 2]
+expect = "...and you unearth a pair of"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [5168, 3506, 3576, 2]
+expect = "...and you unearth a pair of"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The star amulet on the memorial; its push leads down into the caverns.
+[[step]]
+use = [4183, 8, 5167, 3505, 3571]
+expect = "The star amulet fits exactly"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [5167, 3505, 3571, 1]
+reach = [3504, 9969, 0]
+
+# The chest gives the cavern key; the ladder climbs back to the island (addClimbDest).
+[[step]]
+scenery = [5163, 3500, 9967, 1]
+expect = "You take a key out of the"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+scenery = [1757, 3504, 9970, 1]
+reach = [3504, 3571, 0]
+
+[[step]]
+scenery = [5167, 3505, 3571, 2]
+reach = [3504, 9969, 0]
+
+# The key opens the entrance to the caverns (and is used up).
+[[step]]
+use = [4184, 8, 5170, 3510, 9957]
+holds = [[952, 1], [995, 200], [1733, 1], [1734, 5], [2355, 1], [1794, 1], [1794, 1], [1794, 1], [4194, 1], [4195, 1], [4196, 1]]
+
+[[step]]
+pause = 3
+
+# Ed Lestwit's grave in the Haunted Woods, read, then dug for the head.
+[[step]]
+goto = [3607, 3492, 0]
+
+[[step]]
+scenery = [5169, 3608, 3491, 1]
+message = "Here lies Ed Lestwit - REST IN PEACE"
+
+[[step]]
+scenery = [5169, 3608, 3491, 2]
+expect = "...and you unearth a"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Roavar's pickled brain, at stage 2.
+[[step]]
+goto = [3494, 3471, 0]
+npc = 1042
+
+[[step]]
+press = "talk"
+expect = "Hello there!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Greeting traveller. Welcome to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Can I buy a beer?"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Can I buy something to eat?"
+expect = "Can I buy something to eat?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "If you've got the money, I've"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What have you got?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Pickled brain, my friend."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Err... pickled brain from"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Animal? Don't be disgusting,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'll buy one."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll buy one."
+expect = "I'll buy one, please."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "A very wise choice. Don't eat"
+chatbox = 242
+
+[[step]]
+press = "end"
+holds = [[952, 1], [995, 150], [1733, 1], [1734, 5], [2355, 1], [1794, 1], [1794, 1], [1794, 1], [4194, 1], [4195, 1], [4196, 1], [4197, 1], [4199, 1]]
+
+# The brain squeezed into the head.
+[[step]]
+combine = [4199, 12, 4197, 8]
+expect = "You squeeze the pickled brain"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The parts to Fenkenstrain.
+[[step]]
+goto = [3551, 3548, 0]
+npc = 1668
+
+[[step]]
+press = "talk"
+expect = "I have some body parts for you."
+chatbox = 234
+
+[[step]]
+press = "pick"
+option = "I have some body parts for you."
+expect = "I have some body parts for"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Great, you've brought me some"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Excellent, you've brought me"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Splendid, you've brought me a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Fantastic, you've brought me"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Superb! Those are all the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Oh bother! I haven't got a"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Go and get me a needle, and"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+press = "talk"
+expect = "Where are my needle and thread"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah, a needle. Wonderful."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Some thread. Excellent."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Fenkenstrain uses the needle and"
+chatbox = 212
+
+[[step]]
+press = "next"
+expect = "Perfect. But I need one more"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Really?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have honed to perfection an"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "And what power is this?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The power of lightning."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Sorry, can't make lightning,"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Silence your insolent tongue!"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Repair the lightning"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Repair the conductor and"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 4
+
+# The gardener ghost, with the Amulet of Ghostspeak worn, has the shed key.
+[[step]]
+goto = [3551, 3560, 0]
+npc = 1675
+
+[[step]]
+press = "talk"
+expect = "Tell me about Fenkenstrain."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Do you know where the key to the shed is?"
+expect = "You feel power emanate from the"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Got it right 'ere in my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The headless gardener hands"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The shed: three canes from the pile outside it, then the key opens the door (used up) into the shed.
+[[step]]
+goto = [3550, 3565, 0]
+
+[[step]]
+scenery = [5158, 3551, 3564, 1]
+message = "You take a garden cane from the pile."
+
+[[step]]
+scenery = [5158, 3551, 3564, 1]
+message = "You take a garden cane from the pile."
+
+[[step]]
+scenery = [5158, 3551, 3564, 1]
+message = "You take a garden cane from the pile."
+
+[[step]]
+scenery = [5174, 3548, 3565, 1]
+reach = [3547, 3565, 0]
+
+[[step]]
+pause = 4
+
+[[step]]
+scenery = [5156, 3546, 3563, 1]
+reach = [3547, 3564, 0]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [5157, 3546, 3563, 2]
+expect = "You find a garden brush in"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# Each cane tied to the brush with a bronze wire.
+[[step]]
+combine = [4190, 2, 4189, 3]
+message = "You attach the cane to the brush."
+
+[[step]]
+combine = [4191, 2, 4189, 8]
+message = "You attach the cane to the brush."
+
+[[step]]
+combine = [4192, 2, 4189, 9]
+message = "You attach the cane to the brush."
+
+# The extended brush sweeps the chimney: the conductor mould falls.
+[[step]]
+goto = [3541, 3561, 0]
+
+[[step]]
+use = [4193, 2, 5165, 3540, 3561]
+expect = "A lightning conductor mould"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The conductor cast from the silver bar at Port Phasmatys's furnace.
+[[step]]
+goto = [3687, 3479, 0]
+
+[[step]]
+use = [2355, 4, 11666, 3688, 3478]
+holds = [[952, 1], [995, 150], [4193, 1], [4200, 1], [2355, 1]]
+
+[[step]]
+pause = 2
+
+[[step]]
+button = [438, 37, 155]
+holds = [[952, 1], [995, 150], [4193, 1], [4200, 1], [4201, 1]]
+
+# The lightning conductor on the balcony.
+[[step]]
+goto = [3548, 3537, 2]
+
+[[step]]
+scenery = [5176, 3548, 3536, 1]
+expect = "You repair the lightning"
+chatbox = 213
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 5
+
+# Fenkenstrain gives the tower key.
+[[step]]
+goto = [3551, 3548, 0]
+npc = 1668
+
+[[step]]
+press = "talk"
+expect = "So did it work, then?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, I'm afraid it did,"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I can't see it anywhere."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I tricked it into going up to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So the creature wasn't all"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "...oh, what have I done..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Oh, I see, we're developing a"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Bit late for that, I'd say."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have no control over it!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "What do you want me to do"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Destroy it!!! Take the key to"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 6
+
+# The tower door (the key kept) and the ladder up to Lord Rologarth.
+[[step]]
+goto = [3548, 3550, 1]
+
+[[step]]
+scenery = [5172, 3548, 3551, 1]
+reach = [3548, 3552, 1]
+
+[[step]]
+pause = 4
+
+[[step]]
+scenery = [1747, 3548, 3554, 1]
+sees = 1671
+npc = 1671
+
+[[step]]
+press = "talk"
+expect = "I am commanded to destroy"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Oh that's *hic* not very"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Are you feeling ok?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Abso *hic* lutely. Never"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You don't look very dangerous."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "How *hic* do I look?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You really don't know, do"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "The creature stumbles over towards"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "AAAAARRGGGGHHHH!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The creature becomes instantly"
+chatbox = 211
+
+[[step]]
+press = "next"
+expect = "I'm sorry. I suppose I'm"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "No - it was him I wager -"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Who are - were - you?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I was Rologarth, Lord of the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So the castle wasn't really"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Is that what he told you? No,"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I found your brain in a jar"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "Of that I will not speak."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "That's it - I'm leaving this"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Only one - please stop"
+chatbox = 244
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 7
+
+# The Ring of Charos pickpocketed from Fenkenstrain finishes the quest.
+[[step]]
+goto = [3551, 3548, 0]
+npc = 1668
+
+[[step]]
+npcop = 3
+message = "You steal the Ring of Charos from Fenkenstrain."
+
+[[step]]
+reward = ["2 quest points", "Ring of Charos", "1,000 Theiving XP"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 4
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

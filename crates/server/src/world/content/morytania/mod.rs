@@ -6,6 +6,7 @@
 //! world/content/mod.rs.
 pub mod creature_of_fenkenstrain;
 pub mod fenkenstrain_dialogue;
+pub mod fenkenstrain_files;
 pub mod haunted_mine;
 pub mod nature_spirit;
 pub mod nature_spirit_dialogue;

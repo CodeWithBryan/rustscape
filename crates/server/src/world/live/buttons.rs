@@ -466,8 +466,8 @@ impl interface_packets::Context for Buttons<'_> {
                 .fur_clothing_button(&Self::p(p), b.opcode, b.slot)
                 .map_err(ui);
         }
-        // BookInterface's listener on 49 for the Witches' Diary
-        // (super::witchs_house).
+        // BookInterface's listener on 49 for the Witches' Diary and the
+        // Shield of Arrav book (super::witchs_house, super::shield_of_arrav).
         if plugin
             .value::<super::witchs_house::DiaryBookPlugin>()
             .is_some()

@@ -40,6 +40,7 @@ journals and reward screens); their dialogues are content ports
 | `content/region/morytania/quest/naturespirit/NatureSpiritQuest.kt` | `world::content::morytania::nature_spirit` (docs/nature-spirit.md) |
 | `content/region/morytania/quest/creatureoffenkenstrain/CreatureOfFenkenstrain.kt` | `world::content::morytania::creature_of_fenkenstrain` (docs/creature-of-fenkenstrain.md) |
 | `content/region/morytania/quest/hauntedmine/HauntedMine.kt` | `world::content::morytania::haunted_mine` (docs/haunted-mine.md) |
+| `content/region/misthalin/lumbridge/quest/tearsofguthix/TearsOfGuthix.kt` | `world::content::lumbridge::tears_of_guthix` (docs/tears-of-guthix.md; `quests::Host::current_time_millis`, `total_xp` and `api_attribute_long` for the companion's clock, the total experience and the saved date) |
 | `content/region/misthalin/wiztower/quest/ImpCatcher.java` | `world::content::wiztower::imp_catcher` (docs/imp-catcher.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
@@ -143,7 +144,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Imp Catcher, Demon Slayer, Merlin's Crystal, Hazeel Cult, Fight Arena, Sheep Herder). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine, Tears of Guthix, Imp Catcher, Demon Slayer, Merlin's Crystal, Hazeel Cult, Fight Arena, Sheep Herder). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's
@@ -155,7 +156,7 @@ What a `NotPorted` object does with a member its class overrides
 - `getConfig` and `updateVarps` are named skips: that quest's varp is not sent
   and its own varps are not set. `syncronizeTab` runs at every login, so refusing
   them would refuse every login. Sixteen classes are skipped this way: five
-  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and eleven override `updateVarps` (DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine; CreatureOfFenkenstrain now ported, docs/creature-of-fenkenstrain.md; HauntedMine's class ported but kept out of the live registry, docs/haunted-mine.md). Each
+  override `getConfig` (GoblinDiplomacy, DwarfCannon, ElementalWorkshopQuest, AnimalMagnetism and WhatLiesBelow) and eleven override `updateVarps` (DesertTreasure, TheGolemQuest, ZogreFleshEaters, ObservatoryQuest, WaterfallQuest, SeaSlug, TheHandintheSand, JunglePotion, ErnestTheChicken, CreatureOfFenkenstrain and HauntedMine; CreatureOfFenkenstrain now ported, docs/creature-of-fenkenstrain.md; HauntedMine now ported and registered, its varbit 382 colliding with Desert Treasure's as in the original, docs/haunted-mine.md). Each
   skip is counted under its class's name (`Foo.getConfig (...)`,
   `Foo.updateVarps (...)`). WolfWhistle's `getConfig` is ported
   (`live::quests::PORTED`): its varp 1178 is sent natively at login, so the

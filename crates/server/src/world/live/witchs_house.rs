@@ -261,7 +261,9 @@ impl crate::player::attributes::AttributeObject for DiaryCallback {
     }
 }
 
-/// BookInterface's component listener on 49 (the diary's page turns).
+/// BookInterface's component listener on 49 (the page turns of the diary
+/// and of the Shield of Arrav book, super::shield_of_arrav: the stored
+/// callback's display).
 pub struct DiaryBookPlugin;
 impl crate::world::component_objects::NativeObject for DiaryBookPlugin {}
 
@@ -1232,7 +1234,10 @@ impl Live {
             &callback,
             Some(AttributeValue::Object(o)) if o.as_any().downcast_ref::<DiaryCallback>().is_some()
         );
-        if !diary {
+        // The listener is shared with the Shield of Arrav book
+        // (super::shield_of_arrav): the stored callback's display runs.
+        let arrav = Live::is_arrav_book_callback(&callback);
+        if !diary && !arrav {
             return Ok(true);
         }
         let [back, forward] = books::FANCY_BOOK_3_49_BUTTON_IDS;
@@ -1258,9 +1263,20 @@ impl Live {
             books::CURRENT_PAGE_ATTRIBUTE,
             Some(AttributeValue::Int(page)),
         );
-        let shown = self.wh_display(p, page);
+        let shown = if diary {
+            self.wh_display(p, page)
+        } else {
+            self.arrav_book_display(p, page)
+        };
         self.inner.drain(p);
-        shown.map_err(|e| format!("WitchesDiaryBook.display: {e:?}"))?;
+        shown.map_err(|e| {
+            let book = if diary {
+                "WitchesDiaryBook"
+            } else {
+                "ShieldofArravBook"
+            };
+            format!("{book}.display: {e:?}")
+        })?;
         Ok(true)
     }
 

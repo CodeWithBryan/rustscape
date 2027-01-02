@@ -47,6 +47,7 @@ pub mod commands;
 pub mod construction;
 pub mod content;
 pub mod content_zones;
+pub mod creature_of_fenkenstrain;
 pub mod demon_slayer;
 pub mod desert_treasure;
 pub mod destination;
@@ -132,6 +133,7 @@ pub mod subclasses;
 pub mod system;
 pub mod tabs;
 pub mod talk;
+pub mod tears_of_guthix;
 #[cfg(feature = "test-hooks")]
 pub mod test_hooks;
 pub mod timers;

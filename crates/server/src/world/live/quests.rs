@@ -50,12 +50,14 @@ use crate::world::content::lighthouse::horror_from_the_deep::{self, HorrorFromTh
 use crate::world::content::lumbridge::lost_city::{self, LostCity};
 use crate::world::content::lumbridge::restless_ghost::{self, RestlessGhost};
 use crate::world::content::lumbridge::sheep_shearer::{self, SheepShearer};
+use crate::world::content::lumbridge::tears_of_guthix::{self, TearsOfGuthix};
 use crate::world::content::lumbridge::{
     cooks_assistant::{self, CooksAssistant},
     rune_mysteries::{self, RuneMysteries},
 };
 use crate::world::content::misthalin::priest_in_peril::{self, PriestInPeril};
 use crate::world::content::morytania::creature_of_fenkenstrain::{self, CreatureOfFenkenstrain};
+use crate::world::content::morytania::haunted_mine::{self, HauntedMine};
 use crate::world::content::morytania::nature_spirit::{self, NatureSpiritQuest};
 use crate::world::content::portsarim::pirates_treasure::{self, PiratesTreasure};
 use crate::world::content::rellekka::fremennik_trials::{self, FremennikTrials};
@@ -80,7 +82,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 43] = [
+pub const PORTED: [(&str, MakeQuest); 45] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -156,6 +158,11 @@ pub const PORTED: [(&str, MakeQuest); 43] = [
         Arc::new(ScorpionCatcher::default())
     }),
     (jungle_potion::CLASS, || Arc::new(JunglePotion::default())),
+    (haunted_mine::CLASS, || Arc::new(HauntedMine::default())),
+    (
+        tears_of_guthix::CLASS,
+        || Arc::new(TearsOfGuthix::default()),
+    ),
     (merlin_crystal::CLASS, || Arc::new(MerlinCrystal::default())),
     (hazeel_cult::CLASS, || Arc::new(HazeelCult::default())),
     (fight_arena::CLASS, || Arc::new(FightArena::default())),
@@ -1049,6 +1056,27 @@ impl quests::Host for QuestHost<'_> {
     fn scenery_replace(&mut self, location: [i32; 3], _: i32, id: i32, ticks: i32) -> Result<()> {
         self.inner.quest_scenery.push((location, id, ticks));
         Ok(())
+    }
+    fn current_time_millis(&mut self) -> Result<i64> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(binding)?;
+        Ok(now.as_millis() as i64)
+    }
+    fn total_xp(&mut self, player: Player) -> Result<i32> {
+        let p = self.p(player)?;
+        self.inner
+            .with_profile(&p, |profile| profile.skills.total_xp())
+            .map_err(binding)
+    }
+    fn api_attribute_long(&mut self, player: Player, key: &str, default: i64) -> Result<i64> {
+        use crate::player::attributes::AttributeValue;
+        let p = self.p(player)?;
+        match self.inner.canonical(&p).player.attributes().get(key) {
+            None => Ok(default),
+            Some(AttributeValue::Long(v)) => Ok(v),
+            Some(_) => Err(Error::Cast),
+        }
     }
 }
 

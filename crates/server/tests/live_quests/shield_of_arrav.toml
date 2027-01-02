@@ -1,0 +1,655 @@
+# Shield of Arrav (docs/shield-of-arrav.md) in the live world, the Phoenix Gang's way: the first of the two
+# characters the quest needs. Reldo starts it (10); the palace bookcase gives 'The Shield of Arrav', whose last page
+# (ShieldofArravBook on BookInterface's fancy book) sets 20; Reldo names Baraek (30), Baraek's 20 coins the hideout
+# (40); Straven sends the recruit to kill Jonny the Beard (60), whose death drops the intelligence report
+# (JohnnyBeardNPC); the report makes a Phoenix (70, the weapon store key). The hideout's door and chest give the
+# Phoenix half, the curator two half certificates; the key's weapon store gives the two Phoenix crossbows the Black
+# Arm character needs (shield_of_arrav_black_arm.toml, whose save holds them and one Phoenix half certificate: the
+# trade between the two). This character's save holds one Black Arm half certificate in return; joined with its own
+# half, King Roald pays the reward (100).
+#
+# Travel between the places is by goto; every quest action is a real one.
+quest = "SHIELD_OF_ARRAV"
+npc = 2660
+at = [3210, 3494, 0]
+character = "arravphoenix"
+inventory = [[0, 995, 100], [1, 11174, 1]]
+equipment = [[3, 1333, 1]]
+skills = [[0, 40, 37224], [1, 40, 37224], [2, 40, 37224], [3, 40, 37224]]
+
+[[step]]
+stage = 0
+
+# Reldo in the palace library.
+[[step]]
+press = "talk"
+expect = "Hello stranger."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Hello stranger."
+expect = "Hello stranger."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm in search"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm in search  of a quest."
+expect = "I'm in search of a quest."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm. I don't... believe"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Let me think actually..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ah yes. I know. If you look"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm not not sure where the"
+chatbox = 242
+
+# ReldoDialogue's stage 14 ("Thank you.") is never reached: the quest started at 13, so the next Continue runs
+# the stage-10 branch, whose case 14 ends the dialogue (the original's).
+[[step]]
+press = "end"
+
+[[step]]
+stage = 10
+
+# The bookcase (ShieldArravPlugin) opens Reldo's "book" branch.
+[[step]]
+scenery = [2402, 3212, 3493, 2]
+expect = "Aha! 'The Shield of Arrav'!"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You take the book from the"
+chatbox = 210
+
+[[step]]
+press = "end"
+holds = [[995, 100], [11174, 1], [757, 1]]
+
+# The book's read (ShieldofArravBook): BookInterface's fancy book 49, three page sets.
+[[step]]
+click = [757, 2]
+expect = "by A.R Wright"
+chatbox = 49
+
+[[step]]
+button = [49, 53]
+expect = "However, in the year 143"
+chatbox = 49
+
+# The last page sets 20.
+[[step]]
+button = [49, 53]
+expect = "This tactic did not work"
+chatbox = 49
+
+[[step]]
+stage = 20
+
+[[step]]
+close = true
+
+[[step]]
+press = "talk"
+expect = "Hello stranger."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Hello stranger."
+expect = "Hello stranger."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok. I've read the book. Do"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No, I don't. I think I know"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "If I were you I would talk to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks, I'll try that!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 30
+
+# Baraek in the market square.
+[[step]]
+goto = [3218, 3433, 0]
+npc = 547
+
+[[step]]
+press = "talk"
+expect = "Can you tell me where"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Can you tell me where I can find the Phoenix Gang?"
+expect = "Can you tell me where I can"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Sh sh sh, not so loud! You"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "So DO you know where they are?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I may do."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "But I don't to get in trouble"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Of course, if I was, say 20"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Okay. Have 20 gold coins."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Okay. Have 20 gold coins."
+expect = "Okay. Have 20 gold coins."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ok, to get to the gang"
+chatbox = 244
+holds = [[995, 80], [11174, 1], [757, 1]]
+
+[[step]]
+press = "next"
+expect = "Gang. they're operating there"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Thanks!"
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 40
+
+# The hideout: the ladder down to Straven.
+[[step]]
+goto = [3240, 3382, 0]
+
+# The hideout's front door (24381) first: the ladder's room is walled on every other side.
+[[step]]
+scenery = [24381, 3241, 3382, 1]
+adds = 24379
+
+[[step]]
+scenery = [24363, 3244, 3383, 1]
+sees = 644
+npc = 644
+
+[[step]]
+press = "talk"
+expect = "What's through the door?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hey! You can't go in there."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I know who you are!"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I know who you are!"
+expect = "I know who you are!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Really?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Who are we then?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This is the headquarters of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "No, this is a legitimate"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Supposing we were this crime"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'd like to offer you my services."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'd like to offer you my services."
+expect = "I'd like to offer you my"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You mean you'd like to join"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "well obviously I can't speak"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You can't be too careful, you"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Generally someone has to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "How would I go about doing"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Obviously, I would have no"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Although having said that, a"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "The Blue Moon Inn is just by"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "OBVIOUSLY I know NOTHING"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Ok, I'll get right on it."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 60
+
+# Jonny the Beard in the Blue Moon Inn: his death drops the report (JohnnyBeardNPC).
+[[step]]
+goto = [3223, 3398, 0]
+npc = 645
+
+[[step]]
+attack = 645
+
+[[step]]
+take = [761]
+
+# Back to Straven.
+[[step]]
+goto = [3240, 3382, 0]
+
+# The front door is still open (DoorActionHandler restores it after 500 ticks).
+[[step]]
+scenery = [24363, 3244, 3383, 1]
+sees = 644
+npc = 644
+
+[[step]]
+press = "talk"
+expect = "How's your little mission"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have the intelligence"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Let's see it then."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand over the report. The"
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Yes. Yes, this is very good."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Ok! You can join the Phoenix"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Nice to meet you."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Take this key."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Straven hands you a key."
+chatbox = 241
+
+[[step]]
+stage = 70
+
+[[step]]
+press = "next"
+expect = "This key will give you access"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The hideout's door opens for a Phoenix; the chest holds the Phoenix half.
+[[step]]
+scenery = [2397, 3247, 9779, 1]
+message = "The door automatically opens for you."
+
+[[step]]
+pause = 4
+
+# The chest's room: its door (24381) on the way.
+[[step]]
+goto = [3238, 9768, 0]
+
+[[step]]
+scenery = [24381, 3238, 9767, 1]
+adds = 24379
+
+[[step]]
+scenery = [2403, 3235, 9761, 1]
+adds = 2404
+
+[[step]]
+scenery = [2404, 3235, 9761, 1]
+expect = "You find half of a shield"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+# The Varrock Museum: Curator Haig Halen takes the half for two half certificates.
+[[step]]
+goto = [3257, 3449, 0]
+npc = 646
+
+[[step]]
+press = "talk"
+expect = "Welcome to Varrock Museum!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Have you any interesting news?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I have the Shield of Arrav"
+expect = "I have the Shield of Arrav"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have half the shield of"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "The Shield of Arrav!"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Well, I'm here to claim it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Let me have a look at it"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The curator peers at the"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "This is incredible!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "That shield has been missing"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Leave the shield here with me"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Can I have two certificates"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Yes, certainly. Please hand"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "You hand over the shield half."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "The curator writes out two"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Of course you won't actually"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What? I went through a lot of"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Well, if you were to get me"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Okay, I'll see what I can do."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+# The weapon store (the key's door, ladder up): the weapons master lets a Phoenix take the two crossbows.
+[[step]]
+goto = [3251, 3388, 0]
+
+[[step]]
+scenery = [2398, 3251, 3386, 1]
+reach = [3251, 3385, 0]
+
+[[step]]
+pause = 4
+
+[[step]]
+scenery = [24354, 3252, 3384, 1]
+sees = 643
+
+[[step]]
+take = [767, 3245, 3385]
+
+[[step]]
+pause = 3
+
+[[step]]
+take = [767, 3243, 3383]
+
+[[step]]
+pause = 5
+
+# The two halves joined (CertificatePlugin).
+[[step]]
+combine = [11173, 4, 11174, 1]
+holds = [[995, 80], [769, 1], [757, 1], [759, 1], [11173, 1], [767, 1], [767, 1]]
+
+# King Roald in the palace pays the reward.
+[[step]]
+goto = [3221, 3473, 0]
+npc = 648
+
+[[step]]
+press = "talk"
+expect = "Priest in Peril"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Talk about Shield of Arrav"
+expect = "Greetings, your Majesty."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Your majesty, I have come to"
+chatbox = 65
+
+[[step]]
+press = "next"
+expect = "You show the certificate to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "My goodness! This claim is"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I never thought I would live"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I heard that you found half"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You hand over a certificate."
+chatbox = 242
+
+[[step]]
+reward = ["1 Quests Points", "600 Coins"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 1
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

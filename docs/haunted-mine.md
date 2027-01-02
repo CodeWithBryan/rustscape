@@ -12,12 +12,16 @@ live scenario.
 | --- | --- | --- |
 | `HauntedMine.kt` (journal, `reset`, `finish`, `setStage`, `updateVarps`) | `world::content::morytania::haunted_mine` | the quests corpus (with `LairOfTarn.kt` for its attribute and `ClipMaskSupplier.java` for `GhostClipper`) |
 
-The class is **not** in the live quest registry (`world/live/quests.rs`, `PORTED`): the live world keeps the
-`NotPorted` object (its getConfig and updateVarps skipped, as before). Its `updateVarps` writes varbit 382 at every
-`syncronizeTab`, and at stage 0 its last write is 8; Desert Treasure keeps the troll child's reunion in the same
-varbit 382 (`varbitChildReunite`), so with the class registered a quest tab refresh can undo it (the original's
-collision). With the class registered, the full live_world's `desert_treasure` scenario failed at the troll child
-("Hello there." never said); without it, it passes. Registering it needs that collision settled first.
+The class is in the live quest registry (`world/live/quests.rs`, `PORTED`), as in the original. Its `updateVarps`
+writes varbit 382 (varp 442, bits 19 to 23) at every `syncronizeTab`: at stages 0 to 7 its last write is 8, at 100 it
+writes 11, at stage 8 nothing. Desert Treasure keeps the troll child's morph in the same varbit 382
+(`varbitChildReunite`: 0 shows 1934, 1 to 5 show 1933), and the original's `QUESTS` is a TreeMap over the `Quests`
+enum, where `DESERT_TREASURE` comes before `HAUNTED_MINE`, so Haunted Mine's write is the last at every sync. At 8 or
+11 `NPCDefinition.getChildNPC` falls to the last child id, -1, and the troll child shows its base NPC 1932, which has
+no options: `processNpcAction` finds no option and the troll child cannot be talked to (the chocolate cake's use-with
+still works, it is keyed by 1932). This is the original's collision and the live world keeps it: the
+`desert_treasure` scenario's character has Haunted Mine at stage 8 (no writes), and with Haunted Mine at stage 0 it
+fails at the troll child's "Hello there." exactly as the original would.
 
 Quirks kept: the journal reads ContentAPI `getQuestStage`, not its argument, and stage 0 calls `limitScrolling`
 twice (true, then false); `reset` and `updateVarps` pass the quest's varp id (382) to `setVarbit` as a varbit id;
@@ -29,11 +33,12 @@ each test reads the stage again; `reset` removes Lair of Tarn's kill.
 - `ZealotDialogue.kt`, `HauntedMineListeners.kt`, `AbandonedMineZones.kt`, `PointsSettingsInterface.kt`,
   `PointsSettingsCutscene.kt`, `TreusDaythCutscene.kt` and the NPC classes (`LoadingCraneNPC`, `MinecartNPC`,
   `MischievousGhostNPC`, `PossessedPickaxeNPC`, `SkeletalMinerNPC`, `TreusDaythNPC`), and `GhostClipper`'s use.
-- No live scenario, and no live registration (above).
+- No live scenario: the quest's content (above) is not ported, so no stage can be reached live.
 
 ## Rules for changes
 
 - Run `suite::quests` and `cargo xtask quests-oracle --check` (JDK 11).
-- Registering the class live adds its seven stage-0 writes of varbit 382 to the live quest tab's native entry
-  count (`QUEST_TAB_NATIVE` in crates/server/tests/live_world.rs, 76 to 83) and makes varp 442 native in
-  `reinitVarps` (its `differ` list loses "013a"); see above for why it is not registered.
+- The live registration's seven stage-0 writes of varbit 382 are counted in the live quest tab's native entries
+  (`QUEST_TAB_NATIVE` in crates/server/tests/live_world.rs) and make varp 442 native in `reinitVarps` (its `differ`
+  list lost "013a"). Keep the collision with Desert Treasure above; keep `desert_treasure.toml`'s Haunted Mine stage
+  8 while the scenario talks to the troll child.

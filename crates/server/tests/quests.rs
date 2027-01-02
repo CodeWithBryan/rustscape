@@ -32,6 +32,7 @@ use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::restless_ghost::RestlessGhost;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
+use rs09_server::world::content::lumbridge::tears_of_guthix::TearsOfGuthix;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::morytania::creature_of_fenkenstrain::CreatureOfFenkenstrain;
 use rs09_server::world::content::morytania::haunted_mine::HauntedMine;
@@ -440,6 +441,25 @@ impl Host for World {
     fn scenery_replace(&mut self, at: [i32; 3], from: i32, id: i32, ticks: i32) -> Result<()> {
         self.emit(json!(["scenery_replace", from, at, id, ticks]))
     }
+    fn current_time_millis(&mut self) -> Result<i64> {
+        self.emit(json!(["current_time_millis"]))?;
+        Ok(self
+            .acting()
+            .get("now")
+            .and_then(Json::as_i64)
+            .unwrap_or(1_700_000_000_000))
+    }
+    fn total_xp(&mut self, _: Player) -> Result<i32> {
+        self.emit(json!(["total_xp"]))?;
+        Ok(self.acting().get("totalXp").map_or(0, int))
+    }
+    fn api_attribute_long(&mut self, _: Player, key: &str, default: i64) -> Result<i64> {
+        self.emit(json!(["attribute", key, default]))?;
+        match self.acting()["attributes"].get(key) {
+            None => Ok(default),
+            Some(v) => v.as_i64().ok_or(Error::Cast),
+        }
+    }
     fn define_plugin(&mut self, class: &str) -> Result<()> {
         self.emit(json!(["define_plugin", class]))
     }
@@ -742,6 +762,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "haunted" {
         return Arc::new(HauntedMine::default());
     }
+    if spec["kind"] == "tears" {
+        return Arc::new(TearsOfGuthix::default());
+    }
     if spec["kind"] == "goblin" {
         return Arc::new(GoblinDiplomacy::default());
     }
@@ -1026,7 +1049,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 122909);
+    assert_eq!(provenance["caseCount"], 125326);
 }
 
 #[test]

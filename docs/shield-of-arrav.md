@@ -54,17 +54,24 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
   the zoom. Update the copies when their originals change.
 - ShieldArravPlugin's static `MESSAGE_COMPONENT` is made when its class first loads in a JVM: the generator runs the
   designed and the failure cases in two, and the kit model (`arrav_load_class`) lists it in the first case of each.
-- A Phoenix crossbow's ground "take" is refused by name live (`CROSSBOW_REFUSAL`, docs/live-world.md); keep the
-  refusal until the live ground item options run content handlers.
+- Live, the book's "read", Jonny the beard's death and a Phoenix crossbow's "take" are bound in
+  `world/live/shield_of_arrav.rs`; run both scenarios (`RS09_LIVE_SCENARIOS=shield_of_arrav,shield_of_arrav_black_arm`)
+  after changing them.
+
+## Live
+
+- `ShieldofArravBook` (757's "read"): the fancy book interface of the live books, its pages turned by the shared
+  diary-book button handler; its last page at stage 10 sets stage 20.
+- `JohnnyBeardNPC` (645's finalizeDeath): the intelligence report (761) dropped at stage 60 on the Phoenix mission.
+- A Phoenix crossbow's "take" (767): the weapons master's guard, then PickupHandler's take, run after the walk.
+- The quest needs one player per gang for the whole certificate; the scenarios script two characters:
+  `crates/server/tests/live_quests/shield_of_arrav.toml` (the Phoenix gang: Reldo, the book, Baraek, Straven,
+  Jonny's report, the Phoenix half, the curator, King Roald) and `shield_of_arrav_black_arm.toml` (Charlie, Katrine,
+  the weapon store's crossbows, the Black Arm half and the whole certificate from both halves).
 
 ## Not ported
 
-- `ShieldofArravBook` (the book's "read", 757: BookInterface's fancy book; its last page sets stage 10 to 20): the
-  book interface (world/books) has no live binding, so the stage cannot be reached by reading live.
-- `JohnnyBeardNPC` (645's finalizeDeath: the intelligence report dropped at stage 60 on the Phoenix mission).
-- A Phoenix crossbow's ground "take" live (see the rules).
 - Heroes' Quest's `StravenDialogueFile` and `KatrineDialogueFile` (refused by name).
-- The quest needs two players (one per gang) for the whole certificate; no live_world scenario walks it yet.
 
 ## The corpora
 

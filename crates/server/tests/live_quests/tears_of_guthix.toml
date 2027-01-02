@@ -1,0 +1,231 @@
+# Tears of Guthix (docs/tears-of-guthix.md) in the live world, from Juna's story to the reward and the first visit
+# after it. Juna (the multiloc 6657 beside the Tears cave: 31302 while varbit 451 is 0 or 1, 31303 from 2) hears
+# that the player wants a story (JunaDialogue, JunaDialogueFile: 1); the magic stone carved with the chisel
+# (TearsOfGuthixListeners) makes the stone bowl, handed to Juna (100). Back at Juna with a weapon wielded the story
+# is heard but both hands must be free; the bullseye lantern's lens is swapped for a sapphire, and the lit
+# sapphire lantern used on a light creature throws the player across the chasm.
+#
+# The save holds ten completed quests worth 43 quest points (TearsOfGuthix.hasRequirements' threshold), Firemaking
+# 49 and Crafting and Mining 20, and the Attack experience that puts the total above 100,000 (so at stage 100 the
+# week and the adventures are both past: the hands-free branch). Travel is by goto; every quest action is a real
+# one. The tab config is varbit 451 (the class's configs 449, 451, 0, 1, 2).
+quest = "TEARS_OF_GUTHIX"
+npc = 2021
+at = [3229, 9504, 2]
+character = "tearsguthix"
+inventory = [[0, 4703, 1], [1, 1755, 1], [2, 4702, 1], [3, 4548, 1], [4, 1607, 1]]
+equipment = [[3, 1333, 1]]
+skills = [[0, 99, 13034431], [11, 49, 83014], [12, 20, 4470], [14, 20, 4470]]
+stages = [
+    ["MERLINS_CRYSTAL", 100],
+    ["GOBLIN_DIPLOMACY", 100],
+    ["THE_GRAND_TREE", 100],
+    ["ROMEO_JULIET", 100],
+    ["DRUIDIC_RITUAL", 100],
+    ["WITCHS_HOUSE", 100],
+    ["SHEEP_HERDER", 100],
+    ["ERNEST_THE_CHICKEN", 100],
+    ["BLACK_KNIGHTS_FORTRESS", 100],
+    ["PRINCE_ALI_RESCUE", 100],
+]
+configs = [[0, 451, 0], [1, 451, 1], [100, 451, 2]]
+
+# The ten completed quests: 43 quest points.
+[[step]]
+points = 43
+
+[[step]]
+stage = 0
+
+[[step]]
+journal = ["I can start this quest by speaking to", "43 quest points"]
+
+# Juna, beside the Tears of Guthix cave.
+[[step]]
+goto = [3251, 9516, 2]
+
+[[step]]
+scenery = [6657, 3252, 9516, 1]
+expect = "Tell me... a story..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "A story?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have been waiting here three thousand years,"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "An adventurer such as yourself must have many tales to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The more I enjoy your story, the more time I will give"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Then you can drink of the power of balance, which will"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Okay..."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Okay..."
+expect = "Okay..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You tell Juna some stories of your adventures."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Blah blah blah something about recent quest I did that"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Blah blah blah that's so cool, I'm totally interested"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Your stories have entertained me. I will let you into"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But first you will need to make a bowl in which to"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "There is a cave on the south side of the chasm that is"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Mine some stone from that cave, make it into a bowl,"
+chatbox = 243
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+journal = ["I met Juna the serpent in a deep chasm beneath the"]
+
+# The magic stone carved into the bowl.
+[[step]]
+combine = [4703, 0, 1755, 1]
+message = "You make a stone bowl."
+
+[[step]]
+scenery = [6657, 3252, 9516, 1]
+expect = "Before you can collect the Tears of Guthix you must"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I have a bowl."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I will keep your bowl for you, so that you may collect"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Now... tell me another story, and I will let you"
+chatbox = 242
+
+[[step]]
+press = "next"
+reward = ["1 quest point", "1,000 Crafting XP", "Access to the Tears of Guthix", "cave"]
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 44
+
+[[step]]
+close = true
+
+[[step]]
+journal = ["QUEST COMPLETE!", "I have had enough adventures to tell Juna more stories,"]
+
+# Back at Juna (31303 now) with the scimitar wielded.
+[[step]]
+scenery = [6657, 3252, 9516, 1]
+expect = "Tell me... a story..."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Okay..."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Okay..."
+expect = "Okay..."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "You tell Juna some stories of your adventures."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "Blah blah blah something about recent quest I did that"
+chatbox = 66
+
+[[step]]
+press = "next"
+expect = "Blah blah blah that's so cool, I'm totally interested"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Your stories have entertained me. I will let you into"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "But you must have both hands free to carry the bowl."
+chatbox = 242
+
+[[step]]
+press = "end"
+
+# The bullseye lantern's lens swapped for the sapphire.
+[[step]]
+combine = [4548, 3, 1607, 4]
+message = "You swap the lantern's lens for a sapphire."
+holds = [[1755, 1], [4702, 1], [4701, 1], [4542, 1]]
+
+# The lit sapphire lantern on a light creature, from the chasm's north side.
+[[step]]
+goto = [3229, 9520, 2]
+npc = 2021
+
+[[step]]
+useon = [4702, 2]
+message = "The light-creature is attracted to your beam and comes towards you..."

@@ -54,6 +54,8 @@ def fenk(when='before'):
     return dict(kind='fenk', quest='CREATURE_OF_FENKENSTRAIN', when=when)
 def haunted(when='before'):
     return dict(kind='haunted', quest='HAUNTED_MINE', when=when)
+def tears(when='before'):
+    return dict(kind='tears', quest='TEARS_OF_GUTHIX', when=when)
 def witchhouse(when='before'):
     return dict(kind='witchhouse', quest='WITCHS_HOUSE', when=when)
 def scorpion(when='before'):
@@ -139,8 +141,12 @@ def rune(when='before'):
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None):
+           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None, now=None, total_xp=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
+    if now is not None:
+        out['now'] = now
+    if total_xp is not None:
+        out['totalXp'] = total_xp
     if scenery is not None:
         out['scenery'] = scenery
     if bank:
@@ -185,8 +191,8 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle',
-                 'combat_level', 'npc_new', 'npc_walks', 'npc_respawn', 'npc_init', 'npc_direction']
+                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'current_time_millis',
+                 'total_xp', 'combat_level', 'npc_new', 'npc_walks', 'npc_respawn', 'npc_init', 'npc_direction']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -1525,6 +1531,64 @@ def haunted_cases():
     yield case(Q, [op('has_requirements', quest=HM), op('is_started', quest=HM)], [player(stages=[(M, 2)])]), None
 
 
+def tears_cases():
+    # TearsOfGuthix (the unchanged class): the journal by the repository's stage (getStage, the argument shadowed) and
+    # ContentAPI getQuestStage for the start. Stage 0 reads the Firemaking, Crafting and Mining static levels and the
+    # quest points in every mix, then Crafting and Smithing for the advantages; 1 to 99 the story so far; 100 the
+    # summary and the minigame's four branches by the companion's daysLeft (System.currentTimeMillis, redirected to the
+    # case's "now", against the saved date, a Long), xpLeft (Skills.getTotalXp against the saved amount) and
+    # questPointsLeft (the points against the saved points); reset (the three attributes); start, setStage, sync_tab
+    # and getConfig (varbit 451: 0, 1, 2); the finish (1,000 Crafting experience) and its close.
+    T = 120
+    TG = 'TEARS_OF_GUTHIX'
+    DATE = '/save:quest:tearsofguthix-previousdateofaccess'
+    XP = '/save:quest:tearsofguthix-previousxpamount'
+    QP = '/save:quest:tearsofguthix-previousquestpoints'
+    DAY = 86400000
+    NOW = 1700000000000
+    Q = [tears(), DORIC]
+    j = lambda stage: op('draw_journal', quest=TG, stage=stage)
+    for fire in [48, 49]:
+        for craft in [19, 20, 49]:
+            for mining in [19, 20]:
+                for points in [42, 43]:
+                    every = fire == 49 and craft == 49 and mining == 20 and points == 43
+                    none = fire == 48 and craft == 19 and mining == 19 and points == 42
+                    yield case(Q, [j(0)], [player(stages=[(T, 0)], points=points,
+                                                 levels={11: fire, 12: craft, 14: mining, 13: 49 if every else 1})]), \
+                        0 if every or none else None
+    for stage in [1, 50, 99, 100, 150, -1]:
+        yield case(Q, [j(stage)], [player(stages=[(T, stage)])]), 0 if stage in (1, 100) else None
+    yield case(Q, [j(100)], [player(stages=[(T, 1)])]), None
+    yield case(Q, [j(1)], [player(stages=[(T, 100)])]), None
+    # The minigame's branches at 100: days left (the saved date 0 to 7 days back, and ahead), the total experience
+    # gained since (none, some, 100,000 and more) and the quest points gained (none, one).
+    for back in [0, 1, 6, 7, 30, -1]:
+        for gained in [0, 40000, 100000, 250000]:
+            for qp_gained in [0, 1]:
+                attrs = {DATE: NOW - back * DAY - 5, XP: 1000000, QP: 50}
+                yield case(Q, [j(100)], [player(stages=[(T, 100)], points=50 + qp_gained, attributes=attrs, now=NOW,
+                                                total_xp=1000000 + gained)]), \
+                    0 if (back, gained, qp_gained) in ((1, 0, 0), (30, 250000, 1)) else None
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], now=NOW, total_xp=0)]), 0
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], attributes={DATE: 0}, now=3 * DAY, total_xp=500)]), None
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], attributes={DATE: 7}, now=NOW)]), None
+    yield case(Q, [op('reset', quest=TG)], [player(stages=[(T, 100)], attributes={DATE: NOW, XP: 5, QP: 6})]), 0
+    yield case(Q, [op('reset', quest=TG)], [player(stages=[(T, 0)])]), None
+    for stage in [0, 1, 50, 100]:
+        yield case(Q, [op('set_stage', quest=TG, stage=stage), j(stage)], [player(stages=[(T, 1)])]), \
+            0 if stage in (1, 100) else None
+    for stage in [0, 1, 100]:
+        yield case(Q, [op('sync_tab')], [player(stages=[(T, stage)])]), 0 if stage == 100 else None
+    yield case(Q, [op('finish', quest=TG), op('close_reward'), j(100)], [player(stages=[(T, 1)], points=43, now=NOW)]), 0
+    yield case(Q, [op('finish', quest=TG), op('finish', quest=TG)], [player(stages=[(T, 1)])]), None
+    yield case(Q, [op('start', quest=TG), j(10), op('set_stage', quest=TG, stage=1), j(1),
+                   op('get_config', quest=TG, stage=0), op('get_config', quest=TG, stage=1), op('get_config', quest=TG, stage=100),
+                   op('to_string', quest=TG)]), 0
+    yield case([tears(when='scan'), DORIC], [op('get_quest', quest=TG), j(1)]), 0
+    yield case(Q, [op('has_requirements', quest=TG), op('is_started', quest=TG)], [player(stages=[(T, 1)])]), None
+
+
 def witchhouse_cases():
     # WitchsHouse (the unchanged class): the journal by the argument stage (0; any other the two struck lines, 10 the
     # garden line, 100 or more the struck ending and QUEST COMPLETE); the finish (the two reward lines through
@@ -1732,6 +1796,6 @@ def cases():
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases,
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, tears_cases, imp_cases, demon_cases,
                   merlin_cases, hazeel_cases, arena_cases, herder_cases]:
         yield from group()

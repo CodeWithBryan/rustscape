@@ -682,6 +682,13 @@ pub trait Host {
     /// the scenery `from` at `location`.
     fn scenery_replace(&mut self, location: [i32; 3], from: i32, id: i32, ticks: i32)
     -> Result<()>;
+    /// `System.currentTimeMillis()` (TearsOfGuthix's companion `daysLeft`).
+    fn current_time_millis(&mut self) -> Result<i64>;
+    /// `player.skills.totalXp` (`Skills.getTotalXp`: TearsOfGuthix's `xpLeft`).
+    fn total_xp(&mut self, player: Player) -> Result<i32>;
+    /// ContentAPI `getAttribute<Long>(player, key, default)` (`Cast` for
+    /// another stored type): TearsOfGuthix's saved date.
+    fn api_attribute_long(&mut self, player: Player, key: &str, default: i64) -> Result<i64>;
     /// `player.getProperties().getCombatLevel()` (FightArena's journal).
     fn combat_level(&mut self, player: Player) -> Result<i32>;
     /// `new <class>(id, Location.create(x, y, z))` of an NPC (SheepHerder's
