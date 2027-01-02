@@ -367,7 +367,7 @@ impl Live {
         state
             .locks(&p.0)
             .map_err(bind)?
-            .lock(i32::MAX, state, &mut crate::world::action_locks::Clock)
+            .lock_forever(state, &mut crate::world::action_locks::Clock)
             .map_err(bind)
     }
 

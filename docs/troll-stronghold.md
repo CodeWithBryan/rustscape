@@ -36,7 +36,7 @@ and tick hooks in subclasses.rs and npcs.rs):
   sets stage 3 again, as the original does at stage 4), else through;
 - the prison door (3780 "unlock"): through from stage 8; else with the prison key stage 5 moves to 8, the key is
   removed and the door walked ("You unlock the prison door."); else "The prison door is locked.";
-- Twig's (1128) and Berry's (1129) "pickpocket": the player locked, then a world pulse: level 30 Thieving (current)
+- Twig's (1128) and Berry's (1129) "pickpocket": the player locked (`lock()`: ActionLocks `lock_forever`), then a world pulse: level 30 Thieving (current)
   or the message (the player stays locked, as the original's); on its fourth run the original's roll
   (`ceil((level * 50 - 30) / 30 / 3 * 4) >= RandomFunction.random(99)`): the cell key at stages 8 to 10, else "You
   find nothing"; a failure is the guard's chat, its awake form for 50 ticks and its attack; the player unlocked;

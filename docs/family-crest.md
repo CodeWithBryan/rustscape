@@ -66,7 +66,8 @@ Differences, each named in docs/live-world.md's dead-end list:
   not sent: the live world has no per-player scenery packets yet; the attribute and the doors work as the original's;
 - the zone's `enter`/`leave` are detected each tick from the player's location (the live world has no MapZone
   borders); the spawn holds a new Chronozon each time rather than the zone's one object (its totals reset as
-  `init()` does);
+  `init()` does). A live Chronozon away from his spawn (another player pulled him more than 5 tiles off) is cleared
+  first, so only one ever exists and the new player is his target, as the original's re-init of its one object;
 - ChronozonNPC's `player.debug` lines are not written.
 
 ## Rules for changes

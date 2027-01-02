@@ -549,6 +549,19 @@ impl Live {
         if near {
             return Ok(());
         }
+        // The zone holds ONE ChronozonNPC: a live one away from the spawn is re-initialised at spawnLoc for this
+        // player (setPlayer(e), location = spawnLoc, init()), so the previous target's kill no longer counts, as in
+        // the original. Here the old NPC is cleared and a fresh one spawned, so only one Chronozon ever exists.
+        if let Some(old) = self.content.family_crest.chronozon.take()
+            && self
+                .inner
+                .npcs
+                .rows
+                .get(&old.npc.node())
+                .is_some_and(|r| r.active)
+        {
+            self.npc_clear(&old.npc.0).map_err(bind)?;
+        }
         // setPlayer(e), isRespawn = false, location = spawnLoc, init() (the four totals reset).
         let [x, y, z] = SPAWN;
         let npc = P(self
