@@ -1,27 +1,29 @@
 # Heroes' Quest (docs/heroes-quest.md) in the live world, played through by two characters, one of each Shield of
-# Arrav gang (the quest needs both): the Phoenix Gang member (the scenario's character) and the Black Arm Gang member
-# (`second`, the `who = 2` steps). Both have 55 quest points (the fifteen quests complete, among them the four the
-# guild asks for) and the four skills; Achietties lets each of them start (stage 1). Straven and Katrine send them
-# to Brimhaven (2). The Black Arm member gives Grubor the password, goes through the office door (HeroesQuestListener)
-# and takes Hartigen's ID papers from Trobert (3), shows them to Garv in the black armour (4), walks through the
-# mansion's front door and hands them to Grip: the duties, then the miscellaneous key, dropped outside for the
-# Phoenix member. The Phoenix member asks Alfonse for gherkins (3), goes through the kitchen door to Charlie (4),
-# picks up the key, pushes through the kitchen wall, uses the key on the back door and kills Grip (GripBehavior: 5,
-# his key ring on the floor). The Black Arm member picks the key ring up, uses it on the chest door, opens and
-# searches the chest (5: two candlesticks) and drops one for the Phoenix member. Each hands a candlestick to their
-# leader for a Master Thieves' armband (6). The Phoenix member kills a firebird on Entrana and takes its feather
-# (too hot bare-handed, then in the ice gloves); the Black Arm member carries one. Each hands Achietties the three
-# items: the reward screen, the quest point and the twelve skills' experience (100).
+# Arrav gang (the quest needs both): the Phoenix Gang member (the scenario's character) and the Black Arm Gang
+# member (`second`, the `who = 2` steps). Both have 55 quest points (the fifteen quests complete, among them the
+# four the guild asks for) and the four skills; Achietties lets each of them start (stage 1). Straven and Katrine
+# send them to Brimhaven (2). The Black Arm member gives Grubor the password, goes through the office door
+# (HeroesQuestListener) and takes Hartigen's ID papers from Trobert (3), shows them to Garv in the black armour (4),
+# walks through the mansion's front door and hands them to Grip: the duties, then the miscellaneous key, dropped
+# outside for the Phoenix member. The Phoenix member asks Alfonse for gherkins (3), goes through the kitchen door to
+# Charlie (4), picks up the key, pushes through the kitchen wall, opens the passage's door, uses the key on the back
+# door and shoots Grip through the back room's window (scenery 2637 blocks walking, not projectiles: a melee
+# character cannot reach him) (GripBehavior: 5, his key ring on the floor). The Black Arm member picks the key ring
+# up, uses it on the chest door, opens and searches the chest (5: two candlesticks) and drops one outside the front
+# door for the Phoenix member, who has come back out through the passage and the kitchen. Each hands a candlestick
+# to their leader for a Master Thieves' armband (6). The Phoenix member kills a firebird on Entrana and takes its
+# feather (too hot bare-handed, then in the ice gloves); the Black Arm member carries one. Each hands Achietties the
+# three items: the reward screen, the quest point and the twelve skills' experience (100).
 # Set by the saves, not by a real action: the fifteen prerequisite quests, the gangs, the skills, the black armour,
-# the ice gloves, the cooked lava eels (fishing them is the gathering and cooking ports') and the second fire
-# feather.
+# the ice gloves, the Phoenix member's magic shortbow, rune arrows and whip (worn for the firebird), the cooked lava eels (fishing them is the
+# gathering and cooking ports') and the second fire feather.
 quest = "HEROES_QUEST"
 npc = 796
 at = [2902, 3510, 0]
 character = "hqphoenix"
-inventory = [[0, 1580, 1], [1, 2149, 1]]
-equipment = [[3, 4151, 1], [4, 1127, 1], [7, 1079, 1]]
-skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [7, 53, 142000], [10, 53, 142000], [14, 50, 101400], [15, 25, 7900]]
+inventory = [[0, 1580, 1], [1, 2149, 1], [2, 4151, 1]]
+equipment = [[3, 861, 1], [4, 1127, 1], [7, 1079, 1], [13, 892, 500]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [4, 99, 13034431], [7, 53, 142000], [10, 53, 142000], [14, 50, 101400], [15, 25, 7900]]
 stages = [["SHIELD_OF_ARRAV", 100], ["LOST_CITY", 100], ["MERLINS_CRYSTAL", 100], ["DRAGON_SLAYER", 100], ["ROMEO_JULIET", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100], ["DRUIDIC_RITUAL", 100], ["WITCHS_HOUSE", 100], ["SHEEP_HERDER", 100], ["ERNEST_THE_CHICKEN", 100], ["BLACK_KNIGHTS_FORTRESS", 100], ["PRINCE_ALI_RESCUE", 100], ["DEMON_SLAYER", 100], ["VAMPIRE_SLAYER", 100]]
 attributes = { "phoenix-gang" = true }
 
@@ -756,14 +758,21 @@ reach = [2786, 3190]
 pause = 3
 
 [[step]]
-use = [1586, 2, 2622, 2781, 3197]
-holds = [[1580, 1], [2149, 1], [1586, 1]]
+scenery = [1530, 2782, 3194, 1]
+adds = 1531
+
+[[step]]
+use = [1586, 3, 2622, 2781, 3197]
+holds = [[1580, 1], [2149, 1], [4151, 1], [1586, 1]]
 
 [[step]]
 pause = 8
 
 [[step]]
+# from the window tile: 2637, west of it, lets arrows through
 attack = 792
+from = [2780, 3198]
+zone = [2775, 3197, 2778, 3199]
 
 [[step]]
 stage = 5
@@ -771,6 +780,11 @@ stage = 5
 [[step]]
 who = 2
 take = [1588]
+
+[[step]]
+who = 2
+scenery = [1533, 2767, 3194, 1]
+adds = 1534
 
 [[step]]
 who = 2
@@ -783,6 +797,11 @@ pause = 8
 
 [[step]]
 who = 2
+walk = [2766, 3198]
+resend = true
+
+[[step]]
+who = 2
 scenery = [2632, 2766, 3199, 1]
 adds = 2633
 
@@ -790,7 +809,7 @@ adds = 2633
 who = 2
 scenery = [2633, 2766, 3199, 1]
 expect = "You find two candlesticks in the chest."
-chatbox = 211
+chatbox = 212
 
 [[step]]
 who = 2
@@ -799,6 +818,56 @@ press = "end"
 [[step]]
 who = 2
 stage = 5
+
+# The Phoenix member leaves the back room the way they came (the back door now opens for them, the passage's
+# wall, the kitchen door) and waits outside the mansion's front.
+[[step]]
+scenery = [2622, 2781, 3197, 1]
+reach = [2781, 3196]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2629, 2787, 3190, 1]
+reach = [2787, 3190]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2628, 2788, 3189, 1]
+reach = [2788, 3189]
+
+[[step]]
+pause = 3
+
+[[step]]
+walk = [2775, 3186]
+
+# The Black Arm member leaves the chest room (its door opens for them now) and the mansion by the front door, and
+# drops a candlestick there.
+[[step]]
+who = 2
+scenery = [2621, 2764, 3197, 1]
+reach = [2763, 3197]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+scenery = [2627, 2774, 3187, 1]
+reach = [2774, 3187]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+walk = [2774, 3186]
 
 [[step]]
 who = 2
@@ -818,7 +887,7 @@ who = 2
 pause = 35
 
 [[step]]
-take = [1577]
+take = [1577, 2774, 3186]
 
 [[step]]
 goto = [3247, 9780, 0]
@@ -917,7 +986,12 @@ who = 2
 stage = 6
 
 [[step]]
-goto = [2852, 3384, 0]
+goto = [2856, 3386, 0]
+
+[[step]]
+# the whip worn for the firebird
+click = [4151, 2, 2]
+holds = [[1580, 1], [2149, 1], [861, 1], [1586, 1], [1579, 1]]
 
 [[step]]
 attack = 6108
@@ -928,7 +1002,7 @@ message = "It is too hot to take."
 
 [[step]]
 click = [1580, 0, 2]
-holds = [[2149, 1], [1586, 1], [1579, 1]]
+holds = [[2149, 1], [861, 1], [1586, 1], [1579, 1]]
 
 [[step]]
 take = [1583]

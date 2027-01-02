@@ -49,6 +49,11 @@ flag is a saved attribute. Named deviations and dead ends:
 
 - The drinks cabinet (2636) is placed nowhere in the pinned cache's map: its lambda is installed but no live action
   reaches it (no scenario step).
+- Grip is reached by the Phoenix member only through the back room's window: scenery 2637 (west of 2780, 3198)
+  blocks walking, not projectiles (its definition's opcode 18), so the scenario's Phoenix member carries a bow and
+  shoots him from that tile (`attack` with `from` and `zone`: tests/live_quests/README.md), waiting for his wander
+  to bring him into its line. The passage's door 1530 (2782, 3194) and the hall's door 1533 (2767, 3194, on the way
+  to the chest door) are plain doors opened on the way.
 
 ## Rules for changes
 
