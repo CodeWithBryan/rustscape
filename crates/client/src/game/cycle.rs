@@ -1639,6 +1639,16 @@ impl Game {
     }
 }
 
+/// The origin that makes the world's clock (origin + ticks) client.loop, the
+/// one counter the original has: the packets stamp the starts of spot
+/// animations, projectiles and forced movement with it. The world's ticks
+/// fall behind it by every cycle that runs no world step (loading screens,
+/// map rebuilds); with an origin fixed at the start-up those effects began
+/// that much later than the animation they belong to.
+pub(super) fn world_origin(client_loop: i32, world_tick: u64) -> i32 {
+    client_loop.wrapping_sub(world_tick as i32)
+}
+
 /// The sequences whose frames `prepare_sequences` loads: the actors' action
 /// and slot sequences, the sequence of every animated location, and those of
 /// the spot animations: on actors, in the world, and of the projectiles.
@@ -1682,7 +1692,7 @@ fn wanted_sequences<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::wanted_sequences;
+    use super::{wanted_sequences, world_origin};
     use rs09_client::actor_animation::{State, Track};
     use rs09_client::projectile::Flight;
     use rs09_client::world_spot::{Effect, State as Spots};
@@ -1720,6 +1730,38 @@ mod tests {
             .collect::<Vec<_>>(),
             [475, 808, 819]
         );
+    }
+
+    #[test]
+    fn a_spot_starts_at_once_after_cycles_without_a_world_step() {
+        let sequence = rs09_client::animation::Sequence {
+            frames: vec![1, 2],
+            delays: vec![5, 5],
+            ..Default::default()
+        };
+        let sequences = BTreeMap::from([(7, sequence)]);
+        let spots = BTreeMap::from([(90, 7)]);
+        // 1,000 cycles of client.loop, 400 of them loading: 600 world ticks.
+        let (client_loop, world_tick) = (1000, 600u64);
+        let mut state = State::default();
+        // One effect with the cast, without a delay, and one 20 cycles on.
+        for (delay, waits) in [(0, 0), (20, 20)] {
+            state
+                .request_spot_at(90, 0, delay, client_loop, &spots, &sequences)
+                .unwrap();
+            let mut waited = 0;
+            loop {
+                let now = world_origin(client_loop + waited, world_tick + waited as u64)
+                    .wrapping_add((world_tick + waited as u64) as i32);
+                state.tick(now, &sequences, &spots).unwrap();
+                if state.spot.frame >= 0 {
+                    break;
+                }
+                waited += 1;
+            }
+            assert_eq!(waited, waits);
+            state.spot.id = -1;
+        }
     }
 
     #[test]

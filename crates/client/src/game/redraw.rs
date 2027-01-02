@@ -1166,9 +1166,9 @@ impl Game {
             // ScriptRunner.drawOverheads and MiniMap.renderHeadHints compare
             // with client.loop, the counter the hits and health bars were
             // stamped with (PathingEntity.addHit, Protocol's hitpoints bar):
-            // ui_time. The world's animation clock falls behind it by every
-            // cycle that ran no world step (loading screens, map rebuilds), and
-            // a splat drawn against it stayed up that much longer.
+            // ui_time. The world's tick count falls behind it by every cycle
+            // that ran no world step (loading screens, map rebuilds), and a
+            // splat drawn against that stayed up that much longer.
             let mut config = Config {
                 cycle: ui_time as i32,
                 render_cycle: frame,
