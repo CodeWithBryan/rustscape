@@ -7,8 +7,11 @@
 use rs09_server::player::persisted::quests::Repository;
 use rs09_server::world::content::alkharid::prince_ali_rescue::PrinceAliRescue;
 use rs09_server::world::content::ardougne::clock_tower::ClockTower;
+use rs09_server::world::content::ardougne::fight_arena::FightArena;
+use rs09_server::world::content::ardougne::hazeel_cult::HazeelCult;
 use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
+use rs09_server::world::content::ardougne::sheep_herder::SheepHerder;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
 use rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest;
 use rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold;
@@ -31,6 +34,7 @@ use rs09_server::world::content::lumbridge::lost_city::{self, LostCity};
 use rs09_server::world::content::lumbridge::restless_ghost::RestlessGhost;
 use rs09_server::world::content::lumbridge::rune_mysteries::RuneMysteries;
 use rs09_server::world::content::lumbridge::sheep_shearer::SheepShearer;
+use rs09_server::world::content::lumbridge::tears_of_guthix::TearsOfGuthix;
 use rs09_server::world::content::misthalin::priest_in_peril::PriestInPeril;
 use rs09_server::world::content::morytania::creature_of_fenkenstrain::CreatureOfFenkenstrain;
 use rs09_server::world::content::morytania::haunted_mine::HauntedMine;
@@ -38,6 +42,7 @@ use rs09_server::world::content::morytania::nature_spirit::NatureSpiritQuest;
 use rs09_server::world::content::portsarim::pirates_treasure::PiratesTreasure;
 use rs09_server::world::content::rellekka::fremennik_trials::FremennikTrials;
 use rs09_server::world::content::rimmington::witchs_potion::WitchsPotion;
+use rs09_server::world::content::seers::merlin_crystal::MerlinCrystal;
 use rs09_server::world::content::taverley::druidic_ritual::{self, DruidicRitual};
 use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
@@ -61,13 +66,15 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 6] = [
+const CORPUS: [&str; 8] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),
     include_str!("../../../fixtures/quests/oracle-4.jsonl"),
     include_str!("../../../fixtures/quests/oracle-5.jsonl"),
     include_str!("../../../fixtures/quests/oracle-6.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-7.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-8.jsonl"),
 ];
 
 fn corpus_lines() -> impl Iterator<Item = &'static str> {
@@ -438,6 +445,25 @@ impl Host for World {
     fn scenery_replace(&mut self, at: [i32; 3], from: i32, id: i32, ticks: i32) -> Result<()> {
         self.emit(json!(["scenery_replace", from, at, id, ticks]))
     }
+    fn current_time_millis(&mut self) -> Result<i64> {
+        self.emit(json!(["current_time_millis"]))?;
+        Ok(self
+            .acting()
+            .get("now")
+            .and_then(Json::as_i64)
+            .unwrap_or(1_700_000_000_000))
+    }
+    fn total_xp(&mut self, _: Player) -> Result<i32> {
+        self.emit(json!(["total_xp"]))?;
+        Ok(self.acting().get("totalXp").map_or(0, int))
+    }
+    fn api_attribute_long(&mut self, _: Player, key: &str, default: i64) -> Result<i64> {
+        self.emit(json!(["attribute", key, default]))?;
+        match self.acting()["attributes"].get(key) {
+            None => Ok(default),
+            Some(v) => v.as_i64().ok_or(Error::Cast),
+        }
+    }
     fn define_plugin(&mut self, class: &str) -> Result<()> {
         self.emit(json!(["define_plugin", class]))
     }
@@ -480,6 +506,26 @@ impl Host for World {
         Ok(self.acting()["levels"]
             .get(skill.to_string())
             .map_or(1, int))
+    }
+    fn combat_level(&mut self, _: Player) -> Result<i32> {
+        self.emit(json!(["combat_level"]))?;
+        Ok(self.acting().get("combat").map_or(3, int))
+    }
+    fn npc_new(&mut self, class: &str, id: i32, at: [i32; 3]) -> Result<i32> {
+        self.emit(json!(["npc_new", class, id, at]))?;
+        Ok(id)
+    }
+    fn npc_set_walks(&mut self, npc: i32, walks: bool) -> Result<()> {
+        self.emit(json!(["npc_walks", npc, walks]))
+    }
+    fn npc_set_respawn(&mut self, npc: i32, respawn: bool) -> Result<()> {
+        self.emit(json!(["npc_respawn", npc, respawn]))
+    }
+    fn npc_init(&mut self, npc: i32) -> Result<()> {
+        self.emit(json!(["npc_init", npc]))
+    }
+    fn npc_set_direction(&mut self, npc: i32, direction: &str) -> Result<()> {
+        self.emit(json!(["npc_direction", npc, direction]))
     }
     fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
         self.emit(json!(["static_levels"]))?;
@@ -708,6 +754,18 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     if spec["kind"] == "jungle" {
         return Arc::new(JunglePotion::default());
     }
+    if spec["kind"] == "merlin" {
+        return Arc::new(MerlinCrystal::default());
+    }
+    if spec["kind"] == "hazeel" {
+        return Arc::new(HazeelCult::default());
+    }
+    if spec["kind"] == "arena" {
+        return Arc::new(FightArena::default());
+    }
+    if spec["kind"] == "herder" {
+        return Arc::new(SheepHerder::default());
+    }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
     }
@@ -728,6 +786,9 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "haunted" {
         return Arc::new(HauntedMine::default());
+    }
+    if spec["kind"] == "tears" {
+        return Arc::new(TearsOfGuthix::default());
     }
     if spec["kind"] == "goblin" {
         return Arc::new(GoblinDiplomacy::default());
@@ -1013,7 +1074,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 114720);
+    assert_eq!(provenance["caseCount"], 132744);
 }
 
 #[test]

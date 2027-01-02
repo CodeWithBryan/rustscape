@@ -244,6 +244,7 @@ impl super::host::Live {
         self.scorpion_catcher_logout(node);
         self.tree_gnome_village_logout(node);
         self.nature_spirit_logout(node);
+        self.creature_of_fenkenstrain_logout(node);
         self.gertrudes_cat_forget(node);
         self.vampire_slayer_logout(node);
         self.pirates_treasure_logout(node);

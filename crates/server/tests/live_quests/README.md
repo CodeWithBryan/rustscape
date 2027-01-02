@@ -144,13 +144,16 @@ scenery = [2143, 2889, 9830, 1]  # a scenery [id, x, y]'s option (1 to 5), walke
                              # optional `holds`; with `tries = <n>` (and `expect`) the
                              # option is made again after each game message it answers
                              # until the dialogue comes, at most n times (a random draw,
-                             # as a crate's search); `has = [[id, n]]`: stacks held among
+                             # as a crate's search; `settle = <ms>`, default 1200, the
+                             # wait after each answer, the last one too, before the next
+                             # try or the failure, for a draw
+                             # made after a delay); `has = [[id, n]]`: stacks held among
                              # others; with `again = <seconds>` (and `has` or `holds`) the
                              # option made again after each such wait without them (a
                              # skill's pulse an attacker's retaliation stops; two
-                             # minutes at most); with
-                             # `npc = <type>` the NPC the next dialogue steps talk
-                             # to, waited for in view (a ladder's other plane)
+                             # minutes at most); with `npc = <type>` the NPC the next
+                             # dialogue steps talk to, waited for in view (a ladder's
+                             # other plane)
 take = [3109, 2893, 3565]    # Take on a ground item [id, x, y] (walked to): waits for
                              # the id in the inventory; `[id]` alone takes it where the
                              # client sees it (an NPC's drop where it died); with

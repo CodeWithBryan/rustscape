@@ -125,7 +125,7 @@ pub fn select(
     script_cursor: i32,
 ) -> i32 {
     let mut cursor = -1;
-    if !menu_open && let Some(index) = crate::context_menu::top_entry(entries.len(), shift_click) {
+    if !menu_open && let Some(index) = crate::context_menu::top_entry(entries, shift_click) {
         cursor = entries[index].cursor;
         if cursor == -1 {
             cursor = default_cursor;

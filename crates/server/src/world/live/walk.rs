@@ -281,6 +281,13 @@ pub enum Deferred {
         item: crate::world::ground_item::Handle,
         option: String,
     },
+    /// ShieldArravPlugin's "take" of a Phoenix crossbow on the ground, run
+    /// with the whole world (super::shield_of_arrav).
+    ArravCrossbow {
+        player: Node,
+        item: crate::world::ground_item::Handle,
+        option: String,
+    },
     /// A follow pulse's `pulse()` (super::follow).
     Follow(crate::world::interaction::OptionHandle),
     /// `SpellListeners.run`'s movement pulse reached its node
@@ -1759,6 +1766,18 @@ impl player_walk::Services for WalkHost<'_> {
                     .options
                     .handler(id)
                     .is_ok_and(|h| super::host::Live::is_mage_arena_plugin(&h)) =>
+            {
+                Ok(None)
+            }
+            // ShieldArravPlugin.getDestination of a ground item: null.
+            crate::world::movement::DestinationService::Option(id)
+                if self.walk.ground.options.handler(id).is_ok_and(|h| {
+                    h.read()
+                        .value::<super::pirates_treasure::ContentItemOption>()
+                        .is_some_and(|c| {
+                            c.0 == crate::world::content::varrock::shield_arrav_plugin::CLASS
+                        })
+                }) =>
             {
                 Ok(None)
             }

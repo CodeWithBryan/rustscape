@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original Juna dialogue content (tears-of-guthix-files)"
+xtask = ["tears-of-guthix-files-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

@@ -473,8 +473,18 @@ NSListeners, MorytaniaListeners, the sickle's bloom and the ghasts are a live-on
 
 `CreatureOfFenkenstrain` and `HauntedMine` in the quests corpus, and two corpora on this overlay with the dialogue
 content kit, as the Archaeologist's: `fenkenstrain-dialogue` and `rologarth-dialogue`
-(docs/creature-of-fenkenstrain.md, docs/haunted-mine.md). Both quests are partial ports (no listeners, no live
-scenario).
+(docs/creature-of-fenkenstrain.md, docs/haunted-mine.md), and for Creature of Fenkenstrain also `roavar-dialogue`
+(RoavarDialogue with the RoavarDialogueFile its food topic opens) and `fenkenstrain-files` (the listener kit with this
+overlay: the bookcases', Roavar's and the gardener ghost's files, each opened with `openFileArgs`). Creature of
+Fenkenstrain is ported whole and walked by its live scenario; Haunted Mine is a partial port (docs/haunted-mine.md),
+its class registered live.
+
+## 27. Tears of Guthix
+
+`TearsOfGuthix` in the quests corpus (its companion's clock through oracle/quests/Rewrite.java, the total experience
+and the saved date from the case), and two corpora on this overlay with the listener kit, built by one generator:
+`tears-of-guthix-files` (JunaDialogue and JunaDialogueFile) and `tears-of-guthix-listeners` (TearsOfGuthixListeners),
+docs/tears-of-guthix.md. The quest is walked by its live scenario; the minigame is not ported.
 
 ## Rules for changes
 

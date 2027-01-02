@@ -11,8 +11,10 @@ import org.jetbrains.org.objectweb.asm.Opcodes;
  * Build-time tool of the quests oracle (the world-trace oracle's Rewrite,
  * reduced to one kind of site). The original sources are compiled unchanged;
  * in the one class file given, every `new java.util.Random()` becomes
- * `new java.util.Random(oracle.Support.nextSeed())`, so the corpus is
- * reproducible. Nothing else is altered. Prints the number of redirected
+ * `new java.util.Random(oracle.Support.nextSeed())`, and every
+ * `System.currentTimeMillis()` becomes `oracle.Support.currentTimeMillis()`
+ * (TearsOfGuthix's companion), so the corpus is reproducible. Nothing else
+ * is altered. Prints the number of redirected
  * sites, which the generator pins.
  *
  * Usage: Rewrite CLASS_FILE
@@ -33,6 +35,11 @@ public final class Rewrite {
                             sites++;
                             super.visitMethodInsn(Opcodes.INVOKESTATIC, "oracle/Support", "nextSeed", "()J", false);
                             super.visitMethodInsn(opcode, owner, method, "(J)V", false);
+                            return;
+                        }
+                        if (opcode == Opcodes.INVOKESTATIC && owner.equals("java/lang/System") && method.equals("currentTimeMillis") && desc.equals("()J")) {
+                            sites++;
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "oracle/Support", "currentTimeMillis", "()J", false);
                             return;
                         }
                         super.visitMethodInsn(opcode, owner, method, desc, isInterface);

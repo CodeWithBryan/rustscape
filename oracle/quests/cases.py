@@ -54,6 +54,8 @@ def fenk(when='before'):
     return dict(kind='fenk', quest='CREATURE_OF_FENKENSTRAIN', when=when)
 def haunted(when='before'):
     return dict(kind='haunted', quest='HAUNTED_MINE', when=when)
+def tears(when='before'):
+    return dict(kind='tears', quest='TEARS_OF_GUTHIX', when=when)
 def witchhouse(when='before'):
     return dict(kind='witchhouse', quest='WITCHS_HOUSE', when=when)
 def scorpion(when='before'):
@@ -62,6 +64,22 @@ def scorpion(when='before'):
 
 def jungle(when='before'):
     return dict(kind='jungle', quest='JUNGLE_POTION', when=when)
+
+
+def merlin(when='before'):
+    return dict(kind='merlin', quest='MERLINS_CRYSTAL', when=when)
+
+
+def hazeel(when='before'):
+    return dict(kind='hazeel', quest='HAZEEL_CULT', when=when)
+
+
+def arena(when='before'):
+    return dict(kind='arena', quest='FIGHT_ARENA', when=when)
+
+
+def herder(when='before'):
+    return dict(kind='herder', quest='SHEEP_HERDER', when=when)
 
 
 def arrav(when='before'):
@@ -135,10 +153,15 @@ def rune(when='before'):
 
 
 def player(name='tracer', stages=(), points=0, levels=None, inventory=None, attributes=None, dynamic=None, varps=None,
-           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None, bank2=None):
+           room=None, location=None, bank=None, equipment=None, ds=None, scenery=None, now=None, total_xp=None,
+           bank2=None):
     out = dict(name=name, stages=[list(s) for s in stages], points=points)
     if bank2:
         out['bankSecondary'] = {str(k): v for k, v in bank2.items()}
+    if now is not None:
+        out['now'] = now
+    if total_xp is not None:
+        out['totalXp'] = total_xp
     if scenery is not None:
         out['scenery'] = scenery
     if bank:
@@ -183,7 +206,9 @@ NEEDED_EVENTS = ['varp', 'varbit', 'jingle', 'log', 'api_message', 'stat_level',
                  'queue_script', 'location', 'npc_create', 'open_dialogue', 'stop_executing', 'define_plugin', 'item_zoom_amount',
                  'game_attribute', 'game_remove_attribute', 'inventory_add_item', 'ground_create', 'bank_contains', 'equipment_contains',
                  'ds_attribute', 'add_item_or_drop', 'random_next_int', 'has_familiar', 'summon', 'add_item_or_bank',
-                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'set_attribute', 'in_bank']
+                 'hook', 'unhook', 'in_equipment', 'get_varbit', 'inventory_amount', 'model', 'angle', 'set_attribute', 'in_bank',
+                 'current_time_millis', 'total_xp', 'combat_level', 'npc_new', 'npc_walks', 'npc_respawn', 'npc_init',
+                 'npc_direction']
 NEEDED_OPS = ['start', 'draw_journal', 'finish', 'line', 'line_crossed', 'limit_scrolling', 'draw_reward', 'set_stage', 'get_config',
               'is_started', 'is_completed', 'get_stage', 'has_requirements', 'to_string', 'close_reward', 'scan', 'sync_tab',
               'repo_set_stage', 'repo_set_stage_nonmonotonic', 'increment_points', 'dock_points', 'sync_points', 'available_points',
@@ -1522,6 +1547,64 @@ def haunted_cases():
     yield case(Q, [op('has_requirements', quest=HM), op('is_started', quest=HM)], [player(stages=[(M, 2)])]), None
 
 
+def tears_cases():
+    # TearsOfGuthix (the unchanged class): the journal by the repository's stage (getStage, the argument shadowed) and
+    # ContentAPI getQuestStage for the start. Stage 0 reads the Firemaking, Crafting and Mining static levels and the
+    # quest points in every mix, then Crafting and Smithing for the advantages; 1 to 99 the story so far; 100 the
+    # summary and the minigame's four branches by the companion's daysLeft (System.currentTimeMillis, redirected to the
+    # case's "now", against the saved date, a Long), xpLeft (Skills.getTotalXp against the saved amount) and
+    # questPointsLeft (the points against the saved points); reset (the three attributes); start, setStage, sync_tab
+    # and getConfig (varbit 451: 0, 1, 2); the finish (1,000 Crafting experience) and its close.
+    T = 120
+    TG = 'TEARS_OF_GUTHIX'
+    DATE = '/save:quest:tearsofguthix-previousdateofaccess'
+    XP = '/save:quest:tearsofguthix-previousxpamount'
+    QP = '/save:quest:tearsofguthix-previousquestpoints'
+    DAY = 86400000
+    NOW = 1700000000000
+    Q = [tears(), DORIC]
+    j = lambda stage: op('draw_journal', quest=TG, stage=stage)
+    for fire in [48, 49]:
+        for craft in [19, 20, 49]:
+            for mining in [19, 20]:
+                for points in [42, 43]:
+                    every = fire == 49 and craft == 49 and mining == 20 and points == 43
+                    none = fire == 48 and craft == 19 and mining == 19 and points == 42
+                    yield case(Q, [j(0)], [player(stages=[(T, 0)], points=points,
+                                                 levels={11: fire, 12: craft, 14: mining, 13: 49 if every else 1})]), \
+                        0 if every or none else None
+    for stage in [1, 50, 99, 100, 150, -1]:
+        yield case(Q, [j(stage)], [player(stages=[(T, stage)])]), 0 if stage in (1, 100) else None
+    yield case(Q, [j(100)], [player(stages=[(T, 1)])]), None
+    yield case(Q, [j(1)], [player(stages=[(T, 100)])]), None
+    # The minigame's branches at 100: days left (the saved date 0 to 7 days back, and ahead), the total experience
+    # gained since (none, some, 100,000 and more) and the quest points gained (none, one).
+    for back in [0, 1, 6, 7, 30, -1]:
+        for gained in [0, 40000, 100000, 250000]:
+            for qp_gained in [0, 1]:
+                attrs = {DATE: NOW - back * DAY - 5, XP: 1000000, QP: 50}
+                yield case(Q, [j(100)], [player(stages=[(T, 100)], points=50 + qp_gained, attributes=attrs, now=NOW,
+                                                total_xp=1000000 + gained)]), \
+                    0 if (back, gained, qp_gained) in ((1, 0, 0), (30, 250000, 1)) else None
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], now=NOW, total_xp=0)]), 0
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], attributes={DATE: 0}, now=3 * DAY, total_xp=500)]), None
+    yield case(Q, [j(100)], [player(stages=[(T, 100)], attributes={DATE: 7}, now=NOW)]), None
+    yield case(Q, [op('reset', quest=TG)], [player(stages=[(T, 100)], attributes={DATE: NOW, XP: 5, QP: 6})]), 0
+    yield case(Q, [op('reset', quest=TG)], [player(stages=[(T, 0)])]), None
+    for stage in [0, 1, 50, 100]:
+        yield case(Q, [op('set_stage', quest=TG, stage=stage), j(stage)], [player(stages=[(T, 1)])]), \
+            0 if stage in (1, 100) else None
+    for stage in [0, 1, 100]:
+        yield case(Q, [op('sync_tab')], [player(stages=[(T, stage)])]), 0 if stage == 100 else None
+    yield case(Q, [op('finish', quest=TG), op('close_reward'), j(100)], [player(stages=[(T, 1)], points=43, now=NOW)]), 0
+    yield case(Q, [op('finish', quest=TG), op('finish', quest=TG)], [player(stages=[(T, 1)])]), None
+    yield case(Q, [op('start', quest=TG), j(10), op('set_stage', quest=TG, stage=1), j(1),
+                   op('get_config', quest=TG, stage=0), op('get_config', quest=TG, stage=1), op('get_config', quest=TG, stage=100),
+                   op('to_string', quest=TG)]), 0
+    yield case([tears(when='scan'), DORIC], [op('get_quest', quest=TG), j(1)]), 0
+    yield case(Q, [op('has_requirements', quest=TG), op('is_started', quest=TG)], [player(stages=[(T, 1)])]), None
+
+
 def witchhouse_cases():
     # WitchsHouse (the unchanged class): the journal by the argument stage (0; any other the two struck lines, 10 the
     # garden line, 100 or more the struck ending and QUEST COMPLETE); the finish (the two reward lines through
@@ -1712,6 +1795,123 @@ def crest_cases():
                    op('to_string', quest=FC)], [player(dynamic=MET)]), 0
     yield case([crest(when='scan'), DORIC], [op('get_quest', quest=FC), j(10)]), None
     yield case(Q, [op('is_started', quest=FC), op('has_requirements', quest=FC)], [player(stages=[(F, 10)])]), None
+def merlin_cases():
+    # MerlinCrystal (the unchanged Java class): the journal by the argument stage (one line per stage of the switch;
+    # other stages only the base body); the finish with Excalibur's model and the tab's sync; hasRequirements true;
+    # newInstance's fifteen definePlugins through the scan.
+    M = 87
+    MC = 'MERLINS_CRYSTAL'
+    j = lambda stage: op('draw_journal', quest=MC, stage=stage)
+    for stage in [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 99, 100]:
+        yield case([merlin(), DORIC], [j(stage)], [player(stages=[(M, stage)])]), 0
+    for stage in [5, 15, 98, 101, -1]:
+        yield case([merlin(), DORIC], [j(stage)], [player(stages=[(M, stage)])]), None
+    yield case([merlin(), DORIC], [j(50)], [player(stages=[(M, 0)])]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(M, 99)], points=3, room=room)
+        yield case([merlin(), DORIC], [op('finish', quest=MC), op('close_reward'), j(100)], [p]), sweep
+    yield case([merlin(), DORIC], [op('finish', quest=MC), op('finish', quest=MC)], [player(stages=[(M, 99)])]), None
+    yield case([merlin(), DORIC], [op('start', quest=MC), j(10), op('set_stage', quest=MC, stage=100),
+                                   op('get_config', quest=MC, stage=0), op('get_config', quest=MC, stage=10),
+                                   op('get_config', quest=MC, stage=100), op('to_string', quest=MC)]), 0
+    yield case([merlin(when='none'), DORIC], [op('scan', quest=MC), op('get_quest', quest=MC), j(10)]), 0
+    yield case([merlin(), DORIC], [op('has_requirements', quest=MC), op('is_started', quest=MC)],
+               [player(stages=[(M, 10)])]), None
+
+
+def hazeel_cases():
+    # HazeelCult (the unchanged Kotlin class): the journal by the argument stage and the two sides' attributes
+    # (carnilleanArc and mahjarratArc, each a short-circuited pair of ContentAPI getAttribute reads); the finish with its
+    # reward lines, Thieving experience and coins; reset's seven removals.
+    H = 74
+    HC = 'HAZEEL_CULT'
+    HZ, CA = '/save:quest:hazeelcult-hazeel', '/save:quest:hazeelcult-carnillean'
+    j = lambda stage: op('draw_journal', quest=HC, stage=stage)
+    sides = [({}, None), ({HZ: True}, None), ({CA: True}, None), ({HZ: True, CA: True}, None), ({HZ: False, CA: False}, None)]
+    for stage in [0, 1, 2, 3, 4, 5, 100]:
+        for k, (attrs, _) in enumerate(sides):
+            sweep = 0 if k in (1, 2) else None
+            yield case([hazeel(), DORIC], [j(stage)], [player(stages=[(H, stage)], attributes=attrs)]), sweep
+    for stage in [6, 50, 99, 101, -1]:
+        for attrs in [{HZ: True}, {CA: True}]:
+            yield case([hazeel(), DORIC], [j(stage)], [player(stages=[(H, stage)], attributes=attrs)]), None
+    for attrs in [{HZ: 1}, {CA: 'yes'}]:
+        yield case([hazeel(), DORIC], [j(2)], [player(stages=[(H, 2)], attributes=attrs)]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(H, 5)], points=3, room=room, attributes={CA: True})
+        yield case([hazeel(), DORIC], [op('finish', quest=HC), op('close_reward'), j(100)], [p]), sweep
+    yield case([hazeel(), DORIC], [op('finish', quest=HC), op('finish', quest=HC)], [player(stages=[(H, 5)])]), None
+    yield case([hazeel(), DORIC], [op('reset', quest=HC)], [player(stages=[(H, 100)], attributes={HZ: True})]), 0
+    yield case([hazeel(), DORIC], [op('start', quest=HC), j(1), op('set_stage', quest=HC, stage=100),
+                                   op('get_config', quest=HC, stage=0), op('get_config', quest=HC, stage=5),
+                                   op('get_config', quest=HC, stage=100), op('to_string', quest=HC)]), 0
+    yield case([hazeel(when='scan'), DORIC], [op('get_quest', quest=HC), j(1)]), None
+    yield case([hazeel(), DORIC], [op('has_requirements', quest=HC), op('is_started', quest=HC)],
+               [player(stages=[(H, 1)])]), None
+
+
+def arena_cases():
+    # FightArena (the unchanged Kotlin class): the journal by the argument stage (0 with the combat level read through
+    # Properties.getCombatLevel, below and at 89; each section's open and strike boundaries); the finish with its four
+    # reward lines, Attack and Thieving experience and coins.
+    A = 61
+    FA = 'FIGHT_ARENA'
+    j = lambda stage: op('draw_journal', quest=FA, stage=stage)
+    for combat, sweep in [(None, 0), (88, None), (89, 0), (126, None)]:
+        p = player(stages=[(A, 0)])
+        if combat is not None:
+            p['combat'] = combat
+        yield case([arena(), DORIC], [j(0)], [p]), sweep
+    for stage in [10, 20, 35, 50, 60, 68, 71, 88, 91, 99, 100]:
+        yield case([arena(), DORIC], [j(stage)], [player(stages=[(A, stage)])]), 0
+    for stage in [1, 11, 21, 34, 40, 41, 55, 56, 67, 69, 70, 72, 73, 87, 89, 90, 98, 101, -1]:
+        yield case([arena(), DORIC], [j(stage)], [player(stages=[(A, stage)])]), None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(A, 99)], points=3, room=room)
+        yield case([arena(), DORIC], [op('finish', quest=FA), op('close_reward'), j(100)], [p]), sweep
+    yield case([arena(), DORIC], [op('finish', quest=FA), op('finish', quest=FA)], [player(stages=[(A, 99)])]), None
+    yield case([arena(), DORIC], [op('start', quest=FA), j(10), op('set_stage', quest=FA, stage=100),
+                                  op('get_config', quest=FA, stage=0), op('get_config', quest=FA, stage=50),
+                                  op('get_config', quest=FA, stage=100), op('to_string', quest=FA)]), 0
+    yield case([arena(when='scan'), DORIC], [op('get_quest', quest=FA), j(10)]), None
+    yield case([arena(), DORIC], [op('has_requirements', quest=FA), op('is_started', quest=FA)],
+               [player(stages=[(A, 10)])]), None
+
+
+def herder_cases():
+    # SheepHerder (the unchanged Java class): the journal by the argument stage with the protective gear (the
+    # inventory's, else the equipment's containsItem, short-circuited; any stage from 20 has it) and the sheep
+    # attributes; the finish (five removals, then the coins added); newInstance's sixteen herder sheep and Farmer
+    # Brumty through the scan.
+    S = 113
+    SH = 'SHEEP_HERDER'
+    R, G, B, Y, ALL = ('sheep_herder:red_dead', 'sheep_herder:green_dead', 'sheep_herder:blue_dead',
+                       'sheep_herder:yellow_dead', 'sheep_herder:all_dead')
+    j = lambda stage: op('draw_journal', quest=SH, stage=stage)
+    gear = [(None, None), ({284: 1, 285: 1}, None), ({285: 1}, None), ({284: 1}, None), (None, {284: 1, 285: 1}),
+            ({285: 1}, {284: 1, 285: 1}), (None, {285: 1})]
+    for stage in [0, 10, 100]:
+        for k, (inventory, equipment) in enumerate(gear):
+            sweep = 0 if k in (0, 4) else None
+            yield case([herder(), DORIC], [j(stage)],
+                       [player(stages=[(S, stage)], inventory=inventory, equipment=equipment)]), sweep
+    for stage in [1, 20, 50, 99, 101, -1]:
+        yield case([herder(), DORIC], [j(stage)], [player(stages=[(S, stage)])]), None
+    combos = [{}, {ALL: True}, {R: True}, {G: True}, {B: True}, {Y: True}, {R: True, G: True, B: True, Y: True},
+              {R: True, B: True}, {G: True, Y: True}, {ALL: False, R: False}]
+    for k, attrs in enumerate(combos):
+        yield case([herder(), DORIC], [j(10)], [player(stages=[(S, 10)], attributes=attrs,
+                                                       inventory={284: 1, 285: 1})]), 0 if k in (1, 6) else None
+    for room, sweep in [(None, 0), (False, None)]:
+        p = player(stages=[(S, 10)], points=3, room=room, attributes={ALL: True})
+        yield case([herder(), DORIC], [op('finish', quest=SH), op('close_reward'), j(100)], [p]), sweep
+    yield case([herder(), DORIC], [op('finish', quest=SH), op('finish', quest=SH)], [player(stages=[(S, 10)])]), None
+    yield case([herder(), DORIC], [op('start', quest=SH), j(10), op('set_stage', quest=SH, stage=100),
+                                   op('get_config', quest=SH, stage=0), op('get_config', quest=SH, stage=10),
+                                   op('get_config', quest=SH, stage=100), op('to_string', quest=SH)]), 0
+    yield case([herder(when='none'), DORIC], [op('scan', quest=SH), op('get_quest', quest=SH), j(10)]), 0
+    yield case([herder(), DORIC], [op('has_requirements', quest=SH), op('is_started', quest=SH)],
+               [player(stages=[(S, 10)])]), None
 
 
 def cases():
@@ -1719,5 +1919,6 @@ def cases():
                   rune_cases, wolf_cases, druidic_cases, priest_cases, prince_cases, dragon_cases, lost_cases, deathplateau_cases, plague_cases, fremennik_cases, tribe_cases, gertrude_cases,
                   desert_cases, digsite_cases, horror_cases, sheep_cases, witch_cases, doric_cases, vampire_cases, pirate_cases, ghost_cases,
                   ernest_cases, waterfall_cases, monks_cases, clock_cases, tree_cases, bkf_cases, sword_cases, romeo_cases, goblin_cases, arrav_cases,
-                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, imp_cases, demon_cases, heroes_cases, troll_cases, crest_cases]:
+                  witchhouse_cases, scorpion_cases, jungle_cases, nature_cases, fenk_cases, haunted_cases, tears_cases, imp_cases, demon_cases,
+                  merlin_cases, hazeel_cases, arena_cases, herder_cases, heroes_cases, troll_cases, crest_cases]:
         yield from group()

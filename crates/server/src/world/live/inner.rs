@@ -263,6 +263,13 @@ pub struct Inner {
     /// wrap every dialogue interpreter of this world gets, or `None` for the
     /// original's unwrapped lines (world/dialogue/wrap.rs).
     pub line_wrap: Option<std::sync::Arc<crate::world::dialogue::wrap::LineWrap>>,
+    /// `world.login_debug_mode` (native-only, default off): whether a login
+    /// in development mode turns the player's debug messages on, as the
+    /// original's LoginValidationPlugin does.
+    pub login_debug_mode: bool,
+    /// `world.experience_rate` (native-only, default 1): what every
+    /// experience gain of this world is multiplied by.
+    pub experience_rate: f64,
 }
 
 pub fn native<E: std::fmt::Debug>(e: E) -> crate::world::login::Error {
@@ -1567,6 +1574,9 @@ pub struct SkillsContext<'a> {
     pub p: P,
 }
 impl skills::Context for SkillsContext<'_> {
+    fn world_experience_rate(&self) -> f64 {
+        self.inner.experience_rate
+    }
     fn kind(&self) -> EntityKind {
         EntityKind::Player
     }

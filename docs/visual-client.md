@@ -175,6 +175,8 @@ Window and view:
 | `--cpu-static-mesh` | Draw static scenery through the streaming path instead of persistent GPU buffers. |
 | `--full-window-backdrop` | An intentional difference from RT4, off by default (the owner's decision of 2026-11-29). In the resizable frame (746), a modal interface's translucent full-size backdrop is drawn over the whole scene viewport instead of only the centred 512 x 334 modal slot. See "Full-window modal backdrop". |
 | `--no-compass-north` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2026-11-30): clicking the minimap compass faces the camera north ("Face North"). With it off the compass does nothing, as in RT4. See "Compass faces the camera north". |
+| `--no-middle-drag` | Turns off an intentional difference from RT4 that is on by default (the owner's request of 2027-01-01): dragging with the middle mouse button turns the camera (ui/middle_drag.rs). |
+| `--no-wheel-zoom` | Turns off an intentional difference from RT4 that is on by default (the owner's decision of 2027-01-01): the mouse wheel zooms the camera over the world. With it off the wheel only scrolls interfaces, as in RT4. See "Mouse wheel zooms the camera". |
 | `--no-frustum-culling` | Submit every static chunk. |
 
 Offline inputs and diagnostics (none has an original counterpart):
@@ -531,8 +533,8 @@ live session they need `--workbench-keys`, and then F9 first:
 | F10 | Show queued action bytes and script and asset diagnostics |
 | F5 / F6 / F7 / F8 | Offline only: load the inventory, bank, shop or equipment preview fixture |
 | WASD | Offline only: walk in world coordinates, respecting static collision |
-| Middle mouse drag | Turn and tilt the camera (the original ignores the button) |
-| Mouse wheel | Step `Camera.ZOOM` by 50 (a plugin feature in the reference, not the core client's) |
+| Middle mouse drag | A drag that begins over the world turns and tilts the camera, a 2048th of a turn a pixel (the original ignores the button; `--no-middle-drag`) |
+| Mouse wheel | Over the world, step `Camera.ZOOM` by 50 per notch, up for closer (a plugin feature in the reference, not the core client's; `--no-wheel-zoom`); over a panel that scrolls, scroll it |
 | 1 / 2 / 3 / 4 / 5 | Offline only: request idle / walking / running / wave / dance using the original action clock |
 | T | Toggle tweening; enabled by default, matching the pinned client |
 | R | Turn roof removal off (every level drawn whole) or back on |
@@ -547,7 +549,9 @@ live session they need `--workbench-keys`, and then F9 first:
 With the interface shown, Escape and the letter and number keys belong to the
 interface's scripts. Shift-click (a 2009scape addition) starts on, as in the
 pinned client: with shift held and more than two entries in the menu, a left
-click runs the entry below the top one. `::shiftclick` toggles it.
+click runs the entry below the top one. Over an inventory item it runs the
+item's Drop (or Destroy) instead, an intentional difference (the owner's
+request of 2027-01-01). `::shiftclick` toggles both.
 
 Offline, local routes feed one validated tile at a time into the
 default-player movement controller, ticking every 20 ms; the ground-click
@@ -895,8 +899,10 @@ minimap, world map, music) are in the status document.
   over a multi-tile footprint (up to 4 x 4 tiles), the tile across a wall piece
   on the camera's side, and the camera tests of diagonal walls. Actors are lit
   on the level they are drawn on. Terrain is lit by the original's light
-  meshes (`light_mesh.rs`), drawn as a multiplying pass after every level's
-  floors and before any scenery, as the original orders them. The selection state
+  meshes (`light_mesh.rs`), drawn as a multiplying pass before any scenery. The
+  original draws them after every level's floors; here each level's come before
+  the floors above it, so a furnace does not glow through a flat roof (an
+  intentional difference, the owner's request of 2027-01-01). The selection state
   machine, the meshes and floor shadows are compared with the JVM
   (`cargo xtask lighting-oracle --check`); the shader's copy of the rule is not,
   and the two history-dependent cases named in `light_select.rs` are not
@@ -1170,7 +1176,8 @@ priority; the explicit fallback sensitivity is 100 pixels, three lines or one pa
 per detent. These constants are a platform policy, not original hardware parity:
 [WheelEvent units and physical-device mapping vary by environment](https://www.w3.org/TR/pointerevents4/#interface-wheelevent).
 The bridge suppresses the vendor canvas handler to prevent duplicate raw input.
-Native input retains Miniquad's detents with the original down-positive sign.
+Native input takes the original down-positive sign; Windows' raw wheel delta
+(120 per notch, which Miniquad passes on) is divided into detents.
 Input stays pending through render frames without a logical UI cycle, and each
 logical catch-up consumes it only once. Hidden interfaces receive no wheel input.
 
@@ -2235,6 +2242,23 @@ Only those opened in the modal slot change. The skill guide (499), the
 skill advance guide (741) and the quest journal scroll (275) are opened
 there. The darkness overlays (96 to 98) open in the overlay slot 746:5 and
 do not change.
+
+### Mouse wheel zooms the camera
+
+The wheel moves the follow camera closer (up) or further away (down). This is
+an intentional difference from the original client, on by default (the owner's
+decision of 2027-01-01). `--no-wheel-zoom` turns it off.
+
+Nothing in the pinned client reads the wheel for the camera; only its plugin
+API changes `Camera.ZOOM` (`API.UpdateCameraZoom`, API.java:190). With the
+option on (`rs09_client::ui::wheel_zoom`):
+- each detent moves `Camera.ZOOM` by that method's 50, within its limits of 1
+  and 2000 (a session starts at 600);
+- it zooms only where the world could be clicked, and not while the
+  right-click menu is open or over a component that scrolls itself (an IF3
+  onScroll hook or an IF1 scrollbar);
+- staff holding Ctrl and Shift still change plane with the wheel instead;
+- nothing is sent to the server.
 
 ### Compass faces the camera north
 

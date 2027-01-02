@@ -190,6 +190,36 @@ fn wrap_long_dialogue_lines(config: &Configuration) -> Result<bool, String> {
         .boolean("world.wrap_long_dialogue_lines", true)
         .map_err(|e| format!("world.wrap_long_dialogue_lines: {e}"))
 }
+/// `world.login_debug_mode`: native-only like the setting above. Absent means
+/// off, the owner's default: no debug messages in chat unless a player asks
+/// for them with `::debug`.
+fn login_debug_mode(config: &Configuration) -> Result<bool, String> {
+    config
+        .boolean("world.login_debug_mode", false)
+        .map_err(|e| format!("world.login_debug_mode: {e}"))
+}
+/// `world.experience_rate`: native-only like the settings above. Every
+/// experience gain is multiplied by it; absent means 1, the original's gains.
+/// Anything but a number above 0 and up to 1000 refuses the boot.
+fn experience_rate(config: &Configuration) -> Result<f64, String> {
+    let value = config
+        .data()
+        .and_then(|root| root.get("world"))
+        .and_then(|world| world.get("experience_rate"));
+    parse_experience_rate(value)
+}
+fn parse_experience_rate(value: Option<&toml::Value>) -> Result<f64, String> {
+    let Some(value) = value else {
+        return Ok(1.0);
+    };
+    value
+        .as_float()
+        .or_else(|| value.as_integer().map(|rate| rate as f64))
+        .filter(|rate| *rate > 0.0 && *rate <= 1000.0)
+        .ok_or_else(|| {
+            format!("world.experience_rate: {value:?} is not a number above 0 and up to 1000")
+        })
+}
 fn constant_location(config: &Configuration, key: &str) -> Result<Location, String> {
     let v: Vec<i32> = serde_json::from_value(config.constants()[key].clone())
         .map_err(|e| format!("{key}: {e}"))?;
@@ -501,6 +531,8 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
         quest_scenery: Vec::new(),
         line_wrap: wrap_long_dialogue_lines(&configuration)?
             .then(|| std::sync::Arc::new(crate::world::dialogue::wrap::LineWrap::new())),
+        login_debug_mode: login_debug_mode(&configuration)?,
+        experience_rate: experience_rate(&configuration)?,
         shops: super::shopping::ShopState {
             personalized: values.get("personalized_shops").and_then(|v| v.as_bool()),
             config_path: Some(config_path.clone()),
@@ -811,9 +843,12 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_troll_stronghold()?;
     live.install_family_crest()?;
     live.install_witchs_house()?;
+    live.install_shield_of_arrav()?;
     live.install_scorpion_catcher()?;
+    live.install_jungle_potion()?;
     live.install_tree_gnome_village()?;
     live.install_nature_spirit()?;
+    live.install_creature_of_fenkenstrain()?;
     live.install_dig_site()?;
     live.install_jobs()?;
     live.install_mta()?;
@@ -859,6 +894,29 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
             npcs,
         },
     })
+}
+
+#[cfg(test)]
+mod experience_rate_tests {
+    use super::parse_experience_rate;
+    #[test]
+    fn the_experience_rate_is_one_unless_a_sound_number_is_set() {
+        use toml::Value;
+        assert_eq!(parse_experience_rate(None), Ok(1.0));
+        assert_eq!(parse_experience_rate(Some(&Value::Integer(10))), Ok(10.0));
+        assert_eq!(parse_experience_rate(Some(&Value::Float(2.5))), Ok(2.5));
+        for bad in [
+            Value::Integer(0),
+            Value::Integer(-5),
+            Value::Integer(1001),
+            Value::Float(f64::NAN),
+            Value::Float(f64::INFINITY),
+            Value::String("10".into()),
+            Value::Boolean(true),
+        ] {
+            assert!(parse_experience_rate(Some(&bad)).is_err(), "{bad:?}");
+        }
+    }
 }
 
 #[cfg(all(test, unix))]

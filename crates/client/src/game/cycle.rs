@@ -885,8 +885,8 @@ impl Game {
         } else {
             let size = hover_menu.entries.len();
             // MiniMenu.processClick: with Cheat.shiftClick, Shift runs the
-            // option below the top one.
-            let top = rs09_client::context_menu::top_entry(size, shift_click)
+            // option below the top one, or an inventory item's Drop.
+            let top = rs09_client::context_menu::top_entry(&hover_menu.entries, shift_click)
                 .map(|index| hover_menu.entries[index].clone());
             let drag = button == 1
                 && show_ui
@@ -1622,6 +1622,8 @@ impl Game {
                     .values()
                     .chain(live_npcs.actors.values().map(|n| &n.animation)),
                 workbench.animated_locations.iter().map(|loc| loc.sequence),
+                &workbench.world_spots,
+                &workbench.spot_sequences,
             );
             for id in ids {
                 if workbench.prepared_actor_sequences.insert(id)
@@ -1637,8 +1639,19 @@ impl Game {
     }
 }
 
+/// The origin that makes the world's clock (origin + ticks) client.loop, the
+/// one counter the original has: the packets stamp the starts of spot
+/// animations, projectiles and forced movement with it. The world's ticks
+/// fall behind it by every cycle that runs no world step (loading screens,
+/// map rebuilds); with an origin fixed at the start-up those effects began
+/// that much later than the animation they belong to.
+pub(super) fn world_origin(client_loop: i32, world_tick: u64) -> i32 {
+    client_loop.wrapping_sub(world_tick as i32)
+}
+
 /// The sequences whose frames `prepare_sequences` loads: the actors' action
-/// and slot sequences, and the sequence of every animated location.
+/// and slot sequences, the sequence of every animated location, and those of
+/// the spot animations: on actors, in the world, and of the projectiles.
 ///
 /// The start-up catalog gives every sequence without its frames, so a
 /// location a packet adds (a lit fire) finds its sequence but no frames and
@@ -1646,13 +1659,28 @@ impl Game {
 /// transparency from the sequence's alpha transforms. Until the frames are
 /// loaded the pose falls back to the model, as the original's
 /// `SeqTypeList.getAnimFrameset` answers null for a frameset not yet loaded.
+/// A spot animation without its frames is not drawn at all.
 fn wanted_sequences<'a>(
     actors: impl IntoIterator<Item = &'a rs09_client::actor_animation::State>,
     locations: impl IntoIterator<Item = u32>,
+    spots: &rs09_client::world_spot::State,
+    spot_sequences: &std::collections::BTreeMap<i32, i32>,
 ) -> std::collections::BTreeSet<i32> {
+    let of_spot = |id: i32| spot_sequences.get(&id).copied().unwrap_or(-1);
     actors
         .into_iter()
-        .flat_map(|s| std::iter::once(s.action.id).chain(s.slots.iter().flatten().map(|t| t.id)))
+        .flat_map(|s| {
+            [s.action.id, of_spot(s.spot.id)]
+                .into_iter()
+                .chain(s.slots.iter().flatten().map(|t| t.id))
+        })
+        .chain(spots.effects.iter().map(|effect| effect.sequence))
+        .chain(
+            spots
+                .projectiles
+                .iter()
+                .map(|shot| of_spot(shot.packet.spot)),
+        )
         .chain(
             locations
                 .into_iter()
@@ -1664,14 +1692,20 @@ fn wanted_sequences<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::wanted_sequences;
+    use super::{wanted_sequences, world_origin};
     use rs09_client::actor_animation::{State, Track};
+    use rs09_client::projectile::Flight;
+    use rs09_client::world_spot::{Effect, State as Spots};
+    use rs09_protocol::game::updates::Projectile;
+    use std::collections::BTreeMap;
 
     #[test]
     fn animated_locations_have_their_sequence_frames_loaded() {
         // A lit fire (location 2732, sequence 475) with no actor animating.
         assert_eq!(
-            wanted_sequences([], [475]).into_iter().collect::<Vec<_>>(),
+            wanted_sequences([], [475], &Spots::default(), &BTreeMap::new())
+                .into_iter()
+                .collect::<Vec<_>>(),
             [475]
         );
         let mut walker = State {
@@ -1686,10 +1720,101 @@ mod tests {
             ..Track::default()
         });
         assert_eq!(
-            wanted_sequences([&walker, &State::default()], [475, 475])
-                .into_iter()
-                .collect::<Vec<_>>(),
+            wanted_sequences(
+                [&walker, &State::default()],
+                [475, 475],
+                &Spots::default(),
+                &BTreeMap::new()
+            )
+            .into_iter()
+            .collect::<Vec<_>>(),
             [475, 808, 819]
+        );
+    }
+
+    #[test]
+    fn a_spot_starts_at_once_after_cycles_without_a_world_step() {
+        let sequence = rs09_client::animation::Sequence {
+            frames: vec![1, 2],
+            delays: vec![5, 5],
+            ..Default::default()
+        };
+        let sequences = BTreeMap::from([(7, sequence)]);
+        let spots = BTreeMap::from([(90, 7)]);
+        // 1,000 cycles of client.loop, 400 of them loading: 600 world ticks.
+        let (client_loop, world_tick) = (1000, 600u64);
+        let mut state = State::default();
+        // One effect with the cast, without a delay, and one 20 cycles on.
+        for (delay, waits) in [(0, 0), (20, 20)] {
+            state
+                .request_spot_at(90, 0, delay, client_loop, &spots, &sequences)
+                .unwrap();
+            let mut waited = 0;
+            loop {
+                let now = world_origin(client_loop + waited, world_tick + waited as u64)
+                    .wrapping_add((world_tick + waited as u64) as i32);
+                state.tick(now, &sequences, &spots).unwrap();
+                if state.spot.frame >= 0 {
+                    break;
+                }
+                waited += 1;
+            }
+            assert_eq!(waited, waits);
+            state.spot.id = -1;
+        }
+    }
+
+    #[test]
+    fn spot_animations_have_their_sequence_frames_loaded() {
+        // Spots 90, 91 and 92 with sequences 1, 2 and 3; 93 has none.
+        let sequences = BTreeMap::from([(90, 1), (91, 2), (92, 3), (93, -1)]);
+        let on_actor = |id| State {
+            spot: Track {
+                id,
+                ..Track::default()
+            },
+            ..State::default()
+        };
+        let mut spots = Spots::default();
+        spots.effects.push(Effect {
+            id: 92,
+            plane: 0,
+            fine: [64; 2],
+            z: 0,
+            start: 0,
+            sequence: 3,
+            frame: 0,
+            clock: 0,
+            finished: false,
+        });
+        spots.projectiles.push(Flight::new(
+            Projectile {
+                offset: [0; 2],
+                delta: [1; 2],
+                target: 0,
+                spot: 91,
+                start_height: 0,
+                end_height: 0,
+                start: 0,
+                end: 10,
+                angle: 0,
+                distance: 0,
+            },
+            0,
+            0,
+            [64; 2],
+            0,
+        ));
+        assert_eq!(
+            wanted_sequences(
+                [&on_actor(90), &on_actor(93), &on_actor(-1)],
+                [],
+                &spots,
+                &sequences
+            )
+            .into_iter()
+            .collect::<Vec<_>>(),
+            [1, 2, 3]
         );
     }
 }

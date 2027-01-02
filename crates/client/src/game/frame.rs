@@ -116,16 +116,16 @@ impl Game {
         #[cfg(any(target_os = "windows", target_arch = "wasm32"))]
         let mut music = &mut self.music;
         let streaming_map = self.streaming_map;
+        let world_map = &self.world_map;
         let mut live_base = self.live_base;
         let mut route_steps = std::mem::take(&mut self.route_steps);
         // Carries out what the session lifecycle decided, on this loop's state.
         macro_rules! apply_session_effects {
             ($life:expr) => {{
                 let scene_ready = !streaming_map
-                    || workbench
-                        .regions
-                        .iter()
-                        .any(|r| [r.x, r.z] == motion.head.map(|tile| tile >> 6));
+                    || world_map
+                        .as_ref()
+                        .is_some_and(|map| map.installed(&workbench.regions, motion.head));
                 $life.apply(lifecycle_host::Refs {
                     connection: &mut connection,
                     workbench: &mut workbench,
@@ -817,6 +817,7 @@ impl Game {
     }
 
     pub(super) fn frame_prepare(&mut self) {
+        let staff_keys = self.staff_keys();
         let workbench = &mut self.workbench;
         let mut ui = &mut self.ui;
         let mut ui_models = &mut self.ui_models;
@@ -899,11 +900,13 @@ impl Game {
             0
         };
         // Nothing in the original client reads the wheel for the camera (its
-        // `mouseWheelZoom` setting is for plugins); the workbench with its
-        // interface hidden steps `Camera.ZOOM` as `API.UpdateCameraZoom` does.
-        if !show_ui && wheel_rotation != 0 {
-            let step = if wheel_rotation >= 0 { 50 } else { -50 };
-            follow.zoom = (follow.zoom + step).clamp(1, 2000);
+        // `mouseWheelZoom` setting is for plugins). Stepping `Camera.ZOOM` as
+        // `API.UpdateCameraZoom` does is an intentional difference, on by
+        // default: rs09_client::ui::wheel_zoom. The staff's Ctrl+Shift wheel
+        // changes plane instead. The workbench with its interface hidden
+        // always zooms.
+        if !show_ui || (self.wheel_zoom && self.wheel_over_world && !staff_keys) {
+            follow.zoom = rs09_client::ui::wheel_zoom::step(follow.zoom, wheel_rotation);
         }
         let mut direction = [0, 0];
         if !live_mode && !show_ui && is_key_down(KeyCode::W) {
@@ -1057,8 +1060,33 @@ impl Game {
             workbench.ground.plane,
             &scene_occlusion.scene(&workbench),
         );
-        // The original client ignores the middle button; the workbench with
-        // its interface hidden keeps the drag, in the original's angle units.
+        // The original client ignores the middle button. Here a drag that
+        // begins over the world turns the camera, an intentional difference:
+        // rs09_client::ui::middle_drag.
+        if show_ui
+            && let Some(drag) = &mut self.middle_drag
+            && drag.step(
+                is_mouse_button_pressed(MouseButton::Middle),
+                is_mouse_button_down(MouseButton::Middle),
+                self.wheel_over_world,
+            )
+        {
+            // mouse_delta_position is the last position less this one, with
+            // the window two units across.
+            let delta = mouse_delta_position() * vec2(screen_width(), screen_height()) / -2.0;
+            let [pitch, yaw] = rs09_client::ui::middle_drag::turn(
+                [follow.pitch_target, follow.yaw_target],
+                [f64::from(delta.x), f64::from(delta.y)],
+            );
+            follow.set_angles(
+                pitch,
+                yaw,
+                workbench.ground.plane,
+                &scene_occlusion.scene(&workbench),
+            );
+        }
+        // The workbench with its interface hidden keeps its own drag, in the
+        // original's angle units.
         if !show_ui && is_mouse_button_down(MouseButton::Middle) {
             let delta = mouse_delta_position();
             let units = f64::from(3.0 * 2048.0 / std::f32::consts::TAU);
@@ -1170,10 +1198,13 @@ impl Game {
                 }
             }
         }
-        // Game state 28, and the 25 that follows a login, do nothing but
-        // build their scene (the last frame stays up meanwhile), so the rest
-        // of this frame's time goes to it.
-        let frame_held = session_life.as_ref().is_some_and(|l| l.frame_held());
+        // Game states 28 and 25 do nothing but build their scene (the last
+        // frame stays up meanwhile), so the rest of this frame's time goes
+        // to it. Without this a scene's thousands of meshes are uploaded at
+        // the pace meant for walking, about one a frame.
+        let frame_held = session_life
+            .as_ref()
+            .is_some_and(|l| l.frame_held() || l.loading());
         if let Some(map) = world_map
             .as_mut()
             .filter(|_| title_world.loading() || frame_held)
@@ -1521,6 +1552,11 @@ impl Game {
             .entries
             .iter()
             .position(|e| e.action == world_pick::ENTRIES);
+        self.wheel_over_world = world_entries.is_some()
+            && !context_menu.menu.open
+            && !ui.as_ref().is_some_and(|ui| {
+                rs09_client::ui::wheel_zoom::taken(ui, &ui_nodes, [mouse.0 as i32, mouse.1 as i32])
+            });
         let mut ui_menu = std::mem::take(&mut hover_menu);
         if world_entries.is_some() || (viewport.is_none() && !ui_hit && !at_title) {
             for step in &world_steps {

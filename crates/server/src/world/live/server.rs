@@ -769,6 +769,7 @@ fn tick(live: &mut Live) {
     live.monks_friend_pulses();
     live.nature_spirit_pulses();
     live.nature_spirit_ghast_pulses();
+    live.creature_of_fenkenstrain_pulses();
     live.clock_tower_tasks();
     live.witchs_house_tick();
     live.troll_stronghold_tick();

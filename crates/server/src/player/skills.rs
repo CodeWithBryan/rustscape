@@ -112,6 +112,12 @@ pub trait Context {
     fn artificial(&mut self) -> Result<bool>;
     fn username(&mut self) -> Result<String>;
     fn permadeath_present(&self) -> bool;
+    /// `world.experience_rate`: what this world multiplies every experience
+    /// gain by, on top of the player's own saved multiplier (a native-only
+    /// setting; the original has none). Never saved with the player.
+    fn world_experience_rate(&self) -> f64 {
+        1.0
+    }
     fn effect(&mut self, state: &mut Skills, effect: Effect) -> Result<()>;
 }
 #[derive(Clone, Debug)]
@@ -467,7 +473,7 @@ impl Skills {
         if self.last_update_xp.is_none() {
             self.last_update_xp = Some(self.experience);
         }
-        let multiplier = self.experience_multiplier;
+        let multiplier = self.experience_multiplier * context.world_experience_rate();
         if context.translate_experience(self, slot, experience, multiplier)? {
             return Ok(());
         }

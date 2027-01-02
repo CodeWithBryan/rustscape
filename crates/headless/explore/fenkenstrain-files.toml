@@ -1,0 +1,11 @@
+# The gardener ghost in Fenkenstrain's garden (GardenerGhostDialogue opening GardenerGhostDialogueFile,
+# docs/creature-of-fenkenstrain.md), spawned at 3551, 3561. A target cannot wear the Amulet of Ghostspeak (the
+# explorer sets no equipment), so the ghost only wails; the live_world scenario `creature_of_fenkenstrain` walks the
+# shed key with the amulet worn, and the fenkenstrain-files corpus every branch. The bookcases' files open from a
+# scenery, Roavar's from his dialogue (roavar-dialogue.toml).
+[[target]]
+npc = 1675
+at = [3551, 3560, 0]
+label = "no amulet"
+quests = [[41, 4]]
+reach = ["Wooo wooo wooooo."]

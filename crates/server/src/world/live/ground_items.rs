@@ -724,23 +724,20 @@ impl WalkHost<'_> {
             .handler(id)
             .is_ok_and(|h| Live::is_mta_plugin(&h))
     }
-    fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
+    /// Whether a ground item's option handler is ShieldArravPlugin (a
+    /// Phoenix crossbow's "take", super::shield_of_arrav).
+    fn ground_arrav(&self, id: usize) -> bool {
         let content = self.walk.ground.options.handler(id).ok().and_then(|h| {
             h.read()
                 .value::<super::pirates_treasure::ContentItemOption>()
                 .copied()
         });
-        if content
+        content
             == Some(super::pirates_treasure::ContentItemOption(
                 crate::world::content::varrock::shield_arrav_plugin::CLASS,
             ))
-        {
-            // ShieldArravPlugin's "take" of a Phoenix crossbow, refused by
-            // name (super::shield_of_arrav).
-            return Err(legacy::Error::Binding(Some(
-                super::shield_of_arrav::CROSSBOW_REFUSAL.into(),
-            )));
-        }
+    }
+    fn pickup_program(&self, id: usize) -> legacy::Result<pickup::Program> {
         self.walk.ground.program(id).ok_or_else(|| {
             legacy::Error::Binding(Some(format!(
                 "not ported in the live world: option handler {id} (only PickupPlugin is installed)"
@@ -794,7 +791,12 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         // HunterPlugin.isWalk() and MageArenaPlugin.isWalk(): false; so is
         // MageTrainingArenaPlugin's.
-        if self.ground_hunter(id) || self.ground_mage_arena(id) || self.ground_mta(id) {
+        // ShieldArravPlugin.isWalk(): false.
+        if self.ground_hunter(id)
+            || self.ground_mage_arena(id)
+            || self.ground_mta(id)
+            || self.ground_arrav(id)
+        {
             return Ok(false);
         }
         // PickupPlugin is an OptionHandler: isWalk() is true.
@@ -824,7 +826,8 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         // HunterPlugin.isWalk(player, node) and MageArenaPlugin.isWalk(player,
         // node): a GroundItem walks.
-        if self.ground_hunter(id) || self.ground_mage_arena(id) {
+        // ShieldArravPlugin.isWalk(player, node): a GroundItem walks.
+        if self.ground_hunter(id) || self.ground_mage_arena(id) || self.ground_arrav(id) {
             return Ok(true);
         }
         // MageTrainingArenaPlugin.isWalk(player, node): not to the statue.
@@ -851,7 +854,12 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         if self.walk.scenery_dispatch {
             return self.scenery_handler(id).map(|h| h.is_delayed());
         }
-        if self.ground_hunter(id) || self.ground_mage_arena(id) || self.ground_mta(id) {
+        // ShieldArravPlugin: OptionHandler's isDelayed(), true.
+        if self.ground_hunter(id)
+            || self.ground_mage_arena(id)
+            || self.ground_mta(id)
+            || self.ground_arrav(id)
+        {
             return Ok(true);
         }
         self.pickup_program(id).map(|_| true)
@@ -880,6 +888,9 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
         }
         if self.ground_mta(id) {
             return Ok("MageTrainingArenaPlugin".into());
+        }
+        if self.ground_arrav(id) {
+            return Ok("ShieldArravPlugin".into());
         }
         self.pickup_program(id).map(|_| "PickupPlugin".into())
     }
@@ -980,6 +991,19 @@ impl legacy_runtime::Bindings for WalkHost<'_> {
             let player = p.ok_or(legacy::Error::Null)?;
             let item = state.ground(target_node).map_err(lerror)?;
             self.deferred.push(super::walk::Deferred::MtaGround {
+                player,
+                item,
+                option: option.to_owned(),
+            });
+            return Ok(true);
+        }
+        if self.ground_arrav(id) {
+            // ShieldArravPlugin.handle(player, node, option) of a Phoenix
+            // crossbow, run with the whole world right after this walking
+            // call returns (super::shield_of_arrav).
+            let player = p.ok_or(legacy::Error::Null)?;
+            let item = state.ground(target_node).map_err(lerror)?;
+            self.deferred.push(super::walk::Deferred::ArravCrossbow {
                 player,
                 item,
                 option: option.to_owned(),

@@ -786,8 +786,9 @@ const NOT_PORTED_SEGMENTS: &[(&str, usize)] = &[
 /// four obelisks, the troll family, the quest's and the mirrors';
 /// HorrorFromTheDeep's varbit 34; ErnestTheChicken's Killerwatt varbit 1766;
 /// GoblinDiplomacy's varp 62; WaterfallQuest's varp 65; JunglePotion's varp
-/// 175; CreatureOfFenkenstrain's updateVarps writes nothing at stage 0).
-const QUEST_TAB_NATIVE: usize = 77;
+/// 175; CreatureOfFenkenstrain's updateVarps writes nothing at stage 0;
+/// HauntedMine's updateVarps writes varbit 382 seven times at stage 0).
+const QUEST_TAB_NATIVE: usize = 84;
 /// The original's 104 quest tab entries less the native ones.
 const QUEST_TAB_SKIPPED: usize = 104 - QUEST_TAB_NATIVE;
 
@@ -806,6 +807,17 @@ fn live_world_logs_in_walks_shows_two_players_logs_out_and_saves() {
     // every earlier run: the `grandexchange` scenario starts from an empty
     // exchange, so the database of the last run goes.
     let _ = std::fs::remove_file(data.join("data/eco/grandexchange.db"));
+    // The login is compared with the original's, whose development mode turns
+    // debug mode on: `world.login_debug_mode` restores that.
+    let template = data;
+    let data = std::env::temp_dir().join(format!("rs09-live-world-data-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    copy_world(&template, &data, &|text| {
+        let text = text.replacen("[world]", "[world]\nlogin_debug_mode = true", 1);
+        assert!(text.contains("\nlogin_debug_mode = true"));
+        text
+    });
     let booted = Instant::now();
     let running = server::start(Options {
         data,
@@ -1051,7 +1063,8 @@ fn live_world_commands_refuse_a_regular_player_outside_dev_mode() {
 /// goes out unsplit on the one-line item message 241, as in the original
 /// (the shared world runs with the wrap on, its default: the `woodsman`
 /// scenario). A world of its own, booted from a copy of the template with
-/// the setting added under `[world]`.
+/// the setting added under `[world]`, and with `experience_rate = 10`: a
+/// buried bone is worth 45 experience, kept as it is by the next login.
 #[test]
 fn live_world_dialogue_line_wrap_off_sends_the_original_lines() {
     let Some((cache, data)) = inputs() else {
@@ -1077,6 +1090,7 @@ fn live_world_dialogue_line_wrap_off_sends_the_original_lines() {
                     format!(
                         "{line}
 wrap_long_dialogue_lines = false
+experience_rate = 10
 "
                     )
                 } else {
@@ -1147,6 +1161,14 @@ wrap_long_dialogue_lines = false
             c.base.is_some() && !c.updates.is_empty()
         })
         .await;
+        // The default: a development-mode login leaves debug mode off.
+        base.pump(Duration::from_secs(1)).await;
+        assert!(
+            !base.messages.is_empty()
+                && !base.messages.iter().any(|(_, m)| m.contains("debug mode")),
+            "the login's messages: {:?}",
+            base.messages
+        );
         base.writer.close(1000, "logout").await.unwrap();
         let end = Instant::now() + Duration::from_secs(15);
         while !players.join("traceone.json").exists() {
@@ -1173,6 +1195,24 @@ wrap_long_dialogue_lines = false
         )
         .await;
         one.writer.close(1000, "logout").await.unwrap();
+        // world.experience_rate: 4.5 for the bones, ten times.
+        let at = [3231, 3244, 0];
+        write_save(&players, "traceone", "ratebones", at, &[(0, 526, 1)]);
+        let mut bury = enter(address, "ratebones").await;
+        bury.send(item_option1(526, 0)).await;
+        bury.until_pinging(Duration::from_secs(20), "45 prayer experience", |c| {
+            c.skills.get(&5).is_some_and(|s| s.1 == 45)
+        })
+        .await;
+        bury.writer.close(1000, "logout").await.unwrap();
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let mut again = enter(address, "ratebones").await;
+        again
+            .until_pinging(Duration::from_secs(10), "the saved experience", |c| {
+                c.skills.get(&5).is_some_and(|s| s.1 == 45)
+            })
+            .await;
+        again.writer.close(1000, "logout").await.unwrap();
         tokio::time::sleep(Duration::from_secs(2)).await;
         server.shutdown().await.unwrap();
     });
@@ -1843,10 +1883,9 @@ async fn drive(
         .collect();
     // A varp a skipped content override set in the original holds the
     // native base config's value instead: The Golem's 437 (written as
-    // p2add, 01 35), which TheGolemQuest's updateVarps changes, and 442
-    // (01 3a), which DesertTreasure's native updateVarps writes as 0
-    // (varbits 378, 380-382) and HauntedMine's skipped updateVarps then
-    // sets to 0x400000 in the original.
+    // p2add, 01 35), which TheGolemQuest's updateVarps changes. (Varp 442,
+    // 01 3a, which DesertTreasure's and then HauntedMine's updateVarps
+    // write, is native since HauntedMine is ported.)
     let mut differ = Vec::new();
     for varp in &native_varps {
         if original_varps.contains(varp) {
@@ -1860,8 +1899,8 @@ async fn drive(
     }
     assert_eq!(
         differ,
-        ["0135", "013a"],
-        "reinitVarps: the varps a skipped quest override changes (The Golem's 437, Haunted Mine's 442)"
+        ["0135"],
+        "reinitVarps: the varps a skipped quest override changes (The Golem's 437)"
     );
     // After reinitVarps the login tick has nothing the native world writes.
     assert_eq!(
@@ -25636,7 +25675,7 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                     step,
                     &[
                         "scenery", "message", "reach", "sees", "adds", "holds", "expect",
-                        "chatbox", "tries", "npc", "has", "again",
+                        "chatbox", "tries", "settle", "npc", "has", "again",
                     ],
                     &what,
                 );
@@ -25677,6 +25716,16 @@ fn quest_spec(name: &str) -> (std::path::PathBuf, toml::Table) {
                                 .and_then(|v| v.as_integer())
                                 .is_some_and(|n| n > 0)),
                     "{}: {what}: `tries` (a positive count) goes with an `expect`",
+                    path.display()
+                );
+                assert!(
+                    !step.contains_key("settle")
+                        || (step.contains_key("tries")
+                            && step
+                                .get("settle")
+                                .and_then(|v| v.as_integer())
+                                .is_some_and(|n| n > 0)),
+                    "{}: {what}: `settle` (milliseconds) goes with `tries`",
                     path.display()
                 );
             }
@@ -27335,13 +27384,23 @@ async fn quest_scenario(address: std::net::SocketAddr, saves: &std::path::Path, 
                     {
                         break;
                     }
+                    // The rest of the tick's messages (or `settle` milliseconds:
+                    // a draw made after a delay, as Jungle Potion's searches
+                    // roll once the animation ends, ten ticks), then the option again.
+                    // The last attempt settles and checks too before giving up.
+                    let settle = step.get("settle").map_or(1200, int) as u64;
+                    one.pump_pinging(&mut Instant::now(), Duration::from_millis(settle))
+                        .await;
+                    if one.texts[texts..]
+                        .iter()
+                        .any(|(_, _, t)| t.contains(expect))
+                    {
+                        break;
+                    }
                     assert!(
                         attempt < tries,
                         "{what}: {expect:?} not after {tries} tries"
                     );
-                    // The rest of the tick's messages, then the option again.
-                    one.pump_pinging(&mut Instant::now(), Duration::from_millis(1200))
-                        .await;
                     said = one.messages.len();
                     one.send(scenery_option(a[3], a[0], a[1], a[2])).await;
                 }

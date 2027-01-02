@@ -28,6 +28,10 @@ import content.region.misthalin.draynor.quest.vampire.VampireSlayer;
 import content.region.asgarnia.taverley.quest.witchshouse.WitchsHouse;
 import content.region.kandarin.quest.scorpioncatcher.ScorpionCatcher;
 import content.region.karamja.quest.junglepotion.JunglePotion;
+import content.region.kandarin.seers.quest.merlinsquest.MerlinCrystal;
+import content.region.kandarin.ardougne.quest.hazeelcult.HazeelCult;
+import content.region.kandarin.ardougne.quest.arena.FightArena;
+import content.region.kandarin.ardougne.quest.sheepherder.SheepHerder;
 import content.region.asgarnia.portsarim.quest.piratestreasure.PiratesTreasure;
 import content.region.misthalin.lumbridge.quest.therestlessghost.RestlessGhost;
 import content.region.misthalin.draynor.quest.ernest.ErnestTheChicken;
@@ -41,6 +45,7 @@ import content.region.misthalin.varrock.quest.familycrest.FamilyCrest;
 import content.region.morytania.quest.naturespirit.NatureSpiritQuest;
 import content.region.morytania.quest.creatureoffenkenstrain.CreatureOfFenkenstrain;
 import content.region.morytania.quest.hauntedmine.HauntedMine;
+import content.region.misthalin.lumbridge.quest.tearsofguthix.TearsOfGuthix;
 import content.region.asgarnia.goblinvillage.quest.goblindiplomacy.GoblinDiplomacy;
 import content.region.asgarnia.falador.quest.doricsquest.DoricsQuest;
 import content.region.misthalin.wiztower.quest.ImpCatcher;
@@ -149,6 +154,11 @@ public class Support {
         return v == null ? null : n(v);
     }
     public static boolean familiar() { return Boolean.TRUE.equals(acting().get("familiar")); }
+    /** Properties.getCombatLevel's answer: the case's "combat" (default 3). */
+    public static int combat() {
+        Object v = acting().get("combat");
+        return v == null ? 3 : ((Number) v).intValue();
+    }
     public static boolean room() {
         Object v = acting().get("room");
         return v == null || Boolean.TRUE.equals(v);
@@ -166,6 +176,19 @@ public class Support {
     /** The last script queueScript queued, for run_queued. */
     public static void queued(kotlin.jvm.functions.Function1<Integer, Boolean> script) { queued = script; }
     /** The seed of a `new Random()` in Quest.class (redirected by Rewrite.java): 1, 2, ... per case, recorded. */
+    // TearsOfGuthix.daysLeft's System.currentTimeMillis(), redirected in the compiled class file (Rewrite.java):
+    // recorded and answered from the acting player's "now" (a fixed instant when unset).
+    public static long currentTimeMillis() {
+        emit("current_time_millis");
+        Object v = acting().get("now");
+        return v == null ? 1700000000000L : ((Number) v).longValue();
+    }
+    // Skills.getTotalXp (TearsOfGuthix's xpLeft): recorded and answered from the acting player's "totalXp".
+    public static int totalXp() {
+        Object v = acting().get("totalXp");
+        return v == null ? 0 : n(v);
+    }
+
     public static long nextSeed() {
         long seed = ++seeds;
         emit("new_random", seed);
@@ -225,10 +248,15 @@ public class Support {
         if ("nature".equals(kind)) return new NatureSpiritQuest();
         if ("fenk".equals(kind)) return new CreatureOfFenkenstrain();
         if ("haunted".equals(kind)) return new HauntedMine();
+        if ("tears".equals(kind)) return new TearsOfGuthix();
         if ("goblin".equals(kind)) return new GoblinDiplomacy();
         if ("witchhouse".equals(kind)) return new WitchsHouse();
         if ("scorpion".equals(kind)) return new ScorpionCatcher();
         if ("jungle".equals(kind)) return new JunglePotion();
+        if ("merlin".equals(kind)) return new MerlinCrystal();
+        if ("hazeel".equals(kind)) return new HazeelCult();
+        if ("arena".equals(kind)) return new FightArena();
+        if ("herder".equals(kind)) return new SheepHerder();
         if ("plague".equals(kind)) return new PlagueCity();
         if ("desert".equals(kind)) return new DesertTreasure();
         if ("digsite".equals(kind)) return new TheDigSite();

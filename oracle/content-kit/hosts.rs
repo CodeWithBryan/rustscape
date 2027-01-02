@@ -1138,6 +1138,12 @@ mod quest_kit {
                     Some(rs09_server::world::content::kandarin::scorpion_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::kandarin::scorpion_catcher::ScorpionCatcher::default())
                     }
+                    Some(rs09_server::world::content::karamja::jungle_potion::CLASS) => {
+                        Arc::new(rs09_server::world::content::karamja::jungle_potion::JunglePotion::default())
+                    }
+                    Some(rs09_server::world::content::lumbridge::tears_of_guthix::CLASS) => {
+                        Arc::new(rs09_server::world::content::lumbridge::tears_of_guthix::TearsOfGuthix::default())
+                    }
                     other => panic!("the quest kit ports no quest class {other:?}"),
                 };
                 // A class whose registration failed at the case's first use
@@ -1376,6 +1382,26 @@ mod quest_kit {
                 Some(_) => Err(Error::Cast),
             }
         }
+        /// Tears of Guthix's `System.currentTimeMillis()` (its package's clock
+        /// stand-in, recorded "now").
+        fn current_time_millis(&mut self) -> Result<i64> {
+            content::lumbridge::juna_dialogue::Host::tog_current_time_millis(self.m).map_err(lift)
+        }
+        fn total_xp(&mut self, _: Player) -> Result<i32> {
+            let node = self.node();
+            content::lumbridge::juna_dialogue::Host::tog_total_xp(self.m, &node).map_err(lift)
+        }
+        fn api_attribute_long(&mut self, _: Player, key: &str, default: i64) -> Result<i64> {
+            let node = self.node();
+            let fallback = Some(super::Attr::Long(default));
+            match content::Services::api_get_attribute(self.m, &node, key, fallback)
+                .map_err(lift)?
+            {
+                None => Ok(default),
+                Some(super::Attr::Long(n)) => Ok(n),
+                Some(_) => Err(Error::Cast),
+            }
+        }
         fn attribute_string(&mut self, _: Player, key: &str, default: &str) -> Result<String> {
             let node = self.node();
             match content::Services::attribute(self.m, &node, key).map_err(lift)? {
@@ -1447,6 +1473,36 @@ mod quest_kit {
             self.m.static_level(&node, skill).map_err(lift)
         }
         /// `player.skills.staticLevels`: only ScorpionCatcher's journal reads it, which no kit dialogue draws.
+        fn combat_level(&mut self, _: Player) -> Result<i32> {
+            Err(Error::Binding(
+                "getCombatLevel is not modelled by the kit".into(),
+            ))
+        }
+        fn npc_new(&mut self, _: &str, _: i32, _: [i32; 3]) -> Result<i32> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_walks(&mut self, _: i32, _: bool) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_respawn(&mut self, _: i32, _: bool) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_init(&mut self, _: i32) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
+        fn npc_set_direction(&mut self, _: i32, _: &str) -> Result<()> {
+            Err(Error::Binding(
+                "a quest's NPCs are not modelled by the kit".into(),
+            ))
+        }
         fn static_levels(&mut self, _: Player) -> Result<Vec<i32>> {
             Err(Error::Binding(
                 "staticLevels is not modelled by the kit".into(),
@@ -4150,6 +4206,92 @@ impl content::kandarin::tree_gnome_village_dialogues::Host for Model {
     fn tgv_submit_ceremony(&mut self, _: &NodeHandle) -> Result<()> {
         self.emit("getScenery", vec![json!(2543), json!(3168), json!(0)])?;
         self.emit("submitPulse", vec![json!(0)])
+    }
+}
+
+/// Creature of Fenkenstrain's file services, as oracle/fenkenstrain-files records them (the player's oid is 0): the
+/// topic's BookInterface stand-in's `pageSetup` ("BookInterface.pageSetup": the player, the component, the title,
+/// the page sets, the pagination), the overlay Container's `containsAtLeastOneItem(id)` (with the kind; the held
+/// amount), and the GardenerGhostNPC cast, which fails for the kit's plain NPCs.
+impl content::morytania::fenkenstrain_files::Host for Model {
+    fn cof_chimney_book(&mut self, _: &NodeHandle) -> Result<()> {
+        use content::morytania::fenkenstrain_files::{CHIMNEY_BOOK_TITLE, FANCY_BOOK_3_49};
+        self.emit(
+            "BookInterface.pageSetup",
+            vec![
+                json!(0),
+                json!(FANCY_BOOK_3_49),
+                json!(CHIMNEY_BOOK_TITLE),
+                json!(1),
+                json!(true),
+            ],
+        )
+    }
+    fn cof_equipment_contains(&mut self, _: &NodeHandle, id: i32) -> Result<bool> {
+        self.emit(
+            "containsAtLeastOneItem",
+            vec![json!("equipment"), json!(id)],
+        )?;
+        Ok(amount_of(self, "equipment", id) > 0)
+    }
+    fn cof_start_following(&mut self, _: &usize, _: &NodeHandle) -> Result<()> {
+        Err(d::Error::Cast)
+    }
+}
+
+/// Tears of Guthix's services, as oracle/tears-of-guthix-files records them (the player's oid is 0): the quest
+/// package's clock ("now", the case's "now" or 1700000000000), the Skills patch's `getTotalXp` ("totalXp", the case's
+/// "totalXp"), the recording TearsOfGuthixMinigame.startGame, ForceMovement.run with its endAnimation setter
+/// (Animation.RESET's id, -1), LightCreatureBehavior.moveLightCreature (the NPC's oid and the location), the
+/// patched ContentAPI forceMove (no direction) and the overlay Player's recorded `teleport`.
+impl content::lumbridge::juna_dialogue::Host for Model {
+    fn tog_current_time_millis(&mut self) -> Result<i64> {
+        self.emit("now", vec![])?;
+        Ok(self.source["now"].as_i64().unwrap_or(1_700_000_000_000))
+    }
+    fn tog_total_xp(&mut self, _: &NodeHandle) -> Result<i32> {
+        self.emit("totalXp", vec![json!(0)])?;
+        self.source["totalXp"]
+            .as_i64()
+            .map(|v| v as i32)
+            .ok_or_else(|| d::Error::Binding("the case has no totalXp".into()))
+    }
+    fn tog_start_game(&mut self, _: &NodeHandle) -> Result<()> {
+        self.emit("TearsOfGuthixMinigame.startGame", vec![json!(0)])
+    }
+    fn tog_climb(&mut self, _: &NodeHandle, start: [i32; 3], destination: [i32; 3]) -> Result<()> {
+        let mut args = vec![json!(0)];
+        args.extend(start.iter().chain(destination.iter()).map(|v| json!(v)));
+        args.extend([json!(1148), json!(1148), json!("WEST"), json!(13)]);
+        self.emit("ForceMovement.run", args)?;
+        self.emit("ForceMovement.endAnimation", vec![json!(-1)])
+    }
+    fn tog_move_light_creature(&mut self, npc: &usize, [x, y, z]: [i32; 3]) -> Result<()> {
+        let args = vec![json!(npc), json!(x), json!(y), json!(z)];
+        self.emit("LightCreatureBehavior.moveLightCreature", args)
+    }
+    fn tog_force_move(
+        &mut self,
+        _: &NodeHandle,
+        start: [i32; 3],
+        destination: [i32; 3],
+        start_arrive: i32,
+        destination_arrive: i32,
+        anim: i32,
+    ) -> Result<()> {
+        let args = vec![
+            json!(0),
+            json!(start),
+            json!(destination),
+            json!(start_arrive),
+            json!(destination_arrive),
+            J::Null,
+            json!(anim),
+        ];
+        self.emit("ContentAPI.forceMove", args)
+    }
+    fn tog_teleport(&mut self, _: &NodeHandle, [x, y, z]: [i32; 3]) -> Result<()> {
+        self.emit("teleport", vec![json!(0), json!(x), json!(y), json!(z)])
     }
 }
 
