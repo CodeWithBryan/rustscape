@@ -891,9 +891,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     })
 }
 
-#[cfg(all(test, unix))]
-mod portable_tests {
-    use super::portable;
+#[cfg(test)]
+mod experience_rate_tests {
+    use super::parse_experience_rate;
     #[test]
     fn the_experience_rate_is_one_unless_a_sound_number_is_set() {
         use toml::Value;
@@ -912,6 +912,11 @@ mod portable_tests {
             assert!(parse_experience_rate(Some(&bad)).is_err(), "{bad:?}");
         }
     }
+}
+
+#[cfg(all(test, unix))]
+mod portable_tests {
+    use super::portable;
     #[test]
     fn relative_paths_survive_parent_components() {
         let root = std::env::temp_dir().join(format!("rs09-portable-{}", std::process::id()));
