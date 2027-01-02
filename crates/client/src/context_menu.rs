@@ -41,12 +41,25 @@ pub fn op_text(entry: &MenuEntry) -> String {
 /// `Protocol.processDefaultAction`'s own tests before the click (the
 /// inventory drag and whether the menu opens instead, Protocol.java:
 /// 3543-3566) read `size - 1` whatever shift does.
-pub fn top_entry(size: usize, shift_click: bool) -> Option<usize> {
+///
+/// An intentional difference (the owner's request of 2027-01-01): over an
+/// inventory item, shift-click takes the item's Drop or Destroy wherever it
+/// is in the menu. `::shiftclick` turns it off with the rest.
+pub fn top_entry(entries: &[MenuEntry], shift_click: bool) -> Option<usize> {
+    let size = entries.len();
+    if shift_click && let Some(index) = entries.iter().rposition(is_item_drop) {
+        return Some(index);
+    }
     if shift_click && size > 2 {
         Some(size - 2)
     } else {
         size.checked_sub(1)
     }
+}
+
+/// An inventory item's fifth option (action 58) when it gets rid of the item.
+fn is_item_drop(entry: &MenuEntry) -> bool {
+    entry.action == 58 && matches!(entry.option.as_str(), "Drop" | "Destroy")
 }
 
 /// `InterfaceList.isInterfaceAction`: actions that belong to a component.
@@ -297,8 +310,12 @@ mod tests {
         );
         // Spell-on-tile's target is " ->", so the text has two spaces.
         assert_eq!(op_text(&entry("Cast", " ->", 11)), "Cast  ->");
-        assert_eq!(top_entry(0, false), None);
-        assert_eq!(top_entry(3, false), Some(2));
+        assert_eq!(top_entry(&plain(0), false), None);
+        assert_eq!(top_entry(&plain(3), false), Some(2));
+    }
+    /// A menu of `size` entries without an inventory item's options.
+    fn plain(size: usize) -> Vec<MenuEntry> {
+        vec![entry("Walk here", "", 60); size]
     }
 
     #[test]
@@ -306,15 +323,38 @@ mod tests {
         // MiniMenu.java:1673-1685, 1387-1391 and LoginManager.java:1497:
         // `Cheat.shiftClick && pressedKeys[KEY_SHIFT] && size > 2` picks
         // `size - 2`, anything else `size - 1`.
-        assert_eq!(top_entry(3, true), Some(1));
-        assert_eq!(top_entry(9, true), Some(7));
+        assert_eq!(top_entry(&plain(3), true), Some(1));
+        assert_eq!(top_entry(&plain(9), true), Some(7));
         // Cancel and one option: the option, shift or not.
-        assert_eq!(top_entry(2, true), Some(1));
-        assert_eq!(top_entry(1, true), Some(0));
-        assert_eq!(top_entry(0, true), None);
+        assert_eq!(top_entry(&plain(2), true), Some(1));
+        assert_eq!(top_entry(&plain(1), true), Some(0));
+        assert_eq!(top_entry(&plain(0), true), None);
         for size in 0..12 {
-            assert_eq!(top_entry(size, false), size.checked_sub(1));
+            assert_eq!(top_entry(&plain(size), false), size.checked_sub(1));
         }
+    }
+
+    #[test]
+    fn shift_click_drops_an_inventory_item() {
+        let food = |last| {
+            menu(&[
+                ("Cancel", 1005),
+                ("Examine", 1006),
+                (last, 58),
+                ("Use", 22),
+                ("Eat", 47),
+            ])
+            .entries
+        };
+        assert_eq!(top_entry(&food("Drop"), true), Some(2));
+        assert_eq!(top_entry(&food("Destroy"), true), Some(2));
+        // Without shift the item's own first option, as always.
+        assert_eq!(top_entry(&food("Drop"), false), Some(4));
+        // Another fifth option, or a "Drop" that is not an item's: the
+        // original's rule.
+        assert_eq!(top_entry(&food("Check"), true), Some(3));
+        let button = menu(&[("Cancel", 1005), ("Drop", 9), ("A", 9), ("B", 9)]);
+        assert_eq!(top_entry(&button.entries, true), Some(2));
     }
 
     #[test]

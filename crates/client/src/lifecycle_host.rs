@@ -443,6 +443,11 @@ impl Host {
         flow.login.step != 0 || flow.create.step != 0
     }
 
+    /// Game state 25: the original does nothing but build the scene.
+    pub fn loading(&self) -> bool {
+        self.life.state() == GameState::Loading
+    }
+
     /// A login's first scene is being built behind the frame from before
     /// the login (game state 25 as the original shows it).
     pub fn frame_held(&self) -> bool {

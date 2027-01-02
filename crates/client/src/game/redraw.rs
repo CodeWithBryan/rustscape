@@ -487,11 +487,33 @@ impl Game {
         // scenery pass waits until the shadows are drawn (`deferred_scenery`).
         let mut deferred_scenery = Vec::new();
         let scenery_plane = plane;
-        for (pass, chunks) in [floor_chunks, scenery_chunks].into_iter().enumerate() {
-            if pass == 1 {
-                deferred_scenery = chunks;
-                continue;
-            }
+        deferred_scenery.extend(scenery_chunks);
+        // LightingManager.renderLightMeshes: none without high-detail
+        // lighting.
+        let lit = !rs09_client::sd_light::enabled();
+        if lit && light_meshes.sync(&workbench) {
+            println!(
+                "Light meshes: {} of {} placed lights, {} triangles; floor shadow sprites {}",
+                light_meshes.lights,
+                workbench.point_lights.lights.len(),
+                light_meshes.triangles,
+                if workbench.textures.floor_shadows.is_some() {
+                    "loaded"
+                } else {
+                    "absent from the pack"
+                }
+            );
+        }
+        // An intentional difference (the owner's request of 2027-01-01): the
+        // original draws every level's floors and then every light mesh. Most
+        // of a flat roof is blended faces, which write no depth, so a light
+        // below (a furnace) shone through it. Here a level's lights come
+        // before the floors above it, which then cover them.
+        let mut floor_levels: [Vec<usize>; 4] = Default::default();
+        for index in floor_chunks {
+            floor_levels[workbench.chunks[index].plane.min(3)].push(index);
+        }
+        for (level, chunks) in floor_levels.into_iter().enumerate() {
             if let Some(renderer) = &static_renderer {
                 renderer.draw(
                     &mut workbench,
@@ -511,23 +533,8 @@ impl Game {
                 }
             }
             gl_use_material(&material);
-            // LightingManager.renderLightMeshes: none without high-detail
-            // lighting.
-            if pass == 0 && !rs09_client::sd_light::enabled() {
-                if light_meshes.sync(&workbench) {
-                    println!(
-                        "Light meshes: {} of {} placed lights, {} triangles; floor shadow sprites {}",
-                        light_meshes.lights,
-                        workbench.point_lights.lights.len(),
-                        light_meshes.triangles,
-                        if workbench.textures.floor_shadows.is_some() {
-                            "loaded"
-                        } else {
-                            "absent from the pack"
-                        }
-                    );
-                }
-                light_meshes.draw(&workbench, params, &camera, position);
+            if lit {
+                light_meshes.draw(level, &workbench, params, &camera, position);
                 gl_use_material(&material);
             }
         }
@@ -1159,9 +1166,9 @@ impl Game {
             // ScriptRunner.drawOverheads and MiniMap.renderHeadHints compare
             // with client.loop, the counter the hits and health bars were
             // stamped with (PathingEntity.addHit, Protocol's hitpoints bar):
-            // ui_time. The world's animation clock falls behind it by every
-            // cycle that ran no world step (loading screens, map rebuilds), and
-            // a splat drawn against it stayed up that much longer.
+            // ui_time. The world's tick count falls behind it by every cycle
+            // that ran no world step (loading screens, map rebuilds), and a
+            // splat drawn against that stayed up that much longer.
             let mut config = Config {
                 cycle: ui_time as i32,
                 render_cycle: frame,

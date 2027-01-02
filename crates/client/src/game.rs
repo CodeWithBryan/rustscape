@@ -55,6 +55,8 @@ pub(super) struct Game {
     pub(super) fog_allowed: bool,
     pub(super) flicker_allowed: bool,
     pub(super) loc_varbit: Option<(i32, i32)>,
+    /// client.loop at world tick 0: the world's clock is this plus its tick
+    /// count (`cycle::world_origin`).
     pub(super) animation_origin: i32,
     pub(super) preferences_loaded: bool,
 
@@ -70,6 +72,14 @@ pub(super) struct Game {
     /// `--no-compass-north` clears it: rs09_client::ui::compass_north, an
     /// intentional difference from RT4, on by default.
     pub(super) compass_north: bool,
+    /// `--no-wheel-zoom` clears it: rs09_client::ui::wheel_zoom, an
+    /// intentional difference from RT4, on by default.
+    pub(super) wheel_zoom: bool,
+    /// Whether the last frame's pointer was where the wheel zooms.
+    pub(super) wheel_over_world: bool,
+    /// None under `--no-middle-drag`: rs09_client::ui::middle_drag, an
+    /// intentional difference.
+    pub(super) middle_drag: Option<rs09_client::ui::middle_drag::Drag>,
     pub(super) ui_models: ui_model_render::Renderer,
     pub(super) ground_renderer: ground_render::Renderer,
     pub(super) world_picker: world_pick::Picker,
@@ -414,6 +424,8 @@ impl Host for Game {
     fn step(&mut self, step: Step) {
         match step {
             Step::Devices => {
+                // Before this cycle's packets are read and its world runs.
+                self.animation_origin = cycle::world_origin(self.ui_cycle, self.movement_tick);
                 // The title scene's build spans cycles here, one blocking
                 // cycle in the original: the devices wait for it.
                 let hold = !rs09_client::game_cycle::reads_devices(self.state());

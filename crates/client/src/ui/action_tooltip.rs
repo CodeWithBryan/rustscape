@@ -45,7 +45,7 @@ pub fn text(entries: &[MenuEntry], selection: Selection, shift_click: bool) -> S
     let mut text = match (selection.item, selection.target) {
         (Some(item), _) if size < 2 => format!("Use {item} ->"),
         (_, Some((verb, base))) if size < 2 => format!("{verb} {base} ->"),
-        _ => crate::context_menu::top_entry(size, shift_click)
+        _ => crate::context_menu::top_entry(entries, shift_click)
             .map(|index| crate::context_menu::op_text(&entries[index]))
             .unwrap_or_default(),
     };
