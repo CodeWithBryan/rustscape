@@ -63,7 +63,7 @@ impl<H: content::Host> PluginBody<H> for DimintheisDialogue {
         Plugin::new(host, player, DimintheisDialogue).map(Some)
     }
     fn open(&self, host: &mut H, this: &Plugin<H>, args: &[d::Arg<H>]) -> Result<bool> {
-        content::java_plugin::npc_arg(this, args)?;
+        fc::shown_npc_arg(host, this, args)?;
         let p = me(this)?;
         let stage = fc::quest(host, &p, QuestCall::ApiStage)?;
         let complete = fc::quest(host, &p, QuestCall::ApiIsComplete)? != 0;

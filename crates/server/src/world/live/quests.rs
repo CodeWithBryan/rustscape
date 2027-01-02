@@ -773,6 +773,10 @@ impl quests::Host for QuestHost<'_> {
         // A constant's add is the same Container.add(item) live.
         self.inventory_add_item(player, id, amount)
     }
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI addItem(player, id, amount): player.inventory.add(Item(id, amount)).
+        self.inventory_add_item(player, id, amount)
+    }
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // Container.add(item): add(item, true, -1).
         let p = self.p(player)?;

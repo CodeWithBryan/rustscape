@@ -578,6 +578,8 @@ pub trait Host {
     /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
     /// -1)`, nothing dropped.
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `addItem(player, id, amount)` (FamilyCrest's finish): the inventory's `add`, nothing dropped.
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInventory().add(ITEM)` of a static Item constant of the
     /// quest class (built when the class loads, so no `new Item` of the
     /// call's own): `add(item, true, -1)`, nothing dropped.

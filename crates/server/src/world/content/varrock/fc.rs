@@ -45,6 +45,23 @@ pub fn lines(l: &[&str]) -> d::Lines {
 pub fn me<H: d::Host>(this: &Plugin<H>) -> Result<NodeHandle> {
     this.player().ok_or(d::Error::Null)
 }
+/// `npc = (args[0] as NPC).getShownNPC(player)`: no argument is an ArrayIndexOutOfBoundsException, a null one
+/// a NullPointerException, anything but an NPC a ClassCastException.
+pub fn shown_npc_arg<H: content::Host>(
+    host: &mut H,
+    this: &Plugin<H>,
+    args: &[d::Arg<H>],
+) -> Result<()> {
+    let npc = match args.first().ok_or(d::Error::Index)? {
+        d::Arg::Npc(npc) => npc.clone(),
+        d::Arg::Null => return Err(d::Error::Null),
+        _ => return Err(d::Error::Cast),
+    };
+    let player = this.player();
+    let shown = d::Host::shown_npc(host, &npc, player.as_ref())?;
+    this.set_npc(Some(shown));
+    Ok(())
+}
 /// DialoguePlugin's `npc(String...)`.
 pub fn npc<H: content::Host>(host: &mut H, this: &Plugin<H>, l: &[&str]) -> Result<()> {
     this.npc_lines(host, &lines(l))?;

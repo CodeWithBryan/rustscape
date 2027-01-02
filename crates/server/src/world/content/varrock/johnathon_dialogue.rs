@@ -64,7 +64,7 @@ impl<H: content::Host> PluginBody<H> for JohnathonDialogue<H::Item> {
         Ok(Some(plugin))
     }
     fn open(&self, host: &mut H, this: &Plugin<H>, args: &[d::Arg<H>]) -> Result<bool> {
-        content::java_plugin::npc_arg(this, args)?;
+        fc::shown_npc_arg(host, this, args)?;
         let p = me(this)?;
         let stage = fc::repository_stage(host, &p)?;
         if stage == 100 {

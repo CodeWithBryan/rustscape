@@ -224,7 +224,7 @@ impl Quest for FamilyCrest {
         ]) {
             quest::draw_reward(h, player, text, at)?;
         }
-        if !h.inventory_add_item(player, FAMILY_GAUNTLETS, 1)? {
+        if !h.api_add_item(player, FAMILY_GAUNTLETS, 1)? {
             let name = h.username(player)?;
             let message = format!(
                 "Failed to give gauntlets to {name} at end of quest, this should not occur due to crest item removal needed to finish quest."

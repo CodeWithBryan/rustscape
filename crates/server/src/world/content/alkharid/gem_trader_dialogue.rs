@@ -57,7 +57,7 @@ impl<H: content::Host> PluginBody<H> for GemTraderDialogue {
         Plugin::new(host, player, GemTraderDialogue).map(Some)
     }
     fn open(&self, host: &mut H, this: &Plugin<H>, args: &[d::Arg<H>]) -> Result<bool> {
-        content::java_plugin::npc_arg(this, args)?;
+        fc::shown_npc_arg(host, this, args)?;
         let l = [
             "Good day to you, traveller.",
             "Would you be interested in buying some gems?",

@@ -569,6 +569,10 @@ impl Host for World {
         self.emit(json!(["inventory_add_item", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
+    /// The adapter's ContentAPI addItem records the inventory add it makes.
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        self.inventory_add_item(player, id, amount)
+    }
     /// The adapter's Container.add records a constant's add as any other.
     fn inventory_add_constant(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_add_item", id, amount]))?;

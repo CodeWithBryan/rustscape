@@ -1421,9 +1421,11 @@ mod quest_kit {
             dsl::Host::set_value(self.m, &node, key, dsl::Value::Bool(value)).map_err(lift)
         }
         /// ContentAPI `setAttribute(entity, key, value)` of an Int: the overlay Player's (recorded "setAttribute").
+        /// The kit's ContentAPI `setAttribute` (one call, "ContentAPI.setAttribute").
         fn api_set_attribute_int(&mut self, _: Player, key: &str, value: i32) -> Result<()> {
             let node = self.node();
-            dsl::Host::set_value(self.m, &node, key, dsl::Value::Int(value)).map_err(lift)
+            let value = super::Attr::Int(value);
+            content::Services::api_set_attribute(self.m, &node, key, value).map_err(lift)
         }
         /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
         fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
@@ -1549,6 +1551,12 @@ mod quest_kit {
             content::Services::api_remove_attribute(self.m, &node, key).map_err(lift)
         }
         /// The overlay Container's `add(item)` of a new Item.
+        /// The kit's ContentAPI `addItem` (one call, "ContentAPI.addItem", the inventory).
+        fn api_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let inventory = super::ApiContainer::Inventory;
+            content::Services::api_add_item(self.m, &node, id, amount, inventory).map_err(lift)
+        }
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
             let node = self.node();
