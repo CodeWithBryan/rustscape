@@ -11,7 +11,8 @@
 //! overlay (oracle/shield-of-arrav/stand-ins); docs/shield-of-arrav.md has
 //! the scope. Every call is a shared service ([`super::arrav`]). At stage 100
 //! a Phoenix member with Heroes' Quest under way is handed to Heroes'
-//! Quest's StravenDialogueFile, which is not ported: refused by name.
+//! Quest's StravenDialogueFile
+//! ([`crate::world::content::burthorpe::heroes_gang_files`]).
 // The matches mirror the original's switch cases: a guard would fall through to the default arm.
 #![allow(clippy::collapsible_match)]
 use super::arrav::{self as a, npc, options, say};
@@ -498,9 +499,14 @@ impl<H: content::Host> PluginBody<H> for StravenDialogue {
                 if a::is_phoenix(host, &p)? {
                     let heroes = a::heroes_stage(host, &p)?;
                     if 0 < heroes && a::quest_stage_again(host, &p, a::HEROES_QUEST)? < 100 {
-                        return Err(content::refused(
-                            "openDialogue(player, new StravenDialogueFile(), npc) (Heroes' Quest is not ported)",
-                        ));
+                        // `openDialogue(player, new StravenDialogueFile(), npc)`, then `break`.
+                        let file =
+                            crate::world::content::burthorpe::heroes_gang_files::straven_file::<H>(
+                            )?;
+                        crate::world::content::burthorpe::heroes_gang_files::open(
+                            host, this, file,
+                        )?;
+                        return Ok(true);
                     }
                 }
                 gang(host)?;

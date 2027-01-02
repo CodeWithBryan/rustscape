@@ -36,9 +36,10 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
   `quests::Host::api_add_item_or_drop` is new (live: an amount of 1 only, else refused by name).
 - Denulth: the quest offered and accepted (0 to 4: stage 5), the reminder topics (5 to 21), the certificate (22:
   stage 23; 23: a duplicate when lost), the map and the combination (24 to 26: `finishQuest`), and once the quest is
-  complete the Godric topics, whose last line calls `setQuestStage(TROLL_STRONGHOLD, 1)`; no Troll Stronghold class
-  is registered, so that call fails as the original's `QUESTS[quest]!!` does. Troll Stronghold's completed branch is
-  ported as written (not reached).
+  complete the Godric topics, whose last line calls `setQuestStage(TROLL_STRONGHOLD, 1)` (Troll Stronghold is
+  ported: docs/troll-stronghold.md; a case without its class registered fails there as the original's
+  `QUESTS[quest]!!` does). While that quest is at stages 1 to 99 Denulth and Dunstan open its files
+  (`burthorpe::troll_stronghold_files`); once it is complete, its branches.
 - Eohric: the castle talk, Harold named (5 to 9: stage 10 and `resetNpc`), the drink hint (11: stage 12), 12.
 - Harold: the plugin's own talk (the ale given or not, and drunk: `end()`, the eating animation and "*burp*" 3 ticks
   on; the plugin opens the file without returning, as written, so its talk follows the file's first line), stage 10
@@ -74,12 +75,6 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
   natively `gardener_dialogue_plugin::Host::kotlin_random`), thankful once the quest is complete. HildDialogue's
   `newInstance` builds a `CeolburgDialogue`, as written.
 
-## Refused by name in the live world
-
-- Troll Stronghold's `DenulthDialogueFile` and `DunstanDialogueFile` (that quest at stages 1 to 99; not reachable
-  while Troll Stronghold is unported).
-- `addItemOrDrop` from the quest class with an amount other than 1 (live::quests).
-
 ## How the live world runs them
 
 - Harold's tasks (`runTask(npc, delay)`) wait in `HaroldWorld` and run on their tick (`Live::harold_tasks`, each
@@ -108,14 +103,14 @@ and `ApiSetStage`, `sendItemDialogue`, `sendDoubleItemDialogue`, `sendDialogue`,
 
 | Corpus | Cases | Suite |
 | --- | --- | --- |
-| `quests` (with the other quest classes) | 107,302 | `suite::quests::` |
-| `denulth-dialogue` | 1,776 | `suite::content_dialogues::burthorpe::denulth_dialogue` |
+| `quests` (with the other quest classes) | 112,669 | `suite::quests::` |
+| `denulth-dialogue` (with Troll Stronghold's file) | 2,880 | `suite::content_dialogues::burthorpe::denulth_dialogue` |
 | `eohric-dialogue` | 1,120 | `suite::content_dialogues::burthorpe::eohric_dialogue` |
 | `harold-dialogue` | 5,835 | `suite::content_dialogues::burthorpe::harold_dialogue` |
 | `death-plateau-interaction-listener` (with SecretWayLocation and DiceGameInterfaceListener) | 2,597 | `suite::content_listeners::burthorpe::death_plateau_interaction_listener` |
 | `saba-dialogue` | 717 | `suite::content_dialogues::trollheim::saba_dialogue` |
 | `tenzing-dialogue` | 2,649 | `suite::content_dialogues::trollheim::tenzing_dialogue` |
-| `dunstan-dialogue` | 1,062 | `suite::content_dialogues::burthorpe::dunstan_dialogue` |
+| `dunstan-dialogue` (with Troll Stronghold's file) | 1,790 | `suite::content_dialogues::burthorpe::dunstan_dialogue` |
 | `breoca-dialogue`, `ceolburg-dialogue`, `hild-dialogue`, `hygd-dialogue`, `ocga-dialogue` | 444 each | `suite::content_dialogues::burthorpe::<name>_dialogue` |
 | `penda-dialogue` | 1,244 | `suite::content_dialogues::burthorpe::penda_dialogue` |
 

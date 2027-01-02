@@ -1,0 +1,32 @@
+# Avan north of Al Kharid (AvanDialogue, docs/family-crest.md): busy before Family Crest's (quest index 59) stage
+# 13, the perfect gold jewelry at 14 and 15, his brother's whereabouts, the gauntlet swap once done.
+[[target]]
+npc = 663
+label = "busy"
+reach = ["What? Can't you see I'm busy?"]
+
+[[target]]
+npc = 663
+label = "at 13"
+quests = [[59, 13]]
+reach = ["Why are you lurking around a scorpion pit?"]
+
+[[target]]
+npc = 663
+label = "the jewelry"
+quests = [[59, 15]]
+inventory = [[0, 774, 1], [1, 773, 1]]
+reach = ["So how are you doing getting me my perfect gold"]
+
+[[target]]
+npc = 663
+label = "at 17"
+quests = [[59, 17]]
+reach = ["Greetings again, adventurer. How are you doing on"]
+
+[[target]]
+npc = 663
+label = "done"
+quests = [[59, 100]]
+inventory = [[0, 775, 1], [1, 995, 25000]]
+reach = ["Yes certainly, though it will cost you 25,000 coins"]

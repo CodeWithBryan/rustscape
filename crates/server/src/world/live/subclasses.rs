@@ -222,6 +222,15 @@ pub fn npc_finalize_death(
     if let Some(result) = live.wg_armour_death(&n, &k) {
         return result.map_err(|e| npc_death::Error::Binding(format!("{e:?}")));
     }
+    // DadNpc's, TrollGeneralsNpc's, TwigNpc's and BerryNpc's finalizeDeath
+    // (super::troll_stronghold).
+    if let Some(result) = live.ts_finalize_death(&n, &k) {
+        return result.map_err(npc_death::Error::Binding);
+    }
+    // ChronozonNPC's finalizeDeath (super::family_crest).
+    if let Some(result) = live.fc_finalize_death(&n, &k) {
+        return result.map_err(npc_death::Error::Binding);
+    }
     // AbyssalNPC.finalizeDeath (super::items::runecrafting).
     if live
         .abyssal_finalize_death(&n, &k)

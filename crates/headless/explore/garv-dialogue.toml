@@ -1,0 +1,14 @@
+# Garv at Scarface Pete's front door (GarvDialogue, docs/heroes-quest.md): before the ID papers (0 to 2), and as
+# Hartigen without the black armour at 3 (the armour worn with the papers: tests/live_quests/heroes_quest.toml).
+[[target]]
+npc = 788
+at = [2773, 3186, 0]
+label = "stage 0"
+reach = ["Hello. What do you want?"]
+
+[[target]]
+npc = 788
+at = [2773, 3186, 0]
+label = "stage 3, no armour"
+quests = [[75, 3]]
+reach = ["I don't think so. He"]

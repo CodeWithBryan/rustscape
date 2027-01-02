@@ -839,6 +839,9 @@ pub fn boot(options: &Options, saves: std::sync::mpsc::Sender<SaveJob>) -> Resul
     live.install_horror_from_the_deep()?;
     live.install_waterfall_quest()?;
     live.install_clock_tower()?;
+    live.install_heroes_quest()?;
+    live.install_troll_stronghold()?;
+    live.install_family_crest()?;
     live.install_witchs_house()?;
     live.install_shield_of_arrav()?;
     live.install_scorpion_catcher()?;

@@ -22,3 +22,38 @@ quests = [[44, 24]]
 inventory = [[0, 3105, 1], [1, 2351, 1]]
 reach = ["Dunstan has given you the spiked boots."]
 gains = [[3105, -1], [2351, -1], [3107, 1]]
+
+# Troll Stronghold (quest index 128; docs/troll-stronghold.md): its file at
+# stages 1 to 10 (the anvil, the spikes for an iron bar) and at 11 (the
+# quest finished: the reward screen and two lamps), and the completed quest.
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "troll stronghold 5, anvil"
+quests = [[44, 100], [128, 5]]
+reach = ["A fellow smith is welcome to use my anvil!"]
+
+# The spiked boots handed over (the file's stage 41) go to stage 42, which has no case: the chatbox stays open with
+# nothing to continue, the original's own dead end, which the explorer reports as a hang.
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "troll stronghold 5, boots and bar"
+quests = [[44, 100], [128, 5]]
+inventory = [[0, 3105, 1], [1, 2351, 1]]
+reach = ["Dunstan has given you the spiked boots."]
+gains = [[3105, -1], [2351, -1], [3107, 1]]
+
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "troll stronghold 11"
+quests = [[44, 100], [128, 11]]
+reach = ["I have very little to offer you"]
+
+[[target]]
+npc = 1082
+at = [2919, 3577, 0]
+label = "troll stronghold complete"
+quests = [[44, 100], [128, 100]]
+reach = ["He is getting on fine!"]

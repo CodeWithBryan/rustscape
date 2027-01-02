@@ -13,6 +13,8 @@ use rs09_server::world::content::ardougne::monks_friend::MonksFriend;
 use rs09_server::world::content::ardougne::plague_city::PlagueCity;
 use rs09_server::world::content::ardougne::sheep_herder::SheepHerder;
 use rs09_server::world::content::burthorpe::death_plateau::DeathPlateau;
+use rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest;
+use rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold;
 use rs09_server::world::content::desert::desert_treasure::DesertTreasure;
 use rs09_server::world::content::digsite::the_dig_site::TheDigSite;
 use rs09_server::world::content::dorgeshuun::lost_tribe::LostTribe;
@@ -46,6 +48,7 @@ use rs09_server::world::content::taverley::witchs_house::WitchsHouse;
 use rs09_server::world::content::taverley::wolf_whistle::WolfWhistle;
 use rs09_server::world::content::varrock::demon_slayer::DemonSlayer;
 use rs09_server::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use rs09_server::world::content::varrock::family_crest::FamilyCrest;
 use rs09_server::world::content::varrock::gertrudes_cat::GertrudesCat;
 use rs09_server::world::content::varrock::romeo_juliet::RomeoJuliet;
 use rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav;
@@ -63,7 +66,7 @@ use std::sync::{Arc, Mutex};
 
 /// The corpus, in the generator's shards (oracle/quests/generate.py `SHARDS`:
 /// each under GitHub's file size limit); their concatenation is the corpus.
-const CORPUS: [&str; 7] = [
+const CORPUS: [&str; 8] = [
     include_str!("../../../fixtures/quests/oracle-1.jsonl"),
     include_str!("../../../fixtures/quests/oracle-2.jsonl"),
     include_str!("../../../fixtures/quests/oracle-3.jsonl"),
@@ -71,6 +74,7 @@ const CORPUS: [&str; 7] = [
     include_str!("../../../fixtures/quests/oracle-5.jsonl"),
     include_str!("../../../fixtures/quests/oracle-6.jsonl"),
     include_str!("../../../fixtures/quests/oracle-7.jsonl"),
+    include_str!("../../../fixtures/quests/oracle-8.jsonl"),
 ];
 
 fn corpus_lines() -> impl Iterator<Item = &'static str> {
@@ -565,6 +569,10 @@ impl Host for World {
         self.emit(json!(["inventory_add_item", id, amount]))?;
         Ok(self.acting()["room"].as_bool().unwrap_or(true))
     }
+    /// The adapter's ContentAPI addItem records the inventory add it makes.
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        self.inventory_add_item(player, id, amount)
+    }
     /// The adapter's Container.add records a constant's add as any other.
     fn inventory_add_constant(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["inventory_add_item", id, amount]))?;
@@ -592,6 +600,12 @@ impl Host for World {
     fn unlock(&mut self, _: Player) -> Result<()> {
         self.emit(json!(["unlock"]))
     }
+    fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
+        self.emit(json!(["set_attribute", key, value]))
+    }
+    fn api_set_attribute_int(&mut self, _: Player, key: &str, value: i32) -> Result<()> {
+        self.emit(json!(["set_attribute", key, value]))
+    }
     fn game_remove_attribute(&mut self, _: Player, key: &str) -> Result<()> {
         self.emit(json!(["game_remove_attribute", key]))
     }
@@ -611,6 +625,12 @@ impl Host for World {
         self.emit(json!(["queue_script", delay, name, persist]))?;
         self.queued = Some(script);
         Ok(())
+    }
+    fn api_in_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+        self.emit(json!(["in_bank", id, amount]))?;
+        let acting = self.acting();
+        let held = |bank: &str| acting[bank].get(id.to_string()).map_or(0, int);
+        Ok(held("bank").wrapping_add(held("bankSecondary")) >= amount)
     }
     fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
         self.emit(json!(["in_equipment", id, amount]))?;
@@ -752,6 +772,15 @@ fn build(spec: &Json, recorder: &Shared) -> Arc<dyn Quest> {
     }
     if spec["kind"] == "arrav" {
         return Arc::new(ShieldofArrav::default());
+    }
+    if spec["kind"] == "heroes" {
+        return Arc::new(HeroesQuest::default());
+    }
+    if spec["kind"] == "crest" {
+        return Arc::new(FamilyCrest::default());
+    }
+    if spec["kind"] == "troll" {
+        return Arc::new(TrollStronghold::default());
     }
     if spec["kind"] == "nature" {
         return Arc::new(NatureSpiritQuest::default());
@@ -1049,7 +1078,7 @@ fn provenance_matches_the_corpus() {
         format!("{:x}", Sha256::digest(CORPUS.concat().as_bytes()))
     );
     assert_eq!(provenance["caseCount"], corpus_lines().count());
-    assert_eq!(provenance["caseCount"], 125326);
+    assert_eq!(provenance["caseCount"], 132744);
 }
 
 #[test]

@@ -10,3 +10,36 @@ at = [3185, 3385, 0]
 label = "the crossbows (60)"
 quests = [[29, 60]]
 attributes = { "blackarm-mission" = true }
+
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "Heroes' Quest 1"
+quests = [[29, 100], [75, 1]]
+attributes = { "black-arm-gang" = true }
+reach = ["To get in you will need to tell them the secret"]
+
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "Heroes' Quest 3"
+quests = [[29, 100], [75, 3]]
+attributes = { "black-arm-gang" = true }
+reach = ["What am I supposed to be doing again?"]
+
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "Heroes' Quest 5, the candlestick"
+quests = [[29, 100], [75, 5]]
+attributes = { "black-arm-gang" = true }
+inventory = [[0, 1577, 1]]
+reach = ["I have a candlestick now."]
+gains = [[1579, 1]]
+
+[[target]]
+npc = 642
+at = [3185, 3385, 0]
+label = "Heroes' Quest 6"
+quests = [[29, 100], [75, 6]]
+attributes = { "black-arm-gang" = true }

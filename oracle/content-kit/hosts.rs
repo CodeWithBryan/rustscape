@@ -1108,6 +1108,15 @@ mod quest_kit {
                     Some(rs09_server::world::content::varrock::shield_of_arrav::CLASS) => {
                         Arc::new(rs09_server::world::content::varrock::shield_of_arrav::ShieldofArrav::default())
                     }
+                    Some(rs09_server::world::content::burthorpe::heroes_quest::CLASS) => {
+                        Arc::new(rs09_server::world::content::burthorpe::heroes_quest::HeroesQuest::default())
+                    }
+                    Some(rs09_server::world::content::burthorpe::troll_stronghold::CLASS) => {
+                        Arc::new(rs09_server::world::content::burthorpe::troll_stronghold::TrollStronghold::default())
+                    }
+                    Some(rs09_server::world::content::varrock::family_crest::CLASS) => {
+                        Arc::new(rs09_server::world::content::varrock::family_crest::FamilyCrest::default())
+                    }
                     Some(rs09_server::world::content::wiztower::imp_catcher::CLASS) => {
                         Arc::new(rs09_server::world::content::wiztower::imp_catcher::ImpCatcher::default())
                     }
@@ -1406,6 +1415,18 @@ mod quest_kit {
             self.m.remove_attr(key);
             Ok(())
         }
+        /// `player.setAttribute(key, value)` of a Boolean: the overlay Player's (recorded "setAttribute").
+        fn set_attribute_bool(&mut self, _: Player, key: &str, value: bool) -> Result<()> {
+            let node = self.node();
+            dsl::Host::set_value(self.m, &node, key, dsl::Value::Bool(value)).map_err(lift)
+        }
+        /// ContentAPI `setAttribute(entity, key, value)` of an Int: the overlay Player's (recorded "setAttribute").
+        /// The kit's ContentAPI `setAttribute` (one call, "ContentAPI.setAttribute").
+        fn api_set_attribute_int(&mut self, _: Player, key: &str, value: i32) -> Result<()> {
+            let node = self.node();
+            let value = super::Attr::Int(value);
+            content::Services::api_set_attribute(self.m, &node, key, value).map_err(lift)
+        }
         /// `getAttributes().containsKey(key)`: the kit's stored attribute (not recorded).
         fn attribute_present(&mut self, _: Player, key: &str) -> Result<bool> {
             let node = self.node();
@@ -1530,6 +1551,12 @@ mod quest_kit {
             content::Services::api_remove_attribute(self.m, &node, key).map_err(lift)
         }
         /// The overlay Container's `add(item)` of a new Item.
+        /// The kit's ContentAPI `addItem` (one call, "ContentAPI.addItem", the inventory).
+        fn api_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            let inventory = super::ApiContainer::Inventory;
+            content::Services::api_add_item(self.m, &node, id, amount, inventory).map_err(lift)
+        }
         fn inventory_add_item(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
             let item = dsl::Host::new_item_amount(self.m, id, amount).map_err(lift)?;
             let node = self.node();
@@ -1636,6 +1663,11 @@ mod quest_kit {
             let at = dsl::Host::location(self.m, &node).map_err(lift)?;
             let l = at.ok_or(rs09_server::world::quests::Error::Null)?;
             Ok([l.0, l.1, l.2])
+        }
+        /// The kit's ContentAPI `inBank` (recorded "ContentAPI.inBank").
+        fn api_in_bank(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {
+            let node = self.node();
+            content::Services::api_in_bank(self.m, &node, id, amount).map_err(lift)
         }
         /// The kit's ContentAPI `inEquipment` (recorded "ContentAPI.inEquipment").
         fn api_in_equipment(&mut self, _: Player, id: i32, amount: i32) -> Result<bool> {

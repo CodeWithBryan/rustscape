@@ -772,6 +772,8 @@ fn tick(live: &mut Live) {
     live.creature_of_fenkenstrain_pulses();
     live.clock_tower_tasks();
     live.witchs_house_tick();
+    live.troll_stronghold_tick();
+    live.family_crest_tick();
     live.scorpion_catcher_tick();
     live.tree_gnome_village_pulses();
     live.lost_tribe_pulses();

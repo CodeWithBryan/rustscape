@@ -33,6 +33,8 @@ use crate::world::content::ardougne::monks_friend::{self, MonksFriend};
 use crate::world::content::ardougne::plague_city::{self, PlagueCity};
 use crate::world::content::ardougne::sheep_herder::{self, SheepHerder};
 use crate::world::content::burthorpe::death_plateau::{self, DeathPlateau};
+use crate::world::content::burthorpe::heroes_quest::{self, HeroesQuest};
+use crate::world::content::burthorpe::troll_stronghold::{self, TrollStronghold};
 use crate::world::content::desert::desert_treasure::{self, DesertTreasure};
 use crate::world::content::digsite::the_dig_site::{self, TheDigSite};
 use crate::world::content::dorgeshuun::lost_tribe::{self, LostTribe};
@@ -68,6 +70,7 @@ use crate::world::content::taverley::witchs_house::{self, WitchsHouse};
 use crate::world::content::taverley::wolf_whistle::{self, WolfWhistle};
 use crate::world::content::varrock::demon_slayer::{self, DemonSlayer};
 use crate::world::content::varrock::dragon_slayer::{self, DragonSlayer};
+use crate::world::content::varrock::family_crest::{self, FamilyCrest};
 use crate::world::content::varrock::gertrudes_cat::{self, GertrudesCat};
 use crate::world::content::varrock::romeo_juliet::{self, RomeoJuliet};
 use crate::world::content::varrock::shield_of_arrav::{self, ShieldofArrav};
@@ -82,7 +85,7 @@ use std::sync::Arc;
 pub type MakeQuest = fn() -> Arc<dyn Quest>;
 
 /// The quest classes with a native port, by class name.
-pub const PORTED: [(&str, MakeQuest); 45] = [
+pub const PORTED: [(&str, MakeQuest); 48] = [
     (cooks_assistant::CLASS, || {
         Arc::new(CooksAssistant::default())
     }),
@@ -167,6 +170,11 @@ pub const PORTED: [(&str, MakeQuest); 45] = [
     (hazeel_cult::CLASS, || Arc::new(HazeelCult::default())),
     (fight_arena::CLASS, || Arc::new(FightArena::default())),
     (sheep_herder::CLASS, || Arc::new(SheepHerder::default())),
+    (heroes_quest::CLASS, || Arc::new(HeroesQuest::default())),
+    (troll_stronghold::CLASS, || {
+        Arc::new(TrollStronghold::default())
+    }),
+    (family_crest::CLASS, || Arc::new(FamilyCrest::default())),
 ];
 
 /// `QuestRepository.QUESTS` as the class scan leaves it: the original's
@@ -729,6 +737,22 @@ impl quests::Host for QuestHost<'_> {
     fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()> {
         self.remove_attribute(player, &key.replace("/save:", ""))
     }
+    fn set_attribute_bool(&mut self, player: Player, key: &str, value: bool) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Bool(value)),
+        );
+        Ok(())
+    }
+    fn api_set_attribute_int(&mut self, player: Player, key: &str, value: i32) -> Result<()> {
+        let p = self.p(player)?;
+        self.inner.canonical(&p).player.attributes().set_value(
+            key,
+            Some(crate::player::attributes::AttributeValue::Int(value)),
+        );
+        Ok(())
+    }
     fn unlock(&mut self, player: Player) -> Result<()> {
         // Entity.unlock(): the action locks cleared.
         let p = self.p(player)?;
@@ -747,6 +771,10 @@ impl quests::Host for QuestHost<'_> {
     }
     fn inventory_add_constant(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         // A constant's add is the same Container.add(item) live.
+        self.inventory_add_item(player, id, amount)
+    }
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI addItem(player, id, amount): player.inventory.add(Item(id, amount)).
         self.inventory_add_item(player, id, amount)
     }
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
@@ -857,6 +885,24 @@ impl quests::Host for QuestHost<'_> {
             .bank()
             .container()
             .contains(id, amount))
+    }
+    fn api_in_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
+        // ContentAPI.inBank: getAmountInBank of each bank, the first slot
+        // holding the id (a bank always stacks).
+        let p = self.p(player)?;
+        let player = &self.inner.canonical(&p).player;
+        let first = |bank: crate::inventory::bank::Bank| {
+            let items = bank.container().items();
+            let items = items.read();
+            items
+                .iter()
+                .flatten()
+                .map(|item| item.read())
+                .find(|item| item.id() == id)
+                .map_or(0, |item| item.amount())
+        };
+        let held = first(player.bank_primary()).wrapping_add(first(player.bank_secondary()));
+        Ok(held >= amount)
     }
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool> {
         let p = self.p(player)?;

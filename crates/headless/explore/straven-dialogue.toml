@@ -19,3 +19,33 @@ quests = [[29, 60]]
 attributes = { "phoenix-mission" = true }
 inventory = [[0, 761, 1]]
 reach = ["I have the intelligence report!"]
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "Heroes' Quest 1"
+quests = [[29, 100], [75, 1]]
+attributes = { "phoenix-gang" = true }
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "Heroes' Quest 3"
+quests = [[29, 100], [75, 3]]
+attributes = { "phoenix-gang" = true }
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "Heroes' Quest 5, the candlestick"
+quests = [[29, 100], [75, 5]]
+attributes = { "phoenix-gang" = true }
+inventory = [[0, 1577, 1]]
+gains = [[1579, 1]]
+
+[[target]]
+npc = 644
+at = [3247, 9781, 0]
+label = "Heroes' Quest 6"
+quests = [[29, 100], [75, 6]]
+attributes = { "phoenix-gang" = true }

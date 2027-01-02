@@ -28,7 +28,7 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
   `drawJournal` at every stage (by gang) and `finish` (both mission attributes removed, 1 quest point, 600 coins,
   the crossbow's five-argument item zoom). It is in `live::quests::PORTED`.
 - The five dialogues and the weapons master at every stage the originals branch on; Straven's and Katrine's
-  stage-100 branch with Heroes' Quest under way opens Heroes' Quest's dialogue files, refused by name.
+  stage-100 branch with Heroes' Quest under way opens Heroes' Quest's dialogue files (ported with that quest).
 - `ShieldArravPlugin`: the palace bookcase (2402; at stage 10 Reldo's "book" branch), the doors (2397 the Phoenix
   hideout's, 2399 the Black Arm's, 2398 the Phoenix weapon store's), the chest (2403/2404) and the cupboard
   (2400/2401) with the shield halves at stage 70, the hideout ladder (24356), the report's and the certificates'
@@ -71,7 +71,7 @@ The shared helpers of the dialogues (the gang and mission attributes, the quest'
 
 ## Not ported
 
-- Heroes' Quest's `StravenDialogueFile` and `KatrineDialogueFile` (refused by name).
+- (Heroes' Quest's `StravenDialogueFile` and `KatrineDialogueFile` are ported with that quest: docs/heroes-quest.md.)
 
 ## The corpora
 

@@ -1,0 +1,20 @@
+# Dad, the troll champion in the arena (DadDialogue, docs/troll-stronghold.md): his challenge at Troll
+# Stronghold's (quest index 128) stages 3 and 4, refused and asked about; past stage 5 he only sends a message.
+# The "I accept your challenge!" path starts Dad's fight (DadDialogue stage 4: npc.attack(player)); the
+# explorer's character retaliates, so for the next 10 s NPCTalkListener's npc.inCombat() answers "They look
+# a bit busy at the moment." and the later paths (the refusal among them) open no dialogue. That is the
+# original's answer, not a port gap: the refusal and the fight are walked by the live scenario
+# (tests/live_quests/troll_stronghold.toml). Run 4 (JOBS=1): the challenge target's reach met.
+[[target]]
+npc = 1125
+at = [2910, 3614, 0]
+label = "challenge"
+quests = [[44, 100], [128, 3]]
+reach = ["Troll named after first thing try to eat!"]
+
+[[target]]
+npc = 1125
+at = [2910, 3614, 0]
+label = "challenge refused"
+quests = [[44, 100], [128, 4]]
+reach = ["Eek! No thanks."]

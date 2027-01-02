@@ -6,10 +6,9 @@
 //! the certificate (stage 24) and spikes Tenzing's boots; once the quest is
 //! complete he spikes climbing boots for an iron bar.
 //!
-//! Troll Stronghold is not ported: its file
-//! (`quest.trollstronghold.DunstanDialogueFile`, opened while that quest is
-//! at stages 1 to 99) refuses by name. Its completed branch is ported as
-//! written (no Troll Stronghold class is registered, so it is not reached).
+//! While Troll Stronghold is at stages 1 to 99 he opens its file
+//! (`quest.trollstronghold.DunstanDialogueFile`, ported in
+//! [`super::troll_stronghold_files`]); once it is complete, its branch.
 //!
 //! Checked against fixtures/dunstan-dialogue (oracle/dunstan-dialogue),
 //! which compiles both classes with the original DeathPlateau, Quest and
@@ -257,10 +256,11 @@ impl<H: content::Host> PluginBody<H> for DunstanDialogue {
             quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
             1..=99
         ) {
-            return Err(content::refused(
-                "content.region.asgarnia.burthorpe.quest.trollstronghold.DunstanDialogueFile \
-                 (Troll Stronghold is not ported)",
-            ));
+            let p = this.player().ok_or(d::Error::Null)?;
+            let npc = this.npc().ok_or(d::Error::Null)?;
+            let file = File::new(super::troll_stronghold_files::DunstanDialogueFile);
+            api::open_dialogue(host, &p, &Dialogue::File(file), &[Arg::Npc(npc)])?;
+            return Ok(true);
         }
         let p = this.player().ok_or(d::Error::Null)?;
         if quest_value(host, &p, DEATH_PLATEAU, QuestCall::ApiIsComplete)? == 1 {

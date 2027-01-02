@@ -85,8 +85,12 @@ public class Entity {
     }
     public void unhook(core.game.event.EventHook<?> hook) { oracle.Support.emit("unhook", hook.getClass().getName()); }
     public String getName() { throw new IllegalStateException("Entity.getName is not modelled"); }
-    // Only DramenTreeHook's body (never run here) sets an attribute.
-    public void setAttribute(String key, Object value) { throw new IllegalStateException("Entity.setAttribute is not modelled"); }
+    // A Boolean value (HeroesQuest.reset's ShieldofArrav.swapGang) is recorded with its key as given; DramenTreeHook's
+    // body (never run here) sets no other.
+    public void setAttribute(String key, Object value) {
+        if (!(value instanceof Boolean) && !(value instanceof Integer)) throw new IllegalStateException("Entity.setAttribute is not modelled");
+        oracle.Support.emit("set_attribute", key, value);
+    }
 }
 '''
 
@@ -485,13 +489,21 @@ fun addItemOrBank(player: Player, id: Int, amount: Int = 1) {
 fun addItemOrDrop(player: Player, id: Int, amount: Int = 1) {
     oracle.Support.emit("add_item_or_drop", id, amount)
 }
+// TrollStronghold's journal: recorded with the id and the amount, answered from the case's "bank" and "bankSecondary".
+fun inBank(player: Player, id: Int, amount: Int = 1): Boolean {
+    oracle.Support.emit("in_bank", id, amount)
+    return oracle.Support.held("bank", id) + oracle.Support.held("bankSecondary", id) >= amount
+}
 // DesertTreasure's updateVarps: recorded with the id and the amount, answered from the case's "equipment".
 fun inEquipment(player: Player, id: Int, amount: Int = 1): Boolean {
     oracle.Support.emit("in_equipment", id, amount)
     return oracle.Support.held("equipment", id) >= amount
 }
-// DesertTreasure's companion setSubStage; no quest member calls it.
-fun <T> setAttribute(entity: Entity, attribute: String, value: T) { throw IllegalStateException("setAttribute is not modelled") }
+// FamilyCrest's finish: the inventory's add(item) (recorded "inventory_add_item", answered by the case's "room").
+@JvmOverloads
+fun addItem(player: Player, id: Int, amount: Int = 1): Boolean {
+    return player.inventory.add(core.game.node.item.Item(id, amount))
+}
 // LostCity imports it and never calls it.
 // getItemFromEquipment (TearsOfGuthix's isHandsFree, JunaDialogue's; no quest member reaches it): compile-only.
 fun getItemFromEquipment(player: Player, slot: EquipmentSlot): core.game.node.item.Item? { throw IllegalStateException("getItemFromEquipment is not modelled") }

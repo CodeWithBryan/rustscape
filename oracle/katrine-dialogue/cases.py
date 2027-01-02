@@ -39,7 +39,7 @@ def case(name, actions, sweep=None, soa=0, hq=0, attrs=None, registered=True, **
     out['attrs'] = dict(attrs or {})
     out['questDefinitions'] = [ARRAV, HEROES] if registered else []
     out['questStages'] = {str(SOA): soa, str(HQ): hq}
-    out.setdefault('unstackable', [CROSSBOW])
+    out.setdefault('unstackable', [CROSSBOW, 1579, 1577])
     return out, sweep
 
 
@@ -95,5 +95,26 @@ def cases():
         yield from walk(f'stage {soa}: neither', start, C(2), None, soa=soa)
     for hq in (0, 100):
         yield from walk(f'stage 100, heroes {hq}', start, C(2), soa=100, hq=hq, attrs=BG)
+    # 100, a Black Arm member with Heroes' Quest under way: KatrineDialogueFile.
+    candle = {'1577': 1}
+    yield from walk('heroes 1: the menu', start, C(2), soa=100, hq=1, attrs=BG)
+    yield from walk('heroes 1: those people', start + C(2), [O(1)] + C(4), soa=100, hq=1, attrs=BG)
+    yield from walk('heroes 1: master thief', start + C(2), [O(2)] + C(11), soa=100, hq=1, attrs=BG)
+    yield case('heroes 1: an unknown button', start + C(2) + [H(9), H()], None, soa=100, hq=1, attrs=BG)
+    for hq in (2, 3, 4):
+        yield from walk(f'heroes {hq}: again', start, C(9), hq == 2, soa=100, hq=hq, attrs=BG)
+    yield from walk('heroes 5: no candlestick', start, C(9), soa=100, hq=5, attrs=BG)
+    yield from walk('heroes 5: those people', start, [O(1)] + C(4), soa=100, hq=5, attrs=BG, inventory=candle)
+    yield from walk('heroes 5: the candlestick', start, [O(2)] + C(7), soa=100, hq=5, attrs=BG, inventory=candle)
+    yield case('heroes 5: the candlestick, not removed', start + [O(2)] + C(6), 7, soa=100, hq=5, attrs=BG,
+               inventory=candle, remove=False)
+    yield case('heroes 5: the candlestick, full', start + [O(2)] + C(6), 7, soa=100, hq=5, attrs=BG,
+               inventory=candle, room=0)
+    yield case('heroes 5: the candlestick at 6', start + [O(2)] + C(6), None, soa=100, hq=6, attrs=BG,
+               inventory=candle)
+    yield from walk('heroes 6: a spare', start, C(3), soa=100, hq=6, attrs=BG)
+    yield from walk('heroes 99', start, C(2), soa=100, hq=99, attrs=BG)
+    yield case('heroes 2: null npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], 1, soa=100, hq=2,
+               attrs=BG)
     yield case('unregistered', start, 1, registered=False)
     yield case('null npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], 1)

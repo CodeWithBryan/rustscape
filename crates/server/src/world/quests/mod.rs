@@ -578,6 +578,8 @@ pub trait Host {
     /// `player.getInventory().add(new Item(id, amount))`: `add(item, true,
     /// -1)`, nothing dropped.
     fn inventory_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `addItem(player, id, amount)` (FamilyCrest's finish): the inventory's `add`, nothing dropped.
+    fn api_add_item(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getInventory().add(ITEM)` of a static Item constant of the
     /// quest class (built when the class loads, so no `new Item` of the
     /// call's own): `add(item, true, -1)`, nothing dropped.
@@ -588,6 +590,12 @@ pub trait Host {
     /// ContentAPI `removeAttribute(entity, key)` (PlagueCity's finish):
     /// `entity.removeAttribute(key.replace("/save:", ""))`.
     fn api_remove_attribute(&mut self, player: Player, key: &str) -> Result<()>;
+    /// `player.setAttribute(key, value)` of a Boolean (HeroesQuest's reset, through
+    /// `ShieldofArrav.swapGang`): GameAttributes' "/save:" prefix marks it saved.
+    fn set_attribute_bool(&mut self, player: Player, key: &str, value: bool) -> Result<()>;
+    /// ContentAPI `setAttribute(entity, key, value)` of an Int (FamilyCrest's finish):
+    /// `entity.setAttribute(key, value)`, the "/save:" prefix marking it saved.
+    fn api_set_attribute_int(&mut self, player: Player, key: &str, value: i32) -> Result<()>;
     /// `player.getGameAttributes().getAttribute(key, default)` with an
     /// Integer default (no AttributeRemoveEvent path: the GameAttributes
     /// object itself).
@@ -621,6 +629,10 @@ pub trait Host {
     ) -> Result<()>;
     /// `player.getBank().containsItem(item)` (`contains(id, amount)`).
     fn bank_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
+    /// ContentAPI `inBank(player, id, amount)` (TrollStronghold's journal):
+    /// `amountInBank(player, id) >= amount`, the first stack of the id in the
+    /// primary bank plus the first in the secondary bank.
+    fn api_in_bank(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// `player.getEquipment().containsItem(item)` (`contains(id, amount)`).
     fn equipment_contains(&mut self, player: Player, id: i32, amount: i32) -> Result<bool>;
     /// ContentAPI `inEquipment(player, id, amount)` (DesertTreasure's

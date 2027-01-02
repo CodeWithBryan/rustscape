@@ -1,0 +1,302 @@
+# Troll Stronghold (docs/troll-stronghold.md) in the live world, played through with real actions. Death Plateau
+# is complete (its save; 1 quest point). Denulth asks for help (stage 1). The arena's entrance meets Dad's warning
+# (DadDialogueFile 1: stage 3) and opens for the started quest; Dad is challenged (DadDialogue: 4) and fought until
+# he surrenders below 30 life points (DadNpc.checkImpact: 5, DadDialogueFile 3). A troll general's prison key
+# (TrollGeneralsNpc) unlocks the prison door (8); Twig's and Berry's pickpocketed cell keys open Mad Eadgar's (9) and
+# Godric's cells (11); Dunstan rewards Godric's rescuer: the reward screen, the quest point and two lamps (100).
+# Set by the save, not by a real action: Death Plateau, the skills and the armour. Moved by `goto` (the original's
+# `::tele`): the climb from Death Plateau to the arena and the stronghold's floors (TrollheimPlugin is not ported:
+# docs/live-world.md's dead-end list).
+quest = "TROLL_STRONGHOLD"
+npc = 1060
+at = [2898, 3527, 0]
+character = "tsquest"
+equipment = [[3, 4151, 1], [4, 1127, 1], [7, 1079, 1], [0, 1163, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [16, 50, 101400], [17, 99, 13034431]]
+stages = [["DEATH_PLATEAU", 100]]
+holds = [[3136, 1], [3137, 1], [13227, 1], [13227, 1]]
+
+[[step]]
+stage = 0
+
+[[step]]
+points = 1
+
+[[step]]
+journal = ["I have all the requirements to start this quest."]
+
+[[step]]
+press = "talk"
+expect = "Hello!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Welcome back friend!"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How goes your fight with the trolls?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "How goes your fight with the trolls?"
+expect = "How goes your fight with the trolls?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm afraid I have bad news. We made our"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "What happened?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "We were ambushed by trolls coming from"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "I'm sorry to hear that."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "Is there anything I can do to help?"
+expect = "Is there anything I can do to help?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "The way to the stronghold is"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "I'll get Godric back!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll get Godric back!"
+expect = "I'll get Godric back!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "God speed friend! I would send some of"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+goto = [2895, 3618, 0]
+
+[[step]]
+scenery = [3782, 2897, 3618, 1]
+expect = "No human pass through arena without defeating Dad!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+pause = 3
+
+[[step]]
+walk = [2909, 3612]
+
+[[step]]
+goto = [2909, 3612, 0]
+npc = 1125
+
+[[step]]
+press = "talk"
+expect = "What tiny human do in troll arena? Dad"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Eek! No thanks."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Eek! No thanks."
+expect = "Eek! No thanks."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+press = "talk"
+expect = "What tiny human do in troll arena? Dad"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Why are you called Dad?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "Why are you called Dad?"
+expect = "Why are you called Dad?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Troll named after first thing try to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Why are you called Dad?"
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I accept your challenge!"
+expect = "I accept your challenge!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Tiny human brave. Dad squish!"
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 4
+
+[[step]]
+# Dad attacks (DadDialogue stage 4) and the player's auto-retaliate fights him below 30 life points.
+wait = "Stop! You win. Not hurt Dad."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'll be going now."
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'll be going now."
+expect = "I'll be going now."
+chatbox = 64
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 5
+
+[[step]]
+goto = [2828, 10086, 2]
+
+[[step]]
+attack = 1115
+forms = [1115, 1116, 1117]
+
+[[step]]
+take = [3135]
+
+[[step]]
+goto = [2851, 10107, 1]
+
+[[step]]
+scenery = [3780, 2848, 10107, 1]
+message = "You unlock the prison door."
+
+[[step]]
+# the door's autowalk ends before the teleport (a teleport in its middle leaves the walk's lock)
+pause = 4
+
+[[step]]
+stage = 8
+
+[[step]]
+goto = [2834, 10080, 0]
+npc = 1128
+
+[[step]]
+npcop = 3
+message = "You find a small key on Twig."
+
+[[step]]
+scenery = [3765, 2832, 10082, 1]
+message = "You unlock the cell door."
+
+[[step]]
+stage = 9
+
+[[step]]
+goto = [2834, 10081, 0]
+npc = 1129
+
+[[step]]
+npcop = 3
+message = "You find a small key on Berry."
+
+[[step]]
+scenery = [3767, 2832, 10078, 1]
+message = "You unlock the cell door."
+
+[[step]]
+stage = 11
+
+[[step]]
+goto = [2919, 3577, 0]
+npc = 1082
+
+[[step]]
+press = "talk"
+expect = "Has Godric returned home?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "He is safe and sound, thanks to you my"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm glad to hear it."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I have very little to offer you by way"
+chatbox = 244
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "2 Reward lamps giving 10,000", "XP each"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 2
+
+[[step]]
+journal = ["QUEST COMPLETE!"]

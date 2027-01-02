@@ -21,3 +21,49 @@ label = "stage 22"
 quests = [[44, 22]]
 reach = ["Denulth has given you a certificate."]
 gains = [[3114, 1]]
+
+# Troll Stronghold (quest index 128; docs/troll-stronghold.md): started from
+# the completed Death Plateau (stage 1 after), its file at stages 1 to 7 (with
+# and without the climbing boots), 8 to 10 and 11, and the completed quest.
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold offered"
+quests = [[44, 100]]
+reach = ["God speed friend!"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold 1"
+quests = [[44, 100], [128, 1]]
+reach = ["Hurry, friend! Who knows"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold 5, boots"
+quests = [[44, 100], [128, 5]]
+inventory = [[0, 3105, 1]]
+reach = ["Then hurry, friend!"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold 8"
+quests = [[44, 100], [128, 8]]
+reach = ["Hurry, friend. Find a way"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold 11"
+quests = [[44, 100], [128, 11]]
+reach = ["Oh, what great news!"]
+
+[[target]]
+npc = 1060
+at = [2898, 3529, 0]
+label = "troll stronghold complete"
+quests = [[44, 100], [128, 100]]
+reach = ["Saradomin be with you, friend!"]

@@ -1,0 +1,52 @@
+# Achietties at the Heroes' Guild (AchiettiesDialogue, docs/heroes-quest.md): the application without and with the
+# requirements (55 quest points, the four quests, the four skills), the reminder (1, 4), the items handed over (6:
+# the finish) and without them, and the greeting after the quest. Heroes' Quest is index 75.
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 0, no requirements"
+reach = ["I've never heard of YOU."]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 0, the requirements met"
+quests = [[29, 100], [83, 100], [87, 100], [18, 100], [26, 100], [20, 100], [71, 100], [48, 100], [124, 100], [113, 100], [19, 100], [14, 100], [24, 100], [16, 100], [30, 100]]
+skills = [[15, 25], [14, 50], [10, 53], [7, 53]]
+reach = ["Well you seem to meet our initial requirements"]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 1"
+quests = [[75, 1]]
+reach = ["How goes thy quest adventurer?"]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 4"
+quests = [[75, 4]]
+reach = ["How goes thy quest adventurer?"]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 6 without the items"
+quests = [[75, 6]]
+reach = ["It's tough. I've not done it yet."]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 6 with the items"
+quests = [[75, 6]]
+inventory = [[0, 1583, 1], [1, 2149, 1], [2, 1579, 1]]
+reach = ["I have all the required items."]
+gains = [[1579, -1]]
+
+[[target]]
+npc = 796
+at = [2903, 3511, 0]
+label = "stage 100"
+quests = [[75, 100]]

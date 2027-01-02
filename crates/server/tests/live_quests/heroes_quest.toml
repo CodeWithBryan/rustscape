@@ -1,0 +1,1131 @@
+# Heroes' Quest (docs/heroes-quest.md) in the live world, played through by two characters, one of each Shield of
+# Arrav gang (the quest needs both): the Phoenix Gang member (the scenario's character) and the Black Arm Gang
+# member (`second`, the `who = 2` steps). Both have 55 quest points (the fifteen quests complete, among them the
+# four the guild asks for) and the four skills; Achietties lets each of them start (stage 1). Straven and Katrine
+# send them to Brimhaven (2). The Black Arm member gives Grubor the password, goes through the office door
+# (HeroesQuestListener) and takes Hartigen's ID papers from Trobert (3), shows them to Garv in the black armour (4),
+# walks through the mansion's front door and hands them to Grip: the duties, then the miscellaneous key, dropped
+# outside for the Phoenix member. The Phoenix member asks Alfonse for gherkins (3), goes through the kitchen door to
+# Charlie (4), picks up the key, pushes through the kitchen wall, opens the passage's door, uses the key on the back
+# door and shoots Grip through the back room's window (scenery 2637 blocks walking, not projectiles: a melee
+# character cannot reach him) (GripBehavior: 5, his key ring on the floor). The Black Arm member picks the key ring
+# up, uses it on the chest door, opens and searches the chest (5: two candlesticks) and drops one outside the front
+# door for the Phoenix member, who has come back out through the passage and the kitchen. Each hands a candlestick
+# to their leader for a Master Thieves' armband (6). The Phoenix member kills a firebird on Entrana and takes its
+# feather (too hot bare-handed, then in the ice gloves); the Black Arm member carries one. Each hands Achietties the
+# three items: the reward screen, the quest point and the twelve skills' experience (100).
+# Set by the saves, not by a real action: the fifteen prerequisite quests, the gangs, the skills, the black armour,
+# the ice gloves, the Phoenix member's magic shortbow, rune arrows and whip (worn for the firebird), the cooked lava eels (fishing them is the
+# gathering and cooking ports') and the second fire feather.
+quest = "HEROES_QUEST"
+npc = 796
+at = [2902, 3510, 0]
+character = "hqphoenix"
+inventory = [[0, 1580, 1], [1, 2149, 1], [2, 4151, 1]]
+equipment = [[3, 861, 1], [4, 1127, 1], [7, 1079, 1], [13, 892, 500]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [4, 99, 13034431], [7, 53, 142000], [10, 53, 142000], [14, 50, 101400], [15, 25, 7900]]
+stages = [["SHIELD_OF_ARRAV", 100], ["LOST_CITY", 100], ["MERLINS_CRYSTAL", 100], ["DRAGON_SLAYER", 100], ["ROMEO_JULIET", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100], ["DRUIDIC_RITUAL", 100], ["WITCHS_HOUSE", 100], ["SHEEP_HERDER", 100], ["ERNEST_THE_CHICKEN", 100], ["BLACK_KNIGHTS_FORTRESS", 100], ["PRINCE_ALI_RESCUE", 100], ["DEMON_SLAYER", 100], ["VAMPIRE_SLAYER", 100]]
+attributes = { "phoenix-gang" = true }
+
+[second]
+character = "hqblackarm"
+at = [2903, 3509, 0]
+inventory = [[0, 2149, 1], [1, 1583, 1]]
+equipment = [[0, 1165, 1], [4, 1125, 1], [7, 1077, 1]]
+skills = [[0, 99, 13034431], [1, 99, 13034431], [2, 99, 13034431], [3, 99, 13034431], [7, 53, 142000], [10, 53, 142000], [14, 50, 101400], [15, 25, 7900]]
+stages = [["SHIELD_OF_ARRAV", 100], ["LOST_CITY", 100], ["MERLINS_CRYSTAL", 100], ["DRAGON_SLAYER", 100], ["ROMEO_JULIET", 100], ["GOBLIN_DIPLOMACY", 100], ["THE_GRAND_TREE", 100], ["DRUIDIC_RITUAL", 100], ["WITCHS_HOUSE", 100], ["SHEEP_HERDER", 100], ["ERNEST_THE_CHICKEN", 100], ["BLACK_KNIGHTS_FORTRESS", 100], ["PRINCE_ALI_RESCUE", 100], ["DEMON_SLAYER", 100], ["VAMPIRE_SLAYER", 100]]
+attributes = { "black-arm-gang" = true }
+
+[[step]]
+stage = 0
+
+[[step]]
+points = 55
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to the Heroes' Guild."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Only the greatest heroes of this land"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "I'm a hero, may I apply to join?"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I'm a hero, may I apply to join?"
+expect = "I'm a hero. May I apply to join?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Well you seem to meet our initial"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "The three items required for entrance"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Any hints on getting the thieves"
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "I'll start looking for all those things then."
+expect = "I'll start looking for all those things"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Good luck with that."
+chatbox = 241
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 1
+
+[[step]]
+who = 2
+stage = 0
+
+[[step]]
+who = 2
+points = 55
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Greetings. Welcome to the Heroes' Guild."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Only the greatest heroes of this land"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "I'm a hero, may I apply to join?"
+chatbox = 228
+
+[[step]]
+who = 2
+press = "pick"
+option = "I'm a hero, may I apply to join?"
+expect = "I'm a hero. May I apply to join?"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Well you seem to meet our initial"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "The three items required for entrance"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "Any hints on getting the thieves"
+chatbox = 232
+
+[[step]]
+who = 2
+press = "pick"
+option = "I'll start looking for all those things then."
+expect = "I'll start looking for all those things"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Good luck with that."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 1
+
+[[step]]
+goto = [3247, 9780, 0]
+npc = 644
+
+[[step]]
+press = "talk"
+expect = "How would I go about getting a Master"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ooh... tricky stuff. Took me YEARS to"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "Well, what some of the more aspiring"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "His security is excellent, and the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Go talk to our man Alfonse, the waiter"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Use the secret word 'gherkin' to show"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 2
+
+[[step]]
+who = 2
+goto = [3185, 3384, 0]
+npc = 642
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Hey."
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Hey."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Who are all those people in there?"
+chatbox = 228
+
+[[step]]
+who = 2
+press = "pick"
+option = "Is there any way I can get the rank of master thief?"
+expect = "Is there any way I can get the rank of"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Master thief? Ain't we the ambitious"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Well, you're gonna have to do something"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "Anything you can suggest?"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Well, some of the MOST coveted prizes"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "The pirate leader Scarface Pete has a"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "His security is VERY good."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "We, of course, have gang members in a"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "Visit our hideout in the alleyway on"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "To get in you will need to tell them"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 2
+
+[[step]]
+who = 2
+goto = [2810, 3170, 0]
+
+[[step]]
+who = 2
+scenery = [2626, 2811, 3170, 1]
+expect = "Yes? What do you want?"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Rabbit's foot."
+chatbox = 232
+
+[[step]]
+who = 2
+press = "pick"
+option = "Four leaved clover."
+expect = "Four leaved clover."
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Oh you're one of the gang are you? Ok,"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "You hear the door being unbarred from"
+chatbox = 210
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+scenery = [2626, 2811, 3170, 1]
+reach = [2811, 3170]
+npc = 1884
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Welcome to our Brimhaven headquarters."
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "So can you help me get Scarface Pete's"
+chatbox = 228
+
+[[step]]
+who = 2
+press = "pick"
+option = "So can you help me get Scarface Pete's candlesticks?"
+expect = "So can you help me get Scarface Pete's"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Well, we have made some progress there."
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "Grip was taking on a new deputy called"
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "We managed to waylay him on the journey"
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "I volunteer to undertake that mission!"
+chatbox = 228
+
+[[step]]
+who = 2
+press = "pick"
+option = "I volunteer to undertake that mission!"
+expect = "I volunteer to undertake that mission!"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Good good. Well, here's the ID papers,"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 3
+
+[[step]]
+who = 2
+goto = [2774, 3185, 0]
+npc = 788
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Hello. What do you want?"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Hi. I'm Hartigen. I've come to work here."
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "I assume you have your I.D. papers then?"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "You'd better come in then"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 4
+
+[[step]]
+who = 2
+scenery = [2627, 2774, 3187, 1]
+reach = [2774, 3188]
+npc = 792
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Hi there. I am Hartigen, reporting for"
+chatbox = 65
+
+[[step]]
+who = 2
+press = "next"
+expect = "Ah good, at last. You took your time"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "I'll get your hours and duty roster"
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "Right here sir!"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "You hand the ID papers over to Grip."
+chatbox = 210
+
+[[step]]
+who = 2
+press = "next"
+expect = "So can I please guard the treasure room"
+chatbox = 230
+
+[[step]]
+who = 2
+press = "pick"
+option = "So what do my duties involve?"
+expect = "Oh, dear. I don't have that with me any"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Well, that's no good! Go get them"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+press = "talk"
+expect = "So can I please guard the treasure room"
+chatbox = 230
+
+[[step]]
+who = 2
+press = "pick"
+option = "So what do my duties involve?"
+expect = "So what do my duties involve?"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "You'll have various guard related"
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "you'll need to take over as head guard"
+chatbox = 244
+
+[[step]]
+who = 2
+press = "next"
+expect = "me anytime soon!"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Grip laughs to himself at the thought."
+chatbox = 210
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+press = "talk"
+expect = "So can I please guard the treasure room"
+chatbox = 230
+
+[[step]]
+who = 2
+press = "pick"
+option = "Anything I can do now?"
+expect = "Anything I can do now?"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Hmm. Well, you could find out what this"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "Grip hands you a key."
+chatbox = 210
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+goto = [2790, 3187, 0]
+npc = 793
+
+[[step]]
+press = "talk"
+expect = "Welcome to the Shrimp and Parrot."
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Yes please."
+chatbox = 232
+
+[[step]]
+press = "pick"
+option = "Do you sell Gherkins?"
+expect = "Do you sell Gherkins?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmmm Gherkins eh? Ask Charlie the"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Alfonse winks at you."
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 3
+
+[[step]]
+scenery = [2628, 2788, 3189, 1]
+reach = [2788, 3190]
+npc = 794
+
+[[step]]
+pause = 3
+
+[[step]]
+press = "talk"
+expect = "Hey! What are you doing back here?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I'm looking for a gherkin..."
+chatbox = 230
+
+[[step]]
+press = "pick"
+option = "I'm a fellow member of the Phoenix Gang."
+expect = "I'm a fellow member of the Phoenix Gang."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah, a fellow Phoenix! So, tell me"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Sun, sand, and the fresh sea air!"
+chatbox = 228
+
+[[step]]
+press = "pick"
+option = "I want to steal Scarface Pete's candlesticks."
+expect = "I want to steal Scarface Pete's"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Ah yes, of course. The candlesticks."
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "We can however offer a little"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "Now, at the other side of Cap'n Arnav's"
+chatbox = 244
+
+[[step]]
+press = "next"
+expect = "We're positive this is the key to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Mind if I check it out for myself?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Not at all! The more minds we have"
+chatbox = 242
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 4
+
+[[step]]
+scenery = [2628, 2788, 3189, 1]
+reach = [2788, 3189]
+
+[[step]]
+pause = 3
+
+[[step]]
+who = 2
+scenery = [2627, 2774, 3187, 1]
+reach = [2774, 3187]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+walk = [2774, 3186]
+
+[[step]]
+who = 2
+click = [1586, 2, 5]
+holds = [[2149, 1], [1583, 1]]
+
+[[step]]
+walk = [2775, 3186]
+
+[[step]]
+pause = 35
+
+[[step]]
+pause = 35
+
+[[step]]
+pause = 35
+
+[[step]]
+take = [1586, 2774, 3186]
+
+[[step]]
+who = 2
+scenery = [2627, 2774, 3187, 1]
+reach = [2774, 3188]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+scenery = [2628, 2788, 3189, 1]
+reach = [2788, 3190]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2629, 2787, 3190, 1]
+reach = [2786, 3190]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [1530, 2782, 3194, 1]
+adds = 1531
+
+[[step]]
+use = [1586, 3, 2622, 2781, 3197]
+holds = [[1580, 1], [2149, 1], [4151, 1], [1586, 1]]
+
+[[step]]
+pause = 8
+
+[[step]]
+# from the window tile: 2637, west of it, lets arrows through
+attack = 792
+from = [2780, 3198]
+zone = [2775, 3197, 2778, 3199]
+
+[[step]]
+stage = 5
+
+[[step]]
+who = 2
+take = [1588]
+
+[[step]]
+who = 2
+scenery = [1533, 2767, 3194, 1]
+adds = 1534
+
+[[step]]
+who = 2
+use = [1588, 2, 2621, 2764, 3197]
+holds = [[2149, 1], [1583, 1], [1588, 1]]
+
+[[step]]
+who = 2
+pause = 8
+
+[[step]]
+who = 2
+walk = [2766, 3198]
+resend = true
+
+[[step]]
+who = 2
+scenery = [2632, 2766, 3199, 1]
+adds = 2633
+
+[[step]]
+who = 2
+scenery = [2633, 2766, 3199, 1]
+expect = "You find two candlesticks in the chest."
+chatbox = 212
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 5
+
+# The Phoenix member leaves the back room the way they came (the back door now opens for them, the passage's
+# wall, the kitchen door) and waits outside the mansion's front.
+[[step]]
+scenery = [2622, 2781, 3197, 1]
+reach = [2781, 3196]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2629, 2787, 3190, 1]
+reach = [2787, 3190]
+
+[[step]]
+pause = 3
+
+[[step]]
+scenery = [2628, 2788, 3189, 1]
+reach = [2788, 3189]
+
+[[step]]
+pause = 3
+
+[[step]]
+walk = [2775, 3186]
+
+# The Black Arm member leaves the chest room (its door opens for them now) and the mansion by the front door, and
+# drops a candlestick there.
+[[step]]
+who = 2
+scenery = [2621, 2764, 3197, 1]
+reach = [2763, 3197]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+scenery = [2627, 2774, 3187, 1]
+reach = [2774, 3187]
+
+[[step]]
+who = 2
+pause = 3
+
+[[step]]
+who = 2
+walk = [2774, 3186]
+
+[[step]]
+who = 2
+click = [1577, 3, 5]
+holds = [[2149, 1], [1583, 1], [1588, 1], [1577, 1]]
+
+[[step]]
+who = 2
+pause = 35
+
+[[step]]
+who = 2
+pause = 35
+
+[[step]]
+who = 2
+pause = 35
+
+[[step]]
+take = [1577, 2774, 3186]
+
+[[step]]
+goto = [3247, 9780, 0]
+npc = 644
+
+[[step]]
+press = "talk"
+expect = "I have retrieved a candlestick!"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmmm. Not bad, not bad. Let's see it,"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "You hand Straven the candlestick."
+chatbox = 210
+
+[[step]]
+press = "next"
+expect = "So is this enough to get me a Master"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "Hmm... I dunno... Aww, go on then. I"
+chatbox = 242
+
+[[step]]
+press = "next"
+expect = "Straven hands you a Master Thief"
+chatbox = 210
+
+[[step]]
+press = "end"
+
+[[step]]
+stage = 6
+
+[[step]]
+who = 2
+goto = [3185, 3384, 0]
+npc = 642
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Who are all those people in there?"
+chatbox = 228
+
+[[step]]
+who = 2
+press = "pick"
+option = "I have a candlestick now."
+expect = "I have a candlestick now!"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "Wow... is... it REALLY it?"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "This really is a FINE bit of thievery."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "Us thieves have been trying to get hold"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "You wanted to be ranked as a master"
+chatbox = 242
+
+[[step]]
+who = 2
+press = "next"
+expect = "Katrine gives you a master thief"
+chatbox = 210
+
+[[step]]
+who = 2
+press = "end"
+
+[[step]]
+who = 2
+stage = 6
+
+[[step]]
+goto = [2856, 3386, 0]
+
+[[step]]
+# the whip worn for the firebird
+click = [4151, 2, 2]
+holds = [[1580, 1], [2149, 1], [861, 1], [1586, 1], [1579, 1]]
+
+[[step]]
+attack = 6108
+
+[[step]]
+take = [1583]
+message = "It is too hot to take."
+
+[[step]]
+click = [1580, 0, 2]
+holds = [[2149, 1], [861, 1], [1586, 1], [1579, 1]]
+
+[[step]]
+take = [1583]
+
+[[step]]
+goto = [2902, 3510, 0]
+npc = 796
+
+[[step]]
+press = "talk"
+expect = "Greetings. Welcome to the Heroes' Guild."
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "How goes thy quest adventurer?"
+chatbox = 241
+
+[[step]]
+press = "next"
+expect = "I have all the required items."
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I see that you have. Well done. Now, to"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "W-what? What do you mean? There's MORE?"
+chatbox = 64
+
+[[step]]
+press = "next"
+expect = "I'm sorry, I was just having a little"
+chatbox = 243
+
+[[step]]
+press = "next"
+expect = "Congratulations! You have completed the"
+chatbox = 243
+
+[[step]]
+press = "next"
+reward = ["1 Quest Point", "Access to the Heroes' Guild", "A total of 29,232 XP spread", "over twelve skills"]
+
+[[step]]
+close = true
+
+[[step]]
+stage = 100
+
+[[step]]
+points = 56
+
+[[step]]
+journal = ["QUEST COMPLETE!"]
+
+[[step]]
+who = 2
+goto = [2902, 3510, 0]
+npc = 796
+
+[[step]]
+who = 2
+press = "talk"
+expect = "Greetings. Welcome to the Heroes' Guild."
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "How goes thy quest adventurer?"
+chatbox = 241
+
+[[step]]
+who = 2
+press = "next"
+expect = "I have all the required items."
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "I see that you have. Well done. Now, to"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "W-what? What do you mean? There's MORE?"
+chatbox = 64
+
+[[step]]
+who = 2
+press = "next"
+expect = "I'm sorry, I was just having a little"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+expect = "Congratulations! You have completed the"
+chatbox = 243
+
+[[step]]
+who = 2
+press = "next"
+reward = ["1 Quest Point", "Access to the Heroes' Guild", "A total of 29,232 XP spread", "over twelve skills"]
+
+[[step]]
+who = 2
+close = true
+
+[[step]]
+who = 2
+stage = 100
+
+[[step]]
+who = 2
+points = 56
+
+[[step]]
+who = 2
+journal = ["QUEST COMPLETE!"]

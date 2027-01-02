@@ -61,6 +61,8 @@ impl Live {
                 .or_else(|| super::super::wall_beast::behaviour_for(id))
                 // Desert Treasure's bosses and ice blocks (super::super::desert_treasure).
                 .or_else(|| super::super::desert_treasure::behaviour_for(id))
+                // GripBehavior (super::super::heroes_quest).
+                .or_else(|| super::super::heroes_quest::behaviour_for(id))
                 // Horror from the Deep's fights (super::super::horror_from_the_deep).
                 .or_else(|| super::super::horror_from_the_deep::behaviour_for(id))
                 .or_else(|| {
@@ -85,6 +87,12 @@ impl Live {
                 } else if self.is_witchs_house_experiment(node) {
                     // WitchsExperimentNPC's (super::super::witchs_house).
                     Arc::new(super::super::witchs_house::ExperimentClass)
+                } else if self.is_troll_stronghold_npc(npc) {
+                    // DadNpc's, TwigNpc's and BerryNpc's (super::super::troll_stronghold).
+                    Arc::new(super::super::troll_stronghold::TrollStrongholdClass)
+                } else if self.is_family_crest_npc(npc) {
+                    // ChronozonNPC's (super::super::family_crest).
+                    Arc::new(super::super::family_crest::ChronozonClass)
                 } else if self.is_horror_from_the_deep_boss(node) {
                     // DagonnothBabyNPC's and DagannothMotherNPC's (super::super::horror_from_the_deep).
                     Arc::new(super::super::horror_from_the_deep::HftdClass)

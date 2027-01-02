@@ -1,0 +1,12 @@
+# The Al Kharid gem trader (GemTraderDialogue, docs/family-crest.md): his shop and, at Family Crest's (quest
+# index 59) stage 12, Avan's whereabouts.
+[[target]]
+npc = 540
+label = "plain"
+reach = ["Would you be interested in buying some gems?"]
+
+[[target]]
+npc = 540
+label = "at 12"
+quests = [[59, 12]]
+reach = ["and the scorpions will deal with him."]

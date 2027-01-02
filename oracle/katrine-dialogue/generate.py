@@ -25,6 +25,7 @@ cases = load('katrine_dialogue_cases', HERE / 'cases.py')
 SOURCES = [
     'content/region/misthalin/varrock/quest/shieldofarrav/KatrineDialogue.java',
     'content/region/misthalin/varrock/quest/shieldofarrav/ShieldofArrav.java',
+    'content/region/asgarnia/burthorpe/quest/heroesquest/KatrineDialogueFile.kt',
     'content/data/Quests.kt',
     'core/game/node/entity/player/link/quest/Quest.java',
     'core/game/node/entity/player/link/quest/QuestRepository.java',
@@ -35,14 +36,14 @@ SCOPE = (
     "QuestRepository and Requirement.kt compiled unchanged on JDK 11 with Kotlin 1.8.20 and ConstLib 1.4.28 over the "
     "dialogue content kit with Reldo's overlay (oracle/reldo-dialogue/stand-ins: the quest kit's with the five-argument "
     "item zoom ShieldofArrav.finish calls; the kit's compile-only stand-ins for the plugins ShieldofArrav.newInstance "
-    "names and Heroes' Quest's KatrineDialogueFile). Shield of Arrav and Heroes' Quest are base-only quests by their "
+    "names). Shield of Arrav and Heroes' Quest are base-only quests by their "
     "constructor values (questDefinitions). Registration of the dialogue is ClassScanner's DIALOGUE branch; talking is "
     "DialogueInterpreter.open(id, npc). The cases cover Katrine before Charlie's lead (the two topics), at 50 and 60 "
     "without the mission (every path of the gang's business, the mission given: setStage 60 and blackarm-mission), at "
     "60 with the mission (no crossbows, one, both: taken, setStage 70 and black-arm-gang; not removed), at 70 to 100 "
     "(a member, a Phoenix member, neither), at 100 with Heroes' Quest not started or done, unknown buttons, Continues "
-    "past the ends, the quests unregistered and a null NPC, with failure sweeps. Not covered: stage 100 with Heroes' "
-    "Quest under way (KatrineDialogueFile, not ported). Not packet bytes, real interfaces or definitions, or a live "
+    "past the ends, the quests unregistered and a null NPC, with failure sweeps. At 100 with Heroes' Quest under way, Heroes' Quest's KatrineDialogueFile (compiled unchanged) at stages 1 to 6 and 99: every clause, the candlestick traded and a null NPC. "
+    "Not packet bytes, real interfaces or definitions, or a live "
     "session."
 )
 

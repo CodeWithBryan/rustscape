@@ -1,0 +1,27 @@
+# Caleb in Catherby (CalebDialogue, docs/family-crest.md): his salad's five fish for his crest piece at Family
+# Crest's (quest index 59) stage 11, the way to Avan, and the gauntlet swap once the quest is done.
+[[target]]
+npc = 666
+label = "at 10"
+quests = [[59, 10]]
+reach = ["Who are you? What are you after?"]
+
+[[target]]
+npc = 666
+label = "the fish"
+quests = [[59, 11]]
+inventory = [[0, 315, 1], [1, 329, 1], [2, 361, 1], [3, 365, 1], [4, 373, 1]]
+reach = ["How is the fish collecting going?"]
+
+[[target]]
+npc = 666
+label = "at 13"
+quests = [[59, 13]]
+reach = ["Where did you say I could find Avan again?"]
+
+[[target]]
+npc = 666
+label = "done"
+quests = [[59, 100]]
+inventory = [[0, 775, 1], [1, 995, 25000]]
+reach = ["Yes certainly, though it will cost you 25,000 coins"]

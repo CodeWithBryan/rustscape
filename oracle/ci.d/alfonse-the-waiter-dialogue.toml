@@ -1,0 +1,4 @@
+[[check]]
+name = "Reproduce original AlfonseTheWaiterDialogue, AlfonseTheWaiterDialogueFile content (alfonse-the-waiter-dialogue)"
+xtask = ["alfonse-the-waiter-dialogue-oracle", "--check"]
+always = "runs through xtask's <topic>-oracle fallback arm, whose generator the input check cannot resolve"

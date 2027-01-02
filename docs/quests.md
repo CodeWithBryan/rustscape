@@ -41,6 +41,9 @@ journals and reward screens); their dialogues are content ports
 | `content/region/morytania/quest/creatureoffenkenstrain/CreatureOfFenkenstrain.kt` | `world::content::morytania::creature_of_fenkenstrain` (docs/creature-of-fenkenstrain.md) |
 | `content/region/morytania/quest/hauntedmine/HauntedMine.kt` | `world::content::morytania::haunted_mine` (docs/haunted-mine.md) |
 | `content/region/misthalin/lumbridge/quest/tearsofguthix/TearsOfGuthix.kt` | `world::content::lumbridge::tears_of_guthix` (docs/tears-of-guthix.md; `quests::Host::current_time_millis`, `total_xp` and `api_attribute_long` for the companion's clock, the total experience and the saved date) |
+| `content/region/asgarnia/burthorpe/quest/heroesquest/HeroesQuest.kt` | `world::content::burthorpe::heroes_quest` (docs/heroes-quest.md) |
+| `content/region/asgarnia/burthorpe/quest/trollstronghold/TrollStronghold.kt` | `world::content::burthorpe::troll_stronghold` (docs/troll-stronghold.md; `quests::Host::api_in_bank` for `inBank`) |
+| `content/region/misthalin/varrock/quest/familycrest/FamilyCrest.kt` | `world::content::varrock::family_crest` (docs/family-crest.md; `quests::Host::api_set_attribute_int` for the gauntlets' attribute) |
 | `content/region/misthalin/wiztower/quest/ImpCatcher.java` | `world::content::wiztower::imp_catcher` (docs/imp-catcher.md) |
 | `content/region/fremennik/rellekka/quest/thefremenniktrials/FremennikTrials.kt` (package `core.game.content.quest.fremtrials`) | `world::content::rellekka::fremennik_trials` (docs/fremennik-trials.md) |
 
@@ -56,9 +59,9 @@ CommandSet, QuestCommandSet, CooksAssistant, RuneMysteries, WolfWhistle,
 DruidicRitual, PriestInPeril, PrinceAliRescue, DragonSlayer, PlagueCity, FremennikTrials, LostTribe, GertrudesCat, DesertTreasure, TheDigSite, SheepShearer, WitchsPotion, DoricsQuest, VampireSlayer, PiratesTreasure and ImpCatcher (with the others the generator lists) over
 recording adapters. The ContentAPI quest functions, `inInventory`, `amountInInventory`, `sendItemZoomOnInterface` and
 ClassScanner's QUEST branch are inserted as original text. The corpus
-(fixtures/quests) has 122,909 cases: 1,475 designed and 121,434 injected failures
-(every recorded call of a marked operation fails once in turn), written as seven
-consecutive shards (`oracle-1.jsonl` to `oracle-7.jsonl`, each under GitHub's
+(fixtures/quests) has 132,744 cases: 1,681 designed and 131,063 injected failures
+(every recorded call of a marked operation fails once in turn), written as eight
+consecutive shards (`oracle-1.jsonl` to `oracle-8.jsonl`, each under GitHub's
 100 MB file limit; `fixtureSha256` hashes their concatenation). RuneMysteries'
 cases draw its journal at every stage (0 to 50, 99, 100, and with an argument
 other than the stage), finish it with the reward screen and its close, and
@@ -144,7 +147,7 @@ Not covered by the corpus:
 
 The world registers the original's 67 quest classes at boot. Each is a
 `NotPorted` object over its constructor values, except the classes in
-`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine, Tears of Guthix, Imp Catcher, Demon Slayer, Merlin's Crystal, Hazeel Cult, Fight Arena, Sheep Herder). So every stage read, the points,
+`live::quests::PORTED` (Cook's Assistant, Rune Mysteries, Wolf Whistle, Druidic Ritual, Priest in Peril, Prince Ali Rescue, Dragon Slayer, Lost City, Death Plateau, Plague City, The Fremennik Trials, Gertrude's Cat, Desert Treasure, The Dig Site, Sheep Shearer, Witch's Potion, Doric's Quest, Vampire Slayer, Pirate's Treasure, Horror from the Deep, Waterfall Quest, Monk's Friend, Clock Tower, Tree Gnome Village, Witch's House, Scorpion Catcher, Jungle Potion, Nature Spirit, Creature of Fenkenstrain, Haunted Mine, Tears of Guthix, Imp Catcher, Demon Slayer, Merlin's Crystal, Hazeel Cult, Fight Arena, Sheep Herder, Heroes' Quest, Troll Stronghold, Family Crest). So every stage read, the points,
 `hasCompletedAll`, the requirement checks (`hasRequirement`, the requirement page)
 and the quest tab's varps answer for every quest the original has, from the
 player's persisted stages, whether or not its class is ported. A new character's

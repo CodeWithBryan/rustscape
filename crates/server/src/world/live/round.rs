@@ -239,6 +239,8 @@ impl super::host::Live {
         self.horror_from_the_deep_logout(node);
         self.waterfall_quest_logout(node);
         self.witchs_house_logout(node);
+        self.troll_stronghold_logout(node);
+        self.family_crest_logout(node);
         self.scorpion_catcher_logout(node);
         self.tree_gnome_village_logout(node);
         self.nature_spirit_logout(node);

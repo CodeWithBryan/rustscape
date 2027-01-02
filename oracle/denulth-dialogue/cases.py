@@ -11,9 +11,11 @@ CLASS = 'content.region.asgarnia.burthorpe.dialogue.DenulthDialogue'
 QUEST = 'content.region.asgarnia.burthorpe.quest.deathplateau.DeathPlateau'
 NPC = 1060
 INDEX = 44            # DeathPlateau's index
+TROLL = 'content.region.asgarnia.burthorpe.quest.trollstronghold.TrollStronghold'
+TS = 128              # TrollStronghold's index
 
 NEEDED_EVENTS = ['setVarp', 'removeItem', 'ContentAPI.addItemOrDrop', 'ContentAPI.inInventory']
-ITEMS = dict(certificate=3114, map=3104, combination=3102, claws=3097)
+ITEMS = dict(certificate=3114, map=3104, combination=3102, claws=3097, boots=3105, lamp=13227)
 
 REGISTER = {'op': 'register', 'class': CLASS}
 TALK = {'op': 'openId', 'key': NPC, 'npc': 0}
@@ -33,7 +35,7 @@ def C(n):
     return [H(1)] * n
 
 
-def case(name, actions, sweep=None, stage=0, registered=True, **world):
+def case(name, actions, sweep=None, stage=0, registered=True, ts=None, **world):
     out = dict(name=name, actions=actions)
     out.update(world)
     out.setdefault('npcs', [NPC])
@@ -43,6 +45,9 @@ def case(name, actions, sweep=None, stage=0, registered=True, **world):
     out.setdefault('unstackable', list(ITEMS.values()))
     out['questClasses'] = [QUEST] if registered else []
     out['questStages'] = {str(INDEX): stage}
+    if ts is not None:  # Troll Stronghold registered too, at stage ts
+        out['questClasses'] = out['questClasses'] + [TROLL]
+        out['questStages'][str(TS)] = ts
     return out, sweep
 
 
@@ -109,9 +114,35 @@ def cases():
     for opt in [1, 2]:
         yield case(f'complete: help topic {opt}', help + [O(opt)] + C(2), len(help), stage=100)
         yield case(f'complete: help topic {opt} on', help + [O(opt)] + C(2), len(help) + 1, stage=100)
+    yield from troll()
     yield from refused()
     yield case('no npc', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], None)
     yield case('no npc when complete', [REGISTER, {'op': 'openArgs', 'key': NPC, 'args': [None]}], None, stage=100)
+
+
+def troll():
+    """Troll Stronghold registered: Godric's quest started (stage 1), its file at stages 1 to 11 (the climbing boots
+    owned or not) and at 12 (nothing said), and the completed quest's topics."""
+    start = [REGISTER, TALK]
+    help = start + C(2) + [O(1)] + C(3) + [O(2)] + C(1)
+    for opt in [1, 2]:
+        yield case(f'troll: help topic {opt}', help + [O(opt)] + C(2), len(help), stage=100, ts=0)
+    yield case('troll: started, then talk', help + [O(1)] + C(1) + [TALK] + C(1), len(help) + 2, stage=100, ts=0)
+    for ts in [1, 4, 7]:
+        for name, items in [('no boots', {}), ('boots', {'3105': 1})]:
+            yield case(f'troll {ts}: {name}', start + C(3), 1, stage=100, ts=ts, inventory=items)
+            yield case(f'troll {ts}: {name}, on', start + C(3), 2, stage=100, ts=ts, inventory=items)
+    for ts in [8, 10]:
+        yield case(f'troll {ts}: prison', start + C(6), 3, stage=100, ts=ts)
+        yield case(f'troll {ts}: prison, end', start + C(6), 6, stage=100, ts=ts)
+    yield case('troll 11: freed', start + C(4), 2, stage=100, ts=11)
+    yield case('troll 11: freed, end', start + C(4), 4, stage=100, ts=11)
+    for ts in [12, 99]:
+        yield case(f'troll {ts}: nothing', start + C(1), 1, stage=100, ts=ts)
+    for opt in [1, 2, 3]:
+        walk = start + C(2) + [O(opt)] + C(6)
+        yield case(f'troll complete: topic {opt}', walk, 3, stage=100, ts=100)
+    yield case('troll 5, death plateau not complete', start + C(2), 1, stage=10, ts=5)
 
 
 def refused():

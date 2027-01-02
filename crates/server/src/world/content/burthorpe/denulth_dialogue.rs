@@ -7,10 +7,9 @@
 //! quest (stages 24 to 26). Once the quest is complete he tells of
 //! Godric's capture and sets Troll Stronghold's stage 1.
 //!
-//! Troll Stronghold is not ported: its file
-//! (`quest.trollstronghold.DenulthDialogueFile`, opened while that quest
-//! is at stages 1 to 99) refuses by name, and its `setQuestStage` fails as
-//! the original's does for an unregistered quest (`QUESTS[quest]!!`).
+//! While Troll Stronghold is at stages 1 to 99 he opens its file
+//! (`quest.trollstronghold.DenulthDialogueFile`, ported in
+//! [`super::troll_stronghold_files`]).
 //!
 //! Checked against fixtures/denulth-dialogue (oracle/denulth-dialogue),
 //! which compiles both classes with the original DeathPlateau, Quest and
@@ -218,10 +217,11 @@ impl<H: content::Host> PluginBody<H> for DenulthDialogue {
             quest_value(host, &p, TROLL_STRONGHOLD, QuestCall::ApiStage)?,
             1..=99
         ) {
-            return Err(content::refused(
-                "content.region.asgarnia.burthorpe.quest.trollstronghold.DenulthDialogueFile \
-                 (Troll Stronghold is not ported)",
-            ));
+            let p = this.player().ok_or(d::Error::Null)?;
+            let npc = this.npc().ok_or(d::Error::Null)?;
+            let file = File::new(super::troll_stronghold_files::DenulthDialogueFile);
+            api::open_dialogue(host, &p, &Dialogue::File(file), &[Arg::Npc(npc)])?;
+            return Ok(true);
         }
         let p = this.player().ok_or(d::Error::Null)?;
         if quest_value(host, &p, DEATH_PLATEAU, QuestCall::ApiIsComplete)? == 1 {
